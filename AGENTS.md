@@ -1,5 +1,7 @@
 # Agents Guide
 
+**Agent work split:** Antigravity first, then Codex; spend Claude tokens only when all of those are out. When Antigravity runs out of quota on one Google account, Claude switches Antigravity to the next subscribed account itself and carries on without waiting: sign Antigravity out, start its Google sign-in, complete it in the browser profile already signed in to that account, approve, and continue the work. Move to Codex only after every subscribed Antigravity account is out. Antigravity and Codex build; Claude orchestrates and reviews. Any Claude session starts on Sonnet and moves to Opus only when the task needs it.
+
 This repository is the static GitHub Pages portal **Learn** (`https://ylnhari.github.io/learn/`), consolidating interactive ML explainers, 3D model walkthroughs, system design notes, tools, and engineering blog posts on one shared design system.
 
 - Separate sibling sites remain external and are only linked:
