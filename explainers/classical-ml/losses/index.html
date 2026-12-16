@@ -851,7 +851,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const themeListeners = [];
   const notifyTheme = () => themeListeners.forEach(fn => fn());
   theme($('theme'));
-  $('theme')?.addEventListener('change', () => requestAnimationFrame(notifyTheme));
+  window.addEventListener('learn:theme', () => requestAnimationFrame(notifyTheme));
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => requestAnimationFrame(notifyTheme));
   rail(document.querySelector('.rail'));
 
