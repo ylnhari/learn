@@ -558,7 +558,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <div class="formula" id="pg-table"></div>
     <div class="stats" id="pg-stats"></div>
   </div>
-  <p class="cap">See it at full scale: <a href="https://ylnhari.github.io/ml-scratchpad/vllm-memory/visual/">vLLM Memory, Visualized</a> sizes a real KV pool (27,635 blocks of 16 tokens) and runs the scheduler of vLLM (a widely used open-source inference server, which introduced PagedAttention) over it, with the Python behind every figure runnable in the page.</p>
+  <p class="cap">See it at full scale: <a href="../vllm-memory/visual/">vLLM Memory, Visualized</a> sizes a real KV pool (27,635 blocks of 16 tokens) and runs the scheduler of vLLM (a widely used open-source inference server, which introduced PagedAttention) over it, with the Python behind every figure runnable in the page.</p>
 </section>
 
 <section id="sched">
@@ -1798,7 +1798,7 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
   const svg=$('#tk-svg');let sel=0;
   const box=(g,x,y,w,h,s,fill,fs)=>{R(g,x,y,w,h,`fill:${fill}`,{rx:5});T(g,x+w/2,y+h/2+4,s,{'text-anchor':'middle',style:`font-size:${fs||10.5}px;font-weight:700;fill:var(--on-fill)`});};
   const TK=[
-    {n:'CUDA graphs',t:'DEFAULT · ▼ extra GPU memory and start-up time to capture; other sizes pad up to the next captured one',c:'A decode step is hundreds of tiny kernels, and launching each one from the CPU takes a few microseconds, so the GPU can sit idle between them. Engines record the whole step once as a <b>CUDA graph</b> for each common batch size and replay it with a single launch. Section 18 of <a href="https://ylnhari.github.io/ml-scratchpad/gpu-stack-visualized/#timeline">The GPU Stack, Visualized</a> animates it.',
+    {n:'CUDA graphs',t:'DEFAULT · ▼ extra GPU memory and start-up time to capture; other sizes pad up to the next captured one',c:'A decode step is hundreds of tiny kernels, and launching each one from the CPU takes a few microseconds, so the GPU can sit idle between them. Engines record the whole step once as a <b>CUDA graph</b> for each common batch size and replay it with a single launch. Section 18 of <a href="../gpu-stack-visualized/#timeline">The GPU Stack, Visualized</a> animates it.',
       d:g=>{T(g,10,40,'eager',{style:'font-size:10.5px;fill:var(--muted)'});for(let i=0;i<7;i++)R(g,60+i*24,30,14,14,'fill:var(--g0)',{rx:2});T(g,10,74,'graph',{style:'font-size:10.5px;fill:var(--muted)'});for(let i=0;i<7;i++)R(g,60+i*15,64,14,14,'fill:var(--g0)',{rx:2});T(g,10,104,'gaps = launch overhead',{style:'font-size:10px;fill:var(--muted)'});}},
     {n:'Async scheduling',t:'DEFAULT · ▼ one extra decode step per request; some features may not support it',c:'Between GPU steps the CPU must schedule the next batch, prepare inputs and process outputs. Done one after the other, the GPU waits for the CPU every step. <b>Async scheduling</b> plans step n+1 on the CPU while the GPU is still running step n, so the GPU goes straight from one step to the next. vLLM (on by default since v0.14), SGLang and TensorRT-LLM\'s overlap scheduler all do this by default.',
       d:g=>{T(g,10,42,'sync',{style:'font-size:10.5px;fill:var(--muted)'});for(let i=0;i<4;i++){const x=58+i*44;R(g,x,30,24,8,'fill:var(--g0)',{rx:2});R(g,x+24,40,18,6,'fill:var(--g2)',{rx:2});}

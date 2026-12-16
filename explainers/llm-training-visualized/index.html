@@ -238,7 +238,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <header class="top">
   <div class="top-in">
     <h1>LLM Training, Visualized</h1>
-    <p class="dek">How a pile of text becomes a helpful model, and what it takes to run that on many GPUs. Pretraining, supervised fine-tuning, preference tuning (RLHF, DPO) and reinforcement learning (GRPO); where the data and labels come from; how much GPU memory training needs and how to split it across GPUs; and how real runs are set up, launched on Slurm, Kubernetes or Ray, kept alive through failures, and watched. Companion to <a href="https://ylnhari.github.io/ml-scratchpad/llm-inference-visualized/">LLM Inference, Visualized</a>.</p>
+    <p class="dek">How a pile of text becomes a helpful model, and what it takes to run that on many GPUs. Pretraining, supervised fine-tuning, preference tuning (RLHF, DPO) and reinforcement learning (GRPO); where the data and labels come from; how much GPU memory training needs and how to split it across GPUs; and how real runs are set up, launched on Slurm, Kubernetes or Ray, kept alive through failures, and watched. Companion to <a href="../llm-inference-visualized/">LLM Inference, Visualized</a>.</p>
     <nav class="parts" aria-label="Parts">
       <a href="#pipeline"><span>PART I</span><b>From text to assistant</b><small>The stages of training, the next-token objective, compute budgets, and the data pipeline.</small></a>
       <a href="#sft"><span>PART II</span><b>Post-training</b><small>SFT and loss masking, annotation and agreement, RLHF vs DPO, GRPO, and which method to pick.</small></a>
@@ -361,7 +361,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">08</span><h2>Which method when</h2></div>
   <ul class="cap">
     <li>Start from what you want to change. New knowledge comes from (continued) pretraining-style data; behaviour and format from SFT; taste from preferences; checkable skills from RL.</li>
-    <li><b>LoRA</b> trains small add-on matrices instead of all weights (details on the <a href="https://ylnhari.github.io/ml-scratchpad/llm-inference-visualized/#lora-shapes">inference page</a>); <b>QLoRA</b> does the same on a 4-bit base model. Both fit fine-tuning on one GPU.</li>
+    <li><b>LoRA</b> trains small add-on matrices instead of all weights (details on the <a href="../llm-inference-visualized/#lora-shapes">inference page</a>); <b>QLoRA</b> does the same on a 4-bit base model. Both fit fine-tuning on one GPU.</li>
     <li><b>Distillation</b> trains a small model on a large model's outputs (or its probabilities): the usual way to make a cheap model good at one job.</li>
   </ul>
   <div class="fig">
@@ -396,7 +396,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
     <li><b>ZeRO-3 / FSDP:</b> stores ¼ of each layer per GPU, gathers full weights to run on different tokens, then frees them.</li>
     <li><b>Tensor parallel (TP):</b> keeps ¼ of each layer per GPU, runs all GPUs on the same tokens, and exchanges partial outputs (needs fast NVLink).</li>
     <li><b>Pipeline parallel (PP):</b> gives each GPU a range of layers and streams micro-batches through. <b>Context parallel</b> splits long sequences; <b>expert parallel</b> spreads MoE experts.</li>
-    <li>Large runs combine them: GPUs = DP × TP × PP (× CP). The <a href="https://ylnhari.github.io/ml-scratchpad/llm-inference-visualized/#par-dp">inference page</a> animates each split's tensor shapes.</li>
+    <li>Large runs combine them: GPUs = DP × TP × PP (× CP). The <a href="../llm-inference-visualized/#par-dp">inference page</a> animates each split's tensor shapes.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="pa-seg"></div></div>
