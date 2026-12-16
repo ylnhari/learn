@@ -296,7 +296,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="anatomy">
   <div class="sh"><span class="n">00.3</span><h2>Follow the shapes: one forward pass</h2></div>
   <p class="cap">Now trace one batch through the diagram above and watch the shape of the data at every stage. Every b, s and h later on the page refers back to this. <a href="../../3d/transformer/#step-2">See the same pass in 3D</a>, on a tiny model.</p>
-  <p class="cap">Two kinds of numbers appear. <b>Weights</b> (E, W_Q, W₁, W_U…) are learned once and stay fixed. <b>Activations</b> are the tensors computed from your input as it flows through (X, Q, K, V, the MLP's wide output, the logits); a new prompt gives new activations. Not the same thing as the <i>activation function</i> (act) inside the MLP.</p>
+  <p class="cap">Two kinds of numbers appear. <b>Weights</b> (E, W_Q, W₁, <a class="gl" href="#g-wu">W_U</a>…) are learned once and stay fixed. <b><a class="gl" href="#g-act">Activations</a></b> are the tensors computed from your input as it flows through (X, Q, K, V, the MLP's wide output, the <a class="gl" href="#g-logits">logits</a>); a new prompt gives new activations. Not the same thing as the <i>activation function</i> (act) inside the MLP.</p>
   <div class="fig">
     <div class="controls">
       <button class="btn solid" id="an-prev" type="button">◀ Prev</button>
@@ -314,7 +314,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <div class="part"><span>PART II</span><h3>Inference optimizations</h3><p class="cap">How serving systems make inference fast and cheap, and which of those shapes or memory costs each technique attacks. Each section opens with a verdict: <b class="v v-d">DEFAULT</b> on by default in modern engines; costs are minor · <b class="v v-t">TUNE</b> always on, but a knob to set · <b class="v v-c">CHOICE</b> a real trade-off you decide. Then <span style="color:var(--ok)">▲ gain</span>, <span style="color:var(--bad)">▼ cost</span>, ✓ use when, ✗ avoid when.</p></div>
 <section id="phases">
   <div class="sh"><span class="n">01</span><h2>Prefill vs decode</h2></div>
-  <p class="cap">Answering a request has two phases. <b>Prefill</b> reads the whole prompt at once, as one matrix–matrix product. <b>Decode</b> then writes the reply one token per step, a matrix–vector product that still reads every weight. It stops when the model emits an end-of-sequence token or reaches a length limit. Long prompts, such as retrieved documents added by RAG (retrieval-augmented generation), make prefill longer. In the figure, weights live in <b>HBM</b>, the GPU's large main memory, and each token's keys and values (section 00.2) are saved in a <b>KV cache</b>, so decode only has to process the newest token; section 02 sizes that cache.</p>
+  <p class="cap">Answering a request has two phases. <b>Prefill</b> reads the whole prompt at once, as one matrix–matrix product. <b>Decode</b> then writes the reply one token per step, a matrix–vector product that still reads every weight. It stops when the model emits an end-of-sequence token or reaches a length limit. Long prompts, such as retrieved documents added by RAG (retrieval-augmented generation), make prefill longer. In the figure, weights live in <b><a class="gl" href="#g-hbm">HBM</a></b>, the GPU's large main memory, and each token's keys and values (section 00.2) are saved in a <b>KV cache</b>, so decode only has to process the newest token; section 02 sizes that cache.</p>
   <div class="fig">
     <div class="controls">
       <button class="btn solid" id="pd-next" type="button">Run prefill</button>
@@ -383,7 +383,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <span><i class="sw hatch"></i>idle or wasted</span>
     <span class="lk">each GPU keeps its colour in every figure from here on · t = number of GPUs</span>
   </div>
-  <div class="note">Every strategy answers one question: <b>which dimension of which tensor gets cut, and what must travel between GPUs as a result?</b> Data parallelism (<b>DP</b>) cuts the batch b, pipeline parallelism (<b>PP</b>) cuts the layer stack, tensor parallelism (<b>TP</b>) cuts the weights (and with them h, the heads and ffn), sequence parallelism (<b>SP</b>) cuts the sequence s, and expert parallelism (<b>EP</b>) cuts the set of experts in a mixture-of-experts (<b>MoE</b>) model (section A2).</div>
+  <div class="note">Every strategy answers one question: <b>which dimension of which tensor gets cut, and what must travel between GPUs as a result?</b> Data parallelism (<b>DP</b>) cuts the batch b, pipeline parallelism (<b>PP</b>) cuts the layer stack, tensor parallelism (<b>TP</b>) cuts the weights (and with them h, the heads and ffn), sequence parallelism (<b>SP</b>) cuts the sequence s, and expert parallelism (<b>EP</b>) cuts the set of experts in a mixture-of-experts (<b><a class="gl" href="#g-moe">MoE</a></b>) model (section A2).</div>
 </section>
 <section id="par-why">
   <div class="sh"><span class="n">04.1</span><h2>Why one GPU is not enough</h2></div>
@@ -397,26 +397,26 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="par-dp">
   <div class="sh"><span class="n">04.2</span><h2>Data parallelism: copy the model, split the batch</h2></div>
   <p class="to"><b class="v v-c">CHOICE</b><span class="g">▲ throughput scales with copies, no traffic between them</span><span class="c">▼ every copy needs the whole model</span><span class="u">✓ the model fits on one GPU or one TP group</span><span class="x">✗ the model does not fit</span></p>
-  <p class="cap">The simplest strategy: every GPU holds a full copy, and requests are spread across them. It scales throughput almost perfectly, but only if the model fits on one GPU.</p>
+  <p class="cap">The simplest strategy: every GPU holds a full copy, and requests are spread across them. It scales <a class="gl" href="#g-throughput">throughput</a> almost perfectly, but only if the model fits on one GPU.</p>
   <div class="fig">
     <div class="controls"><div class="seg" id="dp-model"></div><button class="btn solid" id="dp-replay" type="button">Send requests</button><span class="spd" aria-label="Animation speed">speed</span></div>
     <div class="svgbox"><svg id="dp-svg" viewBox="0 0 760 300" role="img" aria-label="Data parallelism replicas"></svg></div>
     <div class="stats" id="dp-stats"></div>
-    <div class="note">In training, the copies also add up their gradients across GPUs after every step, a step called an All-Reduce (section 04.4 shows it; section A1 covers training). At inference there is nothing to sync: replicas sit behind a load balancer.</div>
+    <div class="note">In training, the copies also add up their gradients across GPUs after every step, a step called an <a class="gl" href="#g-allreduce">All-Reduce</a> (section 04.4 shows it; section A1 covers training). At inference there is nothing to sync: <a class="gl" href="#g-replica">replicas</a> sit behind a load balancer.</div>
   </div>
 </section>
 <section id="par-pp">
   <div class="sh"><span class="n">04.3</span><h2>Pipeline parallelism: split the layers</h2></div>
   <p class="to"><b class="v v-c">CHOICE</b><span class="g">▲ fits huge models, little communication</span><span class="c">▼ no per-request speed-up; idle bubbles unless many requests are in flight</span><span class="u">✓ spanning servers with slow links</span><span class="x">✗ single-request latency matters most</span></p>
   <p class="cap">Cut the stack of layers into stages, one per GPU. Each of the p GPUs stores 1/p of the weights and passes only a small activation tensor [b, s, h] to the next stage. But stages must wait on each other, and a single request still has to walk through every stage in turn.</p>
-  <p class="cap">More microbatches make each block smaller and let the stages overlap, so the run finishes earlier.</p>
+  <p class="cap">More <a class="gl" href="#g-microbatch">microbatches</a> make each block smaller and let the stages overlap, so the run finishes earlier.</p>
   <div class="fig">
     <div id="par-pipe">
       <div class="controls"><span class="mono" style="font-size:12px;color:var(--muted)">microbatches</span><div class="seg" id="pp-m"></div></div>
       <div class="svgbox"><svg id="pp-svg" viewBox="0 0 760 320" role="img" aria-label="Pipeline parallelism"></svg></div>
       <div class="stats" id="pp-stats"></div>
     </div>
-    <div class="note">Splitting the batch into microbatches keeps more stages busy at once and shrinks the idle "bubble", but never removes it. PP helps a model <b>fit</b>, and adds throughput once the pipeline is full. It does not make a single request faster.</div>
+    <div class="note">Splitting the batch into microbatches keeps more stages busy at once and shrinks the idle "<a class="gl" href="#g-bubble">bubble</a>", but never removes it. PP helps a model <b>fit</b>, and adds <a class="gl" href="#g-throughput">throughput</a> once the pipeline is full. It does not make a single request faster.</div>
   </div>
 </section>
 <section id="par-tpc">
@@ -433,7 +433,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="par-sp">
   <div class="sh"><span class="n">04.5</span><h2>Sequence parallelism: remove TP's copies</h2></div>
   <p class="to"><b class="v v-c">CHOICE</b><span class="g">▲ removes TP's duplicated activations</span><span class="c">▼ two collectives instead of one (same bytes); more complex kernels</span><span class="u">✓ long sequences with TP (training, long prefill)</span><span class="x">✗ short decode batches</span></p>
-  <p class="cap">TP leaves LayerNorm and Dropout (a training-only step that randomly zeroes some values) copied on every GPU. These ops treat each token on its own, so they can be split along the sequence s instead. Inside <b>every</b> layer, TP + SP switches layout op by op: split s at LayerNorm, Dropout and the residual add; plain TP inside attention and the MLP. Sequence parallelism comes from a later Megatron-LM paper; the two collectives it uses are <a class="gl" href="#g-rs">Reduce-Scatter</a> and <a class="gl" href="#g-ag">All-Gather</a>. Compare the layouts of the same [b, s, h] tensor on two GPUs:</p>
+  <p class="cap">TP leaves LayerNorm and Dropout (a training-only step that randomly zeroes some values) copied on every GPU. These ops treat each token on its own, so they can be split along the sequence s instead. Inside <b>every</b> layer, TP + SP switches layout op by op: split s at LayerNorm, Dropout and the <a class="gl" href="#g-residual">residual</a> add; plain TP inside attention and the MLP. Sequence parallelism comes from a later <a class="gl" href="#g-megatron">Megatron-LM</a> paper; the two collectives it uses are <a class="gl" href="#g-rs">Reduce-Scatter</a> and <a class="gl" href="#g-ag">All-Gather</a>. Compare the layouts of the same [b, s, h] tensor on two GPUs:</p>
   <div class="fig">
     <div class="controls"><div class="seg" id="cube-seg"></div><button class="btn solid" id="cube-replay" type="button">Replay cut</button><span class="spd" aria-label="Animation speed">speed</span></div>
     <div class="svgbox"><svg id="cube-svg" viewBox="0 0 760 346" role="img" aria-label="3D activation tensor split across GPUs"></svg></div>
@@ -465,7 +465,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 </section>
 <section id="par-combo">
   <div class="sh"><span class="n">04.6</span><h2>Putting it together</h2></div>
-  <p class="cap">Real deployments mix strategies to match the hardware: TP inside a server where NVLink is fast, PP across servers where links are slow, and DP to replicate for traffic. Pick a deployment:</p>
+  <p class="cap">Real deployments mix strategies to match the hardware: TP inside a server where <a class="gl" href="#g-nvlink">NVLink</a> is fast, PP across servers where links are slow, and DP to <a class="gl" href="#g-replica">replicate</a> for traffic. Pick a deployment:</p>
   <div class="fig">
     <div class="controls"><div class="seg" id="cb-seg"></div></div>
     <div class="note" id="cb-note" style="margin:0 0 10px"></div>
@@ -524,7 +524,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="flash">
   <div class="sh"><span class="n">06</span><h2>FlashAttention: tiling in SRAM</h2></div>
   <p class="to"><b class="v v-d">DEFAULT</b><span class="g">▲ O(s) memory, faster attention</span><span class="c">▼ hardware-specific kernels; little gain in decode</span><span class="u">✓ always for prefill and training</span></p>
-  <p class="cap">A GPU has two kinds of memory: a large but slow main memory (<b>HBM</b>) and a tiny but very fast on-chip memory (<b>SRAM</b>). Standard attention writes the full s × s table of scores to HBM and reads it back. FlashAttention computes it one small tile at a time in SRAM and never stores the whole table. The output is mathematically the same (exact attention, not an approximation), up to floating-point rounding.</p>
+  <p class="cap">A GPU has two kinds of memory: a large but slow main memory (<b><a class="gl" href="#g-hbm">HBM</a></b>) and a tiny but very fast on-chip memory (<b><a class="gl" href="#g-sram">SRAM</a></b>). Standard attention writes the full s × s table of scores to HBM and reads it back. FlashAttention computes it one small tile at a time in SRAM and never stores the whole table. The output is mathematically the same (exact attention, not an approximation), up to floating-point rounding.</p>
   <div class="fig">
     <div class="controls"><div class="seg" id="fa-seg"></div><button class="btn solid" id="fa-play" type="button">Play</button><span class="spd" aria-label="Animation speed">speed</span></div>
     <div class="svgbox"><svg id="fa-svg" viewBox="0 0 760 290" role="img" aria-label="FlashAttention tiling"></svg></div>
@@ -532,7 +532,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   </div>
   <p class="cap">How can softmax be done one tile at a time when it needs the whole row? Each row keeps two running numbers: the largest score seen so far (m) and the sum of exponentials so far (ℓ). When a new tile has a larger maximum, the partial output already accumulated is rescaled by e<sup>(old m − new m)</sup>. After the last tile, dividing by ℓ gives exactly the same result as ordinary softmax.</p>
   <h3 class="sub-h">What it buys you</h3>
-  <p class="cap">Drag the sequence length. The figure compares one attention layer of a Llama-style model (32 heads, head size 128, BF16, one sequence), using H100 speeds: 3.35 TB/s HBM bandwidth and about 740 TFLOP/s of BF16 tensor-core math (75% of the 989 peak, what FlashAttention-3 reaches). The arithmetic is identical in both; what changes is the memory the score table needs and the bytes moved through HBM.</p>
+  <p class="cap">Drag the sequence length. The figure compares one attention layer of a Llama-style model (32 heads, head size 128, BF16, one sequence), using H100 speeds: 3.35 TB/s HBM bandwidth and about 740 TFLOP/s of BF16 <a class="gl" href="#g-tc">tensor-core</a> math (75% of the 989 peak, what FlashAttention-3 reaches). The arithmetic is identical in both; what changes is the memory the score table needs and the bytes moved through HBM.</p>
   <div class="fig">
     <div class="controls"><label class="ctl">sequence length s = <span class="mono" id="fb-sv"></span><input type="range" id="fb-s" min="0" max="7" value="3"></label></div>
     <div class="svgbox"><svg id="fb-svg" viewBox="0 0 760 312" role="img" aria-label="Memory and time of standard attention versus FlashAttention as sequence length grows"></svg></div>
@@ -541,7 +541,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <p class="cap"><b>The gains.</b> Score memory falls from O(s²) to O(s): only the output and one number per row are stored. HBM traffic for the scores disappears, so attention stops waiting on memory and becomes limited by the tensor cores instead, typically 2–4× faster in training and prefill. And because the s × s table never has to fit in memory, context windows of 100k+ tokens became practical.</p>
   <p class="cap"><b>The trade-offs.</b> None in accuracy. The costs are elsewhere:</p>
   <ul class="cap">
-    <li><b>Extra arithmetic in training:</b> the backward pass recomputes the score tiles instead of reading a stored table, about 25% more backward-pass attention FLOPs, but still faster overall because memory was the bottleneck.</li>
+    <li><b>Extra arithmetic in training:</b> the backward pass recomputes the score tiles instead of reading a stored table, about 25% more backward-pass attention <a class="gl" href="#g-flops">FLOPs</a>, but still faster overall because memory was the bottleneck.</li>
     <li><b>Hand-written, hardware-specific kernels:</b> FlashAttention-2 and -3 are tuned per GPU generation (FlashAttention-3 targets Hopper), so new hardware or a new attention variant needs new kernel work; tools such as FlexAttention exist to generate variants.</li>
     <li><b>Small gain in decode:</b> with one new token per step there is no big s × s table to avoid; decode is limited by reading the KV cache (section 05). Decode-specific kernels (Flash-Decoding) instead split the KV cache across SMs to keep the GPU busy.</li>
   </ul>
@@ -558,19 +558,19 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <div class="formula" id="pg-table"></div>
     <div class="stats" id="pg-stats"></div>
   </div>
-  <p class="cap">See it at full scale: <a href="../vllm-memory/visual/">vLLM Memory, Visualized</a> sizes a real KV pool (27,635 blocks of 16 tokens) and runs the scheduler of vLLM (a widely used open-source inference server, which introduced PagedAttention) over it, with the Python behind every figure runnable in the page.</p>
+  <p class="cap">See it at full scale: <a href="../vllm-memory/visual/">vLLM Memory, Visualized</a> sizes a real KV pool (27,635 blocks of 16 tokens) and runs the scheduler of <a class="gl" href="#g-vllm">vLLM</a> (a widely used open-source inference server, which introduced PagedAttention) over it, with the Python behind every figure runnable in the page.</p>
 </section>
 
 <section id="sched">
   <div class="sh"><span class="n">07.1</span><h2>The scheduler: one token budget per step</h2></div>
   <p class="to"><b class="v v-t">TUNE</b><span class="g">▲ smooth streams while long prompts load</span><span class="c">▼ small budget: slower first token; large: decode stalls</span><span class="u">✓ always; tune the budget to your latency targets</span></p>
-  <p class="cap">PagedAttention decides <i>where</i> the KV cache lives. The <b>scheduler</b> decides <i>what runs</i> in each step. Modern engines such as vLLM give every step a fixed <b>token budget</b> (vLLM's <span class="mono">max_num_batched_tokens</span>) and fill it in a fixed order:</p>
+  <p class="cap">PagedAttention decides <i>where</i> the KV cache lives. The <b>scheduler</b> decides <i>what runs</i> in each step. Modern engines such as <a class="gl" href="#g-vllm">vLLM</a> give every step a fixed <b><a class="gl" href="#g-budget">token budget</a></b> (vLLM's <span class="mono">max_num_batched_tokens</span>) and fill it in a fixed order:</p>
   <ul class="cap">
     <li>requests already running go first: each decoding request gets its 1 token (a running prompt that is still being chunked gets its next chunk);</li>
     <li>whatever budget is left goes to waiting prompts, oldest first;</li>
-    <li>a prompt that does not fit is cut into pieces and finished over the next steps (<b>chunked prefill</b>).</li>
+    <li>a prompt that does not fit is cut into pieces and finished over the next steps (<b><a class="gl" href="#g-chunked">chunked prefill</a></b>).</li>
   </ul>
-  <p class="cap">One step therefore mixes memory-bound decode tokens with a compute-bound prefill chunk, so the GPU stays busy and nobody stops receiving tokens. Switch off chunking to see the older policy, where a whole prompt runs alone and every decoding request waits for it.</p>
+  <p class="cap">One step therefore mixes <a class="gl" href="#g-memory">memory-bound</a> decode tokens with a <a class="gl" href="#g-compute">compute-bound</a> prefill chunk, so the GPU stays busy and nobody stops receiving tokens. Switch off chunking to see the older policy, where a whole prompt runs alone and every decoding request waits for it.</p>
   <div class="fig">
     <div class="controls"><div class="seg" id="sc-seg"></div><label class="ctl">token budget <span class="mono" id="sc-bv"></span><input type="range" id="sc-b" min="0" max="4" value="2"></label><button class="btn solid" id="sc-play" type="button">Play</button><span class="spd" aria-label="Animation speed">speed</span></div>
     <div class="svgbox"><svg id="sc-svg" viewBox="0 0 760 346" role="img" aria-label="Token budget per scheduler step, with and without chunked prefill"></svg></div>
@@ -582,7 +582,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="prefix">
   <div class="sh"><span class="n">07.2</span><h2>Prefix caching: reuse blocks two prompts share</h2></div>
   <p class="to"><b class="v v-d">DEFAULT</b><span class="g">▲ skips prefill for shared prompt starts</span><span class="c">▼ little gain when prompts share nothing; shared cache across tenants can leak timing</span><span class="u">✓ always; isolate tenants with a per-tenant cache salt</span></p>
-  <p class="cap">Many prompts start the same way: a long system prompt, the same few-shot examples, or the earlier turns of a chat. Their KV blocks (section 07) are identical, so computing them again is wasted work. With <b>prefix caching</b>, each full block gets a hash of its own tokens <i>and</i> of the block before it, so a hash names the whole prefix up to that block. A new prompt is hashed block by block; every leading block that matches is reused, and only the rest is prefilled. The match is on token IDs, not text (section X0). Step through four requests.</p>
+  <p class="cap">Many prompts start the same way: a long system prompt, the same few-shot examples, or the earlier turns of a chat. Their KV blocks (section 07) are identical, so computing them again is wasted work. With <b><a class="gl" href="#g-prefixcache">prefix caching</a></b>, each full block gets a hash of its own tokens <i>and</i> of the block before it, so a hash names the whole prefix up to that block. A new prompt is hashed block by block; every leading block that matches is reused, and only the rest is prefilled. The match is on token IDs, not text (section X0). Step through four requests.</p>
   <div class="fig">
     <div class="controls"><div class="seg" id="px-seg"></div><button class="btn solid" id="px-prev" type="button">◀ Prev</button><button class="btn solid" id="px-next" type="button">Next ▶</button><button class="btn solid" id="px-play" type="button">Play all</button><span class="spd" aria-label="Animation speed">speed</span></div>
     <div class="chips" id="px-chips"></div>
@@ -596,7 +596,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="preempt">
   <div class="sh"><span class="n">07.3</span><h2>Preemption: when the KV pool runs out</h2></div>
   <p class="to"><b class="v v-t">TUNE</b><span class="g">▲ no out-of-memory crashes; every request finishes</span><span class="c">▼ recompute work and latency spikes</span><span class="u">✓ watch the preemption count; if it rises, add KV memory (section 08) or lower the batch cap</span></p>
-  <p class="cap">The scheduler admits a request when its prompt fits in free KV blocks, but nobody knows how long each answer will be. As answers grow, the pool can fill up. Then the engine <b>preempts</b>: it pauses the most recently admitted request, frees its blocks so the older requests can keep going, and puts it back at the front of the queue. When blocks free up, the paused request is re-admitted and its KV cache is rebuilt by running prefill again over its prompt <i>and</i> the tokens it had already generated (<b>recomputing</b>). The older alternative, <b>swap</b>, copies the blocks to CPU memory and back; vLLM V1 recomputes by default because that is cheaper there. With prefix caching on (also the V1 default), the paused request's full blocks keep their hashes in the free queue, so any that were not overwritten are found again and the real recompute is often smaller than shown here.</p>
+  <p class="cap">The scheduler admits a request when its prompt fits in free KV blocks, but nobody knows how long each answer will be. As answers grow, the pool can fill up. Then the engine <b><a class="gl" href="#g-preempt">preempts</a></b>: it pauses the most recently admitted request, frees its blocks so the older requests can keep going, and puts it back at the front of the queue. When blocks free up, the paused request is re-admitted and its KV cache is rebuilt by running prefill again over its prompt <i>and</i> the tokens it had already generated (<b>recomputing</b>). The older alternative, <b>swap</b>, copies the blocks to CPU memory and back; <a class="gl" href="#g-vllm">vLLM</a> V1 recomputes by default because that is cheaper there. With <a class="gl" href="#g-prefixcache">prefix caching</a> on (also the V1 default), the paused request's full blocks keep their hashes in the free queue, so any that were not overwritten are found again and the real recompute is often smaller than shown here.</p>
   <div class="fig">
     <div class="controls"><div class="seg" id="pe-seg"></div><button class="btn solid" id="pe-play" type="button">Play</button><span class="spd" aria-label="Animation speed">speed</span></div>
     <div class="svgbox"><svg id="pe-svg" viewBox="0 0 760 330" role="img" aria-label="KV pool usage over time with preemption and recompute"></svg></div>
@@ -608,7 +608,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 
 <section id="tricks">
   <div class="sh"><span class="n">07.4</span><h2>More engine tricks</h2></div>
-  <p class="cap">Six more techniques that high-throughput engines (vLLM, SGLang, TensorRT-LLM) combine with the scheduler above. Each removes a different bottleneck: CPU overhead, memory, wasted prefill or idle hardware. Click a tile for its verdict and cost.</p>
+  <p class="cap">Six more techniques that high-throughput engines (<a class="gl" href="#g-vllm">vLLM</a>, SGLang, TensorRT-LLM) combine with the scheduler above. Each removes a different bottleneck: CPU overhead, memory, wasted prefill or idle hardware. Click a tile for its verdict and cost.</p>
   <div class="fig">
     <div class="svgbox"><svg id="tk-svg" viewBox="0 0 760 340" role="img" aria-label="Gallery of six inference engine techniques"></svg></div>
     <div class="note" id="tk-note"></div>
@@ -684,7 +684,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="disagg">
   <div class="sh"><span class="n">12</span><h2>Disaggregated serving: prefill and decode on different GPUs</h2></div>
   <p class="to"><b class="v v-c">CHOICE</b><span class="g">▲ no prefill–decode interference; each side sized for its job</span><span class="c">▼ KV transfer; prefill:decode GPU ratio to keep matched to traffic; no raw throughput gain</span><span class="u">✓ large fleets with strict first-token and per-token targets</span><span class="x">✗ small deployments</span></p>
-  <p class="cap">Section 01 showed the two phases need different things: prefill is compute-bound, decode is memory-bound. When both run on the same GPU, a new prompt's prefill competes with decoding: without chunked prefill (splitting a long prompt into pieces mixed with decode steps), every running request stops getting tokens until it finishes; with it, they slow down instead. <b>Disaggregated serving</b> gives prefill and decode their own GPUs and ships each request's KV cache (section 02) from the prefill GPU to the decode GPU once its prompt is done.</p>
+  <p class="cap">Section 01 showed the two phases need different things: prefill is <a class="gl" href="#g-compute">compute-bound</a>, decode is <a class="gl" href="#g-memory">memory-bound</a>. When both run on the same GPU, a new prompt's prefill competes with decoding: without <a class="gl" href="#g-chunked">chunked prefill</a> (splitting a long prompt into pieces mixed with decode steps), every running request stops getting tokens until it finishes; with it, they slow down instead. <b>Disaggregated serving</b> gives prefill and decode their own GPUs and ships each request's KV cache (section 02) from the prefill GPU to the decode GPU once its prompt is done.</p>
   <ul class="cap">
     <li><b>Aggregated</b> (the usual setup, with in-flight batching from section 03): both GPUs do both jobs.</li>
     <li><b>Disaggregated</b>: GPU 0 only prefills, GPU 1 only decodes. Same two GPUs, so the comparison is fair.</li>
@@ -695,13 +695,13 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <div class="note" id="dg-note"></div>
     <div class="stats" id="dg-stats"></div>
   </div>
-  <p class="cap">What you trade: the KV-cache transfer adds a little to the time to first token and needs a fast link (NVLink inside a server, InfiniBand between servers), and the gain depends on load and on that link. In return, decode runs without stalls, so the time per output token stays steady, and each pool can be sized, split (section 04) and even built from different GPUs for its own job. It pays off most for long prompts with moderate-length answers. It was introduced by research systems such as DistServe and Splitwise and is supported today by NVIDIA Dynamo, TensorRT-LLM, vLLM and SGLang.</p>
+  <p class="cap">What you trade: the KV-cache transfer adds a little to the <a class="gl" href="#g-ttft">time to first token</a> and needs a fast link (<a class="gl" href="#g-nvlink">NVLink</a> inside a server, <a class="gl" href="#g-ib">InfiniBand</a> between servers), and the gain depends on load and on that link. In return, decode runs without stalls, so the time per output token stays steady, and each pool can be sized, split (section 04) and even built from different GPUs for its own job. It pays off most for long prompts with moderate-length answers. It was introduced by research systems such as DistServe and Splitwise and is supported today by NVIDIA Dynamo, TensorRT-LLM, <a class="gl" href="#g-vllm">vLLM</a> and SGLang.</p>
 </section>
 
 <div class="part"><span>PART III</span><h3>Deeper dive</h3><p class="cap">Optional. Training and its memory, what modern LLMs change, how RoPE encodes word order, and fine-tuning with LoRA.</p></div>
 <section id="backward">
   <div class="sh"><span class="n">A1</span><h2>Backward pass &amp; training memory</h2></div>
-  <p class="cap">Inference only ever runs forward. Training runs the gradient back through every stage, and that is where the activation memory that sequence parallelism saves (section 04.5) comes from.</p>
+  <p class="cap">Inference only ever runs forward. Training runs the gradient back through every stage, and that is where the <a class="gl" href="#g-actmem">activation memory</a> that sequence parallelism saves (section 04.5) comes from.</p>
   <div class="fig">
     <div class="controls"><button class="btn solid" id="bw-prev" type="button">◀ Prev</button><button class="btn solid" id="bw-next" type="button">Next ▶</button><button class="btn solid" id="bw-play" type="button">Play all</button><span class="spd" aria-label="Animation speed">speed</span>
       <span id="bw-extra" style="display:none"><span class="seg" id="bw-rc"></span></span></div>
@@ -789,7 +789,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 
 <section id="lora">
   <div class="sh"><span class="n">A4</span><h2>Fine-tuning with LoRA</h2></div>
-  <p class="cap"><b>Fine-tuning</b> means training an existing model a little more so it gets better at one job, such as answering in your company's style. Updating every weight is expensive: for a 7-billion-parameter model, training needs about 16 bytes per weight (section A1), so roughly 110 GB before any activations. <b>LoRA</b> (low-rank adaptation) freezes the original weights and learns a small <b>add-on</b> next to some of the weight matrices instead. This chapter shows its shapes, where it goes, what happens during training, and the two ways to serve it.</p>
+  <p class="cap"><b>Fine-tuning</b> means training an existing model a little more so it gets better at one job, such as answering in your company's style. Updating every weight is expensive: for a 7-billion-parameter model, training needs about 16 bytes per weight (section A1), so roughly 110 GB before any <a class="gl" href="#g-act">activations</a>. <b>LoRA</b> (low-rank adaptation) freezes the original weights and learns a small <b>add-on</b> next to some of the weight matrices instead. This chapter shows its shapes, where it goes, what happens during training, and the two ways to serve it.</p>
 </section>
 
 <section id="lora-shapes">
@@ -827,7 +827,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 
 <section id="lora-train">
   <div class="sh"><span class="n">A4.3</span><h2>What happens during training</h2></div>
-  <p class="cap">The forward pass runs both paths: the frozen W and the small A·B detour, added together. The backward pass still sends gradients <b>through</b> W, because earlier layers need them, but W itself is never updated. Only A and B receive updates, so only they need gradients kept and optimizer state (the extra numbers Adam stores for every trained weight). That is where the memory saving comes from. Step through it.</p>
+  <p class="cap">The forward pass runs both paths: the frozen W and the small A·B detour, added together. The backward pass still sends gradients <b>through</b> W, because earlier layers need them, but W itself is never updated. Only A and B receive updates, so only they need gradients kept and <a class="gl" href="#g-optstate">optimizer state</a> (the extra numbers <a class="gl" href="#g-adam">Adam</a> stores for every trained weight). That is where the memory saving comes from. Step through it.</p>
   <div class="fig">
     <div class="controls"><button class="btn" id="lt-prev" type="button">◀ Prev</button><button class="btn" id="lt-next" type="button">Next ▶</button><button class="btn" id="lt-play" type="button">Play</button><span class="spd" aria-label="Animation speed">speed</span></div>
     <div class="chips" id="lt-chips"></div>
@@ -856,11 +856,11 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <ul class="cap">
     <li><b>Bytes first.</b> A byte is 8 bits, so it has only 256 possible values, yet UTF-8 writes any character in the world as 1–4 of them: 1 for English letters, 2 for é or Arabic, 3 for Hindi, Telugu or Chinese, 4 for emoji. The first byte says how many follow.</li>
     <li><b>Split at spaces and punctuation.</b> The space stays attached to the word after it, so " the" and "the" are different tokens with different IDs.</li>
-    <li><b>Merge.</b> The vocabulary is learned <i>before</i> the model trains, by counting, not by gradients: start from the 256 bytes, merge the most frequent adjacent pair into a new token, repeat until a chosen size (32k–200k entries). This is <b>BPE</b> (byte-pair encoding). The result is frozen; what the model learns is one embedding row per entry. Common words and characters (" the", é, न) end up as one token; rare words, typos and less-seen scripts break into more, smaller pieces.</li>
-    <li><b>Never unknown.</b> The 256 bytes stay in the vocabulary, so a rare character is spelled as its bytes: 🦜 is 4 tokens. Byte-level BPE (GPT, Llama 3) starts from bytes; SentencePiece (Llama 2, Gemma) starts from characters and keeps byte tokens as a <b>fallback</b>. Older tokenizers without bytes (BERT) turned unseen characters into [UNK] and lost them.</li>
+    <li><b>Merge.</b> The vocabulary is learned <i>before</i> the model trains, by counting, not by gradients: start from the 256 bytes, merge the most frequent adjacent pair into a new token, repeat until a chosen size (32k–200k entries). This is <b><a class="gl" href="#g-bpe">BPE</a></b> (byte-pair encoding). The result is frozen; what the model learns is one embedding row per entry. Common words and characters (" the", é, न) end up as one token; rare words, typos and less-seen scripts break into more, smaller pieces.</li>
+    <li><b>Never unknown.</b> The 256 bytes stay in the vocabulary, so a rare character is spelled as its bytes: 🦜 is 4 tokens. Byte-level BPE (GPT, Llama 3) starts from bytes; SentencePiece (Llama 2, Gemma) starts from characters and keeps byte tokens as a <b>fallback</b>. Older <a class="gl" href="#g-tokenizer">tokenizers</a> without bytes (BERT) turned unseen characters into [UNK] and lost them.</li>
     <li><b>Counts: words ≤ tokens ≤ bytes.</b> A token does not cross a word boundary, so every word is at least one token (about 1.3 per word in English). Tokens are usually fewer than characters (about 4 characters per token in English), but a rare character with no merge takes one token per byte, so tokens can outnumber characters.</li>
   </ul>
-  <p class="cap">Why it matters for serving: every limit and cost on this page counts <b>tokens</b>, not words. The same sentence can cost several times more tokens (often 3–10×, sometimes more) in a language the tokenizer saw little of, and prefix caching (section 07.2) only reuses blocks whose token IDs match exactly. When streaming, a character split into byte tokens is held back until its last byte arrives (otherwise you briefly see &#xFFFD;). Adding tokens later, say for Telugu, adds embedding rows that start untrained. The model turns each ID into a vector by looking up one row of the embedding table (section 00.3); in training, only those looked-up rows get a gradient (section A1).</p>
+  <p class="cap">Why it matters for serving: every limit and cost on this page counts <b>tokens</b>, not words. The same sentence can cost several times more tokens (often 3–10×, sometimes more) in a language the tokenizer saw little of, and <a class="gl" href="#g-prefixcache">prefix caching</a> (section 07.2) only reuses blocks whose token IDs match exactly. When streaming, a character split into byte tokens is held back until its last byte arrives (otherwise you briefly see &#xFFFD;). Adding tokens later, say for Telugu, adds embedding rows that start untrained. The model turns each ID into a vector by looking up one row of the embedding table (section 00.3); in training, only those looked-up rows get a gradient (section A1).</p>
   <div class="fig">
     <div class="controls"><div class="seg" id="tk2-seg"></div></div>
     <div class="controls" style="margin-top:8px"><label class="ctl" style="flex:1">or type your own <input type="text" id="tk2-in" maxlength="60" style="flex:1;min-width:180px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label></div>
@@ -910,7 +910,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 
 <section id="x-softmax">
   <div class="sh"><span class="n">X3</span><h2>Softmax and temperature</h2></div>
-  <p class="cap"><b>Softmax</b> turns a list of scores (any numbers, positive or negative) into weights that are all positive and add up to 1. Two steps: raise e to the power of each score, so bigger scores grow much bigger and everything becomes positive; then divide each result by their total. Attention uses it to turn match scores into shares (section 00.2), and the LM head uses it to turn logits into next-token probabilities.</p>
+  <p class="cap"><b>Softmax</b> turns a list of scores (any numbers, positive or negative) into weights that are all positive and add up to 1. Two steps: raise e to the power of each score, so bigger scores grow much bigger and everything becomes positive; then divide each result by their total. Attention uses it to turn match scores into shares (section 00.2), and the LM head uses it to turn <a class="gl" href="#g-logits">logits</a> into next-token probabilities.</p>
   <p class="cap"><b>Temperature</b> divides the scores before softmax. Below 1 it sharpens the weights towards the top score; above 1 it flattens them. Dividing attention scores by √d_head works the same way: it keeps scores from growing with d_head, so softmax does not put almost all the weight on one token.</p>
   <div class="fig">
     <div class="controls"><label class="ctl">temperature <span class="mono" id="xs-tv"></span><input type="range" id="xs-t" min="1" max="30" value="10"></label></div>
@@ -943,7 +943,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <div class="note" id="xd-note" style="margin-top:10px"></div>
   </div>
   <p class="cap"><b>Temperature.</b> T above 1 flattens the teacher's probabilities so the small ones become visible; T below 1 sharpens them, which is what you want when sampling text, not when teaching. Hinton et al. (2015), the paper that introduced this, used values as high as 20.</p>
-  <p class="cap"><b>The loss, in full.</b> loss = α·CE(student, right answer) + (1−α)·T²·KL(teacher_T ∥ student_T). Both models' logits are divided by the same T before the softmax. Softening shrinks the gradients by about 1/T², so the KL term is multiplied by T² to keep the two parts balanced as T changes. KL(teacher ∥ student), the <i>forward</i> KL, pushes the student to cover everything the teacher considers possible. The <i>reverse</i> KL(student ∥ teacher) instead lets it focus on the teacher's most likely answers, which suits a small student that cannot copy everything.</p>
+  <p class="cap"><b>The loss, in full.</b> loss = α·CE(student, right answer) + (1−α)·T²·KL(teacher_T ∥ student_T). Both models' <a class="gl" href="#g-logits">logits</a> are divided by the same T before the softmax. Softening shrinks the gradients by about 1/T², so the KL term is multiplied by T² to keep the two parts balanced as T changes. KL(teacher ∥ student), the <i>forward</i> KL, pushes the student to cover everything the teacher considers possible. The <i>reverse</i> KL(student ∥ teacher) instead lets it focus on the teacher's most likely answers, which suits a small student that cannot copy everything.</p>
   <p class="cap"><b>How it is done in practice</b></p>
   <ol class="cap">
     <li><b>Pick a teacher</b> that is stronger on the task and whose licence allows training on its outputs: many model licences forbid it.</li>
@@ -2848,7 +2848,7 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
   list.forEach(n=>{const span=document.createElement('span');span.innerHTML=secLink(n.nodeValue.replace(/&/g,'&amp;').replace(/</g,'&lt;'));n.replaceWith(...span.childNodes);});
   const back=document.createElement('button');back.type='button';back.className='backbtn';back.textContent='← back';back.hidden=true;document.body.appendChild(back);
   let ret=null;
-  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.closest('nav'))return;ret=window.scrollY;back.hidden=false;},true);
+  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.closest('nav')||e.defaultPrevented)return;ret=window.scrollY;back.hidden=false;},true);
   back.onclick=()=>{if(ret!==null)window.scrollTo({top:ret,behavior:'smooth'});ret=null;back.hidden=true;};
 })();
 

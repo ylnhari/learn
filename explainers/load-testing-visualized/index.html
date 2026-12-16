@@ -244,9 +244,9 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="open-closed">
   <div class="sh"><span class="n">01</span><h2>Open vs closed load, and the lie called coordinated omission</h2></div>
   <ul class="cap">
-    <li><b>Closed model:</b> a fixed number of virtual users; each sends its next request only after the previous one answers. If the server slows down, the users slow down with it.</li>
-    <li><b>Open model:</b> requests start on a schedule (say 100 per second) whether or not earlier ones have finished, the way independent internet users behave.</li>
-    <li><b>Coordinated omission:</b> when the server stalls, a closed-model tool stops sending, so the requests that <i>would</i> have waited are never measured. The stall shows up as one slow sample instead of hundreds. The tail percentiles look great exactly when users suffer.</li>
+    <li><b><a class="gl" href="#g-closed">Closed model</a>:</b> a fixed number of virtual users; each sends its next request only after the previous one answers. If the server slows down, the users slow down with it.</li>
+    <li><b><a class="gl" href="#g-open">Open model</a>:</b> requests start on a schedule (say 100 per second) whether or not earlier ones have finished, the way independent internet users behave.</li>
+    <li><b><a class="gl" href="#g-co">Coordinated omission</a>:</b> when the server stalls, a closed-model tool stops sending, so the requests that <i>would</i> have waited are never measured. The stall shows up as one slow sample instead of hundreds. The tail <a class="gl" href="#g-pct">percentiles</a> look great exactly when users suffer.</li>
     <li><b>Fix:</b> use an open-model generator (k6 <span class="mono">constant-arrival-rate</span>, wrk2, Vegeta), or measure each request from the time it <i>should</i> have been sent. Closed is still right when the real system is closed, such as a fixed pool of batch workers.</li>
   </ul>
   <p class="cap">Try it: the server answers in 5 ms (so 100 requests per second keeps it 50% busy) but freezes for 1 second at t = 2 s (a garbage-collection pause, a lock, a slow disk). Both tools aim at 100 requests per second; the closed tool's single user waits 5 ms between requests to get there.</p>
@@ -262,7 +262,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <div class="sh"><span class="n">02</span><h2>How requests arrive: constant, Poisson, bursty</h2></div>
   <ul class="cap">
     <li><b>Constant:</b> exactly one request every 1/rate seconds. Useful for a clean baseline, but no real traffic looks like this, so it overstates capacity.</li>
-    <li><b>Poisson:</b> random gaps with the same average, as if each request came from a different independent user. Small bursts happen naturally. The default in most LLM benchmark tools.</li>
+    <li><b><a class="gl" href="#g-poisson">Poisson</a>:</b> random gaps with the same average, as if each request came from a different independent user. Small bursts happen naturally. The default in most LLM benchmark tools.</li>
     <li><b>Bursty:</b> clusters of requests with quiet gaps (retries, cron jobs, a page fanning out, a viral moment). Real traffic is often burstier than Poisson, so Poisson is a floor, not a worst case. Tools model this with a gamma distribution (vLLM <span class="mono">--burstiness</span>, NVIDIA AIPerf <span class="mono">--arrival-smoothness</span>; below 1 = burstier than Poisson).</li>
     <li><b>Trace replay:</b> replaying real, anonymized traffic with its timing and payload sizes. The gold standard when you have it.</li>
   </ul>
@@ -277,7 +277,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 
 <section id="queueing">
   <div class="sh"><span class="n">03</span><h2>Queueing in three laws</h2></div>
-  <p class="cap">Three results explain most load-test surprises: how many requests are in flight (Little's Law), how waiting grows as a server fills up (the utilization curve), and why one slow component makes many user requests slow (tail amplification). Each has its own figure below.</p>
+  <p class="cap">Three results explain most load-test surprises: how many requests are in flight (<a class="gl" href="#g-little">Little's Law</a>), how waiting grows as a server fills up (the <a class="gl" href="#g-util">utilization</a> curve), and why one slow component makes many user requests slow (tail amplification). Each has its own figure below.</p>
 </section>
 
 <section id="little">
@@ -297,7 +297,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="util">
   <div class="sh"><span class="n">03.2</span><h2>The utilization curve: waiting grows as ρ / (1 − ρ)</h2></div>
   <ul class="cap">
-    <li><b>Utilization ρ</b> is the fraction of time the server is busy. For the simplest queue (random arrivals, random service, one server, called M/M/1), the average wait in line is <b>ρ / (1 − ρ)</b> service times.</li>
+    <li><b><a class="gl" href="#g-util">Utilization ρ</a></b> is the fraction of time the server is busy. For the simplest queue (random arrivals, random service, one server, called M/M/1), the average wait in line is <b>ρ / (1 − ρ)</b> service times.</li>
     <li>50% → 1 service time of waiting. 70% → 2.3. 80% → 4. 90% → 9. 95% → 19. The curve is not exponential and has no magic knee; every step toward 100% costs more than the last.</li>
     <li><b>Variability multiplies it.</b> Kingman's formula for general queues scales the wait by (c<sub>a</sub>² + c<sub>s</sub>²) / 2, where c<sub>a</sub> and c<sub>s</sub> measure how variable arrivals and service times are. Bursty traffic or a mix of tiny and huge requests moves the whole curve up; uniform requests move it down.</li>
     <li>This is why capacity plans aim for 50–70% at peak: the remaining headroom is what keeps the wait short, not wasted money.</li>
@@ -312,7 +312,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="fanout">
   <div class="sh"><span class="n">03.3</span><h2>Tail amplification: why p99 matters more than the average</h2></div>
   <ul class="cap">
-    <li>If one user request calls N backends in parallel and waits for all of them, it is slow if <i>any</i> of them is slow: P(slow) = 1 − (1 − q)<sup>N</sup>, where q is the chance one call is slow (0.01 for its p99).</li>
+    <li>If one user request calls N backends in parallel and waits for all of them, it is slow if <i>any</i> of them is slow: P(slow) = 1 − (1 − q)<sup>N</sup>, where q is the chance one call is slow (0.01 for its <a class="gl" href="#g-pct">p99</a>).</li>
     <li>N = 10 → 9.6% of user requests hit somebody's p99. N = 100 → 63%, the example in Google's "The Tail at Scale".</li>
     <li>With enough fan-out (about 70 calls or more) a backend's p99 becomes the front end's median. Report p50, p90, p99, p99.9 and max; never only the mean. The formula assumes calls are independent; shared causes (a GC pause, a hot shard) make it worse.</li>
   </ul>
@@ -329,9 +329,9 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <div class="sh"><span class="n">04</span><h2>The six test types, in the order to run them</h2></div>
   <ul class="cap">
     <li>Run them in order: each one assumes the previous passed. A smoke test failure makes every later number meaningless.</li>
-    <li>Use an open-model, Poisson (or burstier) arrival pattern for everything after the baseline, and warm up before measuring (JIT compilation, caches, connection pools, and CUDA graph capture — see <a href="../torch-compile-cuda-graphs/#cold-start">torch.compile &amp; CUDA Graphs, Visualized</a>).</li>
-    <li>The stepped test produces the number everything else is built on: <b>R<sub>sla</sub></b>, the highest rate one pod sustains inside the latency target with zero errors (section 07 turns it into replica counts).</li>
-    <li>Hold each load level long enough for the tail to settle: a p99 needs thousands of samples per step to be stable, a p99.9 tens of thousands.</li>
+    <li>Use an <a class="gl" href="#g-open">open-model</a>, <a class="gl" href="#g-poisson">Poisson</a> (or burstier) arrival pattern for everything after the baseline, and warm up before measuring (JIT compilation, caches, connection pools, and CUDA graph capture — see <a href="../torch-compile-cuda-graphs/#cold-start">torch.compile &amp; CUDA Graphs, Visualized</a>).</li>
+    <li>The stepped test produces the number everything else is built on: <b><a class="gl" href="#g-rsla">R<sub>sla</sub></a></b>, the highest rate one pod sustains inside the latency target with zero errors (section 07 turns it into replica counts).</li>
+    <li>Hold each load level long enough for the tail to settle: a <a class="gl" href="#g-pct">p99</a> needs thousands of samples per step to be stable, a p99.9 tens of thousands.</li>
     <li>Pass/fail always includes errors and timeouts, never only latency of the requests that succeeded.</li>
   </ul>
   <div class="fig">
@@ -344,7 +344,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 
 <section id="telemetry">
   <div class="sh"><span class="n">05</span><h2>What to watch besides latency</h2></div>
-  <p class="cap">A failing p99 is a symptom. Six places cause most of them: time spent in stages before the real work, CPU throttling, memory and garbage collection, GPU metrics that mislead, connection and DNS behaviour, and health probes that kill healthy pods. A useful habit is the USE method for every resource (Utilization, Saturation, Errors) and the RED method for every service (Rate, Errors, Duration).</p>
+  <p class="cap">A failing <a class="gl" href="#g-pct">p99</a> is a symptom. Six places cause most of them: time spent in stages before the real work, CPU throttling, memory and garbage collection, GPU metrics that mislead, connection and DNS behaviour, and health probes that kill healthy pods. A useful habit is the USE method for every resource (Utilization, Saturation, Errors) and the RED method for every service (Rate, Errors, Duration).</p>
 </section>
 
 <section id="breakdown">
@@ -364,9 +364,9 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="cpu">
   <div class="sh"><span class="n">05.2</span><h2>CPU throttling: frozen while the CPU graph looks low</h2></div>
   <ul class="cap">
-    <li>A Kubernetes CPU <b>limit</b> becomes a quota per 100 ms period: a limit of 1 CPU means 100 ms of CPU time per 100 ms, shared by all the container's threads.</li>
+    <li>A Kubernetes CPU <b>limit</b> becomes a <a class="gl" href="#g-cfs">quota</a> per 100 ms period: a limit of 1 CPU means 100 ms of CPU time per 100 ms, shared by all the container's threads.</li>
     <li>A request that runs 4 threads burns the quota four times as fast, then the whole container is frozen until the next period starts. Per-minute CPU graphs average this away and look healthy.</li>
-    <li>Watch <span class="mono">container_cpu_cfs_throttled_periods_total</span> divided by <span class="mono">container_cpu_cfs_periods_total</span>. Persistent throttling of more than a few percent of periods shows up directly in p99.</li>
+    <li>Watch <span class="mono">container_cpu_cfs_throttled_periods_total</span> divided by <span class="mono">container_cpu_cfs_periods_total</span>. Persistent throttling of more than a few percent of periods shows up directly in <a class="gl" href="#g-pct">p99</a>.</li>
     <li>Other CPU suspects: high <i>sys</i> time (syscalls, lock contention, logging), run-queue length, Python's GIL or blocking code inside an async loop, Node event-loop lag, exhausted thread pools.</li>
   </ul>
   <div class="fig">
@@ -382,7 +382,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <li><b>Healthy:</b> a sawtooth that climbs and returns to the same floor after each garbage collection (GC).</li>
     <li><b>Leak:</b> the floor ratchets up. Hours later the container crosses its memory limit, the kernel kills it, and Kubernetes reports <b>OOMKilled, exit code 137</b> (128 + signal 9, SIGKILL).</li>
     <li><b>Native leak:</b> memory outside the language heap (C libraries, NumPy or PyTorch tensors, direct buffers, allocator fragmentation). Heap graphs stay flat while the container's resident memory (RSS) climbs. Always graph RSS too.</li>
-    <li><b>GC pauses:</b> stop-the-world pauses line up with p99 spikes. Track allocation rate, pause time and the share of CPU spent in GC.</li>
+    <li><b>GC pauses:</b> stop-the-world pauses line up with <a class="gl" href="#g-pct">p99</a> spikes. Track allocation rate, pause time and the share of CPU spent in GC.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="mg-seg"></div></div>
@@ -441,11 +441,11 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="pitfalls">
   <div class="sh"><span class="n">06</span><h2>Pitfalls that make results lie</h2></div>
   <ul class="cap">
-    <li><b>Averaging percentiles:</b> the average of two pods' p95 is not the p95 of anything. Merge the raw data or mergeable histograms (HdrHistogram, t-digest, DDSketch, Prometheus histograms), then take the percentile.</li>
+    <li><b>Averaging percentiles:</b> the average of two pods' <a class="gl" href="#g-pct">p95</a> is not the p95 of anything. Merge the raw data or mergeable histograms (HdrHistogram, t-digest, DDSketch, Prometheus histograms), then take the percentile.</li>
     <li><b>Hiding failures:</b> fast 503 errors pull the median <i>down</i>. A failing server can look faster.</li>
     <li><b>Saturated load generator:</b> if the tool runs out of CPU, threads, file descriptors or ports, you are measuring the tool. Watch its CPU (keep it under ~70%) and scheduled vs started requests (k6 reports <span class="mono">dropped_iterations</span>).</li>
     <li><b>Unrealistic inputs:</b> repeating a few payloads makes every cache hit and hides big-payload costs.</li>
-    <li>Also: coordinated omission (section 01), skipping warm-up, and testing over a VPN or from a laptop instead of from where real callers are.</li>
+    <li>Also: <a class="gl" href="#g-co">coordinated omission</a> (section 01), skipping warm-up, and testing over a VPN or from a laptop instead of from where real callers are.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="pf-seg"></div></div>
@@ -457,13 +457,13 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 
 <section id="sizing">
   <div class="sh"><span class="n">07</span><h2>From test results to replicas and autoscaling</h2></div>
-  <p class="cap">The one number to take from the stepped test (section 04) is <b>R<sub>sla</sub></b>: the highest request rate one pod can take, with Poisson or bursty arrivals, while p95 (or p99) stays inside the target and errors stay at zero. Everything below is arithmetic on that number.</p>
+  <p class="cap">The one number to take from the stepped test (section 04) is <b><a class="gl" href="#g-rsla">R<sub>sla</sub></a></b>: the highest request rate one pod can take, with <a class="gl" href="#g-poisson">Poisson</a> or bursty arrivals, while <a class="gl" href="#g-pct">p95</a> (or p99) stays inside the target and errors stay at zero. Everything below is arithmetic on that number.</p>
 </section>
 
 <section id="replicas">
   <div class="sh"><span class="n">07.1</span><h2>How many replicas</h2></div>
   <ul class="cap">
-    <li>Normal operation: run each pod at a fraction of R<sub>sla</sub> (50–70%) so bursts and a lost pod don't breach the target: <b>replicas = ⌈peak ÷ (u × R<sub>sla</sub>)⌉</b>.</li>
+    <li>Normal operation: run each pod at a fraction of <a class="gl" href="#g-rsla">R<sub>sla</sub></a> (50–70%) so bursts and a lost pod don't breach the target: <b>replicas = ⌈peak ÷ (u × R<sub>sla</sub>)⌉</b>.</li>
     <li>Failure: with pods spread over Z zones, losing one zone leaves (Z − 1)/Z of them, and those must still carry the peak at no more than R<sub>sla</sub>.</li>
     <li>Take the larger of the two and round up to a multiple of Z so zones stay even.</li>
   </ul>
@@ -477,7 +477,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="autoscale">
   <div class="sh"><span class="n">07.2</span><h2>Autoscaling lag: headroom must cover the delay</h2></div>
   <ul class="cap">
-    <li>The Horizontal Pod Autoscaler (HPA) re-evaluates every 15 s by default and scales up with no stabilization window (scale-down waits 300 s). Before that, the metric itself lags: scrape interval and averaging window.</li>
+    <li>The Horizontal Pod Autoscaler (<a class="gl" href="#g-hpa">HPA</a>) re-evaluates every 15 s by default and scales up with no stabilization window (scale-down waits 300 s). Before that, the metric itself lags: scrape interval and averaging window.</li>
     <li>A new pod then needs a node (if none is free) and its own cold start: image pull, model download, compilation, warm-up. For GPU services that can be minutes.</li>
     <li>Rule: the headroom left when scale-out triggers must absorb traffic growth for the whole delay. The slower the cold start, the <b>lower</b> the trigger.</li>
     <li>Scale on what saturates: in-flight requests, queue depth or requests per second for I/O-bound and GPU services, not CPU percent.</li>
@@ -494,7 +494,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <div class="sh"><span class="n">08</span><h2>Guardrails to verify under load</h2></div>
   <ul class="cap">
     <li><b>Retries multiply:</b> 3 layers that each try 4 times turn one failing call into 4³ = 64 calls at the bottom (Google SRE book). Retry at one layer, with exponential backoff and jitter, and cap retries with a budget (about 10% of requests).</li>
-    <li><b>Shed load early:</b> past capacity, an unbounded queue makes every request late, so useful throughput (goodput) collapses. Rejecting the excess quickly (429 or 503) keeps goodput at capacity.</li>
+    <li><b>Shed load early:</b> past capacity, an unbounded queue makes every request late, so useful throughput (<a class="gl" href="#g-goodput">goodput</a>) collapses. Rejecting the excess quickly (429 or 503) keeps goodput at capacity.</li>
     <li><b>Timeouts shrink inward:</b> each caller's timeout must be longer than the one below it, ideally by passing a deadline down, so no service keeps working on a request its caller already abandoned.</li>
     <li>Circuit breakers and bulkheads: isolate slow or heavy endpoints in their own pools so they can't starve the fast path.</li>
   </ul>
@@ -510,8 +510,8 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="llm">
   <div class="sh"><span class="n">09</span><h2>Load testing an LLM endpoint</h2></div>
   <ul class="cap">
-    <li><b>Measure the stream, not just the end:</b> time to first token (<b>TTFT</b>: queue + prefill), inter-token latency (<b>ITL</b>, the gap between tokens; TPOT is a request's average of those gaps), and end-to-end = TTFT + ITL × (output tokens − 1). Test with streaming on.</li>
-    <li><b>Goodput</b>, not throughput: the request rate at which, say, 90% of requests meet both a TTFT and an ITL target. A server can produce many tokens per second and still miss every target.</li>
+    <li><b>Measure the stream, not just the end:</b> time to first token (<b><a class="gl" href="#g-ttft">TTFT</a></b>: queue + prefill), inter-token latency (<b><a class="gl" href="#g-ttft">ITL</a></b>, the gap between tokens; TPOT is a request's average of those gaps), and end-to-end = TTFT + ITL × (output tokens − 1). Test with streaming on.</li>
+    <li><b><a class="gl" href="#g-goodput">Goodput</a></b>, not throughput: the request rate at which, say, 90% of requests meet both a TTFT and an ITL target. A server can produce many tokens per second and still miss every target.</li>
     <li><b>Lengths decide the cost:</b> sample prompt and output lengths from real traffic. Fixed short prompts hide long-prompt prefill spikes; identical prompts fake a 100% prefix-cache hit rate.</li>
     <li><b>Server-side signals</b> (vLLM names): <span class="mono">num_requests_waiting</span> (queue), <span class="mono">kv_cache_usage_perc</span> (near 1.0 means preemption is coming), <span class="mono">num_preemptions</span>, and the TTFT and ITL histograms.</li>
     <li>How the scheduler causes these curves (token budget, chunked prefill, prefix caching, preemption) is on the <a href="../llm-inference-visualized/#sched">LLM Inference page, section 07.1</a>.</li>
@@ -528,13 +528,13 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <div class="sh"><span class="n">X1</span><h2>Interview questions, with answers</h2></div>
   <p class="cap">Click a question to open its answer. Each links to the section that shows it.</p>
   <div class="qa">
-    <details><summary>The service passed at 250 requests/s in the load test but breaches its target at 150 requests/s in production. Why?</summary><p>The test was easier than reality. Usual causes: a closed-model or constant-rate generator (no bursts, and coordinated omission hides the tail, section 01 and section 02); a few repeated payloads (every cache hit, no large inputs, section 06); a warm, single-tenant test environment; or production has fan-out, retries or noisy neighbours the test lacked (section 03.3 and section 08). Rerun open-model with bursty or replayed traffic and real payload sizes.</p></details>
-    <details><summary>Average latency is 10 ms and CPU is 45%, yet p99 is 400 ms. Where do you look?</summary><p>At what averages hide. In order: CPU throttling from the CFS quota (throttled periods ratio, section 05.2); GC pauses lining up with the spikes (section 05.3); queue time vs service time in traces (section 05.1); lock or connection-pool contention; a blocked event loop or the GIL; DNS, TLS handshakes or proxy retries (section 05.5); and occasional huge requests blocking small ones.</p></details>
+    <details><summary>The service passed at 250 requests/s in the load test but breaches its target at 150 requests/s in production. Why?</summary><p>The test was easier than reality. Usual causes: a <a class="gl" href="#g-closed">closed-model</a> or constant-rate generator (no bursts, and <a class="gl" href="#g-co">coordinated omission</a> hides the tail, section 01 and section 02); a few repeated payloads (every cache hit, no large inputs, section 06); a warm, single-tenant test environment; or production has fan-out, retries or noisy neighbours the test lacked (section 03.3 and section 08). Rerun <a class="gl" href="#g-open">open-model</a> with bursty or replayed traffic and real payload sizes.</p></details>
+    <details><summary>Average latency is 10 ms and CPU is 45%, yet p99 is 400 ms. Where do you look?</summary><p>At what averages hide. In order: CPU throttling from the <a class="gl" href="#g-cfs">CFS quota</a> (throttled periods ratio, section 05.2); GC pauses lining up with the spikes (section 05.3); queue time vs service time in traces (section 05.1); lock or connection-pool contention; a blocked event loop or the GIL; DNS, TLS handshakes or proxy retries (section 05.5); and occasional huge requests blocking small ones. Watch <a class="gl" href="#g-pct">p99</a> stages directly.</p></details>
     <details><summary>Why run a soak test for hours instead of 10 minutes?</summary><p>Slow problems need time: memory or descriptor leaks ratcheting toward a limit, GC getting worse as the heap fills, fragmentation causing an out-of-memory error, thermal throttling, logs filling a disk, and anything periodic: token and certificate expiry and refresh, cache expiry, cron jobs, log rotation. Run longer than the longest such cycle (section 05.3).</p></details>
     <details><summary>How do you know the load generator isn't the bottleneck?</summary><p>Watch the generator like a server: CPU under about 70%, memory, open file descriptors, ephemeral ports. Compare scheduled and started requests (k6 <span class="mono">dropped_iterations</span>), and check that adding a second generator doesn't change the result. Run it in the same network as real callers (section 06).</p></details>
     <details><summary>How can one slow request kill a healthy pod?</summary><p>If the liveness probe is served by the same busy worker, it times out (1 s by default). After 3 failures the kubelet restarts the pod, its traffic shifts to the others, and they fail the same way (section 05.6).</p></details>
-    <details><summary>What changes when load testing a GPU or LLM endpoint?</summary><p>Measure TTFT, inter-token latency and goodput instead of one latency; use real prompt and output length distributions; watch KV cache usage, waiting requests and preemptions; don't trust nvidia-smi GPU-Util, use SM, tensor and DRAM activity; expect slow cold starts (model download, compilation, CUDA graph capture) and shape-driven recompilation (section 05.4 and section 09).</p></details>
-    <details><summary>Your p95 is fine on every pod. Is the service's p95 fine?</summary><p>Not necessarily. Percentiles can't be averaged or combined: a small pod with a slow tail barely moves the average of p95s but can dominate the merged distribution. Merge histograms, then compute the percentile (section 06).</p></details>
+    <details><summary>What changes when load testing a GPU or LLM endpoint?</summary><p>Measure <a class="gl" href="#g-ttft">TTFT, inter-token latency</a> and <a class="gl" href="#g-goodput">goodput</a> instead of one latency; use real prompt and output length distributions; watch KV cache usage, waiting requests and preemptions; don't trust nvidia-smi GPU-Util, use SM, tensor and DRAM activity; expect slow cold starts (model download, compilation, CUDA graph capture) and shape-driven recompilation (section 05.4 and section 09).</p></details>
+    <details><summary>Your p95 is fine on every pod. Is the service's p95 fine?</summary><p>Not necessarily. <a class="gl" href="#g-pct">Percentiles</a> can't be averaged or combined: a small pod with a slow tail barely moves the average of p95s but can dominate the merged distribution. Merge histograms, then compute the percentile (section 06).</p></details>
     <details><summary>What utilization should a service run at, and why not 90%?</summary><p>At 90% the average wait is about 9 service times for a random queue and more with bursty traffic (section 03.2). Aim for 50–70% at peak so bursts, a lost zone and autoscaling lag all fit in the headroom (section 07.1 and section 07.2).</p></details>
   </div>
 </section>
@@ -1085,7 +1085,7 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
   list.forEach(n=>{const span=document.createElement('span');span.innerHTML=secLink(n.nodeValue.replace(/&/g,'&amp;').replace(/</g,'&lt;'));n.replaceWith(...span.childNodes);});
   const back=document.createElement('button');back.type='button';back.className='backbtn';back.textContent='← back';back.hidden=true;document.body.appendChild(back);
   let ret=null;
-  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.closest('nav'))return;ret=window.scrollY;back.hidden=false;},true);
+  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.closest('nav')||e.defaultPrevented)return;ret=window.scrollY;back.hidden=false;},true);
   back.onclick=()=>{if(ret!==null)window.scrollTo({top:ret,behavior:'smooth'});ret=null;back.hidden=true;};
 })();
 

@@ -255,8 +255,8 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <ul class="cap">
     <li><b>Pretraining:</b> predict the next token on trillions of tokens of web, code, books and papers. The model learns language, facts and reasoning patterns, but not how to be an assistant. This is almost all of the compute.</li>
     <li><b>Mid-training</b> (continued pretraining): more next-token training on targeted data: long documents, code, math, a new language or domain.</li>
-    <li><b>Supervised fine-tuning (SFT):</b> train on example conversations so the model answers in the right format and style.</li>
-    <li><b>Preference tuning:</b> teach it which of two answers people prefer (RLHF or DPO). <b>RL with verifiable rewards:</b> let it practise on problems whose answers can be checked (math, code) and reward correct ones.</li>
+    <li><b>Supervised fine-tuning (<a class="gl" href="#g-sft">SFT</a>):</b> train on example conversations so the model answers in the right format and style.</li>
+    <li><b>Preference tuning:</b> teach it which of two answers people prefer (RLHF or <a class="gl" href="#g-dpo">DPO</a>). <b>RL with verifiable rewards:</b> let it practise on problems whose answers can be checked (math, code) and reward correct ones.</li>
     <li>Every stage is followed by <b>evaluation</b>; the result is a <b>base model</b> after pretraining and an <b>instruct</b> or chat model after post-training.</li>
   </ul>
   <div class="fig">
@@ -268,7 +268,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="pretrain">
   <div class="sh"><span class="n">02</span><h2>Pretraining: next-token prediction, and the compute it costs</h2></div>
   <ul class="cap">
-    <li>At every position the model outputs a probability for each token in its vocabulary. The <b>loss</b> at that position is −log(probability it gave the true next token): 0 if it was certain and right, large if it was confident and wrong. Training lowers the average loss over all positions.</li>
+    <li>At every position the model outputs a probability for each token in its vocabulary. The <b><a class="gl" href="#g-loss">loss</a></b> at that position is −log(probability it gave the true next token): 0 if it was certain and right, large if it was confident and wrong. Training lowers the average loss over all positions.</li>
     <li>Every token in the text is a training example, so no labels are needed: this is <b>self-supervised</b> learning, and why pretraining can use the whole web.</li>
     <li><b>Compute:</b> training costs about <b>6 × parameters × tokens</b> FLOPs (2 for the forward pass, 4 for the backward). The Chinchilla study found the compute-optimal amount of data is about <b>20 tokens per parameter</b>; modern models train far past that (Llama 3 8B saw 15 trillion tokens, about 1,900 per parameter) because a smaller, longer-trained model is cheaper to serve.</li>
   </ul>
@@ -299,10 +299,10 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="sft">
   <div class="sh"><span class="n">04</span><h2>Supervised fine-tuning: chat templates, loss masking, packing</h2></div>
   <ul class="cap">
-    <li>A conversation is flattened into one token sequence with a <b>chat template</b>: special tokens mark where the system prompt, the user and the assistant speak. The same template must be used at inference, or the model sees an unfamiliar format.</li>
-    <li><b>Loss masking:</b> the model is still trained on next-token prediction, but only the assistant's tokens count toward the loss. The prompt is context to read, not text to imitate.</li>
+    <li>A conversation is flattened into one token sequence with a <b><a class="gl" href="#g-chat">chat template</a></b>: special tokens mark where the system prompt, the user and the assistant speak. The same template must be used at inference, or the model sees an unfamiliar format.</li>
+    <li><b>Loss masking:</b> the model is still trained on next-token prediction, but only the assistant's tokens count toward the <a class="gl" href="#g-loss">loss</a>. The prompt is context to read, not text to imitate.</li>
     <li><b>Packing:</b> short examples are concatenated to fill the context window so no compute is wasted on padding; ideally attention is limited to each example's own tokens (block-diagonal masking), otherwise examples leak into each other.</li>
-    <li>Quality beats quantity: the LIMA study fine-tuned on just 1,000 carefully chosen examples (for 15 epochs: tiny datasets tolerate more passes). Typical larger SFT runs use a small learning rate and 1–3 passes; watch validation loss for overfitting (section 15).</li>
+    <li>Quality beats quantity: the LIMA study fine-tuned on just 1,000 carefully chosen examples (for 15 epochs: tiny datasets tolerate more passes). Typical larger <a class="gl" href="#g-sft">SFT</a> runs use a small learning rate and 1–3 passes; watch validation loss for overfitting (section 15).</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="sf-seg"></div></div>
@@ -314,9 +314,9 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="annotation">
   <div class="sh"><span class="n">05</span><h2>Data annotation: who writes the examples, and how to trust them</h2></div>
   <ul class="cap">
-    <li><b>Three kinds of labels:</b> <b>demonstrations</b> (a person writes the ideal answer, for SFT), <b>preferences</b> (a person picks the better of two model answers, for RLHF/DPO), and <b>ratings</b> against a rubric (helpfulness, correctness, safety on a 1–5 scale).</li>
+    <li><b>Three kinds of labels:</b> <b>demonstrations</b> (a person writes the ideal answer, for <a class="gl" href="#g-sft">SFT</a>), <b>preferences</b> (a person picks the better of two model answers, for RLHF/<a class="gl" href="#g-dpo">DPO</a>), and <b>ratings</b> against a rubric (helpfulness, correctness, safety on a 1–5 scale).</li>
     <li><b>The process:</b> write guidelines with examples, run a pilot, measure how often annotators agree, fix the guidelines where they disagree, then scale up with spot checks and expert review of disagreements.</li>
-    <li><b>Agreement</b> is measured with <b>Cohen's kappa</b>, which subtracts the agreement two annotators would reach by chance. 90% raw agreement can mean only moderate agreement (κ ≈ 0.44 in the figure) when most items are "fine", because annotators who say "fine" to nearly everything agree mostly by chance.</li>
+    <li><b>Agreement</b> is measured with <b><a class="gl" href="#g-kappa">Cohen's kappa</a></b>, which subtracts the agreement two annotators would reach by chance. 90% raw agreement can mean only moderate agreement (κ ≈ 0.44 in the figure) when most items are "fine", because annotators who say "fine" to nearly everything agree mostly by chance.</li>
     <li><b>Synthetic data</b> is now common: a strong model drafts answers or comparisons, and another model (<b>LLM-as-judge</b>), rules or people filter them. Humans remain the reference for checking the judge.</li>
   </ul>
   <div class="fig">
@@ -330,10 +330,10 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="preference">
   <div class="sh"><span class="n">06</span><h2>Preference tuning: RLHF with PPO, and DPO</h2></div>
   <ul class="cap">
-    <li><b>RLHF</b> (InstructGPT recipe): (1) train a <b>reward model</b> on preference pairs to score answers; (2) let the model generate answers, score them, and update it with the <b>PPO</b> reinforcement-learning algorithm to raise the score; (3) a <b>KL penalty</b> keeps it close to the SFT model so it doesn't drift into nonsense that fools the reward model (<b>reward hacking</b>).</li>
+    <li><b>RLHF</b> (InstructGPT recipe): (1) train a <b><a class="gl" href="#g-rm">reward model</a></b> on preference pairs to score answers; (2) let the model generate answers, score them, and update it with the <b><a class="gl" href="#g-ppo">PPO</a></b> reinforcement-learning algorithm to raise the score; (3) a <b><a class="gl" href="#g-kl">KL penalty</a></b> keeps it close to the <a class="gl" href="#g-sft">SFT</a> model so it doesn't drift into nonsense that fools the reward model (<b>reward hacking</b>).</li>
     <li>PPO needs four models in memory: the policy being trained, a frozen reference copy, the reward model and a value model (critic). That is the main cost.</li>
-    <li><b>DPO</b> (direct preference optimization) skips the reward model and the sampling: it trains directly on pairs, raising the probability of the chosen answer relative to the rejected one, measured against the reference model. Two models in memory, ordinary supervised training.</li>
-    <li>Trade-off: DPO is simpler and stable but only learns from fixed pairs; online methods (PPO, GRPO) learn from the model's own fresh answers and usually go further on hard tasks.</li>
+    <li><b><a class="gl" href="#g-dpo">DPO</a></b> (direct preference optimization) skips the reward model and the sampling: it trains directly on pairs, raising the probability of the chosen answer relative to the rejected one, measured against the reference model. Two models in memory, ordinary supervised training.</li>
+    <li>Trade-off: DPO is simpler and stable but only learns from fixed pairs; online methods (PPO, <a class="gl" href="#g-grpo">GRPO</a>) learn from the model's own fresh answers and usually go further on hard tasks.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="pr-seg"></div><span id="pr-c" style="display:contents"><label class="ctl">β (how strongly to stay near the reference) <span class="mono" id="pr-bv"></span><input type="range" id="pr-b" min="0.05" max="1" step="0.05" value="0.1"></label></span></div>
@@ -345,9 +345,9 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="grpo">
   <div class="sh"><span class="n">07</span><h2>RL with verifiable rewards: GRPO</h2></div>
   <ul class="cap">
-    <li>For math, code and other checkable tasks, the reward can come from a program: is the final answer right, do the unit tests pass. No reward model to fool. This is <b>RLVR</b> (reinforcement learning with verifiable rewards), the method behind reasoning models such as DeepSeek-R1.</li>
-    <li><b>GRPO</b> (group relative policy optimization) samples a <b>group</b> of answers to the same prompt and scores each. An answer's <b>advantage</b> is how much better it did than the group: (reward − group mean) ÷ group standard deviation. Above-average answers are made more likely, below-average ones less.</li>
-    <li>The group replaces PPO's value model, which saves a whole model's worth of memory.</li>
+    <li>For math, code and other checkable tasks, the reward can come from a program: is the final answer right, do the unit tests pass. No <a class="gl" href="#g-rm">reward model</a> to fool. This is <b>RLVR</b> (reinforcement learning with verifiable rewards), the method behind reasoning models such as DeepSeek-R1.</li>
+    <li><b><a class="gl" href="#g-grpo">GRPO</a></b> (group relative policy optimization) samples a <b>group</b> of answers to the same prompt and scores each. An answer's <b><a class="gl" href="#g-adv">advantage</a></b> is how much better it did than the group: (reward − group mean) ÷ group standard deviation. Above-average answers are made more likely, below-average ones less.</li>
+    <li>The group replaces <a class="gl" href="#g-ppo">PPO</a>'s value model, which saves a whole model's worth of memory.</li>
     <li>If every answer in a group gets the same reward (all right or all wrong), every advantage is 0 and that prompt teaches nothing. Prompts must be hard enough to fail sometimes and easy enough to succeed sometimes.</li>
   </ul>
   <div class="fig">
@@ -360,8 +360,8 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="methods">
   <div class="sh"><span class="n">08</span><h2>Which method when</h2></div>
   <ul class="cap">
-    <li>Start from what you want to change. New knowledge comes from (continued) pretraining-style data; behaviour and format from SFT; taste from preferences; checkable skills from RL.</li>
-    <li><b>LoRA</b> trains small add-on matrices instead of all weights (details on the <a href="../llm-inference-visualized/#lora-shapes">inference page</a>); <b>QLoRA</b> does the same on a 4-bit base model. Both fit fine-tuning on one GPU.</li>
+    <li>Start from what you want to change. New knowledge comes from (continued) pretraining-style data; behaviour and format from <a class="gl" href="#g-sft">SFT</a>; taste from preferences; checkable skills from RL.</li>
+    <li><b><a class="gl" href="#g-lora">LoRA</a></b> trains small add-on matrices instead of all weights (details on the <a href="../llm-inference-visualized/#lora-shapes">inference page</a>); <b>QLoRA</b> does the same on a 4-bit base model. Both fit fine-tuning on one GPU.</li>
     <li><b>Distillation</b> trains a small model on a large model's outputs (or its probabilities): the usual way to make a cheap model good at one job.</li>
   </ul>
   <div class="fig">
@@ -377,9 +377,9 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">09</span><h2>Memory math: why an 8B model needs more than one GPU to train</h2></div>
   <ul class="cap">
     <li><b>Full fine-tuning with mixed-precision Adam</b> costs about <b>16 bytes per parameter</b>: 2 for the BF16 weights, 2 for the gradients, and 12 for the optimizer (an FP32 master copy, plus Adam's two running averages, momentum and variance). An 8B model: 128 GB before activations.</li>
-    <li><b>Activations</b> (each layer's outputs, kept for backprop) grow with sequence length and batch size. <b>Activation checkpointing</b> keeps only each layer's input and recomputes the rest during the backward pass: far less memory for about 30% more compute.</li>
-    <li><b>LoRA</b> freezes the base weights (2 bytes each, no gradient or optimizer state) and trains only small adapters. <b>QLoRA</b> stores the frozen weights in 4 bits (about 0.5 bytes each).</li>
-    <li><b>ZeRO</b> splits these copies across the data-parallel GPUs: stage 1 splits the optimizer state, stage 2 also the gradients, stage 3 (= FSDP) also the weights. Section 10 shows how.</li>
+    <li><b>Activations</b> (each layer's outputs, kept for backprop) grow with sequence length and batch size. <b><a class="gl" href="#g-ckpt">Activation checkpointing</a></b> keeps only each layer's input and recomputes the rest during the backward pass: far less memory for about 30% more compute.</li>
+    <li><b><a class="gl" href="#g-lora">LoRA</a></b> freezes the base weights (2 bytes each, no gradient or optimizer state) and trains only small adapters. <b>QLoRA</b> stores the frozen weights in 4 bits (about 0.5 bytes each).</li>
+    <li><b><a class="gl" href="#g-zero">ZeRO</a></b> splits these copies across the data-parallel GPUs: stage 1 splits the optimizer state, stage 2 also the gradients, stage 3 (= FSDP) also the weights. Section 10 shows how.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="mm-size"></div><div class="seg" id="mm-meth"></div><div class="seg" id="mm-zero"></div><label class="ctl">GPUs <span class="mono" id="mm-gv"></span><input type="range" id="mm-g" min="0" max="6" step="1" value="3"></label><div class="seg" id="mm-ckpt"></div></div>
@@ -393,7 +393,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">10</span><h2>Multi-GPU strategies: what each GPU holds and what moves between them</h2></div>
   <ul class="cap">
     <li><b>Data parallel (DDP):</b> every GPU holds the full model and a different slice of the batch; gradients are averaged with an all-reduce after the backward pass. Simple, but each GPU needs the full 16 bytes per parameter.</li>
-    <li><b>ZeRO-3 / FSDP:</b> stores ¼ of each layer per GPU, gathers full weights to run on different tokens, then frees them.</li>
+    <li><b><a class="gl" href="#g-zero">ZeRO-3 / FSDP</a>:</b> stores ¼ of each layer per GPU, gathers full weights to run on different tokens, then frees them.</li>
     <li><b>Tensor parallel (TP):</b> keeps ¼ of each layer per GPU, runs all GPUs on the same tokens, and exchanges partial outputs (needs fast NVLink).</li>
     <li><b>Pipeline parallel (PP):</b> gives each GPU a range of layers and streams micro-batches through. <b>Context parallel</b> splits long sequences; <b>expert parallel</b> spreads MoE experts.</li>
     <li>Large runs combine them: GPUs = DP × TP × PP (× CP). The <a href="../llm-inference-visualized/#par-dp">inference page</a> animates each split's tensor shapes.</li>
@@ -431,7 +431,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="env">
   <div class="sh"><span class="n">11</span><h2>Environment setup: the stack under a training script</h2></div>
   <ul class="cap">
-    <li>Each layer must match the ones around it: the <b>NVIDIA driver</b> must support the <b>CUDA</b> version PyTorch was built with; <b>NCCL</b> (the library that moves gradients between GPUs) must see the fast network; the framework must match the PyTorch version.</li>
+    <li>Each layer must match the ones around it: the <b>NVIDIA driver</b> must support the <b>CUDA</b> version PyTorch was built with; <b><a class="gl" href="#g-nccl">NCCL</a></b> (the library that moves gradients between GPUs) must see the fast network; the framework must match the PyTorch version.</li>
     <li>Pin everything in a <b>container image</b> (for example NVIDIA's PyTorch container) and use the same image on every node. Most "works on one node, hangs on two" bugs are a version or network mismatch.</li>
     <li><b>Multi-node</b> adds InfiniBand or RoCE networking between nodes, a shared filesystem or object store for data and checkpoints, and a launcher that starts one process per GPU and tells each its rank.</li>
     <li>Before a long run: test NCCL bandwidth (nccl-tests), run a few hundred steps at full scale, and confirm a checkpoint can be saved and resumed.</li>
@@ -446,8 +446,8 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="frameworks">
   <div class="sh"><span class="n">12</span><h2>Frameworks: which one for which job</h2></div>
   <ul class="cap">
-    <li><b>Fine-tuning on one node:</b> Hugging Face <b>TRL</b> (trainers for SFT, DPO, reward models, GRPO and more), and wrappers built on it or alongside it: <b>Axolotl</b> and <b>LLaMA-Factory</b> (config-file driven), <b>Unsloth</b> (fast single-GPU LoRA/QLoRA, including continued pretraining).</li>
-    <li><b>Scaling out:</b> PyTorch <b>FSDP</b> or <b>DeepSpeed ZeRO</b> underneath, often via Hugging Face Accelerate.</li>
+    <li><b>Fine-tuning on one node:</b> Hugging Face <b>TRL</b> (trainers for <a class="gl" href="#g-sft">SFT</a>, <a class="gl" href="#g-dpo">DPO</a>, <a class="gl" href="#g-rm">reward models</a>, <a class="gl" href="#g-grpo">GRPO</a> and more), and wrappers built on it or alongside it: <b>Axolotl</b> and <b>LLaMA-Factory</b> (config-file driven), <b>Unsloth</b> (fast single-GPU <a class="gl" href="#g-lora">LoRA</a>/QLoRA, including continued pretraining).</li>
+    <li><b>Scaling out:</b> PyTorch <b><a class="gl" href="#g-zero">FSDP</a></b> or <b>DeepSpeed ZeRO</b> underneath, often via Hugging Face Accelerate.</li>
     <li><b>Pretraining at scale:</b> <b>Megatron-LM / NeMo</b> (NVIDIA; tensor, pipeline, context and expert parallelism), <b>torchtitan</b> (PyTorch-native reference).</li>
     <li><b>RL at scale:</b> <b>verl</b>, <b>OpenRLHF</b> and similar: they pair a training engine with a fast inference engine (vLLM, SGLang) for generating rollouts, usually coordinated with Ray.</li>
   </ul>
@@ -461,7 +461,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">13</span><h2>Slurm, Kubernetes, Ray: getting the GPUs and starting the job</h2></div>
   <ul class="cap">
     <li><b>Slurm</b> (HPC clusters): <span class="mono">sbatch</span> a script asking for N nodes; Slurm starts it on all of them at once. Simple and gang-scheduled by design.</li>
-    <li><b>Kubernetes</b>: pods, not nodes. <b>Kubeflow Trainer</b> v2's <b>TrainJob</b> (replacing the older PyTorchJob) creates one pod per node, sets up torchrun's environment, and runs them as a JobSet. <b>Kueue</b> or <b>Volcano</b> add queues, quotas and <b>gang scheduling</b>.</li>
+    <li><b>Kubernetes</b>: pods, not nodes. <b>Kubeflow Trainer</b> v2's <b>TrainJob</b> (replacing the older PyTorchJob) creates one pod per node, sets up torchrun's environment, and runs them as a JobSet. <b>Kueue</b> or <b>Volcano</b> add queues, quotas and <b><a class="gl" href="#g-gang">gang scheduling</a></b>.</li>
     <li><b>Ray on Kubernetes</b> (<b>KubeRay</b>): a <b>RayJob</b> creates a <b>RayCluster</b> (a head pod plus GPU worker pods), runs your script, and can delete the cluster when done. Inside, <b>Ray Train</b>'s TorchTrainer starts one worker per GPU (ScalingConfig(num_workers, use_gpu=True)) and sets up PyTorch distributed. Ray shines when a job mixes roles, such as RL with separate generation and training workers.</li>
     <li><b>Gang scheduling</b> means all of a job's pods start together or none do. Without it, two jobs can each grab part of the cluster and wait forever for the rest.</li>
   </ul>
@@ -476,7 +476,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">14</span><h2>Failures and checkpoints: how often to save</h2></div>
   <ul class="cap">
     <li>Training is synchronous: if one GPU fails, the whole job stops. Llama 3 405B, on 16,384 H100s, saw 419 unexpected interruptions in 54 days, about one every 3 hours, and still kept over 90% of the time training.</li>
-    <li>The more GPUs, the shorter the time between failures: job MTBF ≈ per-GPU MTBF ÷ number of GPUs.</li>
+    <li>The more GPUs, the shorter the time between failures: job <a class="gl" href="#g-mtbf">MTBF</a> ≈ per-GPU MTBF ÷ number of GPUs.</li>
     <li>After a failure you lose everything since the last <b>checkpoint</b>, plus the restart time. Saving often wastes time saving; saving rarely wastes time redoing. The best interval is about <b>√(2 × checkpoint time × job MTBF)</b> (Young's formula).</li>
     <li><b>Asynchronous checkpointing</b> (copy to CPU memory, write to storage in the background) shrinks the save cost, so you can save more often.</li>
   </ul>
@@ -491,7 +491,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="monitor">
   <div class="sh"><span class="n">15</span><h2>Watching a run: loss, learning rate, gradient norm</h2></div>
   <ul class="cap">
-    <li>The <b>learning rate</b> usually warms up linearly from 0 over the first few hundred to few thousand steps, then decays (cosine, or held constant and dropped at the end). Too high and the loss spikes or diverges; too low and it learns slowly.</li>
+    <li>The <b>learning rate</b> usually warms up linearly from 0 over the first few hundred to few thousand steps, then decays (cosine, or held constant and dropped at the end). Too high and the <a class="gl" href="#g-loss">loss</a> spikes or diverges; too low and it learns slowly.</li>
     <li><b>Gradient norm</b> (the size of the update) is the early-warning signal: it climbs before a loss spike. <b>Gradient clipping</b> (cap the norm, often at 1.0) prevents single bad batches from wrecking the run.</li>
     <li>For fine-tuning, watch a <b>validation loss</b> on held-out data: when it rises while training loss keeps falling, the model is memorising (overfitting); stop or use the earlier checkpoint.</li>
     <li>Also watch throughput (tokens per second, MFU), GPU memory, and data-loader wait time: a sudden throughput drop often means one slow node.</li>
@@ -506,7 +506,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="eval">
   <div class="sh"><span class="n">16</span><h2>Evaluation: knowing whether training worked</h2></div>
   <ul class="cap">
-    <li><b>Benchmarks</b> with known answers (knowledge, math, code, instruction following) give comparable numbers; check that their questions were not in the training data (<b>contamination</b>), or scores are inflated.</li>
+    <li><b>Benchmarks</b> with known answers (knowledge, math, code, instruction following) give comparable numbers; check that their questions were not in the training data (<b><a class="gl" href="#g-contam">contamination</a></b>), or scores are inflated.</li>
     <li><b>LLM-as-judge</b> compares two models' answers to open-ended prompts; validate the judge against human ratings and swap answer order to cancel position bias.</li>
     <li>Your own <b>task evals</b>, built from real use cases, beat any public benchmark for deciding whether to ship. Run them on every checkpoint, not only the last.</li>
     <li>Watch for <b>regressions</b>: fine-tuning for one skill can erase others (catastrophic forgetting); keep a broad eval set alongside the target one.</li>
@@ -522,13 +522,13 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">X1</span><h2>Interview questions, with answers</h2></div>
   <p class="cap">Click a question to open its answer.</p>
   <div class="qa">
-    <details><summary>How much GPU memory does full fine-tuning of a 7B model need, and how would you fit it?</summary><p>About 16 bytes per parameter for weights, gradients and Adam states in mixed precision: 112 GB, plus activations. Fit it with ZeRO-3/FSDP across GPUs (8 × 80 GB leaves room), activation checkpointing, or switch to LoRA (about 14 GB of frozen BF16 weights) or QLoRA (about 4 GB) on one GPU (section 09).</p></details>
-    <details><summary>SFT vs DPO vs RLHF vs GRPO: when would you use each?</summary><p>SFT to teach format and behaviour from demonstrations. DPO for preferences when you have fixed preference pairs and want a simple, stable offline method. RLHF with PPO when you need online learning from a reward model and can afford four models. GRPO when rewards are checkable (math, code, tool use) or you want online RL without a value model (sections 04–08).</p></details>
-    <details><summary>Why does GRPO not need a value model, and when does it fail to learn?</summary><p>It uses the group of answers to the same prompt as its baseline: advantage = (reward − group mean) / group std. If all answers in a group score the same, all advantages are zero and the prompt gives no signal, so curricula keep prompts at a difficulty where the model sometimes succeeds (section 07).</p></details>
+    <details><summary>How much GPU memory does full fine-tuning of a 7B model need, and how would you fit it?</summary><p>About 16 bytes per parameter for weights, gradients and Adam states in mixed precision: 112 GB, plus activations. Fit it with <a class="gl" href="#g-zero">ZeRO-3/FSDP</a> across GPUs (8 × 80 GB leaves room), <a class="gl" href="#g-ckpt">activation checkpointing</a>, or switch to <a class="gl" href="#g-lora">LoRA</a> (about 14 GB of frozen BF16 weights) or QLoRA (about 4 GB) on one GPU (section 09).</p></details>
+    <details><summary>SFT vs DPO vs RLHF vs GRPO: when would you use each?</summary><p><a class="gl" href="#g-sft">SFT</a> to teach format and behaviour from demonstrations. <a class="gl" href="#g-dpo">DPO</a> for preferences when you have fixed preference pairs and want a simple, stable offline method. RLHF with PPO when you need online learning from a <a class="gl" href="#g-rm">reward model</a> and can afford four models. <a class="gl" href="#g-grpo">GRPO</a> when rewards are checkable (math, code, tool use) or you want online RL without a value model (sections 04–08).</p></details>
+    <details><summary>Why does GRPO not need a value model, and when does it fail to learn?</summary><p>It uses the group of answers to the same prompt as its baseline: <a class="gl" href="#g-adv">advantage</a> = (reward − group mean) / group std. If all answers in a group score the same, all advantages are zero and the prompt gives no signal, so curricula keep prompts at a difficulty where the model sometimes succeeds (section 07).</p></details>
     <details><summary>What is the difference between DDP, FSDP and tensor parallelism?</summary><p>DDP replicates the whole model and all-reduces gradients. FSDP (ZeRO-3) shards weights, gradients and optimizer state across data-parallel ranks and all-gathers each layer's weights when needed. Tensor parallelism splits individual matrix multiplies across GPUs and needs NVLink-class bandwidth, so it stays within a node (section 10).</p></details>
-    <details><summary>Your 64-node job sometimes hangs at start-up on Kubernetes. What do you check?</summary><p>Whether all pods were scheduled together (no gang scheduling means partial allocations wait forever; use Kueue or Volcano), NCCL connectivity between nodes (network interface, InfiniBand/RoCE settings, firewall), identical images and versions on all nodes, and rendezvous settings (master address, world size) (sections 11 and 13).</p></details>
-    <details><summary>How often should a 4,096-GPU job checkpoint?</summary><p>Estimate job MTBF = per-GPU MTBF / GPUs (from Llama 3's numbers, about 50,000 GPU-hours per failure, so about 12 hours for 4,096 GPUs), then use interval ≈ √(2 × save time × MTBF); with a 2-minute save that is about 54 minutes. Make saves asynchronous to push it lower (section 14).</p></details>
-    <details><summary>How do you measure annotation quality?</summary><p>Inter-annotator agreement corrected for chance (Cohen's kappa for two annotators, Fleiss' kappa for more), gold items with known answers mixed in, and expert adjudication of disagreements. Low agreement usually means the guidelines are ambiguous, not that annotators are careless (section 05).</p></details>
+    <details><summary>Your 64-node job sometimes hangs at start-up on Kubernetes. What do you check?</summary><p>Whether all pods were scheduled together (no <a class="gl" href="#g-gang">gang scheduling</a> means partial allocations wait forever; use Kueue or Volcano), <a class="gl" href="#g-nccl">NCCL</a> connectivity between nodes (network interface, InfiniBand/RoCE settings, firewall), identical images and versions on all nodes, and rendezvous settings (master address, world size) (sections 11 and 13).</p></details>
+    <details><summary>How often should a 4,096-GPU job checkpoint?</summary><p>Estimate job <a class="gl" href="#g-mtbf">MTBF</a> = per-GPU MTBF / GPUs (from Llama 3's numbers, about 50,000 GPU-hours per failure, so about 12 hours for 4,096 GPUs), then use interval ≈ √(2 × save time × MTBF); with a 2-minute save that is about 54 minutes. Make saves asynchronous to push it lower (section 14).</p></details>
+    <details><summary>How do you measure annotation quality?</summary><p>Inter-annotator agreement corrected for chance (<a class="gl" href="#g-kappa">Cohen's kappa</a> for two annotators, Fleiss' kappa for more), gold items with known answers mixed in, and expert adjudication of disagreements. Low agreement usually means the guidelines are ambiguous, not that annotators are careless (section 05).</p></details>
     <details><summary>The loss spiked at step 40,000. What now?</summary><p>Check the gradient norm before the spike, the learning rate at that step, and the data batches involved. Common fixes: roll back to a checkpoint before the spike and skip those batches, lower the learning rate, tighten gradient clipping, check for bad data or numerical overflow (section 15).</p></details>
   </div>
 </section>
@@ -1183,7 +1183,7 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
   list.forEach(n=>{const span=document.createElement('span');span.innerHTML=secLink(n.nodeValue.replace(/&/g,'&amp;').replace(/</g,'&lt;'));n.replaceWith(...span.childNodes);});
   const back=document.createElement('button');back.type='button';back.className='backbtn';back.textContent='← back';back.hidden=true;document.body.appendChild(back);
   let ret=null;
-  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.closest('nav'))return;ret=window.scrollY;back.hidden=false;},true);
+  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.closest('nav')||e.defaultPrevented)return;ret=window.scrollY;back.hidden=false;},true);
   back.onclick=()=>{if(ret!==null)window.scrollTo({top:ret,behavior:'smooth'});ret=null;back.hidden=true;};
 })();
 

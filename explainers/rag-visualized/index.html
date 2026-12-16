@@ -249,7 +249,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="pipeline">
   <div class="sh"><span class="n">01</span><h2>RAG end to end: two pipelines</h2></div>
   <ul class="cap">
-    <li><b>Offline (indexing)</b>, once per document change: load → parse to clean text → split into chunks → build a keyword index and compute an embedding vector per chunk → store both with the chunk text and metadata.</li>
+    <li><b>Offline (indexing)</b>, once per document change: load → parse to clean text → split into <a class="gl" href="#g-chunk">chunks</a> → build a keyword index and compute an <a class="gl" href="#g-emb">embedding</a> vector per chunk → store both with the chunk text and metadata.</li>
     <li><b>Online (querying)</b>, per question: optionally rewrite the question → search both indexes → fuse the two result lists → rerank the best few dozen → put the top few chunks in the prompt → the model answers with citations.</li>
     <li>Why not just paste everything into the prompt? For small collections you can: Anthropic suggests that under about 200,000 tokens (about 500 pages) the whole knowledge base can go in the prompt. Beyond that, retrieval keeps prompts short, cheap, fresh and permission-aware.</li>
   </ul>
@@ -265,7 +265,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <ul class="cap">
     <li>A PDF stores characters at positions on a page, not paragraphs in order. Naive extraction reads straight across two columns, mixes headers, footers and page numbers into the text, and flattens tables into a stream of numbers.</li>
     <li><b>Layout-aware parsing</b> detects blocks (title, paragraph, table, figure), puts them in reading order, drops repeated headers and footers, and turns tables into rows (for example Markdown). Scanned pages need OCR first.</li>
-    <li>Keep the structure you find: section headings, page numbers and the document title become <b>metadata</b> on each chunk, used for filtering, citations and context (sections 06 and 12).</li>
+    <li>Keep the structure you find: section headings, page numbers and the document title become <b>metadata</b> on each <a class="gl" href="#g-chunk">chunk</a>, used for filtering, citations and context (sections 06 and 12).</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="pa-seg"></div></div>
@@ -279,9 +279,9 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="chunking">
   <div class="sh"><span class="n">03</span><h2>Chunking: what unit gets retrieved</h2></div>
   <ul class="cap">
-    <li>Search returns <b>chunks</b>, not documents. Too big and a chunk mixes topics, so its vector is a blur and it wastes prompt space; too small and it loses the context needed to understand it ("it lasts 10 hours": what does?).</li>
+    <li>Search returns <b><a class="gl" href="#g-chunk">chunks</a></b>, not documents. Too big and a chunk mixes topics, so its vector is a blur and it wastes prompt space; too small and it loses the context needed to understand it ("it lasts 10 hours": what does?).</li>
     <li><b>Fixed size</b>: every N tokens, with some <b>overlap</b>: the last few words repeat at the start of the next chunk, so text near a cut keeps some context on both sides. <b>Structure-aware</b>: split at headings, paragraphs or sentences, then merge small pieces up to a size limit. Typical sizes are a few hundred tokens.</li>
-    <li>Anthropic's <b>Contextual Retrieval</b> prepends a short chunk-specific context ("From the Battery section of the laptop support guide: …") before both embedding and BM25 indexing. That cut top-20 retrieval failures by 49% (35% with contextual embeddings alone), and by 67% with reranking added.</li>
+    <li>Anthropic's <b>Contextual Retrieval</b> prepends a short chunk-specific context ("From the Battery section of the laptop support guide: …") before both <a class="gl" href="#g-emb">embedding</a> and <a class="gl" href="#g-bm25">BM25</a> indexing. That cut top-20 retrieval failures by 49% (35% with contextual embeddings alone), and by 67% with reranking added.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="ch-seg"></div><span id="ch-c" style="display:contents"><label class="ctl">chunk size (words) <span class="mono" id="ch-sv"></span><input type="range" id="ch-s" min="8" max="40" step="1" value="20"></label><label class="ctl">overlap (words) <span class="mono" id="ch-ov"></span><input type="range" id="ch-o" min="0" max="10" step="1" value="4"></label></span></div>
@@ -294,8 +294,8 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="inverted">
   <div class="sh"><span class="n">04</span><h2>Keyword index: from text to an inverted index</h2></div>
   <ul class="cap">
-    <li>An <b>analyzer</b> turns text into <b>terms</b>: split into words, lowercase, drop <b>stop words</b> ("the", "a", "of"), and <b>stem</b> each word to a root ("drains" → "drain", "covered" → "cover") so different forms match.</li>
-    <li>The <b>inverted index</b> maps each term to its <b>postings list</b>: which chunks contain it and how many times (term frequency, tf). It also stores each chunk's length in terms. This is what Elasticsearch, OpenSearch and Lucene keep on disk.</li>
+    <li>An <b><a class="gl" href="#g-analyzer">analyzer</a></b> turns text into <b>terms</b>: split into words, lowercase, drop <b>stop words</b> ("the", "a", "of"), and <b><a class="gl" href="#g-stem">stem</a></b> each word to a root ("drains" → "drain", "covered" → "cover") so different forms match.</li>
+    <li>The <b><a class="gl" href="#g-inv">inverted index</a></b> maps each term to its <b>postings list</b>: which <a class="gl" href="#g-chunk">chunks</a> contain it and how many times (term frequency, tf). It also stores each chunk's length in terms. This is what Elasticsearch, OpenSearch and Lucene keep on disk.</li>
     <li>At query time the engine analyzes the question the same way and reads only the postings of the query terms, never scanning every chunk. That is why keyword search stays fast at billions of documents.</li>
   </ul>
   <div class="fig">
@@ -308,8 +308,8 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="embedding">
   <div class="sh"><span class="n">05</span><h2>Semantic index: from text to a vector</h2></div>
   <ul class="cap">
-    <li>An <b>embedding model</b> (a transformer encoder) reads the whole chunk and outputs one fixed-length vector, typically a few hundred to a few thousand numbers. Texts with similar meaning get vectors pointing in similar directions, even with no words in common. Compiling the encoder and capturing fixed shapes keeps per-chunk serving latency low (see <a href="../torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a>).</li>
-    <li>Similarity is <b>cosine similarity</b>: the dot product of the two vectors after scaling each to length 1. 1 = same direction, 0 = unrelated.</li>
+    <li>An <b><a class="gl" href="#g-emb">embedding</a> model</b> (a transformer encoder) reads the whole <a class="gl" href="#g-chunk">chunk</a> and outputs one fixed-length vector, typically a few hundred to a few thousand numbers. Texts with similar meaning get vectors pointing in similar directions, even with no words in common. Compiling the encoder and capturing fixed shapes keeps per-chunk serving latency low (see <a href="../torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a>).</li>
+    <li>Similarity is <b><a class="gl" href="#g-cos">cosine similarity</a></b>: the dot product of the two vectors after scaling each to length 1. 1 = same direction, 0 = unrelated.</li>
     <li>To make this readable, the figure uses a <b>toy embedding</b> with 8 named dimensions (power, return, money, …) and a hand-written word table. Real models learn their dimensions; no single dimension has a name. The arithmetic is the same.</li>
   </ul>
   <div class="fig">
@@ -322,7 +322,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="storage">
   <div class="sh"><span class="n">06</span><h2>What gets stored, and how big it gets</h2></div>
   <ul class="cap">
-    <li>Each chunk becomes one <b>record</b>: an ID, the vector (an array of floats), the original text (to put in the prompt), and <b>metadata</b> (document, section, page, date, who may see it) for filtering and citations.</li>
+    <li>Each <a class="gl" href="#g-chunk">chunk</a> becomes one <b>record</b>: an ID, the vector (an array of floats), the original text (to put in the prompt), and <b>metadata</b> (document, section, page, date, who may see it) for filtering and citations.</li>
     <li>Vectors dominate the size: chunks × dimensions × bytes per number. Storing them as float16, int8 or even 1 bit per dimension shrinks the vectors 2–32× at some cost in accuracy; a common pattern searches the small copy and re-scores the top hits with full precision.</li>
     <li>The graph index (section 07) adds links per vector on top. The text and keyword index usually live alongside, in the same database or in a search engine.</li>
   </ul>
@@ -337,8 +337,8 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="hnsw">
   <div class="sh"><span class="n">07</span><h2>Vector search: how HNSW finds neighbours without checking everything</h2></div>
   <ul class="cap">
-    <li><b>Brute force</b> compares the query with every vector: exact, but at 100 million vectors that is 100 million dot products per question. <b>Approximate nearest neighbour</b> (ANN) indexes trade a little recall for orders of magnitude less work.</li>
-    <li><b>HNSW</b> builds a graph: every vector links to a few of its nearest vectors (up to M links; 2M on the bottom layer). Vectors are also placed, at random, in sparser upper layers with longer links, like express lanes.</li>
+    <li><b>Brute force</b> compares the query with every vector: exact, but at 100 million vectors that is 100 million dot products per question. <b><a class="gl" href="#g-ann">Approximate nearest neighbour</a></b> (ANN) indexes trade a little recall for orders of magnitude less work.</li>
+    <li><b><a class="gl" href="#g-hnsw">HNSW</a></b> builds a graph: every vector links to a few of its nearest vectors (up to M links; 2M on the bottom layer). Vectors are also placed, at random, in sparser upper layers with longer links, like express lanes.</li>
     <li><b>Search:</b> start at the entry point on the top layer, hop greedily to whichever neighbour is closer to the query until no neighbour is closer, drop a layer, repeat. On the bottom layer keep a candidate list of size <b>ef</b> and explore around it. Bigger ef = better recall, slower.</li>
     <li>Other ANN families: <b>IVF</b> (cluster the vectors, search only the nearest clusters) and <b>product quantization</b> (compress vectors into short codes); often combined.</li>
   </ul>
@@ -355,10 +355,10 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="bm25">
   <div class="sh"><span class="n">08</span><h2>BM25: scoring chunks for a question, term by term</h2></div>
   <ul class="cap">
-    <li>For each query term in a chunk: score = <b>IDF</b> × <b>tf part</b>. The chunk's total is the sum over query terms.</li>
+    <li>For each query term in a <a class="gl" href="#g-chunk">chunk</a>: score = <b><a class="gl" href="#g-idf">IDF</a></b> × <b>tf part</b>. The chunk's total is the sum over query terms.</li>
     <li><b>IDF</b> (inverse document frequency) = ln(1 + (N − n + 0.5) / (n + 0.5)), with N chunks of which n contain the term. Rare terms ("drain") count more than common ones ("warranty").</li>
     <li><b>tf part</b> = tf·(k1 + 1) / (tf + k1·(1 − b + b·length/avg length)). It grows with repetitions but <b>saturates</b> (k1 controls how fast), and <b>b</b> penalises long chunks, which contain more words by chance. Defaults: k1 = 1.2, b = 0.75. (Lucene 8+ drops the constant (k1 + 1) factor; rankings are identical.)</li>
-    <li>BM25 knows nothing about meaning: "wet" never matches "water damage". That is what section 09 fixes.</li>
+    <li><a class="gl" href="#g-bm25">BM25</a> knows nothing about meaning: "wet" never matches "water damage". That is what section 09 fixes.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="bm-q"></div><label class="ctl">k1 <span class="mono" id="bm-kv"></span><input type="range" id="bm-k" min="0" max="3" step="0.1" value="1.2"></label><label class="ctl">b <span class="mono" id="bm-bv"></span><input type="range" id="bm-b" min="0" max="1" step="0.05" value="0.75"></label></div>
@@ -370,9 +370,9 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="hybrid">
   <div class="sh"><span class="n">09</span><h2>Dense vs keyword, and fusing them (RRF)</h2></div>
   <ul class="cap">
-    <li><b>Keyword search</b> wins on exact words the embedding may blur: product codes, names, error messages, rare terms. <b>Dense search</b> wins on paraphrases and synonyms. Production systems run both: <b>hybrid search</b>.</li>
-    <li>Their scores are on different scales (BM25 is unbounded, cosine is −1 to 1), so they are fused by <b>rank</b>, not score. <b>Reciprocal rank fusion</b>: RRF(chunk) = Σ 1 / (k + rank in each list), with k = 60 by convention.</li>
-    <li>A chunk that is decent in both lists beats one that is top in one list and absent from the other.</li>
+    <li><b>Keyword search</b> wins on exact words the <a class="gl" href="#g-emb">embedding</a> may blur: product codes, names, error messages, rare terms. <b>Dense search</b> wins on paraphrases and synonyms. Production systems run both: <b><a class="gl" href="#g-hybrid">hybrid search</a></b>.</li>
+    <li>Their scores are on different scales (<a class="gl" href="#g-bm25">BM25</a> is unbounded, cosine is −1 to 1), so they are fused by <b>rank</b>, not score. <b><a class="gl" href="#g-rrf">Reciprocal rank fusion</a></b>: RRF(chunk) = Σ 1 / (k + rank in each list), with k = 60 by convention.</li>
+    <li>A <a class="gl" href="#g-chunk">chunk</a> that is decent in both lists beats one that is top in one list and absent from the other.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="hy-q"></div><label class="ctl">RRF k <span class="mono" id="hy-kv"></span><input type="range" id="hy-k" min="0" max="100" step="5" value="60"></label></div>
@@ -384,8 +384,8 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="rerank">
   <div class="sh"><span class="n">10</span><h2>Reranking: a slower, sharper second look</h2></div>
   <ul class="cap">
-    <li>The dense half of the first stage uses a <b>bi-encoder</b>: question and chunk are embedded separately, so chunk vectors can be computed once, ahead of time. Fast, but the two texts never "see" each other.</li>
-    <li>A <b>cross-encoder reranker</b> reads the question and one chunk together in one transformer pass and outputs a relevance score. Much more accurate, but it must run once per (question, chunk) pair at query time, so it only reranks the top 20–100.</li>
+    <li>The dense half of the first stage uses a <b>bi-encoder</b>: question and <a class="gl" href="#g-chunk">chunk</a> are embedded separately, so chunk vectors can be computed once, ahead of time. Fast, but the two texts never "see" each other.</li>
+    <li>A <b><a class="gl" href="#g-ce">cross-encoder</a> reranker</b> reads the question and one chunk together in one transformer pass and outputs a relevance score. Much more accurate, but it must run once per (question, chunk) pair at query time, so it only reranks the top 20–100.</li>
     <li>The usual shape: retrieve ~50 cheaply with high recall → rerank → keep the top 3–10 for the prompt.</li>
   </ul>
   <div class="fig">
@@ -399,7 +399,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">11</span><h2>Query transforms: fixing the question before searching</h2></div>
   <ul class="cap">
     <li>Users ask short, vague or multi-part questions, often relying on chat history ("and what about the warranty?"). An LLM can <b>rewrite</b> the question into a standalone search query first.</li>
-    <li><b>Multi-query</b>: generate several phrasings and fuse their results. <b>Decomposition</b>: split a compound question into sub-questions. <b>HyDE</b>: have the LLM draft a hypothetical answer and search with its embedding, since answers look more like chunks than questions do.</li>
+    <li><b>Multi-query</b>: generate several phrasings and fuse their results. <b>Decomposition</b>: split a compound question into sub-questions. <b><a class="gl" href="#g-hyde">HyDE</a></b>: have the LLM draft a hypothetical answer and search with its <a class="gl" href="#g-emb">embedding</a>, since answers look more like <a class="gl" href="#g-chunk">chunks</a> than questions do.</li>
     <li>Each adds an LLM call (latency and cost) before retrieval; measure the recall gain before keeping it.</li>
   </ul>
   <div class="fig">
@@ -412,7 +412,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="prompt">
   <div class="sh"><span class="n">12</span><h2>Building the prompt: what the model actually sees</h2></div>
   <ul class="cap">
-    <li>The final prompt is instructions + retrieved chunks (each tagged with an ID and source) + the question. Instructions say: answer only from the sources, cite them by ID, and say so when the answer is not there.</li>
+    <li>The final prompt is instructions + retrieved <a class="gl" href="#g-chunk">chunks</a> (each tagged with an ID and source) + the question. Instructions say: answer only from the sources, cite them by ID, and say so when the answer is not there.</li>
     <li>More chunks raise the chance the answer is included but cost tokens and can bury it: models use information at the start and end of a long context better than in the middle ("lost in the middle").</li>
     <li>Put the most relevant chunks first (or last), deduplicate near-identical chunks, and keep a token reserve for the answer.</li>
   </ul>
@@ -429,8 +429,8 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="eval">
   <div class="sh"><span class="n">13</span><h2>Evaluation: measuring retrieval and answers separately</h2></div>
   <ul class="cap">
-    <li><b>Retrieval</b> needs a labelled set: questions with the chunks that answer them. <b>Recall@k</b>: share of the relevant chunks found in the top k. <b>Precision@k</b>: share of the top k that are relevant. <b>Reciprocal rank</b>: 1 / rank of the first relevant hit; <b>MRR</b> averages it over questions. <b>nDCG</b>: rewards relevant hits more the higher they rank.</li>
-    <li><b>Generation</b>: <b>faithfulness</b> (share of the answer's claims supported by the retrieved context), <b>answer relevance</b> (does it address the question), and correctness against a reference answer. Usually scored by an LLM judge (RAGAS and similar tools), validated against human labels.</li>
+    <li><b>Retrieval</b> needs a labelled set: questions with the <a class="gl" href="#g-chunk">chunks</a> that answer them. <b><a class="gl" href="#g-recall">Recall@k</a></b>: share of the relevant chunks found in the top k. <b>Precision@k</b>: share of the top k that are relevant. <b>Reciprocal rank</b>: 1 / rank of the first relevant hit; <b><a class="gl" href="#g-mrr">MRR</a></b> averages it over questions. <b><a class="gl" href="#g-ndcg">nDCG</a></b>: rewards relevant hits more the higher they rank.</li>
+    <li><b>Generation</b>: <b><a class="gl" href="#g-faith">faithfulness</a></b> (share of the answer's claims supported by the retrieved context), <b>answer relevance</b> (does it address the question), and correctness against a reference answer. Usually scored by an LLM judge (RAGAS and similar tools), validated against human labels.</li>
     <li>Recall at the retrieval stage caps everything after it: a chunk never retrieved can never be cited.</li>
   </ul>
   <div class="fig">
@@ -445,7 +445,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">14</span><h2>Why answers go wrong: a debugging path</h2></div>
   <ul class="cap">
     <li>Debug from the start of the pipeline: is the answer in the corpus at all, did parsing keep it, did chunking split it, did retrieval rank it, did it reach the prompt, did the model use it?</li>
-    <li>Log the retrieved chunk IDs and scores with every answer; most "the model is wrong" reports turn out to be retrieval misses.</li>
+    <li>Log the retrieved <a class="gl" href="#g-chunk">chunk</a> IDs and scores with every answer; most "the model is wrong" reports turn out to be retrieval misses.</li>
   </ul>
   <div class="fig">
     <div class="svgbox"><svg id="db-svg" viewBox="0 0 760 380" role="img" aria-label="Failure points along the pipeline"></svg></div>
@@ -456,8 +456,8 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="prod">
   <div class="sh"><span class="n">15</span><h2>Production concerns: latency, freshness, permissions</h2></div>
   <ul class="cap">
-    <li><b>Latency</b> adds up across stages; generation usually dominates, but rewriting and reranking each add a model call. Cache embeddings of frequent queries and whole answers where allowed.</li>
-    <li><b>Freshness</b>: re-index changed documents incrementally (hash each chunk, re-embed only what changed); delete chunks of removed documents, or the model will cite pages that no longer exist. Changing the embedding model means re-embedding everything.</li>
+    <li><b>Latency</b> adds up across stages; generation usually dominates, but rewriting and reranking each add a model call. Cache <a class="gl" href="#g-emb">embeddings</a> of frequent queries and whole answers where allowed.</li>
+    <li><b>Freshness</b>: re-index changed documents incrementally (hash each <a class="gl" href="#g-chunk">chunk</a>, re-embed only what changed); delete chunks of removed documents, or the model will cite pages that no longer exist. Changing the embedding model means re-embedding everything.</li>
     <li><b>Permissions</b>: filter by the user's access in the search itself (metadata filter), not after retrieval: post-filtering can leave zero results, and anything placed in the prompt can leak into the answer.</li>
   </ul>
   <div class="fig">
@@ -471,8 +471,8 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">16</span><h2>Beyond basic RAG</h2></div>
   <ul class="cap">
     <li><b>Agentic RAG</b>: the model decides when and what to search, calls search as a tool, reads results and searches again. Better for multi-step questions; slower and harder to evaluate.</li>
-    <li><b>GraphRAG</b>: extract entities and relations into a knowledge graph and summarise communities of it, for questions about a whole corpus ("what are the main themes?") that no single chunk answers.</li>
-    <li><b>Long context vs RAG</b>: bigger context windows make "put it all in the prompt" viable for small corpora, especially with prompt caching; RAG still wins on large, changing or permissioned collections and on cost per question.</li>
+    <li><b>GraphRAG</b>: extract entities and relations into a knowledge graph and summarise communities of it, for questions about a whole corpus ("what are the main themes?") that no single <a class="gl" href="#g-chunk">chunk</a> answers.</li>
+    <li><b>Long context vs <a class="gl" href="#g-rag">RAG</a></b>: bigger context windows make "put it all in the prompt" viable for small corpora, especially with prompt caching; RAG still wins on large, changing or permissioned collections and on cost per question.</li>
     <li><b>Late interaction (ColBERT)</b>: keep one vector per token and match token to token; more precise than one vector per chunk, at more storage.</li>
   </ul>
   <div class="fig">
@@ -486,12 +486,12 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">X1</span><h2>Interview questions, with answers</h2></div>
   <p class="cap">Click a question to open its answer.</p>
   <div class="qa">
-    <details><summary>Walk me through how a document becomes searchable.</summary><p>Parse to clean text with structure, chunk it, then two indexes: analyze each chunk into terms and add them to an inverted index (term → postings of chunk IDs and term frequencies, plus chunk lengths), and embed each chunk into a vector stored in an ANN index such as HNSW. Store text and metadata with each record (sections 02–07).</p></details>
-    <details><summary>Compute the BM25 score of a chunk for a query.</summary><p>Sum over query terms: IDF(t) × tf·(k1+1) / (tf + k1·(1 − b + b·dl/avgdl)), with IDF = ln(1 + (N − n + 0.5)/(n + 0.5)). Explain saturation (k1) and length normalisation (b), defaults 1.2 and 0.75 (section 08).</p></details>
-    <details><summary>When does keyword search beat embeddings, and how do you combine them?</summary><p>Exact identifiers, names, codes, rare jargon, and domains the embedding model never saw. Run both and fuse with reciprocal rank fusion, which uses ranks so the incompatible score scales don't matter (section 09).</p></details>
+    <details><summary>Walk me through how a document becomes searchable.</summary><p>Parse to clean text with structure, <a class="gl" href="#g-chunk">chunk</a> it, then two indexes: analyze each chunk into terms and add them to an <a class="gl" href="#g-inv">inverted index</a> (term → postings of chunk IDs and term frequencies, plus chunk lengths), and <a class="gl" href="#g-emb">embed</a> each chunk into a vector stored in an <a class="gl" href="#g-ann">ANN</a> index such as <a class="gl" href="#g-hnsw">HNSW</a>. Store text and metadata with each record (sections 02–07).</p></details>
+    <details><summary>Compute the BM25 score of a chunk for a query.</summary><p>Sum over query terms: <a class="gl" href="#g-idf">IDF</a>(t) × tf·(k1+1) / (tf + k1·(1 − b + b·dl/avgdl)), with IDF = ln(1 + (N − n + 0.5)/(n + 0.5)). Explain saturation (k1) and length normalisation (b), defaults 1.2 and 0.75 (section 08).</p></details>
+    <details><summary>When does keyword search beat embeddings, and how do you combine them?</summary><p>Exact identifiers, names, codes, rare jargon, and domains the embedding model never saw. Run both and fuse with <a class="gl" href="#g-rrf">reciprocal rank fusion</a>, which uses ranks so the incompatible score scales don't matter (section 09).</p></details>
     <details><summary>How does HNSW work and what are its knobs?</summary><p>A layered proximity graph: greedy descent from a top-layer entry point, then a beam search of width ef on the bottom layer. M (links per node) and efConstruction set graph quality and memory; ef at query time trades recall for latency (section 07).</p></details>
-    <details><summary>Why rerank, and why not rerank everything?</summary><p>A cross-encoder reads question and chunk together, so it judges relevance far better than comparing separately computed vectors, but it costs a model pass per pair at query time, so it only reranks the top tens from a cheap first stage (section 10).</p></details>
-    <details><summary>How do you choose a chunk size?</summary><p>Evaluate: build a labelled question set and measure recall@k for several sizes and overlaps. Smaller chunks give precise matches but lose context; larger ones blur embeddings and waste prompt tokens. Structure-aware splitting and contextual headers usually beat a fixed size (sections 03 and 13).</p></details>
+    <details><summary>Why rerank, and why not rerank everything?</summary><p>A <a class="gl" href="#g-ce">cross-encoder</a> reads question and chunk together, so it judges relevance far better than comparing separately computed vectors, but it costs a model pass per pair at query time, so it only reranks the top tens from a cheap first stage (section 10).</p></details>
+    <details><summary>How do you choose a chunk size?</summary><p>Evaluate: build a labelled question set and measure <a class="gl" href="#g-recall">recall@k</a> for several sizes and overlaps. Smaller chunks give precise matches but lose context; larger ones blur embeddings and waste prompt tokens. Structure-aware splitting and contextual headers usually beat a fixed size (sections 03 and 13).</p></details>
     <details><summary>The bot gave a wrong answer. How do you debug it?</summary><p>Check in pipeline order: is the fact in the corpus, was it parsed, is it whole in one chunk, was it retrieved and at what rank, did it make it into the prompt, did the model use it? Log retrieved IDs and scores per answer; most failures are retrieval misses (section 14).</p></details>
     <details><summary>How do you enforce document permissions in RAG?</summary><p>Store access lists as chunk metadata and filter inside the search (pre-filter), so the user's top k is drawn only from what they may see. Post-filtering can empty the result set and risks leaking restricted text into the prompt (section 15).</p></details>
   </div>
@@ -981,7 +981,7 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
   list.forEach(n=>{const span=document.createElement('span');span.innerHTML=secLink(n.nodeValue.replace(/&/g,'&amp;').replace(/</g,'&lt;'));n.replaceWith(...span.childNodes);});
   const back=document.createElement('button');back.type='button';back.className='backbtn';back.textContent='← back';back.hidden=true;document.body.appendChild(back);
   let ret=null;
-  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.closest('nav'))return;ret=window.scrollY;back.hidden=false;},true);
+  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.closest('nav')||e.defaultPrevented)return;ret=window.scrollY;back.hidden=false;},true);
   back.onclick=()=>{if(ret!==null)window.scrollTo({top:ret,behavior:'smooth'});ret=null;back.hidden=true;};
 })();
 

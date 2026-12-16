@@ -98,7 +98,7 @@
       <h4>Scale (live from section 03)</h4>
       <ul id="req-scale">
         <li>Avg / peak QPS: <b class="mono" id="r-qps">116/s</b> / <b class="mono" id="r-pqps">347/s</b> · ingress: <b class="mono" id="r-bw">142 MB/s</b></li>
-        <li>Catalog: <b class="mono" id="r-items">20M items</b> (<b class="mono" id="r-dim">512 d</b>) · HNSW RAM: <b class="mono" id="r-ram">46 GB</b> (PQ+ID: <b class="mono" id="r-pq">1.4 GB</b>)</li>
+        <li>Catalog: <b class="mono" id="r-items">20M items</b> (<b class="mono" id="r-dim">512 d</b>) · <a class="gl" href="#g-hnsw">HNSW</a> RAM: <b class="mono" id="r-ram">46 GB</b> (PQ+ID: <b class="mono" id="r-pq">1.4 GB</b>)</li>
         <li>Redis cache: <b class="mono" id="r-cache">20 GB</b> · log storage (retention): <b class="mono" id="r-log">18 TB</b></li>
         <li>Ranker throughput: <b class="mono" id="r-rank">174K/s</b> items/s (<b class="mono" id="r-gpus">12 GPUs</b> at peak)</li>
       </ul>
@@ -110,7 +110,7 @@
   <div class="sh"><span class="n">03</span><h2>Back of the envelope</h2></div>
   <ul class="cap">
     <li>Every number referenced in section 02, section 07 and section 08 updates live from these sliders.</li>
-    <li>Notice what drives hardware: <b>peak QPS × Stage 1 top-K</b> sizes GPU ranker capacity, while <b>catalog items × embedding dims</b> sizes vector RAM.</li>
+    <li>Notice what drives hardware: <b>peak QPS × Stage 1 top-K</b> sizes GPU ranker capacity, while <b>catalog items × <a class="gl" href="#g-embedding">embedding</a> dims</b> sizes vector RAM.</li>
   </ul>
   <div class="fig">
     <div id="est"></div>
@@ -120,7 +120,7 @@
 
 <section id="api">
   <div class="sh"><span class="n">04</span><h2>API and 100 ms latency budget</h2></div>
-  <p class="cap">Three endpoints separate live visual querying, impression/click feedback, and asynchronous catalog embedding.</p>
+  <p class="cap">Three endpoints separate live visual querying, impression/click feedback, and asynchronous catalog <a class="gl" href="#g-embedding">embedding</a>.</p>
 <pre class="api">POST /v1/recommendations/by-image   multipart/image + { crop_box?, user_id?, filters?, limit=20 }
   → 200 { request_id, query_attrs, items: [{ item_id, score, visual_sim, price }], latency_ms }
   · 400 invalid image · 403 NSFW/policy block · 429 rate limited
@@ -142,7 +142,7 @@ PUT  /v1/catalog/items/{item_id}    { image_url, price, category, in_stock }
   <div class="sh"><span class="n">05</span><h2>Data model and storage map</h2></div>
   <ul class="cap">
     <li>Access pattern drives storage choice: vector search needs memory-resident graphs, hydration needs sub-10 ms batched key-value reads, and training needs immutable serving logs.</li>
-    <li>Logging exact serving-time features (<span class="mono">feature_log</span>) in Parquet satisfies Google ML Rule #29 and prevents silent training-serving skew.</li>
+    <li>Logging exact serving-time features (<span class="mono">feature_log</span>) in <a class="gl" href="#g-parquet">Parquet</a> satisfies Google ML Rule #29 and prevents silent <a class="gl" href="#g-training-serving-skew">training-serving skew</a>.</li>
   </ul>
   <div class="fig">
     <div class="controls" id="data-ctl"></div>
@@ -154,8 +154,8 @@ PUT  /v1/catalog/items/{item_id}    { image_url, price, category, in_stock }
 <section id="architecture">
   <div class="sh"><span class="n">06</span><h2>Architecture, one request at a time</h2></div>
   <ul class="cap">
-    <li><b>Two-Tower split:</b> the Item Tower encodes the catalog once offline into the Vector Index; only the Query Tower runs live on the pasted pixels.</li>
-    <li><b>Dual-index freshness:</b> a main HNSW index serves the stable catalog while a small in-memory delta index absorbs new items within minutes (merged nightly).</li>
+    <li><b><a class="gl" href="#g-two-tower">Two-Tower</a> split:</b> the Item Tower encodes the catalog once offline into the Vector Index; only the Query Tower runs live on the pasted pixels.</li>
+    <li><b>Dual-index freshness:</b> a main <a class="gl" href="#g-hnsw">HNSW</a> index serves the stable catalog while a small in-memory delta index absorbs new items within minutes (merged nightly).</li>
     <li>Pick a flow below and step through each hop.</li>
   </ul>
   <div class="fig">
@@ -169,8 +169,8 @@ PUT  /v1/catalog/items/{item_id}    { image_url, price, category, in_stock }
   <div class="sh"><span class="n">07</span><h2>Deep dive: Two-Tower geometry, funnel &amp; ANN</h2></div>
   <ul class="cap">
     <li><b>Why two towers, not one shared encoder:</b> pasted photos are noisy user screenshots/crops while catalog items are clean product photos paired with title and brand metadata.</li>
-    <li>Joint training with InfoNCE contrastive loss and hard negatives creates a sharp vector space, even though the towers execute separately in production.</li>
-    <li>A Cross-Encoder then catches non-visual constraints (price affinity, stock, brand match) and filtered ANN over-fetches (or uses stock bitmaps) so out-of-stock filtering never starves page 1.</li>
+    <li>Joint training with <a class="gl" href="#g-infonce">InfoNCE</a> <a class="gl" href="#g-contrastive-loss">contrastive loss</a> and <a class="gl" href="#g-hard-negatives">hard negatives</a> creates a sharp vector space, even though the towers execute separately in production.</li>
+    <li>A <a class="gl" href="#g-cross-encoder">Cross-Encoder</a> then catches non-visual constraints (price affinity, stock, brand match) and filtered <a class="gl" href="#g-ann">ANN</a> over-fetches (or uses stock bitmaps) so out-of-stock filtering never starves page 1.</li>
   </ul>
   <div class="fig">
     <div class="controls" id="dd-ctl"></div>
@@ -181,16 +181,16 @@ PUT  /v1/catalog/items/{item_id}    { image_url, price, category, in_stock }
   <div class="tcard">
     <div><b>Single Cross-Encoder</b>Scores [query + user + item] together across all 20M items (default from section 03).<small>Highest accuracy per pair, but 20M cross-attention passes take hours at ~1K–5K pairs/s/GPU.</small></div>
     <div><b>Two-Tower Only</b>Returns top 20 directly from dot-product ANN search.<small>Faster (~65 ms total, skipping the 35 ms ranker), but ignores user price fit, stock, and duplicate listings.</small></div>
-    <div class="pick"><b>Two-Tower + Cross-Encoder</b>Two-Tower retrieves top 500; Cross-Encoder re-ranks top 500 → 50 → 20.<small>Combines 15 ms ANN over millions of vectors with deep cross-feature precision.</small></div>
+    <div class="pick"><b>Two-Tower + Cross-Encoder</b><a class="gl" href="#g-two-tower">Two-Tower</a> retrieves top 500; Cross-Encoder re-ranks top 500 → 50 → 20.<small>Combines 15 ms ANN over millions of vectors with deep cross-feature precision.</small></div>
   </div>
 </section>
 
 <section id="scaling">
   <div class="sh"><span class="n">08</span><h2>Scaling and bottlenecks (10× and 100×)</h2></div>
   <ul class="cap">
-    <li><b>1× baseline (unsharded):</b> default HNSW fits on one memory-optimized node per replica (2–3 replicas for availability and QPS).</li>
-    <li><b>10× sharding &amp; hot pastes:</b> cache viral pasted <span class="mono">pHash</span> → top-500 IDs in Redis, and partition ANN shards by predicted category (fanning out to top-2 predicted categories plus a small global shard to avoid recall cliffs on misprediction).</li>
-    <li><b>100× RAM &amp; GPU budget:</b> switch HNSW to ScaNN / IVF-PQ, cap Stage 1 fan-out dynamically (500 → 300 under load), and use model distillation + compiled FP16/INT8 batching (TensorRT or <a href="../../explainers/torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a>).</li>
+    <li><b>1× baseline (unsharded):</b> default <a class="gl" href="#g-hnsw">HNSW</a> fits on one memory-optimized node per replica (2–3 replicas for availability and QPS).</li>
+    <li><b>10× sharding &amp; hot pastes:</b> cache viral pasted <a class="gl" href="#g-phash"><span class="mono">pHash</span></a> → top-500 IDs in Redis, and partition <a class="gl" href="#g-ann">ANN</a> shards by predicted category (fanning out to top-2 predicted categories plus a small global shard to avoid recall cliffs on misprediction).</li>
+    <li><b>100× RAM &amp; GPU budget:</b> switch HNSW to <a class="gl" href="#g-scann">ScaNN</a> / <a class="gl" href="#g-ivf-pq">IVF-PQ</a>, cap Stage 1 fan-out dynamically (500 → 300 under load), and use <a class="gl" href="#g-distillation">model distillation</a> + compiled FP16/INT8 batching (<a class="gl" href="#g-parquet">TensorRT</a> or <a href="../../explainers/torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a>).</li>
   </ul>
   <div class="fig">
     <div class="controls" id="scale-ctl"></div>
@@ -204,7 +204,7 @@ PUT  /v1/catalog/items/{item_id}    { image_url, price, category, in_stock }
   <div class="sh"><span class="n">09</span><h2>Failure modes and graceful degradation</h2></div>
   <ul class="cap">
     <li>Recommendations degrade smoothly: never show a blank 500 error page when a secondary stage times out.</li>
-    <li>Embedding versions stay coupled via version-tagged dual writes so a new Query Tower never queries an incompatible Item index.</li>
+    <li><a class="gl" href="#g-embedding">Embedding</a> versions stay coupled via version-tagged dual writes so a new Query Tower never queries an incompatible Item index.</li>
   </ul>
   <div class="fig">
     <div class="controls" id="fail-ctl"></div>
@@ -217,31 +217,31 @@ PUT  /v1/catalog/items/{item_id}    { image_url, price, category, in_stock }
 <section id="tradeoffs">
   <div class="sh"><span class="n">10</span><h2>Trade-offs I made, and what I'd change</h2></div>
   <div class="tcard">
-    <div class="pick"><b>Architecture: Two-stage funnel (Chosen)</b>Two-Tower ANN (top 500) → Cross-Encoder.<small>Avoids heavy cross-attention over 20M items (section 03 default) while preserving user-item scoring.</small></div>
+    <div class="pick"><b>Architecture: Two-stage funnel (Chosen)</b><a class="gl" href="#g-two-tower">Two-Tower</a> <a class="gl" href="#g-ann">ANN</a> (top 500) → <a class="gl" href="#g-cross-encoder">Cross-Encoder</a>.<small>Avoids heavy cross-attention over 20M items (section 03 default) while preserving user-item scoring.</small></div>
     <div><b>Architecture: Single-stage ANN (Alternative)</b>Return ANN top-20 directly (~65 ms total).<small>Saves the ~35 ms GPU ranker cost, but loses price personalization and lets near-duplicates crowd row 1.</small></div>
-    <div class="pick"><b>Vector index: HNSW + Delta (Chosen)</b>Exact float32 HNSW for 20M items + real-time delta shard.<small>High recall (~98%+) and minute-level updates; shift to ScaNN / IVF-PQ beyond ~100M items (section 03).</small></div>
+    <div class="pick"><b>Vector index: HNSW + Delta (Chosen)</b>Exact float32 <a class="gl" href="#g-hnsw">HNSW</a> for 20M items + real-time delta shard.<small>High recall (~98%+) and minute-level updates; shift to <a class="gl" href="#g-scann">ScaNN</a> / <a class="gl" href="#g-ivf-pq">IVF-PQ</a> beyond ~100M items (section 03).</small></div>
     <div><b>Vector index: IVF-PQ everywhere (Alternative)</b>Compress every vector to 72 B (64 B PQ + 8 B id) from day one.<small>Cuts RAM ~32×, but quantization drops fine visual detail unless raw vectors are re-read in Stage 2.</small></div>
-    <div class="pick"><b>Backbone: Fine-tuned CLIP + hard negatives (Chosen)</b>Adapt pretrained ViT backbone on domain click pairs.<small>Zero-shot CLIP catches broad style; hard negatives separate lookalike brands and materials.</small></div>
+    <div class="pick"><b>Backbone: Fine-tuned CLIP + hard negatives (Chosen)</b>Adapt pretrained <a class="gl" href="#g-vit">ViT</a> backbone on domain click pairs.<small>Zero-shot <a class="gl" href="#g-clip">CLIP</a> catches broad style; <a class="gl" href="#g-hard-negatives">hard negatives</a> separate lookalike brands and materials.</small></div>
     <div><b>Backbone: Frozen zero-shot CLIP (Alternative)</b>Serve off-the-shelf CLIP without fine-tuning.<small>Zero training pipeline cost, but struggles with subtle domain nuances like fit, fabric, and brand.</small></div>
-    <div class="pick"><b>Training data: Serving-time feature log (Chosen)</b>Log live Redis values with each impression (Rule #29).<small>Adds ~1 KB/impression (~20 KB/query) in logs, but eliminates silent training-serving skew.</small></div>
+    <div class="pick"><b>Training data: Serving-time feature log (Chosen)</b>Log live Redis values with each impression (Rule #29).<small>Adds ~1 KB/impression (~20 KB/query) in logs, but eliminates silent <a class="gl" href="#g-training-serving-skew">training-serving skew</a>.</small></div>
     <div><b>Training data: Offline recompute (Alternative)</b>Recompute training features from historical batch snapshots.<small>Cheaper ingestion logs, but small pipeline differences silently create training-serving skew.</small></div>
   </div>
 </section>
 
 <section id="interview">
   <div class="sh"><span class="n">11</span><h2>How I'd run it in the interview</h2></div>
-  <div class="thought"><b>My thoughts (draft — awaiting Hari's notes):</b> Built from the practice question as worded, with no interview notes yet. Once you run this in a mock or live round, replace this box with what you answered first, which trade-off the interviewer pressed on (for example Two-Tower split serving vs. Cross-Encoder, or ANN RAM sizing), and what you'd change next time.</div>
+  <div class="thought"><b>My thoughts (draft — awaiting Hari's notes):</b> Built from the practice question as worded, with no interview notes yet. Once you run this in a mock or live round, replace this box with what you answered first, which trade-off the interviewer pressed on (for example <a class="gl" href="#g-two-tower">Two-Tower</a> split serving vs. <a class="gl" href="#g-cross-encoder">Cross-Encoder</a>, or <a class="gl" href="#g-ann">ANN</a> RAM sizing), and what you'd change next time.</div>
   <div class="fig">
     <div class="svgbox"><svg id="pace-svg" role="img" aria-label="45-minute interview pacing timeline"></svg></div>
     <div class="note">Spend the first 10 minutes locking latency (~100 ms) and catalog size so the Two-Tower vs. Cross-Encoder split motivates itself cleanly before drawing boxes.</div>
   </div>
   <div class="qa">
     <details><summary>Follow-up: Why train Two-Tower jointly if the towers run separately in production?</summary><p>Training jointly forces both encoders to map matching (query, item) pairs into the exact same shared vector space via dot product. Because there are no cross-connections between the towers inside the neural layers, you can detach the Item Tower afterward, precompute all catalog vectors (20M default in section 03), and only run the Query Tower live (section 07).</p></details>
-    <details><summary>Follow-up: How do in-batch negatives bias a Two-Tower model, and how do you fix it?</summary><p>Popular items appear far more often as random in-batch negatives, so standard softmax over-penalizes them and hurts retrieval. Following Yi et al. (RecSys 2019), estimate item sampling frequency in a streaming fashion and subtract log(p_i) from the training logits, while mixing mined hard negatives (section 07).</p></details>
-    <details><summary>Follow-up: How do you safely deploy a new Two-Tower version without breaking the live index?</summary><p>Query Tower v2 and Item index v1 live in incompatible vector spaces, so serving mixed versions fails silently. Tag every embedding with <span class="mono">model_version</span>, backfill the new Item index offline while dual-writing live catalog updates to both v1 and v2 indexes, shadow-test recall, and switch traffic per shard atomically (section 09).</p></details>
-    <details><summary>Follow-up: How do you prevent out-of-stock filtering from starving page 1, and handle cold start?</summary><p>For pasted cold-start photos, fine-tuned CLIP/ViT embeddings work from raw pixels immediately; for new catalog items, the delta index embeds them within minutes. To avoid returning empty slots when popular items go out of stock, over-fetch Stage 1 (<span class="mono">K × 1.5</span>) or apply an in-index stock bitmap filter before Stage 2 (section 07).</p></details>
+    <details><summary>Follow-up: How do in-batch negatives bias a Two-Tower model, and how do you fix it?</summary><p>Popular items appear far more often as random in-batch negatives, so standard softmax over-penalizes them and hurts retrieval. Following Yi et al. (RecSys 2019), estimate item sampling frequency in a streaming fashion and subtract log(p_i) from the training logits, while mixing mined <a class="gl" href="#g-hard-negatives">hard negatives</a> (section 07).</p></details>
+    <details><summary>Follow-up: How do you safely deploy a new Two-Tower version without breaking the live index?</summary><p>Query Tower v2 and Item index v1 live in incompatible vector spaces, so serving mixed versions fails silently. Tag every <a class="gl" href="#g-embedding">embedding</a> with <span class="mono">model_version</span>, backfill the new Item index offline while dual-writing live catalog updates to both v1 and v2 indexes, shadow-test recall, and switch traffic per shard atomically (section 09).</p></details>
+    <details><summary>Follow-up: How do you prevent out-of-stock filtering from starving page 1, and handle cold start?</summary><p>For pasted <a class="gl" href="#g-cold-start">cold-start</a> photos, fine-tuned <a class="gl" href="#g-clip">CLIP</a>/<a class="gl" href="#g-vit">ViT</a> embeddings work from raw pixels immediately; for new catalog items, the delta index embeds them within minutes. To avoid returning empty slots when popular items go out of stock, over-fetch Stage 1 (<span class="mono">K × 1.5</span>) or apply an in-index stock bitmap filter before Stage 2 (section 07).</p></details>
     <details><summary>Follow-up: How do you evaluate the system offline and online?</summary><p>Offline: track <span class="mono">Recall@500</span> for the Two-Tower retriever and <span class="mono">nDCG@20</span> / click-AUC for the Cross-Encoder ranker using serving-logged data (section 05). Online A/B tests gate on CTR, add-to-cart / conversion rate, zero-result rate, visual diversity, and p99 latency (&lt; 200 ms).</p></details>
-    <details><summary>Follow-up: How do you stop ten identical listings of the same product from filling row one?</summary><p>In Stage 3 re-ranking (section 04), cluster or deduplicate candidates using perceptual hashes (pHash) or high cosine similarity (&gt;0.96) plus seller/brand diversity caps before slicing the final top 20.</p></details>
+    <details><summary>Follow-up: How do you stop ten identical listings of the same product from filling row one?</summary><p>In Stage 3 re-ranking (section 04), cluster or deduplicate candidates using <a class="gl" href="#g-phash">perceptual hashes</a> (pHash) or high cosine similarity (&gt;0.96) plus seller/brand diversity caps before slicing the final top 20.</p></details>
   </div>
 </section>
 

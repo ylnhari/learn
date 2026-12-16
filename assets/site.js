@@ -234,6 +234,373 @@
     }
   }
 
+  function initGlossaryPopups() {
+    var SHORT_LIMIT = 450;
+    var pop = null;
+    var headEl = null;
+    var bodyEl = null;
+    var activeLink = null;
+    var prevDescribedBy = null;
+    var openedByTap = false;
+    var closeTimer = null;
+    var lastTouchTime = 0;
+    var hoveringTrigger = false;
+    var hoveringPop = false;
+    var rafAnnotate = 0;
+
+    function normText(s) {
+      return String(s || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function ensurePop() {
+      if (pop) return pop;
+      pop = document.createElement('div');
+      pop.id = 'site-gl-pop';
+      pop.className = 'site-gl-pop';
+      pop.setAttribute('role', 'tooltip');
+      pop.setAttribute('aria-hidden', 'true');
+      pop.hidden = true;
+      headEl = document.createElement('div');
+      headEl.className = 'site-gl-head';
+      bodyEl = document.createElement('div');
+      bodyEl.className = 'site-gl-body';
+      pop.appendChild(headEl);
+      pop.appendChild(bodyEl);
+      pop.addEventListener('mouseenter', function () {
+        hoveringPop = true;
+        clearClose();
+      });
+      pop.addEventListener('mouseleave', function (e) {
+        hoveringPop = false;
+        var rel = e.relatedTarget;
+        if (activeLink && rel && activeLink.contains(rel)) return;
+        scheduleClose(160);
+      });
+      document.body.appendChild(pop);
+      return pop;
+    }
+
+    function findGlossaryTrigger(node) {
+      var a = node && node.closest ? node.closest('a[href^="#"]') : null;
+      if (!a) return null;
+      if (a.closest('.gl-i, .gl-list, #x-glossary, #glossary, nav, .site-bar, .site-footer, #site-gl-pop')) {
+        return null;
+      }
+      var href = a.getAttribute('href') || '';
+      if (href.length < 2 || href.charAt(0) !== '#') return null;
+      var rawId = href.slice(1);
+      var id = rawId;
+      try { id = decodeURIComponent(rawId); } catch (e) {}
+      var target = document.getElementById(id) || document.getElementById(rawId);
+      if (!target) return null;
+      var inGlossary =
+        target.classList.contains('gl-i') ||
+        target.tagName === 'DT' ||
+        target.tagName === 'DD' ||
+        !!target.closest('.gl-list, #x-glossary, #glossary');
+      if (!inGlossary) return null;
+      return { link: a, target: target };
+    }
+
+    function inspectEntry(found) {
+      var target = found.target;
+      var termEl = target.querySelector('dt');
+      var defEl = target.querySelector('dd');
+      if (!termEl && target.tagName === 'DT') {
+        termEl = target;
+        var next = target.nextElementSibling;
+        if (next && next.tagName === 'DD') defEl = next;
+      }
+      if (!defEl) defEl = target;
+      if (defEl.querySelector('table, figure, svg, img, canvas, ul, ol, pre, blockquote, .fig, .svgbox')) {
+        return { short: false };
+      }
+      if (defEl.querySelectorAll('p').length > 1 || defEl.querySelectorAll('br').length > 1) {
+        return { short: false };
+      }
+      var clone = defEl.cloneNode(true);
+      if (defEl === target && termEl) {
+        var dupTerm = clone.querySelector('dt');
+        if (dupTerm) dupTerm.remove();
+      }
+      var text = normText(clone.textContent);
+      if (!text || text.length >= SHORT_LIMIT) {
+        return { short: false };
+      }
+      var term = normText(termEl ? termEl.textContent : found.link.textContent);
+      return { short: true, term: term, text: text };
+    }
+
+    function classifyLink(a) {
+      var found = findGlossaryTrigger(a);
+      if (!found) return null;
+      var info = inspectEntry(found);
+      a.setAttribute('data-gl-pop', info.short ? 'short' : 'long');
+      return info;
+    }
+
+    function annotateGlossaryLinks() {
+      var links = document.querySelectorAll('a.gl[href^="#"], a[href^="#g-"]');
+      if (!links.length) return;
+      for (var i = 0; i < links.length; i++) {
+        classifyLink(links[i]);
+      }
+    }
+
+    function scheduleAnnotate() {
+      if (rafAnnotate) return;
+      rafAnnotate = window.requestAnimationFrame(function () {
+        rafAnnotate = 0;
+        annotateGlossaryLinks();
+      });
+    }
+
+    function clearClose() {
+      if (closeTimer) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+    }
+
+    function getTriggerRect(a) {
+      var rects = a.getClientRects ? a.getClientRects() : null;
+      if (rects && rects.length) {
+        for (var i = 0; i < rects.length; i++) {
+          if (rects[i].width > 0 && rects[i].height > 0) return rects[i];
+        }
+      }
+      return a.getBoundingClientRect();
+    }
+
+    function getBounds() {
+      var vw = document.documentElement.clientWidth || window.innerWidth;
+      var vh = document.documentElement.clientHeight || window.innerHeight;
+      var bar = document.querySelector('.site-bar');
+      var barBottom = bar ? bar.getBoundingClientRect().bottom : 0;
+      var topBound = Math.max(8, barBottom + 8);
+      return { vw: vw, vh: vh, topBound: topBound, pad: 12 };
+    }
+
+    function positionPopup() {
+      if (!activeLink || !pop || pop.hidden) return;
+      var r = getTriggerRect(activeLink);
+      var b = getBounds();
+      pop.style.left = '12px';
+      pop.style.top = b.topBound + 'px';
+      var pr = pop.getBoundingClientRect();
+      var popW = pr.width;
+      var popH = pr.height;
+      var cx = r.left + r.width / 2;
+      var left = cx - popW / 2;
+      if (left + popW > b.vw - b.pad) left = b.vw - b.pad - popW;
+      if (left < b.pad) left = b.pad;
+
+      var spaceBelow = b.vh - b.pad - (r.bottom + 8);
+      var spaceAbove = (r.top - 8) - b.topBound;
+      var top;
+      if (spaceBelow >= popH) {
+        top = r.bottom + 8;
+      } else if (spaceAbove >= popH) {
+        top = r.top - popH - 8;
+      } else if (spaceBelow >= spaceAbove) {
+        top = Math.max(b.topBound, Math.min(b.vh - b.pad - popH, r.bottom + 8));
+      } else {
+        top = Math.max(b.topBound, Math.min(b.vh - b.pad - popH, r.top - popH - 8));
+      }
+      pop.style.left = Math.round(left) + 'px';
+      pop.style.top = Math.round(top) + 'px';
+    }
+
+    function restoreDescribedBy() {
+      if (!activeLink) return;
+      if (prevDescribedBy === null) {
+        activeLink.removeAttribute('aria-describedby');
+      } else {
+        activeLink.setAttribute('aria-describedby', prevDescribedBy);
+      }
+      prevDescribedBy = null;
+    }
+
+    function hidePop() {
+      clearClose();
+      hoveringTrigger = false;
+      hoveringPop = false;
+      openedByTap = false;
+      restoreDescribedBy();
+      activeLink = null;
+      if (!pop) return;
+      pop.removeAttribute('data-open');
+      pop.setAttribute('aria-hidden', 'true');
+      pop.hidden = true;
+    }
+
+    function scheduleClose(delay) {
+      clearClose();
+      closeTimer = setTimeout(function () {
+        closeTimer = null;
+        if (hoveringTrigger || hoveringPop) return;
+        if (activeLink && document.activeElement === activeLink && !isTouchRecent()) return;
+        hidePop();
+      }, delay);
+    }
+
+    function isTouchRecent() {
+      return Date.now() - lastTouchTime < 800;
+    }
+
+    function showPop(a, info, fromTap) {
+      ensurePop();
+      clearClose();
+      if (activeLink !== a) {
+        restoreDescribedBy();
+        prevDescribedBy = a.getAttribute('aria-describedby');
+        activeLink = a;
+      }
+      openedByTap = !!fromTap;
+      var tokens = prevDescribedBy ? prevDescribedBy.split(/\s+/).filter(Boolean) : [];
+      if (tokens.indexOf('site-gl-pop') === -1) tokens.push('site-gl-pop');
+      a.setAttribute('aria-describedby', tokens.join(' '));
+
+      headEl.textContent = info.term;
+      bodyEl.textContent = info.text;
+      pop.hidden = false;
+      pop.setAttribute('aria-hidden', 'false');
+      positionPopup();
+      pop.setAttribute('data-open', 'true');
+    }
+
+    document.addEventListener('touchstart', function () {
+      lastTouchTime = Date.now();
+    }, { capture: true, passive: true });
+
+    document.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch') lastTouchTime = Date.now();
+      if (activeLink && pop && !pop.hidden) {
+        if (!pop.contains(e.target) && !activeLink.contains(e.target)) {
+          var nextFound = findGlossaryTrigger(e.target);
+          if (!nextFound) hidePop();
+        }
+      }
+    }, true);
+
+    document.addEventListener('mouseover', function (e) {
+      if (isTouchRecent()) return;
+      if (pop && pop.contains(e.target)) {
+        hoveringPop = true;
+        clearClose();
+        return;
+      }
+      var found = findGlossaryTrigger(e.target);
+      if (!found) return;
+      var info = inspectEntry(found);
+      found.link.setAttribute('data-gl-pop', info.short ? 'short' : 'long');
+      if (!info.short) return;
+      hoveringTrigger = true;
+      showPop(found.link, info, false);
+    }, true);
+
+    document.addEventListener('mouseout', function (e) {
+      if (!activeLink || !pop || pop.hidden) return;
+      if (activeLink.contains(e.target)) {
+        var rel = e.relatedTarget;
+        if (rel && activeLink.contains(rel)) return;
+        hoveringTrigger = false;
+        if (rel && pop.contains(rel)) return;
+        scheduleClose(160);
+      }
+    }, true);
+
+    document.addEventListener('focusin', function (e) {
+      if (isTouchRecent()) return;
+      var found = findGlossaryTrigger(e.target);
+      if (!found) return;
+      var info = inspectEntry(found);
+      found.link.setAttribute('data-gl-pop', info.short ? 'short' : 'long');
+      if (!info.short) return;
+      showPop(found.link, info, false);
+    }, true);
+
+    document.addEventListener('focusout', function (e) {
+      if (!activeLink || !pop || pop.hidden) return;
+      if (!activeLink.contains(e.target) && !pop.contains(e.target)) return;
+      var rel = e.relatedTarget;
+      if (rel && (pop.contains(rel) || activeLink.contains(rel))) return;
+      if (hoveringTrigger || hoveringPop) return;
+      hidePop();
+    }, true);
+
+    document.addEventListener('click', function (e) {
+      if (pop && !pop.hidden && pop.contains(e.target)) {
+        return;
+      }
+      var found = findGlossaryTrigger(e.target);
+      if (!found) {
+        if (activeLink && pop && !pop.hidden && !activeLink.contains(e.target)) {
+          hidePop();
+        }
+        return;
+      }
+      var info = inspectEntry(found);
+      found.link.setAttribute('data-gl-pop', info.short ? 'short' : 'long');
+      if (!info.short) {
+        if (activeLink && pop && !pop.hidden) hidePop();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      var touchLike = isTouchRecent() || (window.matchMedia && window.matchMedia('(hover: none)').matches);
+      if (touchLike) {
+        if (activeLink === found.link && pop && !pop.hidden && openedByTap) {
+          hidePop();
+        } else {
+          showPop(found.link, info, true);
+        }
+      } else {
+        showPop(found.link, info, false);
+      }
+    }, true);
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && activeLink && pop && !pop.hidden) {
+        hidePop();
+      }
+    });
+
+    document.addEventListener('scroll', function (e) {
+      if (!activeLink || !pop || pop.hidden) return;
+      if (e.target && e.target !== document && e.target !== window && pop.contains(e.target)) return;
+      hidePop();
+    }, { capture: true, passive: true });
+
+    window.addEventListener('resize', function () {
+      if (activeLink && pop && !pop.hidden) positionPopup();
+    }, { passive: true });
+
+    function onReady() {
+      annotateGlossaryLinks();
+      if (window.MutationObserver && document.body) {
+        new MutationObserver(function (muts) {
+          for (var i = 0; i < muts.length; i++) {
+            var t = muts[i].target;
+            if (pop && (t === pop || pop.contains(t))) continue;
+            scheduleAnnotate();
+            break;
+          }
+        }).observe(document.body, { childList: true, subtree: true });
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', onReady);
+    } else {
+      onReady();
+    }
+  }
+
+  initGlossaryPopups();
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', injectChrome);
   } else {

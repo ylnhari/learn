@@ -251,7 +251,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <div class="sh"><span class="n">01</span><h2>Will it fit?</h2></div>
   <ul class="cap">
     <li>A model's parameter count alone cannot tell you whether it fits in video random-access memory (VRAM) on a GPU.</li>
-    <li>The exact same 70-billion-parameter model (<code>Llama-3.3-70B-Instruct</code>) needs <b>140 GB</b> of weights in brain float 16 (<b>BF16</b>, 2 bytes per number), <b>70 GB</b> in 8-bit floating point (<b>FP8</b>, 1 byte), or <b>35 GB</b> in NVIDIA 4-bit floating point (<b>NVFP4</b>, 0.5 bytes).</li>
+    <li>The exact same 70-billion-parameter model (<code>Llama-3.3-70B-Instruct</code>) needs <b>140 GB</b> of weights in brain float 16 (<b>BF16</b>, 2 bytes per number), <b>70 GB</b> in 8-bit floating point (<b>FP8</b>, 1 byte), or <b>35 GB</b> in NVIDIA 4-bit floating point (<b><a class="gl" href="#g-nvfp4-mxfp4-mxfp8">NVFP4</a></b>, 0.5 bytes).</li>
     <li>Compare those three bars against a single 80 GB NVIDIA H100 (73.6 GB usable budget at vLLM's 0.92 default): size is only half the test — you also need conversation memory (section 4) and hardware support for the number format (section 8).</li>
   </ul>
   <div class="fig">
@@ -267,7 +267,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <p class="to"><b class="v v-c">CHOICE</b><span class="g">▲ smaller formats shrink weights 2×–4×</span><span class="c">▼ extreme compression risks quality or lacks fast GPU math</span><span class="u">✓ shrink format when weights overflow; avoid when a larger format fits cleanly (section 8)</span></p>
   <ul class="cap">
     <li>Model weights live in GPU memory for the entire life of the server: <b>weights = parameters × bytes per parameter</b>.</li>
-    <li>Standard precision sizes: <b>BF16</b> = 2 bytes; <b>FP8</b>, 8-bit integer (<b>INT8</b>), and Open Compute Project microscaling 8-bit float (<b>MXFP8</b>) = 1 byte; 4-bit integer (<b>INT4</b>, including <b>AWQ</b>, <b>GPTQ</b>, and <b>W4A16</b>), <b>NVFP4</b>, and microscaling 4-bit float (<b>MXFP4</b>) = 0.5 bytes.</li>
+    <li>Standard precision sizes: <b>BF16</b> = 2 bytes; <b>FP8</b>, 8-bit integer (<b>INT8</b>), and Open Compute Project microscaling 8-bit float (<b><a class="gl" href="#g-nvfp4-mxfp4-mxfp8">MXFP8</a></b>) = 1 byte; 4-bit integer (<b>INT4</b>, including <b>AWQ</b>, <b>GPTQ</b>, and <b><a class="gl" href="#g-w4a16-w8a8">W4A16</a></b>), <b>NVFP4</b>, and microscaling 4-bit float (<b>MXFP4</b>) = 0.5 bytes.</li>
     <li><b>Mixture of experts (<a class="gl" href="#g-moe">MoE</a>):</b> some models route each token through only a tiny slice of their parameters, yet <b>memory counts ALL parameters</b>. For example, <code>gpt-oss-120b</code> has 120B total parameters and only 5.1B active per token, yet all 120B weights sit in memory (63 GB curated in MXFP4 because non-expert layers stay higher precision).</li>
   </ul>
   <div class="fig">
@@ -342,7 +342,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <div class="svgbox"><svg id="sl-svg" viewBox="0 0 760 280" role="img" aria-label="gemma-4-31B-it real sliding-window KV curve vs naive all-full-attention curve"></svg></div>
     <div class="trap-grid">
       <div class="trap"><b>Trap 1 · Qwen2 / Qwen2.5 disabled window</b><code>config.json</code> lists <code>sliding_window</code> alongside <code>use_sliding_window: false</code>. The window is off — every layer caches the full context.</div>
-      <div class="trap"><b>Trap 2 · DeepSeek-V4 sparse attention</b><code>index_topk</code> picks which past tokens to attend to, not which tokens to store. Full MLA cache stays in VRAM (~52 GB at 1M on 284B vs 0.016 GB if misread).</div>
+      <div class="trap"><b>Trap 2 · DeepSeek-V4 sparse attention</b><code>index_topk</code> picks which past tokens to attend to, not which tokens to store. Full <a class="gl" href="#g-mla">MLA</a> cache stays in VRAM (~52 GB at 1M on 284B vs 0.016 GB if misread).</div>
     </div>
     <div class="note" id="sl-note"></div>
     <div class="stats" id="sl-stats"></div>
@@ -450,7 +450,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <p class="to"><b class="v v-c">CHOICE</b><span class="g">▲ multiplies usable VRAM and memory bandwidth</span><span class="c">▼ adds inter-GPU communication and attention-head divisibility rules</span><span class="u">✓ scale up when single GPU overflows; prefer 1, 2, 4, or 8 GPUs over odd counts</span></p>
   <ul class="cap">
     <li>Evaluating <code>1×</code> through <code>8×</code> GPUs shows exactly where a model crosses from overflow to tight to comfortable — or unlocks a higher-precision checkpoint.</li>
-    <li><b>What the simple sum leaves out:</b> multiplying single-card VRAM by <code>N</code> ignores two hardware rules. First, under vLLM's <a class="gl" href="#g-tp">tensor parallelism</a> (TP), attention heads must divide evenly by <code>N</code> (<code>num_attention_heads % N == 0</code>), and KV heads must divide by <code>N</code> when <code>N ≤ num_key_value_heads</code> or be replicated across GPUs when <code>N</code> is larger (<code>N % num_key_value_heads == 0</code>); for MLA models (<code>DeepSeek-V3.2</code>), only the attention-head rule applies (<a href="../llm-inference-visualized/#par-tpc">TP rules</a>). The live chooser checks memory and format only; the amber TP notes below add the head-divisibility check. Second, each GPU still carries its own CUDA context, NCCL buffers, and activation peak.</li>
+    <li><b>What the simple sum leaves out:</b> multiplying single-card VRAM by <code>N</code> ignores two hardware rules. First, under vLLM's <a class="gl" href="#g-tp">tensor parallelism</a> (TP), attention heads must divide evenly by <code>N</code> (<code>num_attention_heads % N == 0</code>), and KV heads must divide by <code>N</code> when <code>N ≤ num_key_value_heads</code> or be replicated across GPUs when <code>N</code> is larger (<code>N % num_key_value_heads == 0</code>); for <a class="gl" href="#g-mla">MLA</a> models (<code>DeepSeek-V3.2</code>), only the attention-head rule applies (<a href="../llm-inference-visualized/#par-tpc">TP rules</a>). The live chooser checks memory and format only; the amber TP notes below add the head-divisibility check. Second, each GPU still carries its own CUDA context, NCCL buffers, and activation peak.</li>
   </ul>
   <div class="fig">
     <div class="controls">
@@ -495,8 +495,8 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
           <tr><td class="k">FP8 KV cache (<code>--kv-cache-dtype fp8</code>)</td><td><code>KV(tokens)</code> halves</td><td>Long contexts or concurrency fill VRAM (section 6)</td><td>Long-context reasoning accuracy degrades under FP8 KV</td></tr>
           <tr><td class="k">Shorter <code>--max-model-len</code></td><td>Max request KV shrinks linearly with tokens</td><td>Traffic never reaches 128K–256K limits</td><td>Real prompts + answers actually hit full context</td></tr>
           <tr><td class="k">More GPUs (<code>2×</code>, <code>4×</code>, <code>8×</code>)</td><td><code>budget</code> scales linearly with GPU count</td><td>Single card cannot hold weights + KV (section 10)</td><td>Head count does not divide cleanly or cheaper quant fits 1×</td></tr>
-          <tr><td class="k">Higher <code>--gpu-memory-utilization</code></td><td>Raises ceiling (e.g. <code>0.92 → 0.95</code>)</td><td>Dedicated server that misses by a small margin</td><td>Headroom is tight for CUDA graphs (risk of OOM at 0.98)</td></tr>
-          <tr><td class="k">Different GPU generation</td><td>Larger VRAM + native FP8 / NVFP4 / MXFP8</td><td>Old GPUs block NVFP4/MXFP8 or lack HBM capacity</td><td>Hardware cost outweighs software-path latency on low traffic</td></tr>
+          <tr><td class="k">Higher <code>--gpu-memory-utilization</code></td><td>Raises ceiling (e.g. <code>0.92 → 0.95</code>)</td><td>Dedicated server that misses by a small margin</td><td>Headroom is tight for <a class="gl" href="#g-cuda-graphs">CUDA graphs</a> (risk of OOM at 0.98)</td></tr>
+          <tr><td class="k">Different GPU generation</td><td>Larger VRAM + native FP8 / <a class="gl" href="#g-nvfp4-mxfp4-mxfp8">NVFP4 / MXFP8</a></td><td>Old GPUs block NVFP4/MXFP8 or lack HBM capacity</td><td>Hardware cost outweighs software-path latency on low traffic</td></tr>
         </tbody>
       </table>
     </div>
@@ -531,7 +531,7 @@ Headroom: 66.46 GB | Worst-case full-context concurrency: 7 reqs</pre>
 
 <section id="extras">
   <div class="sh"><span class="n">14</span><h2>Extras: terms and flags</h2></div>
-  <p class="cap">Optional technical terms linked from earlier sections. Click any underlined term above to jump here, then press <code>← back</code> to return.</p>
+  <p class="cap">Optional technical terms linked from earlier sections. Hover, focus, or tap any underlined term above to read its definition in place.</p>
   <dl class="gl-list">
     <div class="gl-i" id="g-moe"><dt>MoE</dt><dd>Mixture of experts: a model made of many small feed-forward specialist networks where only a few activate per token. Latency depends on active parameters, while GPU memory still holds ALL parameters. Section 2.</dd></div>
     <div class="gl-i" id="g-tensor-cores"><dt>tensor cores</dt><dd>Dedicated matrix-multiply hardware units inside modern NVIDIA GPUs. Different GPU generations support different number formats natively in hardware (Ampere/Ada/Hopper run INT8 natively; Ada/Hopper add FP8; Blackwell adds NVFP4, MXFP4, and MXFP8, while INT8 is software via Triton fallback in vLLM on Blackwell sm_100 and B300 sm_103). Section 8.</dd></div>
@@ -1743,7 +1743,7 @@ document.querySelectorAll('main section').forEach(sec => {
   let ret = null;
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');
-    if (!a || a.closest('nav')) return;
+    if (!a || a.closest('nav') || e.defaultPrevented) return;
     ret = window.scrollY; back.hidden = false;
   }, true);
   back.onclick = () => { if (ret !== null) window.scrollTo({ top: ret, behavior: 'smooth' }); ret = null; back.hidden = true; };

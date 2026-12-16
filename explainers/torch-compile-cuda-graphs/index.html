@@ -356,7 +356,7 @@ svg .big{font-size:14.5px;font-weight:700}
 <!-- ===================== 01 JOURNEY ===================== -->
 <section id="journey">
   <div class="sh"><span class="n">01</span><h2>The whole journey: boot to steady state</h2></div>
-  <p class="cap"><code>torch.compile(model, mode="reduce-overhead")</code> compiles nothing at import time. Tracing, Triton codegen, warm-up, and CUDA graph capture all run lazily on the first real calls for each shape.</p>
+  <p class="cap"><code>torch.compile(model, mode="reduce-overhead")</code> compiles nothing at import time. Tracing, <a class="gl" href="#g-triton">Triton</a> codegen, warm-up, and <a class="gl" href="#g-cudagraph">CUDA graph</a> capture all run lazily on the first real calls for each shape.</p>
   <div class="fig">
     <div class="fig-head">
       <span class="fig-title">7-stage pod lifecycle</span>
@@ -381,7 +381,7 @@ svg .big{font-size:14.5px;font-weight:700}
   <p class="cap">The <strong>tokenizer</strong> runs on the CPU (never compiled), emitting integer <code>input_ids</code> and <code>attention_mask</code> <code>[B, S]</code>. Wrap a pure-tensor <code>embed_step</code> covering embedding lookup (<code>30,522 × 384</code> <span class="tag tag-doc">Documented</span>), 6 encoder layers, mean pooling, and L2 normalization.</p>
   <div class="mini-grid">
     <div class="mini-card"><b>Does NOT recompile</b><span>Different words / token IDs: <code>E[input_ids]</code> runs the exact same graph.</span></div>
-    <div class="mini-card"><b>DOES trigger guards</b><span>Changing shape <code>(B, S)</code>, dtype, device, or a Python scalar argument.</span></div>
+    <div class="mini-card"><b>DOES trigger <a class="gl" href="#g-guard">guards</a></b><span>Changing shape <code>(B, S)</code>, dtype, device, or a Python scalar argument.</span></div>
   </div>
   <div class="fig">
     <div class="controls">
@@ -400,7 +400,7 @@ svg .big{font-size:14.5px;font-weight:700}
 <!-- ===================== 03 WHAT TORCH.COMPILE DOES ===================== -->
 <section id="compile-stages">
   <div class="sh"><span class="n">03</span><h2>What <code>torch.compile</code> does: bytecode to Triton</h2></div>
-  <p class="cap"><strong>TorchDynamo</strong> intercepts Python bytecode (PEP 523) to build an <strong>FX graph</strong> + guards, splitting at <strong>graph breaks</strong> (like <code>.item()</code>). <strong>AOTAutograd</strong> decomposes ops into PrimTorch primitives. <strong>TorchInductor</strong> fuses loops to avoid HBM round-trips, routes GEMMs to cuBLAS/CUTLASS, and emits <strong>Triton</strong> kernels (+ autotuning) <span class="tag tag-doc">Documented</span>.</p>
+  <p class="cap"><strong><a class="gl" href="#g-dynamo">TorchDynamo</a></strong> intercepts Python bytecode (PEP 523) to build an <strong><a class="gl" href="#g-fx">FX graph</a></strong> + <a class="gl" href="#g-guard">guards</a>, splitting at <strong><a class="gl" href="#g-graphbreak">graph breaks</a></strong> (like <code>.item()</code>). <strong><a class="gl" href="#g-aot">AOTAutograd</a></strong> decomposes ops into PrimTorch primitives. <strong><a class="gl" href="#g-inductor">TorchInductor</a></strong> fuses loops to avoid HBM round-trips, routes GEMMs to cuBLAS/CUTLASS, and emits <strong><a class="gl" href="#g-triton">Triton</a></strong> kernels (+ autotuning) <span class="tag tag-doc">Documented</span>.</p>
   <div class="fig">
     <div class="controls">
       <div class="seg" id="cs-break" role="group" aria-label="Graph break toggle"></div>
@@ -416,8 +416,8 @@ svg .big{font-size:14.5px;font-weight:700}
 <!-- ===================== 04 WHAT CUDA GRAPHS DO ===================== -->
 <section id="cuda-graphs">
   <div class="sh"><span class="n">04</span><h2>What CUDA Graphs do: capture once, replay in one launch</h2></div>
-  <p class="cap">In eager mode, the CPU dispatches kernels one by one onto a CUDA stream. <strong>Capture</strong> records the kernel sequence and fixed GPU addresses into a <strong>graph-private pool</strong>; <strong>replay</strong> submits the entire chain in one CPU call using static input buffers (<code>copy_</code>) and fixed outputs (which the next replay overwrites).</p>
-  <p class="cap">Under <code>mode="reduce-overhead"</code>, PyTorch uses <strong>CUDAGraph Trees</strong> — a shared-pool tree of graphs — plus <code>torch.compiler.cudagraph_mark_step_begin()</code> to mark iteration boundaries <span class="tag tag-doc">Documented</span>.</p>
+  <p class="cap">In eager mode, the CPU dispatches kernels one by one onto a <a class="gl" href="#g-stream">CUDA stream</a>. <strong>Capture</strong> records the kernel sequence and fixed GPU addresses into a <strong><a class="gl" href="#g-pool">graph-private pool</a></strong>; <strong>replay</strong> submits the entire chain in one CPU call using static input buffers (<code>copy_</code>) and fixed outputs (which the next replay overwrites).</p>
+  <p class="cap">Under <code>mode="reduce-overhead"</code>, PyTorch uses <strong><a class="gl" href="#g-trees">CUDAGraph Trees</a></strong> — a shared-pool tree of graphs — plus <code>torch.compiler.cudagraph_mark_step_begin()</code> to mark iteration boundaries <span class="tag tag-doc">Documented</span>.</p>
   <div class="fig">
     <div class="fig-head">
       <span class="fig-title">Stream dispatch, private pools &amp; CUDAGraph Trees</span>
@@ -432,7 +432,7 @@ svg .big{font-size:14.5px;font-weight:700}
       <div class="card-box ok-box">
         <h4>Can be captured</h4>
         <ul>
-          <li>Fixed-shape GEMMs, SDPA, Triton kernels</li>
+          <li>Fixed-shape GEMMs, SDPA, <a class="gl" href="#g-triton">Triton</a> kernels</li>
           <li>In-place <code>copy_()</code> into static buffers</li>
           <li>Allocations inside the graph-private pool</li>
           <li>Non-default stream (<code>torch.cuda.graph</code>)</li>
@@ -441,7 +441,7 @@ svg .big{font-size:14.5px;font-weight:700}
       <div class="card-box bad-box">
         <h4>Cannot be captured <span class="tag tag-doc">Documented</span></h4>
         <ul>
-          <li>CPU–GPU sync: <code>.item()</code>, <code>.cpu()</code>, <code>synchronize()</code></li>
+          <li><a class="gl" href="#g-sync">CPU–GPU sync</a>: <code>.item()</code>, <code>.cpu()</code>, <code>synchronize()</code></li>
           <li>Default stream (<code>stream 0</code>) capture</li>
           <li>Data-dependent Python branches (<code>if x.sum() &gt; 0:</code>)</li>
           <li>Changing shapes or unmanaged <code>cudaMalloc</code></li>
@@ -456,7 +456,7 @@ svg .big{font-size:14.5px;font-weight:700}
 <!-- ===================== 05 SHAPES ===================== -->
 <section id="shapes">
   <div class="sh"><span class="n">05</span><h2>Shapes: dynamic code vs static CUDA graph pairs</h2></div>
-  <p class="cap">Padding everything to <code>[32, 512]</code> wastes compute on short queries. <code>torch.compile</code> can compile one symbolic (<code>SymInt</code>) kernel, yet <strong>CUDA Graphs still require static shapes</strong> — so CUDAGraph Trees re-record <strong>one CUDA graph per unique concrete <code>(batch, length)</code> pair</strong> <span class="tag tag-doc">Documented</span>.</p>
+  <p class="cap">Padding everything to <code>[32, 512]</code> wastes compute on short queries. <code>torch.compile</code> can compile one symbolic (<a class="gl" href="#g-symint"><code>SymInt</code></a>) kernel, yet <strong><a class="gl" href="#g-cudagraph">CUDA Graphs</a> still require static shapes</strong> — so <a class="gl" href="#g-trees">CUDAGraph Trees</a> re-record <strong>one CUDA graph per unique concrete <code>(batch, length)</code> pair</strong> <span class="tag tag-doc">Documented</span>.</p>
   <div class="mini-grid">
     <div class="mini-card"><b>Static (<code>dynamic=False</code>)</b><span>Specializes exact <code>(B, S)</code>. Recompiles on every new shape until hitting <code>torch._dynamo.config.recompile_limit</code> (default <code>8</code>; global <code>torch._dynamo.config.accumulated_recompile_limit</code> <code>256</code>) <span class="tag tag-doc">Documented</span>.</span></div>
     <div class="mini-card"><b>Auto-dynamic (<code>dynamic=None</code>, default)</b><span>Static on call 1; after a shape recompile, generalizes changing dims to <code>SymInt</code> <span class="tag tag-doc">Documented</span>.</span></div>
@@ -508,7 +508,7 @@ svg .big{font-size:14.5px;font-weight:700}
 <!-- ===================== 06 MEMORY ===================== -->
 <section id="memory">
   <div class="sh"><span class="n">06</span><h2>Memory: VRAM stage by stage</h2></div>
-  <p class="cap">For a 22.7M-parameter encoder on a 24 GB L4 <span class="tag tag-doc">Documented</span>, weights are tiny — so <strong>CUDA context, compile workspace, and per-shape graph pools</strong> dominate unless sequential graphs share one pool via <code>graph_pool_handle()</code> or CUDAGraph Trees <span class="tag tag-doc">Documented</span>.</p>
+  <p class="cap">For a 22.7M-parameter encoder on a 24 GB L4 <span class="tag tag-doc">Documented</span>, weights are tiny — so <strong>CUDA context, compile workspace, and per-shape <a class="gl" href="#g-pool">graph pools</a></strong> dominate unless sequential graphs share one pool via <code>graph_pool_handle()</code> or <a class="gl" href="#g-trees">CUDAGraph Trees</a> <span class="tag tag-doc">Documented</span>.</p>
   <div class="formula" id="mem-arith">
     <b>Weights</b> <span class="tag tag-calc">Calculated</span> (HuggingFace config <span class="tag tag-doc">Documented</span>): Emb (30,522×384 + 512×384 + 2×384 + 768 = <b>11,918,592</b>) + 6×Layer (<b>10,646,784</b>) + unused Pooler (<b>147,840</b>) = <b>22,713,216 params</b> → <b>43.3 MiB</b> (FP16) · <b>86.6 MiB</b> (FP32)<br>
     <b>Max-bucket activations (B=32, S=512, FP16)</b> <span class="tag tag-calc">Calculated</span>: hidden [32, 512, 384]×2 B = <b>12.0 MiB</b> · MLP wide [32, 512, 1536]×2 B = <b>48.0 MiB</b> (+ <b>12 MiB</b> <span class="tag tag-illus">Illustrative</span> working buffer = <b>72.0 MiB</b>; SDPA avoids 192.0 MiB score table)
@@ -532,7 +532,7 @@ svg .big{font-size:14.5px;font-weight:700}
 <!-- ===================== 07 CPU AND GPU ===================== -->
 <section id="cpu-gpu">
   <div class="sh"><span class="n">07</span><h2>CPU and GPU: launches, sync stalls, and overlap</h2></div>
-  <p class="cap">Each step runs CPU tokenization + padding → pinned H2D <code>copy_()</code> → 1 CUDA graph replay → D2H copy of <code>[B, 384]</code>. Because graph replay is async, the CPU can tokenize batch <code>N+1</code> while the GPU runs batch <code>N</code> — unless a sync point like <code>.item()</code> or <code>.cpu()</code> stalls the pipeline.</p>
+  <p class="cap">Each step runs CPU tokenization + padding → pinned H2D <code>copy_()</code> → 1 <a class="gl" href="#g-cudagraph">CUDA graph</a> replay → D2H copy of <code>[B, 384]</code>. Because graph replay is async, the CPU can tokenize batch <code>N+1</code> while the GPU runs batch <code>N</code> — unless a <a class="gl" href="#g-sync">sync point</a> like <code>.item()</code> or <code>.cpu()</code> stalls the pipeline.</p>
   <div class="fig">
     <div class="fig-head">
       <span class="fig-title">CPU vs GPU execution lanes</span>
@@ -571,12 +571,12 @@ svg .big{font-size:14.5px;font-weight:700}
 <!-- ===================== 09 COLD START ===================== -->
 <section id="cold-start">
   <div class="sh"><span class="n">09</span><h2>Start-up time: pod cold start and caching</h2></div>
-  <p class="cap">Warm up all <code>(B, S)</code> buckets (largest first) <em>before</em> Kubernetes readiness passes, and persist compiled artifacts so autoscaled pods don't recompile Triton kernels.</p>
+  <p class="cap">Warm up all <code>(B, S)</code> buckets (largest first) <em>before</em> Kubernetes readiness passes, and persist compiled artifacts so autoscaled pods don't recompile <a class="gl" href="#g-triton">Triton</a> kernels.</p>
   <div class="mini-grid">
     <div class="mini-card"><b><code>TORCHINDUCTOR_CACHE_DIR</code> &amp; <code>TRITON_CACHE_DIR</code></b><span>Defaults to <code>/tmp/torchinductor_&lt;user&gt;</code> (and <code>.../triton</code> inside it) <span class="tag tag-doc">Documented</span>.</span></div>
-    <div class="mini-card"><b><code>TORCHINDUCTOR_FX_GRAPH_CACHE=1</code></b><span>Local FX graph cache is enabled by default in PyTorch 2.4+; <code>=1</code> forces it on and <code>=0</code> disables it (required for <code>TORCHINDUCTOR_AUTOGRAD_CACHE=1</code>) <span class="tag tag-doc">Documented</span>.</span></div>
+    <div class="mini-card"><b><code>TORCHINDUCTOR_FX_GRAPH_CACHE=1</code></b><span>Local <a class="gl" href="#g-fx">FX graph</a> cache is enabled by default in PyTorch 2.4+; <code>=1</code> forces it on and <code>=0</code> disables it (required for <code>TORCHINDUCTOR_AUTOGRAD_CACHE=1</code>) <span class="tag tag-doc">Documented</span>.</span></div>
     <div class="mini-card"><b>Portable Mega-Cache</b><span><code>torch.compiler.save_cache_artifacts()</code> / <code>load_cache_artifacts()</code> ships artifacts across pods <span class="tag tag-doc">Documented</span>.</span></div>
-    <div class="mini-card"><b>AOTInductor (<code>.pt2</code>)</b><span>Compiles in CI so pods load a pre-built library with zero JIT compile <span class="tag tag-doc">Documented</span>.</span></div>
+    <div class="mini-card"><b><a class="gl" href="#g-aoti">AOTInductor</a> (<code>.pt2</code>)</b><span>Compiles in CI so pods load a pre-built library with zero JIT compile <span class="tag tag-doc">Documented</span>.</span></div>
   </div>
   <div class="fig">
     <div class="fig-head">
@@ -592,7 +592,7 @@ svg .big{font-size:14.5px;font-weight:700}
       <div class="card-box ok-box">
         <h4>CAN be saved across pods</h4>
         <ul>
-          <li>FX &amp; AOTAutograd graphs</li>
+          <li>FX &amp; <a class="gl" href="#g-aot">AOTAutograd</a> graphs</li>
           <li>Generated Triton / C++ &amp; compiled <code>cubin</code>s</li>
           <li>Autotune choices, Mega-Cache &amp; <code>.pt2</code> packages</li>
         </ul>
@@ -600,7 +600,7 @@ svg .big{font-size:14.5px;font-weight:700}
       <div class="card-box bad-box">
         <h4>CANNOT be saved <span class="tag tag-doc">Documented</span></h4>
         <ul>
-          <li><strong>Captured CUDA Graphs:</strong> pointers belong to one process's virtual memory.</li>
+          <li><strong>Captured <a class="gl" href="#g-cudagraph">CUDA Graphs</a>:</strong> pointers belong to one process's virtual memory.</li>
           <li>Every new pod must re-warm and re-capture every <code>(B, S)</code> bucket.</li>
         </ul>
       </div>
@@ -611,7 +611,7 @@ svg .big{font-size:14.5px;font-weight:700}
 <!-- ===================== 10 TRADEOFFS ===================== -->
 <section id="tradeoffs">
   <div class="sh"><span class="n">10</span><h2>Trade-offs and decision checklist</h2></div>
-  <p class="cap">CUDA graphs help most on small, launch-bound batches; large batches hide CPU overhead behind heavy GEMMs, and unbounded shapes blow graph pools.</p>
+  <p class="cap"><a class="gl" href="#g-cudagraph">CUDA graphs</a> help most on small, launch-bound batches; large batches hide CPU overhead behind heavy GEMMs, and unbounded shapes blow <a class="gl" href="#g-pool">graph pools</a>.</p>
   <div class="fig">
     <div class="fig-head">
       <span class="fig-title">Workload stack recommender</span>
@@ -629,7 +629,7 @@ svg .big{font-size:14.5px;font-weight:700}
       <div class="step-card"><b>2. FP16 + SDPA</b><span>Turn on half precision and SDPA before compiler tuning.</span></div>
       <div class="step-card"><b>3. Pure boundary</b><span>Keep CPU tokenizer outside; test <code>fullgraph=True</code> in CI.</span></div>
       <div class="step-card"><b>4. Bound buckets</b><span>Cap at ~10–25 <code>(B, S)</code> pairs; capture largest first in shared pool.</span></div>
-      <div class="step-card"><b>5. Cache &amp; warm</b><span>Persist Inductor cache or <code>.pt2</code>; capture graphs before <code>/ready</code>.</span></div>
+      <div class="step-card"><b>5. Cache &amp; warm</b><span>Persist <a class="gl" href="#g-inductor">Inductor</a> cache or <code>.pt2</code>; capture graphs before <code>/ready</code>.</span></div>
     </div>
   </div>
 </section>
@@ -917,7 +917,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(guardInfo[1].length > 94) T(svg, 32, 239, guardInfo[1].slice(94), { style: 'font-size:11.5px;fill:var(--ink)' });
 
     const scopeMsg = {
-      whole: '<b>Broken boundary:</b> wrapping the tokenizer forces a graph break before the GPU model and blocks fullgraph/AOT export.',
+      whole: '<b>Broken boundary:</b> wrapping the tokenizer forces a <a class="gl" href="#g-graphbreak">graph break</a> before the GPU model and blocks fullgraph/AOT export.',
       mod: '<b>Partial compile:</b> <code>model.compile()</code> compiles the 6 layers, leaving pooling + L2 norm eager.',
       step: '<b>Best boundary:</b> tokenize on CPU, then pass <code>(input_ids, attention_mask)</code> into one compiled <code>embed_step</code>.'
     }[scope];
@@ -1516,10 +1516,10 @@ document.addEventListener('DOMContentLoaded', () => {
 /* ---------- 08 MODES TABLE ---------- */
 (function(){
   const ROWS = [
-    { k: 'mode="default"', cat: 'compile', does: 'Dynamo + AOTAutograd + Inductor fusion + Triton codegen; no CUDA graphs.', ct: 'Medium', lat: 'Good', vram: 'Low', when: 'Dynamic shapes, training, or baseline compile.',
+    { k: 'mode="default"', cat: 'compile', does: '<a class="gl" href="#g-dynamo">Dynamo</a> + <a class="gl" href="#g-aot">AOTAutograd</a> + <a class="gl" href="#g-inductor">Inductor</a> fusion + <a class="gl" href="#g-triton">Triton</a> codegen; no <a class="gl" href="#g-cudagraph">CUDA graphs</a>.', ct: 'Medium', lat: 'Good', vram: 'Low', when: 'Dynamic shapes, training, or baseline compile.',
       note: 'Balanced default with low extra VRAM and no static-buffer rules.',
       code: 'model = torch.compile(model)  # mode="default"' },
-    { k: 'mode="reduce-overhead"', cat: 'graph', does: 'Default compile + CUDAGraph Trees to cut CPU launch overhead.', ct: 'Medium', lat: 'Very low (small B)', vram: 'Higher (graph pool)', when: 'Small-batch inference where CPU launch dominates.',
+    { k: 'mode="reduce-overhead"', cat: 'graph', does: 'Default compile + <a class="gl" href="#g-trees">CUDAGraph Trees</a> to cut CPU launch overhead.', ct: 'Medium', lat: 'Very low (small B)', vram: 'Higher (<a class="gl" href="#g-pool">graph pool</a>)', when: 'Small-batch inference where CPU launch dominates.',
       note: 'Uses CUDAGraph Trees automatically. Add cudagraph_mark_step_begin() if iteration boundaries are ambiguous.',
       code: 'model = torch.compile(model, mode="reduce-overhead")' },
     { k: 'mode="max-autotune"', cat: 'graph', does: 'Profiles Triton templates & GEMM configs + enables CUDA graphs on GPU.', ct: 'Very high', lat: 'Lowest', vram: 'Higher (graph pool)', when: 'Long-lived services with persistent cache and fixed buckets.',
@@ -1528,10 +1528,10 @@ document.addEventListener('DOMContentLoaded', () => {
     { k: 'mode="max-autotune-no-cudagraphs"', cat: 'compile', does: 'Full Triton/matmul autotuning without CUDA graphs.', ct: 'Very high', lat: 'Low (large B)', vram: 'Low', when: 'Large batches or dynamic shapes incompatible with graphs.',
       note: 'Keeps kernel-level autotuning while avoiding graph pools and static-shape limits.',
       code: 'model = torch.compile(model, mode="max-autotune-no-cudagraphs")' },
-    { k: 'fullgraph=True (flag)', cat: 'compile', does: 'Forbids graph breaks; raises error instead of falling back to eager.', ct: 'Same as mode', lat: 'Predictable', vram: 'Same as mode', when: 'CI checks or ensuring zero Python graph breaks.',
+    { k: 'fullgraph=True (flag)', cat: 'compile', does: 'Forbids <a class="gl" href="#g-graphbreak">graph breaks</a>; raises error instead of falling back to eager.', ct: 'Same as mode', lat: 'Predictable', vram: 'Same as mode', when: 'CI checks or ensuring zero Python graph breaks.',
       note: 'Combine with any mode to catch hidden .item() or tokenizer breaks immediately.',
       code: 'step = torch.compile(embed_step, fullgraph=True)' },
-    { k: 'Manual torch.cuda.graph', cat: 'graph', does: 'Explicit capture/replay on a non-default stream with user buffers.', ct: 'None', lat: 'Low dispatch only', vram: 'Per pool / shared', when: 'Eager/custom extensions where Dynamo breaks or you want exact pool control.',
+    { k: 'Manual torch.cuda.graph', cat: 'graph', does: 'Explicit capture/replay on a non-default <a class="gl" href="#g-stream">stream</a> with user buffers.', ct: 'None', lat: 'Low dispatch only', vram: 'Per pool / shared', when: 'Eager/custom extensions where Dynamo breaks or you want exact pool control.',
       note: 'Requires side-stream warmup (e.g. 3×), static_in.copy_(x), and pool=torch.cuda.graph_pool_handle() to share memory.',
       code: 'with torch.cuda.graph(g, pool=pool_handle):\n    static_out = model(static_ids, static_mask)\nstatic_ids.copy_(ids); g.replay()' },
     { k: 'make_graphed_callables', cat: 'graph', does: 'Wraps modules/callables with automatic warmup, pools, and autograd.', ct: 'Minimal', lat: 'Low dispatch only', vram: 'Shared pool option', when: 'Capturing specific sub-modules (especially in training).',
@@ -1784,7 +1784,7 @@ addEventListener('resize', syncSticky); syncSticky();
   let ret = null;
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');
-    if(!a || a.closest('nav')) return;
+    if(!a || a.closest('nav') || e.defaultPrevented) return;
     ret = window.scrollY; back.hidden = false;
   }, true);
   back.onclick = () => { if(ret !== null) window.scrollTo({ top: ret, behavior: 'smooth' }); ret = null; back.hidden = true; };

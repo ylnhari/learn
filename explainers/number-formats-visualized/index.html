@@ -245,10 +245,10 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
 <section id="bases">
   <div class="sh"><span class="n">01</span><h2>Decimal, binary, hex: one number, three ways to write it</h2></div>
   <ul class="cap">
-    <li><b>Place value:</b> in 4 0 7, the 4 means 4 hundreds. Each position is worth the <b>base</b> raised to a power: 10², 10¹, 10⁰. Decimal is base 10 because it has 10 digits (0–9).</li>
-    <li><b>Binary</b> is base 2: digits 0 and 1 (called <b>bits</b>), positions worth 1, 2, 4, 8, 16… Computers use it because a wire is either off or on.</li>
+    <li><b>Place value:</b> in 4 0 7, the 4 means 4 hundreds. Each position is worth the <b><a class="gl" href="#g-base">base</a></b> raised to a power: 10², 10¹, 10⁰. Decimal is base 10 because it has 10 digits (0–9).</li>
+    <li><b>Binary</b> is base 2: digits 0 and 1 (called <b><a class="gl" href="#g-bit">bits</a></b>), positions worth 1, 2, 4, 8, 16… Computers use it because a wire is either off or on.</li>
     <li><b>Decimal → binary:</b> divide by 2 repeatedly and write down each remainder; read the remainders from bottom to top. <b>Binary → decimal:</b> add up the place values of the 1 bits.</li>
-    <li><b>Hexadecimal</b> (hex) is base 16: digits 0–9 then A–F (10–15). One hex digit is exactly 4 bits, so hex is just a short way to write binary: 0x41 = 0100 0001. The "0x" prefix marks hex.</li>
+    <li><b><a class="gl" href="#g-hex">Hexadecimal</a></b> (hex) is base 16: digits 0–9 then A–F (10–15). One hex digit is exactly 4 bits, so hex is just a short way to write binary: 0x41 = 0100 0001. The "0x" prefix marks hex.</li>
   </ul>
   <div class="fig">
     <div class="controls"><label class="ctl">number <span class="mono" id="bs-v"></span><input type="range" id="bs-n" min="0" max="1023" step="1" value="407"></label><div class="seg" id="bs-seg"></div></div>
@@ -274,10 +274,10 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
 <section id="sci">
   <div class="sh"><span class="n">03</span><h2>Scientific notation: where "floating point" gets its name</h2></div>
   <ul class="cap">
-    <li>Decimal scientific notation writes 407 as <b>4.07 × 10²</b>: one digit before the point, and an exponent saying how far the point moved.</li>
-    <li>Binary does the same with powers of 2: 407 = 110010111₂ = <b>1.10010111 × 2⁸</b>. Moving the point one place left divides by 2, so the exponent goes up by 1. This is <b>normalizing</b>.</li>
-    <li>In binary the digit before the point is always 1 (the only nonzero digit), so formats don't store it: the <b>hidden bit</b>, a free extra bit of precision.</li>
-    <li>A float stores just three things: the sign, the exponent (where the point is), and the bits after the point (the <b>mantissa</b>). The point "floats" to wherever the number needs it.</li>
+    <li>Decimal scientific notation writes 407 as <b>4.07 × 10²</b>: one digit before the point, and an <a class="gl" href="#g-exp">exponent</a> saying how far the point moved.</li>
+    <li>Binary does the same with powers of 2: 407 = 110010111₂ = <b>1.10010111 × 2⁸</b>. Moving the point one place left divides by 2, so the exponent goes up by 1. This is <b><a class="gl" href="#g-norm">normalizing</a></b>.</li>
+    <li>In binary the digit before the point is always 1 (the only nonzero digit), so formats don't store it: the <b><a class="gl" href="#g-hidden">hidden bit</a></b>, a free extra bit of precision.</li>
+    <li>A float stores just three things: the sign, the exponent (where the point is), and the bits after the point (the <b><a class="gl" href="#g-mant">mantissa</a></b>). The point "floats" to wherever the number needs it.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="sc-seg"></div></div>
@@ -290,9 +290,9 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
   <div class="sh"><span class="n">04</span><h2>Integers: unsigned, two's complement, and overflow</h2></div>
   <ul class="cap">
     <li><b>Unsigned</b> n-bit integers count from 0 to 2ⁿ − 1: UINT8 is 0–255.</li>
-    <li><b>Signed</b> integers use <b>two's complement</b>: the top bit is worth <i>minus</i> 2ⁿ⁻¹ instead of plus. INT8 runs from −128 to +127, INT4 from −8 to +7. To negate a number: flip every bit, then add 1.</li>
+    <li><b>Signed</b> integers use <b><a class="gl" href="#g-twos">two's complement</a></b>: the top <a class="gl" href="#g-bit">bit</a> is worth <i>minus</i> 2ⁿ⁻¹ instead of plus. INT8 runs from −128 to +127, INT4 from −8 to +7. To negate a number: flip every bit, then add 1.</li>
     <li>Why this odd scheme? Addition works with the same circuit for positive and negative numbers, and there is only one zero.</li>
-    <li><b>Overflow:</b> 127 + 1 in INT8 <b>wraps</b> to −128 (the circle below). Quantized models instead <b>saturate</b> (clamp to 127), because a weight flipping sign is far worse than one being slightly too small.</li>
+    <li><b>Overflow:</b> 127 + 1 in INT8 <b>wraps</b> to −128 (the circle below). Quantized models instead <b><a class="gl" href="#g-sat">saturate</a></b> (clamp to 127), because a weight flipping sign is far worse than one being slightly too small.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="in-seg"></div><label class="ctl">add <span class="mono" id="in-av"></span><input type="range" id="in-a" min="-20" max="20" step="1" value="5"></label></div>
@@ -306,9 +306,9 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
 <section id="tiny">
   <div class="sh"><span class="n">05</span><h2>A float you can hold in your hand: FP4 (E2M1)</h2></div>
   <ul class="cap">
-    <li>FP4 E2M1 has 4 bits: 1 sign bit, 2 exponent bits, 1 mantissa bit. Only 16 patterns, so we can list every number it can represent.</li>
-    <li><b>Value = (−1)<sup>sign</sup> × 2<sup>exponent − bias</sup> × (1 + mantissa / 2)</b>, with <b>bias</b> 1. The bias lets the stored exponent be a plain unsigned number while the real exponent can be negative.</li>
-    <li>When the exponent field is 0, the hidden bit becomes 0 instead of 1 (a <b>subnormal</b>): that is how 0 and 0.5 exist.</li>
+    <li>FP4 E2M1 has 4 <a class="gl" href="#g-bit">bits</a>: 1 sign bit, 2 <a class="gl" href="#g-exp">exponent</a> bits, 1 <a class="gl" href="#g-mant">mantissa</a> bit. Only 16 patterns, so we can list every number it can represent.</li>
+    <li><b>Value = (−1)<sup>sign</sup> × 2<sup>exponent − bias</sup> × (1 + mantissa / 2)</b>, with <b><a class="gl" href="#g-bias">bias</a></b> 1. The bias lets the stored exponent be a plain unsigned number while the real exponent can be negative.</li>
+    <li>When the exponent field is 0, the <a class="gl" href="#g-hidden">hidden bit</a> becomes 0 instead of 1 (a <b><a class="gl" href="#g-sub">subnormal</a></b>): that is how 0 and 0.5 exist.</li>
     <li>The result: 0, 0.5, 1, 1.5, 2, 3, 4, 6, and their negatives. Notice the gaps double as the numbers grow. Every float works this way.</li>
   </ul>
   <div class="fig">
@@ -321,9 +321,9 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
   <div class="sh"><span class="n">06</span><h2>Sign, exponent, mantissa: click the bits</h2></div>
   <ul class="cap">
     <li><b>Sign</b> (1 bit): 0 positive, 1 negative.</li>
-    <li><b>Exponent</b> (E bits): stored with a <b>bias</b> of 2<sup>E−1</sup> − 1 (127 for FP32, 15 for FP16, 7 for E4M3). Stored 130 in FP32 means 2<sup>130−127</sup> = 2³.</li>
-    <li><b>Mantissa</b> (M bits): the bits after the point, so the number is 1.mantissa. M bits split each power of two into 2<sup>M</sup> equal steps.</li>
-    <li><b>Special patterns:</b> exponent all 0s = zero or subnormal; exponent all 1s = infinity or NaN in IEEE formats. E4M3 gives up infinity to gain more numbers (section 10).</li>
+    <li><b><a class="gl" href="#g-exp">Exponent</a></b> (E bits): stored with a <b><a class="gl" href="#g-bias">bias</a></b> of 2<sup>E−1</sup> − 1 (127 for FP32, 15 for FP16, 7 for E4M3). Stored 130 in FP32 means 2<sup>130−127</sup> = 2³.</li>
+    <li><b><a class="gl" href="#g-mant">Mantissa</a></b> (M bits): the bits after the point, so the number is 1.mantissa. M bits split each power of two into 2<sup>M</sup> equal steps.</li>
+    <li><b>Special patterns:</b> exponent all 0s = zero or <a class="gl" href="#g-sub">subnormal</a>; exponent all 1s = infinity or <a class="gl" href="#g-nan">NaN</a> in IEEE formats. E4M3 gives up infinity to gain more numbers (section 10).</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="an-seg"></div></div>
@@ -348,9 +348,9 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
 <section id="tradeoff">
   <div class="sh"><span class="n">08</span><h2>Range vs precision: how to spend 8 bits</h2></div>
   <ul class="cap">
-    <li><b>Range</b> = how big and how small a number can be stored. It comes from exponent bits: each extra one squares the span.</li>
-    <li><b>Precision</b> = how finely numbers are spaced. It comes from mantissa bits: each extra one halves the gap between neighbours, everywhere.</li>
-    <li>With a fixed number of bits, one costs the other. Drag the split and watch the 8-bit number line change. (These toy formats use every pattern as a number, no infinity or NaN, so E4M3 here tops out at 480 rather than OCP E4M3's 448.)</li>
+    <li><b>Range</b> = how big and how small a number can be stored. It comes from <a class="gl" href="#g-exp">exponent</a> bits: each extra one squares the span.</li>
+    <li><b>Precision</b> = how finely numbers are spaced. It comes from <a class="gl" href="#g-mant">mantissa</a> bits: each extra one halves the gap between neighbours, everywhere.</li>
+    <li>With a fixed number of bits, one costs the other. Drag the split and watch the 8-bit number line change. (These toy formats use every pattern as a number, no infinity or <a class="gl" href="#g-nan">NaN</a>, so E4M3 here tops out at 480 rather than <a class="gl" href="#g-ocp">OCP E4M3</a>'s 448.)</li>
     <li><b>How numbers are spread:</b> every power-of-two interval (1–2, 2–4, 4–8…) gets the <i>same</i> number of codes, 2<sup>M</sup>. So codes crowd near zero and thin out far away: the <i>relative</i> error stays about the same at every size. Neural-network weights crowd near zero too, which is why floats suit them. (E4M3 and E5M2 are the two 8-bit floats, named by their exponent and mantissa bits; section 09 compares them.)</li>
   </ul>
   <div class="fig">
@@ -365,10 +365,10 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
   <div class="sh"><span class="n">08.1</span><h2>Where the numbers are, and why floats were built this way</h2></div>
   <ul class="cap">
     <li><b>Claim:</b> floats spend more codes on small numbers than on large ones. <b>True, in absolute terms.</b> In FP32 the gap after 1 is 1.2 × 10⁻⁷; after 1,000,000 it is 0.0625. About half of all positive FP32 patterns (1.07 billion of 2.14 billion) are numbers below 1.</li>
-    <li><b>Claim:</b> the exponent picks a scale like 10⁻³, 10⁰, 10³. <b>Not quite:</b> it picks a power of <b>2</b>. Each exponent value covers one doubling (1–2, 2–4, …), and a factor of 1000 spans about 10 of them. Every doubling gets the same 2<sup>M</sup> codes (8,388,608 in FP32).</li>
+    <li><b>Claim:</b> the <a class="gl" href="#g-exp">exponent</a> picks a scale like 10⁻³, 10⁰, 10³. <b>Not quite:</b> it picks a power of <b>2</b>. Each exponent value covers one doubling (1–2, 2–4, …), and a factor of 1000 spans about 10 of them. Every doubling gets the same 2<sup>M</sup> codes (8,388,608 in FP32).</li>
     <li><b>Claim:</b> FP32 can tell 1.0000001 from 1.0000002. <b>True, just barely:</b> they are stored one step apart, as 1.000000119 and 1.000000238. But 1.00000001 is stored as exactly 1. Near 1,000,000, 1,000,000.03 is stored as 1,000,000.</li>
-    <li><b>Claim:</b> floats keep proportionally more precision for small numbers. <b>No:</b> the <i>relative</i> gap (gap ÷ value) is the same for every normal number, between 2<sup>−M−1</sup> and 2<sup>−M</sup> (the flat green line). Small numbers get finer <i>absolute</i> spacing, not finer relative spacing. Subnormals, the very smallest, actually get <i>less</i> relative precision.</li>
-    <li><b>Why this design:</b> (1) most quantities care about percentage error: a 0.1 mm error is huge on a cell and irrelevant on a bridge; (2) multiplying and dividing add relative errors, so a format with constant relative error keeps them predictable; (3) one format covers 10⁻³⁸ to 10³⁸ in 32 bits, which fixed spacing could never do; (4) neural-network values (weights, activations, gradients) span many orders of magnitude and cluster near zero, where floats put their codes. The cost: large numbers cannot hold small changes, which is why sums are accumulated in FP32 (section 11).</li>
+    <li><b>Claim:</b> floats keep proportionally more precision for small numbers. <b>No:</b> the <i>relative</i> gap (gap ÷ value) is the same for every normal number, between 2<sup>−M−1</sup> and 2<sup>−M</sup> (the flat green line). Small numbers get finer <i>absolute</i> spacing, not finer relative spacing. <a class="gl" href="#g-sub">Subnormals</a>, the very smallest, actually get <i>less</i> relative precision.</li>
+    <li><b>Why this design:</b> (1) most quantities care about percentage error: a 0.1 mm error is huge on a cell and irrelevant on a bridge; (2) multiplying and dividing add relative errors, so a format with constant relative error keeps them predictable; (3) one format covers 10⁻³⁸ to 10³⁸ in 32 bits, which fixed spacing could never do; (4) neural-network values (weights, <a class="gl" href="#g-act">activations, gradients</a>) span many orders of magnitude and cluster near zero, where floats put their codes. The cost: large numbers cannot hold small changes, which is why sums are accumulated in FP32 (section 11).</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="de-seg"></div></div>
@@ -379,8 +379,8 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
 <section id="zoo">
   <div class="sh"><span class="n">09</span><h2>The format zoo: every format's range and precision</h2></div>
   <ul class="cap">
-    <li>The bars show each format's range on a log scale: from the smallest subnormal, through the smallest normal number, up to the largest finite number.</li>
-    <li>Pick a value to see the <b>step</b> (gap to the next representable number) each format has at that size. At 1000, FP16 steps by 0.5 but BF16 by 4: BF16 stores 1001 as 1000 and 1003 as 1004.</li>
+    <li>The bars show each format's range on a log scale: from the smallest <a class="gl" href="#g-sub">subnormal</a>, through the smallest normal number, up to the largest finite number.</li>
+    <li>Pick a value to see the <b><a class="gl" href="#g-ulp">step</a></b> (gap to the next representable number) each format has at that size. At 1000, FP16 steps by 0.5 but BF16 by 4: BF16 stores 1001 as 1000 and 1003 as 1004.</li>
     <li>"Decimal digits" ≈ (M + 1) × log₁₀2: FP32 ≈ 7, FP16 ≈ 3.3, BF16 ≈ 2.4, E4M3 ≈ 1.2.</li>
   </ul>
   <div class="fig">
@@ -393,8 +393,8 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
 <section id="edges">
   <div class="sh"><span class="n">10</span><h2>When a number doesn't fit: overflow, underflow, NaN</h2></div>
   <ul class="cap">
-    <li><b>Overflow</b> (too big): IEEE formats (FP32, BF16, FP16, E5M2) round to <b>±infinity</b>. E4M3 has no infinity: by the spec it becomes <b>NaN</b>, so ML code usually <b>saturates</b> instead (clamps to ±448). FP4 has neither and always clamps to ±6.</li>
-    <li><b>Underflow</b> (too small): below the smallest normal number, <b>subnormals</b> fill the gap down to zero with evenly spaced values (the hidden bit becomes 0). At or below half the smallest subnormal, the number becomes <b>0</b>.</li>
+    <li><b><a class="gl" href="#g-of">Overflow</a></b> (too big): IEEE formats (FP32, BF16, FP16, E5M2) round to <b>±infinity</b>. E4M3 has no infinity: by the spec it becomes <b><a class="gl" href="#g-nan">NaN</a></b>, so ML code usually <b><a class="gl" href="#g-sat">saturates</a></b> instead (clamps to ±448). FP4 has neither and always clamps to ±6.</li>
+    <li><b>Underflow</b> (too small): below the smallest normal number, <b><a class="gl" href="#g-sub">subnormals</a></b> fill the gap down to zero with evenly spaced values (the <a class="gl" href="#g-hidden">hidden bit</a> becomes 0). At or below half the smallest subnormal, the number becomes <b>0</b>.</li>
     <li><b>NaN</b> ("not a number") comes from 0/0, ∞ − ∞ or an E4M3 overflow, and spreads: any arithmetic with NaN gives NaN. A single NaN in a loss poisons a whole training run.</li>
   </ul>
   <div class="fig">
@@ -407,9 +407,9 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
 <section id="rounding">
   <div class="sh"><span class="n">11</span><h2>Rounding: nearest-even, and the sum that stops growing</h2></div>
   <ul class="cap">
-    <li>A number between two representable values goes to the <b>nearest</b> one. On an exact tie it goes to the one whose last mantissa bit is 0 (<b>round to nearest, ties to even</b>), so ties round up and down equally often.</li>
-    <li><b>Swamping:</b> adding a small number to a big one can change nothing. In BF16, 256 + 1 = 256, because the step at 256 is 2. A running sum in BF16 stops growing once each addition is under half a step.</li>
-    <li>Fixes: accumulate in FP32 (what tensor cores do), or <b>stochastic rounding</b>: round up with probability equal to the distance, so the error averages out over many additions.</li>
+    <li>A number between two representable values goes to the <b>nearest</b> one. On an exact tie it goes to the one whose last <a class="gl" href="#g-mant">mantissa</a> bit is 0 (<b><a class="gl" href="#g-rne">round to nearest, ties to even</a></b>), so ties round up and down equally often.</li>
+    <li><b>Swamping:</b> adding a small number to a big one can change nothing. In BF16, 256 + 1 = 256, because the <a class="gl" href="#g-ulp">step</a> at 256 is 2. A running sum in BF16 stops growing once each addition is under half a step.</li>
+    <li>Fixes: accumulate in FP32 (what <a class="gl" href="#g-sm">tensor cores</a> do), or <b><a class="gl" href="#g-sr">stochastic rounding</a></b>: round up with probability equal to the distance, so the error averages out over many additions.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="ro-seg"></div><label class="ctl">size of each addition <span class="mono" id="ro-av"></span><input type="range" id="ro-a" min="-12" max="0" step="1" value="-8"></label></div>
@@ -423,9 +423,9 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
 <section id="casting">
   <div class="sh"><span class="n">12</span><h2>Casting between floats: which bits move where</h2></div>
   <ul class="cap">
-    <li><b>FP32 → BF16:</b> same 8-bit exponent, so the range is unchanged; keep the top 7 of 23 mantissa bits and round. In bits, it is the top half of the FP32 pattern (after rounding). Practically nothing overflows: only values within a hair of FP32's maximum (above BF16's 3.39 × 10³⁸) round up to infinity.</li>
-    <li><b>FP32 → FP16:</b> the exponent shrinks from 8 to 5 bits, so re-bias it (subtract 127, add 15) and check it fits: values from 65520 up become infinity (below that they round to 65504), and values at or below about 3 × 10⁻⁸ (half the smallest subnormal) become 0. Mantissa 23 → 10 bits.</li>
-    <li><b>FP16/BF16 → FP8:</b> the same again with far fewer bits; this is why FP8 needs a per-tensor scale (section 14).</li>
+    <li><b>FP32 → BF16:</b> same 8-bit <a class="gl" href="#g-exp">exponent</a>, so the range is unchanged; keep the top 7 of 23 <a class="gl" href="#g-mant">mantissa</a> bits and round. In bits, it is the top half of the FP32 pattern (after rounding). Practically nothing overflows: only values within a hair of FP32's maximum (above BF16's 3.39 × 10³⁸) round up to infinity.</li>
+    <li><b>FP32 → FP16:</b> the exponent shrinks from 8 to 5 bits, so re-bias it (subtract 127, add 15) and check it fits: values from 65520 up become infinity (below that they round to 65504), and values at or below about 3 × 10⁻⁸ (half the smallest <a class="gl" href="#g-sub">subnormal</a>) become 0. Mantissa 23 → 10 bits.</li>
+    <li><b>FP16/BF16 → FP8:</b> the same again with far fewer bits; this is why FP8 needs a per-tensor <a class="gl" href="#g-scale">scale</a> (section 14).</li>
     <li><b>Upcasting</b> (to a format with at least as many exponent and mantissa bits) is always exact. BF16 → FP16 is <i>not</i> an upcast: FP16 has more mantissa but less range.</li>
   </ul>
   <div class="fig">
@@ -438,8 +438,8 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
 <section id="quant">
   <div class="sh"><span class="n">13</span><h2>Quantizing to integers: scale and zero-point</h2></div>
   <ul class="cap">
-    <li>INT8 holds −128…127 (section 04); symmetric quantization uses −127…127 so the grid is the same on both sides of 0. To store real weights, divide by a <b>scale</b>: q = round(x / s), and recover x ≈ q × s (<b>dequantize</b>).</li>
-    <li><b>Symmetric</b> (absmax): s = max|x| / 127, so the largest weight maps to ±127 and 0 maps to 0. <b>Asymmetric</b>: s = (max − min) / 255 plus a <b>zero-point</b> z, so q = round(x / s) + z uses all 256 values for skewed data (such as activations, a layer's outputs, after ReLU, a function that turns negatives into 0, so all are ≥ 0).</li>
+    <li>INT8 holds −128…127 (section 04); symmetric <a class="gl" href="#g-quant">quantization</a> uses −127…127 so the grid is the same on both sides of 0. To store real weights, divide by a <b><a class="gl" href="#g-scale">scale</a></b>: q = round(x / s), and recover x ≈ q × s (<b>dequantize</b>).</li>
+    <li><b>Symmetric</b> (absmax): s = max|x| / 127, so the largest weight maps to ±127 and 0 maps to 0. <b>Asymmetric</b>: s = (max − min) / 255 plus a <b><a class="gl" href="#g-zp">zero-point</a></b> z, so q = round(x / s) + z uses all 256 values for skewed data (such as <a class="gl" href="#g-act">activations</a>, a layer's outputs, after ReLU, a function that turns negatives into 0, so all are ≥ 0).</li>
     <li>One large <b>outlier</b> stretches the scale, so every small weight is rounded to a few levels, or to 0. Drag the outlier and watch.</li>
     <li><b>Granularity:</b> one scale per tensor, per output channel, or per group of 32–128 weights. Smaller groups contain the outlier's damage, at the cost of storing more scales.</li>
   </ul>
@@ -454,8 +454,8 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
 <section id="blocks">
   <div class="sh"><span class="n">14</span><h2>Block scaling: MXFP4 and NVFP4</h2></div>
   <ul class="cap">
-    <li>FP4 alone covers only 0.5 to 6. <b>Block scaling</b> gives every small block of values its own scale, so each block uses FP4's range for itself. Value = FP4 element × block scale (× tensor scale).</li>
-    <li><b>MXFP4</b> (the Open Compute Project's Microscaling format): blocks of 32, scale stored as <b>E8M0</b>: 8 exponent bits and 0 mantissa bits, so it can only be a power of two.</li>
+    <li>FP4 alone covers only 0.5 to 6. <b><a class="gl" href="#g-block">Block scaling</a></b> gives every small block of values its own <a class="gl" href="#g-scale">scale</a>, so each block uses FP4's range for itself. Value = FP4 element × block scale (× tensor scale).</li>
+    <li><b>MXFP4</b> (the Open Compute Project's Microscaling format): blocks of 32, scale stored as <b><a class="gl" href="#g-e8m0">E8M0</a></b>: 8 <a class="gl" href="#g-exp">exponent</a> bits and 0 <a class="gl" href="#g-mant">mantissa</a> bits, so it can only be a power of two.</li>
     <li><b>NVFP4</b> (NVIDIA): blocks of 16, scale stored in <b>FP8 E4M3</b> (so it can be 1.25 × 2ᵏ, not just 2ᵏ), plus one FP32 scale per tensor. Finer, more exact scales mean less error: about 4.5 bits per value in total.</li>
     <li>The block's largest value should land near FP4's largest, 6. A power-of-two scale often can't do that; an E4M3 scale can get close.</li>
   </ul>
@@ -471,9 +471,9 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
   <div class="sh"><span class="n">15</span><h2>Mixed precision and loss scaling</h2></div>
   <ul class="cap">
     <li><b>Mixed precision:</b> keep FP32 master weights and FP32 accumulators; run the matrix multiplies in BF16, FP16 or FP8. You get the speed of the small format and the accuracy of the large one where it matters.</li>
-    <li><b>Gradients</b> (how much each weight should change, computed by the backward pass, backprop) are tiny: often 10⁻⁶ to 10⁻¹⁰. FP16's smallest number is about 6 × 10⁻⁸, so many gradients underflow to 0 and learning silently stops.</li>
-    <li><b>Loss scaling:</b> multiply the loss by S (say 2¹⁶) before backprop; every gradient is scaled by S and moves into FP16's range; divide by S before the update. If anything overflows to infinity, skip the step and lower S (dynamic loss scaling).</li>
-    <li><b>BF16</b> has FP32's exponent range, so it needs no loss scaling. That is the main reason it became the default for training.</li>
+    <li><b><a class="gl" href="#g-act">Gradients</a></b> (how much each weight should change, computed by the backward pass, backprop) are tiny: often 10⁻⁶ to 10⁻¹⁰. FP16's smallest number is about 6 × 10⁻⁸, so many gradients <a class="gl" href="#g-of">underflow</a> to 0 and learning silently stops.</li>
+    <li><b><a class="gl" href="#g-loss">Loss scaling</a>:</b> multiply the loss by S (say 2¹⁶) before backprop; every gradient is scaled by S and moves into FP16's range; divide by S before the update. If anything overflows to infinity, skip the step and lower S (dynamic loss scaling).</li>
+    <li><b>BF16</b> has FP32's <a class="gl" href="#g-exp">exponent</a> range, so it needs no loss scaling. That is the main reason it became the default for training.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="mx-seg"></div><label class="ctl">loss scale S = 2^<span class="mono" id="mx-sv"></span><input type="range" id="mx-s" min="0" max="24" step="1" value="0"></label></div>
@@ -487,10 +487,10 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
   <div class="sh"><span class="n">15.1</span><h2>TFLOPS: how fast each format computes, and how to calculate it</h2></div>
   <ul class="cap">
     <li>A <b>FLOP</b> is one floating-point multiply or add. A fused multiply-add (a × b + c, the core of every matrix multiply) counts as 2. <b>TFLOPS</b> = 10¹² FLOPs per second (<b>TOPS</b> when the numbers are integers).</li>
-    <li><b>Peak = number of units × FLOPs per unit per clock × clock speed.</b> H100 SXM, BF16: 132 SMs (streaming multiprocessors, the GPU's processor blocks) × 4 tensor cores (matrix-multiply units inside each SM) × 1,024 FLOPs per clock × about 1.83 GHz ≈ 989 TFLOPS (1.83 GHz is the clock NVIDIA's published figure implies).</li>
-    <li><b>Fewer bits, more FLOPs per clock:</b> the same tensor core does twice as many FP8 multiplies as BF16 (≈ 1,979 TFLOPS) and half as many TF32 (≈ 495). Plain FP32 runs on the ordinary CUDA cores: 67.</li>
+    <li><b>Peak = number of units × FLOPs per unit per clock × clock speed.</b> H100 SXM, BF16: 132 <a class="gl" href="#g-sm">SMs</a> (streaming multiprocessors, the GPU's processor blocks) × 4 tensor cores (matrix-multiply units inside each SM) × 1,024 FLOPs per clock × about 1.83 GHz ≈ 989 TFLOPS (1.83 GHz is the clock NVIDIA's published figure implies).</li>
+    <li><b>Fewer bits, more FLOPs per clock:</b> the same tensor core does twice as many FP8 multiplies as BF16 (≈ 1,979 TFLOPS) and half as many <a class="gl" href="#g-tf32">TF32</a> (≈ 495). Plain FP32 runs on the ordinary CUDA cores: 67.</li>
     <li><b>Read the asterisk:</b> datasheet figures marked * assume <b>2:4 structured sparsity</b> (two of every four weights are zero), which doubles them: 1,979 "BF16 TFLOPS" is 989 dense. Use the dense number unless your model is actually 2:4 sparse.</li>
-    <li><b>Counting the work:</b> multiplying an M×K matrix by a K×N matrix takes 2·M·N·K FLOPs. A transformer forward pass ≈ 2 × parameters FLOPs per token; training ≈ 6 × parameters × tokens. Real runs reach 30–60% of peak (<b>MFU</b>, model FLOPs utilization), and token-by-token generation is usually limited by memory bandwidth, not FLOPs.</li>
+    <li><b>Counting the work:</b> multiplying an M×K matrix by a K×N matrix takes 2·M·N·K FLOPs. A transformer forward pass ≈ 2 × parameters FLOPs per token; training ≈ 6 × parameters × tokens. Real runs reach 30–60% of peak (<b><a class="gl" href="#g-mfu">MFU</a></b>, model FLOPs utilization), and token-by-token generation is usually limited by memory bandwidth, not FLOPs.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="tf2-fmt"></div><div class="seg" id="tf2-job"></div><label class="ctl">achieved share of peak (MFU) <span class="mono" id="tf2-uv"></span><input type="range" id="tf2-u" min="10" max="90" step="5" value="40"></label></div>
@@ -506,8 +506,8 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
   <div class="sh"><span class="n">16</span><h2>Convert any number into every format</h2></div>
   <ul class="cap">
     <li>Type a number (3.14159, 70000, 1e-7, -0.1, 448.5…). Each row shows the bits, the hex, the value actually stored (exactly), the error, and what happened.</li>
-    <li>Try values near each format's edge: 65504 and 65520 for FP16, 448 and 470 for E4M3, 6 and 7 for FP4.</li>
-    <li>The overflow switch picks between each format's own rule and saturating (clamping), which most ML code uses for FP8.</li>
+    <li>Try values near each format's edge: 65504 and 65520 for FP16, 448 and 470 for <a class="gl" href="#g-ocp">E4M3</a>, 6 and 7 for FP4.</li>
+    <li>The <a class="gl" href="#g-of">overflow</a> switch picks between each format's own rule and <a class="gl" href="#g-sat">saturating</a> (clamping), which most ML code uses for FP8.</li>
   </ul>
   <div class="fig">
     <div class="controls"><label class="ctl" style="flex:1">number <input type="text" id="cv-x" value="3.14159" style="flex:1;min-width:150px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label><div class="seg" id="cv-seg"></div></div>
@@ -519,14 +519,14 @@ ol.steps .mono{font-family:var(--f-mono);overflow-wrap:anywhere}
   <div class="sh"><span class="n">X1</span><h2>Practice problems</h2></div>
   <p class="cap">Work each one on paper first, then open the answer. Check yourself with section 07 or section 16.</p>
   <div class="qa">
-    <details><summary>1. Write 45 in binary and in hex.</summary><p>45 ÷ 2 = 22 r1, 22 ÷ 2 = 11 r0, 11 ÷ 2 = 5 r1, 5 ÷ 2 = 2 r1, 2 ÷ 2 = 1 r0, 1 ÷ 2 = 0 r1. Remainders bottom to top: <b>101101</b>. Check: 32 + 8 + 4 + 1 = 45. Hex: pad to 0010 1101 → 2, D → <b>0x2D</b>.</p></details>
+    <details><summary>1. Write 45 in binary and in hex.</summary><p>45 ÷ 2 = 22 r1, 22 ÷ 2 = 11 r0, 11 ÷ 2 = 5 r1, 5 ÷ 2 = 2 r1, 2 ÷ 2 = 1 r0, 1 ÷ 2 = 0 r1. Remainders bottom to top: <b>101101</b>. Check: 32 + 8 + 4 + 1 = 45. <a class="gl" href="#g-hex">Hex</a>: pad to 0010 1101 → 2, D → <b>0x2D</b>.</p></details>
     <details><summary>2. Write 0.375 in binary.</summary><p>0.375 × 2 = 0.75 → 0; 0.75 × 2 = 1.5 → 1, keep 0.5; 0.5 × 2 = 1.0 → 1, keep 0, stop. <b>0.011</b> = ¼ + ⅛.</p></details>
     <details><summary>3. What is −6 in INT8 (two's complement)?</summary><p>+6 = 0000 0110. Flip every bit: 1111 1001. Add 1: <b>1111 1010</b> = 0xFA. Check: −128 + 64 + 32 + 16 + 8 + 2 = −6.</p></details>
-    <details><summary>4. Encode −6.5 in FP16.</summary><p>Sign 1. 6.5 = 110.1₂ = 1.101 × 2². Exponent field 2 + 15 = 17 = 10001. Mantissa: bits after the point, 101, padded to 10 bits: 1010000000. Bits: <b>1 10001 1010000000</b> = 0xC680. Exact, no rounding needed.</p></details>
+    <details><summary>4. Encode −6.5 in FP16.</summary><p>Sign 1. 6.5 = 110.1₂ = 1.101 × 2². <a class="gl" href="#g-exp">Exponent</a> field 2 + 15 = 17 = 10001. <a class="gl" href="#g-mant">Mantissa</a>: bits after the point, 101, padded to 10 bits: 1010000000. Bits: <b>1 10001 1010000000</b> = 0xC680. Exact, no rounding needed.</p></details>
     <details><summary>5. Decode the FP32 pattern 0x3F800000.</summary><p>0011 1111 1000 0000 … → sign 0, exponent 0111 1111 = 127, mantissa 0. Value = 2^(127−127) × 1.0 = <b>1.0</b>.</p></details>
-    <details><summary>6. What does 70000 become in FP16, BF16 and FP8 E4M3?</summary><p>FP16 max is 65504, so <b>+∞</b> (overflow). BF16 has FP32's range: 70000 = 1.0001000101110… × 2¹⁶, rounded to 7 mantissa bits → <b>70144</b> (step 512 at this size). E4M3 max 448: <b>NaN</b> by the spec, or 448 if saturating.</p></details>
+    <details><summary>6. What does 70000 become in FP16, BF16 and FP8 E4M3?</summary><p>FP16 max is 65504, so <b>+∞</b> (<a class="gl" href="#g-of">overflow</a>). BF16 has FP32's range: 70000 = 1.0001000101110… × 2¹⁶, rounded to 7 mantissa bits → <b>70144</b> (step 512 at this size). E4M3 max 448: <b><a class="gl" href="#g-nan">NaN</a></b> by the spec, or 448 if <a class="gl" href="#g-sat">saturating</a>.</p></details>
     <details><summary>7. Encode 0.1 in BF16. What is actually stored?</summary><p>0.1 = 1.100110011001100…₂ × 2⁻⁴. Exponent −4 + 127 = 123 = 01111011. Mantissa: first 7 bits 1001100, the next bit is 1 and more 1s follow, so round up: 1001101. Stored value 1.6015625 × 2⁻⁴ = <b>0.10009765625</b> (0x3DCD).</p></details>
-    <details><summary>8. Quantize weights [0.2, −0.5, 1.0] to INT8, symmetric.</summary><p>s = max|x| / 127 = 1.0 / 127 ≈ 0.007874. q = round(x / s): 0.2 → 25.4 → <b>25</b>; −0.5 → −63.5 → <b>−64</b> (ties to even); 1.0 → <b>127</b>. Dequantized: 0.19685, −0.50394, 1.0.</p></details>
+    <details><summary>8. Quantize weights [0.2, −0.5, 1.0] to INT8, symmetric.</summary><p>s = max|x| / 127 = 1.0 / 127 ≈ 0.007874. q = round(x / s): 0.2 → 25.4 → <b>25</b>; −0.5 → −63.5 → <b>−64</b> (<a class="gl" href="#g-rne">ties to even</a>); 1.0 → <b>127</b>. Dequantized: 0.19685, −0.50394, 1.0.</p></details>
   </div>
 </section>
 
@@ -1095,7 +1095,7 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
   list.forEach(n=>{const span=document.createElement('span');span.innerHTML=secLink(n.nodeValue.replace(/&/g,'&amp;').replace(/</g,'&lt;'));n.replaceWith(...span.childNodes);});
   const back=document.createElement('button');back.type='button';back.className='backbtn';back.textContent='← back';back.hidden=true;document.body.appendChild(back);
   let ret=null;
-  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.closest('nav'))return;ret=window.scrollY;back.hidden=false;},true);
+  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.closest('nav')||e.defaultPrevented)return;ret=window.scrollY;back.hidden=false;},true);
   back.onclick=()=>{if(ret!==null)window.scrollTo({top:ret,behavior:'smooth'});ret=null;back.hidden=true;};
 })();
 
