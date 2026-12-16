@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic System Design, Visualized</title>
+<meta name="description" content="Every agent design pattern from Anthropic, Google, Microsoft and OpenAI, with Cognition's lessons, on one page, with a chooser that turns your requirements into an architecture.">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<style>
+:root{--bg:#fbfaf7;--surface:#ffffff;--surface-2:#f1eff8;--ink:#1d1b26;--muted:#5d5a6b;--line:#d9d5e6;
+--llm:#6a4fd0;--code:#6b7184;--tool:#16806f;--human:#a8620a;--env:#2f6fae;--bad:#c9302c;--ok:#1f7d52;--on:#ffffff;
+--f-sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14131a;--surface:#1c1b24;--surface-2:#272534;--ink:#ecebf3;--muted:#a6a3b6;--line:#3a3749;
+--llm:#8f78ee;--code:#7d8397;--tool:#2aa58f;--human:#d08a2c;--env:#4b8fd0;--bad:#e05a55;--ok:#3fae7a;--on:#14131a}}
+:root[data-theme="dark"]{--bg:#14131a;--surface:#1c1b24;--surface-2:#272534;--ink:#ecebf3;--muted:#a6a3b6;--line:#3a3749;
+--llm:#8f78ee;--code:#7d8397;--tool:#2aa58f;--human:#d08a2c;--env:#4b8fd0;--bad:#e05a55;--ok:#3fae7a;--on:#14131a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--f-sans)}
+main{max-width:980px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:34px;line-height:1.2;margin:8px 0 6px;letter-spacing:-.01em}
+.dek{color:var(--muted);font-size:17px;margin:0 0 18px}
+h2{font-size:24px;margin:46px 0 6px;letter-spacing:-.01em}
+h2 .n{font:700 14px var(--f-mono);color:var(--llm);margin-right:10px;vertical-align:3px}
+p.cap{margin:6px 0 12px;max-width:820px}
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0 8px}
+.fig svg{width:100%;height:auto;display:block}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.btn{font:600 13.5px var(--f-sans);border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:9px;padding:7px 12px;cursor:pointer}
+.btn[aria-pressed=true],.btn.solid{background:var(--llm);color:var(--on);border-color:var(--llm)}
+.btn:disabled{opacity:.45;cursor:default}
+.spd{display:inline-flex;gap:3px;align-items:center;font:600 11px var(--f-mono);color:var(--muted);margin-left:auto}
+.spd button{font:600 11px var(--f-mono);border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:6px;padding:2px 6px;cursor:pointer}
+.spd button[aria-pressed=true]{background:var(--llm);color:var(--on);border-color:var(--llm)}
+.note{background:var(--surface-2);border-radius:10px;padding:12px 14px;margin-top:10px;font-size:15px}
+.note b.h{display:block;font:700 13px var(--f-mono);color:var(--llm);margin-bottom:4px}
+.note ul{margin:4px 0 0;padding-left:20px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.q{font-weight:700;font-size:17px;margin:4px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{font:600 12.5px var(--f-sans);border:1px dashed var(--line);border-radius:999px;padding:4px 10px;color:var(--muted);background:var(--surface);cursor:pointer}
+.chip[aria-pressed=true]{border-style:solid;border-color:var(--llm);color:var(--ink);background:var(--surface-2)}
+input[type=range]{accent-color:var(--llm);width:180px;vertical-align:middle}
+label.ctl{font:600 13px var(--f-mono);color:var(--muted)}
+a{color:var(--llm)}
+footer{color:var(--muted);font-size:13.5px;margin-top:50px;border-top:1px solid var(--line);padding-top:14px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.toc a{font:600 12.5px var(--f-sans);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--ink);background:var(--surface)}
+@media(max-width:700px){.fig::before{content:'swipe sideways to see the whole figure →';display:block;font:600 11px var(--f-mono);color:var(--muted);margin-bottom:6px}h1{font-size:27px}.fig{padding:10px;overflow-x:auto}.fig svg{min-width:640px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Agentic System Design, Visualized</h1>
+<p class="dek">The agent design patterns published by Google, Anthropic, Microsoft, OpenAI and Cognition, drawn as one family. A chooser turns your requirements into an architecture, and the figures cover the parts that decide whether it works: context, tools, long runs, safety, protocols and evals.</p>
+<nav class="toc" aria-label="Sections"><a href="#ladder">1 Ladder</a><a href="#loop">2 Agent loop</a><a href="#patterns">3 Patterns</a><a href="#rosetta">4 Names</a><a href="#readwrite">5 Read vs write</a><a href="#context">6 Context</a><a href="#harness">7 Long runs</a><a href="#safety">8 Safety</a><a href="#protocols">9 MCP + A2A</a><a href="#evals">10 Evals</a><a href="#chooser">11 Chooser</a><a href="#examples">12 Examples</a></nav>
+
+<section id="ladder">
+<h2><span class="n">01</span>The autonomy ladder</h2>
+<p class="cap">Every agentic system sits on one rung of a ladder. Each rung up lets the model decide more, and costs more calls, more latency and more ways to fail. Climb only when the rung below cannot do the job.</p>
+<div class="fig"><svg id="sv-ladder" viewBox="0 0 760 360" role="img" aria-label="Autonomy ladder from a single model call to multi-agent systems"></svg>
+<div class="legend"><span><i style="background:var(--code)"></i>code decides the next step</span><span><i style="background:var(--llm)"></i>the model decides</span></div></div>
+</section>
+
+<section id="loop">
+<h2><span class="n">02</span>The agent loop</h2>
+<p class="cap">An agent is a model, a set of tools and instructions, run in a loop. Each turn, the model either calls a tool and reads the result, or stops. Press Play to watch one task go round the loop.</p>
+<div class="fig"><div class="controls"><button class="btn solid" id="lp-play" type="button">Play</button><span class="spd"></span></div>
+<svg id="sv-loop" viewBox="0 0 760 360" role="img" aria-label="The agent loop: context, model, tool call, environment, observation"></svg>
+<div class="note" id="lp-note"></div></div>
+</section>
+
+<section id="patterns">
+<h2><span class="n">03</span>The twelve patterns</h2>
+<p class="cap">Every published pattern, drawn the same way. Purple boxes are model calls, grey diamonds are code, teal boxes are tools, amber is a person. The badge says who picks the next step. Click a pattern for when to use it and when not to.</p>
+<div class="fig">
+<svg id="sv-patterns" viewBox="-4 0 768 860" role="img" aria-label="Gallery of twelve agent design patterns"></svg>
+<div class="note" id="pt-note"></div></div>
+</section>
+
+<section id="rosetta">
+<h2><span class="n">04</span>One idea, four names</h2>
+<p class="cap">The vendors name the same structures differently. This map lines them up, so a pattern you read about in one guide can be found in the others.</p>
+<div class="fig"><svg id="sv-rosetta" viewBox="0 0 760 486" role="img" aria-label="Pattern names across Anthropic, Google, Microsoft and OpenAI"></svg></div>
+</section>
+
+<section id="readwrite">
+<h2><span class="n">05</span>The multi-agent rule: parallel reads, single-threaded writes</h2>
+<p class="cap">Anthropic's research system and Cognition's coding agent seem to disagree about multi-agent design. They agree once you sort the work by whether agents read or write.</p>
+<div class="fig"><svg id="sv-readwrite" viewBox="0 0 760 380" role="img" aria-label="Parallel read-only subagents versus parallel writers"></svg></div>
+</section>
+
+<section id="context">
+<h2><span class="n">06</span>Context is the budget</h2>
+<p class="cap">Every token in the context window competes for the model's attention, and recall degrades as the window fills. Turn the techniques on to see how a long run stays inside its budget. Token counts are illustrative.</p>
+<div class="fig"><div class="chips" id="cx-chips"></div>
+<svg id="sv-context" viewBox="0 0 760 342" role="img" aria-label="Context window budget with and without context engineering"></svg>
+<div class="note" id="cx-note"></div></div>
+</section>
+
+<section id="harness">
+<h2><span class="n">07</span>Long runs: memory lives in files, not in the context</h2>
+<p class="cap">A task that spans hours outlives any one context window. Anthropic's long-running harness gives each new session the state it needs through files: a feature list, a progress log and git history.</p>
+<div class="fig"><svg id="sv-harness" viewBox="0 0 760 330" role="img" aria-label="Initializer session then repeated coding sessions sharing files"></svg></div>
+</section>
+
+<section id="safety">
+<h2><span class="n">08</span>Safety is architecture</h2>
+<p class="cap">Prompt injection cannot yet be filtered out reliably, so the safe designs are the ones where a fooled model can do little harm. Three tools decide that: the lethal trifecta, tool risk tiers, and guardrails at every edge of the loop.</p>
+<div class="fig"><svg id="sv-safety" viewBox="0 0 760 380" role="img" aria-label="Lethal trifecta, tool risk tiers and layered guardrails"></svg></div>
+</section>
+
+<section id="protocols">
+<h2><span class="n">09</span>MCP for tools, A2A for other agents</h2>
+<p class="cap">Two open protocols cover the two kinds of connection an agent makes. MCP connects an agent to tools and data. A2A lets an agent hand a task to another agent it cannot see inside.</p>
+<div class="fig"><svg id="sv-protocols" viewBox="0 0 760 380" role="img" aria-label="MCP host, clients and servers next to A2A agent card and task states"></svg></div>
+</section>
+
+<section id="evals">
+<h2><span class="n">10</span>Evals: pass@k is not pass^k</h2>
+<p class="cap">Agents are non-deterministic, so one run says little. pass@k asks whether <i>any</i> of k tries succeeds; pass^k asks whether <i>all</i> of them do. A customer-facing agent lives or dies on pass^k. Drag the per-try success rate.</p>
+<div class="fig"><div class="controls"><label class="ctl">success per try p = <span id="ev-pv"></span> <input type="range" id="ev-p" min="50" max="99" value="75"></label></div>
+<svg id="sv-evals" viewBox="0 0 760 320" role="img" aria-label="pass@k and pass^k curves"></svg>
+<div class="note" id="ev-note"></div></div>
+</section>
+
+<section id="chooser">
+<h2><span class="n">11</span>Choose an architecture</h2>
+<p class="cap">Answer the questions; the chooser walks the same decision tree the guides imply and builds a blueprint. The full tree is drawn below it.</p>
+<div class="fig"><div id="ch-box"></div>
+<svg id="sv-tree" viewBox="0 0 760 525" role="img" aria-label="Decision tree for choosing an agent architecture"></svg></div>
+</section>
+
+<section id="examples">
+<h2><span class="n">12</span>Three systems, designed with the tree</h2>
+<p class="cap">The same procedure produces three very different architectures, because the work differs: who acts, how much is parallel, and what is risky.</p>
+<div class="fig"><div class="controls" id="ex-seg"></div>
+<svg id="sv-examples" viewBox="0 0 760 400" role="img" aria-label="Worked architecture examples"></svg>
+<div class="note" id="ex-note"></div></div>
+</section>
+
+<footer>Sources: <a href="https://docs.cloud.google.com/architecture/choose-design-pattern-agentic-ai-system">Google Cloud: choose a design pattern for an agentic AI system</a> · <a href="https://www.anthropic.com/research/building-effective-agents">Anthropic: Building effective agents</a> · <a href="https://www.anthropic.com/engineering/multi-agent-research-system">Anthropic: multi-agent research system</a> · <a href="https://anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic: context engineering</a> · <a href="https://anthropic.com/engineering/writing-tools-for-agents">Anthropic: writing tools for agents</a> · <a href="https://anthropic.com/engineering/effective-harnesses-for-long-running-agents">Anthropic: harnesses for long-running agents</a> · <a href="https://anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic: evals for agents</a> · <a href="https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf">OpenAI: a practical guide to building agents</a> · <a href="https://learn.microsoft.com/azure/architecture/ai-ml/guide/ai-agent-design-patterns">Microsoft: AI agent orchestration patterns</a> · <a href="https://cognition.com/blog/dont-build-multi-agents">Cognition: Don't build multi-agents</a> · <a href="https://cognition.com/blog/multi-agents-working">Cognition: what's actually working</a> · <a href="https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/">Simon Willison: the lethal trifecta</a> · <a href="https://modelcontextprotocol.io/specification/2025-11-25">MCP specification</a> · <a href="https://a2a-protocol.org/latest/specification/">A2A specification</a> · <a href="https://aaif.io/blog/a2a-v1-0-a-builder-s-guide-part-1-discovery-tasks-and-clients">A2A v1.0 guide (AAIF)</a>. Cost and token figures marked illustrative are not measurements. Companion to the post <a href="./">Agentic System Design</a>.</footer>
+</main>
+
+<script>
+const NS='http://www.w3.org/2000/svg';const $=q=>document.querySelector(q);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;let SPEED=1;
+function S(t,a,p){const e=document.createElementNS(NS,t);if(a)for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+function T(p,x,y,s,a){const t=S('text',Object.assign({x,y},a||{}),p);t.textContent=s;return t;}
+function clear(e){while(e.firstChild)e.removeChild(e.firstChild);}
+function lbl(p,x,y,s,o){o=o||{};return T(p,x,y,s,Object.assign({style:`font:${o.b?700:500} ${o.fs||12}px ${o.mono?'var(--f-mono)':'var(--f-sans)'};fill:${o.c||'var(--muted)'}`},o.a?{'text-anchor':o.a}:{}));}
+function defs(svg){const d=S('defs',{},svg);['muted','llm','bad','tool','human','env','ok'].forEach(c=>{const m=S('marker',{id:'ar-'+c+'-'+svg.id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},d);S('path',{d:'M0,0 L10,5 L0,10 z',style:`fill:var(--${c})`},m);});}
+function edge(p,x1,y1,x2,y2,o){o=o||{};const c=o.c||'muted';const svg=p.ownerSVGElement||p;let d;
+  if(o.bend){const mx=(x1+x2)/2+(o.bend*(y2-y1))/Math.max(1,Math.hypot(x2-x1,y2-y1)),my=(y1+y2)/2-(o.bend*(x2-x1))/Math.max(1,Math.hypot(x2-x1,y2-y1));d=`M${x1},${y1} Q${mx},${my} ${x2},${y2}`;}else d=`M${x1},${y1} L${x2},${y2}`;
+  const e=S('path',{d,style:`fill:none;stroke:var(--${c});stroke-width:${o.w||1.8}${o.dash?';stroke-dasharray:5 4':''}`,'marker-end':o.noarr?'':`url(#ar-${c}-${svg.id})`},p);return e;}
+const KIND={llm:'var(--llm)',cpill:'var(--code)',code:'var(--code)',tool:'var(--tool)',human:'var(--human)',env:'var(--env)',plain:'var(--surface-2)'};
+function node(p,x,y,w,h,s,k,o){o=o||{};const g=S('g',{},p);
+  if(k==='code'){S('path',{d:`M${x+w/2},${y} L${x+w},${y+h/2} L${x+w/2},${y+h} L${x},${y+h/2} Z`,style:`fill:${KIND.code}`},g);}
+  else S('rect',{x,y,width:w,height:h,rx:o.rx==null?7:o.rx,style:`fill:${KIND[k]};${k==='plain'?'stroke:var(--line);':''}${o.dash?'stroke:var(--muted);stroke-dasharray:4 3;':''}${o.hl?'stroke:var(--ink);stroke-width:2.5;':''}`},g);
+  const fs=o.fs||11.5,lines=String(s).split('\n');lines.forEach((ln,i)=>T(g,x+w/2,y+h/2+fs*.36+(i-(lines.length-1)/2)*(fs+2),ln,{'text-anchor':'middle',style:`font:700 ${fs}px var(--f-sans);fill:${k==='plain'?'var(--ink)':'var(--on)'}`}));return g;}
+function flow(p,pathEl,dur,col,delay){if(RM)return;const c=S('circle',{r:4,visibility:'hidden',style:`fill:var(--${col||'llm'})`},p);S('set',{attributeName:'visibility',to:'visible',begin:(delay||0)/SPEED+'s'},c);const a=S('animateMotion',{dur:(dur/SPEED)+'s',repeatCount:'indefinite',begin:(delay||0)/SPEED+'s'},c);const mp=S('mpath',{},a);if(!pathEl.id)pathEl.id='p'+Math.random().toString(36).slice(2);mp.setAttribute('href','#'+pathEl.id);}
+function seg(box,opts,init,cb){box.innerHTML='';opts.forEach(o=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=o.l;b.setAttribute('aria-pressed',String(o.v===init));b.onclick=()=>{[...box.children].forEach(c=>c.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');cb(o.v);};box.appendChild(b);});}
+const RENDER=[],RESTART=[];function onSpeed(f){RENDER.push(f);}
+document.querySelectorAll('.spd').forEach(sp=>{sp.innerHTML='speed '+[0.5,1,2,3].map(v=>`<button type="button" data-v="${v}" aria-pressed="${v===1}">${v}×</button>`).join('');});
+document.addEventListener('click',e=>{const b=e.target.closest('.spd button');if(!b)return;SPEED=+b.dataset.v;document.querySelectorAll('.spd button').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.v===SPEED)));RENDER.forEach(f=>f());RESTART.forEach(f=>f());});
+
+/* ---------- 01 ladder ---------- */
+(function(){const svg=$('#sv-ladder');defs(svg);
+  const R=[['Single model call','one prompt in, one answer out','summarise, classify','code'],['Workflow','fixed code path through several calls','chains, routers, fan-out','code'],['Single agent','one model loops over tools until done','default for open tasks','llm'],['Multi-agent','several agents coordinate','parallel research','llm']];
+  R.forEach((r,i)=>{const y=290-i*72,x=40+i*60,w=340;S('rect',{x,y,width:w,height:56,rx:9,style:`fill:${r[3]==='code'?'var(--code)':'var(--llm)'};opacity:${.75+i*.08}`},svg);
+    T(svg,x+14,y+23,r[0],{style:'font:800 15px var(--f-sans);fill:var(--on)'});T(svg,x+14,y+42,r[1],{style:'font:500 12px var(--f-sans);fill:var(--on)'});
+    lbl(svg,x+w+14,y+24,r[2],{fs:12.5,c:'var(--ink)',b:1});});
+  lbl(svg,40,26,'MORE AUTONOMY  ↑',{b:1,mono:1,fs:11});
+  edge(svg,22,330,22,40,{c:'muted',w:2});T(svg,14,190,'cost, latency, ways to fail',{transform:'rotate(-90 14 190)','text-anchor':'middle',style:'font:600 11px var(--f-sans);fill:var(--muted)'});
+  lbl(svg,740,26,'Start at the lowest rung that works.',{b:1,c:'var(--ok)',fs:12.5,a:'end'});lbl(svg,740,44,'Google, Anthropic, Microsoft and OpenAI all say so.',{fs:11.5,a:'end'});
+})();
+
+/* ---------- 02 agent loop ---------- */
+(function(){const svg=$('#sv-loop');let k=-1,timer=null;
+  const ST=[['context','Instructions, the user\'s task, tool descriptions and earlier turns are assembled into the context.'],
+    ['model','The model reads the context and decides: answer now, or call a tool. Here it calls search_orders(customer="Asha").'],
+    ['tool','The harness runs the tool. Guardrails can check the call first: is this tool allowed, is the argument sane, is it high-risk?'],
+    ['env','The tool touches the real world: a database, an API, a browser, a file system.'],
+    ['obs','The result comes back as an observation and is appended to the context. Big results should be trimmed or summarised first.'],
+    ['model','Next turn: the model sees the observation and decides again. Most tasks go round several times.'],
+    ['exit','The loop ends on an exit condition: a final answer, a structured output, an error, a handoff to another agent or a person, or a maximum number of turns.']];
+  function draw(){clear(svg);defs(svg);const on=k>=0?ST[k][0]:'';
+    const P={context:[20,140,174,70],model:[300,40,170,70],tool:[560,140,160,70],env:[560,260,160,62],obs:[300,240,170,70],exit:[300,140,170,56]};
+    node(svg,...P.context,'Context\ninstructions · task · history','plain',{hl:on==='context',fs:12});
+    node(svg,...P.model,'Model\ndecide: answer or tool?','llm',{hl:on==='model',fs:12.5});
+    node(svg,...P.tool,'Tool call\nsearch_orders(...)','tool',{hl:on==='tool',fs:12});
+    node(svg,...P.env,'Environment\nDB · API · browser · files','env',{hl:on==='env',fs:11.5});
+    node(svg,...P.obs,'Observation\nresult appended','plain',{hl:on==='obs',fs:12});
+    node(svg,...P.exit,'Exit?\nanswer · max turns · error','human',{hl:on==='exit',fs:11.5});
+    const e1=edge(svg,194,160,298,80,{c:'llm'}),e2=edge(svg,470,80,600,138,{c:'llm'}),e3=edge(svg,640,210,640,258,{c:'tool'}),e4=edge(svg,558,290,472,280,{c:'env'}),e5=edge(svg,300,270,194,198,{c:'muted'}),e6=edge(svg,385,110,385,138,{c:'human',dash:1});
+    lbl(svg,520,100,'tool call',{fs:11,b:1,c:'var(--llm)'});lbl(svg,296,296,'next turn',{fs:11,b:1,a:'end'});lbl(svg,394,130,'stop?',{fs:11,b:1,c:'var(--human)'});
+    [[200,100,'GUARDRAIL: input check'],[660,118,'GUARDRAIL: tool check'],[385,222,'GUARDRAIL: output check']].forEach(([x,y,s])=>lbl(svg,x,y,s,{fs:10.5,b:1,mono:1,c:'var(--bad)',a:'middle'}));
+    [e1,e2,e3,e4,e5].forEach((e,i)=>flow(svg,e,2.5,'llm',i*.5));
+    $('#lp-note').innerHTML=k<0?'<b class="h">MODEL + TOOLS + INSTRUCTIONS, IN A LOOP</b>OpenAI\'s guide names the three parts; Anthropic calls the result an LLM using tools in a loop based on environmental feedback. Press Play to follow one task.':`<b class="h">${k+1}/${ST.length}</b>${ST[k][1]}`;}
+  function stop(){clearInterval(timer);timer=null;$('#lp-play').textContent='Play';}
+  const tick=()=>{k++;if(k>=ST.length){k=-1;draw();stop();return;}draw();};
+  $('#lp-play').onclick=()=>{if(timer){stop();return;}k=0;draw();$('#lp-play').textContent='Pause';timer=setInterval(tick,(RM?400:2200)/SPEED);};
+  RESTART.push(()=>{if(timer){clearInterval(timer);timer=setInterval(tick,(RM?400:2200)/SPEED);}});
+  onSpeed(draw);draw();
+})();
+
+/* ---------- 03 pattern gallery ---------- */
+const PATTERNS=[
+ {k:'chain',n:'Sequential chain',by:'code',cost:2,draw:g=>{const a=node(g,8,58,46,34,'A','llm'),b=node(g,96,58,46,34,'B','llm'),c=node(g,184,58,46,34,'C','llm');node(g,62,64,26,22,'','code');edge(g,54,75,62,75);edge(g,88,75,95,75);edge(g,142,75,183,75);lbl(g,75,104,'gate',{fs:10,a:'middle'});},
+  what:'Fixed steps, each consuming the previous output. Code can check the output between steps (a gate) and stop early.',use:'The task splits cleanly into known steps: extract → clean → load; outline → check → write.',avoid:'Steps must change, be skipped or loop back at runtime.',watch:'An early mistake flows through every later step; one slow step slows the whole chain.'},
+ {k:'router',n:'Router',by:'code',cost:2,draw:g=>{node(g,8,58,58,34,'classify','llm',{fs:10.5});[24,75,126].forEach((y,i)=>{node(g,150,y-12,80,26,['refunds','tech','general'][i],'llm',{fs:10.5});edge(g,66,75,148,y+1);});},
+  what:'One call (or a classic classifier) sorts the input; code then sends it down a dedicated path.',use:'Inputs fall into distinct categories that are easy to tell apart; also easy queries to a small model, hard ones to a big model.',avoid:'The category is only discovered while working (use handoffs) or the classes blur together.',watch:'A misroute is silent. Log the route and evaluate the classifier on its own.'},
+ {k:'parallel',n:'Parallel (sectioning)',by:'code',cost:3,draw:g=>{node(g,8,60,34,30,'in','plain');[22,75,128].forEach((y,i)=>{node(g,82,y-13,62,26,['sentiment','topic','urgency'][i],'llm',{fs:10});edge(g,42,75,80,y);edge(g,144,y,174,75+(y-75)*.3);});node(g,174,57,58,36,'merge','code',{fs:10});},
+  what:'Independent subtasks run at the same time; code merges the results.',use:'Subtasks do not depend on each other and latency matters.',avoid:'Agents build on each other\'s work, or there is no clear way to reconcile conflicting outputs.',watch:'Tokens multiply with the number of branches; merging conflicting answers is the hard part.'},
+ {k:'vote',n:'Voting',by:'code',cost:3,draw:g=>{node(g,8,60,34,30,'in','plain');[22,75,128].forEach((y,i)=>{node(g,82,y-13,62,26,'same task','llm',{fs:10});edge(g,42,75,80,y);edge(g,144,y,174,75+(y-75)*.3);});node(g,174,57,58,36,'vote','code',{fs:10.5});},
+  what:'The same task runs several times (or with several prompts) and the answers are combined by majority or threshold.',use:'You need confidence more than speed: flagging vulnerable code, moderation with a vote threshold.',avoid:'Cost is tight, or answers cannot be compared.',watch:'Correlated mistakes: five copies of the same model can be wrong together.'},
+ {k:'orch',n:'Orchestrator–workers',by:'model',cost:4,draw:g=>{node(g,78,8,84,30,'orchestrator','llm',{fs:10.5});[22,92,162].forEach((x,i)=>{node(g,x,96,58,28,'worker','llm',{fs:10,dash:i===2});edge(g,120,38,x+29,94,{c:'llm'});edge(g,x+41,96,132+(i-1)*14,40,{c:'muted',dash:1,bend:i===1?-10:0});});lbl(g,120,142,'subtasks chosen at runtime',{fs:10,a:'middle'});},
+  what:'A lead model breaks the task down at runtime, hands pieces to workers, and synthesises what they return. Workers are often agents with their own context window.',use:'You cannot predict the subtasks in advance: research across many sources, a change spanning many files.',avoid:'The split is fixed (use parallel) or the workers would need to share lots of state.',watch:'Vague delegation causes duplicate work and gaps; tell each worker its goal, output format, tools and boundaries.'},
+ {k:'hier',n:'Hierarchical',by:'model',cost:5,draw:g=>{node(g,90,4,60,26,'root','llm',{fs:10.5});[[40,'lead A'],[140,'lead B']].forEach(([x,s])=>{node(g,x,58,60,24,s,'llm',{fs:10});edge(g,120,30,x+30,56,{c:'llm'});[x-14,x+34].forEach(wx=>{node(g,wx,112,40,22,'work','llm',{fs:9.5});edge(g,x+30,82,wx+20,110,{c:'llm'});});});},
+  what:'Orchestrator–workers applied recursively: a root delegates to leads, which delegate again, until workers execute.',use:'Large, ambiguous, open-ended problems that need planning at several levels.',avoid:'Anything smaller; the structure itself adds calls, latency and failure points.',watch:'Cost grows with every level, and errors at the top cascade down.'},
+ {k:'evalopt',n:'Evaluator–optimizer',by:'model',cost:3,draw:g=>{node(g,14,52,80,34,'generator','llm',{fs:11});node(g,146,52,80,34,'critic','llm',{fs:11});edge(g,94,62,144,62,{c:'llm',bend:14});edge(g,146,78,96,78,{c:'bad',bend:14});lbl(g,120,48,'draft',{fs:10,a:'middle'});lbl(g,120,108,'feedback',{fs:10,a:'middle',c:'var(--bad)'});edge(g,186,86,186,120,{c:'ok'});lbl(g,190,134,'approved',{fs:10,c:'var(--ok)',b:1});},
+  what:'One model produces, another checks against explicit criteria and either approves or sends feedback for another round.',use:'Clear criteria exist and a revision measurably helps: code that must pass tests or a security review, a translation critiqued for nuance.',avoid:'Extra calls and latency are not acceptable, or "good" cannot be written down.',watch:'Cap the rounds and define what happens at the cap (ship with a warning, or ask a person).'},
+ {k:'loop',n:'Loop / refinement',by:'code',cost:3,draw:g=>{node(g,10,54,70,34,'agent(s)','llm',{fs:10.5});node(g,112,48,84,46,'good\nenough?','code',{fs:9.5});edge(g,80,71,110,71);edge(g,154,94,45,90,{c:'muted',bend:22});lbl(g,112,138,'no: repeat · max N rounds',{fs:10,a:'middle'});edge(g,196,71,226,71,{c:'ok'});lbl(g,211,62,'yes',{fs:9.5,a:'middle',c:'var(--ok)',b:1});},
+  what:'A fixed sequence repeats, improving a result kept in shared state, until a threshold or an iteration limit is reached.',use:'Progressive polishing: debugging until tests pass, revising a long document.',avoid:'One pass is good enough, or no reliable exit condition exists.',watch:'Infinite loops and runaway cost; always set a maximum.'},
+ {k:'react',n:'Single agent (ReAct)',by:'model',cost:3,draw:g=>{node(g,70,10,100,32,'think → act','llm',{fs:11});[30,120,190].forEach((x,i)=>{node(g,x-20,98,58,26,['search','db','email'][i],'tool',{fs:10});edge(g,120,42,x+9,96,{c:'llm'});});edge(g,58,96,104,44,{c:'muted',dash:1,bend:-12});lbl(g,120,142,'observe, then decide again',{fs:10,a:'middle'});},
+  what:'One model loops: reason, call a tool, read the observation, repeat, until it answers or hits a turn limit.',use:'Open-ended tasks that need adapting to what the tools return. The recommended default once a workflow is not enough.',avoid:'A fixed workflow or a single call would do.',watch:'Too many or overlapping tools cause wrong choices; one bad tool result can steer the whole run.'},
+ {k:'handoff',n:'Handoff',by:'model',cost:3,draw:g=>{node(g,6,56,62,32,'triage','llm',{fs:10.5});node(g,90,56,62,32,'billing','llm',{fs:10.5});node(g,174,56,62,32,'tech','llm',{fs:10.5});edge(g,68,72,88,72,{c:'llm'});edge(g,152,72,172,72,{c:'llm',dash:1});lbl(g,120,112,'one agent active at a time',{fs:10,a:'middle'});lbl(g,120,128,'control moves, with the conversation',{fs:10,a:'middle'});},
+  what:'The active agent decides to transfer the conversation, one way, to a peer better suited; the peer takes over the state.',use:'The right specialist only becomes clear during the conversation; several domains, one at a time.',avoid:'The right agent is obvious from the input (route instead), or work must run concurrently.',watch:'Handoff ping-pong; cap transfers and log why each happened.'},
+ {k:'swarm',n:'Group chat / swarm',by:'model',cost:5,draw:g=>{const P=[[120,18],[196,68],[160,122],[80,122],[54,68]];P.forEach(([x,y],i)=>P.forEach(([x2,y2],j)=>{if(j>i)S('line',{x1:x,y1:y,x2,y2,style:'stroke:var(--line);stroke-width:1.2'},g);}));P.forEach(([x,y],i)=>i===4?node(g,x-40,y-18,80,36,'manager or\ndispatcher','code',{fs:8}):node(g,x-24,y-12,48,24,['market','eng','finance','design'][i],'llm',{fs:9.5}));},
+  what:'Several agents build on each other with no fixed path. In Microsoft\'s group chat a manager picks who speaks next; in Google\'s swarm agents hand off peer-to-peer with no central coordinator (a dispatcher only routes the first request).',use:'Debate-style problems with real trade-offs, where cost is secondary. Keep agents mostly read-only.',avoid:'You cannot define an exit condition, or cost and latency must stay low. Microsoft suggests three or fewer agents.',watch:'The most expensive pattern; loops and failure to converge.'},
+ {k:'writer',hide:1,n:'One writer + helpers',by:'model',cost:3,draw:g=>{node(g,70,52,100,34,'writer agent','llm',{fs:11});[[6,'search'],[180,'review']].forEach(([x,n])=>{node(g,x,8,56,26,n,'llm',{fs:10,dash:1});edge(g,x+28+(x<100?20:-20),34,x<100?84:156,50,{c:'muted',dash:1});});node(g,90,118,60,24,'edit','tool',{fs:10});edge(g,120,86,120,116,{c:'tool'});lbl(g,232,134,'helpers only read',{fs:10,a:'end'});}},
+ {k:'hitl',n:'Human in the loop',by:'code',cost:2,draw:g=>{node(g,8,58,58,32,'agent','llm',{fs:11});node(g,92,58,58,32,'approve?','human',{fs:10.5});node(g,176,58,58,32,'act','tool',{fs:11});edge(g,66,74,90,74,{c:'llm'});edge(g,150,74,174,74,{c:'ok'});edge(g,121,92,40,92,{c:'bad',bend:22});lbl(g,80,128,'reject / correct',{fs:10,a:'middle',c:'var(--bad)'});},
+  what:'At predefined checkpoints the run pauses and a person approves, corrects or supplies input. Combines with any other pattern.',use:'High-stakes or irreversible actions (payments, large refunds, cancellations) and subjective sign-off.',avoid:'Low-risk steps; gating everything trains people to click approve.',watch:'The run must persist its state while it waits; scope gates to the risky tools only.'}];
+function drawMini(g,p,w){const tag=p.by==='model'?'MODEL':'CODE';S('rect',{x:0,y:0,width:240,height:190,rx:12,style:'fill:var(--surface);stroke:var(--line)'},g);
+  T(g,12,22,p.n,{style:'font:800 13.5px var(--f-sans);fill:var(--ink)'});
+  S('rect',{x:12,y:30,width:tag==='MODEL'?118:110,height:17,rx:8,style:`fill:${p.by==='model'?'var(--llm)':'var(--code)'}`},g);T(g,19,42.5,'next step: '+tag,{style:'font:700 9.5px var(--f-mono);fill:var(--on)'});
+  const c=S('g',{transform:'translate(0,44)'},g);p.draw(c);
+  lbl(g,226,42,'cost',{fs:9.5,a:'end',mono:1});for(let i=0;i<5;i++)S('circle',{cx:176+i*9,cy:24,r:3.4,style:`fill:${i<p.cost?'var(--bad)':'var(--line)'}`},g);}
+(function(){const svg=$('#sv-patterns');let sel='react';
+  function draw(){clear(svg);defs(svg);PATTERNS.filter(q=>!q.hide).forEach((p,i)=>{const x=(i%3)*260,y=Math.floor(i/3)*206+8;const g=S('g',{transform:`translate(${x},${y})`,style:'cursor:pointer'},svg);drawMini(g,p);
+      if(p.k===sel)S('rect',{x:0,y:0,width:240,height:190,rx:12,style:'fill:none;stroke:var(--llm);stroke-width:3'},g);g.addEventListener('click',()=>{sel=p.k;draw();});});
+    lbl(svg,0,850,'cost dots: relative number of model calls and tokens, illustrative',{fs:10.5,mono:1});
+    const p=PATTERNS.find(q=>q.k===sel);$('#pt-note').innerHTML=`<b class="h">${p.n.toUpperCase()}</b>${p.what}<ul><li><b>Use when:</b> ${p.use}</li><li><b>Avoid when:</b> ${p.avoid}</li><li><b>Watch for:</b> ${p.watch}</li></ul>`;}
+  onSpeed(draw);draw();
+})();
+
+/* ---------- 04 rosetta ---------- */
+(function(){const svg=$('#sv-rosetta');const C=['Pattern','Anthropic','Google Cloud','Microsoft','OpenAI'],X=[0,160,318,472,618];
+  const R=[['Sequential chain','prompt chaining','sequential','sequential','—'],['Router','routing','—','dispatcher','—'],['Parallel / voting','parallelization','parallel','concurrent','—'],['Orchestrator–workers','orchestrator-workers','coordinator','magentic','manager'],['Hierarchical','—','hierarchical decomp.','(magentic, closest)','—'],['Evaluator–optimizer','evaluator-optimizer','review and critique','maker-checker','—'],['Loop / refinement','(evaluator loop)','loop · refinement','maker-checker','—'],['Single agent','autonomous agent','single-agent · ReAct','single agent + tools','single-agent system'],['Handoff','—','swarm (handoffs)','handoff','handoffs'],['Group chat / swarm','—','swarm (no manager)','group chat (manager)','—'],['Human in the loop','checkpoints','human-in-the-loop','HITL','human intervention']];
+  C.forEach((c,i)=>T(svg,X[i]+8,22,c,{style:`font:800 12.5px var(--f-sans);fill:${i?'var(--llm)':'var(--ink)'}`}));
+  R.forEach((r,j)=>{const y=34+j*38;S('rect',{x:0,y,width:760,height:34,rx:6,style:`fill:${j%2?'var(--surface)':'var(--surface-2)'}`},svg);
+    r.forEach((s,i)=>T(svg,X[i]+8,y+21,s,{style:`font:${i?500:700} ${i?11:12.5}px ${i?'var(--f-mono)':'var(--f-sans)'};fill:${s==='—'?'var(--muted)':'var(--ink)'}`}));});
+  lbl(svg,0,462,'"—": no named equivalent in that guide. Mappings are approximate: Microsoft\'s magentic keeps a task ledger, Google\'s coordinator',{fs:10.5});lbl(svg,0,477,'routes with a model, Microsoft\'s dispatcher is its simpler alternative to handoff, and OpenAI\'s manager calls other agents as tools.',{fs:10.5});
+})();
+
+/* ---------- 05 read vs write ---------- */
+(function(){const svg=$('#sv-readwrite');defs(svg);
+  [[0,'PARALLEL READERS: works','var(--ok)'],[390,'PARALLEL WRITERS: fragile','var(--bad)']].forEach(([x,t,c])=>{S('rect',{x,y:0,width:370,height:330,rx:12,style:`fill:var(--surface-2);stroke:${c};stroke-width:2`},svg);T(svg,x+16,26,t,{style:`font:800 13px var(--f-mono);fill:${c}`});});
+  node(svg,120,46,130,34,'lead agent','llm');[30,140,250].forEach((x,i)=>{node(svg,x,126,90,42,'search '+(i+1)+'\nread-only','llm',{fs:11});edge(svg,185,80,x+45,124,{c:'llm'});edge(svg,x+45,168,150+i*35,232,{c:'muted',dash:1});});
+  node(svg,120,234,130,34,'one writer','human');lbl(svg,185,292,'condensed findings in, one author out',{a:'middle',fs:11,b:1,c:'var(--ink)'});lbl(svg,185,310,'Anthropic Research · Claude Code subagents',{a:'middle',fs:10.5});
+  node(svg,510,46,130,34,'manager','llm');[[426,'background + pipes'],[600,'bird']].forEach(([x,n])=>{node(svg,x,126,x<500?132:110,42,n+'\nwrites code','llm',{fs:10.5});edge(svg,575,80,x+(x<500?66:55),124,{c:'llm'});});
+  edge(svg,492,168,560,232,{c:'bad',dash:1});edge(svg,655,168,590,232,{c:'bad',dash:1});S('rect',{x:510,y:234,width:130,height:34,rx:7,style:'fill:var(--surface);stroke:var(--bad);stroke-width:2'},svg);T(svg,575,256,'merge: conflicts',{'text-anchor':'middle',style:'font:700 11.5px var(--f-sans);fill:var(--bad)'});
+  lbl(svg,575,292,'each write hides a style or API choice',{a:'middle',fs:11,b:1,c:'var(--ink)'});lbl(svg,575,310,'after Cognition\'s Flappy Bird example (two writers)',{a:'middle',fs:10.5});
+  lbl(svg,380,362,'Parallelise reading and exploring. Keep the writes single-threaded.',{a:'middle',fs:14,b:1,c:'var(--ink)'});
+})();
+
+/* ---------- 06 context budget ---------- */
+(function(){const svg=$('#sv-context');const TECH=[['jit','Just-in-time retrieval'],['clear','Clear old tool results'],['compact','Compaction'],['notes','Notes in a file'],['sub','Sub-agents']];const on=new Set();
+  const box=$('#cx-chips');TECH.forEach(([k,n])=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=n;b.setAttribute('aria-pressed','false');b.onclick=()=>{on.has(k)?on.delete(k):on.add(k);b.setAttribute('aria-pressed',String(on.has(k)));draw();};box.appendChild(b);});
+  const NOTE={jit:'Keep references (paths, queries, links) and load content with tools only when needed, instead of pasting every document up front.',clear:'Tool outputs already acted on are rarely needed again; dropping them is one of the safest, lightest forms of compaction.',compact:'Near the limit, summarise the history and restart from the summary, keeping decisions, open bugs and key details.',notes:'The agent writes progress to a file (a to-do list, NOTES.md) and reloads it later, so it survives a context reset.',sub:'Exploration happens in sub-agents with clean windows; each returns a condensed summary, often 1,000–2,000 tokens.'};
+  function draw(){clear(svg);const L=200,sc=600/320;
+    const mk=a=>{const v=[['system + tools',14,'var(--code)'],['retrieved docs',a.has('jit')?18:90,'var(--env)'],['tool results',a.has('clear')?20:120,'var(--tool)'],['conversation',a.has('compact')?16:70,'var(--llm)'],['exploration',a.has('sub')?6:60,'var(--human)']];if(a.has('notes'))v[3][1]=Math.max(10,v[3][1]-8);return v;};
+    const bar=(seg,y,name)=>{let x=110;lbl(svg,102,y+24,name,{a:'end',b:1,fs:11.5,c:'var(--ink)'});seg.forEach(([n,v,c])=>{const w=v*sc*0.84;S('rect',{x,y,width:Math.max(w-1,1),height:38,rx:3,style:`fill:${c}`},svg);if(w>80)T(svg,x+w/2,y+24,n,{'text-anchor':'middle',style:'font:700 11px var(--f-sans);fill:var(--on)'});x+=w;});return seg.reduce((a,s)=>a+s[1],0);};
+    lbl(svg,20,20,'TOKENS IN CONTEXT AFTER A LONG RUN (k, illustrative)',{b:1,mono:1,fs:11});
+    const t0=bar(mk(new Set()),34,'naive'),tot=bar(mk(on),82,'engineered');
+    const lx=110+L*sc*0.84;S('line',{x1:lx,x2:lx,y1:30,y2:126,style:'stroke:var(--bad);stroke-width:2.5'},svg);lbl(svg,lx+6,156,'↑ window limit 200k',{b:1,c:'var(--bad)',fs:11.5});
+    lbl(svg,110,140,`naive ${t0}k: over the limit`,{b:1,c:'var(--bad)',fs:12});lbl(svg,110,156,`engineered ${tot}k${tot>L?': still over':': fits'}`,{b:1,c:tot>L?'var(--bad)':'var(--ok)',fs:12});
+    [['system + tools','var(--code)'],['retrieved docs','var(--env)'],['tool results','var(--tool)'],['conversation','var(--llm)'],['exploration','var(--human)']].forEach(([n,c],k)=>{S('rect',{x:110+k*124,y:168,width:11,height:11,rx:2,style:`fill:${c}`},svg);lbl(svg,126+k*124,178,n,{fs:10.5});});
+    lbl(svg,20,212,'RECALL AS THE WINDOW FILLS ("context rot", shape illustrative)',{b:1,mono:1,fs:11});
+    const pts=[...Array(41)].map((_,i)=>{const f=i/40;return [20+f*600,316-80*(1-.55*f*f)];});S('path',{d:'M'+pts.map(p=>p.join(',')).join(' L'),style:'fill:none;stroke:var(--llm);stroke-width:2.5'},svg);
+    const fx=20+Math.min(tot,320)/320*600,fy=316-80*(1-.55*Math.pow(Math.min(tot,320)/320,2));S('circle',{cx:fx,cy:fy,r:6,style:`fill:${tot>L?'var(--bad)':'var(--ok)'}`},svg);lbl(svg,fx+10,fy-10,on.size?'engineered run':'naive run',{fs:11,b:1,c:tot>L?'var(--bad)':'var(--ok)'});
+    lbl(svg,20,334,'empty',{fs:10.5,mono:1});lbl(svg,620,334,'full',{fs:10.5,mono:1,a:'end'});
+    $('#cx-note').innerHTML=on.size?[...on].map(k=>`<b>${TECH.find(t=>t[0]===k)[1]}:</b> ${NOTE[k]}`).join('<br>'):'<b class="h">NO TECHNIQUES ON</b>Every document, tool result and exploration step stays in the window. Turn the techniques on one by one.';}
+  draw();
+})();
+
+/* ---------- 07 harness ---------- */
+(function(){const svg=$('#sv-harness');defs(svg);
+  node(svg,10,30,150,60,'Session 1\ninitializer agent','llm',{fs:12});
+  ['feature_list.json · 200+ items, all failing','claude-progress.txt','init.sh · starts the app','git: first commit'].forEach((s,i)=>{node(svg,200,14+i*34,260,28,s,'plain',{fs:11,rx:5});});
+  edge(svg,160,60,198,60,{c:'llm'});
+  S('rect',{x:500,y:10,width:250,height:150,rx:12,style:'fill:var(--surface-2)'},svg);lbl(svg,514,32,'EVERY LATER SESSION',{b:1,mono:1,fs:11});
+  ['1 read progress, git log, feature list','2 run init.sh + a basic end-to-end test','3 pick ONE failing feature','4 build it, test it end-to-end','5 mark it passing, commit, log progress'].forEach((s,i)=>lbl(svg,514,56+i*21,s,{fs:12,c:'var(--ink)'}));
+  edge(svg,462,60,498,60,{c:'muted'});
+  lbl(svg,20,196,'SESSIONS OVER TIME',{b:1,mono:1,fs:11});
+  for(let i=0;i<8;i++){const x=20+i*92;node(svg,x,208,80,40,i?'session '+(i+1):'init',i?'llm':'human',{fs:11});if(i<7)edge(svg,x+80,228,x+90,228);
+    S('rect',{x,y:260,width:80,height:10,rx:3,style:`fill:var(--ok);opacity:${.25+i*.1}`},svg);}
+  lbl(svg,20,292,'features passing grows one at a time; each session starts with an empty context but full state on disk',{fs:11.5,c:'var(--ink)'});
+  lbl(svg,20,312,'Failure modes this prevents: one-shotting everything, declaring victory early, marking untested features done.',{fs:11.5});
+})();
+
+/* ---------- 08 safety ---------- */
+(function(){const svg=$('#sv-safety');defs(svg);
+  [[110,110,'private\ndata','var(--env)'],[190,110,'untrusted\ncontent','var(--human)'],[150,175,'can send\ndata out','var(--bad)']].forEach(([x,y,s,c])=>{S('circle',{cx:x,cy:y,r:66,style:`fill:${c};opacity:.28;stroke:${c};stroke-width:2`},svg);});
+  [[78,92,'private data'],[222,92,'untrusted'],[222,108,'content'],[150,222,'external comms']].forEach(([x,y,s])=>T(svg,x,y,s,{'text-anchor':'middle',style:'font:700 11.5px var(--f-sans);fill:var(--ink)'}));
+  T(svg,150,136,'exfiltration',{'text-anchor':'middle',style:'font:800 11px var(--f-mono);fill:var(--bad)'});
+  lbl(svg,150,272,'THE LETHAL TRIFECTA',{a:'middle',b:1,mono:1,fs:11.5,c:'var(--bad)'});lbl(svg,150,290,'all three in one agent: cut a leg',{a:'middle',fs:11.5,c:'var(--ink)',b:1});
+  lbl(svg,330,26,'TOOL RISK TIERS (rating: OpenAI guide; actions illustrative)',{b:1,mono:1,fs:11});
+  [['low','read-only lookups','run freely','var(--ok)'],['medium','reversible writes','log + validate','var(--human)'],['high','irreversible · money · sending','human approval','var(--bad)']].forEach(([t,d,a,c],i)=>{const y=40+i*50;S('rect',{x:330,y,width:410,height:42,rx:8,style:`fill:var(--surface-2);stroke:${c};stroke-width:2`},svg);T(svg,344,y+26,t,{style:`font:800 12.5px var(--f-mono);fill:${c}`});lbl(svg,420,y+26,d,{fs:12,c:'var(--ink)',b:1});lbl(svg,728,y+26,a,{fs:11.5,a:'end'});});
+  lbl(svg,330,214,'GUARDRAILS AT EVERY EDGE, LAYERED',{b:1,mono:1,fs:11});
+  const L=['input: relevance, jailbreak','tool call: allow-list, args, risk tier','tool result: treat as untrusted','output: PII, moderation, format'];
+  L.forEach((s,i)=>{const x=330+i*104;node(svg,x,226,96,58,s.split(': ')[0],'plain',{fs:12});lbl(svg,x+48,302,s.split(': ')[1].split(', ')[0],{a:'middle',fs:10});lbl(svg,x+48,316,(s.split(': ')[1].split(', ').slice(1).join(', ')),{a:'middle',fs:10});if(i<3)edge(svg,x+96,255,x+104,255);});
+  lbl(svg,330,346,'No single check is enough. Add authentication, least privilege',{fs:11.5,c:'var(--ink)'});lbl(svg,330,364,'and audit logs, as for any software.',{fs:11.5,c:'var(--ink)'});
+})();
+
+/* ---------- 09 protocols ---------- */
+(function(){const svg=$('#sv-protocols');defs(svg);
+  S('rect',{x:0,y:0,width:370,height:360,rx:12,style:'fill:var(--surface-2)'},svg);T(svg,16,26,'MCP · agent ↔ tools and data',{style:'font:800 13px var(--f-mono);fill:var(--tool)'});
+  S('rect',{x:16,y:42,width:338,height:100,rx:10,style:'fill:var(--surface);stroke:var(--line)'},svg);lbl(svg,28,62,'HOST (your agent app)',{b:1,fs:11,mono:1});
+  [0,1,2].forEach(i=>{node(svg,30+i*108,76,96,30,'client '+(i+1),'plain',{fs:11});node(svg,30+i*108,190,96,40,['files + git','database','SaaS API'][i],'tool',{fs:11});edge(svg,78+i*108,106,78+i*108,188,{c:'tool'});});
+  lbl(svg,185,134,'one client per server, JSON-RPC',{a:'middle',fs:10.5});
+  ['tools: functions the model can call','resources: data to read','prompts: reusable templates'].forEach((s,i)=>lbl(svg,30,262+i*22,s,{fs:12,c:'var(--ink)'}));
+  lbl(svg,30,334,'tool descriptions from untrusted servers are untrusted',{fs:10.5,c:'var(--bad)',b:1});
+  S('rect',{x:390,y:0,width:370,height:360,rx:12,style:'fill:var(--surface-2)'},svg);T(svg,406,26,'A2A · agent ↔ agent',{style:'font:800 13px var(--f-mono);fill:var(--llm)'});
+  node(svg,410,48,120,40,'client agent','llm',{fs:12});node(svg,620,48,120,40,'remote agent','llm',{fs:12,dash:1});edge(svg,530,60,618,60,{c:'llm'});edge(svg,618,78,532,78,{c:'muted',dash:1});
+  lbl(svg,575,40,'1 read card · 2 send task',{a:'middle',fs:10});lbl(svg,575,98,'3 status + artifacts',{a:'middle',fs:10});
+  node(svg,410,110,330,30,'/.well-known/agent-card.json: skills · endpoint · auth','plain',{fs:10.5,rx:5});
+  lbl(svg,410,166,'TASK STATES (v1.0)',{b:1,mono:1,fs:11});lbl(svg,740,200,'active',{a:'end',fs:10.5});lbl(svg,740,254,'waits for client',{a:'end',fs:10.5});lbl(svg,740,284,'terminal ↓',{a:'end',fs:10.5});
+  [['submitted',410,182,'env'],['working',520,182,'env'],['input-required',410,236,'human'],['auth-required',540,236,'human'],['completed',410,290,'ok'],['failed',510,290,'bad'],['canceled',590,290,'bad'],['rejected',670,290,'bad']].forEach(([s,x,y,c])=>{S('rect',{x,y,width:s.length*7.2+14,height:28,rx:14,style:`fill:var(--${c})`},svg);T(svg,x+7,y+18,s,{style:'font:700 11px var(--f-mono);fill:var(--on)'});});
+  edge(svg,494,196,518,196);lbl(svg,410,344,'the remote agent stays opaque: no view of its tools or memory',{fs:10.5,c:'var(--ink)',b:1});
+})();
+
+/* ---------- 10 evals ---------- */
+(function(){const svg=$('#sv-evals');const K=10,x0=60,y0=270,W=440,H=230;
+  function draw(){clear(svg);const p=+$('#ev-p').value/100;$('#ev-pv').textContent=p.toFixed(2);
+    for(let v=0;v<=1.0001;v+=.25){const y=y0-v*H;S('line',{x1:x0,x2:x0+W,y1:y,y2:y,style:'stroke:var(--line)'},svg);lbl(svg,x0-8,y+4,Math.round(v*100)+'%',{a:'end',fs:10.5,mono:1});}
+    for(let k=1;k<=K;k++)lbl(svg,x0+(k-1)/(K-1)*W,y0+18,String(k),{a:'middle',fs:10.5,mono:1});lbl(svg,x0+W/2,y0+38,'k = number of tries',{a:'middle',fs:11});
+    const at=k=>1-Math.pow(1-p,k),hat=k=>Math.pow(p,k);
+    [[at,'var(--ok)','pass@k: any try succeeds'],[hat,'var(--bad)','pass^k: every try succeeds']].forEach(([f,c,n],j)=>{S('path',{d:'M'+[...Array(K)].map((_,i)=>[x0+i/(K-1)*W,y0-f(i+1)*H].join(',')).join(' L'),style:`fill:none;stroke:${c};stroke-width:3`},svg);
+      [...Array(K)].forEach((_,i)=>S('circle',{cx:x0+i/(K-1)*W,cy:y0-f(i+1)*H,r:3.5,style:`fill:${c}`},svg));lbl(svg,530,40+j*24,n,{b:1,c,fs:12.5});});
+    const v3=hat(3);lbl(svg,530,100,`at k = 3: pass^3 = ${(v3*100).toFixed(0)}%`,{fs:12.5,c:'var(--ink)',b:1});lbl(svg,530,120,`pass@3 = ${(at(3)*100).toFixed(0)}%`,{fs:12.5,c:'var(--ink)'});
+    lbl(svg,530,160,'EVAL ANATOMY',{b:1,mono:1,fs:11});['task: input + success criteria','trial: one attempt (run several)','grader: code, model or human','transcript: every call and result','outcome: the final state, not','what the agent claims'].forEach((s,i)=>lbl(svg,530,182+i*18,s,{fs:11.5,c:'var(--ink)'}));
+    $('#ev-note').innerHTML=`With p = ${p.toFixed(2)}, three tries give at least one success ${(at(3)*100).toFixed(0)}% of the time, but all three succeed ${v3>.9?'':'only '}${(v3*100).toFixed(0)}% of the time.${Math.abs(p-.75)<.005?' Anthropic\'s eval guide uses exactly this case: 75% per trial gives about 42% for pass^3.':''}`;}
+  $('#ev-p').addEventListener('input',draw);draw();
+})();
+
+/* ---------- 11 chooser ---------- */
+const Q={
+ q1:{t:'Could one model call, with good retrieval and examples, do the whole job?',y:{r:'single'},n:'q2',h:'Summarising, classifying, extracting, translating. If prompt engineering solves it, you do not need an agent.'},
+ q2:{t:'Are the steps known in advance and the same every time?',y:'q3',n:'q4',h:'Known steps mean code can drive. Unknown steps mean the model has to plan.'},
+ q3:{t:'Can the steps run independently of each other?',y:{r:'parallel'},n:{r:'chain'},h:'Independent: fan out. Dependent: chain them, with checks between steps.'},
+ q4:{t:'Can one agent hold the job: one domain, a manageable set of clearly distinct (non-overlapping) tools, fits in one context?',y:{r:'react'},n:'q5',h:'OpenAI notes some agents handle more than 15 distinct tools while others struggle with fewer than 10 overlapping ones. Improve tool descriptions before splitting.'},
+ q5:{t:'Is the extra work mostly reading and exploring in independent directions?',y:{r:'orch'},n:'q6',h:'Research, search and analysis parallelise well. Many coordinated edits to shared state do not.'},
+ q6:{t:'Does the conversation pass through distinct domains, one at a time?',y:{r:'handoff'},n:{r:'writer'},h:'Billing, then technical support, then sales: hand the conversation over. Otherwise keep one writer and give it read-only helpers.'}};
+const RES={single:{n:'No agent: one model call',base:null,d:'Optimise the prompt, retrieval and examples. Add a router only if inputs fall into distinct groups.'},
+ chain:{n:'Workflow: sequential chain',base:'chain',d:'Code drives fixed steps; add gates between them. Cheapest and most predictable.'},
+ parallel:{n:'Workflow: parallel fan-out',base:'parallel',d:'Code fans out independent calls and merges the results. Use voting when you need confidence.'},
+ react:{n:'Single agent with tools (ReAct loop)',base:'react',d:'The default for open-ended work. Invest in tool design and context engineering before adding agents.'},
+ orch:{n:'Orchestrator with parallel read-only workers',base:'orch',d:'A lead agent plans and synthesises; workers explore in clean contexts and return condensed findings. Go hierarchical only for very large problems.'},
+ handoff:{n:'Specialist agents with handoffs (or a router in front)',base:'handoff',d:'One active agent at a time; transfers carry the conversation. Use a router instead if the domain is clear from the first message.'},
+ writer:{n:'Single-threaded writer + read-only helpers',base:'writer',d:'Keep every write in one agent so its implicit decisions stay consistent; give it sub-agents that only search or review.'}};
+const MODS=[['crit','Output must meet strict, checkable criteria','add an evaluator–optimizer loop with a round cap'],['risk','It takes irreversible or high-cost actions','gate high-risk tools with human approval'],['long','It runs for hours or overflows one context','add a harness: progress file, compaction, checkpoints'],['tri','It reads private data, sees untrusted content and can send data out','break the lethal trifecta: remove one capability'],['scale','It must be reliable for customers every time','measure pass^k, not pass@k, before launch']];
+(function(){const box=$('#ch-box');let cur='q1',path=[],res=null;const mods=new Set();
+  function draw(){let h='';
+    if(!res){const q=Q[cur];h+=`<div class="q">${q.t}</div><div class="controls"><button class="btn solid" data-a="y" type="button">Yes</button><button class="btn" data-a="n" type="button">No</button>${path.length?'<button class="btn" data-a="back" type="button">◀ Back</button>':''}</div><div class="note">${q.h}</div>`;}
+    else{const r=RES[res];h+=`<div class="q">Blueprint: ${r.n}</div><div class="note">${r.d}${mods.size?'<ul>'+MODS.filter(m=>mods.has(m[0])).map(m=>`<li>${m[2]}</li>`).join('')+'</ul>':''}</div>`;
+      h+=`<div style="margin-top:10px;font-weight:700">Add the requirements that apply:</div><div class="chips">${MODS.map(m=>`<button class="chip" type="button" data-m="${m[0]}" aria-pressed="${mods.has(m[0])}">${m[1]}</button>`).join('')}</div>`;
+      if(r.base)h+=`<svg id="ch-mini" viewBox="0 0 760 210" style="max-width:760px"></svg>`;h+=`<div class="controls"><button class="btn" data-a="restart" type="button">Start again</button></div>`;}
+    box.innerHTML=h;
+    if(res&&RES[res].base){const s=$('#ch-mini');s.id='ch-mini';defs(s);const g=S('g',{transform:'translate(0,10)'},s);drawMini(g,PATTERNS.find(p=>p.k===RES[res].base));
+      const add=MODS.filter(m=>mods.has(m[0]));add.forEach((m,i)=>{const y=14+i*38;edge(s,246,100,300,y+16,{c:'muted',dash:1});node(s,302,y,440,32,'+ '+m[2],'plain',{fs:11.5,rx:16});});
+      if(!add.length)lbl(s,300,100,'add requirements above to see what the blueprint gains',{fs:12});}
+    box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==='restart'){cur='q1';path=[];res=null;mods.clear();}else if(a==='back'){cur=path.pop();}else{const nx=Q[cur][a];path.push(cur);if(typeof nx==='string')cur=nx;else res=nx.r;}draw();});
+    box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const m=b.dataset.m;mods.has(m)?mods.delete(m):mods.add(m);draw();});}
+  draw();
+  const svg=$('#sv-tree');defs(svg);
+  const NQ={q1:[250,10,260],q2:[250,96,260],q3:[10,190,220],q4:[290,190,260],q5:[290,284,260],q6:[290,378,260]};const NH=56;
+  const short={q1:'One model call enough?',q2:'Steps known in advance?',q3:'Steps independent?',q4:'One agent, distinct tools,\none context?',q5:'Mostly reading in\nindependent directions?',q6:'Distinct domains,\none at a time?'};
+  Object.entries(NQ).forEach(([k,[x,y,w]])=>node(svg,x,y,w,NH,short[k],'code',{fs:11.5}));
+  const leaf=(x,y,w,s,c)=>node(svg,x,y,w,42,s,c||'llm',{fs:11,rx:21});
+  const yes=(x1,y1,x2,y2,lx,ly)=>{edge(svg,x1,y1,x2,y2,{c:'ok'});lbl(svg,lx,ly,'yes',{fs:10.5,c:'var(--ok)',b:1});};
+  const no=(x1,y1,x2,y2,lx,ly)=>{edge(svg,x1,y1,x2,y2,{c:'bad'});lbl(svg,lx,ly,'no',{fs:10.5,c:'var(--bad)',b:1});};
+  leaf(590,17,160,'single call','plain');yes(510,38,588,38,540,30);
+  no(380,66,380,94,388,84);
+  yes(250,124,140,188,172,150);no(510,124,440,188,498,150);
+  leaf(10,292,104,'parallel\nfan-out','cpill');leaf(126,292,104,'sequential\nchain','cpill');
+  yes(90,246,62,290,38,272);no(150,246,178,290,170,272);
+  leaf(590,197,160,'single agent','llm');yes(550,218,588,218,560,210);
+  no(420,246,420,282,428,268);
+  leaf(590,291,160,'orchestrator +\nread-only workers','llm');yes(550,312,588,312,560,304);
+  no(420,340,420,376,428,362);
+  leaf(590,385,160,'handoffs (router if\nclear up front)','llm');yes(550,406,588,406,560,398);
+  no(420,434,420,470,428,456);leaf(340,472,160,'one writer +\nread-only helpers','llm');
+  lbl(svg,10,380,'THEN ADD, WHEREVER YOU LANDED:',{b:1,mono:1,fs:10.5});['evaluator loop · strict criteria','human gate · risky tools','harness · long runs','cut the trifecta · security','pass^k evals · reliability'].forEach((s2,k)=>lbl(svg,10,400+k*17,'+ '+s2,{fs:11.5,c:'var(--ink)'}));
+})();
+
+/* ---------- 12 examples ---------- */
+(function(){const svg=$('#sv-examples');let ex='support';
+  const EX={support:{n:'Customer support',note:'<b class="h">ROUTER → SPECIALIST AGENTS → HUMAN GATE</b>Inputs fall into clear groups, so a cheap router picks the specialist; each specialist is a single agent with a few tools for its domain; refunds above a limit and cancellations go to a person. Guardrails check relevance and PII on the way in and out. Measured with pass^k on real tickets.',
+     draw:()=>{node(svg,10,170,90,40,'customer','human');node(svg,130,170,90,40,'guardrails','plain',{fs:11});node(svg,250,170,100,40,'router\n(small model)','llm',{fs:11});
+      [['orders agent',60,['order_lookup','track']],['billing agent',170,['invoice','refund ≤ limit']],['tech agent',280,['kb_search','reset']]].forEach(([s,y,t])=>{node(svg,400,y,120,40,s,'llm',{fs:11.5});edge(svg,350,190,398,y+20,{c:'llm'});t.forEach((tt,i)=>node(svg,548+i*110,y+6,92,28,tt,'tool',{fs:10.5}));edge(svg,520,y+20,548,y+20,{c:'tool'});});
+      edge(svg,100,190,128,190);edge(svg,220,190,248,190);node(svg,555,334,195,40,'refund > limit: human approves','human',{fs:11});edge(svg,650,206,650,332,{c:'bad',dash:1});
+      lbl(svg,10,30,'Router + single agents + human-in-the-loop',{b:1,c:'var(--ink)',fs:14});}},
+   research:{n:'Deep research',note:'<b class="h">ORCHESTRATOR + PARALLEL READ-ONLY WORKERS + CITATION PASS</b>The work is exploring many independent directions, which parallelises. A lead agent plans and saves its plan to memory, spawns search workers in clean contexts (more for harder questions), and synthesises; a final pass attaches citations. Anthropic reports this beat a single agent by 90.2% on its internal eval, at roughly 15× the tokens of a chat.',
+     draw:()=>{node(svg,30,170,90,40,'question','human');node(svg,170,160,130,60,'lead agent\nplan → synthesise','llm',{fs:11.5});node(svg,180,300,110,36,'plan in memory','plain',{fs:11});edge(svg,235,220,235,298,{c:'muted',dash:1});
+      [80,150,220,290].forEach((y,i)=>{node(svg,380,y,120,34,'search worker '+(i+1),'llm',{fs:11});edge(svg,300,190,378,y+17,{c:'llm'});edge(svg,500,y+17,520,y+17,{c:'tool'});node(svg,522,y+3,80,28,'web · docs','tool',{fs:10.5});});
+      node(svg,630,170,110,40,'citation pass','llm',{fs:11.5});edge(svg,270,160,712,168,{c:'muted',dash:1,bend:290});edge(svg,120,190,168,190);
+      lbl(svg,10,30,'Orchestrator–workers, read-only fan-out',{b:1,c:'var(--ink)',fs:14});lbl(svg,380,360,'workers return condensed summaries, not raw pages',{fs:11});}},
+   coding:{n:'Coding agent',note:'<b class="h">ONE WRITER + READ-ONLY SUB-AGENTS + REVIEWER LOOP + HARNESS</b>Code changes carry implicit decisions, so one agent does all the writing. Sub-agents only search the codebase or the web and return summaries. A reviewer with a fresh context critiques the diff (Cognition reports its reviewer finds about 2 bugs per PR). For long tasks, a harness keeps a feature list, progress file and git commits; the shell and git push sit behind a permission gate.',
+     draw:()=>{node(svg,280,160,170,60,'coding agent\nthe only writer','llm',{fs:12});
+      [['code search',60],['web search',120]].forEach(([s,y])=>{node(svg,40,y,130,34,s,'llm',{fs:11,dash:1});edge(svg,170,y+17,278,175,{c:'muted',dash:1});});lbl(svg,40,182,'read-only sub-agents',{fs:11});
+      [['edit files',70],['run tests',120],['shell / git push',170]].forEach(([s,y],i)=>{node(svg,560,y,150,32,s,i===2?'human':'tool',{fs:11});edge(svg,450,185,558,y+16,{c:'tool'});});
+      node(svg,280,290,170,40,'reviewer (fresh context)','llm',{fs:11});edge(svg,330,220,330,288,{c:'llm'});edge(svg,400,288,400,222,{c:'bad'});lbl(svg,408,262,'findings',{fs:10.5,c:'var(--bad)',b:1});
+      node(svg,40,290,180,40,'progress.md · features · git','plain',{fs:10.5});edge(svg,220,310,278,200,{c:'muted',dash:1});
+      lbl(svg,10,30,'Single-threaded writer, helpers that only read, a reviewer loop',{b:1,c:'var(--ink)',fs:14});lbl(svg,560,232,'amber = needs approval',{fs:10.5,c:'var(--human)',b:1});}}};
+  function draw(){clear(svg);defs(svg);EX[ex].draw();$('#ex-note').innerHTML=EX[ex].note;}
+  seg($('#ex-seg'),Object.entries(EX).map(([v,e])=>({l:e.n,v})),ex,v=>{ex=v;draw();});draw();
+})();
+</script>
+</body>
+</html>

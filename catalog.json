@@ -1,0 +1,457 @@
+{
+  "categories": [
+    {
+      "id": "foundations",
+      "title": "Foundations",
+      "desc": "How a transformer works, built up from attention and positions."
+    },
+    {
+      "id": "training",
+      "title": "Training",
+      "desc": "Turning data into a model: pretraining, fine-tuning, RL, and the GPUs and jobs it runs on."
+    },
+    {
+      "id": "practice",
+      "title": "ML engineering practice",
+      "desc": "Shipping and running ML systems: pipelines, metrics, monitoring, skew and iteration."
+    },
+    {
+      "id": "inference",
+      "title": "Inference and serving",
+      "desc": "Running a trained model fast: KV cache, batching, paged memory, speculative decoding, serving engines."
+    },
+    {
+      "id": "retrieval",
+      "title": "Retrieval and RAG",
+      "desc": "Grounding answers in your documents: indexing, keyword and vector search, reranking, evaluation."
+    },
+    {
+      "id": "numbers",
+      "title": "Numbers and quantization",
+      "desc": "How numbers are stored, and how models are shrunk to fewer bits."
+    },
+    {
+      "id": "systems",
+      "title": "GPUs and production systems",
+      "desc": "The hardware stack under the models, and how to test services under load."
+    },
+    {
+      "id": "classical",
+      "title": "Classical ML",
+      "desc": "Regression, classification and boosting on small tables: from raw rows to a trained model, one step at a time."
+    }
+  ],
+  "explainers": [
+    {
+      "path": "explainers/rope/",
+      "title": "RoPE: rotary positional embeddings from scratch",
+      "desc": "Why rotating query and key pairs encodes relative position, built up from one pair.",
+      "category": "foundations",
+      "kind": "notebook",
+      "tags": ["attention", "foundations"],
+      "keywords": ["rotary", "positional encoding"]
+    },
+    {
+      "path": "explainers/attention-transformer/",
+      "title": "Attention Is All You Need: step-by-step visual guide",
+      "desc": "The 2017 transformer paper traced on one real input, end to end.",
+      "category": "foundations",
+      "kind": "notebook",
+      "tags": ["attention", "foundations", "paper"],
+      "keywords": ["self-attention", "multi-head", "transformer"]
+    },
+    {
+      "path": "explainers/llm-training-visualized/",
+      "title": "LLM Training, Visualized",
+      "desc": "Pretraining, SFT, annotation, RLHF, DPO, GRPO, memory math, multi-GPU strategies, and running jobs on Slurm, Kubernetes and Ray.",
+      "category": "training",
+      "kind": "interactive",
+      "tags": ["training", "post-training", "distributed", "infrastructure"],
+      "keywords": ["sft", "rlhf", "dpo", "grpo", "ppo", "zero", "fsdp", "lora", "qlora", "ray", "kuberay", "kubeflow", "slurm", "checkpoint", "annotation", "kappa", "chinchilla"]
+    },
+    {
+      "path": "explainers/nanogpt-from-scratch/",
+      "title": "nanoGPT From Scratch: watch a transformer learn",
+      "desc": "Train a small GPT in NumPy with hand-written backprop.",
+      "category": "training",
+      "kind": "notebook",
+      "tags": ["training", "foundations"],
+      "keywords": ["backprop", "gpt", "numpy"]
+    },
+    {
+      "path": "explainers/rules-of-ml-visualized/",
+      "title": "Rules of ML, Visualized",
+      "desc": "Martin Zinkevich's 43 Rules of Machine Learning: pipelines, independent tests, freshness, proxy objectives, Rule 21 feature scaling, model deltas, training-serving skew, and mapping to LLM systems today.",
+      "category": "practice",
+      "kind": "interactive",
+      "tags": ["ml engineering", "pipelines", "monitoring", "skew"],
+      "keywords": ["rules of ml", "training-serving skew", "feature engineering", "feature column", "feature cross", "importance weighting", "model freshness", "silent failure", "holdout", "time split", "objective", "policy layer", "model delta", "monitoring", "heuristic", "ensemble"]
+    },
+    {
+      "path": "explainers/vllm-model-chooser-visualized/",
+      "title": "vLLM Model Chooser, Visualized",
+      "desc": "How vLLM Model Chooser decides whether an LLM fits on a GPU setup: weights, memory budget, KV cache geometry, sliding windows, FP8 KV, dual format check, tight headroom, concurrency, and multi-GPU scaling.",
+      "category": "inference",
+      "kind": "interactive",
+      "tags": ["inference", "serving", "gpu memory", "quantization"],
+      "keywords": ["gpu memory", "kv cache", "quantization", "gpu-memory-utilization", "sliding window", "mla", "gqa", "concurrency", "nvfp4", "mxfp4", "tensor parallel"]
+    },
+    {
+      "path": "explainers/llm-serving-visualized/",
+      "title": "Real-Time LLM Serving, Visualized",
+      "desc": "From one GPU to a 405B prefill and decode pool: memory math, cluster bandwidth, parallelism, prefill versus decode, disaggregated serving, KV-aware routing, the software stack, autoscaling and failures.",
+      "category": "inference",
+      "kind": "interactive",
+      "tags": ["inference", "serving", "distributed", "kubernetes"],
+      "keywords": ["vllm", "sglang", "tensorrt-llm", "dynamo", "grove", "llm-d", "nixl", "kubernetes", "gke", "disaggregated", "prefill", "decode", "ttft", "itl", "goodput", "tensor parallel", "pipeline parallel", "expert parallel", "kv cache", "autoscaling", "405b", "b200"]
+    },
+    {
+      "path": "explainers/llm-inference-visualized/",
+      "title": "LLM Inference, Visualized",
+      "desc": "The transformer, attention, KV cache, batching, parallelism, disaggregated serving and every other serving trick, as live step-through figures.",
+      "category": "inference",
+      "kind": "interactive",
+      "tags": ["inference", "parallelism", "attention", "serving"],
+      "keywords": ["tokenization", "bpe", "pagedattention", "prefill", "decode", "tensor parallel", "pipeline parallel", "speculative decoding", "prefix caching", "chunked prefill", "lora", "moe", "flashattention"]
+    },
+    {
+      "path": "explainers/vllm-memory/visual/",
+      "title": "vLLM Memory, Visualized",
+      "desc": "vLLM's GPU memory lifecycle as an interactive page, with the explainer's Python running in the browser.",
+      "category": "inference",
+      "kind": "interactive",
+      "tags": ["inference", "serving", "memory"],
+      "keywords": ["vllm", "gpu memory", "kv cache", "preemption", "profile run"]
+    },
+    {
+      "path": "explainers/vllm-memory/",
+      "title": "vLLM GPU Memory: from startup profiling to serving requests",
+      "desc": "Profile run, KV pool sizing, scheduler steps and preemption, traced through one executed notebook.",
+      "category": "inference",
+      "kind": "notebook",
+      "tags": ["inference", "serving", "memory"],
+      "keywords": ["vllm", "gpu memory", "kv cache", "preemption"]
+    },
+    {
+      "path": "explainers/inference-engine/",
+      "title": "A Tiny Inference Engine: paged KV cache + speculative decoding",
+      "desc": "A paged KV cache and speculative decoding built from scratch and run end to end.",
+      "category": "inference",
+      "kind": "notebook",
+      "tags": ["inference", "kv-cache", "serving"],
+      "keywords": ["paged kv cache", "speculative decoding"]
+    },
+    {
+      "path": "explainers/continuous-batching/",
+      "title": "Continuous Batching: keep the batch full",
+      "desc": "A request scheduler that swaps finished sequences out mid-batch, measured against static batching.",
+      "category": "inference",
+      "kind": "notebook",
+      "tags": ["inference", "serving"],
+      "keywords": ["scheduler", "batching"]
+    },
+    {
+      "path": "explainers/kv-cache/",
+      "title": "The KV Cache: make generation fast without changing the answer",
+      "desc": "Builds on nanoGPT to cache keys and values, and checks the output is identical.",
+      "category": "inference",
+      "kind": "notebook",
+      "tags": ["inference", "kv-cache"],
+      "keywords": ["kv cache", "decoding"]
+    },
+    {
+      "path": "explainers/rag-visualized/",
+      "title": "RAG, Visualized",
+      "desc": "Retrieval-augmented generation on one real document: parsing, chunking, BM25 and the inverted index, embeddings, HNSW, hybrid search, reranking, prompts, evaluation.",
+      "category": "retrieval",
+      "kind": "interactive",
+      "tags": ["retrieval", "rag", "search", "embeddings"],
+      "keywords": ["retrieval", "bm25", "inverted index", "embedding", "vector database", "hnsw", "ann", "hybrid search", "rrf", "reranker", "cross-encoder", "chunking", "hyde", "recall@k", "ndcg", "graphrag", "colbert"]
+    },
+    {
+      "path": "explainers/number-formats-visualized/",
+      "title": "Number Formats, Visualized",
+      "desc": "From binary and hex to FP32, BF16, FP16, FP8 and FP4: how numbers are encoded, range vs precision, overflow, rounding, casting, INT8/INT4 quantization, MXFP4/NVFP4, loss scaling, TFLOPS, and a converter for any number.",
+      "category": "numbers",
+      "kind": "interactive",
+      "tags": ["number formats", "quantization", "fp8", "floating point"],
+      "keywords": ["fp32", "bf16", "fp16", "fp8", "fp4", "int8", "int4", "mxfp4", "nvfp4", "tflops", "floating point", "two's complement", "loss scaling"]
+    },
+    {
+      "path": "explainers/additive-inference/",
+      "title": "Inference Without Multiplying: how a 1.7-bit model works",
+      "desc": "Ternary weights turn matrix multiplies into additions (Mach-1 / BitNet style).",
+      "category": "numbers",
+      "kind": "notebook",
+      "tags": ["inference", "quantization"],
+      "keywords": ["bitnet", "ternary", "1.58-bit"]
+    },
+    {
+      "path": "explainers/turbo-quant/",
+      "title": "TurboQuant: step-by-step visual guide",
+      "desc": "The ICLR 2026 vector-quantization method, worked through on real vectors.",
+      "category": "numbers",
+      "kind": "notebook",
+      "tags": ["quantization", "paper"],
+      "keywords": ["vector quantization", "kv cache compression"]
+    },
+    {
+      "path": "explainers/load-testing-visualized/",
+      "title": "Load Testing, Visualized",
+      "desc": "Open vs closed load and coordinated omission, arrival patterns, queueing laws, the six test types, what to watch (CPU throttling, GC, GPU metrics, probes), sizing, autoscaling lag, guardrails and LLM serving, as live simulations.",
+      "category": "systems",
+      "kind": "interactive",
+      "tags": ["load testing", "serving", "kubernetes", "inference"],
+      "keywords": ["latency", "p99", "little's law", "coordinated omission", "autoscaling", "hpa", "ttft", "itl", "goodput", "throttling"]
+    },
+    {
+      "path": "explainers/gpu-stack-visualized/",
+      "title": "The GPU Stack, Visualized",
+      "desc": "From your code to the silicon for training and inference: kernels, CUDA, SMs, warps, tensor cores, HBM/L2 and coalescing, kernel optimization and fusion, NVLink, All-Reduce, racks.",
+      "category": "systems",
+      "kind": "interactive",
+      "tags": ["inference", "gpu", "cuda", "serving"],
+      "keywords": ["cuda", "sm", "warp", "hbm", "nvlink", "nvswitch", "roofline", "gemm", "kernel fusion", "all-reduce", "nccl", "ptx", "cuda graphs"]
+    },
+    {
+      "path": "explainers/classical-ml/linear-regression/",
+      "title": "Linear Regression: from data to a model",
+      "desc": "Fit a line by gradient descent, watch the loss surface in 3D, then add ridge and lasso.",
+      "category": "classical",
+      "kind": "interactive",
+      "tags": ["classical-ml"],
+      "keywords": ["mse", "gradient descent", "loss surface", "ridge", "lasso", "least squares", "r squared"]
+    },
+    {
+      "path": "explainers/classical-ml/logistic-regression/",
+      "title": "Logistic and Softmax Regression",
+      "desc": "Turn scores into probabilities, train on log loss, and see the probability surface in 3D.",
+      "category": "classical",
+      "kind": "interactive",
+      "tags": ["classical-ml"],
+      "keywords": ["sigmoid", "log loss", "cross-entropy", "softmax", "decision boundary", "threshold", "classification"]
+    },
+    {
+      "path": "explainers/classical-ml/decision-trees/",
+      "title": "Decision Trees and Random Forests",
+      "desc": "Grow a tree split by split with Gini and entropy, then average many trees into a forest.",
+      "category": "classical",
+      "kind": "interactive",
+      "tags": ["classical-ml"],
+      "keywords": ["gini", "entropy", "information gain", "random forest", "bagging", "split"]
+    },
+    {
+      "path": "explainers/classical-ml/gradient-boosting/",
+      "title": "Gradient Boosting: XGBoost, LightGBM, CatBoost",
+      "desc": "Add small trees that each fit the gradient, with leaf weights, split gain and early stopping.",
+      "category": "classical",
+      "kind": "interactive",
+      "tags": ["classical-ml"],
+      "keywords": ["xgboost", "lightgbm", "catboost", "gbdt", "hessian", "early stopping", "learning rate", "boosting"]
+    },
+    {
+      "path": "explainers/classical-ml/validation/",
+      "title": "Splits, Leakage and Overfitting",
+      "desc": "Watch validation error turn up as a model overfits, compare random, k-fold and time splits, and catch leakage.",
+      "category": "classical",
+      "kind": "interactive",
+      "tags": ["classical-ml"],
+      "keywords": ["train test split", "validation set", "cross-validation", "k-fold", "time series split", "data leakage", "overfitting", "underfitting", "bias variance", "polynomial degree"]
+    },
+    {
+      "path": "explainers/classical-ml/metrics/",
+      "title": "Metrics, Thresholds and Class Imbalance",
+      "desc": "Slide a threshold over rare-fraud scores and watch the confusion matrix, ROC and precision–recall curves, and the cheapest cutoff.",
+      "category": "classical",
+      "kind": "interactive",
+      "tags": ["classical-ml"],
+      "keywords": ["confusion matrix", "precision", "recall", "f1", "specificity", "roc curve", "auc", "precision-recall", "threshold", "class imbalance", "cost-sensitive", "accuracy paradox"]
+    },
+    {
+      "path": "explainers/classical-ml/features/",
+      "title": "Preparing Features",
+      "desc": "Scale, encode, fill gaps and transform features on a small house-price table, and watch validation error drop step by step.",
+      "category": "classical",
+      "kind": "interactive",
+      "tags": ["classical-ml"],
+      "keywords": ["feature engineering", "standardization", "min-max scaling", "robust scaling", "one-hot encoding", "target encoding", "missing values", "imputation", "log transform", "polynomial features", "preprocessing"]
+    },
+    {
+      "path": "explainers/classical-ml/forecasting/",
+      "title": "Forecasting with Regressors",
+      "desc": "Turn a sales series into a table, backtest on future weeks, compare boosted trees with baselines and put an interval on the forecast.",
+      "category": "classical",
+      "kind": "interactive",
+      "tags": ["classical-ml"],
+      "keywords": ["time series", "lag features", "rolling mean", "backtest", "rolling origin", "data leakage", "recursive forecasting", "direct forecasting", "prediction interval", "wape", "seasonality", "differencing"]
+    }
+  ],
+  "3d": [
+    {
+      "path": "3d/transformer/",
+      "title": "The Transformer in 3D",
+      "desc": "A tiny model, end to end: from words to the next word. Watch it play, or stop at any part and look inside.",
+      "category": "foundations",
+      "tags": ["transformer", "attention", "3d"],
+      "keywords": ["3d", "three.js", "webgl", "embeddings", "self-attention", "residual", "logits"]
+    },
+    {
+      "path": "3d/matmul-cube-3d/",
+      "title": "The Matmul Cube: one GPU matrix multiply in 3D",
+      "desc": "A matrix multiply folded into a 3D cube: one output is a column, work is the volume, and a GPU tile walks down k through shared memory and tensor cores.",
+      "category": "systems",
+      "tags": ["systems", "3d"],
+      "keywords": ["matmul", "gemm", "tiling", "tiled gemm", "tensor cores", "shared memory", "data reuse", "thread block", "3d", "three.js"]
+    },
+    {
+      "path": "3d/kv-cache-3d-prototype/",
+      "title": "KV Cache in 3D (prototype)",
+      "desc": "Prototype: one request's KV cache in 3D. Watch decoding fill it, see it paged in GPU memory, pull out a layer, then pinch into one block and one number.",
+      "category": "inference",
+      "tags": ["inference", "3d"],
+      "keywords": ["3d", "three.js", "webgl", "kv cache", "paged attention", "gqa", "semantic zoom", "bf16 bits", "key outliers", "decode"]
+    }
+  ],
+  "systemDesign": [
+    {
+      "path": "system-design/image-recommendation/",
+      "title": "Design an Image-Based Recommendation System",
+      "desc": "Paste a photo and get personalized recommendations in ~100 ms using Two-Tower ANN retrieval and a Cross-Encoder ranker.",
+      "category": "ML & AI systems",
+      "date": "2026-12-07",
+      "tags": ["two-tower", "vector-search", "ranking", "embeddings", "ml-system"],
+      "keywords": ["clip", "vit", "hnsw", "scann", "redis", "cross-encoder", "kafka", "recommendation"]
+    }
+  ],
+  "tools": [
+    {
+      "path": "tools/model-bench/bench.html",
+      "title": "Model Bench",
+      "desc": "A hands-on comparison of leading AI models across 25 coding, reading, reasoning, and drawing tasks.",
+      "tags": ["benchmarks", "evaluation", "llm"],
+      "keywords": ["model face-off", "benchmark", "coding", "sql", "drawing", "sonnet", "fable", "gpt", "qwen", "gemini", "grok", "deepseek"]
+    },
+    {
+      "path": "blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html",
+      "title": "Frontier Plot",
+      "desc": "The Price of Intelligence: interactive scatter map comparing open-weight and paid frontier models by capability and cost per task.",
+      "tags": ["frontier", "pricing", "benchmarks"],
+      "keywords": ["price of intelligence", "open weight", "paid", "artificial analysis", "efficient frontier", "interactive"]
+    },
+    {
+      "path": "tools/vllm-model-chooser/",
+      "title": "vLLM Model Chooser",
+      "desc": "Check which LLMs fit your GPUs: weights, KV cache from real attention geometry, and quantization support across GPUs.",
+      "tags": ["vllm", "gpu", "quantization", "sizing"],
+      "keywords": ["vram", "calculator", "h100", "b200", "l4", "fp8", "nvfp4", "concurrency"]
+    }
+  ],
+  "blog": [
+    {
+      "path": "blog/2026-11-17-agentic-system-design/",
+      "title": "Agentic System Design: Every Pattern, and How to Choose",
+      "date": "2026-11-17",
+      "desc": "Every agent design pattern from Google, Anthropic, Microsoft and OpenAI as one family, with Cognition's lessons, plus the procedure, context, tools, safety and evals to design any agent.",
+      "tags": ["agents", "llm", "system-design", "architecture"],
+      "keywords": ["react", "handoff", "orchestrator", "mcp", "a2a", "evals", "pass^k"]
+    },
+    {
+      "path": "blog/2026-11-14-how-llm-inference-works-visual-guide/",
+      "title": "How LLM Inference Works: A Visual Guide to the Core Concepts",
+      "date": "2026-11-14",
+      "desc": "What a transformer computes at each step, and how serving systems make it fast: batching, KV cache, parallelism, attention variants and more, each shown as a visual of tensor shapes.",
+      "tags": ["llm", "inference", "transformers", "visualization"],
+      "keywords": ["prefill", "decode", "pagedattention", "speculative decoding"]
+    },
+    {
+      "path": "blog/2026-07-31-jio-prime-lite-lock-escape-guide/",
+      "title": "Stuck on 'Prime Lite with Jio'? The Verified Map Out",
+      "date": "2026-07-31",
+      "desc": "JioFiber's free Prime Lite locks your Amazon account: no upgrade, no voucher redemption, a cancel button that does nothing. A first-hand verified map of the lock and every way out.",
+      "tags": ["amazon prime", "jio", "india", "consumer guide", "streaming"],
+      "keywords": ["jiofiber", "prime lite", "myjio", "voucher"]
+    },
+    {
+      "path": "blog/2026-07-18-sonnet-5-vs-grok-4-5-one-line/",
+      "title": "Claude Sonnet 5 vs Grok 4.5: Same Intelligence, and a Price Gap Opening in September",
+      "date": "2026-07-18",
+      "desc": "Claude Sonnet 5 and Grok 4.5 sit 0.4 points apart on the Artificial Analysis index. On price they are close today - until Sonnet's introductory rate ends on 31 August and the output gap widens to 2.5x.",
+      "tags": ["llm", "benchmarks", "claude", "grok", "cost-engineering"],
+      "keywords": ["sonnet 5", "grok 4.5", "pricing"]
+    },
+    {
+      "path": "blog/2026-07-18-kimi-k3-open-frontier/",
+      "title": "Kimi K3: The First Open Model on the Frontier — Priced Like a Closed One",
+      "date": "2026-07-18",
+      "desc": "Kimi K3 is the third most intelligent model in the world and the first open-weight model to reach the frontier's top — but at $15/M output and $0.94 per task, it charges frontier prices. What open weights buy in 2026.",
+      "tags": ["llm", "kimi", "open-source", "benchmarks", "cost-engineering"],
+      "keywords": ["kimi k3", "open weights", "moonshot"]
+    },
+    {
+      "path": "blog/2026-07-13-claude-fable-5-vs-gpt-5-6/",
+      "title": "Claude Fable 5 vs GPT-5.6: The Latest-vs-Latest Flagship Comparison",
+      "date": "2026-07-13",
+      "desc": "Claude Fable 5 vs GPT-5.6 (Sol, Terra, Luna): the true latest-vs-latest flagship comparison. Fable 5 owns coding and trust; GPT-5.6 wins agents, browsing, long context, and price.",
+      "tags": ["llm", "claude", "gpt", "benchmarks", "frontier-ai"],
+      "keywords": ["fable 5", "gpt-5.6", "sol", "terra", "luna"]
+    },
+    {
+      "path": "blog/2026-07-13-open-source-vs-paid-frontier-llms/",
+      "title": "The Price of Intelligence: Open-Weight vs Paid Frontier Models in 2026",
+      "date": "2026-07-13",
+      "desc": "Open-weight LLMs now match the paid mid-tier at a fraction of the cost, but the frontier ceiling is still closed-only. A price-versus-intelligence map of DeepSeek, GLM, Kimi and Qwen against Opus, Fable, GPT-5.6 and Grok.",
+      "tags": ["llm", "open-source", "benchmarks", "cost-engineering", "deepseek"],
+      "keywords": ["frontier", "open-weight", "efficiency"]
+    },
+    {
+      "path": "blog/2026-07-13-gpt-5-6-vs-gpt-5-5/",
+      "title": "GPT-5.6 vs GPT-5.5: The Upgrade That Isn't About Intelligence",
+      "date": "2026-07-13",
+      "desc": "GPT-5.6's flagship scores a point below GPT-5.5 on raw intelligence. The real upgrade is structural: three tiers, a price ladder, better agentic behaviour at the same cost, and one nasty long-context trap.",
+      "tags": ["llm", "openai", "gpt", "benchmarks", "cost-engineering"],
+      "keywords": ["gpt-5.6", "gpt-5.5", "long context", "ultra mode"]
+    },
+    {
+      "path": "blog/2026-07-03-llm-inference-stack-from-scratch/",
+      "title": "Rebuilding the LLM Inference Stack From Scratch in NumPy",
+      "date": "2026-07-03",
+      "desc": "A trainable GPT, KV-cache, RoPE, paged attention, speculative decoding, and continuous batching — rebuilt from scratch in pure NumPy, with every optimization proven correct.",
+      "tags": ["llm", "transformers", "inference", "numpy", "from-scratch"],
+      "keywords": ["nanogpt", "paged attention", "continuous batching"]
+    },
+    {
+      "path": "blog/2026-06-23-personal-ai-lab-laptop-remotely-accessible-free/",
+      "title": "Your Personal AI Lab on Your Laptop, Remotely Accessible for Free",
+      "date": "2026-06-23",
+      "desc": "Run AI assistants, coding agents, and personal projects on your laptop — and access them from your phone anywhere, for free, using Tailscale and open-source tools.",
+      "tags": ["tailscale", "self-hosting", "ai-agents", "open-source", "devtools"],
+      "keywords": ["openclaw", "opencode", "rover", "wireguard"]
+    },
+    {
+      "path": "blog/2026-06-23-ai-powered-blog-automation/",
+      "title": "Automating Blog Posting on Medium Using AI Agents and OpenClaw",
+      "date": "2026-06-23",
+      "desc": "How to automate blog posting on Medium using AI agents and OpenClaw — a complete setup guide with GitHub Pages and personal assistant workflows.",
+      "tags": ["automation", "blogging", "medium", "ai-agents", "openclaw"],
+      "keywords": ["medium", "publishing", "workflow"]
+    },
+    {
+      "path": "blog/2026-06-22-vllm-model-chooser/",
+      "title": "vLLM Model Chooser: Will This LLM Actually Fit on Your GPUs?",
+      "date": "2026-06-22",
+      "desc": "An interactive tool that answers \"will this LLM actually fit on my GPUs?\" - weights, KV cache from real attention geometry, and quantization support, for 108 models from L4 to B200.",
+      "tags": ["vllm", "llm", "gpu", "open-source", "ai-tools"],
+      "keywords": ["vram", "kv cache", "quantization"]
+    }
+  ],
+  "interview": [
+    {
+      "path": "https://ylnhari.github.io/interview-prep/",
+      "title": "Interview Prep",
+      "desc": "Interactive study guide and practice questions on ML systems, distributed training, LLM serving, and retrieval.",
+      "external": true,
+      "tags": ["interview", "prep", "ml systems", "study"],
+      "keywords": ["questions", "answers", "flashcards", "system design"]
+    }
+  ]
+}

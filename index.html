@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Learn — Explainers, 3D, System Design, Tools &amp; Blog</title>
+  <meta name="description" content="Interactive ML explainers, 3D model walkthroughs, system design notes, tools, and engineering writing.">
+  <link rel="canonical" href="https://ylnhari.github.io/learn/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--site-bg);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      line-height: 1.55;
+      overflow-x: clip;
+    }
+
+    .home-main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+    }
+    @media (min-width: 640px) {
+      .home-main { padding: 28px 24px 72px; }
+    }
+
+    /* Search row */
+    .search-wrap {
+      position: relative;
+      max-width: 640px;
+      margin: 0 0 28px;
+    }
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 17px;
+      height: 17px;
+      color: var(--site-muted);
+      pointer-events: none;
+    }
+    .search-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 72px 0 40px;
+      border: 1px solid var(--site-line);
+      border-radius: 10px;
+      background: var(--site-surface);
+      color: var(--site-ink);
+      font: 400 15px/1.2 var(--site-f-body);
+      outline: 2px solid transparent;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .search-input::placeholder { color: var(--site-muted); }
+    .search-input:focus {
+      outline: 2px solid transparent;
+      border-color: var(--site-accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--site-accent) 18%, transparent);
+    }
+    .search-clear {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-muted);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font: 500 12px/1 var(--site-f-body);
+      cursor: pointer;
+    }
+    .search-clear[hidden] { display: none; }
+    .search-clear:hover { color: var(--site-ink); border-color: var(--site-accent); }
+    .search-kbd {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 2px 7px;
+      border: 1px solid var(--site-line);
+      border-radius: 5px;
+      background: var(--site-surface-2);
+      color: var(--site-muted);
+      font: 500 11px/1.3 var(--site-f-mono);
+      pointer-events: none;
+    }
+    .search-input:not(:placeholder-shown) ~ .search-kbd { display: none; }
+    @media (max-width: 639px) { .search-kbd { display: none; } }
+
+    /* Sections */
+    .portal-section {
+      margin-top: 38px;
+    }
+    .portal-section:first-of-type { margin-top: 0; }
+    .portal-section[hidden] { display: none; }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--site-line);
+    }
+    .section-title {
+      margin: 0;
+      font-family: var(--site-f-display);
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--site-ink);
+    }
+
+    /* Category subgroups inside #explainers */
+    .cat-group { margin: 22px 0 0; }
+    .cat-group:first-child { margin-top: 0; }
+    .cat-group[hidden] { display: none; }
+    .cat-head {
+      margin: 0 0 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 12px;
+    }
+    .cat-title {
+      margin: 0;
+      font-family: var(--site-f-display);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--site-ink);
+    }
+    .cat-desc {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--site-muted);
+    }
+
+    /* Card grid: 1 col at 375px, 2 at ~640px, 3 at ~960px, 4 wide */
+    .card-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    @media (min-width: 640px) {
+      .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 980px) {
+      .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1240px) {
+      .card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      padding: 14px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      color: inherit;
+      text-decoration: none;
+      transition: border-color .14s ease, transform .14s ease, background-color .14s ease;
+    }
+    .card:hover {
+      border-color: var(--site-accent);
+      transform: translateY(-1px);
+      text-decoration: none;
+    }
+    .card[hidden] { display: none; }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+    }
+    .card-motif {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--site-accent-soft);
+      color: var(--site-accent);
+      display: grid;
+      place-items: center;
+    }
+    .card-motif svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+    .card-title {
+      margin: 0;
+      font-family: var(--site-f-display);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+      color: var(--site-ink);
+    }
+    .card-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--site-muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Compact rows for #blog */
+    .blog-list {
+      border: 1px solid var(--site-line);
+      border-radius: 10px;
+      background: var(--site-surface);
+      overflow: hidden;
+    }
+    .blog-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px 14px;
+      padding: 12px 15px;
+      border-top: 1px solid var(--site-line);
+      color: inherit;
+      text-decoration: none;
+      transition: background-color .12s ease;
+    }
+    .blog-row:first-child { border-top: 0; }
+    .blog-row:hover {
+      background: var(--site-surface-2);
+      text-decoration: none;
+    }
+    .blog-row[hidden] { display: none; }
+    @media (min-width: 640px) {
+      .blog-row {
+        grid-template-columns: 96px minmax(0, 1fr);
+        align-items: baseline;
+      }
+    }
+    .blog-date {
+      font-family: var(--site-f-mono);
+      font-size: 12px;
+      color: var(--site-muted);
+      white-space: nowrap;
+    }
+    .blog-main { min-width: 0; }
+    .blog-title {
+      display: block;
+      font-family: var(--site-f-display);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--site-ink);
+    }
+    .blog-row:hover .blog-title { color: var(--site-accent); }
+    .blog-desc {
+      display: block;
+      margin-top: 2px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--site-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Deep section search hits */
+    .deep-panel {
+      margin-top: 28px;
+    }
+    .deep-panel[hidden] { display: none; }
+    .deep-list {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+    @media (min-width: 780px) {
+      .deep-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .deep-hit {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 11px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      color: inherit;
+      text-decoration: none;
+      min-width: 0;
+    }
+    .deep-hit:hover { border-color: var(--site-accent); text-decoration: none; }
+    .deep-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--site-accent);
+      font-weight: 600;
+      min-width: 0;
+    }
+    .deep-page {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .deep-num {
+      font-family: var(--site-f-mono);
+      color: var(--site-muted);
+      flex-shrink: 0;
+    }
+    .deep-head {
+      font-family: var(--site-f-display);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--site-ink);
+    }
+    .deep-snip {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--site-muted);
+    }
+    mark.hl {
+      background: var(--site-accent-soft);
+      color: var(--site-ink);
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+
+    /* Empty state */
+    .empty-state {
+      margin: 24px 0 0;
+      padding: 24px 18px;
+      border: 1px dashed var(--site-line);
+      border-radius: 10px;
+      background: var(--site-surface);
+      text-align: center;
+      color: var(--site-muted);
+      font-size: 14px;
+    }
+    .empty-state[hidden] { display: none; }
+    .empty-btn {
+      margin-left: 10px;
+      padding: 5px 11px;
+      border-radius: 6px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      font: 500 13px/1.2 var(--site-f-body);
+      cursor: pointer;
+    }
+    .empty-btn:hover { border-color: var(--site-accent); color: var(--site-accent); }
+  </style>
+</head>
+<body class="home">
+  <main class="home-main" id="main">
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"/>
+        <line x1="20" y1="20" x2="16.2" y2="16.2"/>
+      </svg>
+      <input id="search-input" class="search-input" type="search" placeholder="Search explainers, 3D, system design, tools, blog..." aria-label="Search across Learn" autocomplete="off" spellcheck="false">
+      <button id="search-clear" class="search-clear" type="button" hidden>Clear</button>
+      <span class="search-kbd" aria-hidden="true">/</span>
+    </div>
+
+    <section class="portal-section" id="explainers" aria-labelledby="h-explainers">
+      <div class="section-head"><h1 class="section-title" id="h-explainers">Explainers</h1></div>
+      <div id="explainers-body"></div>
+    </section>
+
+    <section class="portal-section" id="3d" aria-labelledby="h-3d">
+      <div class="section-head"><h2 class="section-title" id="h-3d">3D</h2></div>
+      <div class="card-grid" id="grid-3d"></div>
+    </section>
+
+    <section class="portal-section" id="system-design" aria-labelledby="h-system-design">
+      <div class="section-head"><h2 class="section-title" id="h-system-design">System design</h2></div>
+      <div class="card-grid" id="grid-system-design"></div>
+    </section>
+
+    <section class="portal-section" id="tools" aria-labelledby="h-tools">
+      <div class="section-head"><h2 class="section-title" id="h-tools">Tools</h2></div>
+      <div class="card-grid" id="grid-tools"></div>
+    </section>
+
+    <section class="portal-section" id="blog" aria-labelledby="h-blog">
+      <div class="section-head"><h2 class="section-title" id="h-blog">Blog</h2></div>
+      <div class="blog-list" id="list-blog"></div>
+    </section>
+
+    <section class="portal-section" id="interview" aria-labelledby="h-interview">
+      <div class="section-head"><h2 class="section-title" id="h-interview">Interview</h2></div>
+      <div class="card-grid" id="grid-interview"></div>
+    </section>
+
+    <section class="deep-panel" id="deep-panel" aria-labelledby="h-deep" hidden>
+      <div class="section-head"><h2 class="section-title" id="h-deep">Matching sections &amp; terms</h2></div>
+      <div class="deep-list" id="deep-list"></div>
+    </section>
+
+    <div class="empty-state" id="empty-state" hidden>
+      <span id="empty-text">No matches found.</span>
+      <button class="empty-btn" id="empty-reset" type="button">Reset search</button>
+    </div>
+  </main>
+
+  <script>
+  (function () {
+    const SYN = {
+      'kv':['kv cache','pagedattention','prefix caching','gqa','mqa','mha','attention'],
+      'cache':['kv cache','pagedattention','prefix caching'],
+      'batch':['continuous batching','in-flight batching','static batching','scheduler'],
+      'batching':['continuous batching','in-flight batching','scheduler','batch'],
+      'rag':['retrieval','bm25','hnsw','rerank','chunk','embedding','hybrid'],
+      'retrieval':['rag','bm25','hnsw','rerank','hybrid search'],
+      'vector':['embedding','hnsw','ann','cosine','turboquant','retrieval'],
+      'search':['rag','bm25','hnsw','inverted index','hybrid'],
+      'quant':['quantization','fp8','fp4','nvfp4','mxfp4','int4','int8','bitnet','ternary'],
+      'quantization':['quant','fp8','nvfp4','mxfp4','bitnet','turboquant','marlin'],
+      'fp8':['quantization','kv cache','dtype','precision'],
+      'fp4':['nvfp4','mxfp4','quantization'],
+      'gpu':['sm','warp','hbm','cuda','nvlink','tensor core','vram','memory'],
+      'cuda':['gpu','kernel','ptx','sass','stream','cuda graph','warp'],
+      'memory':['vram','hbm','sram','kv cache','pagedattention','budget','preemption'],
+      'vram':['gpu memory','memory','vllm','weights','kv cache'],
+      'vllm':['pagedattention','scheduler','preemption','profile run','model chooser'],
+      'train':['training','pretraining','sft','rlhf','dpo','grpo','backprop','zero','fsdp'],
+      'training':['train','pretraining','sft','rlhf','dpo','grpo','ddp','pipeline','backprop'],
+      'rl':['rlhf','ppo','dpo','grpo','reward'],
+      'fine':['sft','lora','qlora','fine-tuning'],
+      'finetune':['sft','lora','qlora','fine-tuning'],
+      'load':['load testing','p99','tail latency','littles law','goodput','rps','hpa'],
+      'latency':['ttft','itl','tpot','p99','tail latency','goodput'],
+      'throughput':['batching','goodput','tokens per second','tps'],
+      'parallel':['tensor parallelism','pipeline parallelism','data parallelism','sequence parallelism','all-reduce','nccl'],
+      'parallelism':['tp','pp','dp','sp','zero','fsdp','all-reduce'],
+      'distributed':['ddp','fsdp','zero','all-reduce','nccl','ray','slurm','kubeflow'],
+      'attention':['mha','gqa','mqa','mla','flashattention','rope','self-attention','kv cache'],
+      'position':['rope','rotary','positional encoding'],
+      'speculative':['draft model','speculative decoding','assisted generation'],
+      'rules':['rules of ml','skew','freshness','pipeline','holdout'],
+      'skew':['training-serving skew','leakage','importance weighting'],
+      'llm':['inference','training','serving','transformer'],
+      'transformer':['attention','prefill','decode','nanogpt','3d'],
+      'prefill':['decode','chunked prefill','ttft','gemm'],
+      'decode':['prefill','itl','tpot','gemv','memory-bound'],
+      'backprop':['gradient','nanogpt','backward'],
+      'ml':['classical-ml','regression','classification','trees','boosting','rules of ml'],
+      'regression':['linear regression','logistic regression','lasso','ridge','mse','gradient descent'],
+      'linear':['linear regression','ridge','lasso','least squares'],
+      'logistic':['logistic regression','sigmoid','log loss','softmax','cross-entropy'],
+      'classification':['logistic regression','decision trees','gradient boosting','roc','auc','confusion matrix','threshold'],
+      'tree':['decision trees','random forest','gini','entropy','gradient boosting'],
+      'trees':['decision trees','random forest','gradient boosting','xgboost'],
+      'forest':['random forest','bagging','decision trees'],
+      'boosting':['gradient boosting','xgboost','lightgbm','catboost','gbdt'],
+      'xgboost':['gradient boosting','lightgbm','catboost'],
+      'lightgbm':['gradient boosting','xgboost','catboost'],
+      'catboost':['gradient boosting','xgboost','lightgbm'],
+      'split':['splits','validation','time split','k-fold','leakage'],
+      'overfit':['overfitting','underfitting','regularization','validation'],
+      'leakage':['data leakage','time split','validation','skew'],
+      'validation':['splits','cross-validation','k-fold','overfitting','leakage'],
+      'metric':['metrics','precision','recall','f1','roc','auc','confusion matrix'],
+      'metrics':['metric','precision','recall','f1','roc','auc','threshold','imbalance'],
+      'roc':['auc','precision-recall','threshold','metrics'],
+      'auc':['roc','precision-recall','metrics'],
+      'imbalance':['class imbalance','precision','recall','cost-sensitive','threshold'],
+      'feature':['features','encoding','scaling','imputation','feature engineering'],
+      'features':['feature','scaling','one-hot','target encoding','imputation','transform'],
+      'forecast':['forecasting','time series','lag','backtest','rolling','wape'],
+      'forecasting':['forecast','time series','backtest','lag','rolling origin','prediction interval'],
+      'timeseries':['forecasting','time series split','lag','rolling mean']
+    };
+
+    const MOTIFS = {
+      foundations: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><line x1="8.1" y1="11" x2="15.9" y2="7"/><line x1="8.1" y1="13" x2="15.9" y2="17"/></svg>',
+      training: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3 0 4-10 8-10s4 10 8 4"/><line x1="3" y1="20" x2="21" y2="20"/></svg>',
+      practice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.5 12l2.5 2.5L16 9.5"/></svg>',
+      inference: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 3 5 14 12 14 11 21 19 10 12 10 13 3"/></svg>',
+      retrieval: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="5.5"/><line x1="20" y1="20" x2="14.5" y2="14.5"/></svg>',
+      numbers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="7" height="6" rx="1"/><rect x="13" y="5" width="7" height="6" rx="1"/><rect x="4" y="13" width="7" height="6" rx="1"/><rect x="13" y="13" width="7" height="6" rx="1"/></svg>',
+      systems: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><line x1="9" y1="2" x2="9" y2="6"/><line x1="15" y1="2" x2="15" y2="6"/><line x1="9" y1="18" x2="9" y2="22"/><line x1="15" y1="18" x2="15" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>',
+      classical: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="19" x2="20" y2="19"/><line x1="4" y1="19" x2="4" y2="5"/><circle cx="8" cy="15" r="1.4" fill="currentColor"/><circle cx="12" cy="11" r="1.4" fill="currentColor"/><circle cx="17" cy="7" r="1.4" fill="currentColor"/><line x1="6" y1="17" x2="19" y2="6"/></svg>',
+      '3d': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><line x1="12" y1="12" x2="20" y2="7.5"/><line x1="12" y1="12" x2="4" y2="7.5"/><line x1="12" y1="12" x2="12" y2="21"/></svg>',
+      'system-design': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="5" rx="1"/><rect x="15" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/><path d="M6 9v3h12V9M12 12v3"/></svg>',
+      tools: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2" fill="var(--site-surface)"/><circle cx="15" cy="12" r="2" fill="var(--site-surface)"/><circle cx="10" cy="17" r="2" fill="var(--site-surface)"/></svg>',
+      interview: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6z"/></svg>'
+    };
+
+    const norm = (s) => (s || '').toLowerCase()
+      .replace(/[`'".,():;!?/\\—–-]+/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+
+    const expandTerms = (raw) => {
+      const q = norm(raw);
+      if (!q) return { q: '', toks: [], groups: [] };
+      const toks = q.split(' ').filter(Boolean);
+      const groups = toks.map(t => [t].concat(SYN[t] || []));
+      return { q, toks, groups };
+    };
+
+    const matchText = (hay, parsed) => {
+      if (!parsed.q) return true;
+      const n = norm(hay);
+      return parsed.groups.every(alts => alts.some(a => n.includes(a)));
+    };
+
+    const esc = (s) => String(s || '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const snip = (text, toks, radius) => {
+      if (!text) return '';
+      const r = radius || 70;
+      const lower = text.toLowerCase();
+      let at = -1;
+      for (let i = 0; i < toks.length; i++) {
+        const j = lower.indexOf(toks[i]);
+        if (j >= 0 && (at < 0 || j < at)) at = j;
+      }
+      if (at < 0) return text.length > 2 * r ? text.slice(0, 2 * r).trimEnd() + '...' : text;
+      const a = Math.max(0, at - r), b = Math.min(text.length, at + r + 35);
+      return (a > 0 ? '...' : '') + text.slice(a, b).trim() + (b < text.length ? '...' : '');
+    };
+
+    const hl = (text, toks) => {
+      let out = esc(text);
+      const sorted = toks.slice().sort((a, b) => b.length - a.length);
+      for (let i = 0; i < sorted.length; i++) {
+        const w = sorted[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (!w) continue;
+        out = out.replace(new RegExp('(' + w + ')', 'ig'), '<mark class="hl">$1</mark>');
+      }
+      return out;
+    };
+
+    const scoreIndexEntry = (entry, parsed) => {
+      const nHead = norm(entry.heading), nText = norm(entry.text);
+      const nTags = norm((entry.tags || []).join(' ') + ' ' + (entry.keywords || []).join(' '));
+      let s = 0;
+      for (let i = 0; i < parsed.groups.length; i++) {
+        const alts = parsed.groups[i];
+        let best = 0;
+        for (let k = 0; k < alts.length; k++) {
+          const a = alts[k];
+          const w = k === 0 ? 1 : 0.65;
+          if (nHead.includes(a)) best = Math.max(best, (nHead.startsWith(a) ? 14 : 10) * w);
+          else if (nTags.includes(a)) best = Math.max(best, 7 * w);
+          else if (nText.includes(a)) best = Math.max(best, 4 * w);
+        }
+        if (!best) return 0;
+        s += best;
+      }
+      if (entry.type === 'section') s += 1.5;
+      return s;
+    };
+
+    const cardEl = (item, motifKey) => {
+      const a = document.createElement('a');
+      a.className = 'card';
+      a.href = item.path;
+      if (item.external) {
+        a.target = '_blank';
+        a.rel = 'noopener';
+      }
+      a.dataset.haystack = [item.title, item.desc, (item.tags || []).join(' '), (item.keywords || []).join(' '), item.category || ''].join(' ');
+
+      const top = document.createElement('div');
+      top.className = 'card-top';
+      const motif = document.createElement('span');
+      motif.className = 'card-motif';
+      motif.setAttribute('aria-hidden', 'true');
+      motif.innerHTML = MOTIFS[motifKey] || MOTIFS.foundations;
+
+      const title = document.createElement('h3');
+      title.className = 'card-title';
+      title.textContent = item.title;
+      top.appendChild(motif);
+      top.appendChild(title);
+
+      const desc = document.createElement('p');
+      desc.className = 'card-desc';
+      desc.textContent = item.desc;
+
+      a.appendChild(top);
+      a.appendChild(desc);
+      return a;
+    };
+
+    const blogRowEl = (post) => {
+      const a = document.createElement('a');
+      a.className = 'blog-row';
+      a.href = post.path;
+      a.dataset.haystack = [post.title, post.desc, post.date, (post.tags || []).join(' '), (post.keywords || []).join(' ')].join(' ');
+
+      const dt = document.createElement('span');
+      dt.className = 'blog-date';
+      dt.textContent = post.date || '';
+
+      const main = document.createElement('span');
+      main.className = 'blog-main';
+      const t = document.createElement('span');
+      t.className = 'blog-title';
+      t.textContent = post.title;
+      const d = document.createElement('span');
+      d.className = 'blog-desc';
+      d.textContent = post.desc;
+      main.appendChild(t);
+      main.appendChild(d);
+
+      a.appendChild(dt);
+      a.appendChild(main);
+      return a;
+    };
+
+    let searchIndex = null;
+    let indexLoading = null;
+    const ensureIndex = () => {
+      if (searchIndex) return Promise.resolve(searchIndex);
+      if (indexLoading) return indexLoading;
+      indexLoading = fetch('search-index.json')
+        .then(r => (r.ok ? r.json() : []))
+        .then(data => {
+          searchIndex = Array.isArray(data) ? data : [];
+          return searchIndex;
+        })
+        .catch(() => { searchIndex = []; return searchIndex; });
+      return indexLoading;
+    };
+
+    const pageTitleMap = {};
+    const input = document.getElementById('search-input');
+    const clearBtn = document.getElementById('search-clear');
+    const emptyState = document.getElementById('empty-state');
+    const emptyText = document.getElementById('empty-text');
+    const emptyReset = document.getElementById('empty-reset');
+    const deepPanel = document.getElementById('deep-panel');
+    const deepList = document.getElementById('deep-list');
+
+    const renderCatalog = (cat) => {
+      const expWrap = document.getElementById('explainers-body');
+      const byCat = {};
+      (cat.explainers || []).forEach(item => {
+        pageTitleMap[item.path] = item.title;
+        if (!byCat[item.category]) byCat[item.category] = [];
+        byCat[item.category].push(item);
+      });
+      (cat.categories || []).forEach(c => {
+        const items = byCat[c.id] || [];
+        if (!items.length) return;
+        const grp = document.createElement('div');
+        grp.className = 'cat-group';
+        grp.dataset.cat = c.id;
+        const head = document.createElement('div');
+        head.className = 'cat-head';
+        const h2 = document.createElement('h2');
+        h2.className = 'cat-title';
+        h2.textContent = c.title;
+        const p = document.createElement('p');
+        p.className = 'cat-desc';
+        p.textContent = c.desc;
+        head.appendChild(h2);
+        head.appendChild(p);
+        const grid = document.createElement('div');
+        grid.className = 'card-grid';
+        items.forEach(it => grid.appendChild(cardEl(it, c.id)));
+        grp.appendChild(head);
+        grp.appendChild(grid);
+        expWrap.appendChild(grp);
+      });
+
+      const g3d = document.getElementById('grid-3d');
+      (cat['3d'] || []).forEach(it => {
+        pageTitleMap[it.path] = it.title;
+        g3d.appendChild(cardEl(it, '3d'));
+      });
+
+      const gSys = document.getElementById('grid-system-design');
+      (cat.systemDesign || []).forEach(it => {
+        pageTitleMap[it.path] = it.title;
+        gSys.appendChild(cardEl(it, 'system-design'));
+      });
+
+      const gTools = document.getElementById('grid-tools');
+      (cat.tools || []).forEach(it => gTools.appendChild(cardEl(it, 'tools')));
+
+      const lBlog = document.getElementById('list-blog');
+      const posts = (cat.blog || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      posts.forEach(p => lBlog.appendChild(blogRowEl(p)));
+
+      const gInt = document.getElementById('grid-interview');
+      (cat.interview || []).forEach(it => gInt.appendChild(cardEl(it, 'interview')));
+    };
+
+    const renderDeep = (parsed) => {
+      if (!parsed.q || !searchIndex || !searchIndex.length) {
+        deepPanel.hidden = true;
+        deepList.innerHTML = '';
+        return 0;
+      }
+      const hits = [];
+      for (let i = 0; i < searchIndex.length; i++) {
+        const entry = searchIndex[i];
+        if (entry.type === 'page') continue;
+        const s = scoreIndexEntry(entry, parsed);
+        if (s > 0) hits.push({ entry, s });
+      }
+      hits.sort((a, b) => b.s - a.s);
+      const top = hits.slice(0, 18);
+      if (!top.length) {
+        deepPanel.hidden = true;
+        deepList.innerHTML = '';
+        return 0;
+      }
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < top.length; i++) {
+        const e = top[i].entry;
+        const a = document.createElement('a');
+        a.className = 'deep-hit';
+        a.href = e.id ? (e.path + '#' + e.id) : e.path;
+        const meta = document.createElement('div');
+        meta.className = 'deep-meta';
+        const pg = document.createElement('span');
+        pg.className = 'deep-page';
+        pg.textContent = pageTitleMap[e.path] || e.path;
+        meta.appendChild(pg);
+        if (e.num) {
+          const num = document.createElement('span');
+          num.className = 'deep-num';
+          num.textContent = e.num;
+          meta.appendChild(num);
+        }
+        const hd = document.createElement('div');
+        hd.className = 'deep-head';
+        hd.innerHTML = hl(e.heading || '', parsed.toks);
+        a.appendChild(meta);
+        a.appendChild(hd);
+        if (e.text) {
+          const sn = document.createElement('div');
+          sn.className = 'deep-snip';
+          sn.innerHTML = hl(snip(e.text, parsed.toks, 68), parsed.toks);
+          a.appendChild(sn);
+        }
+        frag.appendChild(a);
+      }
+      deepList.innerHTML = '';
+      deepList.appendChild(frag);
+      deepPanel.hidden = false;
+      return top.length;
+    };
+
+    const applyFilter = () => {
+      const raw = input.value;
+      clearBtn.hidden = !raw.trim();
+      const parsed = expandTerms(raw);
+      const url = new URL(location.href);
+      if (raw.trim()) url.searchParams.set('q', raw.trim());
+      else url.searchParams.delete('q');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+
+      let cardHits = 0;
+      document.querySelectorAll('.portal-section').forEach(sec => {
+        if (sec.id === 'explainers') {
+          let expVisible = 0;
+          sec.querySelectorAll('.cat-group').forEach(grp => {
+            let catVis = 0;
+            grp.querySelectorAll('.card').forEach(card => {
+              const show = matchText(card.dataset.haystack, parsed);
+              card.hidden = !show;
+              if (show) catVis++;
+            });
+            grp.hidden = catVis === 0;
+            expVisible += catVis;
+          });
+          sec.hidden = expVisible === 0;
+          cardHits += expVisible;
+          return;
+        }
+        let secVis = 0;
+        sec.querySelectorAll('.card, .blog-row').forEach(el => {
+          const show = matchText(el.dataset.haystack, parsed);
+          el.hidden = !show;
+          if (show) secVis++;
+        });
+        sec.hidden = secVis === 0;
+        cardHits += secVis;
+      });
+
+      const deepCount = parsed.q ? renderDeep(parsed) : (deepPanel.hidden = true, 0);
+      if (parsed.q && !searchIndex) {
+        ensureIndex().then(() => applyFilter());
+      }
+      const noHits = Boolean(parsed.q) && cardHits === 0 && deepCount === 0 && searchIndex !== null;
+      emptyState.hidden = !noHits;
+      if (noHits) emptyText.textContent = 'No matches for "' + raw.trim() + '".';
+    };
+
+    const resetSearch = () => {
+      input.value = '';
+      applyFilter();
+      input.focus();
+    };
+
+    clearBtn.addEventListener('click', resetSearch);
+    emptyReset.addEventListener('click', resetSearch);
+    input.addEventListener('input', () => {
+      if (input.value.trim()) ensureIndex();
+      applyFilter();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && document.activeElement !== input && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+          e.preventDefault();
+          input.focus();
+        }
+      } else if (e.key === 'Escape' && document.activeElement === input && input.value) {
+        resetSearch();
+      }
+    });
+
+    fetch('catalog.json')
+      .then(r => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(cat => {
+        renderCatalog(cat);
+        const initial = new URLSearchParams(location.search).get('q') || '';
+        if (initial) {
+          input.value = initial;
+          ensureIndex().then(() => applyFilter());
+        } else {
+          applyFilter();
+        }
+      })
+      .catch(() => {
+        emptyText.textContent = 'Could not load the catalog.';
+        emptyReset.hidden = true;
+        emptyState.hidden = false;
+      });
+  })();
+  </script>
+</body>
+</html>

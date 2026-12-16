@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="author" content="ylnhari">
+  <meta name="description" content="What a transformer computes at each step, and how serving systems make it fast: batching, KV cache, parallelism, attention variants and more, each shown as a visual of tensor shapes.">
+  <meta property="og:title" content="How LLM Inference Works: A Visual Guide to the Core Concepts">
+  <meta property="og:description" content="What a transformer computes at each step, and how serving systems make it fast: batching, KV cache, parallelism, attention variants and more, each shown as a visual of tensor shapes.">
+  <meta property="og:image" content="https://ylnhari.github.io/learn/blog/2026-11-14-how-llm-inference-works-visual-guide/images/01-architecture.jpg">
+  <link rel="canonical" href="https://ylnhari.github.io/learn/blog/2026-11-14-how-llm-inference-works-visual-guide/">
+  <title>How LLM Inference Works: A Visual Guide to the Core Concepts</title>
+  <link rel="stylesheet" href="../../assets/site.css">
+  <link rel="stylesheet" href="../../assets/style.css">
+  <script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+
+<h1>How LLM Inference Works: A Visual Guide to the Core Concepts</h1>
+<p class="byline">By ylnhari &middot; November 14, 2026 &middot; llm, inference, transformers, visualization</p>
+
+<!-- === POST CONTENT STARTS HERE === -->
+
+<p>Every time you send a message to a chatbot, a large language model (LLM), made of billions of numbers, writes the reply one small piece at a time, and it runs <em>all</em> of those numbers again for every piece. Doing that for millions of people at once, quickly, and without spending a fortune on hardware, is one of the hardest engineering problems in AI right now. The name for it is <strong>inference</strong>: running a trained model to get answers out of it.</p>
+
+<p>Most explanations of inference go straight to the jargon: KV cache, tensor parallelism, FlashAttention. Each term makes sense once you can picture what is happening inside the model, and almost none of them show you that. This guide works the other way round. Every idea starts as a picture, and the words come second.</p>
+
+<p>By the end you will know:</p>
+
+<ul>
+<li>what a language model is made of, piece by piece, and how text flows through it</li>
+<li>how <strong>attention</strong> lets one word borrow meaning from the words before it</li>
+<li>why writing a reply is slow, and why the limit is usually memory rather than arithmetic</li>
+<li>the tricks that make serving cheaper: smarter batching, paged memory, lighter attention, smaller numbers, guessing ahead, and mixture-of-experts models</li>
+<li>how a model too big for one GPU gets split across many, and what each kind of split costs</li>
+<li>why training a model needs many times more memory than running it</li>
+</ul>
+
+<p>You don't need a maths background beyond knowing roughly what a matrix is. Every figure here comes from an interactive companion page where you can click through each stage yourself: <a href="../../explainers/llm-inference-visualized/">LLM Inference, Visualized</a>.</p>
+
+<blockquote>Every trick that makes inference faster is really about where a block of numbers lives, and how often it has to move.</blockquote>
+
+<h2>1. What is inside a language model</h2>
+
+<p>A language model has exactly one job: <strong>given the text so far, predict the next token</strong>. A token is a word or a piece of a word. Everything else is machinery for that single prediction. Here is the machinery, in the shape almost every modern model uses (GPT, Llama, Claude, Gemini, Mistral). Data flows from the bottom to the top:</p>
+
+<img src="images/01-architecture.jpg" alt="The decoder-only transformer, bottom to top: the tokenizer turns text into IDs, the embedding turns IDs into vectors, then a block of norm, attention, add, norm, MLP, add repeats L times, and finally an LM head and softmax pick the next token, which is appended to the input for the next round.">
+
+<p>In plain words:</p>
+
+<ul>
+<li>The <strong>tokenizer</strong> cuts text into tokens and gives each one an ID number.</li>
+<li>The <strong>embedding</strong> swaps each ID for a list of numbers, a vector, that the rest of the model can work with.</li>
+<li>Then comes a <strong>block</strong>, repeated many times, which does two things. <strong>Attention</strong> lets each token gather information from the tokens before it. The <strong>MLP</strong> (multi-layer perceptron, a small network inside each block) then processes each token on its own. Each step <em>adds</em> its result to a running total called the <strong>residual stream</strong>, rather than replacing it.</li>
+<li>At the top, the <strong>LM head</strong> (language-model head) scores every word in the vocabulary, and the best candidate becomes the next token. That token is appended to the input, and the whole model runs again.</li>
+</ul>
+
+<p>That last loop is the heart of inference. One reply of 500 tokens means running the whole model 500 times, in order, because each new token depends on the one before it.</p>
+
+<h3>Attention, the one place where words talk to each other</h3>
+
+<p>Take the sentence "The animal didn't cross the street because it was too tired". What does "it" refer to? Attention is how the model works this out. Each token makes three vectors from its own embedding:</p>
+
+<ul>
+<li>a <strong>query</strong>: what am I looking for?</li>
+<li>a <strong>key</strong>: what do I contain?</li>
+<li>a <strong>value</strong>: what will I pass on?</li>
+</ul>
+
+<p>The query of "it" is compared with the key of every earlier word. A step called <strong>softmax</strong> turns those match scores into shares that add up to 100%. The best matches get the biggest share, and the new vector for "it" becomes a weighted mix of their values:</p>
+
+<img src="images/02-attention.jpg" alt="Attention for the query "it": arcs show most of the weight, 65%, going to "animal", so the new vector for "it" is mostly the meaning of "animal". Below, the three steps: raw scores, softmax weights, and the mixed output.">
+
+<p>A model runs many of these lookups side by side, called <strong>heads</strong>. Each head has its own query, key and value weights, so each learns to look for something different: one might link pronouns to nouns, another might focus on the previous word. Words in the future are hidden, because a model that predicts the next word cannot be allowed to peek at it.</p>
+
+<h2>2. Three letters you will see everywhere: b, s, h</h2>
+
+<p>Once text is inside the model, everything is a block of numbers with a <strong>shape</strong>. Here is the query block from attention, drawn in 3D and cut into one slice per head:</p>
+
+<img src="images/03-tensor-shapes.jpg" alt="The query tensor [b, s, h] drawn as a 3D block and cut along h into four colour-coded heads, each one head wide, with the shape glossary below.">
+
+<p>Nearly every paper about LLM systems writes the main block as <code>[b, s, h]</code>:</p>
+
+<ul>
+<li><strong>b</strong> is the batch: how many separate conversations are processed together.</li>
+<li><strong>s</strong> is the sequence length: how many tokens each one has.</li>
+<li><strong>h</strong> is the hidden size: how many numbers describe one token.</li>
+</ul>
+
+<p>Attention cuts <strong>h</strong> into the slices you saw above, one per head. Remember this cut: it is the same one that later splits a model across GPUs.</p>
+
+<h2>3. Why writing a reply is slow</h2>
+
+<p>Running a model happens in two very different phases. First, the whole prompt goes through at once. This phase is called <strong>prefill</strong>. All the prompt tokens form one big matrix, and the GPU's arithmetic units are kept busy:</p>
+
+<img src="images/04-prefill.jpg" alt="Prefill: five prompt tokens form a 5-row matrix X that is multiplied by the weights W in one pass, and their keys and values fill the KV cache. The compute bar is nearly full.">
+
+<p>Then the reply is written one token at a time. This phase is called <strong>decode</strong>. Each step multiplies a single row by the <em>same</em> full set of weights, which must be read from GPU memory again every step. The arithmetic is tiny, but the reading is huge, so the GPU spends most of its time waiting on memory:</p>
+
+<img src="images/05-decode.jpg" alt="Decode: a single new token is a 1-row matrix multiplied by the full weight matrix. Only one KV entry is added, and the compute bar is nearly empty: the step is limited by memory, not maths.">
+
+<p>To avoid recomputing the past at every step, the model saves each token's keys and values in a <strong>KV cache</strong>. The cache grows with every token and every conversation. A 7-billion-parameter model in 16-bit precision needs <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">about 14 GB</a> just for its weights, and one 4,096-token conversation adds <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">about 2 GB</a> of cache. Multiply that by dozens of users and memory runs out long before arithmetic does:</p>
+
+<img src="images/06-kv-cache.jpg" alt="KV cache calculator for Llama 2 7B at batch 1 and 4,096 tokens: 14 GB of weights plus 2.15 GB of KV cache on an 80 GB GPU, with the formula filled in.">
+
+<blockquote>During decode, the GPU is not busy doing maths. It is busy fetching numbers from memory.</blockquote>
+
+<p>Almost every optimisation that follows attacks one of two costs you have just seen: reading the weights again for every token, or storing the KV cache for every conversation.</p>
+
+<h2>4. Serving many people at once</h2>
+
+<p>If decode spends its time reading the weights, the obvious fix is to make each read count for more. Put several conversations in one <strong>batch</strong>, and every read of the weights serves all of them at once. The catch is that replies finish at different times. In <strong>static batching</strong>, the whole batch waits for its longest reply, and finished slots sit empty. In <strong>in-flight batching</strong> (also called continuous batching), a finished conversation leaves straight away and a waiting one takes its slot on the next step:</p>
+
+<img src="images/07-batching.jpg" alt="Two timelines of four batch slots. Static batching takes 31 steps with slots idle 40% of the time while waiting for the longest request; in-flight batching refills each slot as soon as it frees up and finishes the same twelve requests in 23 steps.">
+
+<p>Batching only helps if there is room in memory for many KV caches. Older servers reserved one long, unbroken stretch of memory per conversation, sized for the longest reply it <em>might</em> write. NVIDIA's example: a model with a 2,048-token limit <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">reserves room for all 2,048 tokens</a> even when the reply is short, and the unused part is wasted. <strong>PagedAttention</strong> borrows an idea from operating systems. It cuts the cache into small fixed-size blocks, hands them out only as tokens arrive, and keeps a table of which block lives where, so a conversation's blocks need not sit next to each other:</p>
+
+<img src="images/08-paged-attention.jpg" alt="KV memory drawn as 32 physical blocks of 8 token slots, shared by eight requests whose blocks are scattered across memory. A block table maps each request's logical blocks to physical ones; 89% of memory now holds real tokens.">
+
+<p>Less waste per conversation means more conversations fit, which means bigger batches, which means each read of the weights does more work. Serving engines such as vLLM and TensorRT-LLM use both ideas.</p>
+
+<h2>5. Making attention cheaper</h2>
+
+<p>The KV cache holds a key and a value for every head. But the heads do not each need their own. In <strong>grouped-query attention</strong> (GQA), several query heads share one key head and one value head, so the cache shrinks by the size of the group. <strong>Multi-query attention</strong> (MQA) is the extreme case, where every query head shares a single key and value head. Llama 2 70B is <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">one well-known model that uses GQA</a>:</p>
+
+<img src="images/09-gqa.jpg" alt="Eight query heads, Q0 to Q7, wired to only two key/value heads: Q0 to Q3 share K0 and V0, Q4 to Q7 share K1 and V1. The KV cache is 25% of what standard multi-head attention would need.">
+
+<p>Sharing heads costs a little quality, and an existing model can be converted rather than retrained: NVIDIA notes that turning a model into MQA needs fine-tuning on <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">about 5% of the original training volume</a>.</p>
+
+<p>The second cost in attention is less obvious. Standard attention builds the full table of scores, one for every pair of tokens, and writes that table to the GPU's large but slow main memory (HBM) and reads it back. For long inputs that table is enormous. <strong>FlashAttention</strong> never builds it. It works on one small tile at a time inside the GPU's tiny but very fast on-chip memory (SRAM), keeping a running total so the softmax still comes out exactly right:</p>
+
+<img src="images/10-flash-attention.jpg" alt="FlashAttention: Q, K and V stay in HBM, but the N by N score matrix is never stored. Only one tile exists at a time, in SRAM, while a running maximum and sum accumulate the output. Score traffic through HBM drops to zero, with the same O(N squared) compute and an exact result.">
+
+<p>The maths is the same, and so is the answer. What changes is how many times data crosses the slow path to main memory. That is the theme of this whole guide again.</p>
+
+<h2>6. Making the model smaller</h2>
+
+<p>Fewer bytes per weight means less to read on every decode step and more room for the KV cache. There are three common ways to get there.</p>
+
+<p><strong>Quantization</strong> stores each number with fewer bits. Models are usually trained with 16 or 32 bits per value, but most can be represented <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">with eight or even fewer</a>. Each weight snaps to the nearest of a small set of levels:</p>
+
+<img src="images/11-quantization.jpg" alt="Weights from a bell-shaped distribution, top, each snapped down to one of 15 evenly spaced INT4 levels, bottom. The mean error is 0.118, and a 7B model's weights fall to 3.5 GB.">
+
+<p>Weights are the easy part, because they are fixed after training. The values flowing through the model are harder, because they contain occasional very large <strong>outliers</strong>. One outlier stretches the scale, and every other value loses precision. Much of the research in this area is about handling those outliers.</p>
+
+<p><strong>Sparsity</strong> sets some weights to zero. Random zeros barely help, because the GPU still has to check every position. But recent NVIDIA GPUs have hardware for one fixed pattern: <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">two zeros in every group of four</a>. The zeros are dropped from storage, a small index records where the survivors were, and the hardware skips the missing work:</p>
+
+<img src="images/12-sparsity.jpg" alt="A 4 by 16 weight matrix pruned 2:4: in every group of four values, the two smallest are set to zero, shown hatched. 32 non-zero values are stored with a small metadata index.">
+
+<p><strong>Distillation</strong> trains a smaller <em>student</em> model to copy a larger <em>teacher</em>. The trick is to learn from the teacher's whole spread of guesses rather than only the right answer. "Mat" is correct, but "rug" being a close second carries information too. The classic result is DistilBERT, which <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">compresses BERT by 40% while keeping 97% of its language understanding, and runs 60% faster</a>:</p>
+
+<img src="images/13-distillation.jpg" alt="Next-word probabilities for 'The cat sat on the ___'. The hard label puts everything on 'mat'; the teacher's soft target gives mat 66%, rug 16%, floor 11%, sofa 6%. The student is trained on a mix of both.">
+
+<h2>7. Guessing ahead</h2>
+
+<p>Decode is slow because each token waits for the one before it. <strong>Speculative decoding</strong> gets around that. A small, fast <em>draft</em> model guesses the next few tokens. The big model then checks all the guesses in a single pass, which costs about the same as producing one token, because the weights are read once either way. It keeps the guesses up to the first wrong one, and adds its own token at that point:</p>
+
+<img src="images/14-speculative-decoding.jpg" alt="After the prompt 'I saw a dog ride', the draft model guesses 'in the bus'. The verifier agrees with 'in the' and replaces 'bus' with 'car', so one pass of the big model produces three tokens.">
+
+<p>The output is exactly what the big model would have written on its own. When the draft guesses well, several tokens come out of each pass of the big model. When it guesses badly, you lose a little time on the draft and nothing else.</p>
+
+<blockquote>Every technique so far either reads fewer bytes, stores fewer bytes, or gets more tokens out of each read.</blockquote>
+
+<h2>8. When one GPU is not enough</h2>
+
+<p>At two bytes per number, a 70-billion-parameter model is 140 GB of weights, already more than a common 80 GB data-centre GPU holds, before any KV cache. So big models are split across several GPUs. There are a few ways to make the split, and each answers the same question: <strong>which dimension of which block gets cut, and what has to travel between GPUs as a result?</strong></p>
+
+<img src="images/15-gpus-needed.jpg" alt="Each box is one 80 GB GPU filled with weights only: 7B and 13B models fit on one, a 70B model needs at least two, and a 405B model needs at least eleven.">
+
+<p>The simplest is <strong>data parallelism</strong>: copy the whole model onto every GPU and send different conversations to each. It multiplies throughput and needs no communication, but it only works if the model fits on one GPU in the first place:</p>
+
+<img src="images/16-data-parallel.jpg" alt="Data parallelism: four GPUs each hold a full 14 GB copy of a 7B model and serve different requests, with no traffic between them.">
+
+<p><strong>Pipeline parallelism</strong> gives each GPU a slice of the layers, like an assembly line. With four stages, each GPU holds <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">a quarter of the weights</a>. The problem is waiting: GPU 3 has nothing to do until GPU 0 has finished. Splitting the batch into smaller <strong>microbatches</strong> keeps more stages busy at once, but the idle "bubble" at the start and end never fully goes away:</p>
+
+<img src="images/17-pipeline-parallel.jpg" alt="Pipeline parallelism: 32 layers split into four stages on four GPUs. With the batch split into four microbatches, each GPU starts one step after the one before it; hatched areas show idle time, 43% of the total.">
+
+<p>Pipelining helps a model fit and adds throughput once the pipeline is full. It never makes a single request faster.</p>
+
+<p><strong>Tensor parallelism</strong> splits the weight matrices <em>inside</em> every layer, so all GPUs work on every token together. It rests on one neat trick. Split the MLP's first weight matrix by columns and the second by rows. Each GPU can then do both multiplications on its own half, with no talking in between, and one combining step at the end (an <strong>All-Reduce</strong>) adds the halves up:</p>
+
+<img src="images/18-tp-matmul-trick.jpg" alt="Tensor parallelism in the MLP: A is split by columns and B by rows, so each GPU computes its own half and a partial sum, and one All-Reduce combines them. There is no communication between the two matrix multiplies.">
+
+<p>That combining step happens twice in every layer, so tensor parallelism needs the very fast links found <em>inside</em> one server. Real systems mix the methods: tensor parallelism inside a server, pipeline parallelism across servers, and data parallelism to add more copies for more users. Here is one such layout, sixteen GPUs in two servers:</p>
+
+<img src="images/21-combined-parallelism.jpg" alt="Two servers of eight GPUs. Inside each server, eight GPUs form one tensor-parallel group sharing the fast NVLink connection; the two servers are independent copies, so data parallelism of 2 doubles throughput.">
+
+<h2>9. The copies tensor parallelism leaves behind</h2>
+
+<p>Tensor parallelism has a blind spot. Between the split blocks, every GPU holds the <em>same</em> full block of <strong>activations</strong> (the in-between numbers that flow from one layer to the next) and runs the same normalisation step on it. The same data, stored twice:</p>
+
+<img src="images/19-tp-copies.jpg" alt="Under tensor parallelism, LayerNorm runs on an identical full [b, s, h] block on both GPUs: activations at 100% on each, marked as duplicates.">
+
+<p>Normalisation treats each token on its own, so the fix is to cut that block along the <strong>sequence</strong> instead: each GPU handles half the tokens. This is called <strong>sequence parallelism</strong>, and it removes the copies without adding any communication:</p>
+
+<img src="images/20-sequence-split.jpg" alt="Sequence parallelism: the same block cut along s, so GPU 0 holds tokens 0 to 3 and GPU 1 holds tokens 4 to 7, each at 50% of the activation memory with no copies.">
+
+<p>The research that introduced this pairing reports that, together with smarter recomputation, it <a href="https://arxiv.org/abs/2205.05198">cuts activation memory by 5×</a>.</p>
+
+<h2>10. Mixture of experts: a bigger model for the same work</h2>
+
+<p>One more trick changes the model itself. In a <strong>mixture-of-experts</strong> (MoE) model, the single MLP in each block is replaced by several smaller MLPs, called <em>experts</em>, plus a tiny <strong>router</strong> that picks a few experts for each token. Every other expert sits idle for that token:</p>
+
+<img src="images/23-mixture-of-experts.jpg" alt="A mixture-of-experts layer: the router sends the token 'The' to two of eight experts, expert 0 with weight 0.49 and expert 4 with weight 0.51, while the other six stay idle. The output is the weighted sum of the two chosen experts, and the shape stays [b, s, h].">
+
+<p>Mixtral 8×7B is the well-known example: it has <a href="https://mistral.ai/news/mixtral-of-experts">eight experts per block and uses two of them for each token</a>, so it <a href="https://mistral.ai/news/mixtral-of-experts">stores 46.7B parameters but uses only 12.9B per token</a>. That split matters for serving. The memory you need follows the total, because every expert has to be loaded. The work per token follows the active part, so a token costs about what a much smaller model would. When the experts no longer fit on one GPU, they are spread across several. That is <strong>expert parallelism</strong>, the fifth way to split a model, and it needs its own communication step to send each token to the GPU that holds its experts.</p>
+
+<h2>11. Why training needs so much more</h2>
+
+<p>All of that stored activation memory is mostly a <em>training</em> problem. To learn, a model runs backwards through every layer, and each step backwards needs the numbers that went into that layer on the way forward. Training also stores gradients and optimiser state for every weight. Running a model forward only needs the weights and the KV cache:</p>
+
+<img src="images/22-training-memory.jpg" alt="Estimated memory for a 7B model at 4,096 tokens: about 16 GB to serve (weights plus KV cache) against about 216 GB to train (weights, gradients, optimiser state and stored activations).">
+
+<p>The training bar is an estimate. It assumes the usual 16 bytes per weight for training with the Adam optimiser in mixed precision, plus the per-layer activation formula from <a href="https://arxiv.org/abs/2205.05198">the same sequence-parallelism paper</a>. The interactive page lets you switch on recomputation and watch the activation bar collapse.</p>
+
+<h2>Explore it yourself</h2>
+
+<p>Every figure above is a frozen frame. The <a href="../../explainers/llm-inference-visualized/">interactive page</a> lets you step through each one, change the settings, and see the other ways newer models differ from the 2017 original: RMSNorm, SwiGLU and sampling. If you want runnable code for the same ideas, there are notebooks on <a href="../../explainers/attention-transformer/">attention</a>, <a href="../../explainers/rope/">positional encoding</a>, <a href="../../explainers/kv-cache/">the KV cache</a>, <a href="../../explainers/continuous-batching/">batching</a> and <a href="../../explainers/vllm-memory/">GPU memory in vLLM</a>. That last one also has a <a href="../../explainers/vllm-memory/visual/">visual version</a>: it follows one real server, from <code>vllm serve</code> to the thousandth request.</p>
+
+<h2>Sources &amp; caveats</h2>
+
+<ul>
+<li><a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">NVIDIA: Mastering LLM Techniques: Inference Optimization</a>: the 14 GB weights and roughly 2 GB KV-cache figures for a 7B model; the 2,048-token reservation example; Llama 2 70B as a GQA model and the ~5% uptraining figure for MQA; "eight or even fewer" bits; the 2:4 pattern; the DistilBERT 40% / 97% / 60% figures; and the overall map of techniques this guide follows.</li>
+<li><a href="https://mistral.ai/news/mixtral-of-experts">Mistral AI, Mixtral of experts</a>: eight experts with two used per token; 46.7B total and 12.9B active parameters.</li>
+<li><a href="https://arxiv.org/abs/2205.05198">Korthikanti et al., Reducing Activation Recomputation in Large Transformer Models</a>: sequence parallelism, the 5× activation-memory reduction, and the activation formula behind the training estimate.</li>
+<li>Figures are drawn from the interactive page. Grid sizes are scaled down so they can be drawn, and the numbers inside the figures (batching steps, paged-memory use, pipeline idle time, quantization error) come from those toy examples, not from measurements of a real server. The training-memory bar is an estimate.</li>
+</ul>
+
+<!-- === POST CONTENT ENDS HERE === -->
+
+<hr>
+<p class="footer-note"><em><a href="../../#blog">All blog posts</a></em></p>
+
+</article>
+</body>
+</html>

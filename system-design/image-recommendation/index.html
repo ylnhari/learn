@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design an Image-Based Recommendation System · System Design</title>
+<meta name="description" content="Paste an image and get personalized visual recommendations in ~100 ms across 20M items using a Two-Tower ANN retriever and a Cross-Encoder ranker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+.badge-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.badge{font:600 12px var(--f-mono);padding:4px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.badge b{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li><a href="../../#system-design"><b>←</b>All designs</a></li>
+    <li class="grp">FRAME IT</li>
+    <li><a href="#problem"><b>01</b>The question</a></li>
+    <li><a href="#requirements"><b>02</b>Requirements</a></li>
+    <li><a href="#estimates"><b>03</b>Back of the envelope</a></li>
+    <li class="grp">DESIGN IT</li>
+    <li><a href="#api"><b>04</b>API</a></li>
+    <li><a href="#data"><b>05</b>Data model</a></li>
+    <li><a href="#architecture"><b>06</b>Architecture &amp; flows</a></li>
+    <li><a href="#deep-dive"><b>07</b>Deep dive</a></li>
+    <li class="grp">STRESS IT</li>
+    <li><a href="#scaling"><b>08</b>Scaling &amp; bottlenecks</a></li>
+    <li><a href="#failures"><b>09</b>Failure modes</a></li>
+    <li><a href="#tradeoffs"><b>10</b>Trade-offs</a></li>
+    <li class="grp">INTERVIEW</li>
+    <li><a href="#interview"><b>11</b>How I'd run the interview</a></li>
+    <li><a href="#sources"><b>12</b>Sources &amp; glossary</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <div class="top-in">
+    <h1>Design an Image-Based Recommendation System</h1>
+    <p class="dek">A user copies and pastes a photo—no text typed—and receives personalized, visually similar product recommendations in ~100 ms across tens of millions of items. Because a full neural ranker cannot score millions of items live, the system splits into a <b>Two-Tower</b> retriever (offline item embeddings + ANN search) followed by a <b>Cross-Encoder</b> heavy ranker on the top few hundred candidates.</p>
+    <p class="cap mono" style="margin-top:10px">Asked at: Practice · Difficulty: Hard · Status: Draft · Time box: 45 min</p>
+    <div class="badge-row">
+      <span class="badge"><b>Stage 1:</b> Two-Tower + HNSW (20M → 500)</span>
+      <span class="badge"><b>Stage 2:</b> Cross-Encoder (500 → 50)</span>
+      <span class="badge"><b>Stage 3:</b> Diversity &amp; Stock (50 → 20)</span>
+      <span class="badge"><b>Target:</b> ~100 ms end-to-end</span>
+    </div>
+  </div>
+</header>
+
+<section id="problem">
+  <div class="sh"><span class="n">01</span><h2>The question, and why older methods fail</h2></div>
+  <p class="cap"><b>As asked:</b> "Design an image-based recommendation system where a user pastes an image and gets recommendations."</p>
+  <ul class="cap">
+    <li><b>Clarifying assumption — input:</b> User pastes or uploads raw pixels (optional crop box), with zero typed keywords.</li>
+    <li><b>Clarifying assumption — catalog &amp; personalization:</b> E-commerce catalog (default 20M items from section 03) personalized in Stage 2 by user price tier, brand affinity, and real-time stock.</li>
+    <li><b>Clarifying assumption — freshness &amp; latency:</b> New items appear in search within minutes; total online response budget is ~100 ms.</li>
+    <li><b>Out of scope:</b> Multi-turn chat refinement, exact barcode/SKU lookup, checkout payments, and GPU training cluster orchestration.</li>
+  </ul>
+  <div class="fig">
+    <div class="controls" id="era-ctl"></div>
+    <div class="svgbox"><svg id="era-svg" role="img" aria-label="Comparison of recommendation approaches before and after Two-Tower"></svg></div>
+    <div class="stats" id="era-stats"></div>
+    <div class="note" id="era-note"></div>
+  </div>
+</section>
+
+<section id="requirements">
+  <div class="sh"><span class="n">02</span><h2>Requirements</h2></div>
+  <div class="req">
+    <div>
+      <h4>Functional</h4>
+      <ul>
+        <li>Accept pasted/uploaded image (plus optional crop box) and return top-20 ranked items</li>
+        <li>Personalize visual results using user history, price tier, and stock</li>
+        <li>Ingest new/updated catalog items into the vector index within minutes</li>
+        <li>Log serving-time features and user clicks for continuous retraining</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Non-functional</h4>
+      <ul>
+        <li>~100 ms target latency (&lt; 200 ms p99)</li>
+        <li>99.95% availability via graceful fallback if ranker or cache degrades</li>
+        <li>Eventual consistency: minutes for new vectors, seconds for out-of-stock filtering</li>
+        <li>Block NSFW/policy images and collapse near-duplicate listings</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Scale (live from section 03)</h4>
+      <ul id="req-scale">
+        <li>Avg / peak QPS: <b class="mono" id="r-qps">116/s</b> / <b class="mono" id="r-pqps">347/s</b> · ingress: <b class="mono" id="r-bw">142 MB/s</b></li>
+        <li>Catalog: <b class="mono" id="r-items">20M items</b> (<b class="mono" id="r-dim">512 d</b>) · HNSW RAM: <b class="mono" id="r-ram">46 GB</b> (PQ+ID: <b class="mono" id="r-pq">1.4 GB</b>)</li>
+        <li>Redis cache: <b class="mono" id="r-cache">20 GB</b> · log storage (retention): <b class="mono" id="r-log">18 TB</b></li>
+        <li>Ranker throughput: <b class="mono" id="r-rank">174K/s</b> items/s (<b class="mono" id="r-gpus">12 GPUs</b> at peak)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="estimates">
+  <div class="sh"><span class="n">03</span><h2>Back of the envelope</h2></div>
+  <ul class="cap">
+    <li>Every number referenced in section 02, section 07 and section 08 updates live from these sliders.</li>
+    <li>Notice what drives hardware: <b>peak QPS × Stage 1 top-K</b> sizes GPU ranker capacity, while <b>catalog items × embedding dims</b> sizes vector RAM.</li>
+  </ul>
+  <div class="fig">
+    <div id="est"></div>
+    <div class="svgbox"><svg id="est-svg" role="img" aria-label="Estimated system quantities on a log scale"></svg></div>
+  </div>
+</section>
+
+<section id="api">
+  <div class="sh"><span class="n">04</span><h2>API and 100 ms latency budget</h2></div>
+  <p class="cap">Three endpoints separate live visual querying, impression/click feedback, and asynchronous catalog embedding.</p>
+<pre class="api">POST /v1/recommendations/by-image   multipart/image + { crop_box?, user_id?, filters?, limit=20 }
+  → 200 { request_id, query_attrs, items: [{ item_id, score, visual_sim, price }], latency_ms }
+  · 400 invalid image · 403 NSFW/policy block · 429 rate limited
+
+POST /v1/events/feedback            { request_id, user_id, item_id, event: "impression"|"click"|"purchase", pos }
+  → 202 Accepted   (streams to Kafka → online CTR &amp; offline training log)
+
+PUT  /v1/catalog/items/{item_id}    { image_url, price, category, in_stock }
+  → 202 Accepted   (triggers Item Tower embedding + delta vector index upsert)</pre>
+  <div class="fig">
+    <div class="controls" id="lat-ctl"></div>
+    <div class="svgbox"><svg id="lat-svg" role="img" aria-label="100 ms online latency budget waterfall"></svg></div>
+    <div class="stats" id="lat-stats"></div>
+    <div class="note" id="lat-note"></div>
+  </div>
+</section>
+
+<section id="data">
+  <div class="sh"><span class="n">05</span><h2>Data model and storage map</h2></div>
+  <ul class="cap">
+    <li>Access pattern drives storage choice: vector search needs memory-resident graphs, hydration needs sub-10 ms batched key-value reads, and training needs immutable serving logs.</li>
+    <li>Logging exact serving-time features (<span class="mono">feature_log</span>) in Parquet satisfies Google ML Rule #29 and prevents silent training-serving skew.</li>
+  </ul>
+  <div class="fig">
+    <div class="controls" id="data-ctl"></div>
+    <div class="svgbox"><svg id="data-svg" role="img" aria-label="Four storage engines and their keys and access patterns"></svg></div>
+    <div class="note" id="data-note"></div>
+  </div>
+</section>
+
+<section id="architecture">
+  <div class="sh"><span class="n">06</span><h2>Architecture, one request at a time</h2></div>
+  <ul class="cap">
+    <li><b>Two-Tower split:</b> the Item Tower encodes the catalog once offline into the Vector Index; only the Query Tower runs live on the pasted pixels.</li>
+    <li><b>Dual-index freshness:</b> a main HNSW index serves the stable catalog while a small in-memory delta index absorbs new items within minutes (merged nightly).</li>
+    <li>Pick a flow below and step through each hop.</li>
+  </ul>
+  <div class="fig">
+    <div class="controls" id="arch-ctl"></div>
+    <div class="svgbox"><svg id="arch-svg" role="img" aria-label="End-to-end image recommendation architecture diagram"></svg></div>
+    <div class="note" id="arch-note"></div>
+  </div>
+</section>
+
+<section id="deep-dive">
+  <div class="sh"><span class="n">07</span><h2>Deep dive: Two-Tower geometry, funnel &amp; ANN</h2></div>
+  <ul class="cap">
+    <li><b>Why two towers, not one shared encoder:</b> pasted photos are noisy user screenshots/crops while catalog items are clean product photos paired with title and brand metadata.</li>
+    <li>Joint training with InfoNCE contrastive loss and hard negatives creates a sharp vector space, even though the towers execute separately in production.</li>
+    <li>A Cross-Encoder then catches non-visual constraints (price affinity, stock, brand match) and filtered ANN over-fetches (or uses stock bitmaps) so out-of-stock filtering never starves page 1.</li>
+  </ul>
+  <div class="fig">
+    <div class="controls" id="dd-ctl"></div>
+    <div class="svgbox"><svg id="dd-svg" role="img" aria-label="Interactive deep dive into Two-Tower embedding space, funnel, and ANN indexes"></svg></div>
+    <div class="stats" id="dd-stats"></div>
+    <div class="note" id="dd-note"></div>
+  </div>
+  <div class="tcard">
+    <div><b>Single Cross-Encoder</b>Scores [query + user + item] together across all 20M items (default from section 03).<small>Highest accuracy per pair, but 20M cross-attention passes take hours at ~1K–5K pairs/s/GPU.</small></div>
+    <div><b>Two-Tower Only</b>Returns top 20 directly from dot-product ANN search.<small>Faster (~65 ms total, skipping the 35 ms ranker), but ignores user price fit, stock, and duplicate listings.</small></div>
+    <div class="pick"><b>Two-Tower + Cross-Encoder</b>Two-Tower retrieves top 500; Cross-Encoder re-ranks top 500 → 50 → 20.<small>Combines 15 ms ANN over millions of vectors with deep cross-feature precision.</small></div>
+  </div>
+</section>
+
+<section id="scaling">
+  <div class="sh"><span class="n">08</span><h2>Scaling and bottlenecks (10× and 100×)</h2></div>
+  <ul class="cap">
+    <li><b>1× baseline (unsharded):</b> default HNSW fits on one memory-optimized node per replica (2–3 replicas for availability and QPS).</li>
+    <li><b>10× sharding &amp; hot pastes:</b> cache viral pasted <span class="mono">pHash</span> → top-500 IDs in Redis, and partition ANN shards by predicted category (fanning out to top-2 predicted categories plus a small global shard to avoid recall cliffs on misprediction).</li>
+    <li><b>100× RAM &amp; GPU budget:</b> switch HNSW to ScaNN / IVF-PQ, cap Stage 1 fan-out dynamically (500 → 300 under load), and use model distillation + TensorRT FP16/INT8 batching.</li>
+  </ul>
+  <div class="fig">
+    <div class="controls" id="scale-ctl"></div>
+    <div class="svgbox"><svg id="scale-svg" role="img" aria-label="Subsystem utilization and fixes at 1x, 10x, and 100x scale"></svg></div>
+    <div class="stats" id="scale-stats"></div>
+    <div class="note" id="scale-note"></div>
+  </div>
+</section>
+
+<section id="failures">
+  <div class="sh"><span class="n">09</span><h2>Failure modes and graceful degradation</h2></div>
+  <ul class="cap">
+    <li>Recommendations degrade smoothly: never show a blank 500 error page when a secondary stage times out.</li>
+    <li>Embedding versions stay coupled via version-tagged dual writes so a new Query Tower never queries an incompatible Item index.</li>
+  </ul>
+  <div class="fig">
+    <div class="controls" id="fail-ctl"></div>
+    <div class="svgbox"><svg id="fail-svg" role="img" aria-label="Failure mode isolation and fallback path simulator"></svg></div>
+    <div class="stats" id="fail-stats"></div>
+    <div class="note" id="fail-note"></div>
+  </div>
+</section>
+
+<section id="tradeoffs">
+  <div class="sh"><span class="n">10</span><h2>Trade-offs I made, and what I'd change</h2></div>
+  <div class="tcard">
+    <div class="pick"><b>Architecture: Two-stage funnel (Chosen)</b>Two-Tower ANN (top 500) → Cross-Encoder.<small>Avoids heavy cross-attention over 20M items (section 03 default) while preserving user-item scoring.</small></div>
+    <div><b>Architecture: Single-stage ANN (Alternative)</b>Return ANN top-20 directly (~65 ms total).<small>Saves the ~35 ms GPU ranker cost, but loses price personalization and lets near-duplicates crowd row 1.</small></div>
+    <div class="pick"><b>Vector index: HNSW + Delta (Chosen)</b>Exact float32 HNSW for 20M items + real-time delta shard.<small>High recall (~98%+) and minute-level updates; shift to ScaNN / IVF-PQ beyond ~100M items (section 03).</small></div>
+    <div><b>Vector index: IVF-PQ everywhere (Alternative)</b>Compress every vector to 72 B (64 B PQ + 8 B id) from day one.<small>Cuts RAM ~32×, but quantization drops fine visual detail unless raw vectors are re-read in Stage 2.</small></div>
+    <div class="pick"><b>Backbone: Fine-tuned CLIP + hard negatives (Chosen)</b>Adapt pretrained ViT backbone on domain click pairs.<small>Zero-shot CLIP catches broad style; hard negatives separate lookalike brands and materials.</small></div>
+    <div><b>Backbone: Frozen zero-shot CLIP (Alternative)</b>Serve off-the-shelf CLIP without fine-tuning.<small>Zero training pipeline cost, but struggles with subtle domain nuances like fit, fabric, and brand.</small></div>
+    <div class="pick"><b>Training data: Serving-time feature log (Chosen)</b>Log live Redis values with each impression (Rule #29).<small>Adds ~1 KB/impression (~20 KB/query) in logs, but eliminates silent training-serving skew.</small></div>
+    <div><b>Training data: Offline recompute (Alternative)</b>Recompute training features from historical batch snapshots.<small>Cheaper ingestion logs, but small pipeline differences silently create training-serving skew.</small></div>
+  </div>
+</section>
+
+<section id="interview">
+  <div class="sh"><span class="n">11</span><h2>How I'd run it in the interview</h2></div>
+  <div class="thought"><b>My thoughts (draft — awaiting Hari's notes):</b> Built from the practice question as worded, with no interview notes yet. Once you run this in a mock or live round, replace this box with what you answered first, which trade-off the interviewer pressed on (for example Two-Tower split serving vs. Cross-Encoder, or ANN RAM sizing), and what you'd change next time.</div>
+  <div class="fig">
+    <div class="svgbox"><svg id="pace-svg" role="img" aria-label="45-minute interview pacing timeline"></svg></div>
+    <div class="note">Spend the first 10 minutes locking latency (~100 ms) and catalog size so the Two-Tower vs. Cross-Encoder split motivates itself cleanly before drawing boxes.</div>
+  </div>
+  <div class="qa">
+    <details><summary>Follow-up: Why train Two-Tower jointly if the towers run separately in production?</summary><p>Training jointly forces both encoders to map matching (query, item) pairs into the exact same shared vector space via dot product. Because there are no cross-connections between the towers inside the neural layers, you can detach the Item Tower afterward, precompute all catalog vectors (20M default in section 03), and only run the Query Tower live (section 07).</p></details>
+    <details><summary>Follow-up: How do in-batch negatives bias a Two-Tower model, and how do you fix it?</summary><p>Popular items appear far more often as random in-batch negatives, so standard softmax over-penalizes them and hurts retrieval. Following Yi et al. (RecSys 2019), estimate item sampling frequency in a streaming fashion and subtract log(p_i) from the training logits, while mixing mined hard negatives (section 07).</p></details>
+    <details><summary>Follow-up: How do you safely deploy a new Two-Tower version without breaking the live index?</summary><p>Query Tower v2 and Item index v1 live in incompatible vector spaces, so serving mixed versions fails silently. Tag every embedding with <span class="mono">model_version</span>, backfill the new Item index offline while dual-writing live catalog updates to both v1 and v2 indexes, shadow-test recall, and switch traffic per shard atomically (section 09).</p></details>
+    <details><summary>Follow-up: How do you prevent out-of-stock filtering from starving page 1, and handle cold start?</summary><p>For pasted cold-start photos, fine-tuned CLIP/ViT embeddings work from raw pixels immediately; for new catalog items, the delta index embeds them within minutes. To avoid returning empty slots when popular items go out of stock, over-fetch Stage 1 (<span class="mono">K × 1.5</span>) or apply an in-index stock bitmap filter before Stage 2 (section 07).</p></details>
+    <details><summary>Follow-up: How do you evaluate the system offline and online?</summary><p>Offline: track <span class="mono">Recall@500</span> for the Two-Tower retriever and <span class="mono">nDCG@20</span> / click-AUC for the Cross-Encoder ranker using serving-logged data (section 05). Online A/B tests gate on CTR, add-to-cart / conversion rate, zero-result rate, visual diversity, and p99 latency (&lt; 200 ms).</p></details>
+    <details><summary>Follow-up: How do you stop ten identical listings of the same product from filling row one?</summary><p>In Stage 3 re-ranking (section 04), cluster or deduplicate candidates using perceptual hashes (pHash) or high cosine similarity (&gt;0.96) plus seller/brand diversity caps before slicing the final top 20.</p></details>
+  </div>
+</section>
+
+<section id="sources">
+  <div class="sh"><span class="n">12</span><h2>Sources and glossary</h2></div>
+  <ul class="cap rows">
+    <li><a href="https://arxiv.org/abs/2103.00020" target="_blank" rel="noopener">Radford et al. (2021) — Learning Transferable Visual Models From Natural Language Supervision (CLIP)</a> · 400M image-text contrastive pretraining; 512-d shared embedding for ViT-B/32.</li>
+    <li><a href="https://doi.org/10.1145/2959100.2959190" target="_blank" rel="noopener">Covington et al. (RecSys 2016) — Deep Neural Networks for YouTube Recommendations</a> · Industrial two-stage funnel (Candidate Generation → Ranking) and freshness handling.</li>
+    <li><a href="https://doi.org/10.1145/3298689.3346996" target="_blank" rel="noopener">Yi et al. (RecSys 2019) — Sampling-Bias-Corrected Neural Modeling for Large Corpus Item Recommendations</a> · Streaming frequency correction for in-batch negative sampling in Two-Tower retrieval.</li>
+    <li><a href="https://arxiv.org/abs/1908.01707" target="_blank" rel="noopener">Zhai et al. (2019) — Learning a Unified Embedding for Visual Search at Pinterest</a> &amp; <a href="https://arxiv.org/abs/2006.10866" target="_blank" rel="noopener">Shop The Look (2020)</a> · Multi-task visual search embeddings and shopping pipeline.</li>
+    <li><a href="https://arxiv.org/abs/1603.09320" target="_blank" rel="noopener">Malkov &amp; Yashunin (2016/2020) — HNSW</a> &amp; <a href="https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index" target="_blank" rel="noopener">FAISS Wiki: Guidelines to choose an index</a> · Memory formula <span class="mono">(d×4 + M×2×4)</span> bytes/vector for HNSW (with graph degree <span class="mono">M</span>) vs. <span class="mono">m</span>-byte Product Quantization codes.</li>
+    <li><a href="https://arxiv.org/abs/1908.10396" target="_blank" rel="noopener">Guo et al. (ICML 2020) — Accelerating Large-Scale Inference with Anisotropic Vector Quantization (ScaNN)</a> · High-recall compressed maximum inner-product search.</li>
+    <li><a href="https://developers.google.com/machine-learning/guides/rules-of-ml" target="_blank" rel="noopener">Martin Zinkevich — Rules of Machine Learning (Google)</a> · Rules #29, #32, and #37 on serving-time feature logging and measuring training-serving skew.</li>
+  </ul>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-two-tower"><dt>Two-Tower</dt><dd>A dual-encoder retrieval architecture with separate Query and Item neural networks whose outputs only interact via a dot product or cosine similarity, letting item vectors be precomputed offline.</dd></div>
+    <div class="gl-i" id="g-cross-encoder"><dt>Cross-Encoder</dt><dd>A joint ranking network that takes [query + user + item] together across hidden layers. Far more accurate for price and user-item cross-features, but only fast enough for the top few hundred candidates.</dd></div>
+    <div class="gl-i" id="g-embedding"><dt>embedding</dt><dd>A compact list of floating-point numbers (e.g., 512 dimensions) capturing semantic and visual similarity so nearby vectors represent visually similar items.</dd></div>
+    <div class="gl-i" id="g-vit"><dt>ViT (Vision Transformer)</dt><dd>A neural backbone that splits an image into small patches and processes them with self-attention layers to produce a visual embedding.</dd></div>
+    <div class="gl-i" id="g-ann"><dt>ANN (Approximate Nearest Neighbor)</dt><dd>Sub-linear vector search trading a few percent of exact recall for graph indexes—or more under heavy compression—for millisecond search over millions of vectors (section 07).</dd></div>
+    <div class="gl-i" id="g-mips"><dt>MIPS (Maximum Inner Product Search)</dt><dd>Finding the catalog vectors whose dot product with the query vector is largest; identical to cosine similarity when vectors are L2-normalized.</dd></div>
+    <div class="gl-i" id="g-hnsw"><dt>HNSW (Hierarchical Navigable Small World)</dt><dd>A multi-layer proximity graph index offering fast search and high recall, storing raw vectors plus graph links (<span class="mono">d×4 + M×8</span> bytes/item for graph degree <span class="mono">M</span>) in RAM.</dd></div>
+    <div class="gl-i" id="g-ivf-pq"><dt>IVF-PQ (Inverted File + Product Quantization)</dt><dd>Partitions vectors into Voronoi clusters (nearest-centroid cells from k-means) and compresses sub-vectors into <span class="mono">m</span>-byte PQ codes plus an 8-byte item ID (~72 B/vector for <span class="mono">m=64</span>).</dd></div>
+    <div class="gl-i" id="g-scann"><dt>ScaNN (AVQ)</dt><dd>Google Research's vector search algorithm using Anisotropic Vector Quantization (AVQ) to preserve accuracy specifically in the direction of high inner-product scores.</dd></div>
+    <div class="gl-i" id="g-clip"><dt>CLIP</dt><dd>OpenAI's contrastively pretrained vision-language encoder trained on 400M (image, text) pairs; its ViT-B/32 variant outputs 512-dimensional normalized embeddings.</dd></div>
+    <div class="gl-i" id="g-contrastive-loss"><dt>contrastive loss</dt><dd>A training objective that pulls matching (query, item) embeddings closer in vector space while pushing mismatched pairs apart.</dd></div>
+    <div class="gl-i" id="g-infonce"><dt>InfoNCE</dt><dd>A softmax-based contrastive loss over one positive pair and many negatives in a batch, maximizing normalized similarity for true clicks/matches.</dd></div>
+    <div class="gl-i" id="g-hard-negatives"><dt>hard negatives</dt><dd>Negative items that look visually close to the query (for example, same shoe style in the wrong brand or unclicked lookalikes) mined to sharpen retrieval boundaries.</dd></div>
+    <div class="gl-i" id="g-sampling-bias"><dt>sampling bias</dt><dd>Distortion caused when popular items appear too frequently as random in-batch negatives unless logits are corrected by item frequency.</dd></div>
+    <div class="gl-i" id="g-cold-start"><dt>cold-start</dt><dd>The inability of ID-based collaborative filtering to recommend for brand-new inputs or items that have zero prior clicks or purchases.</dd></div>
+    <div class="gl-i" id="g-feature-store"><dt>feature store</dt><dd>Dual offline/online storage serving consistent, low-latency item and user features (such as price, stock, and rolling CTR) to models.</dd></div>
+    <div class="gl-i" id="g-training-serving-skew"><dt>training-serving skew</dt><dd>Silent quality degradation caused when features or distributions seen during offline model training differ from live serving inputs.</dd></div>
+    <div class="gl-i" id="g-phash"><dt>perceptual hash (pHash)</dt><dd>A compact visual fingerprint of an image that stays nearly identical under resizing or re-encoding, used to cache viral pastes and collapse duplicate listings.</dd></div>
+    <div class="gl-i" id="g-circuit-breaker"><dt>circuit breaker</dt><dd>A fail-fast guard that stops sending traffic to a slow or failing dependency (such as Cross-Encoder) after repeated timeouts, routing straight to fallback.</dd></div>
+    <div class="gl-i" id="g-hedged-read"><dt>hedged read</dt><dd>Sending a backup request to a second replica if the primary shard does not answer within a short tail-latency threshold, cutting p99 spikes.</dd></div>
+    <div class="gl-i" id="g-distillation"><dt>model distillation</dt><dd>Training a small, fast student ranker (or quantized FP16/INT8 TensorRT graph) to mimic a heavy teacher Cross-Encoder at a fraction of the GPU latency.</dd></div>
+    <div class="gl-i" id="g-geodns"><dt>GeoDNS</dt><dd>DNS routing that steers users to the closest healthy regional data center and shifts traffic away automatically if a whole region fails.</dd></div>
+    <div class="gl-i" id="g-parquet"><dt>Parquet &amp; TensorRT</dt><dd>Parquet is a columnar file format for compact offline training logs; TensorRT optimizes neural inference with FP16/INT8 quantization on GPUs.</dd></div>
+    <div class="gl-i" id="g-voronoi"><dt>Voronoi cell</dt><dd>A spatial region around one cluster centroid where every vector inside is closer to that centroid than to any other, letting IVF search scan only nearby cells.</dd></div>
+  </dl>
+</section>
+</main>
+</div>
+<footer>Part of <a href="../../#system-design">System Design</a>. Estimates derive from the section 03 sliders; industry figures cite section 12 sources; illustrative scenario numbers are labelled as such.</footer>
+
+<script src="../assets/kit.js"></script>
+<script>
+SD.setGlossary([
+  ["Two-Tower","two-tower"],
+  ["Cross-Encoder","cross-encoder"],
+  ["embedding","embedding"],
+  ["embeddings","embedding"],
+  ["ViT","vit"],
+  ["ANN","ann"],
+  ["MIPS","mips"],
+  ["HNSW","hnsw"],
+  ["IVF-PQ","ivf-pq"],
+  ["ScaNN","scann"],
+  ["AVQ","scann"],
+  ["CLIP","clip"],
+  ["contrastive loss","contrastive-loss"],
+  ["InfoNCE","infonce"],
+  ["hard negatives","hard-negatives"],
+  ["sampling bias","sampling-bias"],
+  ["cold-start","cold-start"],
+  ["feature store","feature-store"],
+  ["Feature Store","feature-store"],
+  ["training-serving skew","training-serving-skew"],
+  ["perceptual hash","phash"],
+  ["pHash","phash"],
+  ["circuit breaker","circuit-breaker"],
+  ["hedged read","hedged-read"],
+  ["hedged reads","hedged-read"],
+  ["model distillation","distillation"],
+  ["distilled","distillation"],
+  ["GeoDNS","geodns"],
+  ["Parquet","parquet"],
+  ["TensorRT","parquet"],
+  ["FP16/INT8","parquet"],
+  ["Voronoi","voronoi"]
+]);
+
+/* ---------- Section 01: Era Evolution Visual ---------- */
+(function(){
+  const svg=$('#era-svg'),ctl=$('#era-ctl'),st=$('#era-stats'),nb=$('#era-note');
+  const modes=[
+    {id:'bm25',l:'1. Keyword / BM25',
+      title:'Era 1: Text & Tag Matching (BM25)',verdict:'Fails unlabeled photos',ok:false,
+      flow:['Pasted Photo','No Text Tokens','Inverted Index','0 Results'],
+      lat:'~10 ms',recall:'0% (unlabeled)',pers:'None',cost:'Low (illustrative)',
+      note:'Early search matched typed keywords against manual product tags. A pasted photo has raw pixels and no text query, so keyword matching breaks unless tags already exist.'},
+    {id:'cf',l:'2. Collaborative Filtering',
+      title:'Era 2: User-Item Matrix Factorization',verdict:'Fails cold-start paste',ok:false,
+      flow:['Pasted Photo','No Item ID / Clicks','Co-visit Matrix','Cold-Start Miss'],
+      lat:'~15 ms',recall:'0% (new image)',pers:'User-only',cost:'Low (illustrative)',
+      note:'Collaborative filtering needs click or purchase history ("users who bought X bought Y"). A newly pasted photo is a brand-new input with zero prior interactions.'},
+    {id:'cross',l:'3. Single Cross-Encoder',
+      title:'Era 3: All-in-One Heavy Model Over Catalog',verdict:'Too slow at scale',ok:false,
+      flow:['Pasted Photo','Pair with 20M Items','20M Cross-Passes','Hours (Timeout)'],
+      lat:'Hours!',recall:'~99% (illustrative)',pers:'Full cross',cost:'Prohibitive',
+      note:'Running one joint neural network over [pasted image + user + candidate] for all 20M items captures every detail, but scanning 20M pairs per request takes hours at ~1K–5K pairs/s/GPU instead of ~100 ms.'},
+    {id:'two',l:'4. Two-Stage Funnel (Chosen)',
+      title:'Two-Stage Funnel: Two-Tower + Cross-Encoder',verdict:'Fast + personalized',ok:true,
+      flow:['Pasted Photo','Stage 1 + Cache (60ms)','Cross-Encoder (35ms)','Stage 3 Rules (5ms)'],
+      lat:'~100 ms',recall:'High (top-500)',pers:'Full Stage 2',cost:'Balanced GPU',
+      note:'Two-Tower precomputes item vectors offline so live ANN + Redis hydration finish in ~60 ms (section 04). Only the top 500 candidates go through the expensive Cross-Encoder.'}
+  ];
+  function draw(id){
+    const m=modes.find(x=>x.id===id)||modes[3];
+    clear(svg);svg.setAttribute('viewBox','0 0 760 286');
+    R(svg,12,12,736,262,'fill:var(--surface-2);stroke:var(--line);stroke-width:1',{rx:14});
+    T(svg,30,42,m.title,{style:'font-size:14px;font-weight:800'});
+    const badgeFill=m.ok?'var(--ok)':'var(--bad)';
+    R(svg,554,22,176,28,`fill:${badgeFill}`,{rx:14});
+    T(svg,642,40,m.verdict,{'text-anchor':'middle',style:'font-size:11.5px;font-weight:700;fill:var(--on-accent)'});
+
+    // Left pasted image card
+    R(svg,26,72,140,126,'fill:var(--surface);stroke:var(--accent);stroke-width:1.6;stroke-dasharray:5 3',{rx:12});
+    T(svg,96,94,'PASTED IMAGE',{'text-anchor':'middle',style:'font-size:11px;font-weight:700;fill:var(--accent)'});
+    P(svg,'M56,150 Q70,120 90,136 Q110,150 136,146 L136,162 L54,162 Z','fill:var(--g0);stroke:var(--ink);stroke-width:1.5');
+    L(svg,54,162,136,162,'stroke:var(--ink);stroke-width:2.5');
+    T(svg,96,184,'pixels only · no ID',{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--muted)'});
+
+    // Pipeline boxes
+    const xs=[194,378,562], fills=m.ok?['var(--g1)','var(--g3)','var(--g0)']:['var(--g2)','var(--idle)','var(--g0)'];
+    for(let i=0;i<3;i++){
+      const x=xs[i],y=92,w=166,h=86;
+      const sx=i===0?166:xs[i-1]+166;
+      L(svg,sx,135,x-4,135,`stroke:${m.ok?'var(--accent)':'var(--bad)'};stroke-width:2`).setAttribute('marker-end',m.ok?'url(#sdArrCur)':'url(#sdArr)');
+      const boxFill=i===2&&!m.ok?'var(--bad)':fills[i];
+      R(svg,x,y,w,h,`fill:${boxFill};stroke:var(--line);stroke-width:1.2`,{rx:10});
+      const isIdle=!m.ok&&i===1;
+      const txtCol=(i===2&&!m.ok)?'var(--on-accent)':isIdle?'var(--ink)':'var(--on-fill)';
+      T(svg,x+w/2,y+36,m.flow[i+1],{'text-anchor':'middle',style:`font-size:11px;font-weight:800;fill:${txtCol}`});
+      const sub=i===0?(m.id==='two'?'prep·ViT·ANN·Redis':'Step 1'):i===1?(m.id==='two'?'500 → 50 cross-score':'Step 2'):(m.id==='two'?'50 → 20 · pHash':'Outcome');
+      T(svg,x+w/2,y+56,sub,{'text-anchor':'middle',style:`font-size:10.5px;fill:${txtCol};opacity:.9`});
+    }
+
+    // Bottom schematic latency bar
+    T(svg,26,228,'Latency budget (schematic):',{style:'font-size:11.5px;font-weight:700;fill:var(--muted)'});
+    R(svg,250,214,480,22,'fill:var(--surface);stroke:var(--line)',{rx:6});
+    const bw=m.id==='cross'?476:m.id==='two'?216:46;
+    const bcol=m.id==='cross'?'var(--bad)':m.id==='two'?'var(--ok)':'var(--muted)';
+    R(svg,252,216,bw,18,`fill:${bcol}`,{rx:4});
+    if(m.id==='cross'){
+      L(svg,558,213,566,237,'stroke:var(--surface);stroke-width:3');
+      L(svg,566,213,574,237,'stroke:var(--surface);stroke-width:3');
+    }
+    L(svg,470,208,470,244,'stroke:var(--ink);stroke-width:1.5;stroke-dasharray:3 2');
+    T(svg,470,256,'100 ms target (schematic · illustrative)',{'text-anchor':'middle',style:'font-size:10.5px;font-weight:600;fill:var(--muted)'});
+    T(svg,m.id==='cross'?262:252+bw+8,229,m.lat,{style:`font-size:11.5px;font-weight:800;fill:${m.id==='cross'?'var(--on-accent)':'var(--ink)'}`});
+
+    stats(st,[
+      {v:m.lat,l:'Serving latency',c:m.id==='cross'?'warn':m.ok?'good':''},
+      {v:m.recall,l:'Visual recall',c:m.ok?'good':'warn'},
+      {v:m.pers,l:'Personalization'},
+      {v:m.cost,l:'Compute cost'}
+    ]);
+    nb.innerHTML=glink(m.note);
+  }
+  seg(ctl,modes.map(m=>({l:m.l,v:m.id})),'two',draw);
+  draw('two');
+})();
+
+/* ---------- Section 03: Back-of-Envelope Estimator ---------- */
+const EST_INPUTS=[
+  {id:'dau',label:'DAU (daily users)',min:1e6,max:1e8,step:1e6,value:2e7,fmt:SD.fmt.num},
+  {id:'qpu',label:'queries / user / day',min:0.1,max:5,step:0.1,value:0.5,fmt:v=>v.toFixed(1)},
+  {id:'peak',label:'peak ÷ average',min:1,max:8,step:0.5,value:3,fmt:v=>v.toFixed(1)+'×'},
+  {id:'items',label:'catalog items',min:1e6,max:1e8,step:1e6,value:2e7,fmt:SD.fmt.num},
+  {id:'dim',label:'embedding dims (fp32)',min:128,max:1024,step:128,value:512,fmt:v=>v+' d'},
+  {id:'k',label:'Stage 1 top-K',min:100,max:1000,step:50,value:500,fmt:SD.fmt.num},
+  {id:'img',label:'KB / pasted image',min:50,max:2000,step:50,value:400,fmt:v=>v+' KB'},
+  {id:'ret',label:'log retention (days)',min:7,max:365,step:7,value:90,fmt:v=>v+' d'},
+  {id:'gpu',label:'ranker items/s / GPU',min:5000,max:50000,step:5000,value:15000,fmt:SD.fmt.num}
+];
+SD.estimator('#est',{svg:'#est-svg',
+  inputs:EST_INPUTS,
+  outputs:[
+    {label:'queries/s (avg)',f:v=>v.dau*v.qpu/86400,fmt:'qps',formula:'DAU × q/user ÷ 86 400'},
+    {label:'queries/s (peak)',f:v=>v.dau*v.qpu/86400*v.peak,fmt:'qps',formula:'avg QPS × peak factor',warn:x=>x>10000},
+    {label:'ingress / s (peak)',f:v=>v.dau*v.qpu/86400*v.peak*v.img*1024,fmt:'bytes',formula:'peak QPS × image KB (per s)'},
+    {label:'HNSW RAM (M=32)',f:v=>v.items*(v.dim*4+256),fmt:'bytes',formula:'items × (dims×4 + 32×8)',warn:x=>x>128e9},
+    {label:'Redis cache size',f:v=>v.items*512+v.dau*512,fmt:'bytes',formula:'items×512B + DAU×512B'},
+    {label:'log storage (ret)',f:v=>v.dau*v.qpu*20*1024*v.ret,fmt:'bytes',formula:'queries/d × 20 KB × retention'},
+    {label:'ranker items/s',f:v=>v.dau*v.qpu/86400*v.peak*v.k,fmt:'qps',formula:'peak QPS × Stage 1 top-K',warn:x=>x>5e6},
+    {label:'ranker GPUs (pk)',f:v=>Math.ceil((v.dau*v.qpu/86400*v.peak*v.k)/v.gpu),fmt:'num',formula:'ranker items/s ÷ GPU cap',warn:x=>x>64}
+  ]
+});
+document.querySelectorAll('#est input[type=range]').forEach((el,i)=>{el.dataset.id=EST_INPUTS[i].id;});
+
+function readEstValues(){
+  const v={};
+  document.querySelectorAll('#est input[type=range]').forEach(el=>{v[el.dataset.id]=+el.value;});
+  return v;
+}
+function syncDerived(){
+  const v=readEstValues();
+  const qps=v.dau*v.qpu/86400, pqps=qps*v.peak;
+  const bw=pqps*v.img*1024;
+  const hnsw=v.items*(v.dim*4+256), pq=v.items*72;
+  const cache=v.items*512+v.dau*512, logs=v.dau*v.qpu*20*1024*v.ret;
+  const rank=pqps*v.k, gpus=Math.ceil(rank/v.gpu);
+  const set=(id,val)=>{const el=$(id);if(el)el.textContent=val;};
+  set('#r-qps',SD.fmt.qps(qps));
+  set('#r-pqps',SD.fmt.qps(pqps));
+  set('#r-bw',SD.fmt.bytes(bw)+'/s');
+  set('#r-items',SD.fmt.num(v.items)+' items');
+  set('#r-dim',v.dim+' d');
+  set('#r-ram',SD.fmt.bytes(hnsw));
+  set('#r-pq',SD.fmt.bytes(pq));
+  set('#r-cache',SD.fmt.bytes(cache));
+  set('#r-log',SD.fmt.bytes(logs));
+  set('#r-rank',SD.fmt.qps(rank));
+  set('#r-gpus',SD.fmt.num(gpus)+' GPUs');
+  if(window._ddRefresh)window._ddRefresh();
+  if(window._scaleRefresh)window._scaleRefresh();
+}
+$('#est').addEventListener('input',syncDerived);
+
+/* ---------- Section 04: API & 100 ms Latency Waterfall ---------- */
+(function(){
+  const svg=$('#lat-svg'),ctl=$('#lat-ctl'),st=$('#lat-stats'),nb=$('#lat-note');
+  const scenarios=[
+    {id:'cold',l:'Cold Pasted Image (100 ms)',total:'100 ms',ok:true,
+      bars:[
+        {name:'1. Preprocess + NSFW',s:0,d:10,fill:'var(--g2)',desc:'resize · safety check'},
+        {name:'2. Query Tower (ViT)',s:10,d:25,fill:'var(--g1)',desc:'live GPU embed'},
+        {name:'3. HNSW ANN Search',s:35,d:15,fill:'var(--g3)',desc:'top 500 IDs'},
+        {name:'4. Redis Hydration',s:50,d:10,fill:'var(--g0)',desc:'MGET 500 + user'},
+        {name:'5. Cross-Encoder',s:60,d:35,fill:'var(--accent)',desc:'500 → 50 scored'},
+        {name:'6. Diversity & Stock',s:95,d:5,fill:'var(--ok)',desc:'dedupe → 20'}
+      ],
+      note:'Standard pasted image: Query Tower (~25 ms) and Cross-Encoder (~35 ms) dominate GPU time, staying right at the ~100 ms budget.'},
+    {id:'cache',l:'Viral pHash Hit (56 ms)',total:'56 ms',ok:true,
+      bars:[
+        {name:'1. Preprocess + pHash',s:0,d:6,fill:'var(--g2)',desc:'hash lookup hit'},
+        {name:'2. Query Tower (Skipped)',s:6,d:0,fill:'var(--idle)',desc:'cached top-500'},
+        {name:'3. ANN (Skipped)',s:6,d:0,fill:'var(--idle)',desc:'reused from Redis'},
+        {name:'4. Redis Hydration',s:6,d:10,fill:'var(--g0)',desc:'fresh stock + user'},
+        {name:'5. Cross-Encoder',s:16,d:35,fill:'var(--accent)',desc:'user-personalized'},
+        {name:'6. Diversity & Stock',s:51,d:5,fill:'var(--ok)',desc:'final top 20'}
+      ],
+      note:'When a viral meme or catalog crop matches an existing perceptual hash in Redis, we skip Query Tower + ANN and still personalize Stage 2 per user.'},
+    {id:'deg',l:'Breaker Open Fallback (60 ms)',total:'60 ms',ok:false,
+      bars:[
+        {name:'1. Preprocess + NSFW',s:0,d:10,fill:'var(--g2)',desc:'resize · safety check'},
+        {name:'2. Query Tower (ViT)',s:10,d:25,fill:'var(--g1)',desc:'live GPU embed'},
+        {name:'3. HNSW ANN Search',s:35,d:15,fill:'var(--g3)',desc:'top 500 IDs'},
+        {name:'4. Redis Hydration',s:50,d:6,fill:'var(--g0)',desc:'stock filter only'},
+        {name:'5. Ranker (Breaker Open)',s:56,d:0,fill:'var(--bad)',desc:'fail fast (<1 ms)'},
+        {name:'6. ANN Order + Stock',s:56,d:4,fill:'var(--ok)',desc:'dot-product top 20'}
+      ],
+      note:'Once repeated 45 ms deadlines trip the circuit breaker, shed requests skip Stage 2 immediately (<1 ms) and return stock-filtered Stage 1 matches in ~60 ms (only the tripping probe pays ~101 ms).'}
+  ];
+  function draw(id){
+    const sc=scenarios.find(x=>x.id===id)||scenarios[0];
+    clear(svg);svg.setAttribute('viewBox','0 0 760 278');
+    R(svg,10,10,740,258,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
+    const x0=210,wMax=420,scale=wMax/110;
+    [0,25,50,75,100].forEach(ms=>{
+      const x=x0+ms*scale;
+      L(svg,x,34,x,238,`stroke:${ms===100?'var(--bad)':'var(--line)'};stroke-width:${ms===100?1.8:1};${ms===100?'stroke-dasharray:4 3;':''}`);
+      T(svg,x,26,ms+' ms',{'text-anchor':'middle',style:`font-size:10.5px;font-weight:700;fill:${ms===100?'var(--bad)':'var(--muted)'}`});
+    });
+    sc.bars.forEach((b,i)=>{
+      const y=48+i*32;
+      T(svg,x0-12,y+16,b.name,{'text-anchor':'end',style:'font-size:11.5px;font-weight:600'});
+      if(b.d>0){
+        const bx=x0+b.s*scale,bw=Math.max(8,b.d*scale);
+        R(svg,bx,y+3,bw,20,`fill:${b.fill}`,{rx:5});
+        T(svg,bx+bw+8,y+17,`${b.d} ms · ${b.desc}`,{style:'font-size:10.5px;fill:var(--ink)'});
+      }else{
+        R(svg,x0+b.s*scale,y+7,8,12,`fill:${b.fill}`,{rx:3});
+        T(svg,x0+b.s*scale+14,y+17,`0 ms · ${b.desc}`,{style:'font-size:10.5px;fill:var(--muted)'});
+      }
+    });
+    stats(st,[
+      {v:sc.total,l:'End-to-end latency',c:sc.ok?'good':'warn'},
+      {v:sc.id==='cold'?'100%':sc.id==='cache'?'100% (cached)':'Stage 1 only',l:'Ranking quality'},
+      {v:'20 items',l:'Returned to user'}
+    ]);
+    nb.innerHTML=glink(sc.note);
+  }
+  seg(ctl,scenarios.map(s=>({l:s.l,v:s.id})),'cold',draw);
+  draw('cold');
+})();
+
+/* ---------- Section 05: Storage & Access-Pattern Map ---------- */
+(function(){
+  const svg=$('#data-svg'),ctl=$('#data-ctl'),nb=$('#data-note');
+  const views=[
+    {id:'all',l:'All 4 Stores',active:['obj','vec','fs','log'],
+      note:'Each store matches one access pattern: object storage for pixels, RAM-backed ANN graphs for cosine search, Redis for batched hydration, and Kafka/Parquet logs for skew-free retraining.'},
+    {id:'read',l:'Online Read Path',active:['vec','fs'],
+      note:'On a pasted query, live serving hits only the Vector Index (top-500 ANN IDs) and Redis Feature Store (one pipelined MGET for prices, stock, and user history).'},
+    {id:'write',l:'Offline & Training Path',active:['obj','vec','log'],
+      note:'Catalog changes read raw images from Object Storage, embed them via Item Tower into Vector Index, while serving logs flow from Kafka to Parquet to retrain both towers.'}
+  ];
+  const cards=[
+    {id:'obj',x:20,y:24,fill:'var(--g2)',title:'Object Store (S3 / GCS)',key:'PK: img/{item_id}.webp',
+      access:'Async Item Tower & CDN thumbnails',schema:'raw_bytes · width · height · phash'},
+    {id:'vec',x:392,y:24,fill:'var(--g3)',title:'Vector Index (HNSW + Delta)',key:'ID: item_id · 10× shard: category_id',
+      access:'ANN top-500 MIPS / cosine (15 ms)',schema:'float32[512] · stock_bitmap · ver'},
+    {id:'fs',x:20,y:184,fill:'var(--g0)',title:'Online Feature Store (Redis)',key:'Keys: item:{id} · user:{id}',
+      access:'Pipelined MGET 500 items (10 ms)',schema:'price · stock · ctr_7d · user_hist[20]'},
+    {id:'log',x:392,y:184,fill:'var(--g1)',title:'Event Log (Kafka → Parquet)',key:'Key: request_id + item_id + ts',
+      access:'Append-only serving snapshot (Rule #29)',schema:'logged_features · pos · click · purchase'}
+  ];
+  function draw(id){
+    const vw=views.find(x=>x.id===id)||views[0];
+    clear(svg);svg.setAttribute('viewBox','0 0 760 338');
+    cards.forEach(c=>{
+      const on=vw.active.includes(c.id);
+      const op=on?'1':'0.28';
+      R(svg,c.x,c.y,348,136,`fill:var(--surface-2);stroke:${on?'var(--accent)':'var(--line)'};stroke-width:${on?2:1};opacity:${op}`,{rx:14});
+      R(svg,c.x+14,c.y+14,320,30,`fill:${c.fill};opacity:${op}`,{rx:8});
+      T(svg,c.x+26,c.y+34,c.title,{style:`font-size:12.5px;font-weight:800;fill:var(--on-fill);opacity:${op}`});
+      T(svg,c.x+18,c.y+66,c.key,{style:`font-size:11.5px;font-weight:700;fill:var(--ink);opacity:${op}`});
+      T(svg,c.x+18,c.y+89,c.access,{style:`font-size:11.5px;fill:var(--accent);font-weight:600;opacity:${op}`});
+      T(svg,c.x+18,c.y+113,c.schema,{style:`font-size:11px;fill:var(--muted);opacity:${op}`});
+    });
+    nb.innerHTML=glink(vw.note);
+  }
+  seg(ctl,views.map(v=>({l:v.l,v:v.id})),'all',draw);
+  draw('all');
+})();
+
+/* ---------- Section 06: SD.arch Interactive Architecture ---------- */
+SD.arch('#arch-svg',{
+  viewBox:[780,470],controls:'#arch-ctl',note:'#arch-note',
+  nodes:[
+    {id:'u',label:'User Client',sub:'paste / crop',x:16,y:28,w:152,h:54,kind:'client'},
+    {id:'gw',label:'API Gateway',sub:'resize · NSFW',x:206,y:28,w:156,h:54,kind:'edge'},
+    {id:'rec',label:'Rec Service',sub:'orchestrator',x:398,y:28,w:156,h:54,kind:'service'},
+    {id:'qt',label:'Query Tower',sub:'live ViT GPU',x:590,y:28,w:172,h:54,kind:'worker'},
+
+    {id:'kafka',label:'Feature Log',sub:'Kafka → train',x:16,y:180,w:152,h:54,kind:'queue'},
+    {id:'rank',label:'Cross-Encoder',sub:'Stage 2 GPU',x:206,y:180,w:156,h:54,kind:'worker'},
+    {id:'fs',label:'Feature Store',sub:'Redis MGET',x:398,y:180,w:156,h:54,kind:'cache'},
+    {id:'vdb',label:'Vector Index',sub:'HNSW + delta',x:590,y:180,w:172,h:54,kind:'store'},
+
+    {id:'cat',label:'Catalog DB',sub:'images · meta',x:206,y:332,w:156,h:54,kind:'store'},
+    {id:'it',label:'Item Tower',sub:'batch + stream',x:398,y:332,w:156,h:54,kind:'worker'}
+  ],
+  edges:[
+    {from:'u',to:'gw'},{from:'gw',to:'rec'},{from:'rec',to:'qt'},
+    {from:'rec',to:'vdb'},{from:'rec',to:'fs'},{from:'rec',to:'rank'},
+    {from:'rec',to:'kafka'},{from:'kafka',to:'it',dashed:true},
+    {from:'cat',to:'it'},{from:'it',to:'vdb'},{from:'it',to:'fs'}
+  ],
+  flows:[
+    {name:'Online Recommendation (~100 ms)',steps:[
+      {from:'u',to:'gw',note:'User pastes or crops an image; POST /v1/recommendations/by-image hits the API Gateway.'},
+      {from:'gw',to:'rec',note:'Gateway normalizes pixels, checks pHash cache, runs a fast NSFW classifier (&lt;10 ms), and forwards to Rec Service.'},
+      {from:'rec',to:'qt',note:'Query Tower encodes only the pasted pixels + crop box into a 512-d float32 embedding (~25 ms); keeping Stage 1 user-free makes the pHash cache valid.'},
+      {from:'rec',to:'vdb',note:'Stage 1: ANN search over HNSW + real-time delta shard pulls top 500 visually similar item IDs (~15 ms).'},
+      {from:'rec',to:'fs',note:'One pipelined Redis MGET fetches live price, stock, rolling CTR, pHash, and user history for those 500 IDs (~10 ms).'},
+      {from:'rec',to:'rank',note:'Stage 2: Cross-Encoder scores [query + user + item] cross-features over the 500 candidates (~35 ms).'},
+      {from:'rec',to:'kafka',note:'Log serving-time feature snapshots and shown item IDs asynchronously to Kafka → Parquet (Rule #29) to prevent training-serving skew.'},
+      {from:'gw',to:'u',note:'Stage 3 drops out-of-stock and near-duplicate listings, returning the top 20 recommendations via Gateway in ~100 ms.'}
+    ]},
+    {name:'Catalog Ingestion (Offline + Delta)',steps:[
+      {from:'cat',to:'it',note:'New or updated catalog items stream via change-data-capture into the Item Tower GPU pool.'},
+      {from:'it',to:'vdb',note:'Item Tower computes version-tagged vectors and writes them into the in-memory delta shard (merged nightly into main HNSW).'},
+      {from:'it',to:'fs',note:'Updated product metadata, perceptual hashes, and initial attributes sync into the Redis Feature Store.'}
+    ]},
+    {name:'Feedback & Retraining Loop',steps:[
+      {from:'u',to:'gw',note:'User clicks or purchases a recommended item; POST /v1/events/feedback fires asynchronously.'},
+      {from:'gw',to:'rec',note:'Event ingester attaches request_id and impression position.'},
+      {from:'rec',to:'kafka',note:'Clicks join with the exact serving-time feature snapshot logged in Kafka → Parquet.'},
+      {from:'kafka',to:'it',note:'Offline trainer updates both towers jointly using InfoNCE contrastive loss, sampling-bias correction, and hard negatives.'}
+    ]}
+  ]
+});
+
+/* ---------- Section 07: Deep Dive Interactive Visual ---------- */
+(function(){
+  const svg=$('#dd-svg'),ctl=$('#dd-ctl'),st=$('#dd-stats'),nb=$('#dd-note');
+  let mode='space';
+  function draw(){
+    const est=readEstValues();
+    clear(svg);svg.setAttribute('viewBox','0 0 760 370');
+    if(mode==='space'){
+      // Left: Split Training -> Serving diagram
+      R(svg,14,14,344,342,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
+      T(svg,30,40,'JOINT TRAINING → SPLIT SERVING',{style:'font-size:12px;font-weight:800;fill:var(--accent)'});
+      R(svg,32,62,190,68,'fill:var(--g1);stroke:var(--line)',{rx:10});
+      T(svg,127,90,'Query Tower',{'text-anchor':'middle',style:'font-size:12.5px;font-weight:800;fill:var(--on-fill)'});
+      T(svg,127,110,'Live pixels only (~25 ms)',{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--on-fill)'});
+
+      R(svg,32,250,190,68,'fill:var(--g3);stroke:var(--line)',{rx:10});
+      T(svg,127,278,'Item Tower',{'text-anchor':'middle',style:'font-size:12.5px;font-weight:800;fill:var(--on-fill)'});
+      T(svg,127,298,'Image + meta OFFLINE once',{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--on-fill)'});
+
+      L(svg,127,130,242,182,'stroke:var(--accent);stroke-width:2').setAttribute('marker-end','url(#sdArrCur)');
+      L(svg,127,250,242,202,'stroke:var(--ok);stroke-width:2').setAttribute('marker-end','url(#sdArr)');
+      R(svg,246,166,94,52,'fill:var(--surface);stroke:var(--accent);stroke-width:1.8',{rx:10});
+      T(svg,293,188,'dot(q, v)',{'text-anchor':'middle',style:'font-size:12px;font-weight:800'});
+      T(svg,293,205,'InfoNCE',{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--muted)'});
+
+      T(svg,32,162,'q ∈ R^'+est.dim,{style:'font-size:11px;font-weight:700;fill:var(--accent)'});
+      T(svg,32,232,'v ∈ R^'+est.dim,{style:'font-size:11px;font-weight:700;fill:var(--ok)'});
+      T(svg,30,340,'No cross-layers → offline item vectors!',{style:'font-size:10.5px;fill:var(--muted)'});
+
+      // Right: L2 unit circle (all normalized vectors sit on the circle r=114)
+      R(svg,374,14,372,342,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
+      T(svg,392,40,'SHARED L2 UNIT CIRCLE (COSINE / MIPS)',{style:'font-size:12px;font-weight:800;fill:var(--accent)'});
+      const cx=558,cy=198,r=112;
+      C(svg,cx,cy,r,'fill:var(--surface);stroke:var(--line);stroke-width:1.4;stroke-dasharray:5 4');
+      // Retrieval cone (-0.42 rad to +0.26 rad)
+      const a1=-0.42,a2=0.26,qa=-0.26;
+      P(svg,`M${cx},${cy} L${cx+r*Math.cos(a1)},${cy+r*Math.sin(a1)} A${r},${r} 0 0,1 ${cx+r*Math.cos(a2)},${cy+r*Math.sin(a2)} Z`,'fill:var(--accent-soft);opacity:.7');
+      const qx=cx+r*Math.cos(qa),qy=cy+r*Math.sin(qa);
+      L(svg,cx,cy,qx,qy,'stroke:var(--accent);stroke-width:2.5');
+      C(svg,qx,qy,7,'fill:var(--accent)');
+      T(svg,qx-14,qy-12,'★ Query q',{'text-anchor':'end',style:'font-size:11px;font-weight:800;fill:var(--accent)'});
+
+      // Positives on the unit circle arc inside cone
+      [-0.08,0.06,0.20].forEach(a=>C(svg,cx+r*Math.cos(a),cy+r*Math.sin(a),5,'fill:var(--ok)'));
+      T(svg,cx+r+4,cy+44,'Positives',{'text-anchor':'end',style:'font-size:10.5px;font-weight:700;fill:var(--ok)'});
+      T(svg,cx+r+4,cy+58,'(pulled in)',{'text-anchor':'end',style:'font-size:10px;fill:var(--ok)'});
+
+      // Hard negative on circle outside cone, pushed along arc
+      const ha=-1.18,hx=cx+r*Math.cos(ha),hy=cy+r*Math.sin(ha);
+      C(svg,hx,hy,6,'fill:var(--bad)');
+      L(svg,hx,hy,hx-26,hy-8,'stroke:var(--bad);stroke-width:1.6;stroke-dasharray:3 2').setAttribute('marker-end','url(#sdArr)');
+      T(svg,hx+8,hy+18,'Hard Negative (pushed)',{'text-anchor':'middle',style:'font-size:10.5px;font-weight:700;fill:var(--bad)'});
+
+      // Easy negatives on lower-left unit circle arc
+      const rnd=mulberry32(42);
+      for(let i=0;i<11;i++){
+        const ang=2.1+rnd()*1.55;
+        C(svg,cx+Math.cos(ang)*r,cy+Math.sin(ang)*r,4,'fill:var(--muted);opacity:.75');
+      }
+      T(svg,cx-14,cy+22,'Easy negatives',{'text-anchor':'end',style:'font-size:10.5px;fill:var(--muted)'});
+      T(svg,cx-14,cy+36,'(unit circle)',{'text-anchor':'end',style:'font-size:10px;fill:var(--muted)'});
+
+      stats(st,[
+        {v:est.dim+' d',l:'Shared vector size'},
+        {v:SD.fmt.num(est.items),l:'Precomputed item vectors'},
+        {v:'InfoNCE + log(p)',l:'Loss + bias correction'}
+      ]);
+      nb.innerHTML=glink('Training updates both encoders together; production splits them. Hard negatives (same style, wrong item) sharpen the retrieval cone while streaming frequency correction fixes popularity sampling bias.');
+    }else if(mode==='funnel'){
+      // Left: Funnel stages
+      R(svg,14,14,380,342,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
+      T(svg,30,40,'MULTI-STAGE RECOMMENDATION FUNNEL',{style:'font-size:12px;font-weight:800;fill:var(--accent)'});
+      const stages=[
+        {y:60,w:340,fill:'var(--g3)',t:'Catalog Corpus',sub:SD.fmt.num(est.items)+' items in vector index',tc:'var(--on-fill)'},
+        {y:134,w:280,fill:'var(--g1)',t:'Stage 1: Two-Tower + ANN (~15 ms)',sub:`Top ${est.k} · high visual recall`,tc:'var(--on-fill)'},
+        {y:208,w:220,fill:'var(--accent-soft)',t:'Stage 2: Cross-Encoder (~35 ms)',sub:'Top 50 · user + price + stock',tc:'var(--ink)'},
+        {y:282,w:170,fill:'var(--g0)',t:'Stage 3: Rules (~5 ms)',sub:'Top 20 · pHash dedupe',tc:'var(--on-fill)'}
+      ];
+      stages.forEach((s,i)=>{
+        const x=204-s.w/2;
+        R(svg,x,s.y,s.w,56,`fill:${s.fill};stroke:var(--line)`,{rx:10});
+        T(svg,204,s.y+24,s.t,{'text-anchor':'middle',style:`font-size:11.5px;font-weight:800;fill:${s.tc}`});
+        T(svg,204,s.y+42,s.sub,{'text-anchor':'middle',style:`font-size:10.5px;fill:${s.tc};opacity:.88`});
+        if(i<3)L(svg,204,s.y+56,204,stages[i+1].y-2,'stroke:var(--ink);stroke-width:1.6').setAttribute('marker-end','url(#sdArr)');
+      });
+
+      // Right: Why Stage 2 + 3 matter
+      R(svg,410,14,336,342,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
+      T(svg,428,40,'WHY STAGE 1 ALONE IS NOT ENOUGH',{style:'font-size:12px;font-weight:800;fill:var(--accent)'});
+      const rows=[
+        {y:64,s1:'Red Shoe · $290 · Out of stock',s2:'Red Shoe · $95 · In stock'},
+        {y:136,s1:'Red Shoe · $290 · Dup photo',s2:'Running Shoe · $110 · Brand A'},
+        {y:208,s1:'Red Shoe · $290 · Dup photo',s2:'Trail Runner · $105 · Brand B'},
+        {y:280,s1:'Red Boot · $420 · Wrong tier',s2:'White Trainer · $88 · Variety'}
+      ];
+      rows.forEach(r=>{
+        R(svg,426,r.y,304,28,'fill:var(--surface);stroke:var(--bad)',{rx:7});
+        T(svg,436,r.y+18,'Stage 1: '+r.s1,{style:'font-size:10.5px;fill:var(--bad);font-weight:600'});
+        R(svg,426,r.y+32,304,28,'fill:var(--surface);stroke:var(--ok)',{rx:7});
+        T(svg,436,r.y+50,'Stage 2+3: '+r.s2,{style:'font-size:10.5px;fill:var(--ok);font-weight:700'});
+      });
+
+      stats(st,[
+        {v:SD.fmt.num(est.items)+' → '+est.k,l:'Stage 1 compression'},
+        {v:est.k+' → 20',l:'Stage 2+3 precision'},
+        {v:'~55 ms',l:'ANN + Ranker + Rules'}
+      ]);
+      nb.innerHTML=glink('Pure visual similarity clusters near-identical seller listings and ignores price or stock. Stage 2 injects user affinity, while Stage 3 enforces diversity and stock (with Stage 1 over-fetching K×1.5 to prevent out-of-stock starvation).');
+    }else{
+      const flatRam=est.items*est.dim*4;
+      const hnswRam=est.items*(est.dim*4+256);
+      const pqRam=est.items*72;
+      const scannRam=est.items*96;
+      const ratio=Math.round(hnswRam/pqRam);
+      const idx=[
+        {name:'Flat (Exact Scan)',ram:flatRam,lat:950,rec:100,col:'var(--bad)',note:'Too slow for '+SD.fmt.num(est.items)+' items'},
+        {name:'HNSW (M=32, Pick <100M)',ram:hnswRam,lat:15,rec:98,col:'var(--ok)',note:'~15 ms budget (main + delta)'},
+        {name:'ScaNN (AVQ, >100M)',ram:scannRam,lat:14,rec:96,col:'var(--accent)',note:'~96 B/vec · anisotropic MIPS'},
+        {name:'IVF-PQ (64B+ID, Billion+)',ram:pqRam,lat:18,rec:91,col:'var(--g1)',note:ratio+'× smaller RAM footprint'}
+      ];
+      const maxRam=Math.max(...idx.map(x=>x.ram));
+      R(svg,14,14,732,342,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
+      T(svg,30,40,`RAM & TYPICAL PUBLISHED RANGES AT ${SD.fmt.num(est.items)} ITEMS × ${est.dim}D`,{style:'font-size:11.5px;font-weight:800;fill:var(--accent)'});
+      idx.forEach((x,i)=>{
+        const y=64+i*72;
+        T(svg,30,y+16,x.name,{style:'font-size:12px;font-weight:800'});
+        T(svg,30,y+34,x.note,{style:'font-size:10.5px;fill:var(--muted)'});
+        R(svg,246,y+4,218,18,'fill:var(--surface);stroke:var(--line)',{rx:5});
+        const rw=Math.max(10,(x.ram/maxRam)*214);
+        R(svg,248,y+6,rw,14,`fill:${x.col}`,{rx:3});
+        T(svg,474,y+17,SD.fmt.bytes(x.ram),{style:'font-size:11px;font-weight:700'});
+        T(svg,732,y+17,`Recall ~${x.rec}% · ~${x.lat} ms`,{'text-anchor':'end',style:'font-size:11px;font-weight:700;fill:var(--ink)'});
+      });
+
+      stats(st,[
+        {v:SD.fmt.bytes(hnswRam),l:'HNSW RAM (chosen now)',c:hnswRam>128e9?'warn':'good'},
+        {v:SD.fmt.bytes(pqRam),l:'IVF-PQ 64B+ID RAM'},
+        {v:ratio+'×',l:'Compression savings'}
+      ]);
+      nb.innerHTML=glink(`At ${SD.fmt.num(est.items)} × ${est.dim}-d, HNSW takes ${SD.fmt.bytes(hnswRam)} of RAM (FAISS formula, section 12). Latency/recall figures show illustrative published ranges; drag the section 03 catalog slider to 100M to see why ScaNN or IVF-PQ becomes mandatory.`);
+    }
+  }
+  window._ddRefresh=draw;
+  seg(ctl,[
+    {l:'1. Two-Tower Geometry',v:'space'},
+    {l:'2. Two-Stage Funnel',v:'funnel'},
+    {l:'3. ANN Index vs RAM',v:'ann'}
+  ],'space',v=>{mode=v;draw();});
+  draw();
+})();
+
+/* ---------- Section 08: Scaling & Bottlenecks ---------- */
+(function(){
+  const svg=$('#scale-svg'),ctl=$('#scale-ctl'),st=$('#scale-stats'),nb=$('#scale-note');
+  let cur='1x';
+  const levels=[
+    {id:'1x',l:'1× Baseline',mult:1,
+      bars:[
+        {k:'Query Tower GPU',pct:28,fix:'Single T4/L4 pool · FP16 batching'},
+        {k:'HNSW Index RAM',pct:35,fix:'1 unsharded node/replica (2–3 HA)'},
+        {k:'Redis Feature Store',pct:22,fix:'Pipelined MGET 500 keys (10 ms)'},
+        {k:'Cross-Encoder GPU',pct:32,fix:'Top 500 candidates in 35 ms'}
+      ],
+      note:'At 1× baseline (section 03), the unsharded HNSW index fits on one memory-optimized node per replica (2–3 replicas for HA and throughput).'},
+    {id:'10x',l:'10× Traffic & Catalog',mult:10,
+      bars:[
+        {k:'Query Tower GPU',pct:86,fix:'Fix: Redis pHash cache + TensorRT'},
+        {k:'HNSW Index RAM',pct:92,fix:'Fix: Top-2 category + global shard'},
+        {k:'Redis Feature Store',pct:68,fix:'Fix: In-process L1 cache (60s TTL)'},
+        {k:'Cross-Encoder GPU',pct:88,fix:'Fix: Dynamic fan-out cap (500 → 300)'}
+      ],
+      note:'At 10×, HNSW RAM and ranker GPUs hit saturation first. Shard by predicted category—querying top-2 predicted shards plus a small global shard—and deflect viral pastes with pHash caching.'},
+    {id:'100x',l:'100× Traffic & Catalog',mult:100,
+      bars:[
+        {k:'Query Tower GPU',pct:98,fix:'Fix: Edge resize + multi-region GPU'},
+        {k:'HNSW Index RAM',pct:100,fix:'Fix: Switch HNSW → ScaNN / IVF-PQ'},
+        {k:'Redis Feature Store',pct:90,fix:'Fix: Partition shards + AZ replicas'},
+        {k:'Cross-Encoder GPU',pct:99,fix:'Fix: Distilled Stage-2a + heavy 2b'}
+      ],
+      note:'At 100×, uncompressed HNSW RAM is unsustainable—switching to ScaNN or IVF-PQ plus a distilled two-tier ranker keeps latency near ~100 ms.'}
+  ];
+  function draw(id){
+    cur=id;
+    const lv=levels.find(x=>x.id===id)||levels[0];
+    const est=readEstValues();
+    const pqps=est.dau*est.qpu/86400*est.peak*lv.mult;
+    const items=est.items*lv.mult;
+    clear(svg);svg.setAttribute('viewBox','0 0 760 296');
+    R(svg,10,10,740,276,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
+    T(svg,28,36,`STRESS PROFILE AT ${lv.l.toUpperCase()} (${SD.fmt.qps(pqps)} PEAK · ${SD.fmt.num(items)} ITEMS · ILLUSTRATIVE)`,{style:'font-size:11.5px;font-weight:800;fill:var(--accent)'});
+    lv.bars.forEach((b,i)=>{
+      const y=56+i*52;
+      T(svg,28,y+16,b.k,{style:'font-size:12px;font-weight:700'});
+      R(svg,188,y+2,160,20,'fill:var(--surface);stroke:var(--line)',{rx:5});
+      const col=b.pct>=90?'var(--bad)':b.pct>=65?'var(--g1)':'var(--ok)';
+      R(svg,190,y+4,Math.max(8,b.pct*1.56),16,`fill:${col}`,{rx:4});
+      T(svg,356,y+17,b.pct+'%',{style:`font-size:11.5px;font-weight:800;fill:${col==='var(--g1)'?'var(--ink)':col}`});
+      T(svg,404,y+17,b.fix,{style:'font-size:11px;fill:var(--ink)'});
+    });
+    T(svg,28,272,'Utilization % illustrative; peak QPS & catalog scale derive from section 03.',{style:'font-size:10.5px;fill:var(--muted)'});
+    stats(st,[
+      {v:SD.fmt.qps(pqps),l:'Peak query rate',c:lv.mult>10?'warn':''},
+      {v:SD.fmt.num(items),l:'Catalog vectors'},
+      {v:lv.mult===100?'ScaNN / IVF-PQ':lv.mult===10?'Category-sharded HNSW':'Unsharded HNSW',l:'Recommended index'}
+    ]);
+    nb.innerHTML=glink(lv.note);
+  }
+  window._scaleRefresh=()=>draw(cur);
+  seg(ctl,levels.map(l=>({l:l.l,v:l.id})),'1x',draw);
+  draw('1x');
+})();
+
+/* ---------- Section 09: Failure Modes Simulator ---------- */
+(function(){
+  const svg=$('#fail-svg'),ctl=$('#fail-ctl'),st=$('#fail-stats'),nb=$('#fail-note');
+  const modes=[
+    {id:'ok',l:'Healthy',down:null,
+      sees:'Top-20 personalized',lat:'~100 ms',rec:'Normal path',
+      note:'All components healthy: Query Tower → HNSW + Delta → Redis → Cross-Encoder → Stage 3 diversity.'},
+    {id:'qt',l:'Query Tower Overload',down:'qt',
+      sees:'pHash / category top',lat:'~35 ms',rec:'Queue shed (<1 ms)',
+      note:'When Query Tower queue depth trips the shedder, incoming requests skip the GPU tower (<1 ms) and serve cached pHash matches or category visual trending.'},
+    {id:'vdb',l:'Vector Shard Down',down:'vdb',
+      sees:'Partial replica recall',lat:'~115 ms',rec:'Hedged read / replica',
+      note:'Every index shard replicates N>=2. A dead node drops recall briefly while hedged reads route to surviving replicas and backfill replaces the host.'},
+    {id:'rank',l:'Cross-Encoder Timeout',down:'rank',
+      sees:'Stage 1 + stock filter',lat:'~60 ms',rec:'45 ms circuit breaker',
+      note:'Once repeated 45 ms deadlines trip the circuit breaker, shed requests skip Stage 2 immediately (<1 ms) and return stock-filtered Stage 1 dot-product matches.'},
+    {id:'fs',l:'Redis Down',down:'fs',
+      sees:'Non-personalized visual',lat:'~95 ms',rec:'In-process L1 cache',
+      note:'If Redis fails, L1 in-memory caches serve popular item stock/prices while missing user history degrades gracefully to non-personalized visual rank.'},
+    {id:'reg',l:'Whole Region Outage',down:'all',
+      sees:'Region 2 active-active',lat:'+35 ms RTT',rec:'GeoDNS failover (<30 s)',
+      note:'Each region holds a complete read replica of the vector index, model weights, and Redis; GeoDNS shifts traffic to Region 2 while Kafka mirrors logs cross-region.'}
+  ];
+  const nodes=[
+    {id:'gw',x:20,y:70,w:110,h:48,lbl:'Gateway'},
+    {id:'qt',x:164,y:70,w:116,h:48,lbl:'Query Tower'},
+    {id:'vdb',x:314,y:70,w:116,h:48,lbl:'Vector DB'},
+    {id:'fs',x:464,y:70,w:110,h:48,lbl:'Redis Store'},
+    {id:'rank',x:608,y:70,w:128,h:48,lbl:'Cross-Encoder'},
+    {id:'fb',x:275,y:178,w:220,h:48,lbl:'Fallback / Bypass Path'}
+  ];
+  function draw(id){
+    const m=modes.find(x=>x.id===id)||modes[0];
+    clear(svg);svg.setAttribute('viewBox','0 0 760 250');
+    R(svg,10,10,740,230,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
+    for(let i=0;i<4;i++){
+      const a=nodes[i],b=nodes[i+1];
+      const bad=m.down==='all'||m.down===b.id;
+      L(svg,a.x+a.w,94,b.x-4,94,`stroke:${bad?'var(--bad)':'var(--muted)'};stroke-width:2;${bad?'stroke-dasharray:4 3;':''}`).setAttribute('marker-end','url(#sdArr)');
+    }
+    if(m.down==='all'){
+      P(svg,`M75,118 Q180,190 271,202`,'fill:none;stroke:var(--ok);stroke-width:2.2;stroke-dasharray:5 4').setAttribute('marker-end','url(#sdArrCur)');
+    }else if(m.down){
+      const d=nodes.find(n=>n.id===m.down);
+      if(d)P(svg,`M${d.x-20},118 Q${d.x+d.w/2},160 385,178`,'fill:none;stroke:var(--accent);stroke-width:2.2;stroke-dasharray:5 4').setAttribute('marker-end','url(#sdArrCur)');
+    }
+    nodes.forEach(n=>{
+      const isFb=n.id==='fb';
+      const isBad=!isFb&&(m.down==='all'||m.down===n.id);
+      const isReg2=isFb&&m.down==='all';
+      const lbl=isReg2?'Region 2 Replica (GeoDNS)':n.lbl;
+      const fill=isBad?'url(#hatchBad)':isReg2?'var(--g3)':isFb&&m.down?'var(--accent-soft)':'var(--surface)';
+      const stroke=isBad?'var(--bad)':isReg2?'var(--ok)':isFb&&m.down?'var(--accent)':'var(--line)';
+      R(svg,n.x,n.y,n.w,n.h,`fill:${fill};stroke:${stroke};stroke-width:${isBad||isFb&&m.down?2:1.2}`,{rx:10});
+      if(isBad)R(svg,n.x+8,n.y+11,n.w-16,26,'fill:var(--surface);opacity:.94',{rx:6});
+      const txtCol=isBad?'var(--bad)':isReg2?'var(--on-fill)':'var(--ink)';
+      T(svg,n.x+n.w/2,n.y+29,lbl,{'text-anchor':'middle',style:`font-size:11.5px;font-weight:800;fill:${txtCol}`});
+    });
+    stats(st,[
+      {v:m.sees,l:'What user sees',c:m.down?'':'good'},
+      {v:m.lat,l:'Latency'},
+      {v:m.rec,l:'Recovery mechanism'}
+    ]);
+    nb.innerHTML=glink(m.note);
+  }
+  seg(ctl,modes.map(m=>({l:m.l,v:m.id})),'ok',draw);
+  draw('ok');
+})();
+
+/* ---------- Section 11: 45-Minute Interview Pacing Timeline (16 px/min) ---------- */
+(function(){
+  const svg=$('#pace-svg');
+  clear(svg);svg.setAttribute('viewBox','0 0 760 116');
+  const segs=[
+    {t:'0–5m',sub:'Clarify',mins:5,fill:'var(--g2)',tc:'var(--on-fill)'},
+    {t:'5–10m',sub:'Scale Math',mins:5,fill:'var(--g1)',tc:'var(--on-fill)'},
+    {t:'10–23m',sub:'API · Data · Arch',mins:13,fill:'var(--accent-soft)',tc:'var(--ink)'},
+    {t:'23–38m',sub:'Two-Tower + ANN',mins:15,fill:'var(--g3)',tc:'var(--on-fill)'},
+    {t:'38–45m',sub:'Scale · Fail',mins:7,fill:'var(--g0)',tc:'var(--on-fill)'}
+  ];
+  let x=20;
+  const pxPerMin=16;
+  const ticks=[20];
+  segs.forEach(s=>{
+    const w=s.mins*pxPerMin;
+    R(svg,x,18,w-4,54,`fill:${s.fill};stroke:var(--line)`,{rx:9});
+    T(svg,x+(w-4)/2,41,s.t,{'text-anchor':'middle',style:`font-size:11px;font-weight:800;fill:${s.tc}`});
+    T(svg,x+(w-4)/2,58,s.sub,{'text-anchor':'middle',style:`font-size:10px;fill:${s.tc};opacity:.88`});
+    x+=w;
+    ticks.push(x);
+  });
+  const labels=['0m','5m','10m','23m','38m','45m'];
+  ticks.forEach((tx,i)=>{
+    const anchor=i===0?'start':i===ticks.length-1?'end':'middle';
+    T(svg,tx,94,labels[i],{'text-anchor':anchor,style:'font-size:10.5px;fill:var(--muted)'});
+  });
+})();
+
+syncDerived();
+SD.finish();
+</script>
+</body>
+</html>

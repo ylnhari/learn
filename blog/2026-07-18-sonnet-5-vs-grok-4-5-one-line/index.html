@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="author" content="ylnhari">
+  <meta name="description" content="Claude Sonnet 5 and Grok 4.5 sit 0.4 points apart on the Artificial Analysis index. On price they are close today - until Sonnet's introductory rate ends on 31 August and the output gap widens to 2.5x.">
+  <meta property="og:title" content="Claude Sonnet 5 vs Grok 4.5: Same Intelligence, and a Price Gap Opening in September">
+  <meta property="og:description" content="0.4 points apart on the independent intelligence index, and nearly level on price - until Sonnet's introductory rate ends. Where each model actually wins, and how to choose.">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1516110833967-0b5716ca1387?w=1200&q=80">
+  <link rel="canonical" href="https://ylnhari.github.io/learn/blog/2026-07-18-sonnet-5-vs-grok-4-5-one-line/">
+  <title>Claude Sonnet 5 vs Grok 4.5: Same Intelligence, and a Price Gap Opening in September</title>
+  <link rel="stylesheet" href="../../assets/site.css">
+  <link rel="stylesheet" href="../../assets/style.css">
+  <script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+
+<h1>Claude Sonnet 5 vs Grok 4.5: Same Intelligence, and a Price Gap Opening in September</h1>
+<p class="byline">By ylnhari &middot; July 18, 2026 &middot; llm, benchmarks, claude, grok, cost-engineering</p>
+
+<img src="https://images.unsplash.com/photo-1516110833967-0b5716ca1387?w=1200&q=80" alt="Two robotic arms playing the same keyboard, representing two models of near-identical capability">
+
+<p>On the <a href="https://benchlm.ai/benchmarks/artificialAnalysis">Artificial Analysis Intelligence Index</a>, Grok 4.5 scores <strong>53.8</strong> and Claude Sonnet 5 scores <strong>53.4</strong>. Four tenths of a point &mdash; inside the noise of any single evaluation.</p>
+
+<p>On price, the comparison is more interesting than a straight ratio &mdash; because it changes in six weeks. Grok 4.5 bills <a href="https://x.ai/news/grok-4-5">$2 per million input tokens and $6 per million output</a>. Claude Sonnet 5 is currently on <a href="https://platform.claude.com/docs/en/about-claude/pricing">introductory pricing of $2 and $10</a>: identical on input, about <strong>1.7x</strong> on output.</p>
+
+<p>That introductory rate ends on <strong>31 August 2026</strong>. From 1 September, Sonnet 5 moves to $3 and $15, and the output gap widens to <strong>2.5x</strong>. So the honest answer to "how much cheaper is Grok?" is: somewhat, today &mdash; considerably, from September.</p>
+
+<p>One subtlety widens it further. Anthropic notes that Sonnet 5 uses a newer tokenizer producing <strong>roughly 30% more tokens for the same text</strong>. Price per token is not the same as price per unit of work, and that difference lands on the output side, where the meter is most expensive.</p>
+
+<img src="images/01-intelligence-vs-price.png" alt="Two bar charts. Left: Artificial Analysis Intelligence Index — Claude Sonnet 5 at 53.4 and Grok 4.5 at 53.8, just 0.4 points apart. Right: price per million output tokens — Sonnet 5 at $10 on current introductory pricing, $15 from September 1, against Grok 4.5 at $6. The gap is 1.7x today and 2.5x once introductory pricing ends.">
+
+<h2>The tier this actually settles</h2>
+
+<p>One clarification the headline numbers demand, because it changes the decision: matching Sonnet 5 is not the same as matching Claude's best. "Claude" is a line of four models, not one.</p>
+
+<p>Claude's flagship, Fable 5, scores <strong>60</strong> on the same index &mdash; roughly six points clear of both models here. Sonnet 5 is Anthropic's mid-tier, built for steady production work rather than peak scores. So what Grok 4.5 has done is draw level with <em>that</em> tier, and undercut it on price. It has not drawn level with the top of Claude's line.</p>
+
+<p>xAI's own launch benchmarks show exactly where the ceiling sits, and they are refreshingly unflattering in places. Against <strong>Fable 5</strong> &mdash; not Sonnet &mdash; Grok 4.5 leads <strong>SWE Marathon 29.0% to 24.0%</strong>, the long-horizon agentic test. It is effectively tied on <strong>Terminal Bench 2.1, 83.3% to 84.3%</strong>. But on <strong>SWE Bench Pro it trails badly, 64.7% to 80.4%</strong> &mdash; repo-scale changes are where the flagship pulls away.</p>
+
+<img src="images/02-where-each-wins.png" alt="Grouped bar chart comparing Grok 4.5 against Claude Fable 5, Anthropic's flagship, across three benchmarks. Grok 4.5 leads SWE Marathon 29.0 percent to 24.0. Terminal Bench 2.1 is a near-tie, 83.3 versus 84.3. Fable 5 leads SWE Bench Pro decisively, 80.4 percent to 64.7. These are flagship numbers, not Sonnet 5's.">
+
+<blockquote>Grok 4.5 competes with Sonnet, not with Claude's best. Within that tier it is the better deal; above it, the tier is the thing you are buying.</blockquote>
+
+<p>There is a second cost lever that rarely makes headlines. xAI reports Grok 4.5 completing SWE Bench Pro tasks in about <strong>15,954 output tokens on average against Opus 4.8's 67,020</strong> &mdash; roughly 4.2x fewer. Token efficiency compounds with the per-token price, so on verbose agentic workloads the real-world gap is wider than any sticker ratio suggests.</p>
+
+<h2>What our own testing added</h2>
+
+<p>Published benchmarks tell you where models rank. They do not tell you how a model fails. So we put both through the same eight tasks &mdash; five coding and SQL problems, two long-document problems, and one drawing &mdash; using documents written from scratch, so nothing could be answered from memory of the training data. The results tracked the index almost exactly: near-identical, with one revealing exception.</p>
+
+<p>The long-document results were the most useful part, because they measure something vendors do not publish. Given a 51 KB archive of 42 meetings, both models found all five facts buried in it &mdash; a budget revised three times, an ownership change, a dated performance target, a count of schedule slips, a rejected vendor. Given a specification with four contradictions planted in it, both found all four, cited the right sections, and <strong>neither invented a fifth</strong>.</p>
+
+<p>That last point matters more than it sounds. The document is padded with bland filler that practically invites a model to pattern-match a problem into existence. Both declined. If you are pointing one of these at contracts, specs or policy documents, "it does not hallucinate issues that are not there" is worth more than a leaderboard position &mdash; and no public benchmark will tell you it.</p>
+
+<p>Asked to parse a messy bank statement, both handled the hard parts &mdash; three date formats, two negative-number conventions, stable ordering. But amounts carried thousands separators, and lines were comma-delimited. Grok split on the first two commas only. Sonnet split on every comma, so every row containing <code>&#8377;1,234.50</code> broke into too many fields and was <strong>silently dropped</strong> &mdash; no crash, no warning, just the largest transactions quietly missing from the output.</p>
+
+<p>That was the only separation across all eight tasks &mdash; on the coding set Grok went 20 for 20 against Sonnet's 19. One sample, not a verdict &mdash; re-running that parser four times in fresh context, Sonnet passed cleanly all four times, so the dropped-rows failure was not its usual behaviour. But it is the failure mode worth internalising: at this tier the models rarely fail loudly on hard problems. They fail quietly on careless edge cases, and that is invisible to every leaderboard.</p>
+
+<p>That held up. These tasks have since been expanded and run against nine models, four times each, and the comma trap is still the thing that separates them &mdash; it also catches <strong>Claude Opus 4.8</strong>, which misses it in three runs of four. Opus&nbsp;4.8 finished last on the six-model run this paragraph originally described; on the current nine-model table it places third, because the scoring now reports each model's average across runs rather than its worst single run, and Opus&nbsp;4.8 is streaky rather than weak. The running results, with every prompt and each model's raw output, live on the <a href="../../tools/model-bench/bench.html">model comparison page</a>, updated as new models are tested.</p>
+
+<p>The other thing worth showing is how alike they are when the task is open-ended. Same prompt to both &mdash; draw an auto-rickshaw towing a server rack up a hill in the rain &mdash; first answer taken, no retries:</p>
+
+<img src="images/03-svg-side-by-side.png" alt="Two SVG illustrations side by side from the same prompt. Claude Sonnet 5 on the left and Grok 4.5 on the right, both showing an auto-rickshaw towing a server rack up a steep hill with rain falling — comparable quality and composition from both models.">
+
+<p>Both got the scene right on the first try: the slope, the tow line, the rack, the rain. If you were handed these without labels, you would struggle to say which model produced which &mdash; which is rather the point.</p>
+
+<h2>So which one</h2>
+
+<ol>
+<li><strong>High-volume or long-running agentic work</strong> &mdash; Grok 4.5. It leads the long-horizon benchmark, costs less per output token, and uses fewer of them. Both effects compound, and both grow in September.</li>
+<li><strong>Hard, repo-scale changes where correctness is expensive</strong> &mdash; Claude Fable 5, not Sonnet. The 80.4% to 64.7% gap on SWE Bench Pro belongs to the flagship; buying Sonnet does not buy you that number.</li>
+<li><strong>Document review &mdash; contracts, specs, long reports.</strong> Either, comfortably. Both recalled every buried fact and flagged every real contradiction without inventing one, which is the property that actually matters for this work.</li>
+<li><strong>Anything parsing messy real-world data</strong> &mdash; trust neither by default. Both are strong here and both can fail silently; feed them your ugliest inputs before shipping.</li>
+<li><strong>Everything else</strong> &mdash; today it is close enough that either is defensible. Revisit on 1 September, when the same choice costs 2.5x more on output. At 0.4 index points apart, that needs a reason more specific than "it's the better model".</li>
+</ol>
+
+<h2>Sources &amp; caveats</h2>
+
+<ul>
+<li>Index scores: <a href="https://benchlm.ai/benchmarks/artificialAnalysis">Artificial Analysis Intelligence Index</a>, July 2026 snapshot. Per-benchmark figures and token efficiency: <a href="https://x.ai/news/grok-4-5">xAI's Grok 4.5 launch post</a> (16 July 2026) &mdash; vendor-published, and competitor numbers there are drawn from each lab's own cards. Claude pricing, the introductory-rate end date, and the tokenizer note: <a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic's own pricing documentation</a> &mdash; both labs' prices here come from the vendor, not a secondary report.</li>
+<li>Our hands-on run was a single pass through each model's chat product at default settings &mdash; enough to surface a failure mode, not to rank them. Treat it as an illustration, not a measurement.</li>
+<li>Grok was accessed through its chat product, which does not display the served model version. xAI published Grok 4.5 as its flagship on 16 July, so this is almost certainly it.</li>
+</ul>
+
+<p>Companion pieces: <a href="../2026-07-13-claude-fable-5-vs-gpt-5-6/">Fable 5 vs GPT-5.6</a> on how the flagships split the board, <a href="../2026-07-18-kimi-k3-open-frontier/">Kimi K3</a> on open weights arriving at frontier prices, and the <a href="../2026-07-13-open-source-vs-paid-frontier-llms/interactive.html">cost-per-task map</a> of the whole field. The pattern across all three is the same: the top of the market is converging on capability and separating on price.</p>
+
+<hr>
+<p class="footer-note"><em><a href="../../#blog">All blog posts</a></em></p>
+
+</article>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="author" content="ylnhari">
+  <meta name="description" content="How to automate blog posting on Medium using AI agents and OpenClaw — a complete setup guide with GitHub Pages and personal assistant workflows.">
+  <meta property="og:title" content="Automating Blog Posting on Medium Using AI Agents and OpenClaw">
+  <meta property="og:description" content="How to automate blog posting on Medium using AI agents and OpenClaw — a complete setup guide with GitHub Pages and personal assistant workflows.">
+  <meta property="og:image" content="https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=1200&q=80">
+  <link rel="canonical" href="https://ylnhari.github.io/learn/blog/2026-06-23-ai-powered-blog-automation/">
+  <title>Automating Blog Posting on Medium Using AI Agents and OpenClaw</title>
+  <link rel="stylesheet" href="../../assets/site.css">
+  <link rel="stylesheet" href="../../assets/style.css">
+  <script src="../../assets/site.js"></script>
+</head>
+<body>
+<article>
+
+<h1>Automating Blog Posting on Medium Using AI Agents and OpenClaw</h1>
+<p class="byline">By ylnhari &middot; June 23, 2026 &middot; automation, blogging, medium, ai-agents, openclaw</p>
+
+<img src="https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=1200&q=80" alt="Workspace with laptop and automation tools">
+
+<p>This blog post was written, committed, deployed as a static page, and imported as a Medium draft — entirely by an AI agent. No text editor was touched. What you're reading right now was created from a single prompt: <em>"write a blog post about how this automation works"</em>.</p>
+
+<p>This post covers the full pipeline, the repo structure that makes it possible, and how to clone it for your own blog.</p>
+
+<h2>The Repo: <code>ylnhari/blog</code></h2>
+
+<p>Everything lives in a single GitHub repo at <a href="https://github.com/ylnhari/blog">github.com/ylnhari/blog</a>. The structure is minimal:</p>
+
+<ul>
+  <li><strong><code>templates/post.html</code></strong> — HTML skeleton with placeholder markers. Every new post starts by copying this.</li>
+  <li><strong><code>templates/meta.json</code></strong> — Metadata template: title, date, tags, status. No database, just JSON.</li>
+  <li><strong><code>STANDARDS.md</code></strong> — The HTML contract: which tags are allowed, image rules, structure guidelines. Following these ensures every post imports cleanly into Medium.</li>
+  <li><strong><code>AGENT.md</code></strong> — The step-by-step workflow for any AI agent that wants to write and publish a post. It covers everything from folder creation to final draft import.</li>
+  <li><strong><code>posts/YYYY-MM-DD-slug/</code></strong> — One folder per post, each containing <code>index.html</code> and <code>meta.json</code>. An optional <code>images/</code> subfolder holds assets served via raw GitHub URLs.</li>
+  <li><strong><code>posts/index.json</code></strong> — The master registry. Newest entry prepended at the top.</li>
+</ul>
+
+<p>GitHub Pages serves the entire blog at <a href="../../#blog">the blog archive</a> — zero infrastructure, no build tools, just static HTML pushed to <code>main</code>.</p>
+
+<h2>How the AI Writes Posts</h2>
+
+<p>An AI agent like OpenClaw follows the instructions in <code>AGENT.md</code> and the HTML rules in <code>STANDARDS.md</code>, both of which live in the repo itself. The flow is:</p>
+
+<ol>
+  <li>Read <code>AGENT.md</code> and <code>STANDARDS.md</code> to understand the workflow and HTML rules.</li>
+  <li>Write the post as static HTML — no JavaScript, no inline styles, no divs. Every element maps cleanly to Medium's editor.</li>
+  <li>Create <code>posts/YYYY-MM-DD-slug/index.html</code> and <code>meta.json</code>.</li>
+  <li>Prepend an entry to <code>posts/index.json</code>.</li>
+  <li>Commit all files and push to <code>main</code>.</li>
+  <li>Wait ~90 seconds for GitHub Pages to deploy.</li>
+  <li>Navigate to <code>medium.com/p/import</code>, paste the post URL, click Import.</li>
+  <li>Leave it as a draft — ready for human review and publishing.</li>
+</ol>
+
+<blockquote>The agent never touches the Medium editor. Everything is version-controlled as static files in the repo.</blockquote>
+
+<h2>Registering the Skill in OpenClaw</h2>
+
+<p>The repo already includes a ready-to-use skill file at <a href="https://github.com/ylnhari/blog/blob/main/skills/create-post/SKILL.md"><code>skills/create-post/SKILL.md</code></a>. To register it with an AI agentic system like OpenClaw:</p>
+
+<ol>
+  <li>Fork or clone the repo to your machine.</li>
+  <li>Copy <code>skills/create-post/SKILL.md</code> into your OpenClaw workspace's skills folder.</li>
+  <li>Open the skill file and customize it for your setup:</li>
+</ol>
+
+<pre><code># Customizations you'll want to make:
+#
+# 1. Change `C:\Users\...\blog` to your cloned repo path
+# 2. Update trigger phrases to match your preferences
+# 3. Add pre-steps: topic confirmation via email, calendar check, etc.
+# 4. Add post-steps: notify you on Slack/Telegram when draft is ready
+# 5. Tweak the output format to match your reporting style
+</code></pre>
+
+<p>The skill references <code>AGENT.md</code> and <code>STANDARDS.md</code> from the repo, which means the actual publishing workflow is always in sync with the repo. Update those files, and the agent follows the new instructions automatically — no need to edit the skill file again for content or formatting changes.</p>
+
+<h2>Customizing the Workflow</h2>
+
+<p>The agent reads its publishing instructions from the repo itself. Want different HTML rules? Edit <code>STANDARDS.md</code>. Want a different commit format or deployment flow? Edit <code>AGENT.md</code>. The skill file only needs to point at your repo — everything else flows from the documentation files inside it.</p>
+
+<p>Fork the repo, adjust <code>AGENT.md</code> to match your writing style, customize <code>skills/create-post/SKILL.md</code> for your local paths and notification preferences, and your AI handles the rest.</p>
+
+<h2>Why This Works</h2>
+
+<p>Three design decisions make this possible:</p>
+
+<ul>
+  <li><strong>Static HTML + GitHub Pages = zero ops.</strong> No CMS, no database, no hosting fees. Push and it's live.</li>
+  <li><strong>Medium import from URL = no API keys.</strong> Medium's import tool ingests any public URL and converts HTML to its editor format. No Medium API tokens needed.</li>
+  <li><strong>Agent reads instructions from the repo = self-documenting.</strong> The workflow lives in version control alongside the content. Forking the repo forks the entire publishing pipeline.</li>
+</ul>
+
+<p>The result: a single prompt produces a Medium draft in minutes. No manual steps between idea and draft.</p>
+
+<hr>
+
+<h2>Conclusion</h2>
+
+<p>The blog automation repo is at <a href="https://github.com/ylnhari/blog">github.com/ylnhari/blog</a>. Fork it, customize <code>AGENT.md</code> to match your voice, wire it as an OpenClaw skill, and let your AI handle the publishing pipeline.</p>
+
+<p>This post was one prompt. Yours can be too.</p>
+
+<hr>
+<p class="footer-note"><em><a href="../../#blog">All blog posts</a></em></p>
+
+</article>
+</body>
+</html>

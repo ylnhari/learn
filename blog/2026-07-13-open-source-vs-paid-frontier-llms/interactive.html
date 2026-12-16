@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Price of Intelligence — Interactive Frontier Map</title>
+<link rel="canonical" href="https://ylnhari.github.io/learn/blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<style>
+  :root {
+    --bg-0: #f3f2ec;
+    --bg-1: #fbfaf6;
+    --glow: rgba(47,111,237,.10);
+    --ink: #14161c;
+    --ink-2: #4a4e59;
+    --ink-3: #83879333;
+    --ink-3s: #7c808c;
+    --panel: rgba(255,255,255,.72);
+    --panel-brd: rgba(20,22,28,.10);
+    --hair: #e2dfd6;
+    --grid: rgba(20,22,28,.07);
+    --paid: #2f6fed;
+    --open: #e07d2f;
+    --paid-glow: rgba(47,111,237,.45);
+    --open-glow: rgba(224,125,47,.45);
+    --frontier: #9aa2b3;
+    --node: rgba(70,90,130,.5);
+    --seg: rgba(20,22,28,.06);
+    --shadow: 0 2px 6px rgba(20,22,28,.06), 0 24px 60px rgba(20,22,28,.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg-0: #0b0e18;
+      --bg-1: #161d2e;
+      --glow: rgba(91,143,245,.24);
+      --ink: #f3f3ee;
+      --ink-2: #b6bac6;
+      --ink-3: #ffffff14;
+      --ink-3s: #868c9c;
+      --panel: rgba(20,24,34,.55);
+      --panel-brd: rgba(255,255,255,.09);
+      --hair: #262b38;
+      --grid: rgba(255,255,255,.06);
+      --paid: #5b8ff5;
+      --open: #f29a55;
+      --paid-glow: rgba(91,143,245,.55);
+      --open-glow: rgba(242,154,85,.5);
+      --frontier: #7f899e;
+      --node: rgba(120,150,210,.42);
+      --seg: rgba(255,255,255,.07);
+      --shadow: 0 2px 6px rgba(0,0,0,.4), 0 30px 70px rgba(0,0,0,.55);
+    }
+  }
+  :root[data-theme="light"] {
+    --bg-0: #f3f2ec; --bg-1: #fbfaf6; --glow: rgba(47,111,237,.10);
+    --ink: #14161c; --ink-2: #4a4e59; --ink-3: #83879333; --ink-3s: #7c808c;
+    --panel: rgba(255,255,255,.72); --panel-brd: rgba(20,22,28,.10); --hair: #e2dfd6;
+    --grid: rgba(20,22,28,.07); --paid: #2f6fed; --open: #e07d2f;
+    --paid-glow: rgba(47,111,237,.45); --open-glow: rgba(224,125,47,.45);
+    --frontier: #9aa2b3; --node: rgba(70,90,130,.5); --seg: rgba(20,22,28,.06);
+    --shadow: 0 2px 6px rgba(20,22,28,.06), 0 24px 60px rgba(20,22,28,.12);
+  }
+  :root[data-theme="dark"] {
+    --bg-0: #070910; --bg-1: #10141f; --glow: rgba(91,143,245,.16);
+    --ink: #f3f3ee; --ink-2: #b6bac6; --ink-3: #ffffff14; --ink-3s: #868c9c;
+    --panel: rgba(20,24,34,.55); --panel-brd: rgba(255,255,255,.09); --hair: #262b38;
+    --grid: rgba(255,255,255,.06); --paid: #5b8ff5; --open: #f29a55;
+    --paid-glow: rgba(91,143,245,.55); --open-glow: rgba(242,154,85,.5);
+    --frontier: #7f899e; --node: rgba(120,150,210,.42); --seg: rgba(255,255,255,.07);
+    --shadow: 0 2px 6px rgba(0,0,0,.4), 0 30px 70px rgba(0,0,0,.55);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1100px 620px at 74% -8%, var(--glow), transparent 60%),
+      linear-gradient(178deg, var(--bg-1), var(--bg-0) 62%);
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  /* The plot carries 17 labelled points, so it needs a wide canvas for the
+     names to resolve without colliding. Prose blocks below stay narrow via
+     their own max-width — only the chart panel uses the full width. */
+  .wrap { position: relative; z-index: 1; max-width: 1560px; margin: 0 auto; padding: 52px 28px 72px; }
+
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--ink-2); font-weight: 600; margin: 0 0 16px;
+  }
+  .eyebrow .pip { width: 7px; height: 7px; border-radius: 50%; background: var(--open); box-shadow: 0 0 12px var(--open-glow); }
+  h1 {
+    font-size: clamp(34px, 6vw, 66px); line-height: .98; letter-spacing: -.028em;
+    font-weight: 800; margin: 0; text-wrap: balance;
+  }
+  h1 .em { font-style: italic; font-weight: 700; }
+  .lede { font-size: clamp(16px, 2.1vw, 18.5px); color: var(--ink-2); max-width: 64ch; margin: 0; }
+
+  /* Masthead: title left, lede right. A single left-aligned prose column under
+     a 1560px chart leaves half the page empty and reads as broken alignment —
+     so the intro text sits beside the title instead of under it, and the two
+     together span the same width as the panel below. */
+  .masthead {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px 64px; align-items: end; margin: 0 0 34px;
+  }
+  @media (max-width: 900px) {
+    .masthead { grid-template-columns: 1fr; align-items: start; }
+  }
+
+  .panel {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--panel-brd);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    padding: 22px 22px 12px;
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    backdrop-filter: blur(16px) saturate(1.2);
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 6px; }
+  .ctl-group { display: inline-flex; align-items: center; gap: 10px; }
+  .ctl-label { font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3s); font-weight: 700; }
+  .segmented { display: inline-flex; background: var(--seg); border-radius: 11px; padding: 3px; gap: 2px; }
+  .segmented button {
+    font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap;
+    border: 0; background: transparent; color: var(--ink-2);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    transition: background .18s, color .18s, box-shadow .18s;
+  }
+  .segmented button[aria-pressed="true"] {
+    background: var(--panel); color: var(--ink);
+    box-shadow: 0 1px 3px rgba(0,0,0,.18), inset 0 0 0 1px var(--panel-brd);
+  }
+  .segmented button:hover { color: var(--ink); }
+  .segmented button:focus-visible { outline: 2px solid var(--paid); outline-offset: 2px; }
+
+  .legend { display: flex; gap: 18px; margin-left: auto; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); font-weight: 500; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .dot.paid { background: var(--paid); box-shadow: 0 0 10px var(--paid-glow); }
+  .dot.open { background: var(--open); box-shadow: 0 0 10px var(--open-glow); }
+
+  .chart-holder { position: relative; }
+  canvas#c { display: block; width: 100%; height: auto; touch-action: pan-y; }
+
+  .tip {
+    position: absolute; pointer-events: none; opacity: 0; transform: translate(-50%, -118%) scale(.96);
+    background: color-mix(in srgb, var(--ink) 92%, transparent); color: var(--bg-0);
+    border-radius: 11px; padding: 10px 13px; font-size: 12.5px; line-height: 1.4; white-space: nowrap;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35); z-index: 6; font-variant-numeric: tabular-nums;
+    transition: opacity .14s, transform .14s;
+  }
+  .tip.on { opacity: 1; transform: translate(-50%, -118%) scale(1); }
+  .tip.below { transform: translate(-50%, 0) scale(.96); }
+  .tip.below.on { transform: translate(-50%, 0) scale(1); }
+  @media (max-width: 600px) {
+    .wrap { padding: 26px 14px 44px; }
+    .masthead { gap: 14px; margin-bottom: 22px; }
+    .panel { padding: 14px 12px 10px; border-radius: 14px; }
+    .controls { gap: 8px 12px; }
+    .ctl-group { gap: 8px; }
+    .segmented button { padding: 7px 10px; font-size: 12.5px; }
+    .legend { margin-left: 0; flex-basis: 100%; gap: 16px; }
+    .tip { font-size: 11.5px; padding: 8px 10px; }
+  }
+  .tip b { font-size: 14px; }
+  .tip .row { opacity: .74; }
+  .tip .tag { display: inline-block; font-size: 10px; letter-spacing: .09em; text-transform: uppercase; font-weight: 800; padding: 2px 7px; border-radius: 5px; margin-top: 5px; }
+  .tip .tag.paid { background: var(--paid); color: #fff; }
+  .tip .tag.open { background: var(--open); color: #1a1205; }
+
+  /* Four notes across, one per column — as a flex row they collapsed into
+     full-width bands and the method note ran to ~200 characters a line. */
+  .foot {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px 36px; margin-top: 16px; padding-top: 14px;
+    border-top: 1px solid var(--hair);
+  }
+  @media (max-width: 1180px) { .foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px)  { .foot { grid-template-columns: 1fr; } }
+  .foot p { margin: 0; font-size: 12.5px; color: var(--ink-3s); }
+  .foot-links { display: flex; flex-direction: column; gap: 6px; }
+  .foot a { color: var(--paid); text-decoration: none; font-weight: 600; }
+  .foot a:hover { text-decoration: underline; }
+
+  /* Three columns rather than one wide measure: spanning 1500px as a single
+     paragraph gives ~190-character lines, which is unreadable. A grid of three
+     self-contained paragraphs rather than CSS `columns` — flowing one
+     paragraph through columns broke sentences (and bold phrases) across the
+     gutter, so each column is now its own complete thought. */
+  .takeaway {
+    margin: 34px 0 0; font-size: clamp(15px, 2vw, 16.5px); color: var(--ink-2);
+    max-width: none; display: grid; gap: 26px 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .takeaway p { margin: 0; padding: 0 28px; }
+  .takeaway p + p { border-left: 1px solid var(--hair); }
+  @media (max-width: 1180px) {
+    .takeaway { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .takeaway p:nth-child(3) { border-left: 0; }
+  }
+  @media (max-width: 700px) {
+    .takeaway { grid-template-columns: 1fr; }
+    .takeaway p { padding: 0; }
+    .takeaway p + p { border-left: 0; }
+  }
+  .takeaway b { color: var(--ink); font-weight: 700; }
+
+  @media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<div class="wrap">
+  <header class="masthead">
+    <div>
+      <p class="eyebrow"><span class="pip"></span> Frontier LLMs &middot; December 2026</p>
+      <h1>The <span class="em">price</span> of intelligence</h1>
+    </div>
+    <p class="lede">The current frontier, plotted by how much a unit of intelligence costs against how capable it is. The horizontal axis is the cost of one Artificial Analysis Intelligence Index task, reasoning tokens included. Hover or tap any point for its exact figures; toggle the axis to see what a dollar of task-cost buys.</p>
+  </header>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl-group">
+        <span class="ctl-label">Show</span>
+        <div class="segmented" role="group" aria-label="Filter models">
+          <button data-filter="all" aria-pressed="true">All</button>
+          <button data-filter="open" aria-pressed="false">Open only</button>
+          <button data-filter="paid" aria-pressed="false">Paid only</button>
+        </div>
+      </div>
+      <div class="ctl-group">
+        <span class="ctl-label">Y-axis</span>
+        <div class="segmented" role="group" aria-label="Choose vertical axis">
+          <button data-mode="index" aria-pressed="true">Intelligence</button>
+          <button data-mode="perdollar" aria-pressed="false">Value per $</button>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="dot paid"></i>Paid / closed</span>
+        <span><i class="dot open"></i>Open weight</span>
+      </div>
+    </div>
+
+    <div class="chart-holder">
+      <canvas id="c" role="img" aria-label="Interactive scatter plot of frontier language models by cost per intelligence task and capability"></canvas>
+      <div class="tip" id="tip"></div>
+    </div>
+
+    <div class="foot">
+      <p>Vertical: Artificial Analysis Intelligence Index v5.0.2. Horizontal: cost (USD) per Intelligence Index task, log scale &mdash; lower is better. Scores, task costs and token prices read from Artificial Analysis model pages on 16 Dec 2026.</p>
+      <p>Method: x = each model's published cost per Intelligence Index task, at the reasoning setting Artificial Analysis shows by default. The Index has been rebased since earlier versions of this chart, so these scores are not comparable with older ones.</p>
+      <p>Plotted: the models in Artificial Analysis's default comparison that publish an Index, a task cost and token prices. Muse Wonder Full and K2 Horizon lack a usable figure and are left out; any model outscored by at least 8 Index points by an equally cheap or cheaper model of the same type (paid or open-weight) is also omitted to keep the chart legible.</p>
+      <p class="foot-links">
+        <a href="https://artificialanalysis.ai/models">Artificial Analysis model index</a>
+        <a href="../../tools/model-bench/bench.html">First-hand benchmark results →</a>
+      </p>
+    </div>
+  </div>
+
+  <div class="takeaway">
+    <p>The dashed line is the <b>efficient frontier</b> &mdash; the most intelligence available at each cost-per-task. Five models hold it: Muse Ember 1.1, GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3 Astra and Claude Fable 5.2.</p>
+    <p><b>Claude Fable 5.2</b> has the highest Index (65), one step above GPT-6.3 Astra (64), at about 4.3 times the cost per task ($26.54 against $6.13). <b>Kimi K3.1 Pro</b> is the highest-scoring open-weight model (47, $3.68 a task), while GPT-6.1 Terra scores 51 at $0.96.</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------- ambient node field ---------- */
+const bg = document.getElementById("bg"), bx = bg.getContext("2d");
+let bw = 0, bh = 0, bdpr = 1, nodes = [];
+function initBg() {
+  bdpr = Math.min(window.devicePixelRatio || 1, 2);
+  bw = window.innerWidth; bh = window.innerHeight;
+  bg.width = bw * bdpr; bg.height = bh * bdpr;
+  bx.setTransform(bdpr, 0, 0, bdpr, 0, 0);
+  const count = Math.round(Math.min(64, Math.max(30, bw / 26)));
+  nodes = Array.from({ length: count }, () => ({
+    x: Math.random() * bw, y: Math.random() * bh,
+    vx: (Math.random() - .5) * .16, vy: (Math.random() - .5) * .16,
+    r: Math.random() * 1.6 + .6, warm: Math.random() < .32
+  }));
+}
+function drawBg() {
+  bx.clearRect(0, 0, bw, bh);
+  const nc = css("--node"), paid = css("--paid"), open = css("--open");
+  for (let i = 0; i < nodes.length; i++) {
+    const a = nodes[i];
+    for (let j = i + 1; j < nodes.length; j++) {
+      const b = nodes[j], dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
+      if (d2 < 20000) {
+        bx.globalAlpha = (1 - d2 / 20000) * .12;
+        bx.strokeStyle = nc; bx.lineWidth = 1;
+        bx.beginPath(); bx.moveTo(a.x, a.y); bx.lineTo(b.x, b.y); bx.stroke();
+      }
+    }
+  }
+  bx.globalAlpha = 1;
+  for (const a of nodes) {
+    bx.beginPath(); bx.arc(a.x, a.y, a.r, 0, 7);
+    bx.fillStyle = a.warm ? open : paid; bx.globalAlpha = .34;
+    bx.fill();
+  }
+  bx.globalAlpha = 1;
+}
+function stepBg() {
+  for (const a of nodes) {
+    a.x += a.vx; a.y += a.vy;
+    if (a.x < -10) a.x = bw + 10; if (a.x > bw + 10) a.x = -10;
+    if (a.y < -10) a.y = bh + 10; if (a.y > bh + 10) a.y = -10;
+  }
+}
+let bgRAF = 0;
+function loopBg() { stepBg(); drawBg(); bgRAF = requestAnimationFrame(loopBg); }
+
+/* ---------- MODEL DATA — the only place model info lives ----------
+   HOW TO ADD A NEW MODEL: append one object to the MODELS array below, e.g.
+     { name: "New Model Name", kind: "paid" | "open",
+       idx: <Artificial Analysis Intelligence Index score>,
+       cost: <AA "Cost to Run Intelligence Index", total USD>,
+       input: <AA input price per 1M tokens>,
+       output: <AA output price per 1M tokens>,
+       lab: "l" | "t",   // optional: force label left / above the dot
+       ldy: <number> }   // optional: vertical label nudge in px
+   That's it — nothing else on the page needs to change. Colors, tooltip text,
+   axis scaling, the efficient-frontier line, and label placement are all
+   derived from this array at draw time; there are no per-model DOM elements
+   or hardcoded indices anywhere else in this file. To remove a model, delete
+   its object. `lab`/`ldy` are optional and only exist to dodge label overlap
+   for that specific point — omit both to get the default placement (to the
+   right of the dot).
+
+   Field meanings:
+     name = display name used in the on-chart label and hover tooltip
+     kind = "paid" (closed/proprietary) or "open" (open-weight) — the only
+            thing that drives dot color, glow color, and the tooltip tag
+     idx  = Artificial Analysis Intelligence Index v5.0.2, rounded to a whole
+            number as AA shows it.
+     cost = AA's published "Cost to Run Artificial Analysis Intelligence Index".
+     task = AA's published cost (USD) per Intelligence Index task. Tasks are
+            weighted and not uniform, so never derive it from `cost`.
+     input/output = AA's USD price per 1M input/output tokens (tooltip only).
+   `per` (index points per task-$) is computed below — never set it by hand.
+
+   Read 16 Dec 2026 from each model's own page,
+   artificialanalysis.ai/models/<slug>. Scope: AA's default comparison set,
+   less deprecated models, any without a cost or token price, and any model
+   dominated by a same-kind model costing no more per task and scoring at least
+   8 unrounded Index points higher. AA rebases the Index from time to time;
+   when it does, re-read every point, never a few. */
+const MODELS = [
+  { name: "Claude Fable 5.2",          kind: "paid", idx: 65, cost: 22191.42, task: 26.538558, input: 8, output: 40 },
+  { name: "GPT-6.3 Astra",             kind: "paid", idx: 64, cost: 5799.8, task: 6.130936, input: 8, output: 40 },
+  { name: "Gemini 4 Neon",             kind: "paid", idx: 62, cost: 7787.91, task: 6.444838, input: 3, output: 15 },
+  { name: "Gemini 4 Carbon",           kind: "paid", idx: 60, cost: 8239.69, task: 7.755546, input: 4, output: 20 },
+  { name: "Claude Opus 5.5",           kind: "paid", idx: 59, cost: 8909.67, task: 10.03641, input: 4, output: 20 },
+  { name: "GPT-6.2 Sol",               kind: "paid", idx: 57, cost: 1108.28, task: 1.01438, input: 2, output: 10 },
+  { name: "Gemini 4 Hydrogen",         kind: "paid", idx: 54, cost: 4085.72, task: 3.160159, input: 1.5, output: 7.5 },
+  { name: "GPT-6.1 Terra",             kind: "paid", idx: 51, cost: 972.34, task: 0.961108, input: 1, output: 5 },
+  { name: "Kimi K3.1 Pro",             kind: "open", idx: 47, cost: 3152.8, task: 3.6812, input: 2, output: 10 },
+  { name: "Muse Ember 1.1",            kind: "paid", idx: 41, cost: 73.72, task: 0.077273, input: 0.07, output: 0.35 },
+  { name: "DeepSeek V4.1 Flash 1214",  kind: "open", idx: 41, cost: 623.06, task: 0.857478, input: 0.3, output: 1.2 },
+  { name: "Amazon Ergo",               kind: "open", idx: 38, cost: 1417.0, task: 1.674555, input: 1, output: 3 },
+  { name: "Tencent Hy4",               kind: "open", idx: 35, cost: 1021.46, task: 1.031106, input: 0.834, output: 2.501 },
+  { name: "Ling 3.2 Flash",            kind: "open", idx: 33, cost: 480.56, task: 0.76273, input: 0.075, output: 0.22 },
+  { name: "Qwen4 35B A3B",             kind: "open", idx: 25, cost: 356.09, task: 0.55232, input: 0.06, output: 0.36 },
+  { name: "Beam 1.0",                  kind: "open", idx: 18, cost: 249.83, task: 0.284407, input: 0.4, output: 1.2 },
+  { name: "Nemotron 3.5 Super VL",     kind: "open", idx: 14, cost: 437.63, task: 0.508822, input: 0.15, output: 0.5 },
+];
+MODELS.forEach(m => m.per = m.idx / m.task);
+
+/* ---------- chart ---------- */
+const cvs = document.getElementById("c"), ctx = cvs.getContext("2d");
+const tip = document.getElementById("tip"), holder = cvs.parentElement;
+let W = 0, H = 0, dpr = 1, filter = "all", mode = "index";
+let placed = [], hover = -1, intro = 0, introRAF = 0;
+let pad = { l: 78, r: 58, t: 52, b: 62 };
+// Domain brackets the live data ($0.077 to $26.54 a task) with enough slack
+// for the outermost labels to sit outside their dots.
+const X_MIN = 0.05, X_MAX = 70, lx = v => Math.log10(v);
+const XT = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
+
+function shown(m) { return filter === "all" || m.kind === filter; }
+function yDomain() {
+  if (mode === "index") return [10, 70];
+  return [0, Math.max(...MODELS.filter(shown).map(m => m.per)) * 1.12];
+}
+function yVal(m) { return mode === "index" ? m.idx : m.per; }
+function sx(p) { return pad.l + (lx(p) - lx(X_MIN)) / (lx(X_MAX) - lx(X_MIN)) * (W - pad.l - pad.r); }
+function sy(v) { const [a, b] = yDomain(); return H - pad.b - (v - a) / (b - a) * (H - pad.t - pad.b); }
+// Sub-$0.10/task models need three decimals so sub-cent differences stay distinct.
+function fmtUsd(v) { return "$" + (v < 0.1 ? v.toFixed(3) : v.toFixed(2)); }
+function fmtPerM(v) { return "$" + v.toFixed(2) + "/M"; }
+function fmtTick(v) { return "$" + (v < 1 ? v.toFixed(2) : v); }
+// AA publishes the Intelligence Index as whole numbers; don't imply a decimal
+// of precision that isn't in the source.
+function fmtIdx(v) { return Number.isInteger(v) ? String(v) : v.toFixed(1); }
+
+function resize() {
+  // Wide-and-short aspect on desktop so horizontal room separates labels;
+  // taller on phones so vertical separation keeps dense clusters readable.
+  const w = holder.clientWidth;
+  const h = w < 600
+    ? Math.max(540, Math.min(620, Math.round(w * 1.45)))
+    : Math.max(480, Math.min(760, w * 0.52));
+  pad = w < 600 ? { l: 50, r: 14, t: 32, b: 54 } : { l: 78, r: 58, t: 52, b: 62 };
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cvs.width = w * dpr; cvs.height = h * dpr; cvs.style.height = h + "px";
+  W = w; H = h; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+}
+function frontierPoints() {
+  const vis = MODELS.filter(shown).slice().sort((a, b) => a.task - b.task);
+  const fr = []; let best = -Infinity;
+  for (const m of vis) if (yVal(m) > best) { best = yVal(m); fr.push(m); }
+  return fr;
+}
+function niceTicks(a, b) {
+  const step = (b - a) / 5, mag = Math.pow(10, Math.floor(Math.log10(step)));
+  const s = Math.ceil(step / mag) * mag, out = [];
+  for (let v = 0; v <= b; v += s) if (v >= a) out.push(v);
+  return out;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const labelQueue = [];
+  const cInk = css("--ink"), cInk3 = css("--ink-3s"), cGrid = css("--grid");
+  const cPaid = css("--paid"), cOpen = css("--open"), cFront = css("--frontier");
+  const cPg = css("--paid-glow"), cOg = css("--open-glow");
+  const [ya, yb] = yDomain();
+
+  // quadrants (index mode): split at $2/task and index 40
+  if (mode === "index") {
+    const qx = sx(2), qy = sy(40);
+    const top = sy(yDomain()[1]), bot = H - pad.b, right = W - pad.r;
+    // ideal: capable & cheap (top-left) — strongest tint
+    ctx.globalAlpha = .11; ctx.fillStyle = cOg;
+    ctx.fillRect(pad.l, top, qx - pad.l, qy - top);
+    // premium frontier (top-right) — faint cool tint
+    ctx.globalAlpha = .05; ctx.fillStyle = cPg;
+    ctx.fillRect(qx, top, right - qx, qy - top);
+    // poor value (bottom-right) — faint warm tint
+    ctx.globalAlpha = .05; ctx.fillStyle = "#ff7a59";
+    ctx.fillRect(qx, qy, right - qx, bot - qy);
+    ctx.globalAlpha = 1;
+    // quadrant boundary crosshair
+    ctx.strokeStyle = cGrid; ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
+    ctx.beginPath(); ctx.moveTo(qx, top); ctx.lineTo(qx, bot); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad.l, qy); ctx.lineTo(right, qy); ctx.stroke();
+    ctx.setLineDash([]);
+    // corner labels (no room for them on a phone)
+    if (W >= 600) {
+    ctx.font = "700 10px ui-sans-serif, system-ui, sans-serif";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = cOpen; ctx.textAlign = "left";
+    ctx.fillText("IDEAL — CAPABLE & CHEAP", pad.l + 10, top + 8);
+    ctx.fillStyle = cInk3; ctx.textAlign = "right";
+    ctx.fillText("PREMIUM FRONTIER", right - 10, top + 8);
+    ctx.fillStyle = cInk3; ctx.textAlign = "left";
+    ctx.fillText("BUDGET / UTILITY", pad.l + 10, qy + 8);
+    ctx.fillStyle = "#ff7a59"; ctx.textAlign = "right"; ctx.globalAlpha = .8;
+    ctx.fillText("POOR VALUE", right - 10, qy + 8);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // grid + y labels
+  const fsz = W < 600 ? 11 : 12;
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  ctx.font = fsz + "px ui-sans-serif, system-ui, sans-serif";
+  const yt = mode === "index" ? [10, 20, 30, 40, 50, 60, 70] : niceTicks(ya, yb);
+  for (const v of yt) {
+    const y = sy(v);
+    ctx.strokeStyle = cGrid; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillStyle = cInk3; ctx.fillText(mode === "index" ? v : v.toFixed(0), pad.l - (W < 600 ? 7 : 11), y);
+  }
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (const v of (W < 600 ? [0.1, 1, 10] : XT)) { ctx.fillStyle = cInk3; ctx.fillText(fmtTick(v), sx(v), H - pad.b + 10); }
+
+  // axis titles
+  ctx.fillStyle = cInk3; ctx.font = "600 " + fsz + "px ui-sans-serif, system-ui, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  ctx.fillText(W < 600 ? "Cost per task — $ (log, lower is better)" : "Cost per Intelligence Index task — $  (log, lower is better)", (pad.l + W - pad.r) / 2, H - (W < 600 ? 18 : 20));
+  ctx.save(); ctx.translate(W < 600 ? 12 : 17, (pad.t + H - pad.b) / 2); ctx.rotate(-Math.PI / 2);
+  ctx.textBaseline = "middle"; ctx.fillText(mode === "index" ? "Intelligence Index" : "Index points per task-$", 0, 0);
+  ctx.restore();
+
+  // frontier (draws in with intro)
+  const fr = frontierPoints();
+  let frontierBox = null;
+  if (fr.length > 1) {
+    ctx.save();
+    const endX = pad.l + (W - pad.l - pad.r) * intro;
+    ctx.beginPath(); ctx.rect(0, 0, endX, H); ctx.clip();
+    ctx.strokeStyle = cFront; ctx.lineWidth = 1.8; ctx.setLineDash([6, 5]);
+    ctx.globalAlpha = Math.min(1, intro * 1.1);
+    ctx.beginPath(); ctx.moveTo(sx(fr[0].task), sy(yVal(fr[0])));
+    for (let i = 1; i < fr.length; i++) { ctx.lineTo(sx(fr[i].task), sy(yVal(fr[i - 1]))); ctx.lineTo(sx(fr[i].task), sy(yVal(fr[i]))); }
+    ctx.lineTo(W - pad.r, sy(yVal(fr[fr.length - 1]))); ctx.stroke(); ctx.restore();
+    if (intro > .85) {
+      ctx.globalAlpha = (intro - .85) / .15;
+      ctx.fillStyle = cFront; ctx.font = "italic 11px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "right";
+      // When the frontier ends high (or on narrow screens where the tail is
+      // shorter than the label), drop it below the line so it clears both the
+      // PREMIUM FRONTIER corner label and the final dot's halo.
+      const lastM = fr[fr.length - 1];
+      const frY = sy(yVal(lastM));
+      const tailW = W - pad.r - sx(lastM.task);
+      const fw = ctx.measureText("efficient frontier").width;
+      const below = (W >= 600 && frY - 7 < pad.t + 26) || tailW < fw + 10;
+      const fy = frY + (below ? 11 : -7);
+      const fx = W - pad.r - 4;
+      ctx.textBaseline = below ? "top" : "bottom";
+      ctx.fillText("efficient frontier", fx, fy);
+      frontierBox = { x: fx - fw - 2, y: below ? fy - 1 : fy - 13, w: fw + 4, h: 14 };
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // hover droplines
+  placed = [];
+  MODELS.forEach((m, i) => placed.push({ i, x: sx(m.task), y: sy(yVal(m)), vis: shown(m) }));
+  if (hover >= 0 && shown(MODELS[hover])) {
+    const p = placed.find(q => q.i === hover), m = MODELS[hover];
+    const col = m.kind === "paid" ? cPaid : cOpen;
+    ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = .5; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, H - pad.b); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(pad.l, p.y); ctx.stroke();
+    ctx.restore();
+    ctx.setLineDash([]); ctx.font = "700 11.5px ui-sans-serif, system-ui, sans-serif";
+    ctx.fillStyle = col; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    pill(ctx, fmtUsd(m.task), p.x, H - pad.b + 10, col);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    pill(ctx, (mode === "index" ? fmtIdx(m.idx) : m.per.toFixed(0)), pad.l - 8, p.y, col, true);
+  }
+
+  // points (rise + fade in on intro, staggered by cost)
+  MODELS.forEach((m, i) => {
+    if (!shown(m)) return;
+    const p = placed.find(q => q.i === i);
+    const t = introEased(i);
+    if (t <= 0) return;
+    const rise = (1 - t) * 26;
+    const x = p.x, y = p.y + rise;
+    const col = m.kind === "paid" ? cPaid : cOpen;
+    const glow = m.kind === "paid" ? cPg : cOg;
+    const r = hover === i ? (W < 600 ? 8.5 : 10.5) : (W < 600 ? 5.5 : 7.2);
+    const halo = W < 600 ? 2.2 : 2.6;
+    ctx.globalAlpha = t;
+    ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = hover === i ? 26 : 15;
+    ctx.beginPath(); ctx.arc(x, y, r + halo, 0, 7); ctx.fillStyle = css("--bg-0"); ctx.globalAlpha = t * .9; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = col; ctx.globalAlpha = t; ctx.fill();
+    ctx.restore();
+    if (hover === i) { ctx.beginPath(); ctx.arc(x, y, r + 5, 0, 7); ctx.strokeStyle = col; ctx.globalAlpha = t * .5; ctx.lineWidth = 1.6; ctx.stroke(); }
+    // label — queued for the collision-avoiding placement pass below
+    labelQueue.push({ i, m, x, y, r, t });
+  });
+
+  // greedy label placement: try candidate offsets until one doesn't collide
+  ctx.textBaseline = "middle";
+  const boxes = labelQueue.map(q => ({ x: q.x - q.r - 3, y: q.y - q.r - 3,
+                                       w: 2 * q.r + 6, h: 2 * q.r + 6 }));
+  if (frontierBox) boxes.push(frontierBox);
+  // Treat the dashed frontier as an obstacle too. It's a step polyline, so each
+  // segment contributes one horizontal and one vertical bar. Without this, the
+  // names sitting on the frontier get a dash drawn straight through them and
+  // read as struck-through text.
+  if (fr.length > 1) {
+    const fx = m => sx(m.task), fy = m => sy(yVal(m));
+    for (let i = 1; i < fr.length; i++) {
+      const x0 = fx(fr[i - 1]), x1 = fx(fr[i]), y0 = fy(fr[i - 1]), y1 = fy(fr[i]);
+      boxes.push({ x: x0, y: y0 - 5, w: x1 - x0, h: 10 });
+      boxes.push({ x: x1 - 5, y: Math.min(y0, y1), w: 10, h: Math.abs(y1 - y0) });
+    }
+    const last = fr[fr.length - 1], xl = fx(last);
+    boxes.push({ x: xl, y: fy(last) - 5, w: W - pad.r - xl, h: 10 });
+  }
+  const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x &&
+                        a.y < b.y + b.h && a.y + a.h > b.y;
+  const lfsz = W < 600 ? 10.5 : 12, th = W < 600 ? 11 : 13;
+  for (const q of labelQueue.sort((a, b) => a.x - b.x)) {
+    ctx.font = (hover === q.i ? "700 " : "500 ") + lfsz + "px ui-sans-serif, system-ui, sans-serif";
+    const twd = ctx.measureText(q.m.name).width;
+    const cand = [];
+    const push = (align, cx, cy) => cand.push({ align, cx, cy });
+    const d = q.r + (W < 600 ? 6 : 8);
+    if (q.m.lab === "t") push("center", q.x, q.y - d - 6);
+    if (q.m.lab === "l") push("right", q.x - d, q.y + (q.m.ldy || 0));
+    push("left",  q.x + d, q.y + (q.m.ldy || 0));
+    push("right", q.x - d, q.y + (q.m.ldy || 0));
+    push("center", q.x, q.y - d - 6);
+    push("center", q.x, q.y + d + 7);
+    // Above/below with shifted horizontal anchor so edge points don't clip.
+    push("right", Math.min(W - 6, q.x + q.r), q.y - d - 6);
+    push("right", Math.min(W - 6, q.x + q.r), q.y + d + 7);
+    push("left",  Math.max(pad.l, q.x - q.r), q.y - d - 6);
+    push("left",  Math.max(pad.l, q.x - q.r), q.y + d + 7);
+    // Neighbours can share an Intelligence Index gridline (e.g. Muse Ember 1.1
+    // and DeepSeek V4.1 Flash 1214 at 41), so the first few offsets may collide.
+    // Sweep further vertically, then step the label out horizontally before giving up.
+    for (const ring of [d, d + 14, d + 28, d + 44])
+      for (const dy of [13, -13, 21, -21, 29, -29, 38, -38, 48, -48])
+        for (const [al, cx] of [["left", q.x + ring], ["right", q.x - ring]])
+          push(al, cx, q.y + dy);
+    let chosen = null, chosenBox = null;
+    for (const c of cand) {
+      const bx = c.align === "left" ? c.cx : c.align === "right" ? c.cx - twd : c.cx - twd / 2;
+      const box = { x: bx - 2, y: c.cy - th / 2 - 1, w: twd + 4, h: th + 2 };
+      // Left edge stops at the plot area, not the panel: the y-axis tick
+      // numbers live in that gutter and a leftward label lands on top of them
+      // (Muse Ember 1.1, the cheapest point, hits this every time). The
+      // right gutter is empty, so labels may use it. Same below the axis,
+      // where the x-tick row sits.
+      if (box.x < pad.l - 2 || box.x + box.w > W - 4) continue;
+      if (box.y < 6 || box.y + box.h > H - pad.b - 2) continue;
+      if (!boxes.some(b => hit(box, b))) { chosen = c; chosenBox = box; boxes.push(box); break; }
+    }
+    if (!chosen) {
+      if (hover !== q.i) continue;
+      chosen = q.x > W / 2 ? { align: "right", cx: q.x - d, cy: q.y } : { align: "left", cx: q.x + d, cy: q.y };
+    }
+    if (chosenBox) {
+      const nx = Math.max(chosenBox.x, Math.min(q.x, chosenBox.x + chosenBox.w));
+      const ny = Math.max(chosenBox.y, Math.min(q.y, chosenBox.y + chosenBox.h));
+      const dist = Math.hypot(nx - q.x, ny - q.y);
+      if (dist > q.r + 11) {
+        ctx.save();
+        ctx.strokeStyle = cInk3; ctx.globalAlpha = q.t * .45; ctx.lineWidth = .9;
+        ctx.beginPath();
+        ctx.moveTo(q.x + (nx - q.x) * (q.r + 2) / dist, q.y + (ny - q.y) * (q.r + 2) / dist);
+        ctx.lineTo(nx, ny); ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.globalAlpha = q.t;
+    ctx.fillStyle = cInk;
+    ctx.textAlign = chosen.align;
+    ctx.fillText(q.m.name, chosen.cx, chosen.cy);
+    ctx.globalAlpha = 1;
+  }
+}
+function pill(c, txt, x, y, col, left) {
+  c.save(); c.font = "700 11.5px ui-sans-serif, system-ui, sans-serif";
+  const w = c.measureText(txt).width + 14, h = 19;
+  let px = left ? x - w : Math.max(2, Math.min(W - w - 2, x - w / 2));
+  const py = y - h / 2;
+  c.fillStyle = col; c.globalAlpha = .95;
+  rr(c, px, py, w, h, 6); c.fill();
+  c.globalAlpha = 1; c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText(txt, px + w / 2, py + h / 2 + .5); c.restore();
+}
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+function introEased(i) {
+  if (REDUCED) return 1;
+  // The stagger must finish inside intro's 0..1 range. A fixed per-model step
+  // silently broke as the list grew: at 24 models a hardcoded 0.04 put the
+  // last dot's start at 0.92, so it topped out at 16% opacity and never
+  // finished fading in. Derive the step from the model count instead.
+  const span = 0.5, start = MODELS.length > 1 ? (i / (MODELS.length - 1)) * (1 - span) : 0;
+  return Math.max(0, Math.min(1, (intro - start) / span));
+}
+function runIntro() {
+  if (REDUCED) { intro = 1; draw(); return; }
+  const t0 = performance.now();
+  function step(now) {
+    intro = Math.min(1, (now - t0) / 1350);
+    draw();
+    if (intro < 1) introRAF = requestAnimationFrame(step);
+  }
+  introRAF = requestAnimationFrame(step);
+}
+
+/* ---------- interaction ---------- */
+function onMove(e) {
+  const r = cvs.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  let best = -1, bd = 24 * 24;
+  for (const p of placed) { if (!p.vis) continue; const d = (p.x - mx) ** 2 + (p.y - my) ** 2; if (d < bd) { bd = d; best = p.i; } }
+  if (best !== hover) { hover = best; draw(); }
+  if (best >= 0) {
+    const m = MODELS[best], p = placed.find(q => q.i === best);
+    tip.innerHTML = "<b>" + m.name + "</b><br><span class='row'>Index " + fmtIdx(m.idx) + " &middot; " + fmtUsd(m.task) + "/task</span><br><span class='row'>Input " + fmtPerM(m.input) + " &middot; Output " + fmtPerM(m.output) + "</span><br><span class='tag " + m.kind + "'>" + (m.kind === "paid" ? "Paid" : "Open weight") + "</span>";
+    tip.classList.add("on");
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    const flip = p.y - th - 16 < 0;
+    tip.classList.toggle("below", flip);
+    tip.style.left = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, p.x)) + "px";
+    tip.style.top = (flip ? p.y + 14 : p.y) + "px";
+    cvs.style.cursor = "pointer";
+  } else { tip.classList.remove("on", "below"); cvs.style.cursor = "default"; }
+}
+cvs.addEventListener("pointermove", onMove);
+cvs.addEventListener("pointerdown", onMove);
+cvs.addEventListener("pointerleave", () => { hover = -1; tip.classList.remove("on", "below"); draw(); });
+
+document.querySelectorAll("[data-filter]").forEach(b => b.addEventListener("click", () => {
+  filter = b.dataset.filter;
+  hover = -1; tip.classList.remove("on", "below");
+  document.querySelectorAll("[data-filter]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  draw();
+}));
+document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {
+  mode = b.dataset.mode;
+  hover = -1; tip.classList.remove("on", "below");
+  document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  if (!REDUCED) { intro = 0; runIntro(); } else draw();
+}));
+
+new MutationObserver(() => { draw(); drawBg(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { draw(); drawBg(); });
+window.addEventListener("resize", () => { initBg(); resize(); });
+let settled = false;
+function settle() { settled = true; if (bgRAF) { cancelAnimationFrame(bgRAF); bgRAF = 0; } }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { cancelAnimationFrame(bgRAF); bgRAF = 0; }
+  else if (!bgRAF && !REDUCED && !settled) loopBg();
+});
+
+initBg();
+if (REDUCED) { drawBg(); } else { loopBg(); setTimeout(settle, 5200); }
+resize();
+runIntro();
+</script>
+</body>
+</html>
