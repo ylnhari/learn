@@ -42,3 +42,22 @@ Section `index.html` files (`explainers/`, `3d/`, `system-design/`, `blog/`, `to
 ## Roles
 
 - **Antigravity builds** / **Claude reviews**.
+
+## Writing guides
+
+- Blog posts: `docs/blog-workflow.md` and `docs/blog-standards.md`.
+- System design pages: `docs/system-design-guide.md`.
+- vLLM Model Chooser: `tools/vllm-model-chooser/AGENTS.md` (run `npm test` there after data or logic changes).
+- Model Bench numbers are written by the private publisher and checked against run data; never retype a count.
+
+## Living artifacts
+
+**Re-check weekly; refresh on drift.**
+
+Blog posts are dated snapshots and are never quietly rewritten. Only these claim to describe the present:
+
+| Artifact | What goes stale | Upstream source |
+|---|---|---|
+| `blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html` | The `MODELS` array and the lede and takeaway that name the leader. Follow the schema in the file header; never mix index versions. | Artificial Analysis model pages |
+| `tools/model-bench/bench.html`, `tools/model-bench/bench-results.html`, `tools/model-bench/bench-runs.html` | Which models are benchmarked, scores, run dates. Add a column only by running the battery. | Bench run data (`python scripts/check_bench_freshness.py`) |
+| `tools/vllm-model-chooser/data.js` | Models and GPU facts | vLLM recipes and model configs (`node scripts/sync-data.mjs`) |
