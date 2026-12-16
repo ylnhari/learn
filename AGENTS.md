@@ -15,7 +15,7 @@ This repository is the static GitHub Pages portal **Learn** (`https://ylnhari.gi
 - `search-index.json` — Deep section and glossary index queried by the home search box.
 - `assets/site.css`, `assets/site.js` — Shared design tokens, sticky top bar, reading-page footer, and unified light/dark theme toggle.
 - `assets/style.css` — Typography and article layout for blog posts (aligned to shared tokens).
-- `explainers/` — Notebooks, visual explainers, and the `classical-ml/` 8-lesson series.
+- `explainers/` — Notebooks, visual explainers, and the `classical-ml/` 13-lesson series.
 - `3d/` — Interactive Three.js 3D walkthroughs.
 - `system-design/` — Interactive system design guides (`image-recommendation/`, shared `assets/`, `_template/`).
 - `tools/` — Interactive tools (`vllm-model-chooser/`, `model-bench/`).
