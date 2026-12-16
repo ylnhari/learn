@@ -13,6 +13,7 @@ Static learning portal at **`https://ylnhari.github.io/learn/`**, combining inte
 - `system-design/` — System design walkthroughs and templates
 - `tools/` — vLLM Model Chooser
 - `blog/` — Engineering articles and local media assets
+- `interview/` — Public Interview Prep course, built from `interview-prep`
 - `scripts/check_links.py` — Link, anchor, and catalog integrity check (Python stdlib only)
 
 ## Local Development & Verification

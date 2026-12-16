@@ -129,6 +129,7 @@
     if (/\/system-design\//.test(path)) return 'system-design';
     if (/\/tools\//.test(path)) return 'tools';
     if (/\/blog\//.test(path)) return 'blog';
+    if (/\/interview\//.test(path)) return 'interview';
     return '';
   }
 

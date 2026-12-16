@@ -31,6 +31,7 @@ CATALOG_SECTIONS = ("explainers", "3d", "systemDesign", "tools", "blog", "interv
 JS_HASH_ROUTES: dict[str, tuple[re.Pattern[str], ...]] = {
     "3d/matmul-cube-3d/index.html": (re.compile(r"^step-\d+$"),),
     "3d/transformer/index.html": (re.compile(r"^(?:step-\d+|part-[\w-]+)$"),),
+    "interview/course.html": (re.compile(r"^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)?$"),),
 }
 
 

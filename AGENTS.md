@@ -20,6 +20,7 @@ This repository is the static GitHub Pages portal **Learn** (`https://ylnhari.gi
 - `system-design/` — Interactive system design guides (`image-recommendation/`, shared `assets/`, `_template/`).
 - `tools/` — Interactive tools (`vllm-model-chooser/`).
 - `blog/` — Engineering articles (`blog/<slug>/`) and `_templates/`.
+- `interview/` — Built public Interview Prep course (`index.html`, `course.html`, `robots.txt`, `sitemap.xml`) generated from the sibling `interview-prep` repository. Do not hand-edit files here.
 - `scripts/check_links.py` — Stdlib-only checker for relative links, `#anchors`, and `catalog.json` coverage.
 
 Section `index.html` files (`explainers/`, `3d/`, `system-design/`, `blog/`, `tools/`) are redirect stubs only — do not create section home pages.
@@ -49,6 +50,17 @@ Section `index.html` files (`explainers/`, `3d/`, `system-design/`, `blog/`, `to
 - System design pages: `docs/system-design-guide.md`.
 - vLLM Model Chooser: `tools/vllm-model-chooser/AGENTS.md` (run `npm test` there after data or logic changes).
 - Model Bench pages were removed on 2026-12-16 until they cover current models; restore them from git history then.
+
+## Updating the Interview Course
+
+Course content and renderer source live in the sibling `interview-prep` repository (`packs/course/`, `core/`, `engine/`). Never hand-write course content into `interview/`. To rebuild `interview/` with the Learn top bar and public sync config, run from `interview-prep` (or `interview-prep-move`):
+
+```sh
+python engine/public_build.py --output-dir ../learn/interview --public-sync-config config/public-sync.json
+node engine/check.js ../learn/interview/course.html
+```
+
+Then run `python scripts/check_links.py` from `learn/` and confirm exit code `0`.
 
 ## Living artifacts
 
