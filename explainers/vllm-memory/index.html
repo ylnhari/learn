@@ -7807,8 +7807,8 @@ a.anchor-link {
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h1 id="vLLM-GPU-Memory-%E2%80%94-From-Startup-Profiling-to-Serving-Requests">vLLM GPU Memory — From Startup Profiling to Serving Requests<a class="anchor-link" href="#vLLM-GPU-Memory-%E2%80%94-From-Startup-Profiling-to-Serving-Requests">¶</a></h1><p>This notebook assumes you know <em>nothing</em> about serving. Every term is defined the first time it
 appears, every claim is shown with a number, and every mechanism gets a picture.</p>
-<p><strong>How this relates to the earlier notebooks.</strong> <code>../kv-cache</code> builds a KV cache in NumPy;
-<code>../inference-engine</code> builds a paged block table; <code>../continuous-batching</code> builds a scheduler
+<p><strong>How this relates to the earlier notebooks.</strong> <a href="../kv-cache/">The KV Cache</a> builds a KV cache in NumPy;
+<a href="../inference-engine/">A Tiny Inference Engine</a> builds a paged block table; <a href="../continuous-batching/">Continuous Batching</a> builds a scheduler
 loop. This notebook does not extend that code — it is independent and self-contained. It
 revisits the same two ideas (the cache, the scheduler) using vLLM's <em>actual</em> numbers, flags, and
 memory budget, so you can see how the toy versions show up inside a real server.</p>
@@ -8381,7 +8381,7 @@ decide memory and speed. Each row says what it <em>means</em> first, then what i
 </tr>
 <tr>
 <td><code>--enforce-eager</code></td>
-<td>do not capture CUDA graphs</td>
+<td>do not capture CUDA graphs (<a href="../torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a>)</td>
 <td>frees the CUDA-graph memory</td>
 <td>slower decode steps (launch overhead)</td>
 </tr>
@@ -8444,7 +8444,7 @@ typical for an 8 B model on a fast disk; the <em>order</em> is what matters.</p>
 </tr>
 <tr>
 <td>F. CUDA graphs</td>
-<td>Decode kernels are recorded for a set of batch sizes so each step launches as one unit.</td>
+<td>Decode kernels are recorded for a set of batch sizes so each step launches as one unit (<a href="../torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a>).</td>
 <td>+0.5–2 GiB, taken <strong>after</strong> E</td>
 </tr>
 <tr>

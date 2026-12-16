@@ -7805,7 +7805,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="The-KV-Cache-%E2%80%94-Make-Generation-Fast-Without-Changing-the-Answer">The KV-Cache — Make Generation Fast Without Changing the Answer<a class="anchor-link" href="#The-KV-Cache-%E2%80%94-Make-Generation-Fast-Without-Changing-the-Answer">¶</a></h1><p><strong>Builds on <a href="../nanogpt-from-scratch/"><code>../nanogpt-from-scratch</code></a>.</strong> We take that exact trained
+<h1 id="The-KV-Cache-%E2%80%94-Make-Generation-Fast-Without-Changing-the-Answer">The KV-Cache — Make Generation Fast Without Changing the Answer<a class="anchor-link" href="#The-KV-Cache-%E2%80%94-Make-Generation-Fast-Without-Changing-the-Answer">¶</a></h1><p><strong>Builds on <a href="../nanogpt-from-scratch/"><a href="../nanogpt-from-scratch/">nanoGPT From Scratch</a></a>.</strong> We take that exact trained
 GPT and add the single most important inference optimization: the <strong>key/value cache</strong>.</p>
 <p>By the end you will:</p>
 <ul>
@@ -7813,7 +7813,7 @@ GPT and add the single most important inference optimization: the <strong>key/va
 <li>Build a KV-cache that makes per-step attention O(1) in sequence length → O(n) total</li>
 <li><strong>Prove</strong> the cache changes speed, not output (logits identical to ~1e-15)</li>
 <li>Measure the real speedup, and see why KV-cache <em>memory</em> is the next bottleneck
-(the link to <code>../turbo-quant</code>)</li>
+(the link to <a href="../turbo-quant/">TurboQuant</a>)</li>
 </ul>
 </div>
 </div>
@@ -8068,7 +8068,7 @@ step (→ quadratic total); cached stays roughly flat.</p>
 </code></pre>
 <p>For a real 7B model with long context and big batches, the KV-cache can dwarf the model
 weights. That is exactly why <strong>KV-cache compression</strong> matters — and why you built
-<a href="../turbo-quant"><code>../turbo-quant</code></a>: quantizing the cached K/V is one of its headline uses.</p>
+<a href="../turbo-quant"><a href="../turbo-quant/">TurboQuant</a></a>: quantizing the cached K/V is one of its headline uses.</p>
 </div>
 </div>
 </div>
@@ -8118,9 +8118,10 @@ a 7B-ish model, 8k tokens, batch 16: 68.7 GB  &lt;- bigger than the weights
 <li><strong>Paged attention</strong> — instead of one contiguous growing array per sequence, store the KV
 cache in fixed-size <em>pages</em> (like OS virtual memory). This is vLLM's core trick; it lets
 many sequences share GPU memory without fragmentation. Next subfolder: <code>inference-engine</code>.</li>
-<li><strong>KV quantization</strong> — compress cached K/V with <code>../turbo-quant</code> and measure the recall hit.</li>
+<li><strong>KV quantization</strong> — compress cached K/V with <a href="../turbo-quant/">TurboQuant</a> and measure the recall hit.</li>
 <li><strong>Sliding-window / RoPE</strong> — our learned positional embeddings cap context at <code>block_size</code>.
-Rotary embeddings (<code>../rope</code>) remove that cap and interact with the cache cleanly.</li>
+Rotary embeddings (<a href="../rope/">RoPE</a>) remove that cap and interact with the cache cleanly.</li>
+<li><strong>Compiled execution &amp; CUDA graphs</strong> — caching K/V cuts redundant math; see <a href="../torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a> for how engines fuse decode ops and replay kernels without CPU launch gaps.</li>
 </ul>
 <p>You now understand the optimization that makes LLM serving affordable — from the inside.</p>
 </div>

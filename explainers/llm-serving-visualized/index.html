@@ -208,7 +208,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="one-gpu">
   <div class="sh"><span class="n">01</span><h2>One GPU, one engine: why a single card saturates</h2></div>
   <ul class="cap">
-    <li>One <b>NVIDIA L4</b> (24 GB GDDR6 graphics memory, 300 GB/s) holds weights (16-bit brain float, BF16, or 4-bit quantized AWQ/GPTQ), runtime, and the <b>KV cache</b> of past tokens.</li>
+    <li>One <b>NVIDIA L4</b> (24 GB GDDR6 graphics memory, 300 GB/s) holds weights (16-bit brain float, BF16, or 4-bit quantized AWQ/GPTQ), runtime (compiled kernels and CUDA graphs — see <a href="../torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a>), and the <b>KV cache</b> of past tokens.</li>
     <li><b>Static batching</b> locks requests together until the slowest finishes and pre-reserves worst-case memory.</li>
     <li><b>Continuous batching</b> with paged KV and <b>prefix caching</b> frees finished blocks immediately, yet one card still saturates.</li>
   </ul>
@@ -2702,7 +2702,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
        what:'Weights and attention geometry define HBM footprint and KV bytes/token (FP8: 405 GB weights, 258 KB/token; BF16: 810 GB, 516 KB/token).',
        skip:'You always have a model; quantization (FP8/NVFP4) is optional if BF16 already leaves enough KV headroom.'},
       {k:'Layer 5 · Engine',t:'SGLang / vLLM / TensorRT-LLM',s:'Paged KV · TP · batching',
-       what:'Runs the actual GPU forward pass: continuous batching, paged KV blocks, chunked prefill, local prefix tree/hashing, and TP collectives.',
+       what:'Runs the actual GPU forward pass: continuous batching, paged KV blocks, chunked prefill, local prefix tree/hashing, TP collectives, plus <a href="../torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a> (fused kernels and graph replay).',
        skip:'Never skipped — this is the runtime inside every worker pod. Single-GPU or small deployments stop right here.'},
       {k:'Layer 4 · Serving Plane',t:'NVIDIA Dynamo (Frontend · Router · Planner · NIXL)',s:'alt: llm-d + GKE Inference Gateway',
        what:'Orchestrates multi-replica serving above engines: OpenAI HTTP Frontend, KV-aware Router, latency-target Planner, optional tiered KV Block Manager (KVBM) offload, and NIXL point-to-point RDMA KV transfer.',

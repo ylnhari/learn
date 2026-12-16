@@ -7805,8 +7805,8 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="Continuous-Batching-%E2%80%94-Keep-the-Batch-Full">Continuous Batching — Keep the Batch Full<a class="anchor-link" href="#Continuous-Batching-%E2%80%94-Keep-the-Batch-Full">¶</a></h1><p><strong>The last step of the inference path:</strong> <code>../nanogpt-from-scratch</code> → <code>../kv-cache</code> → <code>../rope</code>
-→ <code>../inference-engine</code> → here. Real serving handles many requests of <strong>different lengths</strong> at
+<h1 id="Continuous-Batching-%E2%80%94-Keep-the-Batch-Full">Continuous Batching — Keep the Batch Full<a class="anchor-link" href="#Continuous-Batching-%E2%80%94-Keep-the-Batch-Full">¶</a></h1><p><strong>The last step of the inference path:</strong> <a href="../nanogpt-from-scratch/">nanoGPT From Scratch</a> → <a href="../kv-cache/">The KV Cache</a> → <a href="../rope/">RoPE</a>
+→ <a href="../inference-engine/">A Tiny Inference Engine</a> → here. Real serving handles many requests of <strong>different lengths</strong> at
 once. How you schedule them decides your throughput.</p>
 <p>By the end you will:</p>
 <ul>
@@ -8043,7 +8043,7 @@ wastes far fewer slots.</p>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <hr/>
-<h2 id="4-%C2%B7-Where-next-(you've-reached-the-real-thing)">4 · Where next (you've reached the real thing)<a class="anchor-link" href="#4-%C2%B7-Where-next-(you've-reached-the-real-thing)">¶</a></h2><p>Continuous batching + the paged KV-cache from <code>../inference-engine</code> is the <strong>core of vLLM</strong>.
+<h2 id="4-%C2%B7-Where-next-(you've-reached-the-real-thing)">4 · Where next (you've reached the real thing)<a class="anchor-link" href="#4-%C2%B7-Where-next-(you've-reached-the-real-thing)">¶</a></h2><p>Continuous batching + the paged KV-cache from <a href="../inference-engine/">A Tiny Inference Engine</a> is the <strong>core of vLLM</strong>.
 Beyond this, production engines add:</p>
 <ul>
 <li><strong>Chunked prefill</strong> — interleave long prompt-processing with ongoing decodes so a big new
@@ -8052,6 +8052,7 @@ prompt doesn't stall everyone.</li>
 different hardware pools.</li>
 <li><strong>Fair scheduling / preemption</strong> — evict and later resume sequences under memory pressure
 (paging makes this cheap).</li>
+<li><strong>Compiled kernels &amp; CUDA graphs</strong> — pair continuous batching with kernel fusion and single-launch graph replay per batch size; see <a href="../torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a>.</li>
 </ul>
 <p>You have now built, from scratch and provably correct, the whole path: a trained GPT, the
 KV-cache, RoPE, paged attention, speculative decoding, and continuous batching — the machinery

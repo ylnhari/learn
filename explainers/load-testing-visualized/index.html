@@ -329,7 +329,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <div class="sh"><span class="n">04</span><h2>The six test types, in the order to run them</h2></div>
   <ul class="cap">
     <li>Run them in order: each one assumes the previous passed. A smoke test failure makes every later number meaningless.</li>
-    <li>Use an open-model, Poisson (or burstier) arrival pattern for everything after the baseline, and warm up before measuring (JIT compilation, caches, connection pools, CUDA graph capture).</li>
+    <li>Use an open-model, Poisson (or burstier) arrival pattern for everything after the baseline, and warm up before measuring (JIT compilation, caches, connection pools, and CUDA graph capture — see <a href="../torch-compile-cuda-graphs/#cold-start">torch.compile &amp; CUDA Graphs, Visualized</a>).</li>
     <li>The stepped test produces the number everything else is built on: <b>R<sub>sla</sub></b>, the highest rate one pod sustains inside the latency target with zero errors (section 07 turns it into replica counts).</li>
     <li>Hold each load level long enough for the tail to settle: a p99 needs thousands of samples per step to be stable, a p99.9 tens of thousands.</li>
     <li>Pass/fail always includes errors and timeouts, never only latency of the requests that succeeded.</li>
@@ -397,7 +397,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <li><b>nvidia-smi "GPU-Util"</b> (DCGM <span class="mono">GPU_UTIL</span>) is the share of time <i>any</i> kernel was running. One tiny kernel on one of 132 streaming multiprocessors (SMs) reads 100%.</li>
     <li>Use DCGM's profiling metrics instead: <b>SM Active</b> (how many SMs have work), <b>Tensor Active</b> (are the matrix units used), <b>DRAM Active</b> (memory bandwidth). Low tensor and high DRAM means memory-bound, typical of LLM decode.</li>
     <li><b>Gaps</b> between kernels mean the GPU waits for the CPU: tokenization, image decoding, JSON parsing, a single-threaded event loop, or synchronous host-to-device copies.</li>
-    <li>Also watch: allocated vs reserved memory (fragmentation can cause an out-of-memory error hours in), batch size actually achieved and padding waste, recompilation when an unseen input shape arrives, and clocks, temperature and power (throttling appears in long runs).</li>
+    <li>Also watch: allocated vs reserved memory (fragmentation can cause an out-of-memory error hours in), batch size actually achieved and padding waste, recompilation when an unseen input shape arrives (see <a href="../torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a>), and clocks, temperature and power (throttling appears in long runs).</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="gm-seg"></div></div>

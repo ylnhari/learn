@@ -18,11 +18,11 @@ This repository is the static GitHub Pages portal **Learn** (`https://ylnhari.gi
 - `explainers/` — Notebooks, visual explainers, and the `classical-ml/` 13-lesson series.
 - `3d/` — Interactive Three.js 3D walkthroughs.
 - `system-design/` — Interactive system design guides (`image-recommendation/`, shared `assets/`, `_template/`).
-- `tools/` — Interactive tools (`vllm-model-chooser/`, `model-bench/`).
+- `tools/` — Interactive tools (`vllm-model-chooser/`).
 - `blog/` — Engineering articles (`blog/<slug>/`) and `_templates/`.
 - `scripts/check_links.py` — Stdlib-only checker for relative links, `#anchors`, and `catalog.json` coverage.
 
-Section `index.html` files (`explainers/`, `3d/`, `system-design/`, `blog/`, `tools/`) and `tools/model-bench/index.html` are redirect stubs only — do not create section home pages.
+Section `index.html` files (`explainers/`, `3d/`, `system-design/`, `blog/`, `tools/`) are redirect stubs only — do not create section home pages.
 
 ## How to Add a Page
 
@@ -48,7 +48,7 @@ Section `index.html` files (`explainers/`, `3d/`, `system-design/`, `blog/`, `to
 - Blog posts: `docs/blog-workflow.md` and `docs/blog-standards.md`.
 - System design pages: `docs/system-design-guide.md`.
 - vLLM Model Chooser: `tools/vllm-model-chooser/AGENTS.md` (run `npm test` there after data or logic changes).
-- Model Bench numbers are written by the private publisher and checked against run data; never retype a count.
+- Model Bench pages were removed on 2026-12-16 until they cover current models; restore them from git history then.
 
 ## Living artifacts
 
@@ -59,6 +59,5 @@ Blog posts are dated snapshots and are never quietly rewritten. Only these claim
 | Artifact | What goes stale | Upstream source |
 |---|---|---|
 | `blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html` | The `MODELS` array and the lede and takeaway that name the leader. Follow the schema in the file header; never mix index versions. | Artificial Analysis model pages |
-| `tools/model-bench/bench.html`, `tools/model-bench/bench-results.html`, `tools/model-bench/bench-runs.html` | Which models are benchmarked, scores, run dates. Add a column only by running the battery. | Bench run data (`python scripts/check_bench_freshness.py`) |
 | `tools/vllm-model-chooser/data.js` | Models and GPU facts | vLLM recipes and model configs (`node scripts/sync-data.mjs`) |
 | Version-dependent pages under `explainers/` (checked quarterly, not weekly) | vLLM, library and quantization behaviour described as current | Official documentation of the tool named on the page |

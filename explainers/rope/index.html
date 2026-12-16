@@ -7805,8 +7805,8 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="RoPE-%E2%80%94-Rotary-Positional-Embeddings-From-Scratch">RoPE — Rotary Positional Embeddings From Scratch<a class="anchor-link" href="#RoPE-%E2%80%94-Rotary-Positional-Embeddings-From-Scratch">¶</a></h1><p><strong>The context:</strong> <code>../nanogpt-from-scratch</code> used a <em>learned</em> positional embedding table — one
-row per position. That capped context at <code>block_size</code> (see the note in <code>../kv-cache</code>) and
+<h1 id="RoPE-%E2%80%94-Rotary-Positional-Embeddings-From-Scratch">RoPE — Rotary Positional Embeddings From Scratch<a class="anchor-link" href="#RoPE-%E2%80%94-Rotary-Positional-Embeddings-From-Scratch">¶</a></h1><p><strong>The context:</strong> <a href="../nanogpt-from-scratch/">nanoGPT From Scratch</a> used a <em>learned</em> positional embedding table — one
+row per position. That capped context at <code>block_size</code> (see the note in <a href="../kv-cache/">The KV Cache</a>) and
 encoded <em>absolute</em> position when language mostly cares about <em>relative</em> position.</p>
 <p><strong>RoPE</strong> (Su et al. 2021 — used by Llama, Mistral, Qwen, DeepSeek, …) fixes both with one idea:
 don't <em>add</em> a position vector — <strong>rotate</strong> each query and key by an angle proportional to its
@@ -8119,9 +8119,9 @@ no lookup table, no block_size cap.
 <hr/>
 <h2 id="5-%C2%B7-Where-it-fits">5 · Where it fits<a class="anchor-link" href="#5-%C2%B7-Where-it-fits">¶</a></h2><ul>
 <li><strong>Drop-in for our GPT:</strong> replace the learned <code>pos_emb</code> add with <code>apply_rope</code> on Q and K
-inside <code>CausalSelfAttention</code>. Everything else (<code>../nanogpt-from-scratch</code>) is unchanged.</li>
+inside <code>CausalSelfAttention</code>. Everything else (<a href="../nanogpt-from-scratch/">nanoGPT From Scratch</a>) is unchanged.</li>
 <li><strong>Plays well with the KV-cache:</strong> you rotate K by its absolute position <em>before</em> caching,
-so cached keys are already position-encoded — RoPE and <code>../kv-cache</code> compose cleanly.</li>
+so cached keys are already position-encoded — RoPE and <a href="../kv-cache/">The KV Cache</a> compose cleanly.</li>
 <li><strong>The real world:</strong> Llama, Mistral, Qwen, DeepSeek and most current open models use RoPE;
 context-length tricks (Position Interpolation, NTK-aware, YaRN) are all RoPE rescalings.</li>
 </ul>

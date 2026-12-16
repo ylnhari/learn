@@ -7805,7 +7805,7 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="A-Tiny-Inference-Engine-%E2%80%94-Paged-KV-Cache-+-Speculative-Decoding">A Tiny Inference Engine — Paged KV-Cache + Speculative Decoding<a class="anchor-link" href="#A-Tiny-Inference-Engine-%E2%80%94-Paged-KV-Cache-+-Speculative-Decoding">¶</a></h1><p><strong>The capstone</strong> of the inference path: <code>../nanogpt-from-scratch</code> → <code>../kv-cache</code> → <code>../rope</code> →
+<h1 id="A-Tiny-Inference-Engine-%E2%80%94-Paged-KV-Cache-+-Speculative-Decoding">A Tiny Inference Engine — Paged KV-Cache + Speculative Decoding<a class="anchor-link" href="#A-Tiny-Inference-Engine-%E2%80%94-Paged-KV-Cache-+-Speculative-Decoding">¶</a></h1><p><strong>The capstone</strong> of the inference path: <a href="../nanogpt-from-scratch/">nanoGPT From Scratch</a> → <a href="../kv-cache/">The KV Cache</a> → <a href="../rope/">RoPE</a> →
 here. We build the two ideas that make real LLM serving (vLLM, TGI, TensorRT-LLM) fast and
 memory-efficient, in NumPy — each <strong>proven</strong> to keep the output identical.</p>
 <p>By the end you will:</p>
@@ -7887,12 +7887,12 @@ model says — so we prove output-equivalence for each.</p>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <hr/>
-<h2 id="1-%C2%B7-Paged-KV-cache-%E2%80%94-memory-in-fixed-blocks">1 · Paged KV-cache — memory in fixed blocks<a class="anchor-link" href="#1-%C2%B7-Paged-KV-cache-%E2%80%94-memory-in-fixed-blocks">¶</a></h2><p><code>../kv-cache</code> grew one contiguous array per sequence. <code>PagedKVCache</code> instead hands out memory
+<h2 id="1-%C2%B7-Paged-KV-cache-%E2%80%94-memory-in-fixed-blocks">1 · Paged KV-cache — memory in fixed blocks<a class="anchor-link" href="#1-%C2%B7-Paged-KV-cache-%E2%80%94-memory-in-fixed-blocks">¶</a></h2><p><a href="../kv-cache/">The KV Cache</a> grew one contiguous array per sequence. <code>PagedKVCache</code> instead hands out memory
 in fixed-size <strong>pages</strong> and keeps a list of blocks per layer (a "block table"). When a page
 fills, allocate another. This is exactly how an OS gives a process memory in pages — and how
 vLLM packs many sequences into the GPU without fragmentation or giant reallocations.</p>
 <p>The attention step still sees a normal contiguous view, so the verified <code>decode_step</code> from
-<code>../kv-cache</code> runs <strong>unchanged</strong> on top of it.</p>
+<a href="../kv-cache/">The KV Cache</a> runs <strong>unchanged</strong> on top of it.</p>
 </div>
 </div>
 </div>
@@ -8102,7 +8102,7 @@ heart of vLLM.</li>
 <li><strong>Sampling (not just greedy) speculative decoding:</strong> uses a rejection-sampling correction so
 the output distribution exactly matches the target's — same idea, slightly more math.</li>
 <li><strong>Real paged-attention kernels:</strong> the CUDA kernel that reads K/V straight from scattered
-blocks. You now understand what it's doing and why.</li>
+blocks. You now understand what it's doing and why. See <a href="../torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a> for how engines compile ops into fused kernels and replay decode steps with CUDA graphs.</li>
 </ul>
 <p>You can now explain, from first principles, the two techniques that make LLM serving practical.</p>
 </div>

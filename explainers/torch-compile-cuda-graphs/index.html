@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>torch.compile &amp; CUDA Graphs, Visualized</title>
+<meta name="description" content="How PyTorch compiles a model with TorchDynamo, AOTAutograd, and TorchInductor, and removes CPU launch overhead with CUDA Graphs and CUDAGraph Trees — traced end to end on all-MiniLM-L6-v2.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<style>
+:root{
+  --bg:#f6f5f9; --surface:#ffffff; --surface-2:#efedf5; --ink:#1c1a2b; --muted:#66637d; --line:#e2dfeb;
+  --accent:#6a4fd0; --accent-soft:#ece6ff; --on-accent:#ffffff; --on-fill:#1c1a2b;
+  --g0:#ffaa9c; --g1:#ffd073; --g2:#f5a3d6; --g3:#86dbbf;
+  --ok:#1f7d52; --bad:#c9302c; --warn:#b45309; --warn-fill:#f59e0b; --idle:#d9d6e3;
+  --f-display:var(--site-f-display, "Segoe UI", system-ui, sans-serif);
+  --f-body:var(--site-f-body, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+  --f-mono:var(--site-f-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12111a; --surface:#1b1a26; --surface-2:#24222f; --ink:#ece9f6; --muted:#a19db6; --line:#2f2c3d;
+    --accent:#b7a3ff; --accent-soft:#2c2647; --on-accent:#1c1a2b; --on-fill:#1c1a2b;
+    --g0:#ff9e8f; --g1:#ffcf6b; --g2:#f29bd0; --g3:#7ed6b8;
+    --ok:#5fd39a; --bad:#ff6b6b; --warn:#fbbf24; --warn-fill:#f59e0b; --idle:#3a3749;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12111a; --surface:#1b1a26; --surface-2:#24222f; --ink:#ece9f6; --muted:#a19db6; --line:#2f2c3d;
+  --accent:#b7a3ff; --accent-soft:#2c2647; --on-accent:#1c1a2b; --on-fill:#1c1a2b;
+  --g0:#ff9e8f; --g1:#ffcf6b; --g2:#f29bd0; --g3:#7ed6b8;
+  --ok:#5fd39a; --bad:#ff6b6b; --warn:#fbbf24; --warn-fill:#f59e0b; --idle:#3a3749;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body)}
+a{color:var(--accent)}
+code{font-family:var(--f-mono);font-size:.88em;background:var(--surface-2);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
+pre.codebox{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font:12.5px/1.55 var(--f-mono);overflow-x:auto;max-width:100%;color:var(--ink)}
+
+h1{font:800 clamp(30px,5vw,54px)/1.03 var(--f-display);margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
+.dek{color:var(--muted);max-width:74ch;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:14px;font:500 12.5px var(--f-mono)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:13px;height:13px;border-radius:4px;display:inline-block;flex-shrink:0}
+.ev-key{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px;font:500 12.5px var(--f-body);color:var(--muted)}
+.ev-key span{display:inline-flex;align-items:center;gap:6px}
+
+.tag{display:inline-block;width:auto;font:700 10.5px/1.2 var(--f-mono);padding:2px 7px;border-radius:999px;vertical-align:middle;white-space:nowrap}
+.tag-doc{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent)}
+.tag-calc{background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.tag-illus{background:color-mix(in srgb,var(--warn-fill) 16%,transparent);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn-fill) 45%,transparent)}
+
+.hero-vis{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:16px}
+.hero-vis svg{width:100%;height:auto;display:block}
+.fig-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.fig-title{font:700 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+.wrap{max-width:1640px;margin:0 auto;padding:0 24px 60px;display:grid;grid-template-columns:210px minmax(0,1fr);gap:38px}
+.wrap>*{min-width:0}
+header.top{padding:34px 0 8px}
+
+nav.rail{position:sticky;top:calc(var(--site-bar-h, 44px) + 16px);align-self:start;font-size:13.5px;margin-top:38px;max-height:calc(100vh - var(--site-bar-h, 44px) - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
+nav.rail ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+nav.rail li.grp{font:700 10.5px var(--f-mono);color:var(--muted);letter-spacing:.12em;padding:12px 8px 3px}
+nav.rail a{display:flex;gap:8px;padding:5px 8px;border-radius:7px;text-decoration:none;color:var(--muted)}
+nav.rail a b{font:600 12px var(--f-mono);color:var(--accent);min-width:22px}
+nav.rail a:hover,nav.rail a.on{background:var(--surface);color:var(--ink)}
+
+.mob-nav{display:none;position:sticky;top:var(--site-bar-h, 44px);z-index:200;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:7px 14px;gap:6px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.mob-nav::-webkit-scrollbar{display:none}
+.mob-nav a{flex-shrink:0;font:600 11.5px var(--f-mono);padding:4px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);text-decoration:none;white-space:nowrap}
+.mob-nav a.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+@media (max-width:900px){
+  .wrap{grid-template-columns:minmax(0,1fr);padding:0 14px 48px}
+  nav.rail{display:none}
+  .mob-nav{display:flex}
+}
+@media (max-width:700px){
+  .svgbox::before{content:'swipe sideways to see the whole figure →';display:block;position:sticky;left:0;font:600 11px var(--f-mono);color:var(--muted);margin:0 0 4px}
+  .btn,.chip,.spd button{min-height:34px}
+}
+
+.parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+.parts a{display:block;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px;transition:border-color .15s,transform .15s}
+.parts a:hover{border-color:var(--accent);transform:translateY(-2px)}
+.parts span{font:700 11px var(--f-mono);letter-spacing:.12em;color:var(--accent)}
+.parts b{display:block;font:700 17px var(--f-display);margin:2px 0 4px}
+.parts small{display:block;color:var(--muted);font-size:13px;line-height:1.45}
+@media (max-width:1050px){.parts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.parts{grid-template-columns:1fr}}
+
+.part{margin-top:30px;padding-top:18px;border-top:2px solid var(--ink)}
+.part span{font:700 12px var(--f-mono);color:var(--accent);letter-spacing:.14em}
+.part h3{font:800 28px/1.12 var(--f-display);margin:2px 0 0;letter-spacing:-.01em}
+
+section{padding:28px 0 10px;scroll-margin-top:calc(var(--site-bar-h, 44px) + 46px)}
+@media (min-width:901px){section{scroll-margin-top:calc(var(--site-bar-h, 44px) + 14px)}}
+.sh{display:block}
+.sh .n{display:block;margin-bottom:4px;font:700 13px var(--f-mono);color:var(--accent)}
+h2{font:700 26px/1.15 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.cap{color:var(--muted);margin:8px 0 0;max-width:80ch}
+ul.cap{padding-left:20px}
+ul.cap li{margin:4px 0}
+.cap strong,.cap b{color:var(--ink)}
+
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px;min-width:0}
+.fig svg{width:100%;height:auto;display:block}
+.svgbox{overflow-x:auto;max-width:100%}
+.svgbox svg{min-width:640px}
+
+.stage3d-wrap{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);overflow:hidden}
+.stage3d-canvas{display:block;width:100%;height:320px;cursor:grab;touch-action:pan-y}
+.stage3d-canvas:active{cursor:grabbing}
+.stage3d-hud{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid var(--line);font:500 11.5px var(--f-mono);color:var(--muted)}
+.stage3d-btns{display:inline-flex;gap:4px;flex-wrap:wrap}
+.stage3d-btns button{font:600 11px var(--f-mono);padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.stage3d-btns button:hover{border-color:var(--accent)}
+@media (max-width:600px){.stage3d-canvas{height:260px}}
+
+.controls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--surface-2);padding:3px;border-radius:10px;max-width:100%}
+.btn{font:500 13px var(--f-body);padding:6px 11px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink);cursor:pointer}
+.btn.solid{background:var(--surface-2);border-color:var(--line)}
+.btn:hover{border-color:var(--line)}
+.btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.btn:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.spd{display:inline-flex;align-items:center;gap:3px;font:500 11px var(--f-mono);color:var(--muted);margin-left:auto}
+.spd button{font:600 11px var(--f-mono);padding:2px 6px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.spd button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.chip{font:500 11.5px var(--f-mono);padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{outline:2px solid var(--accent);background:var(--accent-soft)}
+
+label.ctl{display:grid;gap:3px;font-size:12px;color:var(--muted);max-width:100%}
+select,input[type=range]{font:500 13px var(--f-body);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;max-width:100%}
+input[type=range]{padding:0;accent-color:var(--accent);width:170px}
+
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.stat{background:var(--surface-2);border-radius:10px;padding:7px 12px;min-width:115px;flex:1 1 130px}
+.stat b{display:block;font:700 17px var(--f-mono);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+.stat.good b{color:var(--ok)} .stat.warn b{color:var(--bad)} .stat.tight b{color:var(--warn)}
+
+.note{font:500 13.5px/1.55 var(--f-body);color:var(--ink);background:var(--accent-soft);border-radius:10px;padding:9px 12px;margin-top:10px}
+.formula{font:500 13px/1.6 var(--f-mono);background:var(--surface-2);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere;margin-top:10px}
+.formula b{color:var(--accent)}
+
+.tblwrap{overflow-x:auto;max-width:100%;margin-top:10px}
+table.sum{width:100%;min-width:600px;border-collapse:collapse;font-size:13.5px}
+table.sum th{font:600 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+table.sum td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.sum td.k{font-weight:700}
+table.sum tr.sel-row{background:var(--accent-soft)}
+table.sum tr.sel-row td:first-child{border-left:3px solid var(--accent)}
+table.sum tr.click-row{cursor:pointer}
+table.sum tr.click-row:hover{background:var(--surface-2)}
+
+.mini-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+@media (max-width:640px){.mini-grid{grid-template-columns:1fr}}
+.mini-card{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px}
+.mini-card b{display:block;font:700 12.5px var(--f-mono);margin-bottom:3px;color:var(--ink)}
+.mini-card span{color:var(--muted);display:block;line-height:1.45}
+
+.step-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+@media (max-width:900px){.step-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.step-strip{grid-template-columns:1fr}}
+.step-card{background:var(--surface-2);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:10px;padding:9px 10px;font-size:12.5px}
+.step-card b{display:block;font:700 12px var(--f-mono);color:var(--accent);margin-bottom:3px}
+.step-card span{color:var(--ink);line-height:1.45;display:block}
+
+.two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:700px){.two-col{grid-template-columns:1fr}}
+.card-box{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:13.5px}
+.card-box.ok-box{border-left:4px solid var(--ok)}
+.card-box.bad-box{border-left:4px solid var(--bad)}
+.card-box h4{margin:0 0 6px;font:700 13px var(--f-mono)}
+.card-box ul{margin:0;padding-left:18px}
+.card-box li{margin:3px 0}
+
+.ex-banner{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+@media (max-width:780px){.ex-banner{grid-template-columns:1fr}}
+.ex-card{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:12px;padding:11px 14px}
+.ex-card>b{display:block;font:700 14px var(--f-display);margin-bottom:5px}
+.ex-line{font:500 12.5px/1.5 var(--f-mono);color:var(--muted);margin:3px 0}
+
+.gl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px 20px;margin:14px 0 0}
+.gl-i{padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line);scroll-margin-top:calc(var(--site-bar-h, 44px) + 54px)}
+.gl-i:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.gl-i dt{font-weight:700;margin-bottom:3px;font-family:var(--f-mono);font-size:13.5px}
+.gl-i dd{margin:0;color:var(--muted);font-size:13.5px;line-height:1.5}
+.backbtn{position:fixed;right:18px;bottom:18px;z-index:50;font:600 12px var(--f-mono);padding:6px 12px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+
+.sources-list{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;font:400 12.5px/1.55 var(--f-mono);overflow-wrap:anywhere}
+@media (max-width:780px){.sources-list{grid-template-columns:1fr}}
+
+svg text{font-family:var(--f-mono);fill:var(--ink);font-size:12px;font-variant-ligatures:none}
+svg .lbl{font-size:10.5px;fill:var(--muted);letter-spacing:.06em}
+svg .big{font-size:14.5px;font-weight:700}
+
+@media (min-width:1280px){
+  section.split{display:grid;grid-template-columns:minmax(300px,375px) minmax(0,1fr);gap:40px;align-items:start}
+  section.split .svgbox svg{min-width:0}
+  section.split table.sum{min-width:0}
+  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 44px) + 16px);max-height:calc(100vh - var(--site-bar-h, 44px) - 32px);overflow:auto}
+  section.split>.col-text.unstick{position:static;max-height:none}
+  section.split>.col-fig{min-width:0}
+  section.split>.col-fig>.fig:first-child{margin-top:0}
+  section.split .col-text .note{margin-top:12px}
+  body{font-size:16px}
+  .col-text .cap,.col-text li,.col-text .note{font-size:16px;line-height:1.58}
+  .col-text h2{font-size:29px}
+}
+@media (min-width:1280px) and (max-width:1439px){
+  section.split{grid-template-columns:300px minmax(0,1fr);gap:30px}
+}
+.col-text .cap{max-width:none}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker>
+    <marker id="arrAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--muted);stroke-width:1.6;opacity:.55"/></pattern>
+    <pattern id="hatchBad" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--bad);stroke-width:2"/></pattern>
+  </defs>
+</svg>
+
+<nav class="mob-nav" id="mob-nav" aria-label="Quick section jump">
+  <a href="#journey">01 Journey</a>
+  <a href="#text-to-numbers">02 Text→IDs</a>
+  <a href="#compile-stages">03 Compile</a>
+  <a href="#cuda-graphs">04 Graphs</a>
+  <a href="#shapes">05 Shapes</a>
+  <a href="#memory">06 VRAM</a>
+  <a href="#cpu-gpu">07 CPU/GPU</a>
+  <a href="#modes">08 Modes</a>
+  <a href="#cold-start">09 Cold start</a>
+  <a href="#tradeoffs">10 Trade-offs</a>
+  <a href="#other-speedups">11 Extras</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li class="grp">PART I · THE PIPELINE</li>
+    <li><a href="#journey"><b>01</b>The whole journey</a></li>
+    <li><a href="#text-to-numbers"><b>02</b>Text to numbers</a></li>
+    <li><a href="#compile-stages"><b>03</b>What torch.compile does</a></li>
+    <li><a href="#cuda-graphs"><b>04</b>What CUDA Graphs do</a></li>
+    <li class="grp">PART II · SHAPES, VRAM &amp; CPU</li>
+    <li><a href="#shapes"><b>05</b>Shapes &amp; buckets</a></li>
+    <li><a href="#memory"><b>06</b>Memory stage by stage</a></li>
+    <li><a href="#cpu-gpu"><b>07</b>CPU and GPU timeline</a></li>
+    <li class="grp">PART III · MODES &amp; OPS</li>
+    <li><a href="#modes"><b>08</b>Every way to do it</a></li>
+    <li><a href="#cold-start"><b>09</b>Pod cold start &amp; cache</a></li>
+    <li><a href="#tradeoffs"><b>10</b>Trade-offs &amp; checklist</a></li>
+    <li><a href="#other-speedups"><b>11</b>Other speed-ups</a></li>
+    <li class="grp">REFERENCE</li>
+    <li><a href="#x-glossary"><b>X1</b>Glossary</a></li>
+    <li><a href="#sources"><b>Ref</b>Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <h1>torch.compile &amp; CUDA Graphs, Visualized</h1>
+  <p class="dek">How PyTorch turns eager Python into fused GPU kernels and single-launch graphs — traced end to end with one running example: <code>all-MiniLM-L6-v2</code> serving sentence embeddings on one NVIDIA L4 GPU.</p>
+
+  <div class="hero-vis">
+    <div class="fig-head">
+      <span class="fig-title">The big picture: two separate bottlenecks solved at two layers</span>
+      <span class="tag tag-illus">Illustrative</span>
+    </div>
+    <div class="svgbox">
+      <svg viewBox="0 0 760 156" role="img" aria-label="Comparison of Eager execution, torch.compile kernel fusion, and CUDA Graph single-launch replay">
+        <text x="12" y="24" class="lbl">1. EAGER PYTHON</text>
+        <text x="12" y="40" style="font-size:10.5px;fill:var(--bad);font-weight:700">many launches + gaps</text>
+        <rect x="190" y="12" width="38" height="22" rx="4" style="fill:var(--g1)"/><text x="209" y="27" text-anchor="middle" style="font-size:9.5px;font-weight:700;fill:var(--on-fill)">CPU</text>
+        <rect x="234" y="12" width="24" height="22" rx="4" style="fill:var(--g0)"/><rect x="278" y="12" width="38" height="22" rx="4" style="fill:var(--g1)"/><text x="297" y="27" text-anchor="middle" style="font-size:9.5px;font-weight:700;fill:var(--on-fill)">CPU</text>
+        <rect x="322" y="12" width="24" height="22" rx="4" style="fill:var(--g0)"/><rect x="366" y="12" width="38" height="22" rx="4" style="fill:var(--g1)"/><text x="385" y="27" text-anchor="middle" style="font-size:9.5px;font-weight:700;fill:var(--on-fill)">CPU</text>
+        <rect x="410" y="12" width="24" height="22" rx="4" style="fill:var(--g0)"/><rect x="454" y="12" width="38" height="22" rx="4" style="fill:var(--g1)"/><text x="473" y="27" text-anchor="middle" style="font-size:9.5px;font-weight:700;fill:var(--on-fill)">CPU</text>
+        <rect x="498" y="12" width="24" height="22" rx="4" style="fill:var(--g0)"/>
+        <text x="536" y="27" style="font-size:11px;fill:var(--muted)">slowest: HBM trips + dispatch gaps</text>
+
+        <text x="12" y="76" class="lbl">2. TORCH.COMPILE</text>
+        <text x="12" y="92" style="font-size:10.5px;fill:var(--accent);font-weight:700">fuses GPU ops (Triton)</text>
+        <rect x="190" y="64" width="38" height="22" rx="4" style="fill:var(--g1)"/><text x="209" y="79" text-anchor="middle" style="font-size:9.5px;font-weight:700;fill:var(--on-fill)">CPU</text>
+        <rect x="234" y="64" width="54" height="22" rx="4" style="fill:var(--accent)"/><text x="261" y="79" text-anchor="middle" style="font-size:9.5px;font-weight:700;fill:var(--on-accent)">fused</text>
+        <rect x="308" y="64" width="38" height="22" rx="4" style="fill:var(--g1)"/><text x="327" y="79" text-anchor="middle" style="font-size:9.5px;font-weight:700;fill:var(--on-fill)">CPU</text>
+        <rect x="352" y="64" width="54" height="22" rx="4" style="fill:var(--accent)"/><text x="379" y="79" text-anchor="middle" style="font-size:9.5px;font-weight:700;fill:var(--on-accent)">fused</text>
+        <text x="422" y="79" style="font-size:11px;fill:var(--muted)">fewer kernels, still CPU-dispatched</text>
+
+        <text x="12" y="128" class="lbl">3. + CUDA GRAPHS</text>
+        <text x="12" y="144" style="font-size:10.5px;fill:var(--ok);font-weight:700">1 launch replays all</text>
+        <rect x="190" y="116" width="46" height="22" rx="4" style="fill:var(--g1)"/><text x="213" y="131" text-anchor="middle" style="font-size:9.5px;font-weight:800;fill:var(--on-fill)">replay</text>
+        <rect x="242" y="116" width="112" height="22" rx="4" style="fill:var(--g3)"/><text x="298" y="131" text-anchor="middle" style="font-size:10px;font-weight:800;fill:var(--on-fill)">back-to-back GPU</text>
+        <text x="368" y="131" style="font-size:11px;font-weight:700;fill:var(--ok)">fastest dispatch (needs static shapes)</text>
+      </svg>
+    </div>
+  </div>
+
+  <div class="ex-banner" aria-label="Running example">
+    <div class="ex-card" style="border-top-color:var(--g1)">
+      <b>Model: all-MiniLM-L6-v2</b>
+      <div class="ex-line">6 Transformer layers · h = 384 · 12 heads <span class="tag tag-doc">Documented</span></div>
+      <div class="ex-line">22,713,216 params = 43.3 MiB FP16 <span class="tag tag-calc">Calculated</span></div>
+    </div>
+    <div class="ex-card" style="border-top-color:var(--g3)">
+      <b>Job: sentence embeddings</b>
+      <div class="ex-line">CPU tokenizer → GPU forward → mean pool + L2 norm</div>
+      <div class="ex-line">Max 512 tokens/sentence <span class="tag tag-doc">Documented</span></div>
+    </div>
+    <div class="ex-card" style="border-top-color:var(--g0)">
+      <b>Hardware: 1 × NVIDIA L4 (24 GB) <span class="tag tag-doc">Documented</span></b>
+      <div class="ex-line">Tiny kernels finish in µs — launch gaps hurt here</div>
+      <div class="ex-line">Timings &amp; traffic mixes are <span class="tag tag-illus">Illustrative</span></div>
+    </div>
+  </div>
+
+  <div class="legend" aria-label="Colour key">
+    <span><i class="sw" style="background:var(--g1)"></i>CPU work / launches</span>
+    <span><i class="sw" style="background:var(--accent)"></i>Compiler / Dynamo / Inductor</span>
+    <span><i class="sw" style="background:var(--g0)"></i>GPU kernels / weights</span>
+    <span><i class="sw" style="background:var(--g3)"></i>CUDA Graph / fused / pooled</span>
+    <span><i class="sw" style="background:var(--bad)"></i>Sync stall / padding waste / fail</span>
+  </div>
+  <div class="ev-key" aria-label="Number tags">
+    <span><b class="tag tag-doc">Documented</b> Official PyTorch, HuggingFace, or NVIDIA spec</span>
+    <span><b class="tag tag-calc">Calculated</b> Arithmetic shown on screen</span>
+    <span><b class="tag tag-illus">Illustrative</b> Schematic timing or synthetic example</span>
+  </div>
+
+  <nav class="parts" aria-label="Parts">
+    <a href="#journey"><span>PART I · CORE MECHANICS</span><b>Compile &amp; Graph basics</b><small>Boot lifecycle, compile boundary, Dynamo → Inductor → Triton, and CUDA Graph capture/replay.</small></a>
+    <a href="#shapes"><span>PART II · SHAPES &amp; MEMORY</span><b>3D Buckets, VRAM &amp; CPU/GPU</b><small>Dynamic code vs static graph pairs, interactive 3D bucket view, VRAM pools, and CPU/GPU overlap.</small></a>
+    <a href="#modes"><span>PART III · PRODUCTION</span><b>Modes, Cold Start &amp; Choices</b><small>Every API compared, pod caching (what persists vs rebuilds), trade-offs, and companion speed-ups.</small></a>
+    <a href="#x-glossary"><span>REFERENCE</span><b>Glossary &amp; Sources</b><small>Key definitions and direct links to official documentation.</small></a>
+  </nav>
+</header>
+
+<div class="part"><span>PART I · THE PIPELINE</span><h3>From Python code to a single GPU launch</h3></div>
+
+<!-- ===================== 01 JOURNEY ===================== -->
+<section id="journey">
+  <div class="sh"><span class="n">01</span><h2>The whole journey: boot to steady state</h2></div>
+  <p class="cap"><code>torch.compile(model, mode="reduce-overhead")</code> compiles nothing at import time. Tracing, Triton codegen, warm-up, and CUDA graph capture all run lazily on the first real calls for each shape.</p>
+  <div class="fig">
+    <div class="fig-head">
+      <span class="fig-title">7-stage pod lifecycle</span>
+      <span class="tag tag-illus">Illustrative timings</span>
+    </div>
+    <div class="controls">
+      <button class="btn solid" id="jr-prev" type="button">◀ Prev</button>
+      <button class="btn solid" id="jr-next" type="button">Next ▶</button>
+      <button class="btn solid" id="jr-play" type="button">Play</button>
+      <span class="spd" id="jr-spd" aria-label="Animation speed"></span>
+    </div>
+    <div class="chips" id="jr-chips"></div>
+    <div class="svgbox"><svg id="jr-svg" viewBox="0 0 760 272" role="img" aria-label="Seven-stage lifecycle from process start to CUDA graph replay"></svg></div>
+    <div class="note" id="jr-note"></div>
+    <div class="stats" id="jr-stats"></div>
+  </div>
+</section>
+
+<!-- ===================== 02 TEXT TO NUMBERS ===================== -->
+<section id="text-to-numbers">
+  <div class="sh"><span class="n">02</span><h2>Text to numbers: what gets compiled</h2></div>
+  <p class="cap">The <strong>tokenizer</strong> runs on the CPU (never compiled), emitting integer <code>input_ids</code> and <code>attention_mask</code> <code>[B, S]</code>. Wrap a pure-tensor <code>embed_step</code> covering embedding lookup (<code>30,522 × 384</code> <span class="tag tag-doc">Documented</span>), 6 encoder layers, mean pooling, and L2 normalization.</p>
+  <div class="mini-grid">
+    <div class="mini-card"><b>Does NOT recompile</b><span>Different words / token IDs: <code>E[input_ids]</code> runs the exact same graph.</span></div>
+    <div class="mini-card"><b>DOES trigger guards</b><span>Changing shape <code>(B, S)</code>, dtype, device, or a Python scalar argument.</span></div>
+  </div>
+  <div class="fig">
+    <div class="controls">
+      <div class="seg" id="tn-scope" role="group" aria-label="What you pass to torch.compile"></div>
+    </div>
+    <div class="controls">
+      <span class="mono" style="font-size:12px;color:var(--muted)">Next request changes:</span>
+      <div class="seg" id="tn-input" role="group" aria-label="Input change to test"></div>
+    </div>
+    <div class="svgbox"><svg id="tn-svg" viewBox="0 0 760 264" role="img" aria-label="Tokenizer on CPU, compiled GPU model and pooling, and guard checks"></svg></div>
+    <div class="note" id="tn-note"></div>
+    <div class="stats" id="tn-stats"></div>
+  </div>
+</section>
+
+<!-- ===================== 03 WHAT TORCH.COMPILE DOES ===================== -->
+<section id="compile-stages">
+  <div class="sh"><span class="n">03</span><h2>What <code>torch.compile</code> does: bytecode to Triton</h2></div>
+  <p class="cap"><strong>TorchDynamo</strong> intercepts Python bytecode (PEP 523) to build an <strong>FX graph</strong> + guards, splitting at <strong>graph breaks</strong> (like <code>.item()</code>). <strong>AOTAutograd</strong> decomposes ops into PrimTorch primitives. <strong>TorchInductor</strong> fuses loops to avoid HBM round-trips, routes GEMMs to cuBLAS/CUTLASS, and emits <strong>Triton</strong> kernels (+ autotuning) <span class="tag tag-doc">Documented</span>.</p>
+  <div class="fig">
+    <div class="controls">
+      <div class="seg" id="cs-break" role="group" aria-label="Graph break toggle"></div>
+      <button class="btn solid" id="cs-prev" type="button">◀ Prev</button>
+      <button class="btn solid" id="cs-next" type="button">Next ▶</button>
+    </div>
+    <div class="chips" id="cs-chips"></div>
+    <div class="svgbox"><svg id="cs-svg" viewBox="0 0 760 310" role="img" aria-label="Code transforming through Dynamo, FX graph, AOTAutograd, Inductor fusion, and Triton"></svg></div>
+    <div class="note" id="cs-note"></div>
+  </div>
+</section>
+
+<!-- ===================== 04 WHAT CUDA GRAPHS DO ===================== -->
+<section id="cuda-graphs">
+  <div class="sh"><span class="n">04</span><h2>What CUDA Graphs do: capture once, replay in one launch</h2></div>
+  <p class="cap">In eager mode, the CPU dispatches kernels one by one onto a CUDA stream. <strong>Capture</strong> records the kernel sequence and fixed GPU addresses into a <strong>graph-private pool</strong>; <strong>replay</strong> submits the entire chain in one CPU call using static input buffers (<code>copy_</code>) and fixed outputs (which the next replay overwrites).</p>
+  <p class="cap">Under <code>mode="reduce-overhead"</code>, PyTorch uses <strong>CUDAGraph Trees</strong> — a shared-pool tree of graphs — plus <code>torch.compiler.cudagraph_mark_step_begin()</code> to mark iteration boundaries <span class="tag tag-doc">Documented</span>.</p>
+  <div class="fig">
+    <div class="fig-head">
+      <span class="fig-title">Stream dispatch, private pools &amp; CUDAGraph Trees</span>
+      <span class="tag tag-illus">Illustrative diagram</span>
+    </div>
+    <div class="controls">
+      <div class="seg" id="cg-mode" role="group" aria-label="CUDA Graph stage"></div>
+    </div>
+    <div class="svgbox"><svg id="cg-svg" viewBox="0 0 760 295" role="img" aria-label="Eager launch vs CUDA graph capture, static buffer replay, private pool, and capture blockers"></svg></div>
+    <div class="note" id="cg-note"></div>
+    <div class="two-col">
+      <div class="card-box ok-box">
+        <h4>Can be captured</h4>
+        <ul>
+          <li>Fixed-shape GEMMs, SDPA, Triton kernels</li>
+          <li>In-place <code>copy_()</code> into static buffers</li>
+          <li>Allocations inside the graph-private pool</li>
+          <li>Non-default stream (<code>torch.cuda.graph</code>)</li>
+        </ul>
+      </div>
+      <div class="card-box bad-box">
+        <h4>Cannot be captured <span class="tag tag-doc">Documented</span></h4>
+        <ul>
+          <li>CPU–GPU sync: <code>.item()</code>, <code>.cpu()</code>, <code>synchronize()</code></li>
+          <li>Default stream (<code>stream 0</code>) capture</li>
+          <li>Data-dependent Python branches (<code>if x.sum() &gt; 0:</code>)</li>
+          <li>Changing shapes or unmanaged <code>cudaMalloc</code></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="part"><span>PART II · SHAPES, MEMORY &amp; HARDWARE</span><h3>Why dynamic compile still needs static graph buckets</h3></div>
+
+<!-- ===================== 05 SHAPES ===================== -->
+<section id="shapes">
+  <div class="sh"><span class="n">05</span><h2>Shapes: dynamic code vs static CUDA graph pairs</h2></div>
+  <p class="cap">Padding everything to <code>[32, 512]</code> wastes compute on short queries. <code>torch.compile</code> can compile one symbolic (<code>SymInt</code>) kernel, yet <strong>CUDA Graphs still require static shapes</strong> — so CUDAGraph Trees re-record <strong>one CUDA graph per unique concrete <code>(batch, length)</code> pair</strong> <span class="tag tag-doc">Documented</span>.</p>
+  <div class="mini-grid">
+    <div class="mini-card"><b>Static (<code>dynamic=False</code>)</b><span>Specializes exact <code>(B, S)</code>. Recompiles on every new shape until hitting <code>torch._dynamo.config.recompile_limit</code> (default <code>8</code>; global <code>torch._dynamo.config.accumulated_recompile_limit</code> <code>256</code>) <span class="tag tag-doc">Documented</span>.</span></div>
+    <div class="mini-card"><b>Auto-dynamic (<code>dynamic=None</code>, default)</b><span>Static on call 1; after a shape recompile, generalizes changing dims to <code>SymInt</code> <span class="tag tag-doc">Documented</span>.</span></div>
+    <div class="mini-card"><b>Upfront dynamic</b><span><code>dynamic=True</code> or <code>torch._dynamo.mark_dynamic(x, dim)</code> traces <code>SymInt</code> from call 1 <span class="tag tag-doc">Documented</span>.</span></div>
+    <div class="mini-card"><b>With <code>mode="reduce-overhead"</code></b><span>1 compiled Triton graph, 1 captured CUDA graph per <code>(B, S)</code> pair (disable via <code>torch._inductor.config.triton.cudagraph_skip_dynamic_graphs=True</code>) <span class="tag tag-doc">Documented</span>.</span></div>
+  </div>
+
+  <div class="fig">
+    <div class="fig-head">
+      <span class="fig-title">Interactive 3D &amp; 2D Batch × Length bucket explorer</span>
+      <span><span class="tag tag-calc">Calculated waste</span> <span class="tag tag-illus">Illustrative traffic &amp; pool MiB</span></span>
+    </div>
+    <div class="controls">
+      <span class="mono" style="font-size:12px;color:var(--muted)">Preset:</span>
+      <div class="seg" id="sh-preset" role="group" aria-label="Bucket presets"></div>
+    </div>
+    <div class="controls">
+      <span class="mono" style="font-size:12px;color:var(--muted)">Traffic:</span>
+      <div class="seg" id="sh-traf" role="group" aria-label="Sentence length distribution"></div>
+      <div class="seg" id="sh-metric" role="group" aria-label="3D bar height metric"></div>
+    </div>
+    <div class="controls">
+      <span class="mono" style="font-size:11.5px;color:var(--muted)">Toggle B:</span>
+      <div class="chips" id="sh-bchips" style="margin:0"></div>
+      <span class="mono" style="font-size:11.5px;color:var(--muted);margin-left:6px">Toggle S:</span>
+      <div class="chips" id="sh-schips" style="margin:0"></div>
+    </div>
+
+    <div class="stage3d-wrap" id="sh-3dbox">
+      <canvas class="stage3d-canvas" id="sh-canvas" aria-label="Interactive 3D Batch by Length bucket grid — drag horizontally to rotate">Interactive 3D Batch × Length bucket grid (requires HTML5 Canvas; see the 2D bucket grid below).</canvas>
+      <div class="stage3d-hud">
+        <span>Drag horizontally to rotate 3D grid (vertical swipe scrolls page)</span>
+        <div class="stage3d-btns">
+          <button type="button" id="sh-rotL" aria-label="Rotate left">◀ Rotate</button>
+          <button type="button" id="sh-rotR" aria-label="Rotate right">Rotate ▶</button>
+          <button type="button" id="sh-rotReset">Reset view</button>
+        </div>
+      </div>
+    </div>
+    <noscript><div class="note">Interactive 3D grid requires JavaScript; see the 2D bucket grid below.</div></noscript>
+    <div class="note" id="sh-3dfallback" hidden>Interactive 3D canvas is unavailable in this browser; see the 2D bucket grid below.</div>
+
+    <div class="svgbox" style="margin-top:12px"><svg id="sh-svg" viewBox="0 0 760 280" role="img" aria-label="2D Batch by length bucket grid showing captured graphs and padding waste"></svg></div>
+    <div class="stats" id="sh-stats"></div>
+    <div class="note" id="sh-note"></div>
+  </div>
+</section>
+
+<!-- ===================== 06 MEMORY ===================== -->
+<section id="memory">
+  <div class="sh"><span class="n">06</span><h2>Memory: VRAM stage by stage</h2></div>
+  <p class="cap">For a 22.7M-parameter encoder on a 24 GB L4 <span class="tag tag-doc">Documented</span>, weights are tiny — so <strong>CUDA context, compile workspace, and per-shape graph pools</strong> dominate unless sequential graphs share one pool via <code>graph_pool_handle()</code> or CUDAGraph Trees <span class="tag tag-doc">Documented</span>.</p>
+  <div class="formula" id="mem-arith">
+    <b>Weights</b> <span class="tag tag-calc">Calculated</span> (HuggingFace config <span class="tag tag-doc">Documented</span>): Emb (30,522×384 + 512×384 + 2×384 + 768 = <b>11,918,592</b>) + 6×Layer (<b>10,646,784</b>) + unused Pooler (<b>147,840</b>) = <b>22,713,216 params</b> → <b>43.3 MiB</b> (FP16) · <b>86.6 MiB</b> (FP32)<br>
+    <b>Max-bucket activations (B=32, S=512, FP16)</b> <span class="tag tag-calc">Calculated</span>: hidden [32, 512, 384]×2 B = <b>12.0 MiB</b> · MLP wide [32, 512, 1536]×2 B = <b>48.0 MiB</b> (+ <b>12 MiB</b> <span class="tag tag-illus">Illustrative</span> working buffer = <b>72.0 MiB</b>; SDPA avoids 192.0 MiB score table)
+  </div>
+  <div class="fig">
+    <div class="fig-head">
+      <span class="fig-title">VRAM across startup &amp; capture</span>
+      <span><span class="tag tag-calc">Calculated weights/acts</span> <span class="tag tag-illus">Illustrative ctx &amp; workspace</span></span>
+    </div>
+    <div class="controls">
+      <label class="ctl" style="min-width:210px">Number of (B, S) buckets: <span class="mono" id="mm-bv"></span><input type="range" id="mm-b" min="1" max="32" step="1" value="12"></label>
+      <div class="seg" id="mm-pool" role="group" aria-label="Memory pool mode"></div>
+      <div class="seg" id="mm-prec" role="group" aria-label="Precision"></div>
+    </div>
+    <div class="svgbox"><svg id="mm-svg" viewBox="0 0 760 295" role="img" aria-label="Stage-by-stage stacked VRAM chart across buckets"></svg></div>
+    <div class="stats" id="mm-stats"></div>
+    <div class="note" id="mm-note"></div>
+  </div>
+</section>
+
+<!-- ===================== 07 CPU AND GPU ===================== -->
+<section id="cpu-gpu">
+  <div class="sh"><span class="n">07</span><h2>CPU and GPU: launches, sync stalls, and overlap</h2></div>
+  <p class="cap">Each step runs CPU tokenization + padding → pinned H2D <code>copy_()</code> → 1 CUDA graph replay → D2H copy of <code>[B, 384]</code>. Because graph replay is async, the CPU can tokenize batch <code>N+1</code> while the GPU runs batch <code>N</code> — unless a sync point like <code>.item()</code> or <code>.cpu()</code> stalls the pipeline.</p>
+  <div class="fig">
+    <div class="fig-head">
+      <span class="fig-title">CPU vs GPU execution lanes</span>
+      <span class="tag tag-illus">Illustrative µs timeline</span>
+    </div>
+    <div class="controls">
+      <div class="seg" id="cg2-mode" role="group" aria-label="CPU and GPU timeline mode"></div>
+    </div>
+    <div class="svgbox"><svg id="cg2-svg" viewBox="0 0 760 272" role="img" aria-label="CPU and GPU timeline before and after CUDA graphs and overlap"></svg></div>
+    <div class="stats" id="cg2-stats"></div>
+    <div class="note" id="cg2-note"></div>
+  </div>
+</section>
+
+<div class="part"><span>PART III · MODES &amp; OPS</span><h3>Shipping it in production</h3></div>
+
+<!-- ===================== 08 EVERY WAY TO DO IT ===================== -->
+<section id="modes">
+  <div class="sh"><span class="n">08</span><h2>Every way to compile and graph a model</h2></div>
+  <p class="cap">Click any row to inspect its code recipe and trade-offs across compile time, latency, and VRAM.</p>
+  <div class="fig">
+    <div class="controls">
+      <div class="seg" id="md-filter" role="group" aria-label="Filter methods"></div>
+    </div>
+    <div class="tblwrap">
+      <table class="sum" id="md-tbl" aria-label="Comparison of torch.compile modes, CUDA graphs, and AOTInductor">
+        <thead><tr><th>Method / Flag</th><th>What it does</th><th>Compile time</th><th>Latency</th><th>VRAM</th><th>When to use</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="note" id="md-note"></div>
+    <pre class="codebox" id="md-code"></pre>
+  </div>
+</section>
+
+<!-- ===================== 09 COLD START ===================== -->
+<section id="cold-start">
+  <div class="sh"><span class="n">09</span><h2>Start-up time: pod cold start and caching</h2></div>
+  <p class="cap">Warm up all <code>(B, S)</code> buckets (largest first) <em>before</em> Kubernetes readiness passes, and persist compiled artifacts so autoscaled pods don't recompile Triton kernels.</p>
+  <div class="mini-grid">
+    <div class="mini-card"><b><code>TORCHINDUCTOR_CACHE_DIR</code> &amp; <code>TRITON_CACHE_DIR</code></b><span>Defaults to <code>/tmp/torchinductor_&lt;user&gt;</code> (and <code>.../triton</code> inside it) <span class="tag tag-doc">Documented</span>.</span></div>
+    <div class="mini-card"><b><code>TORCHINDUCTOR_FX_GRAPH_CACHE=1</code></b><span>Local FX graph cache is enabled by default in PyTorch 2.4+; <code>=1</code> forces it on and <code>=0</code> disables it (required for <code>TORCHINDUCTOR_AUTOGRAD_CACHE=1</code>) <span class="tag tag-doc">Documented</span>.</span></div>
+    <div class="mini-card"><b>Portable Mega-Cache</b><span><code>torch.compiler.save_cache_artifacts()</code> / <code>load_cache_artifacts()</code> ships artifacts across pods <span class="tag tag-doc">Documented</span>.</span></div>
+    <div class="mini-card"><b>AOTInductor (<code>.pt2</code>)</b><span>Compiles in CI so pods load a pre-built library with zero JIT compile <span class="tag tag-doc">Documented</span>.</span></div>
+  </div>
+  <div class="fig">
+    <div class="fig-head">
+      <span class="fig-title">Pod boot &amp; readiness probe timeline</span>
+      <span class="tag tag-illus">Illustrative seconds</span>
+    </div>
+    <div class="controls">
+      <div class="seg" id="cs2-mode" role="group" aria-label="Pod cold-start caching scenario"></div>
+    </div>
+    <div class="svgbox"><svg id="cs2-svg" viewBox="0 0 760 245" role="img" aria-label="Pod cold start timeline and readiness probe"></svg></div>
+    <div class="note" id="cs2-note"></div>
+    <div class="two-col">
+      <div class="card-box ok-box">
+        <h4>CAN be saved across pods</h4>
+        <ul>
+          <li>FX &amp; AOTAutograd graphs</li>
+          <li>Generated Triton / C++ &amp; compiled <code>cubin</code>s</li>
+          <li>Autotune choices, Mega-Cache &amp; <code>.pt2</code> packages</li>
+        </ul>
+      </div>
+      <div class="card-box bad-box">
+        <h4>CANNOT be saved <span class="tag tag-doc">Documented</span></h4>
+        <ul>
+          <li><strong>Captured CUDA Graphs:</strong> pointers belong to one process's virtual memory.</li>
+          <li>Every new pod must re-warm and re-capture every <code>(B, S)</code> bucket.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 10 TRADEOFFS ===================== -->
+<section id="tradeoffs">
+  <div class="sh"><span class="n">10</span><h2>Trade-offs and decision checklist</h2></div>
+  <p class="cap">CUDA graphs help most on small, launch-bound batches; large batches hide CPU overhead behind heavy GEMMs, and unbounded shapes blow graph pools.</p>
+  <div class="fig">
+    <div class="fig-head">
+      <span class="fig-title">Workload stack recommender</span>
+      <span class="tag tag-illus">Illustrative profile</span>
+    </div>
+    <div class="controls">
+      <label class="ctl">Typical batch size: <span class="mono" id="tr-bv"></span><input type="range" id="tr-b" min="0" max="4" step="1" value="1"></label>
+      <label class="ctl">Shape variety: <span class="mono" id="tr-sv"></span><input type="range" id="tr-s" min="0" max="2" step="1" value="1"></label>
+      <label class="ctl">Cold-start budget: <span class="mono" id="tr-cv"></span><input type="range" id="tr-c" min="0" max="2" step="1" value="1"></label>
+    </div>
+    <div class="svgbox"><svg id="tr-svg" viewBox="0 0 760 225" role="img" aria-label="Trade-off bars and recommended stack for your workload"></svg></div>
+    <div class="note" id="tr-note"></div>
+    <div class="step-strip" aria-label="Decision checklist">
+      <div class="step-card"><b>1. Profile eager</b><span>Confirm small-kernel dispatch gaps before adding graphs.</span></div>
+      <div class="step-card"><b>2. FP16 + SDPA</b><span>Turn on half precision and SDPA before compiler tuning.</span></div>
+      <div class="step-card"><b>3. Pure boundary</b><span>Keep CPU tokenizer outside; test <code>fullgraph=True</code> in CI.</span></div>
+      <div class="step-card"><b>4. Bound buckets</b><span>Cap at ~10–25 <code>(B, S)</code> pairs; capture largest first in shared pool.</span></div>
+      <div class="step-card"><b>5. Cache &amp; warm</b><span>Persist Inductor cache or <code>.pt2</code>; capture graphs before <code>/ready</code>.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 11 OTHER SPEEDUPS ===================== -->
+<section id="other-speedups">
+  <div class="sh"><span class="n">11</span><h2>Other speed-ups, brief</h2></div>
+  <div class="mini-grid">
+    <div class="mini-card"><b>FP16 / BF16</b><span>Halves MiniLM weights (86.6 → 43.3 MiB <span class="tag tag-calc">Calculated</span>) and uses Tensor Cores.</span></div>
+    <div class="mini-card"><b>TF32 (FP32 GEMMs)</b><span><code>set_float32_matmul_precision("high")</code> lifts L4 dense peak 30.3 → 60 TFLOPS <span class="tag tag-doc">Documented</span>.</span></div>
+    <div class="mini-card"><b>SDPA / FlashAttention</b><span><code>F.scaled_dot_product_attention</code> tiles attention in SRAM, skipping <code>[B,12,S,S]</code> HBM writes <span class="tag tag-doc">Documented</span>.</span></div>
+    <div class="mini-card"><b>ONNX Runtime &amp; TensorRT</b><span>ORT (<code>CUDAExecutionProvider</code> with <code>enable_cuda_graph=True</code> or <code>TensorrtExecutionProvider</code>) for C++ serving <span class="tag tag-doc">Documented</span>.</span></div>
+  </div>
+  <div class="fig">
+    <div class="fig-head">
+      <span class="fig-title">Length-sorted dynamic batching + FP16 + SDPA</span>
+      <span class="tag tag-calc">Calculated on sample queue</span>
+    </div>
+    <div class="controls">
+      <div class="seg" id="os-mode" role="group" aria-label="Optimization stack comparison"></div>
+    </div>
+    <div class="svgbox"><svg id="os-svg" viewBox="0 0 760 240" role="img" aria-label="Dynamic batch length sorting and FP16 SDPA padding reduction"></svg></div>
+    <div class="stats" id="os-stats"></div>
+    <div class="note" id="os-note"></div>
+  </div>
+</section>
+
+<!-- ===================== GLOSSARY ===================== -->
+<div class="part"><span>REFERENCE</span><h3>Glossary &amp; official sources</h3></div>
+
+<section id="x-glossary">
+  <div class="sh"><span class="n">X1</span><h2>Glossary</h2></div>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-dynamo"><dt>TorchDynamo</dt><dd>Python bytecode interceptor (PEP 523) that extracts tensor ops into FX graphs and emits guards.</dd></div>
+    <div class="gl-i" id="g-fx"><dt>FX graph</dt><dd>Directed acyclic graph (DAG) of tensor operations produced by Dynamo.</dd></div>
+    <div class="gl-i" id="g-guard"><dt>guard</dt><dd>Fast runtime check on shape, dtype, device, or Python scalar verifying a cached graph still applies.</dd></div>
+    <div class="gl-i" id="g-graphbreak"><dt>graph break</dt><dd>Point where Dynamo stops tracing (e.g. <code>.item()</code> or tokenizer) and splits around eager Python.</dd></div>
+    <div class="gl-i" id="g-aot"><dt>AOTAutograd</dt><dd>Decomposes ops into PrimTorch primitives and generates clean forward/backward graphs.</dd></div>
+    <div class="gl-i" id="g-inductor"><dt>TorchInductor</dt><dd>Default compiler backend that fuses loops and generates Triton (GPU) or C++/OpenMP code.</dd></div>
+    <div class="gl-i" id="g-triton"><dt>Triton</dt><dd>Python-like GPU language and compiler used by Inductor for fused CUDA kernels.</dd></div>
+    <div class="gl-i" id="g-symint"><dt>SymInt</dt><dd>Symbolic integer representing a varying tensor dimension inside one compiled kernel.</dd></div>
+    <div class="gl-i" id="g-stream"><dt>CUDA stream</dt><dd>Ordered queue of GPU kernels and copies submitted asynchronously by the CPU.</dd></div>
+    <div class="gl-i" id="g-cudagraph"><dt>CUDA graph</dt><dd>Recorded chain of GPU kernels and fixed pointers replayed in one CPU launch.</dd></div>
+    <div class="gl-i" id="g-pool"><dt>graph-private pool</dt><dd>Isolated GPU memory pool for captured graphs, shareable sequentially via <code>graph_pool_handle()</code>.</dd></div>
+    <div class="gl-i" id="g-trees"><dt>CUDAGraph Trees</dt><dd>Hierarchical shared-pool graph manager used by <code>mode="reduce-overhead"</code>.</dd></div>
+    <div class="gl-i" id="g-aoti"><dt>AOTInductor</dt><dd>Compiles a <code>torch.export</code> model ahead of time into a <code>.pt2</code> package.</dd></div>
+    <div class="gl-i" id="g-sync"><dt>sync point</dt><dd>Op like <code>.item()</code> or <code>.cpu()</code> that blocks the CPU until queued GPU work finishes.</dd></div>
+  </dl>
+</section>
+
+<section id="sources">
+  <div class="sh"><span class="n">Ref</span><h2>Sources</h2></div>
+  <p class="cap">API names, defaults, environment variables, hardware specs, and model counts were checked against these official sources:</p>
+  <ul class="sources-list">
+    <li><a href="https://pytorch.org/docs/stable/torch.compiler.html" rel="noopener">PyTorch Docs: torch.compiler &amp; torch.compile API</a></li>
+    <li><a href="https://pytorch.org/docs/stable/generated/torch.compile.html" rel="noopener">PyTorch Docs: torch.compile (modes, fullgraph, dynamic)</a></li>
+    <li><a href="https://pytorch.org/docs/stable/notes/cuda.html#cuda-graphs" rel="noopener">PyTorch Docs: CUDA Semantics — CUDA Graphs &amp; graph_pool_handle</a></li>
+    <li><a href="https://pytorch.org/docs/stable/torch.compiler_cudagraph_trees.html" rel="noopener">PyTorch Docs: CUDAGraph Trees &amp; cudagraph_mark_step_begin</a></li>
+    <li><a href="https://pytorch.org/docs/stable/torch.compiler_dynamic_shapes.html" rel="noopener">PyTorch Docs: Dynamic Shapes &amp; mark_dynamic</a></li>
+    <li><a href="https://pytorch.org/docs/stable/torch.compiler_compile_time_caching.html" rel="noopener">PyTorch Docs: Compile-Time Caching &amp; Mega-Cache</a></li>
+    <li><a href="https://pytorch.org/docs/stable/torch.compiler_aot_inductor.html" rel="noopener">PyTorch Docs: AOTInductor (.pt2 packaging)</a></li>
+    <li><a href="https://pytorch.org/docs/stable/generated/torch.set_float32_matmul_precision.html" rel="noopener">PyTorch Docs: torch.set_float32_matmul_precision (TF32)</a></li>
+    <li><a href="https://pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html" rel="noopener">PyTorch Docs: F.scaled_dot_product_attention (SDPA)</a></li>
+    <li><a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/main/config.json" rel="noopener">HuggingFace: sentence-transformers/all-MiniLM-L6-v2 config.json</a></li>
+    <li><a href="https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html" rel="noopener">ONNX Runtime Docs: CUDA &amp; TensorRT Execution Providers</a></li>
+    <li><a href="https://www.nvidia.com/en-us/data-center/l4/" rel="noopener">NVIDIA: L4 Tensor Core GPU (24 GB, FP32/TF32)</a></li>
+  </ul>
+</section>
+
+<section id="next">
+  <div class="sh"><span class="n">→</span><h2>Related explainers</h2></div>
+  <nav class="parts" aria-label="Related explainers">
+    <a href="../gpu-stack-visualized/"><span>COMPANION</span><b>The GPU Stack, Visualized</b><small>Kernels, CUDA streams, SMs, warps, HBM coalescing, and kernel fusion on the silicon.</small></a>
+    <a href="../llm-inference-visualized/"><span>COMPANION</span><b>LLM Inference, Visualized</b><small>Batching, KV caches, FlashAttention, and serving engine tricks up close.</small></a>
+    <a href="../vllm-memory/visual/"><span>COMPANION</span><b>vLLM Memory, Visualized</b><small>Startup profiling, CUDA graph capture headroom, and KV pool sizing on one GPU.</small></a>
+    <a href="../load-testing-visualized/"><span>COMPANION</span><b>Load Testing, Visualized</b><small>Cold-start probes, autoscaling lag, and p99 latency under real traffic.</small></a>
+  </nav>
+</section>
+</main>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+let SPEED = 1;
+const _st = setTimeout, _ct = clearTimeout, _ci = clearInterval;
+window.setInterval = (f, ms) => { const hd = { x: 0 }; const run = () => { hd.t = _st(() => { if (hd.x) return; f(); if (!hd.x) run(); }, ms / SPEED); }; run(); return hd; };
+window.clearInterval = hd => { if (hd && typeof hd === 'object') { hd.x = 1; _ct(hd.t); } else _ci(hd); };
+
+const NS = 'http://www.w3.org/2000/svg';
+const $ = q => document.querySelector(q);
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ON = 'fill:var(--on-fill)';
+function S(tag, a, p){ const e = document.createElementNS(NS, tag); if(a) for(const k in a) e.setAttribute(k, a[k]); if(p) p.appendChild(e); return e; }
+function T(p, x, y, str, a){ const t = S('text', Object.assign({ x, y }, a || {}), p); t.textContent = str; return t; }
+function R(p, x, y, w, h, style, extra){ return S('rect', Object.assign({ x, y, width: Math.max(0, w), height: Math.max(0, h), style: style || '' }, extra || {}), p); }
+function L(p, x1, y1, x2, y2, st){ return S('line', { x1, y1, x2, y2, style: st || 'stroke:var(--muted);stroke-width:1.4' }, p); }
+function clear(e){ while(e && e.firstChild) e.removeChild(e.firstChild); }
+function arr(p, x1, y1, x2, y2, col, o){ o = o || {}; return S('line', { x1, y1, x2, y2, 'marker-end': o.acc ? 'url(#arrAcc)' : 'url(#arr)', style: `stroke:${col || 'var(--muted)'};stroke-width:${o.w || 2}${o.dash ? ';stroke-dasharray:5 4' : ''}` }, p); }
+function box(p, x, y, w, h, t1, t2, fill, o){
+  o = o || {};
+  const g = S('g', {}, p);
+  R(g, x, y, w, h, `fill:${fill};${o.on ? 'stroke:var(--ink);stroke-width:2.5' : o.stroke ? 'stroke:' + o.stroke + ';stroke-width:' + (o.sw || 1.5) : ''}${o.dash ? ';stroke-dasharray:5 3' : ''}`, { rx: o.rx == null ? 8 : o.rx });
+  const fs = o.fs || 12;
+  if(t1) T(g, x + w / 2, y + (t2 ? h / 2 - 4 : h / 2 + fs * 0.36), t1, { 'text-anchor': 'middle', style: `font-weight:700;font-size:${fs}px;${o.ink ? 'fill:var(--ink)' : ON}` });
+  if(t2) T(g, x + w / 2, y + h / 2 + 13, t2, { 'text-anchor': 'middle', style: `font-size:${o.fs2 || 10.5}px;${o.ink ? 'fill:var(--muted)' : ON}` });
+  return g;
+}
+function lbl(p, x, y, s, o){ o = o || {}; return T(p, x, y, s, Object.assign({ style: `font-size:${o.fs || 10.5}px;${o.b ? 'font-weight:700;' : ''}fill:${o.c || 'var(--muted)'}` }, o.a ? { 'text-anchor': o.a } : {})); }
+function monoLines(p, x, y, lines, o){ o = o || {}; lines.forEach((ln, i) => T(p, x, y + i * (o.lh || 16), ln, { style: `font:${o.w || 500} ${o.fs || 11.5}px var(--f-mono);fill:${o.c || 'var(--ink)'}` })); }
+function seg(boxEl, opts, init, cb){
+  boxEl.innerHTML = '';
+  opts.forEach(o => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = o.l;
+    b.setAttribute('aria-pressed', String(o.v === init));
+    b.onclick = () => { [...boxEl.children].forEach(c => c.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); cb(o.v); };
+    boxEl.appendChild(b);
+  });
+}
+function stats(boxEl, arrList){
+  boxEl.innerHTML = arrList.map(s => `<div class="stat ${s.c || ''}"><b>${s.v}</b><span>${s.l}</span></div>`).join('');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const sp = $('#jr-spd');
+  if(sp){
+    [0.5, 1, 2, 3].forEach(v => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = v + '×'; b.dataset.v = v;
+      b.setAttribute('aria-pressed', String(v === 1));
+      b.onclick = () => { SPEED = v; [...sp.children].forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.v === v))); };
+      sp.appendChild(b);
+    });
+  }
+});
+
+/* ---------- 01 JOURNEY ---------- */
+(function(){
+  const ST = [
+    { n: '1. Process start', side: 'CPU + GPU init', col: 'var(--g1)', time: '0–3 s (Illus.)',
+      what: 'Python imports PyTorch, initializes the CUDA context (~400 MiB Illus.), and creates the caching allocator.',
+      detail: 'Calling <code>torch.compile</code> later wraps the model, but compiles zero kernels until the first call.',
+      box: ['Python + PyTorch', 'CUDA context (~400 MiB Illus.)', 'Allocator empty'] },
+    { n: '2. Load weights', side: 'Disk → GPU HBM', col: 'var(--g0)', time: '+0.4 s (Illus.)',
+      what: 'all-MiniLM-L6-v2 weights (22,713,216 params = 43.3 MiB FP16 Calc.) copy onto the GPU.',
+      detail: '<code>torch.compile(model, mode="reduce-overhead")</code> creates an OptimizedModule wrapper with no compiled kernels yet.',
+      box: ['all-MiniLM-L6-v2', '43.3 MiB FP16 (Calc.)', 'Wrapper ready'] },
+    { n: '3. First call (trace)', side: 'TorchDynamo', col: 'var(--accent)', time: '+0.8 s (Illus.)',
+      what: 'First batch (B=4, S=64) triggers bytecode tracing into an FX graph + runtime guards.',
+      detail: 'Guards pin shape [4, 64], int64 ids, cuda:0, and globals. Later sentences with different words hit this graph.',
+      box: ['FX Graph captured', 'Guards: [4,64], cuda:0', 'Tracing only'] },
+    { n: '4. Compile & autotune', side: 'AOTAutograd + Inductor', col: 'var(--accent)', time: '+10–45 s (Illus.)',
+      what: 'AOTAutograd decomposes ops; Inductor fuses loops and compiles Triton kernels (+ autotuning).',
+      detail: 'Compiled cubins save to <code>TORCHINDUCTOR_CACHE_DIR</code>. Big matmuls go to cuBLAS; pooling + L2 norm fuse into one kernel.',
+      box: ['Triton kernels built', 'Element-wise fused', 'Cached on disk'] },
+    { n: '5. Warm up', side: 'Side CUDA stream', col: 'var(--g2)', time: '+0.05 s (Illus.)',
+      what: 'Run ~3 warmup passes so PyTorch’s caching allocator settles fixed virtual pointers.',
+      detail: 'Warmup ensures lazy library handles and allocator blocks exist before stream capture locks addresses.',
+      box: ['3 warmup passes', 'cuBLAS handles ready', 'Pointers fixed'] },
+    { n: '6. Capture per shape', side: 'CUDA Graph capture', col: 'var(--g3)', time: '+0.2 s/bucket (Illus.)',
+      what: 'Stream capture records the exact kernel chain for (B=4, S=64) into a private pool.',
+      detail: 'New buckets like (B=16, S=128) re-record their own graph in CUDAGraph Trees. Captured graphs rebuild on every pod boot.',
+      box: ['Graph (4, 64) recorded', 'Static addresses baked in', 'Rebuilt per process'] },
+    { n: '7. Replay forever', side: 'Steady serving', col: 'var(--ok)', time: '~0.4–1.5 ms (Illus.)',
+      what: 'Requests pad to a bucket, copy into static buffers, and replay the graph in 1 CPU launch.',
+      detail: 'Zero Python tracing, zero Triton compilation, and zero per-kernel CPU launch gaps.',
+      box: ['copy_() → replay()', '1 CPU launch total', 'Steady p99 latency'] }
+  ];
+  let k = 0, timer = null;
+  const svg = $('#jr-svg'), chips = $('#jr-chips');
+  ST.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = s.n;
+    b.onclick = () => { stop(); k = i; render(); };
+    chips.appendChild(b);
+  });
+  function stop(){ clearInterval(timer); timer = null; $('#jr-play').textContent = 'Play'; }
+  function render(){
+    clear(svg);
+    lbl(svg, 16, 20, 'END-TO-END LIFECYCLE ON 1 × GPU (CLICK ANY STAGE)', { b: 1 });
+    const sx = 16, w = 96, gap = 8;
+    ST.forEach((s, i) => {
+      const x = sx + i * (w + gap), on = i === k, done = i < k;
+      const g = box(svg, x, 34, w, 58, s.n.split('. ')[1], s.time.split(' (')[0], on ? 'var(--accent)' : s.col, { on, fs: 10.5, fs2: 9.5 });
+      g.style.opacity = (on || done) ? 1 : 0.52;
+      g.style.cursor = 'pointer';
+      g.onclick = () => { stop(); k = i; render(); };
+      if(i < ST.length - 1) arr(svg, x + w + 1, 63, x + w + gap - 1, 63, done ? 'var(--accent)' : 'var(--muted)', { w: 1.6 });
+    });
+
+    const cur = ST[k];
+    R(svg, 16, 110, 728, 150, 'fill:var(--surface-2);stroke:var(--line)', { rx: 12 });
+    lbl(svg, 32, 134, 'CURRENT STAGE', { b: 1 });
+    T(svg, 32, 158, cur.n + ' — ' + cur.side, { style: 'font-weight:800;font-size:15.5px' });
+    const whatLines = [];
+    cur.what.split(' ').forEach(word => {
+      if(!whatLines.length || (whatLines[whatLines.length - 1] + ' ' + word).length > 84) whatLines.push(word);
+      else whatLines[whatLines.length - 1] += ' ' + word;
+    });
+    whatLines.forEach((ln, idx) => T(svg, 32, whatLines.length > 1 ? 174 + idx * 16 : 180, ln, { style: 'font-size:11.5px;fill:var(--ink)' }));
+    const boxY = whatLines.length > 1 ? 202 : 198;
+
+    cur.box.forEach((txt, idx) => {
+      const bx = 32 + idx * 234;
+      box(svg, bx, boxY, 220, 44, txt, idx === 0 ? 'Active component' : idx === 1 ? 'Memory / artifact' : 'Result', idx === 0 ? cur.col : 'var(--surface)', { ink: idx !== 0, stroke: 'var(--line)', fs: 11, fs2: 9.5 });
+    });
+
+    [...chips.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === k)));
+    $('#jr-prev').disabled = k === 0;
+    $('#jr-next').disabled = k === ST.length - 1;
+    $('#jr-note').innerHTML = `<b>${cur.n}:</b> ${cur.detail}`;
+    stats($('#jr-stats'), [
+      { v: k < 6 ? 'Cold start' : 'Steady state', l: 'Pod phase', c: k < 6 ? 'tight' : 'good' },
+      { v: cur.time, l: 'Stage timing' },
+      { v: k >= 3 ? 'Cached on disk' : 'Not yet', l: 'Triton / FX artifacts' },
+      { v: k >= 5 ? 'In GPU memory' : 'Not yet', l: 'CUDA Graph state' }
+    ]);
+  }
+  $('#jr-prev').onclick = () => { stop(); if(k > 0){ k--; render(); } };
+  $('#jr-next').onclick = () => { stop(); if(k < ST.length - 1){ k++; render(); } };
+  $('#jr-play').onclick = () => {
+    if(timer){ stop(); return; }
+    if(k >= ST.length - 1) k = 0; else k++;
+    render(); $('#jr-play').textContent = 'Pause';
+    timer = setInterval(() => { if(k >= ST.length - 1){ stop(); return; } k++; render(); }, RM ? 300 : 2400);
+  };
+  render();
+})();
+
+/* ---------- 02 TEXT TO NUMBERS ---------- */
+(function(){
+  let scope = 'step', chg = 'words';
+  const svg = $('#tn-svg');
+  const SCOPES = [
+    { l: 'Whole fn (+ tokenizer)', v: 'whole' },
+    { l: 'nn.Module only', v: 'mod' },
+    { l: 'Model + MeanPool + Norm (best)', v: 'step' }
+  ];
+  const CHGS = [
+    { l: 'New words (same [4,64])', v: 'words' },
+    { l: 'Length [4,64]→[4,96]', v: 'shape' },
+    { l: 'FP32 → FP16', v: 'dtype' },
+    { l: 'Python bool flag', v: 'scalar' }
+  ];
+  function render(){
+    clear(svg);
+    lbl(svg, 16, 20, 'CPU TOKENIZER vs COMPILED GPU REGION', { b: 1 });
+    const stages = [
+      { x: 16, w: 128, t1: 'Tokenizer', t2: 'CPU WordPiece', col: 'var(--g1)' },
+      { x: 162, w: 120, t1: 'E[input_ids]', t2: '[B,S]→[B,S,384]', col: 'var(--g0)' },
+      { x: 300, w: 152, t1: '6× MiniLM Layers', t2: 'Attn+MLP [B,S,384]', col: 'var(--g0)' },
+      { x: 470, w: 138, t1: 'MeanPool + L2', t2: 'mask sum / norm', col: 'var(--g3)' },
+      { x: 626, w: 118, t1: 'Embeddings', t2: '[B, 384] out', col: 'var(--surface-2)', ink: true }
+    ];
+    stages.forEach((st, i) => {
+      box(svg, st.x, 46, st.w, 62, st.t1, st.t2, st.col, { fs: 11, fs2: 9.5, ink: st.ink, stroke: st.ink ? 'var(--line)' : null });
+      if(i < stages.length - 1) arr(svg, st.x + st.w + 2, 77, stages[i + 1].x - 2, 77, 'var(--muted)', { w: 1.6 });
+    });
+
+    const rx0 = scope === 'whole' ? 10 : 154;
+    const rx1 = scope === 'mod' ? 460 : 616;
+    R(svg, rx0, 35, rx1 - rx0, 84, 'fill:none;stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 4', { rx: 12 });
+    T(svg, (rx0 + rx1) / 2, 138, 'torch.compile region', { 'text-anchor': 'middle', style: 'font-weight:800;font-size:11.5px;fill:var(--accent)' });
+
+    if(scope === 'whole'){
+      R(svg, 144, 33, 18, 88, 'fill:var(--bad);opacity:.2', { rx: 4 });
+      T(svg, 80, 158, 'GRAPH BREAK on CPU tokenizer!', { 'text-anchor': 'middle', style: 'font-weight:800;font-size:11px;fill:var(--bad)' });
+    } else if(scope === 'mod'){
+      T(svg, 539, 138, 'eager tail (unfused)', { 'text-anchor': 'middle', style: 'font-weight:700;font-size:11px;fill:var(--warn)' });
+    }
+
+    const isHit = chg === 'words';
+    const gCol = isHit ? 'var(--ok)' : 'var(--bad)';
+    R(svg, 16, 174, 728, 76, `fill:var(--surface-2);stroke:${gCol};stroke-width:2`, { rx: 10 });
+    const guardInfo = {
+      words: ['GUARD PASS → CACHE HIT (0 ms compile)', 'Only integer token IDs changed inside input_ids[4, 64]. Shape, dtype (int64), device (cuda:0), and Python args match → reuses compiled graph & CUDA graph.'],
+      shape: ['GUARD FAIL → RECOMPILE / NEW BUCKET', 'Guard expected S == 64, saw S == 96. Static compile recompiles for [4, 96] (or dynamic SymInt kernel runs and captures a new CUDA graph).'],
+      dtype: ['GUARD FAIL → RECOMPILE', 'Guard expected float32 weights/activations, saw float16. Tensor dtype is baked into every guard and Triton kernel.'],
+      scalar: ['GUARD FAIL → RECOMPILE', 'Python bool normalize=False specializes control flow in Dynamo. Changing a Python scalar creates a separate graph specialization.']
+    }[chg];
+    T(svg, 32, 200, guardInfo[0], { style: `font-weight:800;font-size:13.5px;fill:${gCol}` });
+    T(svg, 32, 222, guardInfo[1].slice(0, 94), { style: 'font-size:11.5px;fill:var(--ink)' });
+    if(guardInfo[1].length > 94) T(svg, 32, 239, guardInfo[1].slice(94), { style: 'font-size:11.5px;fill:var(--ink)' });
+
+    const scopeMsg = {
+      whole: '<b>Broken boundary:</b> wrapping the tokenizer forces a graph break before the GPU model and blocks fullgraph/AOT export.',
+      mod: '<b>Partial compile:</b> <code>model.compile()</code> compiles the 6 layers, leaving pooling + L2 norm eager.',
+      step: '<b>Best boundary:</b> tokenize on CPU, then pass <code>(input_ids, attention_mask)</code> into one compiled <code>embed_step</code>.'
+    }[scope];
+    $('#tn-note').innerHTML = scopeMsg;
+    stats($('#tn-stats'), [
+      { v: scope === 'whole' ? '1 break' : '0 breaks', l: 'Graph breaks', c: scope === 'whole' ? 'warn' : 'good' },
+      { v: isHit ? 'Cache hit' : 'Recompile', l: 'On this input change', c: isHit ? 'good' : 'warn' },
+      { v: scope === 'step' ? '1 fused tail' : 'Eager tail', l: 'MeanPool + L2 norm' }
+    ]);
+  }
+  seg($('#tn-scope'), SCOPES, scope, v => { scope = v; render(); });
+  seg($('#tn-input'), CHGS, chg, v => { chg = v; render(); });
+  render();
+})();
+
+/* ---------- 03 COMPILE STAGES ---------- */
+(function(){
+  let k = 0, hasBreak = false;
+  const svg = $('#cs-svg'), chips = $('#cs-chips');
+  const STAGES = [
+    { n: '1. Python', title: 'Eager Python (masked mean pool + L2 norm)',
+      left: ['def pool_norm(h, mask):', '  m = mask.unsqueeze(-1).float()', '  s = (h * m).sum(dim=1)', '  d = m.sum(dim=1).clamp(min=1e-9)', '  return F.normalize(s / d, p=2, dim=-1)'],
+      right: ['Eager executes 7+ ATen ops:', 'unsqueeze → to(fp32) → mul → sum →', 'sum → clamp → div → norm → div', 'Each GPU op writes & reads HBM!'],
+      note: 'In eager Python, every intermediate tensor triggers its own kernel launch and HBM round-trip.' },
+    { n: '2. Dynamo → FX', title: 'TorchDynamo intercepts bytecode → FX Graph + Guards',
+      left: ['FX Graph (GraphModule):', '%m = unsqueeze(%mask, -1)', '%mf = to(%m, float32)', '%prod = mul(%h, %mf)', '%s = sum(%prod, dim=1)', '%out = normalize(div(%s, %d))'],
+      right: ['Guards attached:', '• h.shape == (4, 64, 384)', '• h.dtype == float16, cuda:0', '• mask.shape == (4, 64)', '• Python globals unchanged'],
+      note: 'Dynamo symbolically traces Python bytecode (PEP 523) into an FX Graph and attaches guards checked in microseconds.' },
+    { n: '3. AOTAutograd', title: 'AOTAutograd decomposes ops (PrimTorch)',
+      left: ['Decomposed PrimTorch IR:', 'convert_element_type(mask, f32)', 'broadcast_in_dim → mul → sum', 'clamp_min → div', 'rsqrt(sum(x*x)) * x'],
+      right: ['Why decompose?', '• Reduces ~2,000 PyTorch ops', '  into core primitives', '• Functionalizes in-place ops', '• Inference uses forward graph'],
+      note: 'AOTAutograd lowers high-level ops like <code>F.normalize</code> into elementary primitives for Inductor.' },
+    { n: '4. Inductor Fusion', title: 'TorchInductor schedules & fuses loops',
+      left: ['Fused Loop IR (1 pass over h):', 'for b in 0..B, n in 0..384:', '  acc = 0; cnt = 0', '  for s in 0..S:', '    if mask[b,s]: acc += h[b,s,n]; cnt += 1', '  mean = acc / max(cnt, 1e-9)'],
+      right: ['HBM traffic slashed:', '• No h*m tensor in HBM', '• Mean + L2 norm stay in registers', '• GEMMs still route to cuBLAS', '  (unless max-autotune Triton)'],
+      note: 'Inductor fuses element-wise loops sharing bounds so intermediates stay in GPU registers.' },
+    { n: '5. Triton + Autotune', title: 'Generated Triton GPU kernel + autotuned tile',
+      left: ['@triton.jit', 'def triton_red_fused_mul_sum_div(...):', '  x = tl.load(in_ptr + offs)', '  m = tl.load(mask_ptr + s_offs)', '  acc = tl.sum(x * m, axis=1)', '  tl.store(out_ptr + o_offs, acc / d)'],
+      right: ['Autotuning tests configs:', '• XBLOCK=16, RBLOCK=64, warps=4', '• XBLOCK=32, RBLOCK=64, warps=8', 'Picks fastest cubin for L4,', 'caches winner for next call!'],
+      note: 'TorchInductor compiles Triton to GPU machine code (<code>cubin</code>). <code>max-autotune</code> benchmarks candidate tile/warp configs.' }
+  ];
+  STAGES.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = s.n;
+    b.onclick = () => { k = i; render(); };
+    chips.appendChild(b);
+  });
+  function render(){
+    clear(svg);
+    const st = STAGES[k];
+    lbl(svg, 16, 20, hasBreak ? 'GRAPH BREAK INJECTED: .item() SPLITS THE GRAPH INTO TWO' : st.title.toUpperCase(), { b: 1, c: hasBreak ? 'var(--bad)' : 'var(--muted)' });
+    if(hasBreak){
+      box(svg, 16, 44, 210, 72, 'Subgraph 1 (compiled)', 'mask.sum() → scalar', 'var(--accent)', { fs: 11.5 });
+      arr(svg, 228, 80, 268, 80, 'var(--bad)', { w: 2 });
+      box(svg, 270, 44, 210, 72, 'Eager Python + Sync!', 'if mask.sum().item() == 0:', 'var(--bad)', { fs: 11 });
+      arr(svg, 482, 80, 522, 80, 'var(--bad)', { w: 2 });
+      box(svg, 524, 44, 220, 72, 'Subgraph 2 (compiled)', 'h * mask → pool → norm', 'var(--accent)', { fs: 11.5 });
+      R(svg, 16, 134, 728, 162, 'fill:var(--surface-2);stroke:var(--bad);stroke-width:1.5', { rx: 10 });
+      monoLines(svg, 32, 162, [
+        '# What breaks Dynamo:',
+        'if attention_mask.sum().item() == 0:   # <-- CPU sync + graph break!',
+        '    return torch.zeros(...)          # fullgraph=True raises an error here',
+        '',
+        'Fix: use pure tensor ops (torch.where / clamp(min=1e-9)) for 0 breaks.'
+      ], { fs: 11.5, lh: 22 });
+      $('#cs-note').innerHTML = '<b>Graph break cost:</b> Inductor cannot fuse across the break, CUDA graphs split, and <code>.item()</code> stalls the CPU.';
+    } else {
+      R(svg, 16, 36, 368, 260, 'fill:var(--surface-2);stroke:var(--accent);stroke-width:1.6', { rx: 10 });
+      lbl(svg, 30, 56, 'REPRESENTATION AT THIS STAGE', { b: 1, c: 'var(--accent)' });
+      monoLines(svg, 30, 84, st.left, { fs: 11.2, lh: 22 });
+
+      R(svg, 400, 36, 344, 260, 'fill:var(--surface-2);stroke:var(--line)', { rx: 10 });
+      lbl(svg, 416, 56, 'WHAT CHANGED', { b: 1 });
+      monoLines(svg, 416, 84, st.right, { fs: 11.2, lh: 22 });
+      $('#cs-note').innerHTML = st.note;
+    }
+    [...chips.children].forEach((b, i) => { b.setAttribute('aria-pressed', String(i === k && !hasBreak)); b.disabled = hasBreak; });
+    $('#cs-prev').disabled = k === 0 || hasBreak;
+    $('#cs-next').disabled = k === STAGES.length - 1 || hasBreak;
+  }
+  seg($('#cs-break'), [{ l: 'Clean path (0 breaks)', v: false }, { l: 'Inject .item() break', v: true }], hasBreak, v => { hasBreak = v; render(); });
+  $('#cs-prev').onclick = () => { if(k > 0){ k--; render(); } };
+  $('#cs-next').onclick = () => { if(k < STAGES.length - 1){ k++; render(); } };
+  render();
+})();
+
+/* ---------- 04 CUDA GRAPHS ---------- */
+(function(){
+  let mode = 'replay';
+  const svg = $('#cg-svg');
+  const MODES = [
+    { l: 'Eager', v: 'eager' },
+    { l: 'Capture', v: 'capture' },
+    { l: 'Replay + buffers', v: 'replay' },
+    { l: 'CUDAGraph Trees', v: 'trees' }
+  ];
+  function render(){
+    clear(svg);
+    if(mode === 'eager'){
+      lbl(svg, 16, 20, 'EAGER: CPU LAUNCHES EVERY KERNEL ONE BY ONE', { b: 1 });
+      lbl(svg, 16, 68, 'CPU', { b: 1 }); lbl(svg, 16, 148, 'GPU', { b: 1 });
+      R(svg, 60, 44, 680, 40, 'fill:var(--surface-2)', { rx: 6 });
+      R(svg, 60, 124, 680, 40, 'fill:var(--surface-2)', { rx: 6 });
+      const ks = ['emb', 'ln1', 'qkv', 'sdpa', 'o', 'ln2', 'fc1', 'gelu', 'fc2', 'pool'];
+      ks.forEach((n, i) => {
+        const cx = 68 + i * 65;
+        R(svg, cx, 50, 42, 28, 'fill:var(--g1)', { rx: 4 });
+        T(svg, cx + 21, 68, n, { 'text-anchor': 'middle', style: 'font-size:10px;font-weight:700;' + ON });
+        const gx = cx + 26, gw = (n === 'qkv' || n === 'fc1' || n === 'sdpa') ? 38 : 20;
+        R(svg, gx, 130, gw, 28, 'fill:var(--g0)', { rx: 4 });
+        T(svg, gx + gw / 2, 148, n, { 'text-anchor': 'middle', style: 'font-size:9.5px;font-weight:700;' + ON });
+      });
+      R(svg, 60, 192, 680, 84, 'fill:var(--surface-2);stroke:var(--bad);stroke-width:1.5', { rx: 10 });
+      T(svg, 78, 220, 'Why gaps appear on small MiniLM batches:', { style: 'font-weight:800;font-size:13px;fill:var(--bad)' });
+      T(svg, 78, 242, 'Small kernels finish faster than CPU cudaLaunchKernel dispatch,', { style: 'font-size:11.5px' });
+      T(svg, 78, 260, 'leaving idle gaps between GPU kernels.', { style: 'font-size:11.5px' });
+      $('#cg-note').innerHTML = '<b>Eager dispatch:</b> fine when each GEMM takes milliseconds, wasteful when MiniLM layers run in microseconds.';
+    } else if(mode === 'capture'){
+      lbl(svg, 16, 20, 'CAPTURE: RECORD KERNELS + FIXED ADDRESSES INTO A PRIVATE POOL', { b: 1 });
+      box(svg, 16, 46, 170, 56, 'Warmup (3×)', 'Settle caching allocator', 'var(--g2)', { fs: 11.5, fs2: 9.5 });
+      arr(svg, 188, 74, 226, 74, 'var(--muted)');
+      box(svg, 228, 46, 230, 56, 'Non-default Stream', 'with torch.cuda.graph(g):', 'var(--accent)', { fs: 11.5, fs2: 9.5 });
+      arr(svg, 460, 74, 498, 74, 'var(--accent)', { acc: 1 });
+      box(svg, 500, 46, 244, 56, 'Recorded CUDAGraph g', 'Kernel DAG + static pointers', 'var(--g3)', { fs: 11.5, fs2: 9.5 });
+
+      R(svg, 16, 128, 728, 148, 'fill:var(--surface-2);stroke:var(--line)', { rx: 10 });
+      lbl(svg, 32, 150, 'GRAPH-PRIVATE MEMORY POOL (ISOLATED FROM EAGER POOL)', { b: 1 });
+      box(svg, 32, 166, 180, 48, 'static_ids @ 0x7f10..', 'fixed input address', 'var(--g1)', { fs: 11, fs2: 9.5 });
+      box(svg, 230, 166, 240, 48, 'private workspace @ 0x7f20..', 'allocated in capture', 'var(--g0)', { fs: 11, fs2: 9.5 });
+      box(svg, 488, 166, 236, 48, 'static_out @ 0x7f30..', 'fixed output address', 'var(--g3)', { fs: 11, fs2: 9.5 });
+      T(svg, 32, 240, 'Share one pool sequentially across graphs with pool=torch.cuda.graph_pool_handle() (or pool=g1.pool()).', { style: 'font-size:11.5px;fill:var(--ink);font-weight:600' });
+      $('#cg-note').innerHTML = '<b>Why private pools exist:</b> capture locks intermediate allocations into an isolated pool so recorded addresses stay untouched between replays.';
+    } else if(mode === 'replay'){
+      lbl(svg, 16, 20, 'REPLAY: COPY-IN → ONE LAUNCH → BACK-TO-BACK KERNELS → COPY-OUT', { b: 1 });
+      box(svg, 16, 46, 160, 56, 'New batch [4, 64]', 'on CPU or GPU', 'var(--surface-2)', { ink: 1, stroke: 'var(--line)', fs: 11.5, fs2: 9.5 });
+      arr(svg, 178, 74, 212, 74, 'var(--accent)', { acc: 1 });
+      box(svg, 214, 46, 174, 56, 'static_ids.copy_(x)', 'same pointer 0x7f10..', 'var(--g1)', { fs: 11, fs2: 9.5 });
+      arr(svg, 390, 74, 424, 74, 'var(--accent)', { acc: 1 });
+      box(svg, 426, 46, 146, 56, 'g.replay()', '1 CPU call total!', 'var(--g3)', { fs: 12, fs2: 9.5 });
+      arr(svg, 574, 74, 608, 74, 'var(--accent)', { acc: 1 });
+      box(svg, 610, 46, 134, 56, 'static_out.clone()', 'before next replay!', 'var(--g0)', { fs: 11, fs2: 9.5 });
+
+      lbl(svg, 16, 134, 'CPU', { b: 1 }); lbl(svg, 16, 186, 'GPU', { b: 1 });
+      R(svg, 60, 114, 680, 34, 'fill:var(--surface-2)', { rx: 6 });
+      R(svg, 60, 166, 680, 34, 'fill:var(--surface-2)', { rx: 6 });
+      R(svg, 66, 119, 86, 24, 'fill:var(--g1)', { rx: 4 });
+      T(svg, 109, 135, '1 launch', { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:800;' + ON });
+      let gx = 104;
+      [22, 16, 36, 34, 22, 16, 36, 18, 30, 18].forEach((w, i) => {
+        R(svg, gx, 171, w, 24, `fill:${i === 9 ? 'var(--g3)' : 'var(--g0)'}`, { rx: 3 });
+        gx += w + 1.5;
+      });
+      T(svg, gx + 12, 187, 'zero CPU gaps!', { style: 'font-size:11.5px;font-weight:800;fill:var(--ok)' });
+
+      R(svg, 16, 220, 728, 60, 'fill:var(--surface-2);stroke:var(--warn-fill);stroke-width:1.5', { rx: 10 });
+      T(svg, 32, 243, 'Output overwrite rule:', { style: 'font-weight:800;font-size:12px;fill:var(--warn)' });
+      T(svg, 32, 263, 'static_out lives at a fixed pointer. The next g.replay() overwrites it — clone() or copy to CPU first!', { style: 'font-size:11.5px' });
+      $('#cg-note').innerHTML = '<b>Why replay is fast:</b> one driver submission launches the entire kernel chain back-to-back with no Python or dispatch overhead.';
+    } else {
+      lbl(svg, 16, 20, 'CUDAGRAPH TREES (USED BY mode="reduce-overhead")', { b: 1 });
+      box(svg, 260, 34, 240, 44, 'Shared Tree Memory Pool', '1 pool across branches & shapes', 'var(--accent)', { fs: 11.5, fs2: 9.5 });
+      arr(svg, 320, 78, 170, 116, 'var(--accent)');
+      arr(svg, 380, 78, 380, 116, 'var(--accent)');
+      arr(svg, 440, 78, 590, 116, 'var(--accent)');
+      box(svg, 60, 118, 200, 52, 'Node A: (B=4, S=64)', 'parent/checkpoint state', 'var(--g3)', { fs: 11, fs2: 9.5 });
+      box(svg, 280, 118, 200, 52, 'Node B: (B=16, S=128)', 'shares pool safely', 'var(--g3)', { fs: 11, fs2: 9.5 });
+      box(svg, 500, 118, 200, 52, 'Node C: post-break', 'resumes after CPU op', 'var(--g1)', { fs: 11, fs2: 9.5 });
+
+      R(svg, 16, 192, 728, 88, 'fill:var(--surface-2);stroke:var(--line)', { rx: 10 });
+      monoLines(svg, 32, 215, [
+        'for batch in request_batches:',
+        '    torch.compiler.cudagraph_mark_step_begin()  # marks step N boundary',
+        '    emb = compiled_embed(batch.ids, batch.mask) # safe to reuse prior buffers'
+      ], { fs: 11.2, lh: 21 });
+      $('#cg-note').innerHTML = '<b>CUDAGraph Trees:</b> manages multiple shapes and graph-break branches in one shared pool, using <code>cudagraph_mark_step_begin()</code> when step boundaries need an explicit hint.';
+    }
+  }
+  seg($('#cg-mode'), MODES, mode, v => { mode = v; render(); });
+  render();
+})();
+
+/* ---------- 05 SHAPES: 3D CANVAS + 2D BUCKET GRID ---------- */
+(function(){
+  const ALL_B = [1, 2, 4, 8, 16, 32];
+  const ALL_S = [32, 64, 128, 256, 512];
+  let activeB = new Set([1, 4, 16, 32]);
+  let activeS = new Set([32, 64, 128, 256, 512]);
+  let traf = 'short', metric = 'waste';
+  let yaw = 0.68, pitch = 0.56;
+
+  const TRAF = {
+    short: { l: 'Short (~28 tok)', pairs: [[1,18],[2,24],[4,28],[1,42],[8,30],[4,55],[16,44],[2,12]] },
+    mixed: { l: 'Mixed (~140 tok)', pairs: [[1,26],[4,72],[8,110],[16,180],[4,240],[32,120],[2,380],[8,52]] },
+    long:  { l: 'Long (~360 tok)', pairs: [[2,220],[4,310],[8,410],[16,480],[1,190],[32,340],[4,500],[8,270]] }
+  };
+  const PRESETS = [
+    { l: '1 shape (32×512)', v: 'one', b: [32], s: [512] },
+    { l: 'Coarse (9)', v: 'coarse', b: [1, 8, 32], s: [64, 128, 512] },
+    { l: 'Balanced (20)', v: 'bal', b: [1, 4, 16, 32], s: [32, 64, 128, 256, 512] },
+    { l: 'Fine (30)', v: 'fine', b: [1, 2, 4, 8, 16, 32], s: [32, 64, 128, 256, 512] }
+  ];
+
+  const svg = $('#sh-svg'), canvas = $('#sh-canvas');
+  const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  function computeState(){
+    const bs = ALL_B.filter(b => activeB.has(b));
+    const ss = ALL_S.filter(s => activeS.has(s));
+    const nGraphs = bs.length * ss.length;
+    const sample = TRAF[traf].pairs;
+    let realToks = 0, paddedToks = 0;
+    const mapped = new Map();
+    sample.forEach(([rb, rs]) => {
+      const cb = bs.find(x => x >= rb) || bs[bs.length - 1];
+      const cs = ss.find(x => x >= rs) || ss[ss.length - 1];
+      realToks += rb * rs;
+      paddedToks += cb * cs;
+      const key = cb + 'x' + cs;
+      mapped.set(key, (mapped.get(key) || 0) + 1);
+    });
+    const wastePct = ((paddedToks - realToks) / paddedToks) * 100;
+    const mult = paddedToks / realToks;
+    return { bs, ss, nGraphs, mapped, wastePct, mult };
+  }
+
+  function draw3D(st){
+    const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+    if(!ctx){
+      if($('#sh-3dbox')) $('#sh-3dbox').hidden = true;
+      if($('#sh-3dfallback')) $('#sh-3dfallback').hidden = false;
+      return;
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = canvas.clientWidth || 640, H = canvas.clientHeight || 320;
+    if(canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)){
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const cInk = cssVar('--ink'), cMut = cssVar('--muted'), cLine = cssVar('--line'),
+          cAcc = cssVar('--accent'), cG0 = cssVar('--g0'), cG3 = cssVar('--g3'), cSurf = cssVar('--surface');
+
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const scale = Math.min(W, H) * 0.105;
+    const ox = W * 0.50, oy = H * 0.64;
+    function proj(x, y, z){
+      const x1 = x * cy - z * sy;
+      const z1 = x * sy + z * cy;
+      const y2 = y * cp - z1 * sp;
+      const z2 = y * sp + z1 * cp;
+      const p = 1 / (1 + z2 * 0.045);
+      return [ox + x1 * scale * p, oy - y2 * scale * p, z2];
+    }
+
+    // Build bars for every (B, S) cell
+    const bars = [];
+    const bw = 0.68, bd = 0.68;
+    ALL_B.forEach((b, ri) => {
+      ALL_S.forEach((s, ci) => {
+        const on = activeB.has(b) && activeS.has(s);
+        const hits = st.mapped.get(b + 'x' + s) || 0;
+        const x = (ci - 2) * 1.15;
+        const z = (ri - 2.5) * 1.05;
+        let h = 0.14;
+        if(on){
+          if(metric === 'vram'){
+            // Illustrative + Calculated per-shape activation+pool footprint scaled 0.5..3.0
+            const memMiB = (b * s * (384 + 1536) * 2) / (1024 * 1024) + 28;
+            h = 0.45 + Math.min(2.6, (memMiB / 100) * 2.3);
+          } else {
+            // Waste / work height scaled by padding footprint of bucket
+            h = 0.4 + Math.min(2.6, ((b * s) / (32 * 512)) * 2.5 + (hits ? 0.35 : 0));
+          }
+        }
+        const center = proj(x, h * 0.5, z);
+        bars.push({ b, s, on, hits, x, z, h, depth: center[2] });
+      });
+    });
+    bars.sort((a, b) => b.depth - a.depth);
+
+    // Base grid outline
+    const corners = [[-2.9, 0, -3.2], [2.9, 0, -3.2], [2.9, 0, 3.2], [-2.9, 0, 3.2]].map(p => proj(...p));
+    ctx.beginPath();
+    corners.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    ctx.closePath();
+    ctx.fillStyle = cSurf; ctx.globalAlpha = 0.55; ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = cLine; ctx.lineWidth = 1.2; ctx.stroke();
+
+    function face(pts, fill, alpha, stroke){
+      ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+      ctx.closePath();
+      ctx.fillStyle = fill; ctx.globalAlpha = alpha; ctx.fill();
+      if(stroke){ ctx.globalAlpha = 0.7; ctx.strokeStyle = stroke; ctx.lineWidth = 0.9; ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+
+    bars.forEach(bar => {
+      const x0 = bar.x - bw / 2, x1 = bar.x + bw / 2, z0 = bar.z - bd / 2, z1 = bar.z + bd / 2, y0 = 0, y1 = bar.h;
+      const p000 = proj(x0, y0, z0), p100 = proj(x1, y0, z0), p101 = proj(x1, y0, z1), p001 = proj(x0, y0, z1);
+      const p010 = proj(x0, y1, z0), p110 = proj(x1, y1, z0), p111 = proj(x1, y1, z1), p011 = proj(x0, y1, z1);
+      const col = !bar.on ? cLine : bar.hits ? cG3 : (metric === 'vram' ? cG0 : cAcc);
+      const aTop = bar.on ? 0.96 : 0.35;
+      const aSide = bar.on ? 0.78 : 0.25;
+      const aSide2 = bar.on ? 0.62 : 0.18;
+      // Draw visible faces back-to-front by centroid depth
+      const faces = [
+        { pts: [p010, p110, p111, p011], a: aTop, d: (p010[2] + p111[2]) * 0.5 },
+        { pts: [p001, p101, p111, p011], a: aSide, d: (p001[2] + p111[2]) * 0.5 },
+        { pts: [p000, p100, p110, p010], a: aSide, d: (p000[2] + p110[2]) * 0.5 },
+        { pts: [p100, p101, p111, p110], a: aSide2, d: (p100[2] + p111[2]) * 0.5 },
+        { pts: [p000, p001, p011, p010], a: aSide2, d: (p000[2] + p011[2]) * 0.5 }
+      ].sort((a, b) => b.d - a.d);
+      faces.forEach(f => face(f.pts, col, f.a, bar.on ? cInk : cLine));
+    });
+
+    // Axis labels
+    ctx.font = '700 11px ' + (cssVar('--f-mono') || 'ui-monospace, Menlo, Consolas, monospace');
+    ctx.fillStyle = cMut;
+    const sLbl = proj(0, 0, 3.65), bLbl = proj(-3.45, 0, 0);
+    ctx.textAlign = 'center';
+    ctx.fillText('Length S: 32 → 512', Math.max(72, Math.min(W - 72, sLbl[0])), Math.min(H - 10, sLbl[1]));
+    ctx.fillText('Batch B: 1 → 32', Math.max(66, Math.min(W - 66, bLbl[0])), Math.min(H - 10, bLbl[1]));
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = cInk;
+    const headTxt = metric === 'vram'
+      ? (W < 450 ? '3D: Pool + Acts (Calc + Illus)' : '3D Height = Graph Pool + Activation Size (Calculated + Illustrative)')
+      : (W < 450 ? '3D: Padded Footprint (green = hit)' : '3D Height = Padded Token Footprint (green = sample hit)');
+    ctx.fillText(headTxt, 12, 22, Math.max(120, W - 24));
+  }
+
+  function syncChips(){
+    const bBox = $('#sh-bchips'), sBox = $('#sh-schips');
+    bBox.innerHTML = ''; sBox.innerHTML = '';
+    ALL_B.forEach(b => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'chip'; btn.textContent = 'B=' + b;
+      btn.setAttribute('aria-pressed', String(activeB.has(b)));
+      btn.onclick = () => {
+        if(activeB.has(b)){ if(activeB.size > 1) activeB.delete(b); } else activeB.add(b);
+        if(!activeB.has(32)) activeB.add(32);
+        clearPresetPress(); syncChips(); render();
+      };
+      bBox.appendChild(btn);
+    });
+    ALL_S.forEach(s => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'chip'; btn.textContent = 'S=' + s;
+      btn.setAttribute('aria-pressed', String(activeS.has(s)));
+      btn.onclick = () => {
+        if(activeS.has(s)){ if(activeS.size > 1) activeS.delete(s); } else activeS.add(s);
+        if(!activeS.has(512)) activeS.add(512);
+        clearPresetPress(); syncChips(); render();
+      };
+      sBox.appendChild(btn);
+    });
+  }
+  function clearPresetPress(){ [...$('#sh-preset').children].forEach(c => c.setAttribute('aria-pressed', 'false')); }
+
+  function render(){
+    const st = computeState();
+    draw3D(st);
+
+    clear(svg);
+    lbl(svg, 16, 18, `2D BUCKET MAP: ${st.bs.length} BATCHES × ${st.ss.length} LENGTHS = ${st.nGraphs} CAPTURED GRAPHS`, { b: 1 });
+    const x0 = 96, y0 = 50, cw = 114, ch = 34, gap = 7;
+    ALL_S.forEach((s, ci) => {
+      const onS = activeS.has(s);
+      T(svg, x0 + ci * (cw + gap) + cw / 2, 39, 'S = ' + s, { 'text-anchor': 'middle', style: `font-weight:800;font-size:11px;fill:${onS ? 'var(--ink)' : 'var(--muted)'}` });
+    });
+    ALL_B.forEach((b, ri) => {
+      const onB = activeB.has(b);
+      T(svg, x0 - 12, y0 + ri * (ch + gap) + 21, 'B = ' + b, { 'text-anchor': 'end', style: `font-weight:800;font-size:11px;fill:${onB ? 'var(--ink)' : 'var(--muted)'}` });
+      ALL_S.forEach((s, ci) => {
+        const on = onB && activeS.has(s);
+        const x = x0 + ci * (cw + gap), y = y0 + ri * (ch + gap);
+        const hits = st.mapped.get(b + 'x' + s) || 0;
+        const fill = !on ? 'var(--surface-2)' : hits ? 'var(--g3)' : 'var(--accent-soft)';
+        const stroke = !on ? 'var(--line)' : hits ? 'var(--ok)' : 'var(--accent)';
+        R(svg, x, y, cw, ch, `fill:${fill};stroke:${stroke};stroke-width:${hits ? 2 : 1};opacity:${on ? 1 : .42}`, { rx: 6 });
+        if(on){
+          T(svg, x + cw / 2, y + 15, `(${b}, ${s})`, { 'text-anchor': 'middle', style: `font-size:10.5px;font-weight:800;${hits ? ON : 'fill:var(--ink)'}` });
+          T(svg, x + cw / 2, y + 28, hits ? `${hits} sample hit${hits > 1 ? 's' : ''}` : 'captured', { 'text-anchor': 'middle', style: `font-size:9.5px;${hits ? ON : 'fill:var(--muted)'}` });
+        } else {
+          T(svg, x + cw / 2, y + 21, '—', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
+        }
+      });
+    });
+
+    stats($('#sh-stats'), [
+      { v: st.nGraphs + ' graphs', l: 'Captured CUDA graphs (1 per pair)', c: st.nGraphs > 24 ? 'tight' : 'good' },
+      { v: st.wastePct.toFixed(0) + '%', l: 'Padding waste (Calculated on sample)', c: st.wastePct > 65 ? 'warn' : st.wastePct < 35 ? 'good' : '' },
+      { v: st.mult.toFixed(2) + '×', l: 'Padded ÷ real tokens (Calculated)' },
+      { v: st.nGraphs > 8 ? `${st.nGraphs} > 8` : `${st.nGraphs} ≤ 8`, l: 'If static (dynamic=False recompile_limit = 8)', c: st.nGraphs > 8 ? 'tight' : 'good' }
+    ]);
+    $('#sh-note').innerHTML = `<b>How to choose buckets:</b> cover p50/p95/p99 lengths with ~2× steps (32, 64, 128, 256, 512) and powers-of-two batches. Keep <code>dynamic=True</code> or <code>mark_dynamic</code> so Inductor compiles <b>1 symbolic kernel</b> while CUDAGraph Trees captures only your ${st.nGraphs} pairs.`;
+  }
+
+  // Drag to rotate 3D canvas without trapping 375px vertical page scroll
+  let dragging = false, sx = 0, sy = 0, startYaw = yaw, startPitch = pitch;
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true; sx = e.clientX; sy = e.clientY; startYaw = yaw; startPitch = pitch;
+    if(e.pointerType === 'mouse' && canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+  });
+  window.addEventListener('pointermove', e => {
+    if(!dragging) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if(e.pointerType !== 'mouse' && Math.abs(dy) > Math.abs(dx) * 1.1){ dragging = false; return; }
+    yaw = startYaw + dx * 0.008;
+    if(e.pointerType === 'mouse') pitch = Math.max(0.22, Math.min(1.15, startPitch + dy * 0.006));
+    draw3D(computeState());
+  }, { passive: true });
+  window.addEventListener('pointerup', () => { dragging = false; });
+  window.addEventListener('pointercancel', () => { dragging = false; });
+  $('#sh-rotL').onclick = () => { yaw -= 0.25; draw3D(computeState()); };
+  $('#sh-rotR').onclick = () => { yaw += 0.25; draw3D(computeState()); };
+  $('#sh-rotReset').onclick = () => { yaw = 0.68; pitch = 0.56; draw3D(computeState()); };
+  window.addEventListener('learn:theme', () => draw3D(computeState()));
+  addEventListener('resize', () => draw3D(computeState()));
+
+  seg($('#sh-preset'), PRESETS, 'bal', v => {
+    const p = PRESETS.find(x => x.v === v);
+    activeB = new Set(p.b); activeS = new Set(p.s);
+    syncChips(); render();
+  });
+  seg($('#sh-traf'), Object.entries(TRAF).map(([v, o]) => ({ l: o.l, v })), traf, v => { traf = v; render(); });
+  seg($('#sh-metric'), [{ l: '3D: Padding footprint', v: 'waste' }, { l: '3D: Graph VRAM', v: 'vram' }], metric, v => { metric = v; draw3D(computeState()); });
+  syncChips(); render();
+})();
+
+/* ---------- 06 MEMORY ---------- */
+(function(){
+  let nBuckets = 12, poolMode = 'shared', prec = 'fp16';
+  const svg = $('#mm-svg');
+  function render(){
+    clear(svg);
+    $('#mm-bv').textContent = nBuckets + (nBuckets === 1 ? ' bucket' : ' buckets');
+    const bytesPerVal = prec === 'fp16' ? 2 : 4;
+    const ctxMiB = 400; // Illustrative CUDA context
+    const wMiB = (22713216 * bytesPerVal) / (1024 * 1024);
+    const actMiB = (32 * 512 * (384 + 1536) * bytesPerVal) / (1024 * 1024) + 12 * (bytesPerVal / 2);
+    const indWsMiB = 140; // Illustrative workspace
+    const poolOverheadMiB = 28; // Illustrative per-graph pool overhead
+    const perGraphPoolMiB = actMiB + poolOverheadMiB;
+    const graphPoolsMiB = poolMode === 'shared' ? perGraphPoolMiB : nBuckets * perGraphPoolMiB;
+
+    const stages = [
+      { l: '1. Context', segs: [['CUDA ctx', ctxMiB, 'var(--idle)']] },
+      { l: '2. +Weights', segs: [['CUDA ctx', ctxMiB, 'var(--idle)'], ['Weights', wMiB, 'var(--g0)']] },
+      { l: '3. +Compile', segs: [['CUDA ctx', ctxMiB, 'var(--idle)'], ['Weights', wMiB, 'var(--g0)'], ['Activations', actMiB, 'var(--g1)'], ['Inductor WS', indWsMiB, 'var(--accent)']] },
+      { l: `4. +${nBuckets} Graph${nBuckets > 1 ? 's' : ''}`, segs: [['CUDA ctx', ctxMiB, 'var(--idle)'], ['Weights', wMiB, 'var(--g0)'], ['Graph pool(s)', graphPoolsMiB, 'var(--g3)']] }
+    ];
+    const totals = stages.map(st => st.segs.reduce((a, x) => a + x[1], 0));
+    const maxMiB = Math.max(1200, ...totals) * 1.08;
+
+    lbl(svg, 16, 20, `STAGE-BY-STAGE VRAM (MiB) · ALL-MINILM-L6-V2 · ${prec.toUpperCase()} · ${poolMode === 'shared' ? 'SHARED POOL' : 'SEPARATE POOLS'}`, { b: 1 });
+    const x0 = 128, W = 580;
+    stages.forEach((st, i) => {
+      const y = 44 + i * 54, tot = totals[i];
+      T(svg, x0 - 10, y + 22, st.l, { 'text-anchor': 'end', style: 'font-weight:700;font-size:12px' });
+      R(svg, x0, y, W, 34, 'fill:var(--surface-2);stroke:var(--line)', { rx: 6 });
+      let cx = x0;
+      st.segs.forEach(([name, val, col]) => {
+        const sw = (val / maxMiB) * W;
+        if(sw > 0.5){
+          R(svg, cx, y + 2, sw, 30, `fill:${col}`, { rx: 4 });
+          if(sw > 74) T(svg, cx + sw / 2, y + 21, `${name} ${Math.round(val)}`, { 'text-anchor': 'middle', style: 'font-size:10px;font-weight:700;' + ON });
+          cx += sw;
+        }
+      });
+      T(svg, Math.min(cx + 8, x0 + W + 4), y + 21, `${Math.round(tot).toLocaleString()} MiB`, { style: 'font-weight:800;font-size:11.5px' });
+    });
+
+    const ly = 272;
+    [['var(--idle)', 'CUDA ctx (Illus.)', 16], ['var(--g0)', 'Weights (Calc.)', 148], ['var(--g1)', 'Activations (Calc.)', 274], ['var(--accent)', 'Inductor WS (Illus.)', 416], ['var(--g3)', 'Graph pools (+28 MiB Illus.)', 562]].forEach(([c, t, lx]) => {
+      R(svg, lx, ly, 12, 12, `fill:${c}`, { rx: 2 });
+      lbl(svg, lx + 17, ly + 10, t, { fs: 10 });
+    });
+
+    const steadyMiB = totals[3];
+    stats($('#mm-stats'), [
+      { v: wMiB.toFixed(1) + ' MiB', l: 'Weights (Calculated)' },
+      { v: actMiB.toFixed(1) + ' MiB', l: 'Max bucket activations (Calc + Illus buffer)' },
+      { v: Math.round(graphPoolsMiB).toLocaleString() + ' MiB', l: poolMode === 'shared' ? 'Shared graph pool (acts + 28 MiB Illus.)' : `${nBuckets} separate pools (acts + 28 MiB Illus./pool)`, c: poolMode === 'separate' && nBuckets > 12 ? 'warn' : 'good' },
+      { v: (steadyMiB / 1024).toFixed(2) + ' GiB', l: 'Steady VRAM (of 24 GB L4)' }
+    ]);
+    $('#mm-note').innerHTML = poolMode === 'shared'
+      ? `<b>Capture largest first in a shared pool:</b> capturing <code>(32, 512)</code> first allocates ~${Math.round(perGraphPoolMiB)} MiB (${Math.round(actMiB)} MiB activations + <b>28 MiB</b> <span class="tag tag-illus">Illustrative</span> pool overhead) once. All ${nBuckets - 1} smaller buckets reuse slices of that pool — steady VRAM stays at <b>${Math.round(steadyMiB)} MiB</b>.`
+      : `<b>Separate private pools:</b> each of the ${nBuckets} graphs keeps its own ~${Math.round(perGraphPoolMiB)} MiB pool (${Math.round(actMiB)} MiB activations + <b>28 MiB</b> <span class="tag tag-illus">Illustrative</span> overhead) = <b>${Math.round(graphPoolsMiB).toLocaleString()} MiB</b> (${(graphPoolsMiB / wMiB).toFixed(1)}× larger than the model weights!).`;
+  }
+  $('#mm-b').addEventListener('input', e => { nBuckets = +e.target.value; render(); });
+  seg($('#mm-pool'), [{ l: 'Shared pool (Trees / handle)', v: 'shared' }, { l: 'Separate private pools', v: 'separate' }], poolMode, v => { poolMode = v; render(); });
+  seg($('#mm-prec'), [{ l: 'FP16 (2 B)', v: 'fp16' }, { l: 'FP32 (4 B)', v: 'fp32' }], prec, v => { prec = v; render(); });
+  render();
+})();
+
+/* ---------- 07 CPU AND GPU TIMELINE ---------- */
+(function(){
+  let mode = 'graph';
+  const svg = $('#cg2-svg');
+  const MODES = [
+    { l: 'Eager', v: 'eager' },
+    { l: 'torch.compile', v: 'comp' },
+    { l: 'Compile + Graph', v: 'graph' },
+    { l: 'Async tokenize', v: 'async' },
+    { l: 'Sync bug (.item())', v: 'sync' }
+  ];
+  function render(){
+    clear(svg);
+    lbl(svg, 16, 20, 'CPU & GPU LANES (ILLUSTRATIVE µs TIMELINE)', { b: 1 });
+    lbl(svg, 16, 74, 'CPU', { b: 1 }); lbl(svg, 16, 152, 'GPU', { b: 1 });
+    R(svg, 60, 48, 680, 44, 'fill:var(--surface-2)', { rx: 6 });
+    R(svg, 60, 126, 680, 44, 'fill:var(--surface-2)', { rx: 6 });
+
+    const drawBar = (laneY, x, w, txt, fill) => {
+      R(svg, x, laneY, w, 34, `fill:${fill}`, { rx: 4 });
+      if(w > 34) T(svg, x + w / 2, laneY + 21, txt, { 'text-anchor': 'middle', style: 'font-size:10px;font-weight:700;' + ON });
+    };
+
+    let gpuBusy = 0, totalSpan = 0, launches = 0, syncs = 0;
+    if(mode === 'eager'){
+      drawBar(53, 66, 76, 'tokenize+pad', 'var(--g1)');
+      drawBar(53, 145, 22, 'H2D', 'var(--g2)');
+      drawBar(131, 152, 20, 'H2D', 'var(--g2)');
+      for(let i = 0; i < 8; i++){
+        drawBar(53, 172 + i * 52, 38, 'launch', 'var(--g1)');
+        drawBar(131, 198 + i * 52, 22, 'k' + (i + 1), 'var(--g0)');
+      }
+      drawBar(131, 616, 18, 'D2H', 'var(--g2)');
+      gpuBusy = 20 + 8 * 22 + 18; totalSpan = 634 - 66; launches = 8;
+    } else if(mode === 'comp'){
+      drawBar(53, 66, 76, 'tokenize+pad', 'var(--g1)');
+      drawBar(53, 145, 22, 'H2D', 'var(--g2)');
+      drawBar(131, 152, 20, 'H2D', 'var(--g2)');
+      for(let i = 0; i < 4; i++){
+        drawBar(53, 172 + i * 68, 38, 'launch', 'var(--accent)');
+        drawBar(131, 198 + i * 68, 44, 'fused' + (i + 1), 'var(--g0)');
+      }
+      drawBar(131, 472, 18, 'D2H', 'var(--g2)');
+      gpuBusy = 20 + 4 * 44 + 18; totalSpan = 490 - 66; launches = 4;
+    } else if(mode === 'graph'){
+      drawBar(53, 66, 76, 'tokenize+pad', 'var(--g1)');
+      drawBar(53, 145, 24, 'copy_', 'var(--g2)');
+      drawBar(53, 172, 34, 'replay', 'var(--g3)');
+      drawBar(131, 152, 20, 'copy_', 'var(--g2)');
+      drawBar(131, 196, 148, 'all fused kernels back-to-back', 'var(--g3)');
+      drawBar(131, 346, 18, 'D2H', 'var(--g2)');
+      gpuBusy = 20 + 148 + 18; totalSpan = 364 - 66; launches = 1;
+    } else if(mode === 'async'){
+      drawBar(53, 66, 76, 'tok(N)', 'var(--g1)');
+      drawBar(53, 145, 44, 'cpy+rep', 'var(--g3)');
+      drawBar(53, 196, 76, 'tok(N+1) overlaps!', 'var(--g1)');
+      drawBar(53, 275, 44, 'cpy+rep', 'var(--g3)');
+      drawBar(131, 168, 134, 'GPU Batch N', 'var(--g3)');
+      drawBar(131, 306, 134, 'GPU Batch N+1', 'var(--g3)');
+      gpuBusy = 134 * 2; totalSpan = 440 - 66; launches = '1/batch';
+    } else {
+      drawBar(53, 66, 76, 'tokenize', 'var(--g1)');
+      drawBar(53, 145, 36, 'launch', 'var(--accent)');
+      drawBar(131, 170, 96, 'kernels 1..4', 'var(--g0)');
+      R(svg, 184, 53, 98, 34, 'fill:url(#hatchBad);stroke:var(--bad);stroke-width:1.5', { rx: 4 });
+      T(svg, 233, 74, 'CPU stalled (.item)', { 'text-anchor': 'middle', style: 'font-size:10px;font-weight:800;fill:var(--bad)' });
+      drawBar(53, 286, 44, 'launch 2', 'var(--accent)');
+      R(svg, 268, 131, 62, 34, 'fill:url(#hatchBad);stroke:var(--bad);stroke-width:1.5', { rx: 4 });
+      T(svg, 299, 152, 'GPU idle', { 'text-anchor': 'middle', style: 'font-size:10px;font-weight:800;fill:var(--bad)' });
+      drawBar(131, 332, 76, 'kernels 5..8', 'var(--g0)');
+      gpuBusy = 96 + 76; totalSpan = 408 - 66; launches = '2+'; syncs = 1;
+    }
+
+    [['var(--g1)', 'CPU tokenize / launch'], ['var(--g2)', 'H2D / D2H copy'], ['var(--g0)', 'GPU compute'], ['var(--g3)', 'CUDA Graph replay']].forEach(([c, t], i) => {
+      R(svg, 60 + i * 172, 204, 12, 12, `fill:${c}`, { rx: 2 });
+      lbl(svg, 76 + i * 172, 215, t, { fs: 10.5 });
+    });
+
+    const util = Math.min(99, Math.round((gpuBusy / totalSpan) * 100));
+    stats($('#cg2-stats'), [
+      { v: String(launches), l: 'CPU launches' },
+      { v: util + '%', l: 'GPU active share (Illustrative)', c: util > 55 ? 'good' : 'warn' },
+      { v: syncs ? '1 stall' : '0 stalls', l: 'CPU–GPU sync points', c: syncs ? 'warn' : 'good' }
+    ]);
+    const notes = {
+      eager: '<b>Eager:</b> small MiniLM kernels finish faster than CPU dispatch, leaving gaps.',
+      comp: '<b>torch.compile:</b> Inductor fuses ops into fewer kernels, yet CPU still dispatches each one.',
+      graph: '<b>Compile + CUDA Graph:</b> 1 launch submits the whole chain back-to-back.',
+      async: '<b>Async overlap:</b> CPU prepares batch N+1 while the GPU executes batch N’s graph.',
+      sync: '<b>Sync bug (.item() / .cpu()):</b> forces CPU to block until GPU drains, stalling both sides.'
+    };
+    $('#cg2-note').innerHTML = notes[mode];
+  }
+  seg($('#cg2-mode'), MODES, mode, v => { mode = v; render(); });
+  render();
+})();
+
+/* ---------- 08 MODES TABLE ---------- */
+(function(){
+  const ROWS = [
+    { k: 'mode="default"', cat: 'compile', does: 'Dynamo + AOTAutograd + Inductor fusion + Triton codegen; no CUDA graphs.', ct: 'Medium', lat: 'Good', vram: 'Low', when: 'Dynamic shapes, training, or baseline compile.',
+      note: 'Balanced default with low extra VRAM and no static-buffer rules.',
+      code: 'model = torch.compile(model)  # mode="default"' },
+    { k: 'mode="reduce-overhead"', cat: 'graph', does: 'Default compile + CUDAGraph Trees to cut CPU launch overhead.', ct: 'Medium', lat: 'Very low (small B)', vram: 'Higher (graph pool)', when: 'Small-batch inference where CPU launch dominates.',
+      note: 'Uses CUDAGraph Trees automatically. Add cudagraph_mark_step_begin() if iteration boundaries are ambiguous.',
+      code: 'model = torch.compile(model, mode="reduce-overhead")' },
+    { k: 'mode="max-autotune"', cat: 'graph', does: 'Profiles Triton templates & GEMM configs + enables CUDA graphs on GPU.', ct: 'Very high', lat: 'Lowest', vram: 'Higher (graph pool)', when: 'Long-lived services with persistent cache and fixed buckets.',
+      note: 'Benchmarks many Triton/GEMM configs on cold start. Pair with TORCHINDUCTOR_CACHE_DIR or Mega-Cache.',
+      code: 'model = torch.compile(model, mode="max-autotune")' },
+    { k: 'mode="max-autotune-no-cudagraphs"', cat: 'compile', does: 'Full Triton/matmul autotuning without CUDA graphs.', ct: 'Very high', lat: 'Low (large B)', vram: 'Low', when: 'Large batches or dynamic shapes incompatible with graphs.',
+      note: 'Keeps kernel-level autotuning while avoiding graph pools and static-shape limits.',
+      code: 'model = torch.compile(model, mode="max-autotune-no-cudagraphs")' },
+    { k: 'fullgraph=True (flag)', cat: 'compile', does: 'Forbids graph breaks; raises error instead of falling back to eager.', ct: 'Same as mode', lat: 'Predictable', vram: 'Same as mode', when: 'CI checks or ensuring zero Python graph breaks.',
+      note: 'Combine with any mode to catch hidden .item() or tokenizer breaks immediately.',
+      code: 'step = torch.compile(embed_step, fullgraph=True)' },
+    { k: 'Manual torch.cuda.graph', cat: 'graph', does: 'Explicit capture/replay on a non-default stream with user buffers.', ct: 'None', lat: 'Low dispatch only', vram: 'Per pool / shared', when: 'Eager/custom extensions where Dynamo breaks or you want exact pool control.',
+      note: 'Requires side-stream warmup (e.g. 3×), static_in.copy_(x), and pool=torch.cuda.graph_pool_handle() to share memory.',
+      code: 'with torch.cuda.graph(g, pool=pool_handle):\n    static_out = model(static_ids, static_mask)\nstatic_ids.copy_(ids); g.replay()' },
+    { k: 'make_graphed_callables', cat: 'graph', does: 'Wraps modules/callables with automatic warmup, pools, and autograd.', ct: 'Minimal', lat: 'Low dispatch only', vram: 'Shared pool option', when: 'Capturing specific sub-modules (especially in training).',
+      note: 'Automates 3 warmup passes and backward graph registration for fixed sample_args.',
+      code: 'graphed = torch.cuda.graphs.make_graphed_callables(model, (sample_ids, sample_mask))' },
+    { k: 'torch.export + AOTInductor', cat: 'aot', does: 'Exports graph ahead of time into a standalone .pt2 shared library.', ct: 'Done in CI (0 at boot)', lat: 'Very low', vram: 'Low', when: 'Fast pod cold start or C++ serving.',
+      note: 'Skips runtime Dynamo tracing and Triton compilation in prod pods.',
+      code: 'ep = torch.export.export(model, (ids, mask), dynamic_shapes=...)\ntorch._inductor.aoti_compile_and_package(ep, package_path="model.pt2")' }
+  ];
+  let filter = 'all', sel = 1;
+  const tbody = $('#md-tbl').querySelector('tbody');
+  function render(){
+    tbody.innerHTML = '';
+    const list = ROWS.filter(r => filter === 'all' || r.cat === filter);
+    if(!list.includes(ROWS[sel])) sel = ROWS.indexOf(list[0]);
+    list.forEach(r => {
+      const idx = ROWS.indexOf(r);
+      const tr = document.createElement('tr');
+      tr.className = 'click-row' + (idx === sel ? ' sel-row' : '');
+      tr.tabIndex = 0;
+      tr.innerHTML = `<td class="k mono">${r.k}</td><td>${r.does}</td><td>${r.ct}</td><td>${r.lat}</td><td>${r.vram}</td><td>${r.when}</td>`;
+      tr.onclick = () => { sel = idx; render(); };
+      tr.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); sel = idx; render(); } };
+      tbody.appendChild(tr);
+    });
+    const cur = ROWS[sel];
+    $('#md-note').innerHTML = `<b>${cur.k}:</b> ${cur.note}`;
+    $('#md-code').textContent = cur.code;
+  }
+  seg($('#md-filter'), [{ l: 'All (8)', v: 'all' }, { l: 'Compile modes', v: 'compile' }, { l: 'CUDA Graph paths', v: 'graph' }, { l: 'AOT / Export', v: 'aot' }], filter, v => { filter = v; render(); });
+  render();
+})();
+
+/* ---------- 09 COLD START ---------- */
+(function(){
+  let mode = 'cache';
+  const svg = $('#cs2-svg');
+  const SCEN = {
+    cold: {
+      l: 'Uncached cold pod', readyAt: 56,
+      phases: [['Boot+Weights', 4, 'var(--idle)'], ['Dynamo+Inductor+Autotune', 44, 'var(--accent)'], ['Warmup+Capture', 8, 'var(--g3)']],
+      note: '<b>Uncached cold pod:</b> Inductor compiles Triton kernels and autotunes from scratch on every pod scale-out.'
+    },
+    cache: {
+      l: 'Persistent / Mega-Cache', readyAt: 13,
+      phases: [['Boot+Weights', 4, 'var(--idle)'], ['Load FX/Triton', 1.5, 'var(--accent)'], ['Warmup+Capture 12 buckets', 7.5, 'var(--g3)']],
+      note: '<b>With cache:</b> FX/Triton kernels load from disk or Mega-Cache, yet <b>CUDA graphs still re-capture</b> at startup for this process’s pointers.'
+    },
+    aot: {
+      l: 'AOTInductor (.pt2) + Warmup', readyAt: 11.5,
+      phases: [['Boot+.pt2 load', 4, 'var(--idle)'], ['Warmup+Capture 12 buckets', 7.5, 'var(--g3)']],
+      note: '<b>AOTInductor (.pt2):</b> zero JIT tracing or compilation at pod start; only weight load + graph capture run before readiness.'
+    },
+    bad: {
+      l: 'No warmup before /ready', readyAt: 4.5,
+      phases: [['Boot+Weights', 4.5, 'var(--idle)'], ['LIVE TRAFFIC HITS COMPILE+CAPTURE!', 51, 'var(--bad)']],
+      note: '<b>Readiness trap:</b> pod marks ready right after loading weights — first live requests stall while buckets compile and capture.'
+    }
+  };
+  function render(){
+    clear(svg);
+    const sc = SCEN[mode];
+    lbl(svg, 16, 20, `POD STARTUP TIMELINE (ILLUSTRATIVE SECONDS) · ${sc.l.toUpperCase()}`, { b: 1 });
+    const x0 = 24, W = 700, maxS = 62, sx = s => x0 + (s / maxS) * W;
+    R(svg, x0, 56, W, 44, 'fill:var(--surface-2);stroke:var(--line)', { rx: 8 });
+    let cur = 0;
+    sc.phases.forEach(([name, dur, col]) => {
+      const px = sx(cur), pw = (dur / maxS) * W;
+      R(svg, px, 60, pw, 36, `fill:${col}`, { rx: 4 });
+      if(pw > 92) T(svg, px + pw / 2, 82, `${name} (${dur}s)`, { 'text-anchor': 'middle', style: 'font-size:10px;font-weight:700;' + ON });
+      cur += dur;
+    });
+    const rx = sx(sc.readyAt);
+    L(svg, rx, 36, rx, 124, `stroke:${mode === 'bad' ? 'var(--bad)' : 'var(--ok)'};stroke-width:2.5;stroke-dasharray:4 3`);
+    T(svg, Math.min(rx + 6, 530), 46, `/ready = 200 OK (~${sc.readyAt}s, Illus.)`, { style: `font-weight:800;font-size:11px;fill:${mode === 'bad' ? 'var(--bad)' : 'var(--ok)'}` });
+
+    [0, 10, 20, 30, 40, 50, 60].forEach(t => {
+      L(svg, sx(t), 104, sx(t), 112, 'stroke:var(--muted)');
+      T(svg, sx(t), 126, t + 's', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    });
+
+    R(svg, 24, 148, 700, 80, 'fill:var(--surface-2);stroke:var(--line)', { rx: 10 });
+    monoLines(svg, 40, 170, [
+      '# Pre-readiness bucket warmup (largest first for shared pool):',
+      'for B in [32, 16, 4, 1]:',
+      '    for S in [512, 256, 128, 64, 32]: embed_step(dummy_ids(B, S), dummy_mask(B, S))',
+      'mark_kubernetes_ready()'
+    ], { fs: 11, lh: 18 });
+    $('#cs2-note').innerHTML = sc.note;
+  }
+  seg($('#cs2-mode'), Object.entries(SCEN).map(([v, o]) => ({ l: o.l, v })), mode, v => { mode = v; render(); });
+  render();
+})();
+
+/* ---------- 10 TRADEOFFS ---------- */
+(function(){
+  const BS = ['B = 1–4 (tiny)', 'B = 8–16 (medium)', 'B = 32 (large)', 'B = 128+ (offline)', 'Variable mixed'];
+  const SS = ['Fixed / 5 buckets', '10–25 buckets', 'Unbounded lengths'];
+  const CS = ['Strict (<15s boot)', 'Normal (30–60s)', 'Relaxed (cached)'];
+  const svg = $('#tr-svg');
+  function render(){
+    clear(svg);
+    const bi = +$('#tr-b').value, si = +$('#tr-s').value, ci = +$('#tr-c').value;
+    $('#tr-bv').textContent = BS[bi];
+    $('#tr-sv').textContent = SS[si];
+    $('#tr-cv').textContent = CS[ci];
+
+    let rec = '', why = '', scores = { lat: 60, tput: 60, vram: 80, boot: 80 };
+    if(si === 2){
+      rec = 'dynamic=True + mode="default" (NO CUDA Graphs)';
+      why = 'Unbounded shapes cause constant graph re-recording and VRAM growth. Use symbolic compile with length-sorted batching or explicit buckets.';
+      scores = { lat: 68, tput: 78, vram: 90, boot: 75 };
+    } else if(bi === 3){
+      rec = 'mode="max-autotune-no-cudagraphs" (or "default")';
+      why = 'At batch 128+, heavy GEMMs hide CPU launch overhead. Skipping CUDA graphs saves VRAM while autotuned kernels maximize throughput.';
+      scores = { lat: 72, tput: 96, vram: 88, boot: 45 };
+    } else if(ci === 0){
+      rec = 'torch.export + AOTInductor (.pt2) + CUDA graphs';
+      why = 'Strict cold-start pods skip runtime Triton compilation with a pre-built .pt2 package and capture core buckets before readiness.';
+      scores = { lat: 88, tput: 85, vram: 82, boot: 92 };
+    } else if(bi <= 1){
+      rec = 'mode="reduce-overhead" + dynamic=True + bucketed (B, S)';
+      why = 'Small-batch MiniLM is launch-bound. CUDAGraph Trees + bounded buckets cut CPU dispatch gaps cleanly.';
+      scores = { lat: 95, tput: 82, vram: 78, boot: 68 };
+    } else {
+      rec = 'mode="max-autotune" + persistent cache + bucket warmup';
+      why = 'Medium online batches with cached kernels get both autotuned GEMMs/Triton and CUDA graph dispatch.';
+      scores = { lat: 94, tput: 92, vram: 76, boot: 55 };
+    }
+
+    lbl(svg, 16, 20, 'RECOMMENDED CONFIGURATION (ILLUSTRATIVE SCORES)', { b: 1 });
+    R(svg, 16, 34, 728, 66, 'fill:var(--accent-soft);stroke:var(--accent);stroke-width:2', { rx: 10 });
+    lbl(svg, 32, 54, 'RECOMMENDED STACK', { b: 1, c: 'var(--accent)' });
+    T(svg, 32, 80, rec, { style: 'font-weight:800;font-size:15px;fill:var(--ink)' });
+
+    const bars = [['Latency win', scores.lat, 'var(--g3)'], ['Throughput', scores.tput, 'var(--accent)'], ['VRAM headroom', scores.vram, 'var(--g1)'], ['Fast cold start', scores.boot, 'var(--g0)']];
+    bars.forEach(([name, val, col], i) => {
+      const y = 120 + i * 25;
+      T(svg, 16, y + 14, name, { style: 'font-weight:700;font-size:11.5px' });
+      R(svg, 150, y + 2, 520, 14, 'fill:var(--surface-2)', { rx: 4 });
+      R(svg, 150, y + 2, 5.2 * val, 14, `fill:${col}`, { rx: 4 });
+      T(svg, 680, y + 14, val + '%', { style: 'font-weight:700;font-size:11px' });
+    });
+    $('#tr-note').innerHTML = `<b>Why:</b> ${why}`;
+  }
+  ['#tr-b', '#tr-s', '#tr-c'].forEach(q => $(q).addEventListener('input', render));
+  render();
+})();
+
+/* ---------- 11 OTHER SPEEDUPS ---------- */
+(function(){
+  let mode = 'opt';
+  const svg = $('#os-svg');
+  const QUEUE = [14, 480, 22, 390, 18, 410, 26, 35];
+  function render(){
+    clear(svg);
+    const sorted = mode === 'opt' ? [...QUEUE].sort((a, b) => a - b) : [...QUEUE];
+    const b1 = sorted.slice(0, 4), b2 = sorted.slice(4, 8);
+    const pad = arr => Math.max(...arr) * arr.length;
+    const real = QUEUE.reduce((a, b) => a + b, 0);
+    const totalPad = pad(b1) + pad(b2);
+    const waste = ((totalPad - real) / totalPad) * 100;
+
+    lbl(svg, 16, 20, mode === 'base' ? 'UNSORTED FIFO BATCHING (FP32 EAGER ATTENTION)' : 'LENGTH-SORTED BATCHES + FP16 + SDPA', { b: 1 });
+    [[b1, 'Batch 1', 42], [b2, 'Batch 2', 130]].forEach(([arr, name, y]) => {
+      const m = Math.max(...arr);
+      T(svg, 16, y + 28, `${name} (S=${m})`, { style: 'font-weight:800;font-size:11.5px' });
+      arr.forEach((len, i) => {
+        const rx = 146 + i * 148, rw = 138, used = (len / 512) * rw, padW = (m / 512) * rw;
+        R(svg, rx, y, rw, 44, 'fill:var(--surface-2);stroke:var(--line)', { rx: 5 });
+        R(svg, rx, y, padW, 44, 'fill:url(#hatchBad);opacity:.65', { rx: 5 });
+        R(svg, rx, y, used, 44, 'fill:var(--g3)', { rx: 5 });
+        T(svg, rx + rw / 2, y + 26, `${len} / ${m}`, { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:800;fill:var(--ink)' });
+      });
+    });
+
+    const attnScoreMiB = mode === 'base' ? (4 * 12 * 512 * 512 * 4) / (1024 * 1024) : 0;
+    lbl(svg, 16, 206, 'green = real tokens · red hatch = wasted padding compute', { fs: 10.5 });
+    lbl(svg, 16, 224, mode === 'base' ? `FP32 unfused score matrix [4,12,512,512] = ${attnScoreMiB} MiB HBM (Calculated)` : 'FP16 + SDPA: 43.3 MiB weights (2× smaller) + tiled in SRAM (0 HBM score matrix)', { fs: 10.5, c: 'var(--ink)', b: 1 });
+
+    stats($('#os-stats'), [
+      { v: totalPad.toLocaleString() + ' tok', l: 'Total padded slots (Calculated)' },
+      { v: waste.toFixed(0) + '%', l: 'Padding waste (Calculated)', c: waste < 35 ? 'good' : 'warn' },
+      { v: mode === 'base' ? '86.6 MiB' : '43.3 MiB', l: 'MiniLM weights (Calculated)' },
+      { v: mode === 'base' ? attnScoreMiB + ' MiB' : 'Tiled in SRAM', l: 'Score table HBM (Calculated)', c: mode === 'base' ? 'warn' : 'good' }
+    ]);
+    $('#os-note').innerHTML = mode === 'base'
+      ? '<b>Unsorted + FP32:</b> mixing a 14-token query with a 480-token doc pads all 4 rows in Batch 1 to S=480, wasting <b>' + waste.toFixed(0) + '%</b> of compute.'
+      : `<b>Length-sorted + FP16 + SDPA:</b> Batch 1 runs short queries (<code>S=${Math.max(...b1)}</code>) and Batch 2 runs long ones (<code>S=${Math.max(...b2)}</code>), cutting padding waste to <b>${waste.toFixed(0)}%</b>.`;
+  }
+  seg($('#os-mode'), [{ l: 'Length-sorted + FP16 + SDPA', v: 'opt' }, { l: 'Unsorted + FP32', v: 'base' }], mode, v => { mode = v; render(); });
+  render();
+})();
+
+/* ---------- SPLIT LAYOUT + RAIL / MOBILE SYNC ---------- */
+document.querySelectorAll('main section').forEach(sec => {
+  if(!sec.querySelector(':scope > .fig')) return;
+  const t = document.createElement('div'), f = document.createElement('div');
+  t.className = 'col-text'; f.className = 'col-fig';
+  [...sec.children].forEach(ch => { (ch.classList.contains('fig') ? f : t).appendChild(ch); });
+  sec.append(t, f);
+  sec.classList.add('split');
+});
+function syncSticky(){
+  document.querySelectorAll('section.split > .col-text').forEach(t => {
+    t.classList.toggle('unstick', t.scrollHeight > innerHeight - 72);
+  });
+}
+addEventListener('resize', syncSticky); syncSticky();
+
+(function(){
+  const links = [...document.querySelectorAll('nav.rail a')];
+  const mobLinks = [...document.querySelectorAll('#mob-nav a')];
+  const secs = [...document.querySelectorAll('main section[id]')];
+  const rail = document.querySelector('nav.rail');
+  let cur = null, tick = 0;
+  function upd(){
+    tick = 0;
+    const line = innerHeight * 0.32;
+    let act = null;
+    for(const s of secs){ if(s.getBoundingClientRect().top <= line) act = s; else break; }
+    if(secs.length && secs[0].getBoundingClientRect().top > line) act = null;
+    if(act === cur) return;
+    cur = act;
+    const id = act ? '#' + act.id : '';
+    links.forEach(l => l.classList.toggle('on', !!id && l.getAttribute('href') === id));
+    mobLinks.forEach(l => {
+      const on = !!id && l.getAttribute('href') === id;
+      l.classList.toggle('on', on);
+      if(on) l.scrollIntoView({ block: 'nearest', inline: 'center', behavior: RM ? 'auto' : 'smooth' });
+    });
+    const on = links.find(l => l.classList.contains('on'));
+    if(on && rail){
+      const r = on.getBoundingClientRect(), rr = rail.getBoundingClientRect();
+      if(r.top < rr.top + 40 || r.bottom > rr.bottom - 40){
+        rail.scrollTo({ top: rail.scrollTop + (r.top - rr.top) - rr.height / 2, behavior: RM ? 'auto' : 'smooth' });
+      }
+    }
+  }
+  addEventListener('scroll', () => { if(!tick) tick = requestAnimationFrame(upd); }, { passive: true });
+  addEventListener('resize', upd);
+  upd();
+})();
+
+/* ---------- BACK BUTTON FOR GLOSSARY / XREFS ---------- */
+(function(){
+  const back = document.createElement('button');
+  back.type = 'button'; back.className = 'backbtn'; back.textContent = '← back'; back.hidden = true;
+  document.body.appendChild(back);
+  let ret = null;
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]');
+    if(!a || a.closest('nav')) return;
+    ret = window.scrollY; back.hidden = false;
+  }, true);
+  back.onclick = () => { if(ret !== null) window.scrollTo({ top: ret, behavior: 'smooth' }); ret = null; back.hidden = true; };
+})();
+
+/* ---------- CONTRAST GUARD FOR DYNAMIC SVGs ---------- */
+(function(){
+  const rgb = s => { const m = String(s).match(/rgba?\(([^)]+)\)/); if(!m) return null; const v = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; };
+  const lum = c => { const f = x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }; return .2126 * f(c.r) + .7152 * f(c.g) + .0722 * f(c.b); };
+  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const mix = (f, b, a) => ({ r: f.r * a + b.r * (1 - a), g: f.g * a + b.g * (1 - a), b: f.b * a + b.b * (1 - a) });
+  const probe = document.createElement('span'); probe.style.display = 'none'; document.body.appendChild(probe);
+  const col = v => { probe.style.color = `var(${v})`; return rgb(getComputedStyle(probe).color); };
+  function bgOf(el){ while(el && el !== document.documentElement){ const c = rgb(getComputedStyle(el).backgroundColor); if(c && c.a > 0.5) return c; el = el.parentElement; } return col('--bg'); }
+  function fix(svg){
+    if(!svg.isConnected) return;
+    const sr = svg.getBoundingClientRect(); if(!sr.width) return;
+    const ink = col('--ink'), onf = col('--on-fill'), page = bgOf(svg);
+    const shapes = [...svg.querySelectorAll('rect,circle,ellipse,polygon,path')];
+    const boxes = shapes.map(s => {
+      const cs = getComputedStyle(s), f = rgb(cs.fill); if(!f || f.a === 0) return null;
+      const own = parseFloat((s.getAttribute('style') || '').match(/(?:^|;)\s*opacity\s*:\s*([\d.]+)/)?.[1] ?? '1');
+      const op = own * (+cs.fillOpacity || 1) * f.a; if(op < 0.3) return null;
+      const r = s.getBoundingClientRect(); if(r.width < 4 || r.height < 4) return null;
+      return { s, r, c: mix(f, page, Math.min(op, 1)) };
+    });
+    svg.querySelectorAll('text').forEach(t => {
+      if(t.dataset.of === undefined) t.dataset.of = t.style.fill || '';
+      t.style.fill = t.dataset.of;
+      const r = t.getBoundingClientRect(); if(!r.width) return;
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      let bg = page;
+      for(let i = boxes.length - 1; i >= 0; i--){
+        const b = boxes[i]; if(!b) continue;
+        if(!(b.s.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+        if(cx >= b.r.left && cx <= b.r.right && cy >= b.r.top && cy <= b.r.bottom){
+          let inside = true;
+          try{ const m = b.s.getScreenCTM(); if(m && b.s.isPointInFill){ const q = new DOMPoint(cx, cy).matrixTransform(m.inverse()); inside = b.s.isPointInFill(q); } }catch(e){}
+          if(inside){ bg = b.c; break; }
+        }
+      }
+      const tc = rgb(getComputedStyle(t).fill); if(!tc) return;
+      const vb = svg.viewBox && svg.viewBox.baseVal, sc = vb && vb.width ? sr.width / vb.width : 1;
+      const need = parseFloat(getComputedStyle(t).fontSize) * sc < 14 ? 4.5 : 3;
+      if(cr(mix(tc, bg, tc.a), bg) >= need) return;
+      const cands = [['var(--ink)', ink], ['var(--on-fill)', onf], ['#ffffff', { r: 255, g: 255, b: 255 }], ['#16141f', { r: 22, g: 20, b: 31 }]];
+      let best = null, bc = cr(mix(tc, bg, tc.a), bg);
+      for(const [v, c] of cands){ const x = cr(c, bg); if(x > bc + 0.05){ bc = x; best = v; } }
+      if(best) t.style.fill = best;
+    });
+  }
+  const pend = new Set(); let raf = 0;
+  const queue = svg => { pend.add(svg); if(!raf) raf = requestAnimationFrame(() => { raf = 0; const a = [...pend]; pend.clear(); a.forEach(fix); }); };
+  document.querySelectorAll('main svg').forEach(svg => { new MutationObserver(() => queue(svg)).observe(svg, { childList: true, subtree: true }); queue(svg); });
+  addEventListener('resize', () => document.querySelectorAll('main svg').forEach(queue));
+  window.addEventListener('learn:theme', () => document.querySelectorAll('main svg').forEach(queue));
+})();
+
+})();
+</script>
+</body>
+</html>

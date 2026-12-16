@@ -11,7 +11,7 @@ Static learning portal at **`https://ylnhari.github.io/learn/`**, combining inte
 - `explainers/` — Visual explainers, Jupyter notebook exports, and Classical ML lessons
 - `3d/` — Interactive Three.js 3D walkthroughs
 - `system-design/` — System design walkthroughs and templates
-- `tools/` — Model Bench and vLLM Model Chooser
+- `tools/` — vLLM Model Chooser
 - `blog/` — Engineering articles and local media assets
 - `scripts/check_links.py` — Link, anchor, and catalog integrity check (Python stdlib only)
 

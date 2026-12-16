@@ -190,7 +190,7 @@ PUT  /v1/catalog/items/{item_id}    { image_url, price, category, in_stock }
   <ul class="cap">
     <li><b>1× baseline (unsharded):</b> default HNSW fits on one memory-optimized node per replica (2–3 replicas for availability and QPS).</li>
     <li><b>10× sharding &amp; hot pastes:</b> cache viral pasted <span class="mono">pHash</span> → top-500 IDs in Redis, and partition ANN shards by predicted category (fanning out to top-2 predicted categories plus a small global shard to avoid recall cliffs on misprediction).</li>
-    <li><b>100× RAM &amp; GPU budget:</b> switch HNSW to ScaNN / IVF-PQ, cap Stage 1 fan-out dynamically (500 → 300 under load), and use model distillation + TensorRT FP16/INT8 batching.</li>
+    <li><b>100× RAM &amp; GPU budget:</b> switch HNSW to ScaNN / IVF-PQ, cap Stage 1 fan-out dynamically (500 → 300 under load), and use model distillation + compiled FP16/INT8 batching (TensorRT or <a href="../../explainers/torch-compile-cuda-graphs/">torch.compile &amp; CUDA Graphs, Visualized</a>).</li>
   </ul>
   <div class="fig">
     <div class="controls" id="scale-ctl"></div>
