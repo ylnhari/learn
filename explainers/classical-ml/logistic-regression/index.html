@@ -51,6 +51,7 @@
       .bar-row { grid-template-columns:72px minmax(0,1fr) 64px; gap:8px; font-size:12px }
     }
     .status[data-state="stalled"] { border-color:var(--bad); background:var(--surface-2); color:var(--bad) }
+    .next-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
   </style>
 </head>
 <body>
@@ -290,7 +291,13 @@
         </div>
       </section>
 
-      <footer class="next"><span>Next lesson · Decision trees</span><a href="../decision-trees/">Open</a></footer>
+      <footer class="next">
+        <a href="../linear-regression/">← Linear regression</a>
+        <div class="next-right">
+          <span>Next lesson · Decision trees</span>
+          <a href="../decision-trees/">Open</a>
+        </div>
+      </footer>
     </main>
   </div>
 </div>
@@ -1098,7 +1105,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const messages = {
       ready: 'Ready. Step once to see the first update, or Run to fit the boundary.',
       running: 'Follow the path: each step uses (pᵢ − yᵢ) to tilt the boundary.',
-      converged: 'Converged. Your weights match the exact Newton optimum.',
+      converged: ridgeLam > 0
+        ? 'Converged: objective and weights are within tolerance of the Newton optimum.'
+        : 'Converged: the loss is within tolerance of the optimum.',
       diverged: 'Overshot: steps jumped across the valley instead of converging. Reset, lower η, or turn scaling on.',
       stalled: scaled
         ? `Stopped after ${fmt(MAX_STEPS, 0)} updates before converging — this rate moves too slowly. Reset and raise η.`

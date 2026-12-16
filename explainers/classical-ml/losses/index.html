@@ -1563,9 +1563,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function rebuild() {
-      if (!model) return;
-      if (failed || force2DSurfaces) { draw2DContour(); return; }
-      if (!renderer || disposed) return;
+      if (!model || disposed) return;
+      if (failed || force2DSurfaces || !renderer) { draw2DContour(); return; }
       const { x, y, value, minimum, stamp } = model;
       const pal = colors();
       const key = JSON.stringify([x, y, minimum, stamp, pal]);
