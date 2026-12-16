@@ -100,7 +100,7 @@ svg .big{font-size:15px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .chip{font:500 11.5px var(--f-mono);padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer}
 .chip[aria-pressed="true"]{outline:2px solid var(--ink)}
-.chip.q{color:var(--muted);border-style:dashed}
+.chip.q,.chip.dim{color:var(--muted);border-style:dashed;border-color:color-mix(in srgb,var(--muted) 70%,transparent)}
 .spec{display:grid;gap:10px}
 .spec-row{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center}
 .spec-k{font:600 12px var(--f-mono);color:var(--muted);letter-spacing:.05em}
@@ -186,7 +186,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 .g3d-lb{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px var(--f-mono);padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid var(--line);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12);opacity:0;transition:opacity .2s;max-width:44vw;overflow:hidden;text-overflow:ellipsis}
 .g3d-lb.on{opacity:1}
 .g3d-lb.sel{border-color:var(--accent);background:var(--accent);color:var(--on-accent);z-index:2}
-.g3d-lb.dim{opacity:.42}
+.g3d-lb.dim{background:var(--surface-2);border:1px dashed var(--muted);color:var(--muted)}
 .g3d-hud{position:absolute;right:10px;bottom:10px;z-index:3;display:flex;gap:4px;align-items:center}
 .g3d-hud .btn{padding:4px 9px;font-size:12px;background:color-mix(in srgb,var(--surface) 88%,transparent);border-color:var(--line)}
 .g3d-hint{position:absolute;left:10px;bottom:10px;z-index:3;font:500 11px var(--f-mono);color:var(--muted);background:color-mix(in srgb,var(--surface) 88%,transparent);border:1px solid var(--line);border-radius:999px;padding:4px 10px;pointer-events:none;max-width:calc(100% - 140px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -220,6 +220,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 .f-pill.no{background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-weight:500}
 .f-pill b{font-weight:700}
 .f-pill span{font-size:10px;font-weight:500;color:var(--muted)}
+.f-pill.nat span,.f-pill.sw span{color:var(--ink)}
 .f-bar{height:4px;border-radius:2px;background:var(--accent);margin-top:2px}
 .fmt-mob{display:none;gap:8px}
 .fmt-mcard{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--surface-2);display:grid;gap:6px}
@@ -358,7 +359,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
         <div class="g3d-noscript">
           <div class="note" style="margin:0">JavaScript is turned off, so the live 3D scene is replaced by this 3-level summary.</div>
           <div class="g3d-noscript-grid">
-            <div class="g3d-noscript-card"><b>1 · 8-GPU Server (DGX H100)</b>8 × H100 SXM5 GPUs connected via 4 × NVSwitch chips (900 GB/s NVLink per GPU), 2 × Xeon 8480C CPUs over PCIe Gen5, 8 × 400 Gb/s ConnectX-7 NICs, and NVMe storage.</div>
+            <div class="g3d-noscript-card"><b>1 · 8-GPU Server (DGX H100)</b>8 × H100 SXM5 GPUs linked via 4 × NVSwitch chips (900 GB/s NVLink per GPU), 2 × Xeon 8480C CPUs joined by a CPU interconnect, each directly feeding 4 × 400 Gb/s ConnectX-7 NICs paired 1:1 with 4 GPUs over PCIe Gen5, plus 3 PCIe Gen5 switches (one per CPU for 4 U.2 NVMe drives + a dual-port CX-7, and one linking the 4 NVSwitches to CPU 0), 2 direct M.2 OS drives on CPU 0, and a direct 100 GbE card on CPU 1.</div>
             <div class="g3d-noscript-card"><b>2 · One H100 SXM5 Package</b>GH100 die (132 active SMs in 8 GPCs + 50 MB L2) on an interposer with 5 active HBM3 stacks (5 × 16 GB = 80 GB, 3.35 TB/s) and a greyed-out 6th unused/filler stack site.</div>
             <div class="g3d-noscript-card"><b>3 · One SM (4 partitions)</b>128 FP32, 64 INT32, 64 FP64, 4 Tensor Cores, 16 SFUs, 32 LD/ST units, 4 warp schedulers &amp; dispatch units, 256 KB register file, 256 KB L1/shared memory, and 1 TMA unit.</div>
           </div>
@@ -575,12 +576,12 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <p class="cap">An 8-GPU server such as the NVIDIA DGX H100 connects its GPUs, CPUs, storage and network across distinct buses. Choose a path to follow how data flows:</p>
   <ul class="cap">
     <li><b>NVLink &amp; NVSwitch</b>: each H100 has 18 NVLink connections, <b>900 GB/s</b> bidirectional in total (<b>450 GB/s each way</b>), wired through <b>4 NVSwitch chips</b> so every GPU reaches every other at full speed (7.2 TB/s aggregate).</li>
-    <li><b>PCIe Gen5 &amp; NVMe</b>: 2 Intel Xeon 8480C CPUs (2 TB host RAM) and <b>2 PCIe Gen5 switches</b> connect the GPUs, NICs and <b>NVMe storage</b> (2 × 1.92 TB M.2 OS drives + 8 × 3.84 TB U.2 cache drives) at <b>64 GB/s each way</b> per x16 link (128 GB/s bidirectional).</li>
-    <li><b>Network cards</b>: <b>8 × ConnectX-7</b> single-port adapters (400 Gb/s = <b>50 GB/s each way</b> each, via 4 OSFP ports) plus 2 dual-port storage/management adapters reach other servers on <b>InfiniBand</b> or Ethernet.</li>
+    <li><b>CPUs, PCIe Gen5 &amp; NVMe</b>: 2 Intel Xeon 8480C CPUs (linked by a direct <b>CPU interconnect</b>, 2 TB host RAM) serve 4 GPUs each over direct <b>CPU ↔ ConnectX-7 ↔ GPU</b> PCIe Gen5 links (no PCIe switch between CPU and GPU). Elsewhere, <b>3 PCIe Gen5 switches</b> handle expansion: one under each CPU for 4 × 3.84 TB U.2 NVMe cache drives and a dual-port ConnectX-7, plus a third PCIe switch linking the 4 NVSwitches to CPU 0. CPU 0 also attaches 2 × 1.92 TB M.2 OS drives directly, and CPU 1 attaches a 100 GbE card directly (64 GB/s each way per Gen5 x16 link).</li>
+    <li><b>Network cards &amp; RDMA</b>: <b>8 × ConnectX-7</b> single-port adapters (400 Gb/s = <b>50 GB/s each way</b> each) sit in two 4-NIC modules paired 1:1 with the GPUs, so <b>GPUDirect RDMA</b> travels directly between a GPU and its ConnectX-7 over PCIe without passing through CPU memory. Two dual-port CX-7 adapters and the 100 GbE card handle storage and management traffic.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="sr-seg"></div></div>
-    <div class="svgbox-resp"><svg id="sr-svg" viewBox="0 0 840 580" role="img" aria-label="An 8-GPU DGX H100 server with NVSwitch, CPUs, PCIe switches, ConnectX-7 NICs and NVMe storage"></svg></div>
+    <div class="svgbox-resp"><svg id="sr-svg" viewBox="0 0 880 720" role="img" aria-label="NVIDIA DGX H100 server topology showing 8 GPUs paired 1:1 with 8 ConnectX-7 NICs to 2 interconnected CPUs, 4 NVSwitches, and 3 PCIe Gen5 switches for NVMe, dual-port CX-7, and NVSwitch management"></svg></div>
     <div class="note" id="sr-note" style="margin-top:10px"></div>
   </div>
 </section>
@@ -663,10 +664,10 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <div class="gl-i" id="g-copyeng"><dt>copy engine</dt><dd>A GPU unit that copies data between CPU and GPU memory while the SMs compute.</dd></div>
     <div class="gl-i" id="g-nvlink"><dt>NVLink</dt><dd>NVIDIA&#x27;s direct GPU-to-GPU link: 900 GB/s total per H100 (450 GB/s each way).</dd></div>
     <div class="gl-i" id="g-nvswitch"><dt>NVSwitch</dt><dd>A switch chip that connects many GPUs&#x27; NVLinks so every GPU reaches every other at full speed.</dd></div>
-    <div class="gl-i" id="g-pcie"><dt>PCIe</dt><dd>The standard expansion bus connecting GPUs to CPUs; Gen5 x16 is 64 GB/s each way.</dd></div>
-    <div class="gl-i" id="g-nic"><dt>NIC</dt><dd>Network interface card. A DGX H100 has a 400 Gb/s ConnectX-7 per GPU.</dd></div>
+    <div class="gl-i" id="g-pcie"><dt>PCIe</dt><dd>The standard expansion bus linking CPUs, ConnectX-7 adapters, GPUs, NVSwitches and NVMe storage; Gen5 x16 is 64 GB/s each way.</dd></div>
+    <div class="gl-i" id="g-nic"><dt>NIC</dt><dd>Network interface card. A DGX H100 pairs a 400 Gb/s ConnectX-7 with each GPU in two 4-adapter modules, plus two dual-port CX-7 cards and a 100 GbE management card.</dd></div>
     <div class="gl-i" id="g-ib"><dt>InfiniBand</dt><dd>A low-latency data-centre network commonly used between GPU servers.</dd></div>
-    <div class="gl-i" id="g-rdma"><dt>GPUDirect RDMA</dt><dd>Lets a network card read and write GPU memory directly, without copying through CPU memory.</dd></div>
+    <div class="gl-i" id="g-rdma"><dt>GPUDirect RDMA</dt><dd>Lets a ConnectX-7 network card read and write its paired GPU&#x27;s memory directly over PCIe, without passing through CPU memory.</dd></div>
     <div class="gl-i" id="g-fattree"><dt>fat tree</dt><dd>A network of leaf and spine switches with enough links that every server can send at full speed at once.</dd></div>
     <div class="gl-i" id="g-ddp"><dt>DDP</dt><dd>PyTorch DistributedDataParallel: every GPU holds a full model copy and gradients are All-Reduced.</dd></div>
     <div class="gl-i" id="g-gradient"><dt>gradient</dt><dd>How much the loss would change for a small change in each weight; computed in the backward pass.</dd></div>
@@ -1359,176 +1360,224 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     mkMarker(defs,'sr-nv','var(--g2)');
     mkMarker(defs,'sr-pcie','var(--g3)');
     mkMarker(defs,'sr-net','var(--g1)');
+    mkMarker(defs,'sr-cpu','var(--ink)');
     mkMarker(defs,'sr-acc','var(--accent)');
     mkMarker(defs,'sr-dim','var(--muted)');
   }
   function drawDesktop(){
-    svg.setAttribute('viewBox','0 0 840 582');setupDefs(svg);
+    svg.setAttribute('viewBox','0 0 880 720');setupDefs(svg);
     const nvOn=mode==='all'||mode==='nv',pcOn=mode==='all'||mode==='pcie',ntOn=mode==='all'||mode==='net';
     const cNV=mode==='nv'?'var(--accent)':'var(--g2)',mkNV=mode==='nv'?'sr-acc':'sr-nv';
     const cPC=mode==='pcie'?'var(--accent)':'var(--g3)',mkPC=mode==='pcie'?'sr-acc':'sr-pcie';
     const cNT=mode==='net'?'var(--accent)':'var(--g1)',mkNT=mode==='net'?'sr-acc':'sr-net';
+    const cUP=mode==='pcie'?'var(--accent)':'var(--ink)',mkUP=mode==='pcie'?'sr-acc':'sr-cpu';
+    const cRD=mode==='net'?'var(--accent)':cPC,mkRD=mode==='net'?'sr-acc':mkPC;
+    const gx=i=>i<4?36+i*80:528+(i-4)*80;
 
-    // Tier 1: External Cluster Network
-    box(svg,20,12,800,38,'Cluster Network · InfiniBand / Ethernet','up to 400 Gb/s per OSFP port (50 GB/s each way)',mode==='net'?'var(--accent)':'var(--surface-2)',{on:mode==='net',fs:12,fs2:10});
+    // Tier 1: Cluster Network
+    box(svg,24,12,832,36,'Cluster Network · InfiniBand / Ethernet','up to 400 Gb/s per OSFP port (50 GB/s each way)',mode==='net'?'var(--accent)':'var(--surface-2)',{on:mode==='net',fs:12,fs2:10});
 
-    // Tier 2: NICs (8 single-port + 2 dual-port)
-    const gx=i=>20+i*82;
+    // Tier 2: 2 Network Modules (4 x ConnectX-7 each, paired 1:1 with GPUs 0-3 and 4-7)
+    R(svg,28,62,332,74,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
+    lbl(svg,36,75,'NET MODULE 0 · 4 × CX-7 (GPUs 0–3)',{b:1,fs:8.8,c:'var(--ink)'});
+    link(svg,313,50,313,84,cNT,mkNT,{w:2.2,op:ntOn?1:.25});
+    S('line',{x1:73,y1:84,x2:313,y2:84,style:`stroke:${cNT};stroke-width:2;opacity:${ntOn?1:.25}`},svg);
+
+    R(svg,520,62,332,74,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
+    lbl(svg,844,75,'NET MODULE 1 · 4 × CX-7 (GPUs 4–7)',{a:'end',b:1,fs:8.8,c:'var(--ink)'});
+    link(svg,565,50,565,84,cNT,mkNT,{w:2.2,op:ntOn?1:.25});
+    S('line',{x1:565,y1:84,x2:805,y2:84,style:`stroke:${cNT};stroke-width:2;opacity:${ntOn?1:.25}`},svg);
+
     for(let i=0;i<8;i++){
-      const x=gx(i),hl=mode==='net'&&i===3;
-      link(svg,x+37,54,x+37,78,hl?'var(--accent)':cNT,hl?'sr-acc':mkNT,{w:hl?2.8:1.8,op:ntOn?1:.25});
-      box(svg,x,82,74,42,'NIC '+i,'CX-7 · 400G',hl?'var(--accent)':'var(--g1)',{on:hl,fs:10.5,fs2:9});
+      const x=gx(i),hl=mode==='net'&&i===2;
+      link(svg,x+37,84,x+37,90,hl?'var(--accent)':cNT,hl?'sr-acc':mkNT,{w:hl?2.4:1.6,op:ntOn?1:.25,bi:false});
+      box(svg,x,92,74,38,'NIC '+i,'CX-7 · 400G',hl?'var(--accent)':'var(--g1)',{on:hl,fs:10.5,fs2:9});
     }
-    box(svg,692,82,128,42,'2 × CX-7 Dual','storage & mgmt',mode==='net'?'var(--surface-2)':'var(--g1)',{fs:10,fs2:9});
-    link(svg,756,54,756,78,cNT,mkNT,{w:1.6,op:ntOn?.85:.25});
-    // PCIe Gen5 bus tapping every NIC into Switch 1 right-gutter trunk (x=685)
-    S('line',{x1:76,y1:138,x2:685,y2:138,style:`stroke:${cPC};stroke-width:${mode==='pcie'?2.2:1.5};opacity:${pcOn?.85:.2};stroke-dasharray:5 3`},svg);
-    for(let i=0;i<8;i++)link(svg,gx(i)+56,138,gx(i)+56,126,cPC,mkPC,{w:mode==='pcie'?2.2:1.4,op:pcOn?.85:.2,bi:false,dash:true});
 
-    // Tier 3-4: HGX H100 8-GPU + NVSwitch Baseboard
-    R(svg,14,152,664,196,'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5',{rx:12});
+    // Center callout 1: GPUDirect RDMA (between Net Mod 0 and Net Mod 1)
+    R(svg,372,66,136,64,'fill:var(--surface-2);stroke:var(--line)',{rx:8});
+    lbl(svg,440,84,'GPUDirect RDMA',{a:'middle',b:1,fs:10,c:ntOn?'var(--ink)':'var(--muted)'});
+    lbl(svg,440,99,'GPU ↔ ConnectX-7',{a:'middle',fs:9,c:'var(--ink)'});
+    lbl(svg,440,114,'PCIe · skips CPU RAM',{a:'middle',fs:8.5,b:1,c:mode==='net'?'var(--accent)':'var(--muted)'});
 
+    // Tier 3-4: 8-GPU + NVSwitch Baseboard
+    R(svg,24,164,832,184,'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5',{rx:12});
     for(let i=0;i<8;i++){
-      const x=gx(i),hlNet=mode==='net'&&i===3,hlNV=mode==='nv'&&(i===1||i===6),hlPC=mode==='pcie'&&i===0;
-      link(svg,x+37,128,x+37,172,hlNet?'var(--accent)':cNT,hlNet?'sr-acc':mkNT,{w:hlNet?2.8:1.8,op:ntOn?1:.25});
-      box(svg,x,176,74,48,'GPU '+i,'H100 · 80 GB',(hlNet||hlNV||hlPC)?'var(--accent)':'var(--g0)',{on:hlNet||hlNV||hlPC,fs:11,fs2:9.5});
-      // Vertical drop from GPU to NVLink bus (y=252)
+      const x=gx(i),hlNet=mode==='net'&&i===2,hlNV=mode==='nv'&&(i===1||i===6),hlPC=mode==='pcie'&&i===0;
+      const rdOp=(ntOn||pcOn)?1:.22;
+      // 1:1 ConnectX-7 <-> GPU over PCIe Gen5 (GPUDirect RDMA path)
+      link(svg,x+37,133,x+37,172,hlNet?'var(--accent)':cRD,hlNet?'sr-acc':mkRD,{w:hlNet?2.8:2,op:rdOp,dash:!hlNet&&mode!=='net'});
+      box(svg,x,176,74,46,'GPU '+i,'H100 · 80 GB',(hlNet||hlNV||hlPC)?'var(--accent)':'var(--g0)',{on:hlNet||hlNV||hlPC,fs:11,fs2:9.5});
+      // Vertical drop from GPU to NVLink collector bus (y=248)
       const activeNV=mode==='nv'?(i===1||i===6):mode==='all';
-      link(svg,x+37,228,x+37,252,hlNV?'var(--accent)':cNV,hlNV?'sr-acc':mkNV,{w:hlNV?2.8:1.6,op:nvOn?(activeNV?1:.3):.2});
+      link(svg,x+37,225,x+37,248,hlNV?'var(--accent)':cNV,hlNV?'sr-acc':mkNV,{w:hlNV?2.8:1.8,op:nvOn?(activeNV?1:.3):.2});
     }
-    // Horizontal NVLink collector bus at y=252
-    S('line',{x1:57,y1:252,x2:631,y2:252,style:`stroke:${cNV};stroke-width:${mode==='nv'?3:2};opacity:${nvOn?1:.2}`},svg);
-    // 4 NVSwitches (y=282..326)
+    // Horizontal NVLink collector lines (GPUs 0-3 and GPUs 4-7 bridged cleanly across center)
+    S('line',{x1:73,y1:248,x2:805,y2:248,style:`stroke:${cNV};stroke-width:${mode==='nv'?3:2};opacity:${nvOn?1:.2}`},svg);
+
+    // Center callout 2: NVLink 4.0 (inside clear center aisle between GPU 3 and GPU 4)
+    R(svg,372,172,136,54,'fill:var(--surface);stroke:var(--line)',{rx:8});
+    lbl(svg,440,189,'NVLink 4.0',{a:'middle',b:1,fs:10,c:nvOn?'var(--ink)':'var(--muted)'});
+    lbl(svg,440,203,'18 links / GPU',{a:'middle',fs:9,c:'var(--ink)'});
+    lbl(svg,440,217,'900 GB/s (450/way)',{a:'middle',fs:8.5,b:1,c:mode==='nv'?'var(--accent)':'var(--muted)'});
+
+    // 4 NVSwitches (y=272..314) + NVSw -> PCIe Sw 2 mgmt collector (y=326)
     for(let q=0;q<4;q++){
-      const sx=42+q*158;
-      link(svg,sx+68,252,sx+68,278,cNV,mkNV,{w:mode==='nv'?2.6:1.8,op:nvOn?1:.2});
-      box(svg,sx,282,136,44,'NVSwitch '+q,'4th-gen NVLink',mode==='nv'?'var(--accent)':'var(--g2)',{on:mode==='nv',fs:10.5,fs2:9});
+      const sx=92+q*186;
+      link(svg,sx+70,248,sx+70,268,cNV,mkNV,{w:mode==='nv'?2.6:1.8,op:nvOn?1:.2});
+      box(svg,sx,272,140,42,'NVSwitch '+q,'4th-gen NVLink',mode==='nv'?'var(--accent)':'var(--g2)',{on:mode==='nv',fs:10.5,fs2:9});
+      S('line',{x1:sx+70,y1:314,x2:sx+70,y2:326,style:`stroke:${cPC};stroke-width:${mode==='pcie'?2:1.4};opacity:${pcOn?.85:.2};stroke-dasharray:4 3`},svg);
     }
-    lbl(svg,346,341,'8-GPU BASEBOARD · 640 GB HBM3 TOTAL',{a:'middle',b:1,fs:9.5});
+    S('line',{x1:162,y1:326,x2:720,y2:326,style:`stroke:${cPC};stroke-width:${mode==='pcie'?2:1.4};opacity:${pcOn?.85:.2};stroke-dasharray:4 3`},svg);
+    lbl(svg,36,341,'8-GPU BASEBOARD · 640 GB HBM3 TOTAL',{b:1,fs:9});
 
-    // Right-side callout badges (zero line collisions)
-    R(svg,692,152,128,48,'fill:var(--surface-2);stroke:var(--line)',{rx:8});
-    lbl(svg,756,171,'GPUDirect RDMA',{a:'middle',b:1,fs:10,c:ntOn?'var(--ink)':'var(--muted)'});
-    lbl(svg,756,187,'NIC ↔ GPU HBM',{a:'middle',fs:9.5});
+    // Outer PCIe Gen5 CPU <-> Network Module paths (no PCIe switch between CPU and GPU)
+    pathLink(svg,'M108,468 L14,468 L14,111 L26,111',cPC,mkPC,{w:mode==='pcie'?2.4:1.7,op:pcOn?1:.22,dash:true});
+    pathLink(svg,'M772,468 L866,468 L866,111 L854,111',cPC,mkPC,{w:mode==='pcie'?2.4:1.7,op:pcOn?1:.22,dash:true});
 
-    R(svg,692,212,128,62,'fill:var(--surface-2);stroke:var(--line)',{rx:8});
-    lbl(svg,756,230,'NVLink 4.0',{a:'middle',b:1,fs:10,c:nvOn?'var(--ink)':'var(--muted)'});
-    lbl(svg,756,245,'18 links / GPU',{a:'middle',fs:9.5});
-    lbl(svg,756,260,'900 GB/s (450/way)',{a:'middle',fs:9,b:1,c:mode==='nv'?'var(--accent)':'var(--muted)'});
+    // Tier 5: 3rd PCIe Switch (NVSwitch mgmt -> CPU 0)
+    link(svg,440,326,440,368,cPC,mkPC,{w:mode==='pcie'?2.4:1.7,op:pcOn?1:.22,dash:true});
+    box(svg,356,372,168,42,'PCIe Switch 2','NVSwitch mgmt → CPU 0',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
+    pathLink(svg,'M440,416 L440,428 L250,428 L250,444',cPC,mkPC,{w:mode==='pcie'?2.4:1.7,op:pcOn?1:.22,dash:true});
 
-    // Tier 5: PCIe Gen5 Switches
-    box(svg,88,378,220,44,'PCIe Gen5 Switch 0','64 GB/s each way (x16)',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:11,fs2:9.5});
-    box(svg,370,378,220,44,'PCIe Gen5 Switch 1','64 GB/s each way (x16)',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:11,fs2:9.5});
-    // GPU baseboard <-> PCIe switches
-    link(svg,198,350,198,374,cPC,mkPC,{w:mode==='pcie'?2.8:2,op:pcOn?1:.25});
-    link(svg,480,350,480,374,cPC,mkPC,{w:mode==='pcie'?2.8:2,op:pcOn?1:.25});
-    // PCIe route up clear gutter (x=685) to dual-port CX-7 NICs & NIC 0..7 bus
-    pathLink(svg,'M594,400 L685,400 L685,103 L688,103',cPC,mkPC,{w:mode==='pcie'?2.2:1.5,op:pcOn?.85:.2,dash:true});
+    // Tier 6: 2 CPUs + CPU interconnect (not PCIe)
+    box(svg,110,446,200,50,'CPU 0 · Xeon 8480C','56 cores · GPUs 0–3 · 1 TB',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
+    box(svg,570,446,200,50,'CPU 1 · Xeon 8480C','56 cores · GPUs 4–7 · 1 TB',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
+    link(svg,314,471,566,471,cUP,mkUP,{w:mode==='pcie'?3:2.4,op:pcOn?1:.3});
+    lbl(svg,440,462,'CPU interconnect (UPI)',{a:'middle',b:1,fs:9.5,c:mode==='pcie'?'var(--accent)':'var(--ink)'});
 
-    // Tier 6: CPUs + Host RAM & NVMe Storage
-    box(svg,20,454,196,52,'CPU 0 · Xeon 8480C','56 cores · 2 TB DDR5 shared',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
-    box(svg,250,454,196,52,'CPU 1 · Xeon 8480C','56 cores · 32 DIMMs total',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
-    link(svg,220,480,246,480,cPC,mkPC,{w:1.8,op:pcOn?1:.3});
-    link(svg,150,424,150,450,cPC,mkPC,{w:mode==='pcie'?2.8:2,op:pcOn?1:.25});
-    link(svg,396,424,396,450,cPC,mkPC,{w:mode==='pcie'?2.8:2,op:pcOn?1:.25});
+    // Tier 7: PCIe Switch 0 (CPU 0), PCIe Switch 1 (CPU 1), + Direct attachments
+    // Under CPU 0: direct 2 x M.2 OS + PCIe Switch 0 -> 4 x U.2 NVMe + Dual CX-7
+    pathLink(svg,'M136,498 L136,516 L76,516 L76,534',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
+    box(svg,24,536,108,46,'2 × NVMe M.2','OS RAID 1 · direct',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10,fs2:8.5});
+    link(svg,254,498,254,532,cPC,mkPC,{w:mode==='pcie'?2.6:1.8,op:pcOn?1:.22,dash:true});
+    box(svg,160,536,188,42,'PCIe Switch 0','under CPU 0 (Gen5)',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
+    pathLink(svg,'M230,580 L230,592 L213,592 L213,604',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
+    pathLink(svg,'M280,580 L280,592 L353,592 L353,604',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
+    box(svg,146,606,134,46,'4 × U.2 NVMe','3.84 TB each (cache)',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10,fs2:8.5});
+    box(svg,290,606,126,46,'Dual CX-7 NIC','storage & mgmt',mode==='net'?'var(--accent)':(mode==='pcie'?'var(--g1)':'var(--g1)'),{on:mode==='net',fs:10,fs2:8.5});
 
-    box(svg,482,454,156,52,'NVMe OS (RAID 1)','2 × 1.92 TB M.2',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10.5,fs2:9});
-    box(svg,650,454,170,52,'NVMe Cache (RAID 0)','8 × 3.84 TB U.2 SEDs',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10.5,fs2:9});
-    pathLink(svg,'M530,424 L530,438 L560,438 L560,450',cPC,mkPC,{w:mode==='pcie'?2.4:1.8,op:pcOn?1:.25});
-    pathLink(svg,'M556,424 L556,438 L735,438 L735,450',cPC,mkPC,{w:mode==='pcie'?2.6:1.8,op:pcOn?1:.25});
+    // Under CPU 1: PCIe Switch 1 -> 4 x U.2 NVMe + Dual CX-7 + direct 100 GbE NIC
+    link(svg,626,498,626,532,cPC,mkPC,{w:mode==='pcie'?2.6:1.8,op:pcOn?1:.22,dash:true});
+    box(svg,532,536,188,42,'PCIe Switch 1','under CPU 1 (Gen5)',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
+    pathLink(svg,'M600,580 L600,592 L527,592 L527,604',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
+    pathLink(svg,'M650,580 L650,592 L667,592 L667,604',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
+    box(svg,464,606,126,46,'Dual CX-7 NIC','storage & mgmt',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10,fs2:8.5});
+    box(svg,600,606,134,46,'4 × U.2 NVMe','3.84 TB each (cache)',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10,fs2:8.5});
+    pathLink(svg,'M744,498 L744,516 L802,516 L802,534',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
+    box(svg,748,536,108,46,'100 GbE NIC','mgmt · direct PCIe',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10,fs2:8.5});
 
-    // Tier 7: Legend
-    R(svg,20,524,800,46,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
-    lbl(svg,34,551,'LEGEND',{b:1,fs:10});
+    // Tier 8: Legend
+    R(svg,24,666,832,42,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
+    lbl(svg,36,691,'LEGEND',{b:1,fs:10});
     const leg=[
-      [104,'var(--g2)','sr-nv','NVLink 4.0 · 900 GB/s / GPU'],
-      [310,'var(--g3)','sr-pcie','PCIe Gen5 x16 · 128 GB/s'],
-      [512,'var(--g1)','sr-net','400 Gb/s NIC (50 GB/s/way)'],
-      [716,'var(--muted)','sr-dim','↔ bidirectional']
+      [94,'var(--g2)','sr-nv','NVLink 4.0 · 900 GB/s / GPU',false],
+      [298,'var(--g3)','sr-pcie','PCIe Gen5 · 64 GB/s/way',true],
+      [492,'var(--ink)','sr-cpu','CPU interconnect (UPI)',false],
+      [668,'var(--g1)','sr-net','400G / 100G Net (RDMA)',false]
     ];
-    leg.forEach(([lx,c,mk,txt],idx)=>{
-      if(idx<3){link(svg,lx,547,lx+28,547,c,mk,{w:2.2});lbl(svg,lx+36,551,txt,{fs:10,c:'var(--ink)'});}
-      else{link(svg,lx,547,lx+24,547,c,mk,{w:1.8});lbl(svg,lx+30,551,'two-way flow',{fs:10,c:'var(--muted)'});}
+    leg.forEach(([lx,c,mk,txt,dsh])=>{
+      link(svg,lx,687,lx+24,687,c,mk,{w:2.2,dash:dsh});
+      lbl(svg,lx+31,691,txt,{fs:10,c:'var(--ink)'});
     });
   }
 
   function drawMobile(){
-    svg.setAttribute('viewBox','-8 0 376 776');setupDefs(svg);
+    svg.setAttribute('viewBox','0 0 376 780');setupDefs(svg);
     const nvOn=mode==='all'||mode==='nv',pcOn=mode==='all'||mode==='pcie',ntOn=mode==='all'||mode==='net';
     const cNV=mode==='nv'?'var(--accent)':'var(--g2)',mkNV=mode==='nv'?'sr-acc':'sr-nv';
     const cPC=mode==='pcie'?'var(--accent)':'var(--g3)',mkPC=mode==='pcie'?'sr-acc':'sr-pcie';
     const cNT=mode==='net'?'var(--accent)':'var(--g1)',mkNT=mode==='net'?'sr-acc':'sr-net';
+    const cUP=mode==='pcie'?'var(--accent)':'var(--ink)',mkUP=mode==='pcie'?'sr-acc':'sr-cpu';
+    const cRD=mode==='net'?'var(--accent)':cPC,mkRD=mode==='net'?'sr-acc':mkPC;
 
-    // Network + NICs
-    box(svg,12,10,336,36,'Cluster Network (InfiniBand / Ethernet)','up to 400 Gb/s per port (50 GB/s each way)',mode==='net'?'var(--accent)':'var(--surface-2)',{on:mode==='net',fs:10.5,fs2:9});
-    link(svg,121,50,121,70,cNT,mkNT,{w:2.2,op:ntOn?1:.25});
-    link(svg,293,50,293,70,cNT,mkNT,{w:1.8,op:ntOn?.9:.25});
-    box(svg,12,74,218,38,'8 × ConnectX-7 NICs','400 Gb/s each · 4 OSFP ports',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10.5,fs2:9});
-    box(svg,238,74,110,38,'2 × CX-7 Dual','storage & mgmt',mode==='net'?'var(--surface-2)':'var(--g1)',{fs:9.5,fs2:8.5});
-    link(svg,120,116,120,140,cNT,mkNT,{w:2.2,op:ntOn?1:.25});
+    // Cluster Network + 2 Network Modules
+    box(svg,14,8,348,36,'Cluster Network · InfiniBand / Ethernet','400 Gb/s OSFP ports (50 GB/s/way)',mode==='net'?'var(--accent)':'var(--surface-2)',{on:mode==='net',fs:10.5,fs2:9});
+    link(svg,97,46,97,62,cNT,mkNT,{w:2,op:ntOn?1:.25});
+    link(svg,279,46,279,62,cNT,mkNT,{w:2,op:ntOn?1:.25});
+    box(svg,14,64,166,44,'Net Mod 0 · 4 × CX-7','NICs 0–3 · GPUs 0–3',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10,fs2:8.5});
+    box(svg,196,64,166,44,'Net Mod 1 · 4 × CX-7','NICs 4–7 · GPUs 4–7',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10,fs2:8.5});
 
-    // 8 GPUs in 4x2 grid + 4 NVSwitches
-    R(svg,12,144,336,244,'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5',{rx:12});
-    lbl(svg,22,160,'8 × H100 SXM5 GPUs (640 GB HBM3)',{b:1,fs:9.5});
+    // Paired 1:1 NIC <-> GPU PCIe / GPUDirect RDMA links
+    link(svg,97,110,97,142,cRD,mkRD,{w:2.2,op:(ntOn||pcOn)?1:.22,dash:mode!=='net'});
+    link(svg,279,110,279,142,cRD,mkRD,{w:2.2,op:(ntOn||pcOn)?1:.22,dash:mode!=='net'});
+    lbl(svg,188,129,'GPU ↔ CX-7 (RDMA)',{a:'middle',b:1,fs:8.5,c:mode==='net'?'var(--accent)':'var(--ink)'});
+
+    // Outer PCIe rails: CPU 0 <-> Net Mod 0 and CPU 1 <-> Net Mod 1
+    pathLink(svg,'M12,456 L5,456 L5,86 L12,86',cPC,mkPC,{w:mode==='pcie'?2.2:1.5,op:pcOn?1:.22,dash:true});
+    pathLink(svg,'M364,456 L371,456 L371,86 L364,86',cPC,mkPC,{w:mode==='pcie'?2.2:1.5,op:pcOn?1:.22,dash:true});
+
+    // 8 GPUs (0-3 left under Net Mod 0, 4-7 right under Net Mod 1) + 4 NVSwitches
+    R(svg,14,146,348,182,'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5',{rx:12});
     for(let i=0;i<8;i++){
-      const gx=22+(i%4)*80,gy=168+Math.floor(i/4)*52;
-      const hlNet=mode==='net'&&i===3,hlNV=mode==='nv'&&(i===1||i===6),hlPC=mode==='pcie'&&i===0;
-      box(svg,gx,gy,74,42,'GPU '+i,'80 GB',(hlNet||hlNV||hlPC)?'var(--accent)':'var(--g0)',{on:hlNet||hlNV||hlPC,fs:10.5,fs2:9});
+      const gx=i<4?22+(i%2)*78:204+((i-4)%2)*78,gy=154+Math.floor((i%4)/2)*42;
+      const hlNet=mode==='net'&&i===2,hlNV=mode==='nv'&&(i===1||i===6),hlPC=mode==='pcie'&&i===0;
+      box(svg,gx,gy,72,36,'GPU '+i,'80 GB',(hlNet||hlNV||hlPC)?'var(--accent)':'var(--g0)',{on:hlNet||hlNV||hlPC,fs:10,fs2:8.5});
     }
-    // NVLink collector + distributor bars across all 4 GPU columns and all 4 NVSwitches
+    [58,136,240,318].forEach(cx=>S('line',{x1:cx,y1:234,x2:cx,y2:246,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.4:1.6};opacity:${nvOn?1:.2}`},svg));
+    S('line',{x1:58,y1:246,x2:318,y2:246,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.6:1.8};opacity:${nvOn?1:.2}`},svg);
+    link(svg,188,246,188,255,cNV,mkNV,{w:2,op:nvOn?1:.25,bi:false});
+    lbl(svg,188,266,'NVLink 4.0 · 900 GB/s per GPU (450/way)',{a:'middle',b:1,fs:9,c:mode==='nv'?'var(--accent)':'var(--ink)'});
+    S('line',{x1:188,y1:270,x2:188,y2:278,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.4:1.6};opacity:${nvOn?1:.2}`},svg);
+    S('line',{x1:61,y1:278,x2:313,y2:278,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.6:1.8};opacity:${nvOn?1:.2}`},svg);
     for(let q=0;q<4;q++){
-      const cx=59+q*80;
-      S('line',{x1:cx,y1:264,x2:cx,y2:278,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.4:1.6};opacity:${nvOn?1:.2}`},svg);
-    }
-    S('line',{x1:59,y1:278,x2:299,y2:278,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.8:2};opacity:${nvOn?1:.2}`},svg);
-    link(svg,180,278,180,294,cNV,mkNV,{w:2.4,op:nvOn?1:.25,bi:false});
-    lbl(svg,180,308,'NVLink 4.0 · 900 GB/s per GPU (450/way)',{a:'middle',b:1,fs:9.5,c:mode==='nv'?'var(--accent)':'var(--ink)'});
-    S('line',{x1:180,y1:313,x2:180,y2:324,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.6:1.8};opacity:${nvOn?1:.2}`},svg);
-    S('line',{x1:59,y1:324,x2:299,y2:324,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.8:2};opacity:${nvOn?1:.2}`},svg);
-    for(let q=0;q<4;q++){
-      const cx=59+q*80;
-      link(svg,cx,324,cx,335,cNV,mkNV,{w:mode==='nv'?2.4:1.6,op:nvOn?1:.25,bi:false});
-      box(svg,22+q*80,338,74,38,'NVSw '+q,'NVLink',mode==='nv'?'var(--accent)':'var(--g2)',{on:mode==='nv',fs:10,fs2:8.5});
+      const cx=61+q*84;
+      link(svg,cx,278,cx,284,cNV,mkNV,{w:2,op:nvOn?1:.25,bi:false});
+      box(svg,22+q*84,286,78,34,'NVSw '+q,'NVLink',mode==='nv'?'var(--accent)':'var(--g2)',{on:mode==='nv',fs:9.5,fs2:8});
+      S('line',{x1:cx,y1:320,x2:cx,y2:334,style:`stroke:${cPC};stroke-width:${mode==='pcie'?1.8:1.3};opacity:${pcOn?.85:.2};stroke-dasharray:4 3`},svg);
     }
 
-    // PCIe Switches + outer PCIe rails to both NIC tiers
-    link(svg,100,392,100,418,cPC,mkPC,{w:2.2,op:pcOn?1:.25});
-    link(svg,260,392,260,418,cPC,mkPC,{w:2.2,op:pcOn?1:.25});
-    pathLink(svg,'M8,443 L0,443 L0,93 L8,93',cPC,mkPC,{w:mode==='pcie'?2.2:1.5,op:pcOn?.85:.2,dash:true});
-    pathLink(svg,'M352,443 L360,443 L360,93 L352,93',cPC,mkPC,{w:mode==='pcie'?2.2:1.5,op:pcOn?.85:.2,dash:true});
-    box(svg,12,422,162,42,'PCIe Gen5 Sw 0','64 GB/s each way',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10,fs2:8.5});
-    box(svg,186,422,162,42,'PCIe Gen5 Sw 1','64 GB/s each way',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10,fs2:8.5});
+    // PCIe Switch 2 (NVSwitch mgmt -> CPU 0)
+    S('line',{x1:61,y1:334,x2:313,y2:334,style:`stroke:${cPC};stroke-width:${mode==='pcie'?1.8:1.3};opacity:${pcOn?.85:.2};stroke-dasharray:4 3`},svg);
+    link(svg,188,334,188,348,cPC,mkPC,{w:2,op:pcOn?1:.22,dash:true});
+    box(svg,98,350,180,38,'PCIe Switch 2','NVSwitch mgmt → CPU 0',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10,fs2:8.5});
+    pathLink(svg,'M188,390 L188,410 L87,410 L87,430',cPC,mkPC,{w:2,op:pcOn?1:.22,dash:true});
 
-    // CPUs + RAM
-    link(svg,93,468,93,492,cPC,mkPC,{w:2.2,op:pcOn?1:.25});
-    link(svg,267,468,267,492,cPC,mkPC,{w:2.2,op:pcOn?1:.25});
-    box(svg,12,496,162,48,'CPU 0 · Xeon 8480C','56 cores · 2 TB DDR5',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:9.5,fs2:8.5});
-    box(svg,186,496,162,48,'CPU 1 · Xeon 8480C','56 cores · shared RAM',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:9.5,fs2:8.5});
+    // 2 CPUs + CPU interconnect
+    box(svg,14,432,146,48,'CPU 0 · Xeon 8480C','GPUs 0–3 · 1 TB RAM',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:9.5,fs2:8});
+    box(svg,216,432,146,48,'CPU 1 · Xeon 8480C','GPUs 4–7 · 1 TB RAM',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:9.5,fs2:8});
+    link(svg,162,456,214,456,cUP,mkUP,{w:2.4,op:pcOn?1:.3});
+    lbl(svg,188,448,'UPI',{a:'middle',b:1,fs:8.5,c:mode==='pcie'?'var(--accent)':'var(--ink)'});
 
-    // NVMe Storage
-    link(svg,93,548,93,572,cPC,mkPC,{w:1.8,op:pcOn?1:.25});
-    link(svg,267,548,267,572,cPC,mkPC,{w:1.8,op:pcOn?1:.25});
-    box(svg,12,576,162,46,'NVMe OS (RAID 1)','2 × 1.92 TB M.2',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10,fs2:8.5});
-    box(svg,186,576,162,46,'NVMe Cache (RAID 0)','8 × 3.84 TB U.2 SEDs',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10,fs2:8.5});
+    // Under CPU 0: direct 2 x M.2 + PCIe Switch 0 -> 4 x U.2 + Dual CX-7
+    link(svg,50,482,50,506,cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
+    link(svg,135,482,135,506,cPC,mkPC,{w:2,op:pcOn?1:.22,dash:true});
+    box(svg,14,508,72,40,'2× M.2','OS direct',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:9.5,fs2:8});
+    box(svg,92,508,86,40,'PCIe Sw 0','under CPU 0',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:9.5,fs2:8});
+    pathLink(svg,'M122,550 L122,564 L53,564 L53,576',cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
+    pathLink(svg,'M146,550 L146,564 L138,564 L138,576',cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
+    box(svg,14,578,78,42,'4× NVMe','U.2 cache',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:9.5,fs2:8});
+    box(svg,98,578,80,42,'Dual CX-7','storage/net',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:9.5,fs2:8});
+
+    // Under CPU 1: PCIe Switch 1 -> Dual CX-7 + 4 x U.2 + direct 100 GbE
+    link(svg,241,482,241,506,cPC,mkPC,{w:2,op:pcOn?1:.22,dash:true});
+    link(svg,326,482,326,506,cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
+    box(svg,198,508,86,40,'PCIe Sw 1','under CPU 1',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:9.5,fs2:8});
+    box(svg,290,508,72,40,'100 GbE','mgmt direct',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:9.5,fs2:8});
+    pathLink(svg,'M230,550 L230,564 L238,564 L238,576',cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
+    pathLink(svg,'M254,550 L254,564 L323,564 L323,576',cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
+    box(svg,198,578,80,42,'Dual CX-7','storage/net',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:9.5,fs2:8});
+    box(svg,284,578,78,42,'4× NVMe','U.2 cache',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:9.5,fs2:8});
 
     // Legend
-    R(svg,12,640,336,116,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
-    lbl(svg,24,660,'LINK LEGEND (↔ bidirectional flow)',{b:1,fs:9.5});
-    [['var(--g2)','sr-nv','NVLink 4.0 · 900 GB/s per GPU (450/way)'],
-     ['var(--g3)','sr-pcie','PCIe Gen5 x16 · 128 GB/s (64/way)'],
-     ['var(--g1)','sr-net','ConnectX-7 · 400 Gb/s (50 GB/s/way)']
-    ].forEach(([c,mk,txt],i)=>{
-      const ly=680+i*24;link(svg,24,ly,54,ly,c,mk,{w:2.2});lbl(svg,62,ly+4,txt,{fs:9.5,c:'var(--ink)'});
+    R(svg,14,638,348,132,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
+    lbl(svg,26,657,'LINK LEGEND (↔ bidirectional flow)',{b:1,fs:9.5});
+    [['var(--g2)','sr-nv','NVLink 4.0 · 900 GB/s / GPU (450/way)',false],
+     ['var(--g3)','sr-pcie','PCIe Gen5 x16 · 64 GB/s/way (CPU ↔ CX-7 ↔ GPU & 3 Sw)',true],
+     ['var(--ink)','sr-cpu','CPU interconnect (UPI · CPU 0 ↔ CPU 1)',false],
+     ['var(--g1)','sr-net','ConnectX-7 (400G) & 100 GbE · RDMA GPU ↔ CX-7',false]
+    ].forEach(([c,mk,txt,dsh],i)=>{
+      const ly=678+i*24;link(svg,26,ly,54,ly,c,mk,{w:2,dash:dsh});lbl(svg,62,ly+4,txt,{fs:9,c:'var(--ink)'});
     });
   }
 
   function render(){clear(svg);
     if(isNarrow())drawMobile();else drawDesktop();
     const N={
-      all:'<b>Full DGX H100 topology.</b> Inside the server, 8 H100s talk at <b>900 GB/s</b> each through 4 NVSwitches. Over PCIe Gen5 (64 GB/s each way per x16), two PCIe switches connect the 2 Xeon 8480C CPUs (2 TB RAM), GPUs, NICs and NVMe drives. Outside the server, 8 ConnectX-7 NICs reach the cluster network at 400 Gb/s each.',
-      nv:'<b>NVLink through NVSwitch.</b> Each GPU\'s 18 NVLinks go to the 4 NVSwitch chips, so any GPU reaches any other at 900 GB/s in total (450 GB/s each way). Tensor parallelism and intra-node All-Reduce run here.',
-      pcie:'<b>PCIe Gen5 to CPUs &amp; NVMe.</b> Two Xeon 8480C CPUs (112 cores, 2 TB DDR5) and two PCIe Gen5 switches connect the GPUs, OS/cache NVMe drives (2 × 1.92 TB M.2 + 8 × 3.84 TB U.2) and NICs at 64 GB/s each way per x16 link.',
-      net:'<b>Out to the network.</b> Each GPU has a 400 Gb/s ConnectX-7 NIC (50 GB/s each way, about 9× slower than NVLink). GPUDirect RDMA lets the NIC read and write GPU HBM directly without copying through host RAM.'
+      all:'<b>Full DGX H100 topology.</b> Two Xeon 8480C CPUs connect via a <b>CPU interconnect</b>; CPU 0 feeds <b>NICs 0–3 ↔ GPUs 0–3</b> and CPU 1 feeds <b>NICs 4–7 ↔ GPUs 4–7</b> over direct PCIe Gen5 (no CPU–GPU PCIe switch). Inside, all 8 H100s talk at <b>900 GB/s</b> each through 4 NVSwitches. Three PCIe Gen5 switches handle the rest: one under each CPU (4 × U.2 NVMe + Dual CX-7) and one linking the 4 NVSwitches to CPU 0, plus direct 2 × M.2 OS drives on CPU 0 and a 100 GbE card on CPU 1.',
+      nv:'<b>NVLink through NVSwitch.</b> Each GPU\'s 18 NVLinks go to all 4 NVSwitch chips, so any GPU reaches any other at 900 GB/s in total (450 GB/s each way). Tensor parallelism and intra-node All-Reduce run here.',
+      pcie:'<b>CPUs, PCIe Gen5 &amp; NVMe.</b> The two Xeon 8480C CPUs (linked by CPU interconnect, not PCIe) connect directly over PCIe Gen5 to the two 4-NIC ConnectX-7 modules and onward 1:1 to their 4 GPUs. Separate from that path, 3 PCIe Gen5 switches attach one bank of 4 × U.2 NVMe + Dual CX-7 under each CPU and the 4 NVSwitches to CPU 0, while 2 × M.2 OS drives hang directly on CPU 0 and a 100 GbE card hangs directly on CPU 1.',
+      net:'<b>GPUDirect RDMA over PCIe.</b> Each GPU is paired 1:1 with a 400 Gb/s ConnectX-7 adapter inside one of two 4-NIC network modules (<b>CPU ↔ ConnectX-7 ↔ GPU</b>). RDMA transfers run directly <b>GPU ↔ its ConnectX-7</b> over PCIe at 50 GB/s per direction without touching CPU memory. Two dual-port CX-7 adapters and a 100 GbE card serve storage and management traffic.'
     };
     $('#sr-note').innerHTML=glink(N[mode]);}
   seg($('#sr-seg'),[{l:'All links',v:'all'},{l:'GPU ↔ GPU (NVLink)',v:'nv'},{l:'CPU, PCIe & NVMe',v:'pcie'},{l:'Network (RDMA)',v:'net'}],mode,v=>{mode=v;render();});
@@ -1709,9 +1758,9 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
       {id:'gpus',n:'8 × H100 SXM5 GPUs',sub:'640 GB HBM3 total',sw:['kernels','nccl','cuda'],drill:'package',d:'Eight H100 SXM5 modules (80 GB HBM3 each). Tap or press Zoom in to open one H100 package.'},
       {id:'nvswitch',n:'4 × NVSwitch chips',sub:'4th-gen NVLink',sw:['nccl'],d:'Four NVSwitch chips providing full all-to-all GPU bandwidth inside the server.'},
       {id:'nvlink',n:'NVLink 4.0 fabric',sub:'900 GB/s / GPU',sw:['nccl'],d:'18 NVLink connections per GPU (450 GB/s each way; 7.2 TB/s aggregate across all 8 GPUs).'},
-      {id:'cpus',n:'2 × Xeon 8480C CPUs',sub:'112 cores · 2 TB DDR5',sw:['framework','cuda'],d:'Dual host CPUs running Python, PyTorch/JAX, data loading and the CUDA runtime/driver.'},
-      {id:'pcie',n:'2 × PCIe Gen5 Switches',sub:'64 GB/s / way (x16)',sw:['framework','cuda'],d:'PCIe Gen5 fabric linking the host CPUs, GPUs, ConnectX-7 NICs and NVMe drives.'},
-      {id:'nics',n:'8 × ConnectX-7 NICs',sub:'400 Gb/s · 50 GB/s/way',sw:['nccl'],d:'One 400 Gb/s InfiniBand/Ethernet NIC per GPU (plus 2 dual-port NICs) for cross-server traffic.'}
+      {id:'cpus',n:'2 × Xeon 8480C CPUs',sub:'CPU interconnect · 2 TB RAM',sw:['framework','cuda'],d:'Dual CPUs linked by a CPU interconnect (UPI, not PCIe): CPU 0 feeds NICs/GPUs 0–3 + 2 direct M.2 OS drives; CPU 1 feeds NICs/GPUs 4–7 + a direct 100 GbE card.'},
+      {id:'pcie',n:'3 × PCIe Gen5 Switches',sub:'NVMe, Dual CX-7 & NVSwitch',sw:['framework','cuda'],d:'3 PCIe Gen5 switches (no PCIe switch between CPU and GPU): one under each CPU for 4 U.2 NVMe cache drives + a dual-port CX-7, plus a third linking the 4 NVSwitches to CPU 0.'},
+      {id:'nics',n:'8 × ConnectX-7 NICs',sub:'2 modules · 1:1 GPU ↔ CX-7',sw:['nccl'],d:'Two 4-adapter modules pair one 400 Gb/s ConnectX-7 directly with each GPU (CPU ↔ CX-7 ↔ GPU; GPUDirect RDMA skips CPU RAM), alongside 2 dual-port CX-7s and a 100 GbE card.'}
     ],
     package:[
       {id:'gpcs',n:'8 GPCs · 132 active SMs',sub:'66 TPCs on GH100 die',sw:['kernels'],drill:'sm',d:'132 active SMs (528 Tensor Cores, 16,896 FP32, 8,448 INT32, 8,448 FP64). Tap or press Zoom in to open one SM.'},
@@ -1755,7 +1804,7 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
       pList.forEach((p,i)=>{
         const b=pBox.children[i+1];
         b.setAttribute('aria-pressed',String(p.id===st.part));
-        b.style.opacity=(st.sw!=='none'&&!p.sw.includes(st.sw))?'0.52':'';
+        b.classList.toggle('dim',st.sw!=='none'&&!p.sw.includes(st.sw));
       });
     }else{
       pBox.dataset.lv=st.lv;
@@ -1763,7 +1812,7 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
       pList.forEach(p=>{
         const b=document.createElement('button');b.type='button';b.className='chip';
         b.textContent=p.n;b.setAttribute('aria-pressed',String(p.id===st.part));
-        if(st.sw!=='none'&&!p.sw.includes(st.sw))b.style.opacity='0.52';
+        if(st.sw!=='none'&&!p.sw.includes(st.sw))b.classList.add('dim');
         b.onclick=()=>{selectPart(p.id);};
         pBox.appendChild(b);
       });
@@ -1776,7 +1825,7 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
     const drillBtn=curP.drill?` <button class="btn solid" id="g3d-pdrill" type="button" style="padding:2px 9px;font-size:12px;margin-left:6px">Open ${curP.drill==='package'?'H100 package':'one SM'} →</button>`:'';
     const swNote=st.sw!=='none'?`<div style="margin-top:4px;font-size:13px;color:var(--muted)">${swObj.note}</div>`:'';
     $('#g3d-note').innerHTML=`<b>${curP.n}</b> <span class="mono" style="font-size:12px;color:var(--accent)">(${curP.sub})</span>: ${curP.d}${drillBtn}${swNote}`;
-    const db=$('#g3d-pdrill');if(db)db.onclick=()=>setLevel(curP.drill);
+    const db=$('#g3d-pdrill');if(db)db.onclick=()=>{setLevel(curP.drill);($('#g3d-lv [aria-pressed="true"]')||$('#g3d-back'))?.focus({preventScroll:true});};
   }
 
   function setLevel(lv){
@@ -1818,7 +1867,6 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
     fb.hidden=false;cv.hidden=true;lb.hidden=true;hud.hidden=true;hint.hidden=true;
     const isHit=id=>st.sw==='none'||(PARTS[st.lv].find(p=>p.id===id)?.sw.includes(st.sw));
     const fillFor=(id,base)=>id===st.part?'var(--accent)':isHit(id)?base:'var(--surface-2)';
-    const opFor=id=>isHit(id)?1:0.38;
     let svgEl=fb.querySelector('svg');
     if(!svgEl){
       const msg=reason?`<p class="cap" style="margin:0 0 8px;font-size:12.5px">${reason} Showing the interactive 2D diagram instead.</p>`:'';
@@ -1827,16 +1875,29 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
       if(window.__guardSvg)window.__guardSvg(svgEl);
     }
     clear(svgEl);
-    const pick=(el,id)=>{el.style.cursor='pointer';el.style.opacity=opFor(id);el.addEventListener('click',()=>{if(id===st.part){const p=PARTS[st.lv].find(x=>x.id===id);if(p&&p.drill){setLevel(p.drill);return;}}selectPart(id);});return el;};
+    const pick=(el,id)=>{el.style.cursor='pointer';if(!isHit(id))el.querySelectorAll('rect').forEach(r=>{r.setAttribute('stroke','var(--muted)');r.setAttribute('stroke-dasharray','4 3');});el.addEventListener('click',()=>{if(id===st.part){const p=PARTS[st.lv].find(x=>x.id===id);if(p&&p.drill){setLevel(p.drill);return;}}selectPart(id);});return el;};
     if(st.lv==='server'){
-      svgEl.setAttribute('viewBox','0 0 740 310');
-      pick(box(svgEl,20,16,700,42,'8 × ConnectX-7 NICs (400 Gb/s each)','out to InfiniBand / Ethernet',fillFor('nics','var(--g1)'),{on:st.part==='nics',fs:11.5,fs2:9.5}),'nics');
-      for(let i=0;i<8;i++){const x=20+i*88;pick(box(svgEl,x,78,80,54,'GPU '+i,'80 GB',fillFor('gpus','var(--g0)'),{on:st.part==='gpus',fs:11,fs2:9}),'gpus');}
-      pick(box(svgEl,20,146,700,24,'NVLink 4.0 · 900 GB/s per GPU (450 GB/s each way)','',fillFor('nvlink','var(--g2)'),{on:st.part==='nvlink',fs:10.5}),'nvlink');
-      for(let q=0;q<4;q++){pick(box(svgEl,50+q*168,180,140,34,'NVSwitch '+q,'',fillFor('nvswitch','var(--g2)'),{on:st.part==='nvswitch',fs:11}),'nvswitch');}
-      pick(box(svgEl,20,226,340,34,'2 × PCIe Gen5 Switches','64 GB/s each way',fillFor('pcie','var(--g3)'),{on:st.part==='pcie',fs:10.5,fs2:9}),'pcie');
-      pick(box(svgEl,380,226,340,34,'2 × Xeon 8480C CPUs + 2 TB RAM','Python, framework, CUDA driver',fillFor('cpus','var(--g3)'),{on:st.part==='cpus',fs:10.5,fs2:9}),'cpus');
-      lbl(svgEl,370,288,'Tap any part to inspect · tap GPUs again to zoom into one H100 package',{a:'middle',fs:10.5});
+      svgEl.setAttribute('viewBox','0 0 740 350');
+      const gN=S('g',{},svgEl);
+      box(gN,20,12,336,36,'Net Module 0 · NICs 0–3 (400G)','direct PCIe ↔ CPU 0 & GPUs 0–3',fillFor('nics','var(--g1)'),{on:st.part==='nics',fs:10.5,fs2:9});
+      box(gN,384,12,336,36,'Net Module 1 · NICs 4–7 (400G)','direct PCIe ↔ CPU 1 & GPUs 4–7',fillFor('nics','var(--g1)'),{on:st.part==='nics',fs:10.5,fs2:9});
+      pick(gN,'nics');
+      S('line',{x1:188,y1:48,x2:188,y2:66,style:'stroke:var(--g3);stroke-width:2;stroke-dasharray:4 3'},svgEl);
+      S('line',{x1:552,y1:48,x2:552,y2:66,style:'stroke:var(--g3);stroke-width:2;stroke-dasharray:4 3'},svgEl);
+      lbl(svgEl,370,60,'GPUDirect RDMA: GPU ↔ CX-7',{a:'middle',fs:9.5,b:1,c:'var(--ink)'});
+      for(let i=0;i<8;i++){const x=i<4?20+i*85:384+(i-4)*85;pick(box(svgEl,x,68,78,44,'GPU '+i,'80 GB',fillFor('gpus','var(--g0)'),{on:st.part==='gpus',fs:10.5,fs2:8.5}),'gpus');}
+      pick(box(svgEl,20,122,700,22,'NVLink 4.0 · 900 GB/s per GPU (each GPU → all 4 NVSwitches)','',fillFor('nvlink','var(--g2)'),{on:st.part==='nvlink',fs:10}),'nvlink');
+      for(let q=0;q<4;q++){pick(box(svgEl,50+q*168,152,140,30,'NVSwitch '+q,'',fillFor('nvswitch','var(--g2)'),{on:st.part==='nvswitch',fs:10.5}),'nvswitch');}
+      pick(box(svgEl,270,192,200,30,'PCIe Switch 2','NVSwitch mgmt → CPU 0',fillFor('pcie','var(--g3)'),{on:st.part==='pcie',fs:10,fs2:8.5}),'pcie');
+      S('line',{x1:254,y1:254,x2:486,y2:254,style:'stroke:var(--ink);stroke-width:2.5'},svgEl);
+      lbl(svgEl,370,247,'CPU interconnect',{a:'middle',fs:9,b:1,c:'var(--ink)'});
+      pick(box(svgEl,64,232,190,44,'CPU 0 · Xeon 8480C','GPUs 0–3 · 1 TB RAM',fillFor('cpus','var(--g3)'),{on:st.part==='cpus',fs:10.5,fs2:8.5}),'cpus');
+      pick(box(svgEl,486,232,190,44,'CPU 1 · Xeon 8480C','GPUs 4–7 · 1 TB RAM',fillFor('cpus','var(--g3)'),{on:st.part==='cpus',fs:10.5,fs2:8.5}),'cpus');
+      pick(box(svgEl,20,286,96,34,'2× M.2 OS','direct CPU 0',fillFor('pcie','var(--surface-2)'),{on:st.part==='pcie',fs:9.5,fs2:8}),'pcie');
+      pick(box(svgEl,124,286,226,34,'PCIe Sw 0','4× U.2 NVMe + Dual CX-7',fillFor('pcie','var(--g3)'),{on:st.part==='pcie',fs:9.5,fs2:8}),'pcie');
+      pick(box(svgEl,390,286,226,34,'PCIe Sw 1','4× U.2 NVMe + Dual CX-7',fillFor('pcie','var(--g3)'),{on:st.part==='pcie',fs:9.5,fs2:8}),'pcie');
+      pick(box(svgEl,624,286,96,34,'100 GbE','direct CPU 1',fillFor('nics','var(--g1)'),{on:st.part==='nics',fs:9.5,fs2:8}),'nics');
+      lbl(svgEl,370,338,'Tap any part to inspect · tap GPUs again to zoom into one H100 package',{a:'middle',fs:10});
     }else if(st.lv==='package'){
       svgEl.setAttribute('viewBox','0 0 740 310');
       pick(box(svgEl,16,14,708,282,'Silicon interposer & substrate','',fillFor('interposer','var(--surface-2)'),{on:st.part==='interposer',fs:10}),'interposer');
@@ -2020,36 +2081,57 @@ function start3D(){
     return m;
   }
 
-  /* ---- LEVEL 1: 8-GPU Server (DGX H100 baseboard) ---- */
+  /* ---- LEVEL 1: 8-GPU Server (DGX H100 User Guide topology) ---- */
   (function buildServer(){
     const lv='server';
-    addBox(lv,null,11.6,0.22,7.6,0,0.11,0,'slab',{rough:0.55,metal:0.15,coat:0.2});
-    /* 8 H100 GPUs (2 rows of 4) */
+    addBox(lv,null,12.4,0.22,11.4,0,0.11,-0.8,'slab',{rough:0.55,metal:0.15,coat:0.2});
+    /* GPUs 0-3 (left, CPU 0) and GPUs 4-7 (right, CPU 1) + 1:1 NIC <-> GPU PCIe links */
     for(let i=0;i<8;i++){
-      const gx=-3.6+(i%4)*2.4,gz=i<4?-1.75:1.75;
+      const side=i<4?-1:1,li=i%4;
+      const gx=side=== -1?(-4.3+(li%2)*2.3):(2.0+(li%2)*2.3);
+      const gz=li<2?-1.45:1.45;
       addBox(lv,'gpus',1.8,0.42,1.65,gx,0.43,gz,'g0',{primaryAnchor:i===1,coat:0.7});
       addBox(lv,'gpus',0.85,0.14,0.85,gx,0.71,gz,'die',{rough:0.2,metal:0.4});
-      /* mini HBM stacks hint on each GPU */
       for(let s=0;s<3;s++)addBox(lv,'gpus',0.18,0.14,0.28,gx-0.62,0.7,gz-0.38+s*0.38,'g1',{sharp:true,noShadow:true});
       for(let s=0;s<2;s++)addBox(lv,'gpus',0.18,0.14,0.28,gx+0.62,0.7,gz-0.38+s*0.38,'g1',{sharp:true,noShadow:true});
-      /* NVLink bars GPU -> central NVSwitch corridor */
-      const dir=i<4?1:-1;
-      addBox(lv,'nvlink',0.22,0.08,0.68,gx,0.26,gz+dir*1.08,'g2',{sharp:true,noShadow:true,primaryAnchor:i===1});
+      /* NVLink bars GPU -> central NVSwitch corridor (z=0) */
+      const dir=li<2?1:-1;
+      addBox(lv,'nvlink',0.20,0.08,0.62,gx,0.26,gz+dir*0.95,'g2',{sharp:true,noShadow:true,primaryAnchor:i===1});
+      /* Paired ConnectX-7 adapters in two 4-NIC modules along front (+Z) + direct PCIe traces */
+      const nx=side===-1?(-4.7+li*1.15):(1.25+li*1.15);
+      addBox(lv,'nics',0.92,0.26,0.72,nx,0.35,3.35,'g1',{primaryAnchor:i===2});
+      addBox(lv,'pcie',0.12,0.06,0.76,nx,0.25,2.63,'g3',{sharp:true,noShadow:true});
     }
-    /* 4 NVSwitches in center */
+    /* 4 NVSwitches in center (z=0) */
     for(let q=0;q<4;q++){
-      addBox(lv,'nvswitch',1.45,0.34,0.9, -3.3+q*2.2, 0.39, 0, 'g2',{primaryAnchor:q===1});
+      addBox(lv,'nvswitch',1.45,0.34,0.84,-3.6+q*2.4,0.39,0,'g2',{primaryAnchor:q===1});
     }
-    addBox(lv,'nvlink',9.2,0.07,0.16,0,0.25,0,'g2',{sharp:true,noShadow:true});
-    /* 2 Xeon CPUs + PCIe switches along rear (-Z) */
-    addBox(lv,'cpus',2.3,0.34,1.15,-2.1,0.39,-3.12,'g3',{primaryAnchor:true});
-    addBox(lv,'cpus',2.3,0.34,1.15,2.1,0.39,-3.12,'g3');
-    addBox(lv,'pcie',2.8,0.22,0.52,-1.9,0.33,-2.52,'g3',{primaryAnchor:true});
-    addBox(lv,'pcie',2.8,0.22,0.52,1.9,0.33,-2.52,'g3');
-    /* 8 ConnectX-7 NICs along front (+Z) */
-    for(let i=0;i<8;i++){
-      addBox(lv,'nics',0.95,0.26,0.72,-3.85+i*1.1,0.35,3.25,'g1',{primaryAnchor:i===3});
+    addBox(lv,'nvlink',9.8,0.07,0.16,0,0.25,0,'g2',{sharp:true,noShadow:true});
+    /* 3rd PCIe Switch (NVSwitch mgmt -> CPU 0): corridor between rear GPUs (-2.275) and CPUs (-2.575) */
+    addBox(lv,'pcie',1.55,0.24,0.65,0,0.34,-1.45,'g3',{primaryAnchor:true});
+    addBox(lv,'pcie',0.14,0.06,0.72,0,0.25,-0.77,'g3',{sharp:true,noShadow:true});
+    addBox(lv,'pcie',0.14,0.06,0.70,0,0.25,-2.12,'g3',{sharp:true,noShadow:true});
+    addBox(lv,'pcie',2.74,0.06,0.14,-1.30,0.25,-2.45,'g3',{sharp:true,noShadow:true});
+    addBox(lv,'pcie',0.14,0.06,0.26,-2.60,0.25,-2.52,'g3',{sharp:true,noShadow:true});
+    /* 2 Xeon CPUs (z=-3.15, clear behind rear GPUs) + CPU interconnect bar (not PCIe) + side PCIe rails */
+    addBox(lv,'cpus',2.25,0.34,1.15,-3.1,0.39,-3.15,'g3',{primaryAnchor:true});
+    addBox(lv,'cpus',2.25,0.34,1.15,3.1,0.39,-3.15,'g3');
+    addBox(lv,'cpus',3.95,0.12,0.30,0,0.34,-3.15,'die',{sharp:true,noShadow:true});
+    addBox(lv,'pcie',0.16,0.06,6.50,-5.45,0.25,0.10,'g3',{sharp:true,noShadow:true});
+    addBox(lv,'pcie',0.16,0.06,6.50,5.45,0.25,0.10,'g3',{sharp:true,noShadow:true});
+    addBox(lv,'pcie',1.25,0.06,0.16,-4.84,0.25,-3.15,'g3',{sharp:true,noShadow:true});
+    addBox(lv,'pcie',1.25,0.06,0.16,4.84,0.25,-3.15,'g3',{sharp:true,noShadow:true});
+    /* Rear expansion under CPUs: PCIe Sw 0 & 1 -> 4 U.2 NVMe + Dual CX-7, direct M.2 on CPU 0, direct 100 GbE on CPU 1 */
+    addBox(lv,'pcie',1.95,0.24,0.55,-2.5,0.34,-4.25,'g3');
+    addBox(lv,'pcie',1.95,0.24,0.55,2.5,0.34,-4.25,'g3');
+    for(let d=0;d<4;d++){
+      addBox(lv,'pcie',0.42,0.18,0.52,-3.8+d*0.58,0.31,-5.05,'slab',{sharp:true,noShadow:true});
+      addBox(lv,'pcie',0.42,0.18,0.52,2.06+d*0.58,0.31,-5.05,'slab',{sharp:true,noShadow:true});
     }
+    addBox(lv,'nics',0.75,0.22,0.52,-1.3,0.33,-5.05,'g1');
+    addBox(lv,'nics',0.75,0.22,0.52,1.3,0.33,-5.05,'g1');
+    addBox(lv,'pcie',0.85,0.18,0.55,-4.85,0.31,-3.85,'slab',{sharp:true,noShadow:true});
+    addBox(lv,'nics',0.85,0.22,0.55,4.85,0.33,-3.85,'g1');
   })();
 
   /* ---- LEVEL 2: One H100 SXM5 Package ---- */
@@ -2160,7 +2242,7 @@ function start3D(){
 
   /* Camera presets per level */
   const CAM={
-    server:{pos:new THREE.Vector3(7.6,7.4,9.8),tgt:new THREE.Vector3(0,0.3,0)},
+    server:{pos:new THREE.Vector3(9.0,8.6,12.2),tgt:new THREE.Vector3(0,0.3,-0.75)},
     package:{pos:new THREE.Vector3(6.6,6.8,8.4),tgt:new THREE.Vector3(0,0.5,0)},
     sm:{pos:new THREE.Vector3(6.2,7.2,8.8),tgt:new THREE.Vector3(0,0.4,-0.2)}
   };
