@@ -146,7 +146,7 @@
       <div class="hero">
         <p class="eyebrow">Loss functions · Lesson 13</p>
         <h1>Pick the loss<br>that fits the target.</h1>
-        <p>Squared error assumes smooth, symmetric noise. Counts, zero-heavy claim costs, and outliers each break that rule in a different way.</p>
+        <p>Squared error minimizes the conditional mean (without needing symmetric noise), though it weights large errors quadratically. Counts, zero-heavy claim costs, and outliers each break linear squared-error fits in a different way.</p>
       </div>
       <noscript><p>Enable JavaScript to explore the datasets, loss curves, 3D surfaces, and training lab.</p></noscript>
 
@@ -500,7 +500,7 @@
 
         <ol class="checklist">
           <li>Plot the target histogram first: check for zeros, positive bounds, skew, and extreme outliers before choosing a loss.</li>
-          <li>Match the loss and link to the quantity your decision needs: conditional mean (squared or log-link), median (absolute or Huber), or intervals (quantiles).</li>
+          <li>Match the loss and link to the quantity your decision needs: conditional mean (squared error or log-link), median (absolute), a threshold-dependent robust location between mean and median (Huber), or intervals (quantiles).</li>
           <li>Score competing models with the loss that mirrors real error cost, never squared error by habit when predictions must stay positive or outliers occur.</li>
         </ol>
       </section>
@@ -2217,9 +2217,9 @@ document.addEventListener('DOMContentLoaded', () => {
   table($('guide-table'), {
     columns: ['Target behavior', 'Recommended loss & link', 'Estimates', 'Key property'],
     rows: [
-      ['Symmetric noise, no severe outliers', 'Squared error · linear', 'Conditional mean', 'Sensitive to extreme errors; linear fit can cross zero'],
+      ['Mean target, no severe outliers (any noise shape)', 'Squared error · linear', 'Conditional mean', 'Minimizes conditional mean without requiring symmetric noise; sensitive to extreme errors; linear fit can cross zero'],
       ['Continuous line with occasional outliers', 'Absolute error · linear', 'Conditional median', 'Ignores outlier magnitude; constant gradient magnitude'],
-      ['Mostly Gaussian with a few big spikes', 'Huber (threshold δ) · linear', 'Mean for small errors, linear for large', 'Smooth quadratic bowl near zero; bounded gradient outside δ'],
+      ['Mostly well-behaved with a few big spikes', 'Huber (threshold δ) · linear', 'Threshold-dependent robust location', 'Quadratic for |r| ≤ δ, linear outside δ; estimates a δ-dependent location between mean and median (not generally the median)'],
       ['Asymmetric cost or prediction intervals', 'Quantile (level τ) · linear', 'Conditional τ-quantile', 'Two levels give distribution-free prediction intervals'],
       ['Non-negative integer counts (variance grows with mean)', 'Poisson · log link', 'Positive mean', 'Predictions stay > 0; weights small counts more tightly'],
       ['Zero-inflated positive amounts (claims)', 'Tweedie (1 < p < 2) · log link', 'Positive mean', 'Models exact zero mass + right skew together without ≤ 0 predictions']

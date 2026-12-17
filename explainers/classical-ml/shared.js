@@ -112,14 +112,28 @@
   function colors(){const css=getComputedStyle(document.documentElement);return Object.fromEntries(['accent','ink','muted','surface','line','ok','bad'].map(k=>[k,css.getPropertyValue(`--${k}`).trim()]));}
   function theme(select){if(!select)return;select.addEventListener('change',()=>{if(select.value==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=select.value;});}
   function rail(nav){
-    if(!('IntersectionObserver' in window))return;
+    if(!nav)return;
     const links=[...nav.querySelectorAll('a[href^="#"]')];
-    const observer=new IntersectionObserver(entries=>{
-      const visible=entries.filter(e=>e.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top);
-      if(!visible.length)return;
-      links.forEach(a=>{if(a.hash===`#${visible[0].target.id}`)a.setAttribute('aria-current','step');else a.removeAttribute('aria-current');});
-    },{rootMargin:'-5% 0px -60% 0px',threshold:0});
-    links.forEach(a=>{const target=document.querySelector(a.hash);if(target)observer.observe(target);});
+    if(!links.length)return;
+    function sync(){
+      const bar=document.querySelector('.site-bar');
+      const barH=bar?bar.getBoundingClientRect().height:0;
+      const mark=Math.min(180+barH,window.innerHeight*.22+barH);
+      const atBottom=window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-2;
+      let active=links[0];
+      if(atBottom)active=links[links.length-1];
+      else{
+        for(const a of links){
+          const s=document.querySelector(a.hash);
+          if(s&&s.getBoundingClientRect().top<=mark)active=a;
+        }
+      }
+      links.forEach(a=>{if(a===active)a.setAttribute('aria-current','step');else a.removeAttribute('aria-current');});
+    }
+    window.addEventListener('scroll',sync,{passive:true});
+    window.addEventListener('resize',sync,{passive:true});
+    window.addEventListener('hashchange',sync,{passive:true});
+    sync();
   }
   window.MLLesson = { fmt, ticks, plot, slider, runner, table, colors, theme, rail };
 })();

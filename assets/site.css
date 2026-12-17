@@ -325,12 +325,30 @@ html {
 body.jp-Notebook {
   margin: 0 !important;
   padding: 0 !important;
+  overflow-x: clip;
 }
 
 body.jp-Notebook > main {
   max-width: 1080px;
   margin: 0 auto;
   padding: 14px 16px 32px;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
+body.jp-Notebook .jp-Cell-inputArea,
+body.jp-Notebook .jp-Cell-outputArea {
+  min-width: 0;
+}
+
+body.jp-Notebook .jp-InputArea-editor {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+body.jp-Notebook .jp-InputArea-editor .highlight pre {
+  overflow-x: auto;
+  max-width: 100%;
   box-sizing: border-box;
 }
 
@@ -352,6 +370,64 @@ body.jp-Notebook table {
 }
 
 /* Support unified dark/light mode in nbconvert Jupyter notebooks */
+body.jp-Notebook {
+  --jp-cell-prompt-not-active-opacity: 1;
+  --jp-cell-prompt-not-active-font-color: #5c5c5c;
+  --jp-mirror-editor-atom-color: #4646d6;
+  --jp-mirror-editor-number-color: #007a00;
+  --jp-mirror-editor-variable-3-color: #00774a;
+  --jp-mirror-editor-operator-color: #921ae0;
+  --jp-mirror-editor-comment-color: #346c6c;
+  --jp-mirror-editor-meta-color: #921ae0;
+  --jp-mirror-editor-bracket-color: #64644b;
+  --jp-mirror-editor-quote-color: #007a00;
+  --jp-mirror-editor-error-color: #cc0000;
+}
+.jp-Notebook .jp-Cell:not(.jp-mod-active) .jp-InputPrompt,
+.jp-Notebook .jp-Cell:not(.jp-mod-active) .jp-OutputPrompt {
+  opacity: var(--jp-cell-prompt-not-active-opacity);
+  color: var(--jp-cell-prompt-not-active-font-color);
+}
+.highlight .nf,
+.highlight .nc,
+.highlight .nn,
+.highlight .fm {
+  color: var(--jp-mirror-editor-def-color);
+}
+.highlight .nb,
+.highlight .bp {
+  color: var(--jp-mirror-editor-builtin-color);
+}
+.jp-RenderedHTMLCommon a {
+  color: var(--jp-content-link-color);
+}
+.nb-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 10px 0 18px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--site-line);
+  background: var(--site-surface-2);
+  font-family: var(--site-f-body);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--site-muted);
+}
+.nb-source a {
+  color: var(--site-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.nb-source a:hover {
+  text-decoration: underline;
+}
+.nb-source a:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 2px;
+}
 :root[data-theme="dark"] body.jp-Notebook {
   --jp-layout-color0: #1b1a26;
   --jp-layout-color1: #1b1a26;
@@ -360,21 +436,47 @@ body.jp-Notebook table {
   --jp-content-font-color0: #ece9f6;
   --jp-content-font-color1: #ece9f6;
   --jp-content-font-color2: #a19db6;
+  --jp-content-font-color3: #a19db6;
+  --jp-content-font-color4: #a19db6;
+  --jp-content-font-color5: #a19db6;
+  --jp-content-link-color: #b7a3ff;
   --jp-ui-font-color0: #ece9f6;
   --jp-ui-font-color1: #ece9f6;
+  --jp-ui-font-color2: #a19db6;
   --jp-cell-editor-background: #1b1a26;
   --jp-cell-editor-active-background: #24222f;
+  --jp-cell-inprompt-font-color: #8ab4f8;
+  --jp-cell-outprompt-font-color: #ffaa9c;
+  --jp-cell-prompt-not-active-opacity: 1;
+  --jp-cell-prompt-not-active-font-color: #8ab4f8;
   --jp-border-color0: #2f2c3d;
   --jp-border-color1: #2f2c3d;
   --jp-border-color2: #2f2c3d;
   --jp-rendermime-table-row-background: #1b1a26;
   --jp-rendermime-table-row-hover-background: #24222f;
   --jp-mirror-editor-variable-color: #ece9f6;
+  --jp-mirror-editor-variable-2-color: #93c5fd;
+  --jp-mirror-editor-variable-3-color: #86dbbf;
   --jp-mirror-editor-keyword-color: #b7a3ff;
-  --jp-mirror-editor-comment-color: #8f8aa8;
+  --jp-mirror-editor-atom-color: #b7a3ff;
+  --jp-mirror-editor-comment-color: #a19db6;
   --jp-mirror-editor-string-color: #86dbbf;
+  --jp-mirror-editor-string-2-color: #f5a3d6;
   --jp-mirror-editor-number-color: #ffd073;
   --jp-mirror-editor-operator-color: #f5a3d6;
+  --jp-mirror-editor-def-color: #93c5fd;
+  --jp-mirror-editor-builtin-color: #86dbbf;
+  --jp-mirror-editor-punctuation-color: #a19db6;
+  --jp-mirror-editor-property-color: #93c5fd;
+  --jp-mirror-editor-meta-color: #f5a3d6;
+  --jp-mirror-editor-qualifier-color: #a19db6;
+  --jp-mirror-editor-bracket-color: #a19db6;
+  --jp-mirror-editor-tag-color: #86dbbf;
+  --jp-mirror-editor-attribute-color: #93c5fd;
+  --jp-mirror-editor-header-color: #93c5fd;
+  --jp-mirror-editor-quote-color: #86dbbf;
+  --jp-mirror-editor-link-color: #b7a3ff;
+  --jp-mirror-editor-error-color: #ff8a8a;
   background-color: #12111a;
   color: #ece9f6;
 }
@@ -388,21 +490,45 @@ body.jp-Notebook table {
     --jp-content-font-color0: #ece9f6;
     --jp-content-font-color1: #ece9f6;
     --jp-content-font-color2: #a19db6;
+    --jp-content-font-color3: #a19db6;
+    --jp-content-font-color4: #a19db6;
+    --jp-content-font-color5: #a19db6;
+    --jp-content-link-color: #b7a3ff;
     --jp-ui-font-color0: #ece9f6;
     --jp-ui-font-color1: #ece9f6;
+    --jp-ui-font-color2: #a19db6;
     --jp-cell-editor-background: #1b1a26;
     --jp-cell-editor-active-background: #24222f;
+    --jp-cell-inprompt-font-color: #8ab4f8;
+    --jp-cell-outprompt-font-color: #ffaa9c;
     --jp-border-color0: #2f2c3d;
     --jp-border-color1: #2f2c3d;
     --jp-border-color2: #2f2c3d;
     --jp-rendermime-table-row-background: #1b1a26;
     --jp-rendermime-table-row-hover-background: #24222f;
     --jp-mirror-editor-variable-color: #ece9f6;
+    --jp-mirror-editor-variable-2-color: #93c5fd;
+    --jp-mirror-editor-variable-3-color: #86dbbf;
     --jp-mirror-editor-keyword-color: #b7a3ff;
-    --jp-mirror-editor-comment-color: #8f8aa8;
+    --jp-mirror-editor-atom-color: #b7a3ff;
+    --jp-mirror-editor-comment-color: #a19db6;
     --jp-mirror-editor-string-color: #86dbbf;
+    --jp-mirror-editor-string-2-color: #f5a3d6;
     --jp-mirror-editor-number-color: #ffd073;
     --jp-mirror-editor-operator-color: #f5a3d6;
+    --jp-mirror-editor-def-color: #93c5fd;
+    --jp-mirror-editor-builtin-color: #86dbbf;
+    --jp-mirror-editor-punctuation-color: #a19db6;
+    --jp-mirror-editor-property-color: #93c5fd;
+    --jp-mirror-editor-meta-color: #f5a3d6;
+    --jp-mirror-editor-qualifier-color: #a19db6;
+    --jp-mirror-editor-bracket-color: #a19db6;
+    --jp-mirror-editor-tag-color: #86dbbf;
+    --jp-mirror-editor-attribute-color: #93c5fd;
+    --jp-mirror-editor-header-color: #93c5fd;
+    --jp-mirror-editor-quote-color: #86dbbf;
+    --jp-mirror-editor-link-color: #b7a3ff;
+    --jp-mirror-editor-error-color: #ff8a8a;
     background-color: #12111a;
     color: #ece9f6;
   }

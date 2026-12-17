@@ -645,11 +645,321 @@
     }
   }
 
+  function initBlogEnhancements() {
+    if (currentSection() !== 'blog') return;
+    var article = document.querySelector('article');
+    if (!article) return;
+
+    initBlogChartZoom(article);
+    initBlogRelatedLearning();
+  }
+
+  function initBlogChartZoom(article) {
+    var imgs = article.querySelectorAll('img');
+    var pngImgs = [];
+    for (var i = 0; i < imgs.length; i++) {
+      var rawSrc = imgs[i].getAttribute('src') || '';
+      if (/\.png(?:[?#]|$)/i.test(rawSrc)) {
+        pngImgs.push(imgs[i]);
+      }
+    }
+    if (!pngImgs.length) return;
+
+    var modal = null;
+    var modalStage = null;
+    var modalImg = null;
+    var modalCap = null;
+    var zoomBtn = null;
+    var closeBtn = null;
+    var lastTrigger = null;
+    var prevOverflow = '';
+
+    function ensureModal() {
+      if (modal) return modal;
+      modal = document.createElement('div');
+      modal.className = 'blog-chart-modal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'blog-chart-modal-title');
+      modal.hidden = true;
+
+      var bar = document.createElement('div');
+      bar.className = 'blog-chart-modal-bar';
+
+      var title = document.createElement('h2');
+      title.id = 'blog-chart-modal-title';
+      title.className = 'blog-chart-modal-title';
+      title.textContent = 'Chart zoom';
+
+      var actions = document.createElement('div');
+      actions.className = 'blog-chart-modal-actions';
+
+      zoomBtn = document.createElement('button');
+      zoomBtn.type = 'button';
+      zoomBtn.className = 'blog-chart-modal-btn';
+      zoomBtn.textContent = 'Fit width';
+      zoomBtn.setAttribute('aria-pressed', 'true');
+      zoomBtn.addEventListener('click', function () {
+        var nextWide = modalStage.getAttribute('data-zoom') !== 'wide';
+        setZoomMode(nextWide);
+      });
+
+      closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'blog-chart-modal-btn';
+      closeBtn.textContent = 'Close';
+      closeBtn.setAttribute('aria-label', 'Close zoomed chart');
+      closeBtn.addEventListener('click', closeModal);
+
+      actions.appendChild(zoomBtn);
+      actions.appendChild(closeBtn);
+      bar.appendChild(title);
+      bar.appendChild(actions);
+
+      modalStage = document.createElement('div');
+      modalStage.className = 'blog-chart-modal-stage';
+      modalStage.setAttribute('data-zoom', 'fit');
+      modalStage.addEventListener('click', function (e) {
+        if (e.target === modalStage) closeModal();
+      });
+
+      modalImg = document.createElement('img');
+      modalImg.className = 'blog-chart-modal-img';
+      modalImg.alt = '';
+      modalStage.appendChild(modalImg);
+
+      modalCap = document.createElement('p');
+      modalCap.className = 'blog-chart-modal-caption';
+
+      modal.appendChild(bar);
+      modal.appendChild(modalStage);
+      modal.appendChild(modalCap);
+
+      modal.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeModal();
+          return;
+        }
+        if (e.key === 'Tab') {
+          var focusables = [zoomBtn, closeBtn];
+          var idx = focusables.indexOf(document.activeElement);
+          if (e.shiftKey) {
+            if (idx <= 0) {
+              e.preventDefault();
+              focusables[focusables.length - 1].focus();
+            }
+          } else if (idx === focusables.length - 1) {
+            e.preventDefault();
+            focusables[0].focus();
+          }
+        }
+      });
+
+      document.body.appendChild(modal);
+      return modal;
+    }
+
+    function setZoomMode(wide) {
+      if (!modalStage || !zoomBtn) return;
+      modalStage.setAttribute('data-zoom', wide ? 'wide' : 'fit');
+      zoomBtn.setAttribute('aria-pressed', wide ? 'true' : 'false');
+      zoomBtn.textContent = wide ? 'Fit width' : 'Zoom in';
+      if (wide) {
+        modalStage.scrollLeft = 0;
+        modalStage.scrollTop = 0;
+      }
+    }
+
+    function openModal(img, trigger) {
+      ensureModal();
+      lastTrigger = trigger;
+      modalImg.src = img.currentSrc || img.src;
+      modalImg.alt = img.alt || '';
+      modalCap.textContent = img.alt || '';
+      modalCap.hidden = !img.alt;
+      var startWide = (window.innerWidth || document.documentElement.clientWidth) <= 768;
+      setZoomMode(startWide);
+      prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      modal.hidden = false;
+      closeBtn.focus();
+    }
+
+    function closeModal() {
+      if (!modal || modal.hidden) return;
+      modal.hidden = true;
+      document.body.style.overflow = prevOverflow;
+      if (lastTrigger && lastTrigger.focus) {
+        lastTrigger.focus();
+      }
+      lastTrigger = null;
+    }
+
+    pngImgs.forEach(function (img) {
+      if (img.closest('.blog-chart-figure')) return;
+      var fig = document.createElement('figure');
+      fig.className = 'blog-chart-figure';
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'blog-chart-trigger';
+      var altSummary = (img.alt || '').trim();
+      btn.setAttribute('aria-label', altSummary ? 'Expand chart: ' + altSummary : 'Expand chart');
+
+      var hint = document.createElement('span');
+      hint.className = 'blog-chart-hint';
+      hint.setAttribute('aria-hidden', 'true');
+      hint.textContent = 'Tap to zoom';
+
+      img.parentNode.insertBefore(fig, img);
+      btn.appendChild(img);
+      btn.appendChild(hint);
+      fig.appendChild(btn);
+
+      btn.addEventListener('click', function () {
+        openModal(img, btn);
+      });
+    });
+  }
+
+  function initBlogRelatedLearning() {
+    var foot = document.querySelector('.site-footer');
+    if (!foot || foot.querySelector('.site-related')) return;
+
+    var path = (location.pathname || '').replace(/\\/g, '/');
+    var m = path.match(/\/(blog\/[^/]+\/)(?:index\.html)?$/);
+    if (!m) return;
+    var currentPath = m[1];
+
+    if (typeof window.fetch !== 'function') return;
+    fetch(ROOT + 'catalog.json')
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (catalog) {
+        var groups = [
+          ['explainers', 'Explainer'],
+          ['3d', '3D'],
+          ['systemDesign', 'System design'],
+          ['tools', 'Tool'],
+          ['blog', 'Blog'],
+          ['interview', 'Interview']
+        ];
+        var all = [];
+        var current = null;
+        groups.forEach(function (pair) {
+          var arr = catalog[pair[0]];
+          if (!Array.isArray(arr)) return;
+          arr.forEach(function (item) {
+            if (!item || !item.path || !item.title) return;
+            var entry = {
+              sectionKey: pair[0],
+              kindLabel: item.kind === 'notebook' ? 'Notebook' : pair[1],
+              path: item.path,
+              title: item.title,
+              desc: item.desc || '',
+              topics: Array.isArray(item.topics) ? item.topics : [],
+              subtopics: Array.isArray(item.subtopics) ? item.subtopics : [],
+              tags: Array.isArray(item.tags) ? item.tags : [],
+              keywords: Array.isArray(item.keywords) ? item.keywords : []
+            };
+            if (entry.path === currentPath) current = entry;
+            all.push(entry);
+          });
+        });
+        if (!current) return;
+
+        function overlapCount(a, b) {
+          if (!a.length || !b.length) return 0;
+          var set = {};
+          for (var i = 0; i < a.length; i++) set[String(a[i]).toLowerCase()] = true;
+          var count = 0;
+          for (var j = 0; j < b.length; j++) {
+            if (set[String(b[j]).toLowerCase()]) count++;
+          }
+          return count;
+        }
+
+        var scored = [];
+        all.forEach(function (item) {
+          if (item.path === current.path) return;
+          var sharedSubtopics = overlapCount(current.subtopics, item.subtopics);
+          if (sharedSubtopics < 1) return;
+          var sharedTopics = overlapCount(current.topics, item.topics);
+          var sharedTags = overlapCount(current.tags, item.tags);
+          var sharedKeywords = overlapCount(current.keywords, item.keywords);
+          scored.push({
+            item: item,
+            sharedSubtopics: sharedSubtopics,
+            sharedTopics: sharedTopics,
+            nonBlog: item.sectionKey !== 'blog' ? 1 : 0,
+            extra: sharedTags * 2 + sharedKeywords
+          });
+        });
+
+        scored.sort(function (a, b) {
+          if (b.sharedSubtopics !== a.sharedSubtopics) return b.sharedSubtopics - a.sharedSubtopics;
+          if (b.sharedTopics !== a.sharedTopics) return b.sharedTopics - a.sharedTopics;
+          if (b.nonBlog !== a.nonBlog) return b.nonBlog - a.nonBlog;
+          return b.extra - a.extra;
+        });
+
+        var picks = scored.slice(0, 3).map(function (s) { return s.item; });
+        if (!picks.length) return;
+
+        var section = document.createElement('section');
+        section.className = 'site-related';
+        section.setAttribute('aria-labelledby', 'site-related-heading');
+
+        var heading = document.createElement('h2');
+        heading.id = 'site-related-heading';
+        heading.className = 'site-related-heading';
+        heading.textContent = 'Related learning';
+        section.appendChild(heading);
+
+        var grid = document.createElement('div');
+        grid.className = 'site-related-grid';
+
+        picks.forEach(function (item) {
+          var a = document.createElement('a');
+          a.className = 'site-related-card';
+          a.href = ROOT + item.path;
+
+          var kind = document.createElement('span');
+          kind.className = 'site-related-kind';
+          kind.textContent = item.kindLabel;
+
+          var title = document.createElement('span');
+          title.className = 'site-related-title';
+          title.textContent = item.title;
+
+          var desc = document.createElement('span');
+          desc.className = 'site-related-desc';
+          desc.textContent = item.desc;
+
+          a.appendChild(kind);
+          a.appendChild(title);
+          if (item.desc) a.appendChild(desc);
+          grid.appendChild(a);
+        });
+
+        section.appendChild(grid);
+        foot.insertBefore(section, foot.firstChild);
+      })
+      .catch(function () {});
+  }
+
   initGlossaryPopups();
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', injectChrome);
+    document.addEventListener('DOMContentLoaded', function () {
+      injectChrome();
+      initBlogEnhancements();
+    });
   } else {
     injectChrome();
+    initBlogEnhancements();
   }
 })();
