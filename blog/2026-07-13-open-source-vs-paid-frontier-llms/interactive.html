@@ -88,7 +88,15 @@
   /* The plot carries 17 labelled points, so it needs a wide canvas for the
      names to resolve without colliding. Prose blocks below stay narrow via
      their own max-width — only the chart panel uses the full width. */
-  .wrap { position: relative; z-index: 1; max-width: 1560px; margin: 0 auto; padding: 52px 28px 72px; }
+  .wrap { position: relative; z-index: 1; max-width: 1560px; margin: 0 auto; padding: calc(var(--site-bar-h, 0px) + 36px) 28px 72px; }
+
+  .back-article {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 600; color: var(--paid); text-decoration: none;
+    margin: 0 0 14px;
+  }
+  .back-article:hover { text-decoration: underline; }
+  .back-article:focus-visible { outline: 2px solid var(--paid); outline-offset: 3px; border-radius: 4px; }
 
   .eyebrow {
     display: inline-flex; align-items: center; gap: 9px;
@@ -149,7 +157,42 @@
   .dot.open { background: var(--open); box-shadow: 0 0 10px var(--open-glow); }
 
   .chart-holder { position: relative; }
-  canvas#c { display: block; width: 100%; height: auto; touch-action: pan-y; }
+  canvas#c { display: block; width: 100%; height: auto; touch-action: pan-y; border-radius: 10px; }
+  canvas#c:focus-visible { outline: 2px solid var(--paid); outline-offset: 2px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+
+  .table-section { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hair); }
+  .table-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
+  .table-title { margin: 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); font-weight: 700; }
+  .table-hint { margin: 0; font-size: 12px; color: var(--ink-3s); }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--hair); border-radius: 12px; background: color-mix(in srgb, var(--bg-1) 65%, transparent); }
+  .table-wrap:focus-visible { outline: 2px solid var(--paid); outline-offset: 2px; }
+  table.models-tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; min-width: 600px; }
+  table.models-tbl th {
+    text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--ink-3s); font-weight: 700; padding: 10px 12px; border-bottom: 1px solid var(--hair);
+    white-space: nowrap;
+  }
+  table.models-tbl th.num, table.models-tbl td.num { text-align: right; }
+  table.models-tbl td { padding: 8px 12px; border-bottom: 1px solid var(--hair); color: var(--ink); vertical-align: middle; }
+  table.models-tbl tbody tr:last-child td { border-bottom: 0; }
+  table.models-tbl tbody tr { cursor: pointer; transition: background .12s; }
+  table.models-tbl tbody tr:hover,
+  table.models-tbl tbody tr.is-active { background: color-mix(in srgb, var(--paid) 11%, transparent); }
+  table.models-tbl tbody tr:focus-visible { outline: 2px solid var(--paid); outline-offset: -2px; background: color-mix(in srgb, var(--paid) 12%, transparent); }
+  .kind-pill {
+    display: inline-block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase;
+    font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  }
+  .kind-pill.paid { background: color-mix(in srgb, var(--paid) 16%, transparent); color: var(--paid); }
+  .kind-pill.open { background: color-mix(in srgb, var(--open) 18%, transparent); color: var(--open); }
+  .fr-pill {
+    display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px;
+    border-radius: 999px; border: 1px dashed var(--frontier); color: var(--ink-2);
+  }
 
   .tip {
     position: absolute; pointer-events: none; opacity: 0; transform: translate(-50%, -118%) scale(.96);
@@ -162,7 +205,7 @@
   .tip.below { transform: translate(-50%, 0) scale(.96); }
   .tip.below.on { transform: translate(-50%, 0) scale(1); }
   @media (max-width: 600px) {
-    .wrap { padding: 26px 14px 44px; }
+    .wrap { padding: calc(var(--site-bar-h, 0px) + 20px) 14px 44px; }
     .masthead { gap: 14px; margin-bottom: 22px; }
     .panel { padding: 14px 12px 10px; border-radius: 14px; }
     .controls { gap: 8px 12px; }
@@ -223,10 +266,11 @@
 <div class="wrap">
   <header class="masthead">
     <div>
+      <a class="back-article" href="./">&larr; Back to article: The Price of Intelligence (July 2026)</a>
       <p class="eyebrow"><span class="pip"></span> Frontier LLMs &middot; December 2026</p>
       <h1>The <span class="em">price</span> of intelligence</h1>
     </div>
-    <p class="lede">The current frontier, plotted by how much a unit of intelligence costs against how capable it is. The horizontal axis is the cost of one Artificial Analysis Intelligence Index task, reasoning tokens included. Hover or tap any point for its exact figures; toggle the axis to see what a dollar of task-cost buys.</p>
+    <p class="lede">The current frontier, plotted by how much a unit of intelligence costs against how capable it is. The horizontal axis is the cost of one Artificial Analysis Intelligence Index task, reasoning tokens included. Hover, tap, or use arrow keys on the chart (or select a row in the table below) for exact figures; toggle the axis to see what a dollar of task-cost buys.</p>
   </header>
 
   <div class="panel">
@@ -253,8 +297,32 @@
     </div>
 
     <div class="chart-holder">
-      <canvas id="c" role="img" aria-label="Interactive scatter plot of frontier language models by cost per intelligence task and capability"></canvas>
+      <canvas id="c" tabindex="0" role="img" aria-label="Interactive scatter plot of frontier language models by cost per intelligence task and capability" aria-describedby="chart-kbd-hint"></canvas>
       <div class="tip" id="tip"></div>
+      <div id="chart-status" class="sr-only" aria-live="polite"></div>
+    </div>
+
+    <div class="table-section">
+      <div class="table-head">
+        <h2 class="table-title">Plotted models (<span id="tbl-count"></span>)</h2>
+        <p class="table-hint" id="chart-kbd-hint">Focus the chart and use Left/Right arrows to step through models, or focus/click any table row to highlight it.</p>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Interactive model figures table">
+        <table class="models-tbl">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Type</th>
+              <th class="num">Index</th>
+              <th class="num">Cost / task</th>
+              <th class="num">Value / $</th>
+              <th class="num">Input / Output</th>
+              <th>Frontier</th>
+            </tr>
+          </thead>
+          <tbody id="models-tbody"></tbody>
+        </table>
+      </div>
     </div>
 
     <div class="foot">
@@ -262,15 +330,13 @@
       <p>Method: x = each model's published cost per Intelligence Index task, at the reasoning setting Artificial Analysis shows by default. The Index has been rebased since earlier versions of this chart, so these scores are not comparable with older ones.</p>
       <p>Plotted: the models in Artificial Analysis's default comparison that publish an Index, a task cost and token prices. Muse Wonder Full and K2 Horizon lack a usable figure and are left out; any model outscored by at least 8 Index points by an equally cheap or cheaper model of the same type (paid or open-weight) is also omitted to keep the chart legible.</p>
       <p class="foot-links">
+        <a href="./">Back to July 2026 article</a>
         <a href="https://artificialanalysis.ai/models">Artificial Analysis model index</a>
       </p>
     </div>
   </div>
 
-  <div class="takeaway">
-    <p>The dashed line is the <b>efficient frontier</b> &mdash; the most intelligence available at each cost-per-task. Five models hold it: Muse Ember 1.1, GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.3 Astra and Claude Fable 5.2.</p>
-    <p><b>Claude Fable 5.2</b> has the highest Index (65), one step above GPT-6.3 Astra (64), at about 4.3 times the cost per task ($26.54 against $6.13). <b>Kimi K3.1 Pro</b> is the highest-scoring open-weight model (47, $3.68 a task), while GPT-6.1 Terra scores 51 at $0.96.</p>
-  </div>
+  <div class="takeaway" id="takeaway"></div>
 </div>
 
 <script>
@@ -330,6 +396,7 @@ function loopBg() { stepBg(); drawBg(); bgRAF = requestAnimationFrame(loopBg); }
      { name: "New Model Name", kind: "paid" | "open",
        idx: <Artificial Analysis Intelligence Index score>,
        cost: <AA "Cost to Run Intelligence Index", total USD>,
+       task: <AA published cost (USD) per Intelligence Index task>,
        input: <AA input price per 1M tokens>,
        output: <AA output price per 1M tokens>,
        lab: "l" | "t",   // optional: force label left / above the dot
@@ -384,21 +451,64 @@ MODELS.forEach(m => m.per = m.idx / m.task);
 /* ---------- chart ---------- */
 const cvs = document.getElementById("c"), ctx = cvs.getContext("2d");
 const tip = document.getElementById("tip"), holder = cvs.parentElement;
+const statusEl = document.getElementById("chart-status");
+const tbodyEl = document.getElementById("models-tbody");
+const tblCountEl = document.getElementById("tbl-count");
+const takeawayEl = document.getElementById("takeaway");
 let W = 0, H = 0, dpr = 1, filter = "all", mode = "index";
 let placed = [], hover = -1, intro = 0, introRAF = 0;
 let pad = { l: 78, r: 58, t: 52, b: 62 };
-// Domain brackets the live data ($0.077 to $26.54 a task) with enough slack
-// for the outermost labels to sit outside their dots.
-const X_MIN = 0.05, X_MAX = 70, lx = v => Math.log10(v);
-const XT = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
+const lx = v => Math.log10(v);
 
 function shown(m) { return filter === "all" || m.kind === filter; }
+function xDomain() {
+  const vis = MODELS.filter(shown);
+  const src = vis.length ? vis : MODELS;
+  const minT = Math.min(...src.map(m => m.task));
+  const maxT = Math.max(...src.map(m => m.task));
+  const padLow = minT * 0.65;
+  const padHigh = maxT * 2.3;
+  const snapDown = v => {
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const m of [5, 2, 1]) if (m * p <= v) return Number((m * p).toPrecision(6));
+    return p;
+  };
+  const snapUp = v => {
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const m of [1, 2, 5, 10]) if (m * p >= v) return Number((m * p).toPrecision(6));
+    return 10 * p;
+  };
+  return [snapDown(padLow), snapUp(padHigh)];
+}
+function xTicks(xMin, xMax, compact) {
+  const mults = compact ? [1] : [1, 2, 5];
+  const pMin = Math.floor(Math.log10(xMin)) - 1;
+  const pMax = Math.ceil(Math.log10(xMax)) + 1;
+  const ticks = [];
+  for (let p = pMin; p <= pMax; p++) {
+    const base = Math.pow(10, p);
+    for (const m of mults) {
+      const v = Number((m * base).toPrecision(6));
+      if (v > xMin * 1.05 && v < xMax * 0.92) ticks.push(v);
+    }
+  }
+  return ticks;
+}
 function yDomain() {
-  if (mode === "index") return [10, 70];
-  return [0, Math.max(...MODELS.filter(shown).map(m => m.per)) * 1.12];
+  const vis = MODELS.filter(shown);
+  const src = vis.length ? vis : MODELS;
+  if (mode === "index") {
+    const minI = Math.min(...src.map(m => m.idx));
+    const maxI = Math.max(...src.map(m => m.idx));
+    const step = (maxI - minI) <= 25 ? 5 : 10;
+    const lo = Math.max(0, Math.floor((minI - 2) / step) * step);
+    const hi = Math.ceil((maxI + 2) / step) * step;
+    return [lo, Math.max(lo + step, hi)];
+  }
+  return [0, Math.max(...src.map(m => m.per)) * 1.12];
 }
 function yVal(m) { return mode === "index" ? m.idx : m.per; }
-function sx(p) { return pad.l + (lx(p) - lx(X_MIN)) / (lx(X_MAX) - lx(X_MIN)) * (W - pad.l - pad.r); }
+function sx(p) { const [xMin, xMax] = xDomain(); return pad.l + (lx(p) - lx(xMin)) / (lx(xMax) - lx(xMin)) * (W - pad.l - pad.r); }
 function sy(v) { const [a, b] = yDomain(); return H - pad.b - (v - a) / (b - a) * (H - pad.t - pad.b); }
 // Sub-$0.10/task models need three decimals so sub-cent differences stay distinct.
 function fmtUsd(v) { return "$" + (v < 0.1 ? v.toFixed(3) : v.toFixed(2)); }
@@ -439,29 +549,35 @@ function draw() {
   const cInk = css("--ink"), cInk3 = css("--ink-3s"), cGrid = css("--grid");
   const cPaid = css("--paid"), cOpen = css("--open"), cFront = css("--frontier");
   const cPg = css("--paid-glow"), cOg = css("--open-glow");
+  const [xMin, xMax] = xDomain();
   const [ya, yb] = yDomain();
 
-  // quadrants (index mode): split at $2/task and index 40
+  // quadrants (index mode): split at $2/task and index 40 when inside the dynamic domain
   if (mode === "index") {
-    const qx = sx(2), qy = sy(40);
-    const top = sy(yDomain()[1]), bot = H - pad.b, right = W - pad.r;
-    // ideal: capable & cheap (top-left) — strongest tint
-    ctx.globalAlpha = .11; ctx.fillStyle = cOg;
-    ctx.fillRect(pad.l, top, qx - pad.l, qy - top);
-    // premium frontier (top-right) — faint cool tint
-    ctx.globalAlpha = .05; ctx.fillStyle = cPg;
-    ctx.fillRect(qx, top, right - qx, qy - top);
-    // poor value (bottom-right) — faint warm tint
-    ctx.globalAlpha = .05; ctx.fillStyle = "#ff7a59";
-    ctx.fillRect(qx, qy, right - qx, bot - qy);
+    const hasQx = 2 > xMin && 2 < xMax;
+    const hasQy = 40 > ya && 40 < yb;
+    const qx = Math.max(pad.l, Math.min(W - pad.r, sx(2)));
+    const qy = Math.max(sy(yb), Math.min(H - pad.b, sy(40)));
+    const top = sy(yb), bot = H - pad.b, right = W - pad.r;
+    if (hasQx && hasQy) {
+      // ideal: capable & cheap (top-left) — strongest tint
+      ctx.globalAlpha = .11; ctx.fillStyle = cOg;
+      ctx.fillRect(pad.l, top, qx - pad.l, qy - top);
+      // premium frontier (top-right) — faint cool tint
+      ctx.globalAlpha = .05; ctx.fillStyle = cPg;
+      ctx.fillRect(qx, top, right - qx, qy - top);
+      // poor value (bottom-right) — faint warm tint
+      ctx.globalAlpha = .05; ctx.fillStyle = "#ff7a59";
+      ctx.fillRect(qx, qy, right - qx, bot - qy);
+    }
     ctx.globalAlpha = 1;
     // quadrant boundary crosshair
     ctx.strokeStyle = cGrid; ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
-    ctx.beginPath(); ctx.moveTo(qx, top); ctx.lineTo(qx, bot); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(pad.l, qy); ctx.lineTo(right, qy); ctx.stroke();
+    if (hasQx) { ctx.beginPath(); ctx.moveTo(qx, top); ctx.lineTo(qx, bot); ctx.stroke(); }
+    if (hasQy) { ctx.beginPath(); ctx.moveTo(pad.l, qy); ctx.lineTo(right, qy); ctx.stroke(); }
     ctx.setLineDash([]);
     // corner labels (no room for them on a phone)
-    if (W >= 600) {
+    if (W >= 600 && hasQx && hasQy) {
     ctx.font = "700 10px ui-sans-serif, system-ui, sans-serif";
     ctx.textBaseline = "top";
     ctx.fillStyle = cOpen; ctx.textAlign = "left";
@@ -480,7 +596,14 @@ function draw() {
   const fsz = W < 600 ? 11 : 12;
   ctx.textAlign = "right"; ctx.textBaseline = "middle";
   ctx.font = fsz + "px ui-sans-serif, system-ui, sans-serif";
-  const yt = mode === "index" ? [10, 20, 30, 40, 50, 60, 70] : niceTicks(ya, yb);
+  let yt;
+  if (mode === "index") {
+    const step = (yb - ya) <= 35 ? 5 : 10;
+    yt = [];
+    for (let v = ya; v <= yb; v += step) yt.push(v);
+  } else {
+    yt = niceTicks(ya, yb);
+  }
   for (const v of yt) {
     const y = sy(v);
     ctx.strokeStyle = cGrid; ctx.lineWidth = 1;
@@ -488,7 +611,7 @@ function draw() {
     ctx.fillStyle = cInk3; ctx.fillText(mode === "index" ? v : v.toFixed(0), pad.l - (W < 600 ? 7 : 11), y);
   }
   ctx.textAlign = "center"; ctx.textBaseline = "top";
-  for (const v of (W < 600 ? [0.1, 1, 10] : XT)) { ctx.fillStyle = cInk3; ctx.fillText(fmtTick(v), sx(v), H - pad.b + 10); }
+  for (const v of xTicks(xMin, xMax, W < 600)) { ctx.fillStyle = cInk3; ctx.fillText(fmtTick(v), sx(v), H - pad.b + 10); }
 
   // axis titles
   ctx.fillStyle = cInk3; ctx.font = "600 " + fsz + "px ui-sans-serif, system-ui, sans-serif";
@@ -498,10 +621,10 @@ function draw() {
   ctx.textBaseline = "middle"; ctx.fillText(mode === "index" ? "Intelligence Index" : "Index points per task-$", 0, 0);
   ctx.restore();
 
-  // frontier (draws in with intro)
+  // frontier (draws in with intro — including single-point frontiers)
   const fr = frontierPoints();
   let frontierBox = null;
-  if (fr.length > 1) {
+  if (fr.length >= 1) {
     ctx.save();
     const endX = pad.l + (W - pad.l - pad.r) * intro;
     ctx.beginPath(); ctx.rect(0, 0, endX, H); ctx.clip();
@@ -579,7 +702,7 @@ function draw() {
   // segment contributes one horizontal and one vertical bar. Without this, the
   // names sitting on the frontier get a dash drawn straight through them and
   // read as struck-through text.
-  if (fr.length > 1) {
+  if (fr.length >= 1) {
     const fx = m => sx(m.task), fy = m => sy(yVal(m));
     for (let i = 1; i < fr.length; i++) {
       const x0 = fx(fr[i - 1]), x1 = fx(fr[i]), y0 = fy(fr[i - 1]), y1 = fy(fr[i]);
@@ -685,38 +808,181 @@ function runIntro() {
   introRAF = requestAnimationFrame(step);
 }
 
+/* ---------- dynamic takeaway + accessible point details ---------- */
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function joinNames(names) {
+  if (names.length <= 1) return names[0] || "";
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+function fmtPerDollar(v) { return v >= 100 ? Math.round(v).toString() : v.toFixed(1); }
+
+function updateTakeaway() {
+  if (!takeawayEl) return;
+  const vis = MODELS.filter(shown);
+  if (!vis.length) {
+    takeawayEl.innerHTML = "<p>No models match the active filter.</p>";
+    return;
+  }
+  const fr = frontierPoints();
+  const scopeLabel = filter === "open" ? "open-weight models" : filter === "paid" ? "paid models" : "plotted models";
+  const metricLabel = mode === "index" ? "intelligence per task" : "Index points per task-$";
+  const frNames = joinNames(fr.map(m => `<b>${esc(m.name)}</b>`));
+
+  const p1 = fr.length === 1
+    ? `One model holds the dashed <b>efficient frontier</b> on ${metricLabel} across ${scopeLabel}: ${frNames} (${fmtPerDollar(fr[0].per)} pts/$ at ${fmtUsd(fr[0].task)}/task, Index ${fmtIdx(fr[0].idx)}).`
+    : `Across ${scopeLabel}, ${fr.length} models hold the dashed <b>efficient frontier</b> on ${metricLabel}: ${frNames}.`;
+
+  const byIdx = vis.slice().sort((a, b) => b.idx - a.idx || a.task - b.task);
+  const topIdx = byIdx[0];
+  const byCost = vis.slice().sort((a, b) => a.task - b.task);
+  const cheapest = byCost[0];
+  const byPer = vis.slice().sort((a, b) => b.per - a.per);
+  const topPer = byPer[0];
+
+  let p2;
+  if (mode === "index") {
+    if (filter === "all") {
+      const topOpen = vis.filter(m => m.kind === "open").sort((a, b) => b.idx - a.idx)[0];
+      const runnerPaid = byIdx[1];
+      const ratio = runnerPaid ? (topIdx.task / runnerPaid.task).toFixed(1) : "1.0";
+      p2 = `<b>${esc(topIdx.name)}</b> leads on Index (${fmtIdx(topIdx.idx)} at ${fmtUsd(topIdx.task)}/task)`
+        + (runnerPaid ? `, ${fmtIdx(topIdx.idx - runnerPaid.idx)} point${topIdx.idx - runnerPaid.idx === 1 ? "" : "s"} above <b>${esc(runnerPaid.name)}</b> (${fmtIdx(runnerPaid.idx)} at ${fmtUsd(runnerPaid.task)}), at ${ratio}&times; the cost per task.` : ".")
+        + (topOpen ? ` <b>${esc(topOpen.name)}</b> leads open weights (Index ${fmtIdx(topOpen.idx)}, ${fmtUsd(topOpen.task)}/task).` : "");
+    } else {
+      const spread = (topIdx.task / cheapest.task).toFixed(1);
+      p2 = `<b>${esc(topIdx.name)}</b> has the highest Index (${fmtIdx(topIdx.idx)} at ${fmtUsd(topIdx.task)}/task), while <b>${esc(cheapest.name)}</b> is the lowest-cost entry (Index ${fmtIdx(cheapest.idx)} at ${fmtUsd(cheapest.task)}/task &mdash; a ${spread}&times; task-cost span).`;
+    }
+  } else {
+    const secondPer = byPer[1];
+    p2 = `<b>${esc(topPer.name)}</b> delivers the most value per task dollar at <b>${fmtPerDollar(topPer.per)} pts/$</b> (Index ${fmtIdx(topPer.idx)} at ${fmtUsd(topPer.task)}/task)`
+      + (secondPer ? `, ahead of <b>${esc(secondPer.name)}</b> (${fmtPerDollar(secondPer.per)} pts/$).` : ".")
+      + ` Highest-Index <b>${esc(topIdx.name)}</b> yields ${fmtPerDollar(topIdx.per)} pts/$.`;
+  }
+
+  const dominated = vis.length - fr.length;
+  const p3 = `Showing <b>${vis.length}</b> ${scopeLabel} spanning ${fmtUsd(cheapest.task)} to ${fmtUsd(byCost[byCost.length - 1].task)} per task; ${dominated} sit${dominated === 1 ? "s" : ""} below the frontier (higher cost without higher ${mode === "index" ? "Index" : "value/$"}).`;
+
+  takeawayEl.innerHTML = `<p>${p1}</p><p>${p2}</p><p>${p3}</p>`;
+}
+
+function showPointTooltip(idx) {
+  hover = idx;
+  draw();
+  updateTableActive();
+  if (idx >= 0 && shown(MODELS[idx])) {
+    const m = MODELS[idx], p = placed.find(q => q.i === idx);
+    tip.innerHTML = "<b>" + esc(m.name) + "</b><br><span class='row'>Index " + fmtIdx(m.idx) + " &middot; " + fmtUsd(m.task) + "/task &middot; " + fmtPerDollar(m.per) + " pts/$</span><br><span class='row'>Input " + fmtPerM(m.input) + " &middot; Output " + fmtPerM(m.output) + "</span><br><span class='tag " + m.kind + "'>" + (m.kind === "paid" ? "Paid" : "Open weight") + "</span>";
+    tip.classList.add("on");
+    if (p) {
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      const flip = p.y - th - 16 < 0;
+      tip.classList.toggle("below", flip);
+      tip.style.left = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, p.x)) + "px";
+      tip.style.top = (flip ? p.y + 14 : p.y) + "px";
+    }
+    if (statusEl) {
+      statusEl.textContent = `${m.name}, ${m.kind === "paid" ? "Paid" : "Open weight"}, Index ${fmtIdx(m.idx)}, ${fmtUsd(m.task)} per task, ${fmtPerDollar(m.per)} points per dollar, input ${fmtPerM(m.input)}, output ${fmtPerM(m.output)}.`;
+    }
+  } else {
+    tip.classList.remove("on", "below");
+    if (statusEl) statusEl.textContent = "";
+  }
+}
+
+function updateTableActive() {
+  if (!tbodyEl) return;
+  tbodyEl.querySelectorAll("tr").forEach(tr => {
+    tr.classList.toggle("is-active", Number(tr.dataset.idx) === hover);
+  });
+}
+
+function renderTable() {
+  if (!tbodyEl) return;
+  const frSet = new Set(frontierPoints());
+  const rows = MODELS
+    .map((m, i) => ({ m, i }))
+    .filter(({ m }) => shown(m))
+    .sort((a, b) => yVal(b.m) - yVal(a.m) || a.m.task - b.m.task);
+  if (tblCountEl) tblCountEl.textContent = `${rows.length}`;
+  tbodyEl.innerHTML = rows.map(({ m, i }) => `
+    <tr tabindex="0" data-idx="${i}" aria-label="${esc(m.name)}: Index ${fmtIdx(m.idx)}, ${fmtUsd(m.task)} per task, ${fmtPerDollar(m.per)} points per dollar${frSet.has(m) ? ', on efficient frontier' : ''}">
+      <td><strong>${esc(m.name)}</strong></td>
+      <td><span class="kind-pill ${m.kind}">${m.kind === "paid" ? "Paid" : "Open"}</span></td>
+      <td class="num">${fmtIdx(m.idx)}</td>
+      <td class="num">${fmtUsd(m.task)}</td>
+      <td class="num">${fmtPerDollar(m.per)}</td>
+      <td class="num">${fmtPerM(m.input)} / ${fmtPerM(m.output)}</td>
+      <td>${frSet.has(m) ? '<span class="fr-pill">Frontier</span>' : '&mdash;'}</td>
+    </tr>`).join("");
+  tbodyEl.querySelectorAll("tr").forEach(tr => {
+    const idx = Number(tr.dataset.idx);
+    tr.addEventListener("mouseenter", () => showPointTooltip(idx));
+    tr.addEventListener("focus", () => showPointTooltip(idx));
+    tr.addEventListener("click", () => showPointTooltip(hover === idx ? -1 : idx));
+    tr.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showPointTooltip(hover === idx ? -1 : idx); }
+      else if (e.key === "Escape") { showPointTooltip(-1); }
+    });
+  });
+  updateTableActive();
+}
+if (tbodyEl) tbodyEl.addEventListener("mouseleave", () => showPointTooltip(-1));
+
+function visibleByCost() {
+  return MODELS.map((m, i) => ({ m, i })).filter(({ m }) => shown(m)).sort((a, b) => a.m.task - b.m.task);
+}
+
 /* ---------- interaction ---------- */
 function onMove(e) {
   const r = cvs.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
   let best = -1, bd = 24 * 24;
   for (const p of placed) { if (!p.vis) continue; const d = (p.x - mx) ** 2 + (p.y - my) ** 2; if (d < bd) { bd = d; best = p.i; } }
-  if (best !== hover) { hover = best; draw(); }
-  if (best >= 0) {
-    const m = MODELS[best], p = placed.find(q => q.i === best);
-    tip.innerHTML = "<b>" + m.name + "</b><br><span class='row'>Index " + fmtIdx(m.idx) + " &middot; " + fmtUsd(m.task) + "/task</span><br><span class='row'>Input " + fmtPerM(m.input) + " &middot; Output " + fmtPerM(m.output) + "</span><br><span class='tag " + m.kind + "'>" + (m.kind === "paid" ? "Paid" : "Open weight") + "</span>";
-    tip.classList.add("on");
-    const tw = tip.offsetWidth, th = tip.offsetHeight;
-    const flip = p.y - th - 16 < 0;
-    tip.classList.toggle("below", flip);
-    tip.style.left = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, p.x)) + "px";
-    tip.style.top = (flip ? p.y + 14 : p.y) + "px";
-    cvs.style.cursor = "pointer";
-  } else { tip.classList.remove("on", "below"); cvs.style.cursor = "default"; }
+  if (best !== hover) showPointTooltip(best);
+  else if (best >= 0) showPointTooltip(best);
+  cvs.style.cursor = best >= 0 ? "pointer" : "default";
 }
 cvs.addEventListener("pointermove", onMove);
 cvs.addEventListener("pointerdown", onMove);
-cvs.addEventListener("pointerleave", () => { hover = -1; tip.classList.remove("on", "below"); draw(); });
+cvs.addEventListener("pointerleave", () => { showPointTooltip(-1); cvs.style.cursor = "default"; });
+cvs.addEventListener("keydown", e => {
+  const vis = visibleByCost();
+  if (!vis.length) return;
+  const pos = vis.findIndex(v => v.i === hover);
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+    e.preventDefault();
+    showPointTooltip(vis[(pos + 1) % vis.length].i);
+  } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+    e.preventDefault();
+    showPointTooltip(vis[(pos <= 0 ? vis.length : pos) - 1].i);
+  } else if (e.key === "Home") {
+    e.preventDefault();
+    showPointTooltip(vis[0].i);
+  } else if (e.key === "End") {
+    e.preventDefault();
+    showPointTooltip(vis[vis.length - 1].i);
+  } else if (e.key === "Escape") {
+    showPointTooltip(-1);
+  }
+});
+cvs.addEventListener("blur", () => showPointTooltip(-1));
 
 document.querySelectorAll("[data-filter]").forEach(b => b.addEventListener("click", () => {
   filter = b.dataset.filter;
-  hover = -1; tip.classList.remove("on", "below");
+  showPointTooltip(-1);
   document.querySelectorAll("[data-filter]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  updateTakeaway();
+  renderTable();
   draw();
 }));
 document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {
   mode = b.dataset.mode;
-  hover = -1; tip.classList.remove("on", "below");
+  showPointTooltip(-1);
   document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  updateTakeaway();
+  renderTable();
   if (!REDUCED) { intro = 0; runIntro(); } else draw();
 }));
 
@@ -732,6 +998,8 @@ document.addEventListener("visibilitychange", () => {
 
 initBg();
 if (REDUCED) { drawBg(); } else { loopBg(); setTimeout(settle, 5200); }
+updateTakeaway();
+renderTable();
 resize();
 runIntro();
 </script>

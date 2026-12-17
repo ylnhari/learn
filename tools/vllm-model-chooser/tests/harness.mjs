@@ -62,15 +62,18 @@ export function loadApp({ search = '' } = {}) {
     'MODELS_DATA', 'GPU_CONFIG', 'GPU_QUANT_COMPAT',
     'normalizePrec', 'isPrecCompatible', 'precSupportLevel',
     'getGPUVRAM', 'getMemUtil',
-    'estKVCacheGB', 'modelFitsGPU', 'maxConcurrentRequests', 'filterModels',
+    'estKVCacheGB', 'modelFitsGPU', 'tpFeasibility', 'maxConcurrentRequests', 'filterModels',
     'DEFAULT_MEM_UTIL', 'TIGHT_HEADROOM_GB_PER_GPU', 'currentGPUFilter',
   ];
-  const wrapped = `${data}\n${code}\n;globalThis.__app = { ${exported.join(', ')} };`;
+  const wrapped = `${data}\n${code}\n;globalThis.__app = { ${exported.join(', ')}, getFilteredModels: () => filteredModels };`;
   vm.runInContext(wrapped, sandbox);
 
   return {
     ...sandbox.__app,
     setGpuType(v) { document.getElementById('gpuTypeSelect').value = v; },
+    setQuantFilter(v) { document.getElementById('quantFilter').value = v; },
+    setContextFilter(v) { document.getElementById('contextFilter').value = String(v); },
+    setGPUFilter(n) { sandbox.setGPUFilter(n); },
     setKVContext(v) { document.getElementById('kvContextSelect').value = String(v); },
     setKVDtype(v) { document.getElementById('kvDtypeSelect').value = v; },
     setMemUtil(v) { document.getElementById('memUtilSelect').value = String(v); },

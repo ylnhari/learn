@@ -118,7 +118,7 @@ data-driven and update themselves.
 The app mirrors vLLM's own accounting:
 
 ```
-budget        = physical × gpu-memory-utilization   # #memUtilSelect, default 0.92 (vLLM's own)
+budget        = physical × gpu-memory-utilization   # #memUtilSelect, default 0.92 (non-extensible fallback; 1.0 w/ extensible KV)
 KV pool       ≤ budget − weights                    # vLLM fills this greedily
 ```
 

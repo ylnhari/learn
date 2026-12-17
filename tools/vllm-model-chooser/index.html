@@ -341,11 +341,11 @@
                     </select>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 max-w-full">
-                    <span class="text-sm vmc-muted font-medium" title="vLLM's --gpu-memory-utilization: the fraction of each GPU the whole vLLM instance may use (weights + activations + CUDA graphs + KV cache). vLLM's own default is 0.92.">Mem util:</span>
+                    <span class="text-sm vmc-muted font-medium" title="vLLM's --gpu-memory-utilization: the fraction of each GPU the whole vLLM instance may use (weights + activations + CUDA graphs + KV cache). In vllm/config/cache.py, 0.92 is the non-extensible KV-cache fallback (1.0 when extensible KV cache is enabled).">Mem util:</span>
                     <select id="memUtilSelect" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm max-w-full">
                         <option value="0.85">0.85</option>
                         <option value="0.90">0.90</option>
-                        <option value="0.92" selected>0.92 (vLLM default)</option>
+                        <option value="0.92" selected>0.92 (static preset)</option>
                         <option value="0.95">0.95</option>
                         <option value="0.98">0.98</option>
                     </select>
@@ -472,11 +472,14 @@
                         <div class="min-w-0">
                             <div class="font-semibold mb-1">Does it fit on N GPUs?</div>
                             <p class="text-sm vmc-muted">
-                                <span class="vmc-ok font-semibold">✓</span> = model weights (plus the KV cache,
-                                if you switched the KV estimate on) sit inside the budget: physical VRAM ×
-                                memory utilization. <span class="vmc-bad font-semibold">✗</span>
-                                = too large, or the quantization format isn't supported on that GPU at all. Hover any
-                                verdict for the arithmetic behind it.
+                                <span class="vmc-ok font-semibold">✓</span> = aggregate VRAM across N GPUs
+                                (N × physical × memory utilization) fits weights plus KV cache, the requested
+                                precision is supported on that GPU, and the KV context does not exceed the
+                                model's context limit. Single GPU (1×) needs no tensor-parallel split;
+                                2×/4×/8× are standard power-of-2 TP candidates (attention-head divisibility is
+                                not validated); 3×/5×/6×/7× are aggregate VRAM only.
+                                <span class="vmc-bad font-semibold">✗</span> = exceeds VRAM, exceeds context
+                                limit, or precision unsupported. Hover any verdict for the arithmetic behind it.
                             </p>
                         </div>
                     </div>

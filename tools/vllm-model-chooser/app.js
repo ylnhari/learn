@@ -25,7 +25,7 @@ function precSupportLevel(prec, gpuType) {
     const map = GPU_QUANT_COMPAT[gpuType];
     if (!map) return 'native';          // unknown GPU → fail-safe
     const norm = normalizePrec(prec);
-    if (!norm) return 'native';         // unknown format → fail-safe
+    if (!norm) return null;             // unknown format must never be classified as native support
     return map[norm] || null;
 }
 
@@ -50,7 +50,7 @@ function isPrecCompatible(prec, gpuType) {
 // sourced way to estimate it from the data this app carries, so it is deliberately
 // NOT modelled: the KV pool shown is an UPPER BOUND and is labelled as one.
 // Docs: https://docs.vllm.ai/en/latest/configuration/engine_args.html
-const DEFAULT_MEM_UTIL = 0.92;     // vLLM's own default (vllm/config/cache.py)
+const DEFAULT_MEM_UTIL = 0.92;     // vLLM's non-extensible KV-cache default (vllm/config/cache.py: 1.0 with extensible KV cache, 0.92 otherwise)
 
 // HEURISTIC WARNING BAND — NOT a subtracted quantity. Nothing is ever taken off the
 // budget; the fit check stays `weights + kv <= usable`. A fit whose leftover headroom
@@ -149,13 +149,38 @@ let currentTypeFilter = 'all';
 let currentContextFilter = 0;
 let currentContextLength = 4096;
 
-// Dual check: BOTH VRAM capacity AND quantization format compatibility must pass.
-// weights + KV must fit under the budget (physical × gpu-memory-utilization).
+// Distinguish aggregate VRAM capacity fit across N GPUs from validated Tensor
+// Parallelism (--tensor-parallel-size N) feasibility. 1× needs no TP split;
+// 2×/4×/8× are standard power-of-2 TP candidates whose head-divisibility is not
+// validated from VRAM math alone; 3×/5×/6×/7× are aggregate VRAM only.
+function tpFeasibility(model, gpus) {
+    if (gpus === 1) {
+        return { status: 'single_gpu', validated: true, note: 'Single GPU (TP=1, no tensor-parallel split)' };
+    }
+    if (Array.isArray(model?.validatedTP) && model.validatedTP.includes(gpus)) {
+        return { status: 'validated_tp', validated: true, note: `Validated TP=${gpus}` };
+    }
+    if (gpus === 2 || gpus === 4 || gpus === 8) {
+        return {
+            status: 'pow2_unvalidated',
+            validated: false,
+            note: `Aggregate VRAM fit; verify TP=${gpus} attention-head divisibility in vLLM recipe/config`,
+        };
+    }
+    return {
+        status: 'aggregate_only',
+        validated: false,
+        note: `Aggregate VRAM only — non-power-of-2 (${gpus}×) typically fails TP head divisibility; use PP or next power-of-2 TP`,
+    };
+}
+
+// Dual check: precision filter + context limit + VRAM capacity + quantization
+// compatibility. weights + KV must fit under the budget (physical × gpu-memory-utilization).
 // Returns the numbers the UI needs to *explain* the verdict, so the card's bar and its
 // ✓/✗ can never tell different stories:
-//   { fits, variant?, level?, reason?, weights, prec, kv, usable, headroom?, tight? }
-// `weights` is the precision actually selected on a fit, or the smallest candidate on a
-// miss (i.e. the model's best case — "even its smallest quantization overflows").
+//   { fits, variant?, level?, reason?, weights, prec, kv, usable, headroom?, tight?, fitScope?, tpStatus?, tpValidated?, tpNote? }
+// `weights` is the precision actually selected on a fit, or the smallest matching candidate
+// on a miss (i.e. the model's best case within the requested precision).
 // `prec` names the precision `weights` belongs to, so the UI never labels a variant's
 // size with the base precision.
 // On a fit, `headroom` = usable − weights − kv (what is left for the activation /
@@ -163,14 +188,50 @@ let currentContextLength = 4096;
 // TIGHT_HEADROOM_GB_PER_GPU × gpus. A tight fit is STILL a fit — it is a warning,
 // never a rejection, and nothing is subtracted from the budget. On a miss, `tight`
 // is undefined.
-function modelFitsGPU(model, gpus) {
-    if (gpus === 0) return { fits: true, reason: "Any configuration" };
-    const gpuType = document.getElementById('gpuTypeSelect')?.value || 'L4-24GB';
-    const usable = getGPUVRAM(gpus);
-    const kv = estKVCacheGB(model, getKVContextTokens());
-    let vramWouldFit = false;   // did any precision fit on VRAM but get blocked by the quant gate?
+function modelFitsGPU(model, gpus, opts = {}) {
+    const gpuType = opts.gpuType || document.getElementById('gpuTypeSelect')?.value || 'L4-24GB';
+    const quantFilter = opts.quant ?? (document.getElementById('quantFilter')?.value || 'all');
+    const kvTokens = opts.kvTokens ?? getKVContextTokens();
+    const kv = estKVCacheGB(model, kvTokens);
 
-    const candidates = [{ prec: model.prec, vram: model.vram, base: true }, ...(model.variants || [])];
+    // Filter checkpoint candidates by requested precision BEFORE VRAM / GPU-compat checks
+    // so e.g. 1× H100 + BF16 cannot silently match an FP8 variant, and 1× H100 + NVFP4
+    // cannot silently match a BF16 variant.
+    const allCandidates = [{ prec: model.prec, vram: model.vram, base: true }, ...(model.variants || [])];
+    const reqNorm = quantFilter !== 'all' ? normalizePrec(quantFilter) : null;
+    const candidates = quantFilter !== 'all'
+        ? allCandidates.filter(c => reqNorm && normalizePrec(c.prec || model.prec) === reqNorm)
+        : allCandidates;
+    const smallest = candidates.filter(c => c.vram).sort((a, b) => a.vram - b.vram)[0];
+    const usable = gpus > 0 ? getGPUVRAM(gpus) : undefined;
+
+    if (candidates.length === 0) {
+        return {
+            fits: false,
+            reason: 'quant',
+            weights: model.vram,
+            prec: quantFilter,
+            kv, usable,
+        };
+    }
+
+    // Explicit context-limit check: a model cannot serve a KV target exceeding its contextLength.
+    if (kvTokens > 0 && model.contextLength && kvTokens > model.contextLength) {
+        const ref = smallest || candidates[0];
+        return {
+            fits: false,
+            reason: 'context',
+            weights: ref ? ref.vram : model.vram,
+            prec: ref ? (ref.prec || model.prec) : model.prec,
+            kv, usable,
+            maxContext: model.contextLength,
+        };
+    }
+
+    if (gpus === 0) return { fits: true, reason: "Any configuration" };
+
+    let vramWouldFit = false;   // did any matching precision fit on VRAM but get blocked by the quant gate?
+
     for (const c of candidates) {
         if (!c.vram) continue;
         if (c.vram + kv > usable) continue;
@@ -178,10 +239,18 @@ function modelFitsGPU(model, gpus) {
         if (level === null) { vramWouldFit = true; continue; }   // blocked by quant gate
         const headroom = usable - c.vram - kv;
         const tight = headroom < TIGHT_HEADROOM_GB_PER_GPU * gpus;
-        const base = { fits: true, level, weights: c.vram, prec: c.prec || model.prec, kv, usable, headroom, tight };
+        const tp = tpFeasibility(model, gpus);
+        const base = {
+            fits: true, level,
+            weights: c.vram, prec: c.prec || model.prec,
+            kv, usable, headroom, tight,
+            fitScope: 'aggregate_vram',
+            tpStatus: tp.status,
+            tpValidated: tp.validated,
+            tpNote: tp.note,
+        };
         return c.base ? base : { ...base, variant: c };
     }
-    const smallest = candidates.filter(c => c.vram).sort((a, b) => a.vram - b.vram)[0];
     return {
         fits: false,
         reason: vramWouldFit ? 'quant' : 'vram',
@@ -206,15 +275,18 @@ function filterModels() {
     const contextFilter = parseInt(document.getElementById('contextFilter')?.value || '0');
     const searchQuery = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
 
+    const kvTokens = getKVContextTokens();
+
     filteredModels = MODELS_DATA.filter(model => {
+        if (kvTokens > 0 && model.contextLength && kvTokens > model.contextLength) return false;
         if (currentGPUFilter > 0) {
             const fits = modelFitsGPU(model, currentGPUFilter);
             if (!fits.fits) return false;
         }
         if (quantFilter !== 'all') {
             const norm = normalizePrec(quantFilter);
-            const matchesPrec = normalizePrec(model.prec) === norm
-                || model.variants.some(v => normalizePrec(v.prec) === norm);
+            const matchesPrec = norm && (normalizePrec(model.prec) === norm
+                || model.variants.some(v => normalizePrec(v.prec) === norm));
             if (!matchesPrec) return false;
         }
         if (typeFilter !== 'all' && model.type !== typeFilter) return false;
@@ -296,9 +368,11 @@ function fitTooltip(result, gpus, gpuConfig) {
         const tight = result.tight
             ? ` — TIGHT: only ${fmtGB(result.headroom)} GB to spare (under the ${TIGHT_HEADROOM_GB_PER_GPU} GB/GPU heuristic); vLLM's measured activation/CUDA-graph peak may not fit — lower --max-num-batched-tokens / --max-model-len or pick a smaller quantization`
             : '';
-        return `Fits on ${where} via ${via}${sw}${kv}${tight}`;
+        const tp = result.tpNote ? ` — ${result.tpNote}` : '';
+        return `Fits on ${where} via ${via}${sw}${kv}${tight}${tp}`;
     }
-    if (result.reason === 'quant') return `Would fit VRAM on ${where}, but the required format is unsupported on this GPU`;
+    if (result.reason === 'context') return `Requested ${formatContextLength(getKVContextTokens())} context exceeds model limit (${formatContextLength(result.maxContext)})`;
+    if (result.reason === 'quant') return `No compatible checkpoint on ${where} for the requested precision`;
     return `Exceeds available VRAM on ${where} (needs ${fmtGB(result.weights + result.kv)}GB)`;
 }
 
@@ -352,9 +426,13 @@ function renderModels() {
         if (currentGPUFilter === 0) {
             let min = null;
             for (let g = 1; g <= 8; g++) { if (modelFitsGPU(model, g).fits) { min = g; break; } }
+            const po2Min = [1, 2, 4, 8].find(g => modelFitsGPU(model, g).fits) || null;
+            const tpHint = min && po2Min && po2Min !== min
+                ? ` <span class="vmc-subtle">(next Po2 TP: ${po2Min}×)</span>`
+                : (min && min > 1 ? ` <span class="vmc-subtle">(agg. VRAM; TP unvalidated)</span>` : '');
             budgetHTML = `
             <div class="mb-4 text-xs vmc-muted">
-                Minimum to fit: <span class="${min ? 'vmc-ok' : 'vmc-bad'} font-semibold">${min ? `${min}× ${gpuConfig.name}` : `won't fit on 8× ${gpuConfig.name}`}</span>
+                Aggregate VRAM min: <span class="${min ? 'vmc-ok' : 'vmc-bad'} font-semibold">${min ? `${min}× ${gpuConfig.name}` : `won't fit on 8× ${gpuConfig.name}`}</span>${tpHint}
                 <span class="vmc-subtle">· pick a GPU count to see the memory budget</span>
             </div>`;
         } else {
@@ -364,10 +442,15 @@ function renderModels() {
             const kPct = Math.max(0, Math.min(100 - wPct, (fit.kv / usable) * 100));
             const total = fit.weights + fit.kv;
             const over = total > usable;
+            const tpTag = fit.fits && fit.tpStatus === 'aggregate_only'
+                ? ` <span class="vmc-warn" title="${fit.tpNote}">(agg. VRAM only)</span>`
+                : (fit.fits && fit.tpStatus === 'pow2_unvalidated'
+                    ? ` <span class="vmc-subtle" title="${fit.tpNote}">(agg. VRAM · TP unvalidated)</span>`
+                    : '');
             budgetHTML = `
             <div class="mb-4">
                 <div class="flex justify-between text-xs vmc-muted mb-1">
-                    <span>${currentGPUFilter}× ${gpuConfig.name} budget</span>
+                    <span>${currentGPUFilter}× ${gpuConfig.name} budget${tpTag}</span>
                     <span class="${over ? 'vmc-bad' : (fit.tight ? 'vmc-warn' : 'vmc-muted')}"${fit.tight ? ` title="Tight: only ${fmtGB(fit.headroom)} GB left for vLLM's measured activation/CUDA-graph peak (under the ${TIGHT_HEADROOM_GB_PER_GPU} GB/GPU heuristic)"` : ''}>${fmtGB(total)} / ${fmtGB(usable)} GB${fit.tight ? ' (tight)' : ''}</span>
                 </div>
                 <div class="gpu-bar flex">
@@ -560,15 +643,28 @@ function openModal(id) {
     const gpuFeasHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(gpu => {
         const result = modelFitsGPU(model, gpu);
         const vram = getGPUVRAM(gpu);
-        const detail = result.fits
-            ? (result.variant ? ` (${result.variant.prec} variant${result.level === 'sw' ? ', SW' : ''})` : (result.level === 'sw' ? ' (software path)' : ''))
-            : (result.reason === 'quant' ? ' (format unsupported)' : '');
-        const label = result.fits ? (result.tight ? '✓ Fits (tight)' : '✓ Fits') : '✗ Too Large';
+        const viaParts = [];
+        if (result.fits) {
+            if (result.variant) viaParts.push(`${result.variant.prec} variant`);
+            if (result.level === 'sw') viaParts.push('SW path');
+            if (result.tpStatus === 'single_gpu') viaParts.push('TP=1');
+            else if (result.tpStatus === 'pow2_unvalidated') viaParts.push(`agg. VRAM · TP=${gpu} unvalidated`);
+            else if (result.tpStatus === 'aggregate_only') viaParts.push(`agg. VRAM only · non-Po2 TP=${gpu}`);
+        } else {
+            if (result.reason === 'context') viaParts.push(`max ${formatContextLength(result.maxContext)} ctx`);
+            else if (result.reason === 'quant') viaParts.push('format unsupported');
+        }
+        const detail = viaParts.length ? ` (${viaParts.join(', ')})` : '';
+        const label = result.fits
+            ? (result.tpStatus === 'aggregate_only'
+                ? (result.tight ? '✓ Agg. VRAM (tight)' : '✓ Agg. VRAM only')
+                : (result.tight ? '✓ Fits (tight)' : '✓ Fits'))
+            : (result.reason === 'context' ? '✗ Context Limit' : result.reason === 'quant' ? '✗ Unsupported' : '✗ Too Large');
         return `
-            <div class="flex items-center justify-between vmc-sec rounded-lg p-3" title="${fitTooltip(result, gpu, gpuConfig)}">
+            <div class="flex items-center justify-between vmc-sec rounded-lg p-3 gap-2" title="${fitTooltip(result, gpu, gpuConfig)}">
                 <span class="font-medium">${gpu}× ${gpuConfig.name} (${fmtGB(vram)}GB usable)</span>
-                <span class="${result.fits ? (result.tight ? 'vmc-warn' : 'vmc-ok') : 'vmc-bad'} font-bold">
-                    ${label}<span class="text-xs vmc-muted">${detail}</span>
+                <span class="${result.fits ? (result.tight || result.tpStatus === 'aggregate_only' ? 'vmc-warn' : 'vmc-ok') : 'vmc-bad'} font-bold text-right">
+                    ${label}<span class="text-xs font-normal vmc-muted">${detail}</span>
                 </span>
             </div>
         `;
@@ -616,7 +712,8 @@ function openModal(id) {
         </div>
 
         <div class="mb-8">
-            <h3 class="font-semibold mb-4">GPU Feasibility</h3>
+            <h3 class="font-semibold mb-1">Aggregate VRAM Fit &amp; TP Notes</h3>
+            <p class="text-xs vmc-subtle mb-4">Checks aggregate VRAM (N × physical × util), precision support, and context limit. 1× requires no TP split; 2×/4×/8× are standard power-of-2 TP candidates (attention-head divisibility not verified); 3×/5×/6×/7× are aggregate VRAM only.</p>
             <div class="space-y-3">${gpuFeasHTML}</div>
         </div>
 
@@ -815,7 +912,7 @@ function openGPUInfoModal() {
                     </table>
                 </div>
                 <div class="mt-3 text-xs vmc-subtle space-y-1">
-                    <p><strong class="vmc-muted">Budget</strong> = physical × <code>--gpu-memory-utilization</code> (currently <strong>${util}</strong>; vLLM's own default is 0.92). It is the ceiling for the <em>whole</em> vLLM instance: weights, activations, CUDA graphs and KV cache. Change it in the filter bar.</p>
+                    <p><strong class="vmc-muted">Budget</strong> = physical × <code>--gpu-memory-utilization</code> (currently <strong>${util}</strong>; 0.92 is vLLM's non-extensible KV-cache fallback in <code>vllm/config/cache.py</code>, while extensible KV cache defaults to 1.0). It is the ceiling for the <em>whole</em> vLLM instance: weights, activations, CUDA graphs and KV cache. Change it in the filter bar.</p>
                     <p><strong class="vmc-muted">KV cache pool</strong> = budget − weights − the activation/CUDA-graph peak vLLM <em>measures</em> at startup by profiling a dummy forward pass. <span class="vmc-warn">This app does not model that peak</span> — it scales with <code>--max-num-batched-tokens</code> and the model's hidden size, so every KV pool shown is an upper bound.</p>
                     <p>vLLM fills the KV pool greedily with cached tokens — which is what caps concurrency.</p>
                 </div>

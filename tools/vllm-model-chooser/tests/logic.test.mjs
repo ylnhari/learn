@@ -109,9 +109,15 @@ test('isPrecCompatible: FP8 everywhere (native or vLLM SW), BF16/INT4 everywhere
   }
 });
 
-test('isPrecCompatible: fail-safe — unknown GPU or unknown format returns true', () => {
+test('isPrecCompatible & precSupportLevel: unknown precision never classified as native support', () => {
+  assert.equal(precSupportLevel('SOME-FUTURE-FORMAT', 'B200-180GB'), null);
+  assert.equal(precSupportLevel('QAT-mobile', 'L4-24GB'), null);
+  assert.equal(precSupportLevel('', 'H100-80GB'), null);
+  assert.equal(precSupportLevel(null, 'H100-80GB'), null);
+  assert.notEqual(precSupportLevel('SOME-FUTURE-FORMAT', 'B200-180GB'), 'native');
+  assert.equal(isPrecCompatible('SOME-FUTURE-FORMAT', 'B200-180GB'), false);
+  assert.equal(isPrecCompatible('QAT-mobile', 'L4-24GB'), false);
   assert.equal(isPrecCompatible('NVFP4', 'NONEXISTENT-GPU'), true);
-  assert.equal(isPrecCompatible('SOME-FUTURE-FORMAT', 'B200-180GB'), true);
 });
 
 // ---------------------------------------------------------------------------
@@ -127,7 +133,7 @@ test('getGPUVRAM: physical x gpu-memory-utilization, scaled by GPU count', () =>
   app.setMemUtil(0.95);
 });
 
-test("DEFAULT_MEM_UTIL matches vLLM's own default (vllm/config/cache.py)", () => {
+test("DEFAULT_MEM_UTIL matches vLLM's non-extensible fallback (vllm/config/cache.py)", () => {
   assert.equal(app.DEFAULT_MEM_UTIL, 0.92);
 });
 
@@ -600,4 +606,91 @@ test('GPU_CONFIG: B200 is 180 GB per GPU as vLLM lists it, and every key names i
     assert.ok(key.endsWith(`-${cfg.vram}GB`), `${key} must end with its vram (${cfg.vram})`);
     assert.ok(cfg.name.endsWith(`${cfg.vram}GB`), `${key} name must show its vram`);
   }
+});
+
+// ---------------------------------------------------------------------------
+// Regression tests: precision filter before fit, context limit, TP feasibility
+// ---------------------------------------------------------------------------
+test('regression: 1x H100 + NVFP4 returns 0 models (NVFP4 unsupported on Hopper)', () => {
+  const local = loadApp();
+  local.setGpuType('H100-80GB');
+  local.setQuantFilter('NVFP4');
+  local.setGPUFilter(1);
+  assert.equal(local.getFilteredModels().length, 0, '1x H100 + NVFP4 must return 0 models');
+});
+
+test('regression: 1x H100 + BF16 does not falsely match FP8 for Llama-3.3-70B', () => {
+  const local = loadApp();
+  local.setGpuType('H100-80GB');
+  local.setQuantFilter('BF16');
+  local.setMemUtil(0.92);
+  local.setKVContext(0);
+  local.setGPUFilter(1);
+  const llama70 = local.MODELS_DATA.find(x => x.id === 112); // Llama-3.3-70B-Instruct: BF16 140GB, FP8 70GB
+  const r = local.modelFitsGPU(llama70, 1);
+  assert.equal(r.fits, false, 'Llama-3.3-70B BF16 (140GB) must not fit on 1x H100');
+  assert.equal(r.reason, 'vram');
+  assert.equal(r.prec, 'BF16');
+  assert.equal(r.weights, 140);
+  assert.ok(!local.getFilteredModels().some(m => m.id === 112), 'Llama-3.3-70B must be excluded from 1x H100 + BF16 results');
+});
+
+test('regression: explicit context-limit check rejects models when KV target > contextLength', () => {
+  const local = loadApp();
+  local.setGpuType('H200-141GB');
+  local.setMemUtil(0.92);
+  const plamo = local.MODELS_DATA.find(x => x.id === 74); // plamo-3-nict-31b-base: BF16 64GB, contextLength 4096
+  assert.equal(plamo.contextLength, 4096);
+  local.setKVContext(0);
+  assert.equal(local.modelFitsGPU(plamo, 1).fits, true);
+  local.setKVContext(8192); // exceeds 4096 limit even though VRAM has room
+  const blocked = local.modelFitsGPU(plamo, 1);
+  assert.equal(blocked.fits, false);
+  assert.equal(blocked.reason, 'context');
+  assert.equal(blocked.maxContext, 4096);
+  assert.equal(local.modelFitsGPU(plamo, 0).fits, false, 'context limit also blocks Any GPU count');
+});
+
+test('regression: modelFitsGPU distinguishes aggregate VRAM fit vs validated TP feasibility', () => {
+  const local = loadApp();
+  local.setGpuType('H100-80GB');
+  local.setMemUtil(0.92);
+  local.setKVContext(0);
+  const synth = vram => ({ prec: 'BF16', vram, variants: [], kvBytesPerToken: 0, kvSource: 'none', totalParams: 1, contextLength: 32768 });
+
+  const r1 = local.modelFitsGPU(synth(60), 1);
+  assert.equal(r1.fits, true);
+  assert.equal(r1.fitScope, 'aggregate_vram');
+  assert.equal(r1.tpStatus, 'single_gpu');
+  assert.equal(r1.tpValidated, true);
+
+  for (const g of [2, 4, 8]) {
+    const rPo2 = local.modelFitsGPU(synth(60), g);
+    assert.equal(rPo2.fits, true);
+    assert.equal(rPo2.tpStatus, 'pow2_unvalidated');
+    assert.equal(rPo2.tpValidated, false);
+  }
+
+  for (const g of [3, 5, 6, 7]) {
+    const rOdd = local.modelFitsGPU(synth(60), g);
+    assert.equal(rOdd.fits, true);
+    assert.equal(rOdd.tpStatus, 'aggregate_only');
+    assert.equal(rOdd.tpValidated, false);
+  }
+});
+
+test('data: Kimi-K2.7-Code stale GGUF note is removed and synced upstream variants are present', () => {
+  const kimi = MODELS_DATA.find(x => x.id === 1);
+  assert.equal(kimi.name, 'Kimi-K2.7-Code');
+  assert.ok(!kimi.variants.some(v => (v.note || '').includes('GGUF')), 'stale GGUF note must not remain');
+
+  const expectPrec = (id, precs) => {
+    const m = MODELS_DATA.find(x => x.id === id);
+    const have = new Set([normalizePrec(m.prec), ...m.variants.map(v => normalizePrec(v.prec))]);
+    for (const p of precs) assert.ok(have.has(p), `${m.name} must include ${p}`);
+  };
+  expectPrec(47, ['MXFP8']);         // GLM-5.2
+  expectPrec(128, ['MXFP8']);        // Qwen3.5-397B-A17B
+  expectPrec(144, ['MXFP8']);        // Qwen3.8-27B
+  expectPrec(151, ['NVFP4', 'INT8']); // Qwen4-35B-A3B
 });
