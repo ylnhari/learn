@@ -15,7 +15,7 @@
   --bg:#f6f5f9; --surface:#ffffff; --surface-2:#efedf5; --ink:#1c1a2b; --muted:#66637d; --line:#e2dfeb;
   --accent:#6a4fd0; --accent-soft:#ece6ff; --on-accent:#ffffff; --on-fill:#1c1a2b;
   --g0:#ffaa9c; --g1:#ffd073; --g2:#f5a3d6; --g3:#86dbbf;
-  --ok:#1f7d52; --bad:#c9302c; --idle:#d9d6e3;
+  --ok:#176843; --bad:#b92824; --idle:#d9d6e3;
   --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
   --f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -203,6 +203,27 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   .a-stage3d{height:340px}
   .a-hud-hint{display:none}
 }
+:root{--t7-indigo:#5b3fc4;--t7-emerald:#0b6850;--t7-amber:#92400e;--t7-rose:#be123c;--t7-cyan:#0369a1}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}}
+:root[data-theme="dark"]{--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}
+.t7-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.t7-title{font:700 15px var(--f-display);margin:0;color:var(--ink)}
+.t7-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.t7-badge{font:700 10.5px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--t7-indigo)}
+.t7-badge.ok{color:var(--t7-emerald);border-color:color-mix(in srgb,var(--t7-emerald) 45%,var(--line))}
+.t7-prompt{margin:0 0 10px;padding:8px 11px;border-radius:9px;background:var(--surface-2);border-left:3px solid var(--t7-indigo);font:500 13px/1.5 var(--f-body);color:var(--ink)}
+.t7-prompt b{color:var(--t7-indigo);font-family:var(--f-mono);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;margin-right:6px}
+.t7-deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:10px 0 12px}
+.t7-deck label.ctl{min-width:0}
+.t7-deck input[type=range]{width:100%}
+.t7-num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.t7-formula{font:500 12.5px/1.55 var(--f-mono);font-variant-numeric:tabular-nums;background:var(--surface-2);border-radius:10px;padding:9px 12px;margin-top:10px;overflow-wrap:anywhere;border:1px solid var(--line)}
+.t7-check{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:7px 11px;border-radius:9px;background:color-mix(in srgb,var(--t7-emerald) 10%,var(--surface-2));border:1px solid color-mix(in srgb,var(--t7-emerald) 40%,var(--line));font:600 12px/1.45 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--t7-emerald)}
+.t7-check.fail{background:color-mix(in srgb,var(--t7-rose) 10%,var(--surface-2));border-color:color-mix(in srgb,var(--t7-rose) 40%,var(--line));color:var(--t7-rose)}
+.t7-callout{margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--t7-rose) 45%,var(--line));border-left:4px solid var(--t7-rose);background:color-mix(in srgb,var(--t7-rose) 7%,var(--surface));font:400 13px/1.5 var(--f-body);color:var(--ink)}
+.t7-callout b{color:var(--t7-rose)}
+.fig .stat.good b{color:var(--t7-emerald)}
+.fig .stat.warn b{color:var(--t7-rose)}
 </style>
 
 <section id="one-gpu">
@@ -323,6 +344,33 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     </div>
     <div class="note" id="a-pc-note"></div>
     <div class="stats" id="a-pc-stats"></div>
+  </div>
+
+  <div class="fig" id="a-moe-fig">
+    <div class="t7-head">
+      <h3 class="t7-title">MoE Router &amp; Expert Imbalance Simulator (32 Tokens → 8 Experts on 4 GPUs)</h3>
+      <div class="t7-meta">
+        <span class="t7-badge ok">Computed</span>
+        <button class="btn solid" id="a-moe-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <p class="t7-prompt"><b>Predict</b>When Zipf skew α rises to 1.8 under top-2 routing, what happens to the slowest GPU's wall time and dropped tokens as Capacity Factor drops to 1.0?</p>
+    <div class="controls">
+      <div class="seg" id="a-moe-presets" role="group" aria-label="MoE presets"></div>
+      <div class="seg" id="a-moe-k" role="group" aria-label="Top-k routing"></div>
+      <div class="seg" id="a-moe-pol" role="group" aria-label="Overflow policy"></div>
+      <div class="seg" id="a-moe-phase" role="group" aria-label="MoE step phase"></div>
+      <button class="btn solid" id="a-moe-reseed" type="button">Re-seed tokens</button>
+    </div>
+    <div class="t7-deck">
+      <label class="ctl"><span>Zipf skew α = <b class="mono t7-num" id="a-moe-av"></b></span><input type="range" id="a-moe-a" min="0" max="2.2" step="0.1" value="0.4"></label>
+      <label class="ctl"><span>Capacity factor CF = <b class="mono t7-num" id="a-moe-cv"></b></span><input type="range" id="a-moe-c" min="0.5" max="2.0" step="0.125" value="1.25"></label>
+    </div>
+    <div class="svgbox"><svg id="a-moe-svg" viewBox="0 0 760 360" role="img" aria-label="MoE token dispatch across 4 GPUs and 8 experts"></svg></div>
+    <div class="t7-formula" id="a-moe-formula"></div>
+    <div class="t7-check" id="a-moe-check"></div>
+    <div class="stats" id="a-moe-stats"></div>
+    <div class="t7-callout"><b>Failure mode &amp; engineering decision:</b> In synchronous All-to-All EP, all 4 GPUs wait at the barrier for the single straggler GPU. Under Drop policy, tokens past capacity bypass the expert (hurting accuracy); under Overflow policy, zero tokens are dropped but the hot GPU multiplies wall-clock step time. Use auxiliary-loss-free load balancing (DeepSeek-V3) or dynamic capacity planning.</div>
   </div>
 </section>
 
@@ -616,8 +664,8 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
         const w=sx(gb);
         if(w>0){
           R(svg,cx,32,w,42,`fill:${fill}`,{rx:3});
-          if(w>82)TM(svg,cx+w/2,51,`${lbl}`,11,'font-weight:700;'+ON);
-          if(w>56)TM(svg,cx+w/2,66,`${gb.toFixed(1)} GB`,10.5,ON);
+          if(w>82)TM(svg,cx+w/2,48,`${lbl}`,11,'font-weight:700;'+ON);
+          if(w>56)TM(svg,cx+w/2,67,`${gb.toFixed(1)} GB`,10.5,ON);
           cx+=w;
         }
       });
@@ -660,8 +708,8 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       const physBlocks=Math.floor(tokCap/m.tokPerBlock);
       const blkMiB=(m.tokPerBlock*m.kvPerTok)/(1024*1024);
       const cellMiB=(kvPoolGB*GB)/(1024*1024)/POOL_BLOCKS;
-      TX(svg,12,276,`Capacity ≈ ${fmtTok(tokCap)} tok · ${physBlocks.toLocaleString()} × 16-tok blocks (${blkMiB.toFixed(1)} MiB/blk)`,9.8,'fill:var(--muted)');
-      TX(svg,12,294,`★ = shared prefix  × = static waste  ·  1 cell ≈ ${Math.max(1,Math.round(physBlocks/POOL_BLOCKS))} blocks (${cellMiB.toFixed(0)} MiB)`,9.8,'fill:var(--muted)');
+      TX(svg,12,276,`Capacity ≈ ${fmtTok(tokCap)} tok · ${physBlocks.toLocaleString()} × 16-tok blocks (${blkMiB.toFixed(1)} MiB/blk)`,10,'fill:var(--muted)');
+      TX(svg,12,294,`★ = shared prefix · × = waste (${Math.max(1,Math.round(physBlocks/POOL_BLOCKS))} blk/cell)`,10,'fill:var(--muted)');
 
       // 3. Right panel: Active Batch Slots + Queue
       const rx=392;
@@ -966,8 +1014,8 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       if(d===0){
         // Cluster: 4 A4 nodes connected to RoCE Spine
         R(svg2d,140,34,480,44,'fill:var(--g1);stroke:var(--ink);stroke-width:1.5',{rx:9});
-        TM(svg2d,380,55,'Inter-node RDMA network · 3.2 Tbps / node GPU-to-GPU',12,'font-weight:800;'+ON);
-        TM(svg2d,380,70,'RoCE Spine + 2× 200 Gbps Titanium external NICs',10.5,ON);
+        TM(svg2d,380,52,'Inter-node RDMA network · 3.2 Tbps / node GPU-to-GPU',12,'font-weight:800;'+ON);
+        TM(svg2d,380,71,'RoCE Spine + 2× 200 Gbps Titanium external NICs',10.5,ON);
         for(let n=0;n<4;n++){
           const x=34+n*176, y=126;
           arrow(svg2d,x+78,124,x+78,80,'var(--g1)');
@@ -981,7 +1029,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
           for(let k=0;k<8;k++){
             const gx=x+16+(k%4)*32, gy=y+52+Math.floor(k/4)*32;
             R(g,gx,gy,26,24,'fill:var(--g3)',{rx:4});
-            TM(g,gx+13,gy+16,'G'+k,9.5,'font-weight:700;'+ON);
+            TM(g,gx+13,gy+16,'G'+k,10,'font-weight:700;'+ON);
           }
           TM(g,x+78,y+134,'8× 400G CX-7 RDMA',10,'font-weight:700');
           TM(g,x+78,y+150,'click node to zoom →',10,'fill:var(--accent);font-weight:700');
@@ -1395,7 +1443,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
               const sw=(w-24-9)/4, sx=x+12+q*(sw+3);
               R(paSvg,sx,ly,sw,22,q===g?`fill:${G(q)}`:'fill:var(--surface);stroke:var(--line);stroke-dasharray:3 2',{rx:3});
             }
-            TX(paSvg,x+16+g*((w-24-9)/4+3),ly+15,'L'+(l+1),9.5,'font-weight:800;'+ON);
+            TX(paSvg,x+16+g*((w-24-9)/4+3),ly+15,'L'+(l+1),10,'font-weight:800;'+ON);
           }
           L(paSvg,x+w/2,198,x+w/2,209,'stroke:var(--accent);stroke-width:2');
         }else if(pType==='pp'){
@@ -1616,6 +1664,150 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     seg($('a-pc-pool'),Object.entries(POOLS).map(([v,o])=>({l:o.l,v})),pKey,v=>{pKey=v;selIdx=0;renderChooser();});
     $('a-pc-tok').addEventListener('input',e=>{batchTok=+e.target.value;renderChooser();});
     renderChooser();
+  })();
+
+  /* ---------- MoE Router & Expert Imbalance Simulator ---------- */
+  (function(){
+    const svg=$('a-moe-svg');
+    const T_COUNT=32, E_COUNT=8, G_COUNT=4; // 8 tokens start on each GPU (DP rank), 2 experts/GPU
+    let kVal=2, alpha=0.4, cf=1.25, policy='drop', phase='all', seed=101;
+    const PRESETS={
+      bal:{l:'Balanced',k:2,alpha:0.2,cf:1.5,policy:'drop'},
+      drop:{l:'Hot-Expert Collapse',k:2,alpha:1.8,cf:1.0,policy:'drop'},
+      ovf:{l:'Overflow Straggler',k:2,alpha:1.6,cf:1.0,policy:'overflow'}
+    };
+    function routeTokens(){
+      const rng=mulberry32(seed);
+      const weights=Array.from({length:E_COUNT},(_,e)=>Math.pow(e+1,-alpha));
+      const wSum=weights.reduce((a,b)=>a+b,0);
+      const probs=weights.map(w=>w/wSum);
+      const pickOne=(exclude)=>{
+        let tot=0;
+        const filt=probs.map((p,i)=>i===exclude?0:p);
+        filt.forEach(p=>tot+=p);
+        let u=rng()*tot, acc=0;
+        for(let i=0;i<E_COUNT;i++){acc+=filt[i];if(u<=acc)return i;}
+        return 0;
+      };
+      const cap=Math.max(1,Math.ceil(cf*(T_COUNT*kVal/E_COUNT)));
+      const experts=Array.from({length:E_COUNT},(_,e)=>({id:e,gpu:Math.floor(e/2),routed:[],accepted:[],dropped:[]}));
+      const tokens=[];
+      for(let t=0;t<T_COUNT;t++){
+        const homeGpu=Math.floor(t/(T_COUNT/G_COUNT));
+        const e1=pickOne(-1);
+        const picks=[e1];
+        if(kVal===2)picks.push(pickOne(e1));
+        picks.forEach((ei,slot)=>{
+          const ex=experts[ei];
+          const isLocal=(ex.gpu===homeGpu);
+          const item={t,slot,homeGpu,expert:ei,dstGpu:ex.gpu,isLocal,dropped:false};
+          ex.routed.push(item);
+          if(policy==='drop'&&ex.accepted.length>=cap){
+            item.dropped=true;
+            ex.dropped.push(item);
+          } else {
+            ex.accepted.push(item);
+          }
+          tokens.push(item);
+        });
+      }
+      const gpuStats=Array.from({length:G_COUNT},(_,g)=>{
+        const exs=experts.filter(e=>e.gpu===g);
+        const computeTok=exs.reduce((a,e)=>a+e.accepted.length,0);
+        const dropTok=exs.reduce((a,e)=>a+e.dropped.length,0);
+        const crossIn=exs.reduce((a,e)=>a+e.accepted.filter(x=>!x.isLocal).length,0);
+        return {gpu:g,computeTok,dropTok,crossIn};
+      });
+      return {cap,experts,tokens,gpuStats,probs};
+    }
+    function render(){
+      $('a-moe-av').textContent=alpha.toFixed(1);
+      $('a-moe-cv').textContent=cf.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
+      $('a-moe-a').value=alpha; $('a-moe-c').value=cf;
+      const sim=routeTokens();
+      const maxGpuLoad=Math.max(...sim.gpuStats.map(g=>g.computeTok),1);
+      const meanGpuLoad=sim.gpuStats.reduce((a,g)=>a+g.computeTok,0)/G_COUNT;
+      const totalDropped=sim.experts.reduce((a,e)=>a+e.dropped.length,0);
+      const totalAccepted=sim.experts.reduce((a,e)=>a+e.accepted.length,0);
+      const crossCount=sim.tokens.filter(x=>!x.isLocal).length;
+      const stragglerGpu=sim.gpuStats.reduce((b,g)=>g.computeTok>b.computeTok?g:b,sim.gpuStats[0]);
+
+      clear(svg);
+      TX(svg,14,18,`MOE DISPATCH: ${T_COUNT} TOKENS × TOP-${kVal} = ${T_COUNT*kVal} ASSIGNMENTS | CAPACITY = ${sim.cap}/EXPERT | PHASE: ${phase.toUpperCase()}`,10.5,'fill:var(--muted);letter-spacing:.04em');
+      // Left-to-right columns or Top-to-Bottom: Top row = 4 GPU source token groups (8 tokens each); Middle = routing lines; Bottom = 4 GPUs x 2 experts
+      const gx0=20, gw=172, ggap=14;
+      for(let g=0;g<G_COUNT;g++){
+        const x=gx0+g*(gw+ggap);
+        R(svg,x,30,gw,52,'fill:var(--surface-2);stroke:var(--line)',{rx:8});
+        TX(svg,x+8,45,`GPU ${g} batch (8 tok)`,10.5,'font-weight:700;fill:var(--muted)');
+        for(let j=0;j<8;j++){
+          const tid=g*8+j, tx=x+10+j*19.5, ty=54;
+          R(svg,tx,ty,16,20,'fill:var(--t7-indigo);opacity:.88',{rx:3});
+          TM(svg,tx+8,ty+14,String(tid),10,'font-weight:700;fill:var(--on-accent)');
+        }
+      }
+      // Draw routing lines (Dispatch / All)
+      const showLines=(phase==='all'||phase==='gate'||phase==='dispatch'||phase==='combine');
+      const ePos=(ei)=>20+Math.floor(ei/2)*(gw+ggap)+(ei%2)*84+41;
+      if(showLines){
+        sim.tokens.forEach(item=>{
+          const sx=gx0+item.homeGpu*(gw+ggap)+10+(item.t%8)*19.5+8;
+          const dx=ePos(item.expert);
+          const col=item.dropped?'var(--t7-rose)':item.isLocal?'var(--t7-emerald)':'var(--t7-amber)';
+          const op=phase==='gate'?0.22:item.dropped?0.65:0.42;
+          const dash=item.dropped?'3 3':(phase==='combine'?'5 3':'none');
+          S('path',{d:`M${sx},74 C${sx},125 ${dx},125 ${dx},172`,style:`fill:none;stroke:${col};stroke-width:${item.isLocal?1.3:1.7};opacity:${op};${dash!=='none'?'stroke-dasharray:'+dash:''}`},svg);
+        });
+      }
+      // Bottom: 4 GPUs with 2 experts each
+      const maxBarCap=Math.max(sim.cap, ...sim.experts.map(e=>e.routed.length), 8);
+      const ey0=172, eh=136;
+      for(let g=0;g<G_COUNT;g++){
+        const x=gx0+g*(gw+ggap);
+        const isStrag=sim.gpuStats[g].gpu===stragglerGpu.gpu && (maxGpuLoad>meanGpuLoad*1.15);
+        R(svg,x,ey0,gw,eh,`fill:var(--surface-2);stroke:${isStrag?'var(--t7-rose)':'var(--line)'};stroke-width:${isStrag?2.5:1}`,{rx:9});
+        TX(svg,x+8,ey0+17,`GPU ${g} · ${sim.gpuStats[g].computeTok} tok${isStrag?' · SLOW':''}`,10.5,`font-weight:800;fill:${isStrag?'var(--t7-rose)':'var(--ink)'}`);
+        for(let sub=0;sub<2;sub++){
+          const ei=g*2+sub, ex=sim.experts[ei], bx=x+10+sub*80, bw=72, byBase=ey0+eh-24, barMaxH=80;
+          const accH=(ex.accepted.length/maxBarCap)*barMaxH;
+          const drpH=(ex.dropped.length/maxBarCap)*barMaxH;
+          const capY=byBase-(sim.cap/maxBarCap)*barMaxH;
+          R(svg,bx,byBase-barMaxH,bw,barMaxH,'fill:var(--surface)',{rx:4});
+          if(accH>0)R(svg,bx,byBase-accH,bw,accH,`fill:${isStrag?'var(--t7-amber)':'var(--t7-cyan)'};opacity:.9`,{rx:3});
+          if(drpH>0)R(svg,bx,byBase-accH-drpH,bw,drpH,'fill:var(--t7-rose);opacity:.85',{rx:3});
+          S('line',{x1:bx-2,x2:bx+bw+2,y1:capY,y2:capY,style:'stroke:var(--ink);stroke-width:1.4;stroke-dasharray:4 2'},svg);
+          TM(svg,bx+bw/2,byBase+14,`E${ei}: ${ex.accepted.length}${ex.dropped.length?' (+'+ex.dropped.length+'d)':''}`,10,'font-weight:700');
+        }
+      }
+      TX(svg,20,332,'Routing lines: green = local GPU hop · amber = cross-GPU All-to-All · dashed rose = dropped above capacity',10.5,'fill:var(--muted)');
+      TX(svg,20,352,`Capacity cap = ceil(${cf.toFixed(2)} × (${T_COUNT}×${kVal}/${E_COUNT})) = ${sim.cap} tok/expert · dashed line inside bars = capacity`,10.5,'fill:var(--muted)');
+
+      const invOk=(totalAccepted+totalDropped===T_COUNT*kVal);
+      $('a-moe-formula').textContent=`cap = ceil(${cf.toFixed(2)} × ${T_COUNT*kVal}/${E_COUNT}) = ${sim.cap} tok/expert   |   Routed = ${T_COUNT*kVal} = Accepted (${totalAccepted}) + Dropped (${totalDropped})   |   Slowest GPU${stragglerGpu.gpu} load = ${maxGpuLoad} tok (imbalance ${(maxGpuLoad/Math.max(meanGpuLoad,1e-6)).toFixed(2)}×)`;
+      $('a-moe-check').className='t7-check'+(invOk?'':' fail');
+      $('a-moe-check').textContent=`✓ Check: Σ(accepted + dropped) = ${totalAccepted+totalDropped} == ${T_COUNT}×${kVal} (${T_COUNT*kVal}) · cross-GPU hops = ${crossCount}/${T_COUNT*kVal} (${(crossCount/(T_COUNT*kVal)*100).toFixed(1)}%)`;
+      stats($('a-moe-stats'),[
+        {v:`${maxGpuLoad} tok (GPU ${stragglerGpu.gpu})`,l:'straggler GPU load (wall-time bound)',c:maxGpuLoad>meanGpuLoad*1.3?'warn':''},
+        {v:(maxGpuLoad/Math.max(meanGpuLoad,1e-6)).toFixed(2)+'×',l:'max / mean GPU load'},
+        {v:`${crossCount} (${(crossCount/(T_COUNT*kVal)*100).toFixed(0)}%)`,l:'cross-GPU All-to-All hops'},
+        {v:String(totalDropped),l:'dropped token assignments',c:totalDropped>0?'warn':'good'}
+      ]);
+    }
+    function setPreset(k){
+      const p=PRESETS[k];kVal=p.k;alpha=p.alpha;cf=p.cf;policy=p.policy;
+      seg($('a-moe-k'),[{l:'Top-1',v:1},{l:'Top-2',v:2}],kVal,v=>{kVal=v;render();});
+      seg($('a-moe-pol'),[{l:'Drop overflow',v:'drop'},{l:'Overflow (no drop)',v:'overflow'}],policy,v=>{policy=v;render();});
+      render();
+    }
+    seg($('a-moe-presets'),Object.entries(PRESETS).map(([v,p])=>({l:p.l,v})),'bal',setPreset);
+    seg($('a-moe-k'),[{l:'Top-1',v:1},{l:'Top-2',v:2}],kVal,v=>{kVal=v;render();});
+    seg($('a-moe-pol'),[{l:'Drop overflow',v:'drop'},{l:'Overflow (no drop)',v:'overflow'}],policy,v=>{policy=v;render();});
+    seg($('a-moe-phase'),[{l:'All',v:'all'},{l:'1. Gate',v:'gate'},{l:'2. Dispatch',v:'dispatch'},{l:'3. Compute',v:'compute'},{l:'4. Combine',v:'combine'}],phase,v=>{phase=v;render();});
+    $('a-moe-a').addEventListener('input',e=>{alpha=+e.target.value;render();});
+    $('a-moe-c').addEventListener('input',e=>{cf=+e.target.value;render();});
+    $('a-moe-reseed').onclick=()=>{seed=(seed+37)%9973;render();};
+    $('a-moe-reset').onclick=()=>{seed=101;phase='all';seg($('a-moe-presets'),Object.entries(PRESETS).map(([v,p])=>({l:p.l,v})),'bal',setPreset);seg($('a-moe-phase'),[{l:'All',v:'all'},{l:'1. Gate',v:'gate'},{l:'2. Dispatch',v:'dispatch'},{l:'3. Compute',v:'compute'},{l:'4. Combine',v:'combine'}],phase,v=>{phase=v;render();});setPreset('bal');};
+    setPreset('bal');
   })();
 })();
 </script>
@@ -1937,7 +2129,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   const TX=(p,x,y,s,size,extra)=>T(p,x,y,s,{style:`font-size:${size||12}px;${extra||''}`});
   const TM=(p,x,y,s,size,extra)=>T(p,x,y,s,{'text-anchor':'middle',style:`font-size:${size||12}px;${extra||''}`});
   function arrow(p,x1,y1,x2,y2,col,dash){col=col||'var(--muted)';L(p,x1,y1,x2,y2,`stroke:${col};stroke-width:2;${dash?'stroke-dasharray:5 4':''}`);const a=Math.atan2(y2-y1,x2-x1),s=7;P(p,`M${x2},${y2} L${x2-s*Math.cos(a-.45)},${y2-s*Math.sin(a-.45)} L${x2-s*Math.cos(a+.45)},${y2-s*Math.sin(a+.45)} Z`,`fill:${col}`);}
-  function box(p,x,y,w,h,fill,lines,opt){opt=opt||{};R(p,x,y,w,h,`fill:${fill};${opt.stroke?'stroke:'+opt.stroke+';stroke-width:'+(opt.sw||2):''}`,{rx:opt.rx||9});const n=lines.length,lh=opt.lh||15,y0=y+h/2-(n-1)*lh/2+4;lines.forEach((t,i)=>TM(p,x+w/2,y0+i*lh,t,i===0?(opt.fs||12.5):(opt.fs2||10.5),i===0?`font-weight:800;${opt.ink?'':ON}`:`${opt.ink?'fill:var(--muted)':ON+';opacity:.88'}`));}
+  function box(p,x,y,w,h,fill,lines,opt){opt=opt||{};R(p,x,y,w,h,`fill:${fill};${opt.stroke?'stroke:'+opt.stroke+';stroke-width:'+(opt.sw||2):''}`,{rx:opt.rx||9});const n=lines.length,lh=opt.lh||18,y0=y+h/2-(n-1)*lh/2+4;lines.forEach((t,i)=>TM(p,x+w/2,y0+i*lh,t,i===0?(opt.fs||12.5):(opt.fs2||10.5),i===0?`font-weight:800;${opt.ink?'':ON}`:`${opt.ink?'fill:var(--muted)':ON}`));}
   function seg(el,opts,init,cb){el.innerHTML='';opts.forEach(o=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=o.l;b.setAttribute('aria-pressed',String(o.v===init));b.onclick=()=>{[...el.children].forEach(c=>c.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');cb(o.v);};el.appendChild(b);});}
   function stats(el,arr){el.innerHTML=arr.map(s=>`<div class="stat ${s.c||''}"><b>${s.v}</b><span>${s.l}</span></div>`).join('');}
   function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -2010,7 +2202,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       clear(svg);
       TX(svg,12,18,`B200 ROOFLINE (TP${tp}, ${prec}, DENSE PEAK) — WHERE PREFILL VS DECODE SIT`,10.5,'fill:var(--muted);letter-spacing:.04em');
 
-      const x0=70,y0=42,w=456,h=224;
+      const x0=70,y0=48,w=456,h=218;
       const aiMin=0.2,aiMax=20000,yMin=1e12,yMax=1e17;
       const lx=v=>x0+Math.log10(Math.min(aiMax,Math.max(aiMin,v))/aiMin)/Math.log10(aiMax/aiMin)*w;
       const ly=v=>y0+h-Math.log10(Math.min(yMax,Math.max(yMin,v))/yMin)/Math.log10(yMax/yMin)*h;
@@ -2025,10 +2217,10 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       [1e12,1e13,1e14,1e15,1e16,1e17].forEach((f,idx)=>{
         const y=ly(f);L(svg,x0,y,x0+w,y,'stroke:var(--line);stroke-dasharray:2 4');
         const lbl=['1T','10T','100T','1P','10P','100P'][idx];
-        TX(svg,x0-36,y+4,lbl,10.5,'fill:var(--muted)');
+        TX(svg,x0-8,y+4,lbl,10.5,'text-anchor:end;fill:var(--muted)');
       });
       TM(svg,x0+w/2,y0+h+36,'arithmetic intensity (FLOP / byte moved, log scale)',11,'fill:var(--muted)');
-      TX(svg,12,y0-8,'FLOP/s',10,'fill:var(--muted)');
+      TX(svg,x0,y0-12,'FLOP/s',10,'fill:var(--muted)');
 
       /* Shaded zones */
       const rx=lx(r.ridge);
@@ -2093,7 +2285,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       TX(svg,bx+10,216,`Budget (90%): ${(r.hbmCap/1e9).toFixed(0)} GB`,11.5);
       TX(svg,bx+10,234,tp>8?'Cross-node RoCE TP':'Intra-node NVLink5 TP',10.2,'fill:var(--muted)');
 
-      TX(svg,12,326,`Ideal assumes 100% HBM BW & 0 comm; est. uses ${mfuPct}% Model FLOPs Utilization (MFU), ${bwPct}% BW + 252 TP all-reduces.`,9.5,'fill:var(--muted)');
+      TX(svg,12,326,`Ideal assumes 100% HBM BW & 0 comm; est. uses ${mfuPct}% Model FLOPs Utilization (MFU), ${bwPct}% BW + 252 TP all-reduces.`,10,'fill:var(--muted)');
 
       if(!r.weightsFit){
         $('#b-ph-eq').innerHTML=`<b>Out of memory (OOM):</b> ${prec} weights (${(r.wb/1e9).toFixed(0)} GB) exceed TP${tp}'s 90% HBM budget (${(r.hbmCap/1e9).toFixed(0)} GB). Switch to FP8 or TP8+ to run.`;
@@ -2192,8 +2384,8 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
         const x=sx(t);L(svg,x,38,x,172,'stroke:var(--line);stroke-dasharray:2 4');
         TM(svg,x,188,t+' ms',10.5,'fill:var(--muted)');
       });
-      TX(svg,12,68,'Request A',12,'font-weight:800');TX(svg,12,83,'(streaming)',10.5,'fill:var(--muted)');
-      TX(svg,12,126,'Request B',12,'font-weight:800');TX(svg,12,141,'(4k prompt)',10.5,'fill:var(--muted)');
+      TX(svg,12,65,'Request A',12,'font-weight:800');TX(svg,12,84,'(streaming)',10.5,'fill:var(--muted)');
+      TX(svg,12,124,'Request B',12,'font-weight:800');TX(svg,12,143,'(4k prompt)',10.5,'fill:var(--muted)');
 
       const drawRow=(items,y)=>{
         items.forEach(([st,du,k,lbl])=>{
@@ -2208,8 +2400,8 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       drawRow(tl.B,108);
 
       /* Playhead */
-      L(svg,sx(curT),34,sx(curT),174,'stroke:var(--accent);stroke-width:2');
-      TM(svg,Math.min(x0+w-20,Math.max(x0+20,sx(curT))),30,curT+' ms',10.5,'font-weight:800;fill:var(--accent)');
+      L(svg,sx(curT),39,sx(curT),174,'stroke:var(--accent);stroke-width:2');
+      TM(svg,Math.min(x0+w-20,Math.max(x0+20,sx(curT))),35,curT+' ms',10.5,'font-weight:800;fill:var(--accent)');
 
       /* Legend */
       [['var(--g3)','Decode step (~11 ms)'],['var(--g1)','Prefill (~210 ms)'],['var(--bad)','Decode frozen'],['var(--g0)','ITL stretched']].forEach(([c,l],i)=>{
@@ -2455,10 +2647,10 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       const t99=pct(data.ttft,0.99), i99=pct(data.itl,0.99);
       const cfg=sim.cfg;
       const slice=Math.max(16, Math.round(data.n * (sim.tick/sim.maxTick)));
-      TX(svg,10,16,isDis?'P-POOL + KV PIPE + D-POOL (FP8 KV)':'2× UNIFIED WORKERS (FP8 KV)',10,'fill:var(--muted);letter-spacing:.04em');
+      TX(svg,10,15,isDis?'P-POOL + KV PIPE + D-POOL (FP8 KV)':'2× UNIFIED WORKERS (FP8 KV)',11,'fill:var(--muted);letter-spacing:.03em');
 
       const show=data.reqItl.slice(Math.max(0,slice-16), slice);
-      const x0=38, y0=32, w=310, h=88;
+      const x0=48, y0=38, w=300, h=80;
       R(svg,x0,y0,w,h,'fill:var(--surface-2)',{rx:8});
       const maxI=Math.max(cfg.sloI*1.5, ...show, 60);
       const sy=v=>y0+h-4-Math.min(1,v/maxI)*(h-14);
@@ -2470,13 +2662,13 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       });
       const sloY=sy(cfg.sloI);
       L(svg,x0,sloY,x0+w,sloY,'stroke:var(--ink);stroke-width:1.6;stroke-dasharray:4 3');
-      T(svg,x0+w,y0-5,`--- ITL SLO ${cfg.sloI} ms`,{'text-anchor':'end',style:'font-size:9.5px;font-weight:800;fill:var(--ink)'});
-      TX(svg,6,y0+14,Math.round(maxI)+'ms',9.5,'fill:var(--muted)');
-      TX(svg,14,y0+h-4,'0',9.5,'fill:var(--muted)');
-      TM(svg,x0+w/2,y0+h+14,'last 16 reqs worst ITL (ms)',10,'fill:var(--muted)');
+      T(svg,x0+w,y0-4,`--- ITL SLO ${cfg.sloI} ms`,{'text-anchor':'end',style:'font-size:11px;font-weight:800;fill:var(--ink)'});
+      TX(svg,4,y0+14,Math.round(maxI)+'ms',11,'fill:var(--muted)');
+      TX(svg,14,y0+h-4,'0',11,'fill:var(--muted)');
+      TM(svg,x0+w/2,y0+h+16,'last 16 reqs worst ITL (ms)',11,'fill:var(--muted)');
 
-      TX(svg,10,156,isDis?'Weights: 810 GB (1P+1D × 405 GB · KV on D)':'Weights: 810 GB (2 × 405 GB · both hold KV)',10,'fill:var(--muted)');
-      TX(svg,10,172,isDis?`Avg KV hop: ${data.kvAvg.toFixed(1)} ms | p99 TTFT ${Math.round(t99)} ms`:`p99 TTFT ${Math.round(t99)} ms | p99 ITL ${i99.toFixed(1)} ms`,10,'font-weight:700;fill:'+(isDis&&data.kvAvg>120?'var(--bad)':'var(--accent)'));
+      TX(svg,10,154,isDis?'Weights: 810 GB (1P+1D × 405 GB · KV on D)':'Weights: 810 GB (2 × 405 GB · both hold KV)',11,'fill:var(--muted)');
+      TX(svg,10,173,isDis?`Avg KV hop: ${data.kvAvg.toFixed(1)} ms | p99 TTFT ${Math.round(t99)} ms`:`p99 TTFT ${Math.round(t99)} ms | p99 ITL ${i99.toFixed(1)} ms`,11,'font-weight:700;fill:'+(isDis&&data.kvAvg>120?'var(--bad)':'var(--accent)'));
     }
 
     function render(){
@@ -2627,7 +2819,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 
       const maxQ=Math.max(4, ...s.workers.map(w=>w.q));
       s.workers.forEach((w,i)=>{
-        const x=14+i*186, y=34, cw=172, ch=250;
+        const x=14+i*186, y=34, cw=172, ch=254;
         const isLast=s.lastPick===i;
         R(svg,x,y,cw,ch,`fill:var(--surface-2);stroke:${isLast?(s.lastHit?'var(--ok)':'var(--accent)'):'var(--line)'};stroke-width:${isLast?2.5:1.2}`,{rx:10});
         TX(svg,x+10,y+20,`Worker ${i}`,13,'font-weight:800');
@@ -2640,20 +2832,20 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
         R(svg,x+10,y+48,(cw-20)*qPct,12,`fill:${qPct>0.65?'var(--bad)':'var(--accent)'}`,{rx:4});
 
         /* LRU cache slots */
-        TX(svg,x+10,y+78,`KV Prefix Cache (${w.cache.length}/${s.slots})`,10.5,'fill:var(--muted)');
-        const sw=cw-20, sh=11;
+        TX(svg,x+10,y+74,`KV Prefix Cache (${w.cache.length}/${s.slots})`,10.5,'fill:var(--muted)');
+        const sw=cw-20, sh=13;
         for(let k=0;k<s.slots;k++){
-          const sy=y+85+k*13;
+          const sy=y+82+k*17;
           if(sy>y+ch-22) break;
           const val=w.cache[k];
           if(val!==undefined){
             R(svg,x+10,sy,sw,sh,`fill:${PCOLS[val%PCOLS.length]}`,{rx:3});
-            TX(svg,x+14,sy+9,PREFIXES[val],9,'font-weight:800;'+ON);
+            TX(svg,x+14,sy+10,PREFIXES[val],10,'font-weight:800;'+ON);
           } else {
             R(svg,x+10,sy,sw,sh,'fill:var(--surface);stroke:var(--line);stroke-dasharray:2 2',{rx:3});
           }
         }
-        TX(svg,x+10,y+ch-9,`Hits ${w.hits} | Evicts ${w.evicts}`,10,'fill:var(--muted)');
+        TX(svg,x+10,y+ch-8,`Hits ${w.hits} | Evicts ${w.evicts}`,10,'fill:var(--muted)');
       });
 
       /* Legend */
@@ -2889,7 +3081,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
         if(s.loadG[i]>0) R(svg,sx(i),y0,w/(s.N-1)+1,h,'fill:var(--g1);opacity:.22');
       }
       L(svg,x0,sloY,x0+w,sloY,'stroke:var(--bad);stroke-width:1.4;stroke-dasharray:4 3');
-      T(svg,x0+6,sloY-4,'500 ms SLO',{'text-anchor':'start',style:'font-size:9.5px;font-weight:800;fill:var(--bad)'});
+      T(svg,x0+6,sloY-4,'500 ms SLO',{'text-anchor':'start',style:'font-size:10px;font-weight:800;fill:var(--bad)'});
 
       /* Arrival rate & TTFT paths */
       let dArr='', dTtft='';
@@ -2902,19 +3094,19 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       P(svg,dTtft,'stroke:var(--accent);stroke-width:3;fill:none');
 
       /* Left Y ticks (TTFT ms) */
-      T(svg,x0-6,y0+14,Math.round(maxT)+' ms',{'text-anchor':'end',style:'font-size:9.5px;fill:var(--muted)'});
-      T(svg,x0-6,y0+h-6,'0 ms',{'text-anchor':'end',style:'font-size:9.5px;fill:var(--muted)'});
+      T(svg,x0-6,y0+14,Math.round(maxT)+' ms',{'text-anchor':'end',style:'font-size:10px;fill:var(--muted)'});
+      T(svg,x0-6,y0+h-6,'0 ms',{'text-anchor':'end',style:'font-size:10px;fill:var(--muted)'});
       /* Right Y ticks (Traffic req/s) */
       const rxAxis=x0+w+6;
-      TX(svg,rxAxis,y0+14,'11 req/s',9.5,'fill:var(--g3);font-weight:700');
-      TX(svg,rxAxis,y0+h/2,'5.5 req/s',9.5,'fill:var(--muted)');
-      TX(svg,rxAxis,y0+h-6,'0 req/s',9.5,'fill:var(--muted)');
+      TX(svg,rxAxis,y0+14,'11 req/s',10,'fill:var(--g3);font-weight:700');
+      TX(svg,rxAxis,y0+h/2,'5.5 req/s',10,'fill:var(--muted)');
+      TX(svg,rxAxis,y0+h-6,'0 req/s',10,'fill:var(--muted)');
       [0,2,4,6].forEach(m=>TM(svg,sx(m*6),y0+h+15,m+' min',10,'fill:var(--muted)'));
 
       /* Gang count strip below */
-      TX(svg,10,y0+h+34,'Gangs (P/D):',9.5,'fill:var(--muted)');
+      TX(svg,10,y0+h+34,'Gangs:',10,'fill:var(--muted)');
       for(let i=0;i<tick;i+=5){
-        TM(svg,sx(i)+4,y0+h+34,`${s.preG[i]}P/${s.decG[i]}D`,9.5,'font-weight:700;fill:var(--ink)');
+        TM(svg,sx(i)+4,y0+h+34,`${s.preG[i]}P/${s.decG[i]}D`,10,'font-weight:700;fill:var(--ink)');
       }
 
       /* Right legend (unified cold-start rate computed from slider) */
@@ -2923,10 +3115,10 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       L(svg,bx,68,bx+22,68,'stroke:var(--g3);stroke-width:2.5'); TX(svg,bx+28,72,'Traffic (req/s)',11);
       L(svg,bx,90,bx+22,90,'stroke:var(--bad);stroke-width:1.6;stroke-dasharray:4 3'); TX(svg,bx+28,94,'TTFT SLO (500 ms)',11,'fill:var(--bad);font-weight:700');
       R(svg,bx,108,22,12,'fill:var(--g1);opacity:.45',{rx:3}); TX(svg,bx+28,118,'Gang loading weights',11);
-      TX(svg,bx,148,'Same cold-start rate:',10.5,'font-weight:800;fill:var(--muted)');
-      TX(svg,bx,166,`FP8 405 GB: ${(405/s.coldSec).toFixed(1)} GB/s (${s.coldSec}s)`,10,'fill:var(--muted)');
-      TX(svg,bx,182,`BF16 810 GB: ${Math.round(s.coldSec*2)}s at same BW`,10,'fill:var(--muted)');
-      TX(svg,bx,198,'Local SSD / streaming helps',10,'fill:var(--muted)');
+      TX(svg,bx,144,'Same cold-start rate:',10.5,'font-weight:800;fill:var(--muted)');
+      TX(svg,bx,164,`FP8 405 GB: ${(405/s.coldSec).toFixed(1)} GB/s (${s.coldSec}s)`,10,'fill:var(--muted)');
+      TX(svg,bx,183,`BF16 810 GB: ${Math.round(s.coldSec*2)}s at same BW`,10,'fill:var(--muted)');
+      TX(svg,bx,202,'Local SSD / streaming helps',10,'fill:var(--muted)');
 
       const breaches=s.ttft.slice(0,tick).filter(v=>v>500).length;
       const peakT=Math.max(...s.ttft.slice(0,tick));
@@ -3072,6 +3264,10 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <li><a href="https://arxiv.org/abs/2401.09670" rel="noopener">https://arxiv.org/abs/2401.09670</a></li>
     <li><a href="https://arxiv.org/abs/2311.18677" rel="noopener">https://arxiv.org/abs/2311.18677</a></li>
     <li><a href="https://arxiv.org/abs/2407.00079" rel="noopener">https://arxiv.org/abs/2407.00079</a></li>
+    <li><a href="https://arxiv.org/abs/2403.02310" rel="noopener">Amey Agrawal et al., Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve (arXiv:2403.02310)</a></li>
+    <li><a href="https://arxiv.org/abs/2101.03961" rel="noopener">William Fedus, Barret Zoph, Noam Shazeer, Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity (arXiv:2101.03961)</a></li>
+    <li><a href="https://arxiv.org/abs/2405.04434" rel="noopener">DeepSeek-AI et al., DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model (arXiv:2405.04434)</a></li>
+    <li><a href="https://arxiv.org/abs/2412.19437" rel="noopener">DeepSeek-AI et al., DeepSeek-V3 Technical Report (arXiv:2412.19437)</a></li>
     <li><a href="https://github.com/ai-dynamo/dynamo" rel="noopener">https://github.com/ai-dynamo/dynamo</a></li>
     <li><a href="https://developer.nvidia.com/blog/introducing-nvidia-dynamo-a-low-latency-distributed-inference-framework-for-scaling-reasoning-ai-models/" rel="noopener">https://developer.nvidia.com/blog/introducing-nvidia-dynamo-a-low-latency-distributed-inference-framework-for-scaling-reasoning-ai-models/</a></li>
     <li><a href="https://docs.nvidia.com/dynamo/latest/knowledge-base/concepts/system-architecture/kv-aware-routing.md" rel="noopener">https://docs.nvidia.com/dynamo/latest/knowledge-base/concepts/system-architecture/kv-aware-routing.md</a></li>
@@ -3188,7 +3384,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       },
       {
         id:4, short:'5: N× A4 Fleet',
-        title:'5. N× A4 Elastic P/D Fleet', sub:`Dynamo + Grove + K8s (${prec} KV, illus.)`,
+        title:'5. N× A4 Elastic P/D Fleet', sub:`Dynamo + Grove (${prec} KV)`,
         capGB:4*A4.vramGB, wGB:4*w405GB, runGB:0, kvGB:4*a4Kv, resGB:4*(A4.vramGB-a4Eff),
         memTxt:`N× TP8 gangs · ${A4.vramGB.toLocaleString()} GB/node`,
         spd:`Scale P (TTFT) & D (ITL)`, fab:`Grove + KV-aware router`,
@@ -3203,10 +3399,10 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     const rungs=buildRungs();
     clear(svg);
     TX(svg,12,18,`SCALING LADDER: 1 GPU TO 405B PREFILL/DECODE POOL (${prec}, ${promptTok.toLocaleString()}-TOK PROMPT)`,10.5,'fill:var(--muted);letter-spacing:.05em');
-    TX(svg,18,38,'RUNG & TOPOLOGY',9.5,'fill:var(--muted);font-weight:700;letter-spacing:.04em');
-    TX(svg,222,38,'HBM SPLIT (NORMALIZED)',9.5,'fill:var(--muted);font-weight:700;letter-spacing:.04em');
-    TX(svg,454,38,'SPEED & FABRIC',9.5,'fill:var(--muted);font-weight:700;letter-spacing:.04em');
-    TX(svg,638,38,'NEXT WALL',9.5,'fill:var(--muted);font-weight:700;letter-spacing:.04em');
+    TX(svg,18,38,'RUNG & TOPOLOGY',10,'fill:var(--muted);font-weight:700;letter-spacing:.04em');
+    TX(svg,234,38,'HBM SPLIT (NORMALIZED)',10,'fill:var(--muted);font-weight:700;letter-spacing:.04em');
+    TX(svg,454,38,'SPEED & FABRIC',10,'fill:var(--muted);font-weight:700;letter-spacing:.04em');
+    TX(svg,638,38,'NEXT WALL',10,'fill:var(--muted);font-weight:700;letter-spacing:.04em');
 
     rungs.forEach((rg,i)=>{
       const ry=46+i*62, on=i===selRung;
@@ -3214,10 +3410,10 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       g.onclick=()=>{selRung=i;syncRungSeg();render();};
       g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selRung=i;syncRungSeg();render();}};
       R(g,10,ry,740,56,`fill:${on?'var(--accent-soft)':'var(--surface-2)'};stroke:${on?'var(--accent)':'var(--line)'};stroke-width:${on?2:1}`,{rx:8,class:'c-rowbg'});
-      TX(g,18,ry+21,rg.title,11,`font-weight:800;fill:${on?'var(--accent)':'var(--ink)'}`);
-      TX(g,18,ry+38,rg.sub,9.5,'fill:var(--muted)');
+      TX(g,18,ry+20,rg.title,11,`font-weight:800;fill:${on?'var(--accent)':'var(--ink)'}`);
+      TX(g,18,ry+39,rg.sub,10,'fill:var(--muted)');
 
-      const bx=222, bw=212, by=ry+11, bh=20;
+      const bx=234, bw=200, by=ry+11, bh=20;
       R(g,bx,by,bw,bh,'fill:var(--surface);stroke:var(--line)',{rx:4});
       const tot=rg.capGB||1;
       const segs=[
@@ -3231,13 +3427,13 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
         const sw=(val/tot)*bw;
         if(sw>0.5){R(g,cx,by+1,sw,bh-2,`fill:${col}`,{rx:2});cx+=sw;}
       });
-      TX(g,bx,ry+47,rg.memTxt,9,'fill:var(--muted)');
+      TX(g,bx,ry+47,rg.memTxt,10,'fill:var(--muted)');
 
-      TX(g,454,ry+21,rg.spd,10,'font-weight:700');
-      TX(g,454,ry+38,rg.fab,9.5,'fill:var(--muted)');
+      TX(g,454,ry+20,rg.spd,10,'font-weight:700');
+      TX(g,454,ry+39,rg.fab,10,'fill:var(--muted)');
 
-      TX(g,638,ry+21,rg.wall,10,'font-weight:700;fill:var(--bad)');
-      TX(g,638,ry+38,rg.wallSub,9,'fill:var(--muted)');
+      TX(g,638,ry+20,rg.wall,10,'font-weight:700;fill:var(--bad)');
+      TX(g,638,ry+39,rg.wallSub,10,'fill:var(--muted)');
     });
 
     const ly=370;

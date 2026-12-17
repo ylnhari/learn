@@ -68,7 +68,7 @@ h2{font:700 26px/1.15 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:
 .svgbox svg{min-width:640px}
 .e2cfg{display:inline-flex;align-items:center;gap:6px}.e2cfg>.mono{font-size:11.5px;color:var(--muted)}.e2cfg .seg .btn{font-size:12px;padding:3px 8px}
 .backbtn{position:fixed;right:18px;bottom:18px;z-index:50;font:600 12px var(--f-mono,monospace);padding:6px 12px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.15)}a.xref{color:var(--accent);text-decoration:underline dotted;text-underline-offset:3px}
-.spd{display:inline-flex;align-items:center;gap:2px;font:500 11px var(--f-mono,monospace);color:var(--muted)}.spd button{font:600 11px var(--f-mono,monospace);padding:2px 5px;border-radius:6px;border:1px solid var(--surface-2);background:transparent;color:var(--muted);cursor:pointer}.spd button[aria-pressed=true]{background:var(--accent);color:var(--on-fill);border-color:var(--accent)}
+.spd{display:inline-flex;align-items:center;gap:2px;font:500 11px var(--f-mono,monospace);color:var(--muted)}.spd button{font:600 11px var(--f-mono,monospace);padding:2px 5px;border-radius:6px;border:1px solid var(--surface-2);background:transparent;color:var(--muted);cursor:pointer}.spd button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--surface-2);padding:3px;border-radius:10px}
 .btn{font:500 13.5px var(--f-body);padding:6px 12px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink);cursor:pointer}
@@ -189,6 +189,41 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 @media (max-width:759px){.fvt-grid{grid-template-columns:1fr}.fvt-cap{min-height:0}}
 @media (max-width:500px){.fvt-panel{padding:8px}}
 @media (prefers-reduced-motion: reduce){.fvt-flow{animation:none!important}}
+:root{--t7-indigo:#5b3fc4;--t7-emerald:#0b6850;--t7-amber:#92400e;--t7-rose:#be123c;--t7-cyan:#0369a1}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}}
+:root[data-theme="dark"]{--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}
+.t7-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.t7-title{font:700 15px var(--f-display);margin:0;color:var(--ink)}
+.t7-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.t7-badge{font:700 10.5px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--t7-indigo)}
+.t7-badge.ok{color:var(--t7-emerald);border-color:color-mix(in srgb,var(--t7-emerald) 45%,var(--line))}
+.t7-prompt{margin:0 0 10px;padding:8px 11px;border-radius:9px;background:var(--surface-2);border-left:3px solid var(--t7-indigo);font:500 13px/1.5 var(--f-body);color:var(--ink)}
+.t7-prompt b{color:var(--t7-indigo);font-family:var(--f-mono);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;margin-right:6px}
+.t7-num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.t7-formula{font:500 12.5px/1.55 var(--f-mono);font-variant-numeric:tabular-nums;background:var(--surface-2);border-radius:10px;padding:9px 12px;margin-top:10px;overflow-wrap:anywhere;border:1px solid var(--line)}
+.t7-check{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:7px 11px;border-radius:9px;background:color-mix(in srgb,var(--t7-emerald) 10%,var(--surface-2));border:1px solid color-mix(in srgb,var(--t7-emerald) 40%,var(--line));font:600 12px/1.45 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--t7-emerald)}
+.t7-check.fail{background:color-mix(in srgb,var(--t7-rose) 10%,var(--surface-2));border-color:color-mix(in srgb,var(--t7-rose) 40%,var(--line));color:var(--t7-rose)}
+.t7-callout{margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--t7-rose) 45%,var(--line));border-left:4px solid var(--t7-rose);background:color-mix(in srgb,var(--t7-rose) 7%,var(--surface));font:400 13px/1.5 var(--f-body);color:var(--ink)}
+.t7-callout b{color:var(--t7-rose)}
+.fig .stat.good b{color:var(--t7-emerald)}
+.fig .stat.warn b{color:var(--t7-rose)}
+.t7-nodes{display:grid;gap:6px;margin-top:8px}
+.t7-node-row{display:grid;grid-template-columns:68px minmax(0,1fr);gap:8px;align-items:center;padding:5px 8px;border-radius:9px;background:var(--surface-2);border:1px solid var(--line)}
+.t7-node-row.is-cross{border-color:var(--t7-rose);background:color-mix(in srgb,var(--t7-rose) 8%,var(--surface-2))}
+.t7-node-lbl{font:700 10.5px var(--f-mono);color:var(--muted);white-space:nowrap}
+.t7-gpu-row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.t7-gpu{position:relative;padding:6px 2px;border-radius:6px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:700 11px var(--f-mono);font-variant-numeric:tabular-nums;cursor:pointer;text-align:center;min-width:0}
+.t7-gpu:hover{border-color:var(--accent)}
+.t7-gpu.is-sel{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.t7-gpu.is-tp{border-color:var(--t7-rose);background:color-mix(in srgb,var(--t7-rose) 18%,var(--surface))}
+.t7-gpu.is-cp{border-color:var(--t7-cyan);background:color-mix(in srgb,var(--t7-cyan) 18%,var(--surface))}
+.t7-gpu.is-pp{border-color:var(--t7-amber);background:color-mix(in srgb,var(--t7-amber) 18%,var(--surface))}
+.t7-gpu.is-dp{border-color:var(--t7-emerald);background:color-mix(in srgb,var(--t7-emerald) 18%,var(--surface))}
+.t7-gpu.is-sel.is-tp,.t7-gpu.is-sel.is-cp,.t7-gpu.is-sel.is-pp,.t7-gpu.is-sel.is-dp{background:var(--accent);color:var(--on-accent)}
+.t7-gpu-legend{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 4px;font:600 11.5px var(--f-mono)}
+.t7-gpu-legend span{display:inline-flex;align-items:center;gap:5px}
+.t7-gpu-legend i{width:11px;height:11px;border-radius:3px;display:inline-block;border:1.5px solid currentColor}
+@media (max-width:520px){.t7-node-row{grid-template-columns:1fr;gap:4px}.t7-gpu{font-size:10px;padding:5px 0}}
 </style>
 </head>
 <body>
@@ -260,7 +295,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
     <li>Every stage is followed by <b>evaluation</b>; the result is a <b>base model</b> after pretraining and an <b>instruct</b> or chat model after post-training.</li>
   </ul>
   <div class="fig">
-    <div class="svgbox"><svg id="pl-svg" viewBox="0 0 760 390" role="img" aria-label="Training stages with their data, objective and scale"></svg></div>
+    <div class="svgbox"><svg id="pl-svg" viewBox="0 0 760 408" role="img" aria-label="Training stages with their data, objective and scale"></svg></div>
     <div class="note" id="pl-note"></div>
   </div>
 </section>
@@ -274,7 +309,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="pt-seg"></div><span id="pt-c1" style="display:contents"><label class="ctl">training progress <span class="mono" id="pt-qv"></span><input type="range" id="pt-q" min="0" max="100" step="5" value="40"></label></span><span id="pt-c2" style="display:contents"><label class="ctl">parameters <span class="mono" id="pt-nv"></span><input type="range" id="pt-n" min="0" max="6" step="1" value="2"></label><label class="ctl">tokens per parameter <span class="mono" id="pt-tv"></span><input type="range" id="pt-t" min="1" max="4" step="0.1" value="2.3"></label><label class="ctl">GPUs <span class="mono" id="pt-gv"></span><input type="range" id="pt-g" min="3" max="14" step="1" value="10"></label></span></div>
-    <div class="svgbox"><svg id="pt-svg" viewBox="0 0 760 366" role="img" aria-label="Next-token loss or training compute"></svg></div>
+    <div class="svgbox"><svg id="pt-svg" viewBox="0 0 760 374" role="img" aria-label="Next-token loss or training compute"></svg></div>
     <div class="note" id="pt-note"></div>
     <div class="stats" id="pt-stats"></div>
   </div>
@@ -352,7 +387,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   </ul>
   <div class="fig">
     <div class="controls"><label class="ctl">correct answers in the group of 8 <span class="mono" id="gr-kv"></span><input type="range" id="gr-k" min="0" max="8" step="1" value="3"></label></div>
-    <div class="svgbox"><svg id="gr-svg" viewBox="0 0 760 340" role="img" aria-label="A group of sampled answers, their rewards and advantages"></svg></div>
+    <div class="svgbox"><svg id="gr-svg" viewBox="0 0 760 352" role="img" aria-label="A group of sampled answers, their rewards and advantages"></svg></div>
     <div class="note" id="gr-note"></div>
   </div>
 </section>
@@ -413,16 +448,50 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
     </div>
     <div class="fvt-grid">
       <div class="fvt-panel">
-        <svg id="fvt-fsdp" viewBox="0 0 344 404" role="img" aria-label="FSDP step-by-step on four GPUs for one linear layer Y equals X times W"></svg>
+        <svg id="fvt-fsdp" viewBox="0 0 344 414" role="img" aria-label="FSDP step-by-step on four GPUs for one linear layer Y equals X times W"></svg>
         <p class="fvt-cap" id="fvt-fsdp-cap"></p>
       </div>
       <div class="fvt-panel">
-        <svg id="fvt-tp" viewBox="0 0 344 404" role="img" aria-label="Tensor parallel step-by-step on four GPUs for one linear layer Y equals X times W"></svg>
+        <svg id="fvt-tp" viewBox="0 0 344 414" role="img" aria-label="Tensor parallel step-by-step on four GPUs for one linear layer Y equals X times W"></svg>
         <p class="fvt-cap" id="fvt-tp-cap"></p>
       </div>
     </div>
     <div class="fvt-bottom">FSDP moves weights, each GPU computes the whole layer on different tokens. Tensor parallel moves activations, each GPU computes part of the layer on the same tokens.</div>
     <p class="cap" style="margin-top:10px;max-width:none">Shown here: one layer alone. In a transformer block a column-split layer feeds a row-split one, so the gather is skipped and each attention or MLP part needs one all-reduce: 2 per block forward, 2 backward.</p>
+  </div>
+
+  <div class="fig" id="m64-fig">
+    <div class="t7-head">
+      <h3 class="t7-title">64-GPU Combined DP × TP × PP × CP Allocator (8 Nodes × 8 NVLink GPUs)</h3>
+      <div class="t7-meta">
+        <span class="t7-badge">Derived</span>
+        <button class="btn solid" id="m64-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <p class="t7-prompt"><b>Predict</b>If you set TP = 16 on 8-GPU NVLink nodes, which collective suddenly crosses the slow InfiniBand/RoCE fabric twice per transformer layer?</p>
+    <div class="controls">
+      <div class="seg" id="m64-presets" role="group" aria-label="64-GPU presets"></div>
+    </div>
+    <div class="controls">
+      <label class="ctl">TP<div class="seg" id="m64-tp"></div></label>
+      <label class="ctl">CP<div class="seg" id="m64-cp"></div></label>
+      <label class="ctl">PP<div class="seg" id="m64-pp"></div></label>
+      <label class="ctl">Sharding<div class="seg" id="m64-zero"></div></label>
+      <span class="t7-badge" id="m64-dp-badge">DP = 2</span>
+    </div>
+    <div class="t7-gpu-legend">
+      <span style="color:var(--accent)"><i style="background:var(--accent)"></i>Selected GPU</span>
+      <span style="color:var(--t7-rose)"><i style="background:color-mix(in srgb,var(--t7-rose) 25%,transparent)"></i>TP peers (All-Reduce)</span>
+      <span style="color:var(--t7-cyan)"><i style="background:color-mix(in srgb,var(--t7-cyan) 25%,transparent)"></i>CP peers (Ring/KV)</span>
+      <span style="color:var(--t7-amber)"><i style="background:color-mix(in srgb,var(--t7-amber) 25%,transparent)"></i>PP pipeline chain (P2P)</span>
+      <span style="color:var(--t7-emerald)"><i style="background:color-mix(in srgb,var(--t7-emerald) 25%,transparent)"></i>DP replicas (Grad sync)</span>
+    </div>
+    <div class="t7-nodes" id="m64-grid" role="group" aria-label="64 GPUs across 8 nodes"></div>
+    <div class="note" id="m64-note"></div>
+    <div class="t7-formula" id="m64-formula"></div>
+    <div class="t7-check" id="m64-check"></div>
+    <div class="stats" id="m64-stats"></div>
+    <div class="t7-callout"><b>Failure mode &amp; engineering decision:</b> Whenever TP &gt; 8 on 8-GPU NVLink nodes, every token's TP All-Reduce spills across slower inter-node InfiniBand/RoCE twice per layer (forward + backward), collapsing compute utilization. Keep TP ≤ 8 inside NVLink domains and scale across nodes with PP, CP, and DP (Megatron-Core / PyTorch FSDP2).<br><b>Rank-order &amp; memory convention (Derived):</b> Ranks follow Megatron-Core order <span class="mono">tp-cp-dp-pp</span> (TP fastest within node: <span class="mono">rank = tp + TP·(cp + CP·(dp + DP·pp))</span>). For 70B BF16 AdamW (16 B/param = 2 B weights + 2 B grads + 12 B FP32 optimizer states), static state per GPU is <span class="mono">(70/(TP×PP)) × (rep + shard/DP)</span> GB: ZeRO-0 replicates all 16 B; ZeRO-1 shards 12 B optimizer states across DP (4 B weights+grads replicated); ZeRO-2 shards 14 B (grads+opt); ZeRO-3 shards all 16 B. Worked example (ZeRO-1): at TP=8, PP=4, DP=2, <span class="mono">70/32 × (4 + 12/2) = 21.9 GB/GPU</span>; at TP=4, CP=4, PP=2, DP=2, <span class="mono">70/8 × (4 + 12/2) = 87.5 GB/GPU</span> (&gt; 80 GB).</div>
   </div>
 </section>
 
@@ -438,7 +507,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   </ul>
   <div class="fig">
     <div class="controls"><label class="ctl">nodes <span class="mono" id="en-nv"></span><input type="range" id="en-n" min="1" max="16" step="1" value="2"></label><label class="ctl">GPUs per node <span class="mono" id="en-gv"></span><input type="range" id="en-g" min="1" max="8" step="1" value="8"></label></div>
-    <div class="svgbox"><svg id="en-svg" viewBox="0 0 760 346" role="img" aria-label="Software stack and process layout"></svg></div>
+    <div class="svgbox"><svg id="en-svg" viewBox="0 0 760 368" role="img" aria-label="Software stack and process layout"></svg></div>
     <pre class="code" id="en-code"></pre>
   </div>
 </section>
@@ -467,7 +536,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="or-seg"></div></div>
-    <div class="svgbox"><svg id="or-svg" viewBox="0 0 760 370" role="img" aria-label="Orchestration layers or gang scheduling"></svg></div>
+    <div class="svgbox"><svg id="or-svg" viewBox="0 0 760 378" role="img" aria-label="Orchestration layers or gang scheduling"></svg></div>
     <div class="note" id="or-note"></div>
   </div>
 </section>
@@ -482,7 +551,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   </ul>
   <div class="fig">
     <div class="controls"><label class="ctl">GPUs <span class="mono" id="fa-gv"></span><input type="range" id="fa-g" min="3" max="15" step="1" value="12"></label><label class="ctl">time to save a checkpoint <span class="mono" id="fa-cv"></span><input type="range" id="fa-c" min="10" max="900" step="10" value="120"></label><label class="ctl">your save interval <span class="mono" id="fa-iv"></span><input type="range" id="fa-i" min="5" max="240" step="5" value="60"></label></div>
-    <div class="svgbox"><svg id="fa-svg" viewBox="0 0 760 330" role="img" aria-label="Failures, lost work and checkpoint interval"></svg></div>
+    <div class="svgbox"><svg id="fa-svg" viewBox="0 0 760 340" role="img" aria-label="Failures, lost work and checkpoint interval"></svg></div>
     <div class="note" id="fa-note"></div>
     <div class="stats" id="fa-stats"></div>
   </div>
@@ -563,7 +632,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
     <li><a href="https://arxiv.org/abs/2203.15556">Hoffmann et al., Training Compute-Optimal LLMs (Chinchilla)</a>; <a href="https://arxiv.org/abs/2001.08361">Kaplan et al., Scaling Laws</a></li>
     <li><a href="https://arxiv.org/abs/2305.11206">LIMA: Less Is More for Alignment</a>; <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., InstructGPT (RLHF)</a></li>
     <li><a href="https://arxiv.org/abs/2305.18290">Rafailov et al., Direct Preference Optimization</a>; <a href="https://arxiv.org/abs/2402.03300">DeepSeekMath (GRPO)</a>; <a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1</a>; <a href="https://arxiv.org/abs/2504.12501">Lambert, Reinforcement Learning from Human Feedback (book)</a></li>
-    <li><a href="https://arxiv.org/abs/1910.02054">Rajbhandari et al., ZeRO</a>; <a href="https://arxiv.org/abs/2205.05198">Korthikanti et al., Reducing Activation Recomputation</a>; <a href="https://arxiv.org/abs/2106.09685">LoRA</a>; <a href="https://arxiv.org/abs/2305.14314">QLoRA</a></li>
+    <li><a href="https://arxiv.org/abs/1910.02054">Rajbhandari et al., ZeRO</a>; <a href="https://arxiv.org/abs/2205.05198">Korthikanti et al., Reducing Activation Recomputation</a>; <a href="https://arxiv.org/abs/2205.14135">Tri Dao et al., FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness (arXiv:2205.14135)</a>; <a href="https://arxiv.org/abs/2307.08691">Tri Dao, FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning (arXiv:2307.08691)</a>; <a href="https://arxiv.org/abs/2106.09685">LoRA</a>; <a href="https://arxiv.org/abs/2305.14314">QLoRA</a></li>
     <li><a href="https://huggingface.co/docs/trl/index">Hugging Face TRL trainers</a>; <a href="https://docs.ray.io/en/latest/train/overview.html">Ray Train overview</a>; <a href="https://docs.ray.io/en/latest/cluster/kubernetes/index.html">KubeRay</a>; <a href="https://kubeflow.org/docs/components/trainer/operator-guides/migration">Kubeflow Trainer v2 (TrainJob)</a>; <a href="https://kueue.sigs.k8s.io/docs/tasks/run/trainjobs/">Kueue with TrainJob</a></li>
     <li><a href="https://dl.acm.org/doi/10.1145/361147.361115">Young, A first order approximation to the optimum checkpoint interval (1974)</a></li>
     <li><a href="https://huggingface.co/spaces/HuggingFaceFW/blogpost-fineweb-v1">FineWeb: decanting the web for the finest text data</a> (filtering and deduplication pipeline)</li>
@@ -595,7 +664,7 @@ document.addEventListener('DOMContentLoaded',()=>{const SP=[0.5,1,2,3];const all
 
 const NS="http://www.w3.org/2000/svg";
 const $=q=>document.querySelector(q);
-function S(tag,a,p){const e=document.createElementNS(NS,tag);if(a)for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+function S(tag,a,p){const e=document.createElementNS(NS,tag);if(a)for(const k in a)e.setAttribute(k,k==='style'&&typeof a[k]==='string'?a[k].replace(/;{2,}/g,';').replace(/;+$/,''):a[k]);if(p)p.appendChild(e);return e;}
 function T(p,x,y,str,a){const t=S('text',Object.assign({x,y},a||{}),p);t.textContent=str;return t;}
 function R(p,x,y,w,h,style,extra){return S('rect',Object.assign({x,y,width:Math.max(0,w),height:Math.max(0,h),style},extra||{}),p);}
 function clear(e){while(e.firstChild)e.removeChild(e.firstChild);}
@@ -641,14 +710,14 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
     ST.forEach((s,i)=>{const x=x0+i*(W+gap),on=i===sel;const g=S('g',{style:'cursor:pointer'},svg);g.onclick=()=>{sel=i;render();};
       R(g,x,28,W,58,`fill:${G(s.g)};${on?'stroke:var(--ink);stroke-width:3':''};${A(i*.06)}`,{rx:10});TM(g,x+W/2,62,s.n,12.5,'font-weight:800;'+ON);
       if(i<ST.length-1)arrow(svg,x+W+1,57,x+W+gap-1,57,'var(--muted)');
-      [['DATA',s.d],['OBJECTIVE',s.o],['SCALE',s.s],['COMPUTE SHARE',s.c]].forEach(([k,v],j)=>{const y=118+j*48;if(i===0)TX(svg,14,y-8,k,10,'fill:var(--muted);letter-spacing:.06em');
-        R(svg,x,y,W,32,`fill:${on?'var(--accent-soft)':'var(--surface-2)'}`,{rx:7});const words=v.split(' ');let l1=v,l2='';if(v.length>19){let k2=0,acc='';for(;k2<words.length;k2++){if((acc+' '+words[k2]).trim().length>19)break;acc=(acc+' '+words[k2]).trim();}l1=acc;l2=words.slice(k2).join(' ');}
-        if(l2){TM(svg,x+W/2,y+13,l1,11);TM(svg,x+W/2,y+26,l2,11);}else TM(svg,x+W/2,y+20,l1,11.5);});});
+      [['DATA',s.d],['OBJECTIVE',s.o],['SCALE',s.s],['COMPUTE SHARE',s.c]].forEach(([k,v],j)=>{const y=114+j*52;if(i===0)TX(svg,14,y-8,k,10,'fill:var(--muted);letter-spacing:.06em');
+        R(svg,x,y,W,36,`fill:${on?'var(--accent-soft)':'var(--surface-2)'}`,{rx:7});const words=v.split(' ');let l1=v,l2='';if(v.length>19){let k2=0,acc='';for(;k2<words.length;k2++){if((acc+' '+words[k2]).trim().length>19)break;acc=(acc+' '+words[k2]).trim();}l1=acc;l2=words.slice(k2).join(' ');}
+        if(l2){TM(svg,x+W/2,y+13,l1,11);TM(svg,x+W/2,y+30,l2,11);}else TM(svg,x+W/2,y+22,l1,11.5);});});
     /* base / instruct markers */
-    const bx=x0+(W+gap)*2-gap/2;L(svg,bx,316,bx,346,'stroke:var(--accent);stroke-width:2;stroke-dasharray:4 3');
-    TM(svg,x0+(W+gap)-gap/2,336,'→ base model',12,'font-weight:800;fill:var(--accent)');TM(svg,x0+(W+gap)*3.5-gap/2,336,'→ instruct / chat model',12,'font-weight:800;fill:var(--accent)');
-    TM(svg,x0+(W+gap)-gap/2,356,'PRETRAINING',10.5,'fill:var(--muted);letter-spacing:.06em');TM(svg,x0+(W+gap)*3.5-gap/2,356,'POST-TRAINING',10.5,'fill:var(--muted);letter-spacing:.06em');
-    TX(svg,14,382,'Click a stage. Evaluation (section 16) runs after every stage.',11,'fill:var(--muted)');
+    const bx=x0+(W+gap)*2-gap/2;L(svg,bx,326,bx,358,'stroke:var(--accent);stroke-width:2;stroke-dasharray:4 3');
+    TM(svg,x0+(W+gap)-gap/2,346,'→ base model',12,'font-weight:800;fill:var(--accent)');TM(svg,x0+(W+gap)*3.5-gap/2,346,'→ instruct / chat model',12,'font-weight:800;fill:var(--accent)');
+    TM(svg,x0+(W+gap)-gap/2,368,'PRETRAINING',10.5,'fill:var(--muted);letter-spacing:.06em');TM(svg,x0+(W+gap)*3.5-gap/2,368,'POST-TRAINING',10.5,'fill:var(--muted);letter-spacing:.06em');
+    TX(svg,14,394,'Click a stage. Evaluation (section 16) runs after every stage.',11,'fill:var(--muted)');
     $('#pl-note').innerHTML=glink(`<b>${ST[sel].n}.</b> `+ST[sel].note);}
   render();
 })();
@@ -669,7 +738,7 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
         R(svg,x,84,cw,30,'fill:var(--g2)',{rx:7});TM(svg,x+cw/2,104,'target: "'+TOK[i+1].trim()+'"',12,'font-weight:800;'+ON);
         const bh=150;R(svg,x+cw/2-18,130,36,bh,'fill:var(--surface-2)',{rx:4});R(svg,x+cw/2-18,130+bh*(1-pc),36,bh*pc,`fill:var(--accent);${A(i*.04)}`,{rx:4});
         TM(svg,x+cw/2,298,'p = '+(pc<.01?pc.toExponential(1):pc.toFixed(2)),12,'font-weight:700');TM(svg,x+cw/2,316,'loss '+loss.toFixed(2),12,`font-weight:800;fill:${loss>2?'var(--bad)':loss<.5?'var(--ok)':'var(--ink)'}`);}
-      TX(svg,14,340,`average loss over these 6 positions = ${(sum/6).toFixed(2)}`,13,'font-weight:800');TX(svg,14,356,'(uniform guessing over 50,000 tokens gives ln 50000 = 10.8)',11.5,'fill:var(--muted)');
+      TX(svg,14,340,`average loss over these 6 positions = ${(sum/6).toFixed(2)}`,13,'font-weight:800');TX(svg,14,359,'(uniform guessing over 50,000 tokens gives ln 50000 = 10.8)',11.5,'fill:var(--muted)');
       $('#pt-note').innerHTML=glink(`Slide training progress: probabilities on the true next tokens rise and the loss falls. Easy continuations (the "." after "mat") end with high probability; the first word after "The" stays hard, since many words fit. Probabilities here are illustrative; the loss formula is exact. One sentence gives 6 training examples, so a 15-trillion-token corpus gives 15 trillion.`);
       $('#pt-stats').innerHTML='';}
     else{const N=SIZES[+$('#pt-n').value][0],tpp=Math.pow(10,+$('#pt-t').value),D=N*tpp,gp=Math.pow(2,+$('#pt-g').value);
@@ -679,13 +748,13 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
       const lx=v=>40+(Math.log10(v)-20)/(27-20)*680;
       L(svg,40,150,720,150,'stroke:var(--line);stroke-width:2');for(let e=20;e<=27;e++){L(svg,lx(Math.pow(10,e)),144,lx(Math.pow(10,e)),156,'stroke:var(--muted)');TM(svg,lx(Math.pow(10,e)),174,'10'+String(e).split('').map(d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join(''),11.5,'fill:var(--muted)');}
       const refs=[[6*8e9*15e12,'Llama 3 8B (15T tokens)'],[3.8e25,'Llama 3 405B (reported 3.8×10²⁵)']];
-      refs.forEach(([v,l],i)=>{const x=lx(v);L(svg,x,100,x,150,'stroke:var(--muted);stroke-dasharray:3 3');TM(svg,Math.min(Math.max(x,90),670),92-i*16,l,11,'fill:var(--muted)');});
+      refs.forEach(([v,l],i)=>{const x=lx(v);L(svg,x,100,x,150,'stroke:var(--muted);stroke-dasharray:3 3');TM(svg,Math.min(Math.max(x,90),670),92-i*20,l,11,'fill:var(--muted)');});
       const cx=Math.min(720,Math.max(40,lx(Cf)));C(svg,cx,150,9,'fill:var(--accent)');TM(svg,Math.min(Math.max(cx,130),600),130,'you: '+Cf.toExponential(1).replace(/e\+(\d+)/,(m,e)=>'×10'+e.split('').map(d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join(''))+' FLOPs'+(Cf>1e27?' (off scale →)':''),12.5,'font-weight:800;fill:var(--accent)');
       /* tokens per param bar */TX(svg,10,214,'TOKENS PER PARAMETER     (Chinchilla compute-optimal ≈ 20)',10.5,'fill:var(--muted);letter-spacing:.04em');
       const tx=v=>40+Math.log10(v)/4*680;R(svg,40,226,680,24,'fill:var(--surface-2)',{rx:6});R(svg,40,226,tx(tpp)-40,24,`fill:${tpp<20?'var(--g3)':'var(--g1)'}`,{rx:6});
       [1,10,100,1000,10000].forEach(v=>TM(svg,tx(v),268,v.toLocaleString(),11,'fill:var(--muted)'));L(svg,tx(20),220,tx(20),256,'stroke:var(--bad);stroke-width:2');TX(svg,tx(20)+6,246,'20',11.5,'font-weight:800;fill:var(--bad)');
       TX(svg,10,302,`${fmtN(D)} tokens on ${gp.toLocaleString()} H100s SXM at 40% MFU (989 dense BF16 TFLOPS) ≈ ${fmtT(hrs)}`,13,'font-weight:700');
-      (tpp<20?['Below 20 tokens/param: for this compute, Chinchilla says','a smaller model trained on more data would score better.']:['Above 20 tokens/param: "over-trained" on purpose. More compute per','point of quality, but the smaller model is cheaper to serve.']).forEach((l,i)=>TX(svg,10,326+i*17,l,12,'fill:var(--muted)'));
+      (tpp<20?['Below 20 tokens/param: for this compute, Chinchilla says','a smaller model trained on more data would score better.']:['Above 20 tokens/param: "over-trained" on purpose. More compute per','point of quality, but the smaller model is cheaper to serve.']).forEach((l,i)=>TX(svg,10,324+i*20,l,12,'fill:var(--muted)'));
       $('#pt-note').innerHTML=glink(`Dense-transformer 6ND approximation: assuming a dense model without activation recomputation and moderate context lengths (ignoring quadratic attention work), each token does ~2 FLOPs per parameter forward and ~4 backward (activation + weight gradients; MoE uses active params, and recomputation adds ~2ND). 40% MFU (achieved ÷ peak) is a typical well-tuned large run; small runs get much less. Llama 3 8B: 6 × 8×10⁹ × 15×10¹² = 7.2×10²³ FLOPs.`);
       stats($('#pt-stats'),[{v:Cf.toExponential(1),l:'training FLOPs'},{v:fmtN(D),l:'training tokens'},{v:fmtT(hrs),l:'wall-clock time'},{v:Math.round(hrs*gp).toLocaleString(),l:'GPU-hours'}]);}}
   seg($('#pt-seg'),[{l:'Next-token loss',v:'loss'},{l:'Compute budget',v:'compute'}],view,v=>{view=v;render();});['#pt-q','#pt-n','#pt-t','#pt-g'].forEach(q=>$(q).addEventListener('input',render));render();
@@ -720,7 +789,7 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
       let x=10,y=34;const cells=[];SEQ.forEach(([t,r],i)=>{const w=Math.max(44,t.length*8.2+14);if(x+w>750){x=10;y+=92;}cells.push([x,y,w,t,r]);x+=w+6;});
       cells.forEach(([x,y,w,t,r],i)=>{const tr=r==='a'||r==='ae';const fill=r==='sp'?'var(--surface-2)':r==='s'?'var(--g3)':r==='u'?'var(--g1)':'var(--g2)';
         R(svg,x,y,w,34,`fill:${fill};${r==='sp'?'stroke:var(--line);stroke-width:1.5':''};${A(i*.025)}`,{rx:6});TM(svg,x+w/2,y+22,t,12,`font-weight:700;${r==='sp'?'fill:var(--ink)':ON}`);
-        R(svg,x,y+42,w,24,`fill:${tr?'var(--ok)':'var(--surface-2)'};opacity:${tr?.9:1}`,{rx:5});TM(svg,x+w/2,y+58,tr?'loss ✓':'masked',10.5,`font-weight:700;${tr?ON:'fill:var(--muted)'}`);});
+        R(svg,x,y+42,w,24,`fill:${tr?'var(--ok)':'var(--surface-2)'}`,{rx:5});TM(svg,x+w/2,y+58,tr?'loss ✓':'masked',10.5,`font-weight:700;${tr?'fill:var(--on-accent)':'fill:var(--muted)'}`);});
       const ly=cells[cells.length-1][1]+92;
       [['var(--g3)','system'],['var(--g1)','user'],['var(--g2)','assistant'],['var(--surface-2)','special token']].forEach(([c,l],i)=>{R(svg,10+i*170,ly,16,16,`fill:${c};stroke:var(--line)`,{rx:3});TX(svg,32+i*170,ly+13,l,12);});
       TX(svg,10,ly+46,'Masked positions get label −100, which PyTorch\'s cross-entropy skips.',12.5,'font-weight:600');
@@ -750,10 +819,10 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
     const dis=100-a-d,b=Math.ceil(dis/2),c=dis-b;$('#an-av').textContent=a;$('#an-dv').textContent=d;
     const po=(a+d)/100,pA1=(a+b)/100,pB1=(a+c)/100,pe=pA1*pB1+(1-pA1)*(1-pB1),k=pe>=1?1:(po-pe)/(1-pe);
     clear(svg);TX(svg,10,18,'100 ITEMS LABELLED BY TWO ANNOTATORS: "GOOD" OR "BAD" ANSWER',10.5,'fill:var(--muted);letter-spacing:.04em');
-    const x0=150,y0=70,cs=110;TM(svg,x0+cs,52,'Annotator B',12.5,'font-weight:800');T(svg,40,y0+cs,'Annotator A',{'text-anchor':'middle',transform:`rotate(-90 40 ${y0+cs})`,style:'font-size:12.5px;font-weight:800'});
+    const x0=150,y0=70,cs=110;TM(svg,x0+cs,44,'Annotator B',12.5,'font-weight:800');T(svg,40,y0+cs,'Annotator A',{'text-anchor':'middle',transform:`rotate(-90 40 ${y0+cs})`,style:'font-size:12.5px;font-weight:800'});
     TM(svg,x0+cs/2,y0-4,'good',11.5,'fill:var(--muted)');TM(svg,x0+cs*1.5,y0-4,'bad',11.5,'fill:var(--muted)');TX(svg,x0-44,y0+cs/2+4,'good',11.5,'fill:var(--muted)');TX(svg,x0-36,y0+cs*1.5+4,'bad',11.5,'fill:var(--muted)');
-    [[a,0,0,'var(--ok)'],[b,1,0,'var(--bad)'],[c,0,1,'var(--bad)'],[d,1,1,'var(--ok)']].forEach(([v,i,j,col])=>{R(svg,x0+i*cs,y0+j*cs,cs-4,cs-4,`fill:${col};opacity:${.25+.75*v/100}`,{rx:8});TM(svg,x0+i*cs+cs/2-2,y0+j*cs+cs/2+8,String(v),26,'font-weight:800;'+ON);});
-    TM(svg,x0+cs,y0+2*cs+20,'green diagonal = agree, red = disagree',11.5,'fill:var(--muted)');
+    [[a,0,0,'var(--ok)'],[b,1,0,'var(--bad)'],[c,0,1,'var(--bad)'],[d,1,1,'var(--ok)']].forEach(([v,i,j,col])=>{R(svg,x0+i*cs,y0+j*cs,cs-4,cs-4,`fill:${col};fill-opacity:${(.12+.2*v/100).toFixed(3)};stroke:${col};stroke-width:2`,{rx:8});TM(svg,x0+i*cs+cs/2-2,y0+j*cs+cs/2+8,String(v),26,'font-weight:800;fill:var(--ink)');});
+    TM(svg,x0+cs,y0+2*cs+20,'diagonal = agree · off = disagree',11.5,'fill:var(--muted)');
     const rx=400;TX(svg,rx,70,'OBSERVED AGREEMENT',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,rx,96,`p_o = (${a} + ${d}) / 100 = ${po.toFixed(2)}`,15,'font-weight:800');
     TX(svg,rx,134,'AGREEMENT EXPECTED BY CHANCE',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,rx,158,`A says good ${Math.round(pA1*100)}%, B says good ${Math.round(pB1*100)}%`,12);
     TX(svg,rx,180,`p_e = ${pA1.toFixed(2)}·${pB1.toFixed(2)} + ${(1-pA1).toFixed(2)}·${(1-pB1).toFixed(2)} = ${pe.toFixed(2)}`,14,'font-weight:700');
@@ -778,8 +847,8 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
       arrow(svg,242,100,298,100,'var(--accent)');TM(svg,270,92,'answer',10.5,'fill:var(--accent)');arrow(svg,140,142,140,228,'var(--muted)',1);TM(svg,182,190,'KL',11,'font-weight:800;fill:var(--muted)');arrow(svg,400,142,400,228,'var(--muted)',1);TM(svg,432,190,'reward',11,'fill:var(--muted)');
       P(svg,'M300,270 C200,330 120,330 90,144','stroke:var(--ok);stroke-width:2;fill:none;stroke-dasharray:5 4');TM(svg,180,330,'advantage → PPO update',11,'font-weight:700;fill:var(--ok)');
       const bx=540;TX(svg,bx,70,'STEP '+(step+1)+' OF 5',10.5,'fill:var(--muted);letter-spacing:.06em');
-      const words=ph[step][1].split(' ');let line='',y=94;words.forEach(w=>{if((line+' '+w).length>28){TX(svg,bx,y,line.trim(),12.5);y+=18;line='';}line+=' '+w;});TX(svg,bx,y,line.trim(),12.5);
-      TX(svg,bx,250,'MEMORY',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,272,'4 models (2 trained),',12.5,'font-weight:700');TX(svg,bx,290,'plus generation each step',12.5,'font-weight:700');
+      const words=ph[step][1].split(' ');let line='',y=94;words.forEach(w=>{if((line+' '+w).length>28){TX(svg,bx,y,line.trim(),12.5);y+=20;line='';}line+=' '+w;});TX(svg,bx,y,line.trim(),12.5);
+      TX(svg,bx,250,'MEMORY',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,272,'4 models (2 trained),',12.5,'font-weight:700');TX(svg,bx,293,'plus generation each step',12.5,'font-weight:700');
       $('#pr-note').innerHTML=glink(`The reward model is itself trained first, on preference pairs, to give the chosen answer a higher score than the rejected one. Without the KL term the policy learns to exploit the reward model's blind spots (reward hacking): longer, flattering, repetitive answers that score well but read badly.`);}
     else{const beta=+$('#pr-b').value;$('#pr-bv').textContent=beta.toFixed(2);
       TX(svg,10,18,'DPO LOSS FOR ONE PAIR = −log σ(β × margin)',10.5,'fill:var(--muted);letter-spacing:.04em');
@@ -790,8 +859,8 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
       TM(svg,x0+w/2,y0+h+36,'margin: preference for chosen over rejected, beyond the reference',11,'fill:var(--muted)');
       let d='';for(let m=-10;m<=10;m+=.1){const l=Math.log(1+Math.exp(-beta*m));d+=(d?'L':'M')+mx(m)+','+Math.max(y0,ly(l));}P(svg,d,'stroke:var(--accent);stroke-width:3;fill:none');
       let d2='';for(let m=-10;m<=10;m+=.1){const g=1/(1+Math.exp(beta*m));d2+=(d2?'L':'M')+mx(m)+','+(y0+h-g*h);}P(svg,d2,'stroke:var(--g3);stroke-width:2.5;fill:none;stroke-dasharray:6 4');
-      const bx=510;R(svg,bx,70,18,4,'fill:var(--accent)');TX(svg,bx+26,76,'loss',12.5,'font-weight:700');R(svg,bx,96,18,4,'fill:var(--g3)');TX(svg,bx+26,102,'update weight σ(−β·margin)',12.5,'font-weight:700');TX(svg,bx+26,118,'(0 at bottom, 1 at top)',11,'fill:var(--muted)');
-      TX(svg,bx,140,'AT MARGIN 0 (START)',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,162,'loss = ln 2 = 0.69',13,'font-weight:800');
+      const bx=510;R(svg,bx,70,18,4,'fill:var(--accent)');TX(svg,bx+26,76,'loss',12.5,'font-weight:700');R(svg,bx,96,18,4,'fill:var(--g3)');TX(svg,bx+26,102,'update weight σ(−β·margin)',12.5,'font-weight:700');TX(svg,bx+26,121,'(0 at bottom, 1 at top)',11,'fill:var(--muted)');
+      TX(svg,bx,146,'AT MARGIN 0 (START)',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,168,'loss = ln 2 = 0.69',13,'font-weight:800');
       TX(svg,bx,200,`β = ${beta.toFixed(2)}`,10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,222,`loss < 0.1 needs margin > ${(Math.log(1/(Math.exp(.1)-1))/beta).toFixed(0)}`,13,'font-weight:800');
       TX(svg,bx,246,beta<.2?'Small β: model may move far':'Large β: stays near the reference,',12,'fill:var(--muted)');TX(svg,bx,264,beta<.2?'from the reference to fit pairs.':'learns preferences more weakly.',12,'fill:var(--muted)');
       $('#pr-note').innerHTML=glink(`Pairs the model already ranks correctly (large positive margin) get almost no update; wrongly ranked pairs get the full push. β plays the role of RLHF's KL penalty: it sets how far from the reference model the policy is allowed to drift. Common values are around 0.1. Two models in memory: the policy and the frozen reference (or one, if the reference log-probabilities are precomputed).`);}}
@@ -808,12 +877,12 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
     TX(svg,10,18,'ONE PROMPT: "What is 17 × 24?" (answer 408), 8 SAMPLED ANSWERS',10.5,'fill:var(--muted);letter-spacing:.04em');
     const ans=['408','408','408','408','408','408','408','408'],wrong=['418','398','400','428','388','4080','407','408.5'];
     const cw=86,x0=20;
-    for(let i=0;i<8;i++){const x=x0+i*(cw+4),ok=r[i]===1;R(svg,x,30,cw,40,`fill:var(--surface-2);stroke:${ok?'var(--ok)':'var(--bad)'};stroke-width:2;${A(i*.03)}`,{rx:8});TM(svg,x+cw/2,47,'o'+(i+1)+': … '+(ok?ans[i]:wrong[i]),11.5,'font-weight:700');TM(svg,x+cw/2,63,ok?'reward 1':'reward 0',11,`font-weight:700;fill:${ok?'var(--ok)':'var(--bad)'}`);
-      const zy=190,h=adv[i]*30;R(svg,x+cw/2-20,h>=0?zy-h:zy,40,Math.max(1,Math.abs(h)),`fill:${h>0?'var(--ok)':h<0?'var(--bad)':'var(--muted)'};${A(i*.03)}`,{rx:4});
+    for(let i=0;i<8;i++){const x=x0+i*(cw+4),ok=r[i]===1;R(svg,x,30,cw,44,`fill:var(--surface-2);stroke:${ok?'var(--ok)':'var(--bad)'};stroke-width:2;${A(i*.03)}`,{rx:8});TM(svg,x+cw/2,47,'o'+(i+1)+': … '+(ok?ans[i]:wrong[i]),11.5,'font-weight:700');TM(svg,x+cw/2,67,ok?'reward 1':'reward 0',11,`font-weight:700;fill:${ok?'var(--ok)':'var(--bad)'}`);
+      const zy=206,h=adv[i]*26;R(svg,x+cw/2-20,h>=0?zy-h:zy,40,Math.max(1,Math.abs(h)),`fill:${h>0?'var(--ok)':h<0?'var(--bad)':'var(--muted)'};${A(i*.03)}`,{rx:4});
       TM(svg,h>=0?x+cw/2:x+cw/2,h>=0?zy-h-8:zy-h+16,(adv[i]>=0?'+':'')+adv[i].toFixed(2),12,'font-weight:800');}
-    L(svg,x0,190,x0+8*(cw+4),190,'stroke:var(--ink);stroke-width:1.5');TX(svg,x0,92,'ADVANTAGE = (reward − group mean) ÷ group std',10.5,'fill:var(--muted);letter-spacing:.04em');
-    TX(svg,x0,300,`group mean = ${mean.toFixed(3)}     group std = ${sd.toFixed(3)}`,14,'font-weight:800');
-    TX(svg,x0,326,sd===0?(k===0?'All wrong: every advantage is 0, no learning signal from this prompt.':'All right: every advantage is 0, the prompt is too easy to teach anything.'):`Right answers get +${adv[0].toFixed(2)}, wrong ones ${adv[7].toFixed(2)}: ${k<4?'rare successes get the biggest push.':k>4?'a rare failure gets the biggest push down.':'equal and opposite pushes.'}`,12.5,`font-weight:700;fill:${sd===0?'var(--bad)':'var(--ink)'}`);
+    L(svg,x0,206,x0+8*(cw+4),206,'stroke:var(--ink);stroke-width:1.5');TX(svg,x0,92,'ADVANTAGE = (reward − group mean) ÷ group std',10.5,'fill:var(--muted);letter-spacing:.04em');
+    TX(svg,x0,310,`group mean = ${mean.toFixed(3)}     group std = ${sd.toFixed(3)}`,14,'font-weight:800');
+    TX(svg,x0,336,sd===0?(k===0?'All wrong: every advantage is 0, no learning signal from this prompt.':'All right: every advantage is 0, the prompt is too easy to teach anything.'):`Right answers get +${adv[0].toFixed(2)}, wrong ones ${adv[7].toFixed(2)}: ${k<4?'rare successes get the biggest push.':k>4?'a rare failure gets the biggest push down.':'equal and opposite pushes.'}`,12.5,`font-weight:700;fill:${sd===0?'var(--bad)':'var(--ink)'}`);
     $('#gr-note').innerHTML=glink(`Every token of an answer gets that answer's advantage. The loss is PPO's clipped objective with this advantage, plus a KL penalty to the reference model. Set 1 correct: that lucky answer gets +2.65 and each wrong one −0.38, so the model strongly reinforces the one path that worked (population std; implementations using the sample std give slightly smaller values). Some later variants (Dr. GRPO, DAPO) drop the std division or filter all-same groups.`);}
   $('#gr-k').addEventListener('input',render);render();
 })();
@@ -887,7 +956,7 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
         const mw=(cw-20-10)/2,mh=34,colW=(mw-3)/4;
         for(let l=0;l<4;l++){const mx=x+10+(l%2)*(mw+10),my=rowsY.w+Math.floor(l/2)*(mh+8);
           for(let q=0;q<4;q++){const cx=mx+q*(colW+1),on=q===g;R(svg,cx,my,colW,mh,on?`fill:${G(q)};${A(l*.03)}`:'fill:var(--surface);stroke:var(--line);stroke-dasharray:3 2',{rx:2});}
-          TM(svg,mx+g*(colW+1)+colW/2,my+21,'L'+(l+1),9.5,'font-weight:800;'+ON);}
+          TM(svg,mx+g*(colW+1)+colW/2,my+21,'L'+(l+1),10,'font-weight:800;'+ON);}
         TM(svg,x+cw/2,193,'always only this slice',10,'font-weight:700;fill:var(--ink)');
       }else{
         const lh=m==='z3'?15:17,stepY=m==='z3'?19:21;
@@ -895,7 +964,7 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
           if(m==='ddp')segs=[[0,1,'var(--g0)',1]];else if(m==='z3')segs=[0,1,2,3].map(q=>[q/4,1/4,G(q),q===g?1:.15]);else segs=[[0,1,G(l),l===g?1:.08]];
           segs.forEach(([a,w,c,o])=>R(svg,x+10+a*(cw-20),y,w*(cw-20)-1,lh,o===1?`fill:${c};${A(l*.03)}`:'fill:var(--surface);stroke:var(--line);stroke-dasharray:3 2',{rx:3}));
           TX(svg,x+14,y+lh-4,'L'+(l+1),10,'font-weight:800;'+((m==='ddp'||m==='pp'&&l===g||m!=='pp'&&g===0)?ON:'fill:var(--muted)'));}
-        if(m==='z3'){TM(svg,x+cw/2,188,'stored shard',10,'font-weight:700;fill:var(--ink)');TM(svg,x+cw/2,200,'(gathered to full before use)',8.5,'fill:var(--muted)');}
+        if(m==='z3'){TM(svg,x+cw/2,185,'stored shard',10,'font-weight:700;fill:var(--ink)');TM(svg,x+cw/2,202,'(gathered to full before use)',10,'fill:var(--muted)');}
       }
       ['g','o'].forEach(k=>{const y=rowsY[k];let frac,c;if(m==='ddp'){frac=[0,1];c='var(--g1)';}else if(m==='z3'||m==='tp'){frac=[g/4,1/4];c=G(g);}else{frac=[0,1];c=G(g);}
         R(svg,x+10,y,cw-20,30,'fill:var(--surface)',{rx:5});R(svg,x+10+frac[0]*(cw-20),y,frac[1]*(cw-20),30,`fill:${c};opacity:${k==='o'?.75:1}`,{rx:5});
@@ -933,16 +1002,16 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
       const gl=L(p,bx,gy,237,gy,`stroke:${G(g)};stroke-width:2`);if(!RM)gl.setAttribute('class','fvt-flow');
       P(p,`M235,${gy} L242,${gy-4} L242,${gy+4} Z`,'fill:var(--accent)');
       C(p,bx,gy,3.5,`fill:${G(g)};stroke:var(--surface);stroke-width:1`);}
-    const bh=lines.length*15+12,by=202-bh/2;
+    const bh=lines.length*20+12,by=202-bh/2;
     R(p,260,by,82,bh,'fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2',{rx:7});
-    lines.forEach(([txt,sz,st],i)=>TM(p,301,by+16+i*15,txt,sz,st));}
+    lines.forEach(([txt,sz,st],i)=>TM(p,301,by+18+i*20,txt,sz,st));}
   function drawPanel(p,mode,step){
     clear(p);const fsdp=mode==='fsdp',S=46,d=(S-3)/4;
-    TX(p,6,16,fsdp?'FSDP (ZeRO-3)':'TENSOR PARALLEL',12,'font-weight:800');
+    TX(p,6,12,fsdp?'FSDP (ZeRO-3)':'TENSOR PARALLEL',12,'font-weight:800');
     TX(p,6,31,'Y = X · W  (X tokens, W weights, Y outputs)',11.5,'fill:var(--muted)');
-    [[75,'X'],[137,'W'],[199,'Y'],[293,'MOVE / FREE']].forEach(([cx,lbl])=>TM(p,cx,48,lbl,11,'fill:var(--muted);font-weight:700'));
+    [[75,'X'],[137,'W'],[199,'Y'],[293,'MOVE / FREE']].forEach(([cx,lbl])=>TM(p,cx,50,lbl,11,'fill:var(--muted);font-weight:700'));
     for(let g=0;g<4;g++){
-      const y=58+g*80,by=y+6,xx=52,wx=114,yx=176;
+      const y=58+g*78,by=y+6,xx=52,wx=114,yx=176;
       R(p,6,y,226,68,'fill:var(--surface);stroke:var(--line);stroke-width:1',{rx:9});
       R(p,12,y+8,32,52,`fill:${G(g)}`,{rx:6});TM(p,28,y+38,'G'+(g+1),11.5,'font-weight:800;'+ON);
       TM(p,107,by+S/2+4,'×',12,'font-weight:700;fill:var(--muted)');TM(p,169,by+S/2+4,'=',12,'font-weight:700;fill:var(--muted)');
@@ -982,8 +1051,8 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
       TM(p,wx+S/2,y+63,wl,11.5,'fill:var(--muted);font-weight:600');
       TM(p,yx+S/2,y+63,yl,11.5,'fill:var(--muted);font-weight:600');
       if(fsdp&&step===3){
-        TX(p,239,y+29,'free ¾ W',11,'font-weight:700;fill:var(--muted)');
-        TX(p,239,y+45,'no output moves',11,'font-weight:700;fill:var(--ok)');
+        TX(p,239,y+27,'free ¾ W',11,'font-weight:700;fill:var(--muted)');
+        TX(p,239,y+47,'no output moves',11,'font-weight:700;fill:var(--ok)');
       }
     }
     /* right-hand communication / state lane */
@@ -993,7 +1062,7 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
       const msg=step===0?['at rest','stores ¼ W','var(--muted)']:step===1?['no move','W stays ¼','var(--ok)']:step===2?(fsdp?['whole W','own tokens','var(--ink)']:['¼ of W','same tokens','var(--ink)']):(fsdp?['ready','own output','var(--ok)']:['ready','full Y','var(--ok)']);
       TM(p,288,194,msg[0],11.5,`font-weight:800;fill:${msg[2]}`);TM(p,288,212,msg[1],11,'fill:var(--muted)');
     }
-    (fsdp?['backward: gather W again +','reduce-scatter grads (1× W each)']:['weights never move;','partial outputs move every layer']).forEach((l,i)=>TX(p,6,382+i*15,l,11.5,'fill:var(--muted)'));}
+    (fsdp?['backward: gather W again +','reduce-scatter grads (1× W each)']:['weights never move;','partial outputs move every layer']).forEach((l,i)=>TX(p,6,378+i*21,l,11.5,'fill:var(--muted)'));}
   const fStepsBox=$('#fvt-steps'),fRun=$('#fvt-run');
   function syncFvt(){
     [...fStepsBox.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===fStep)));
@@ -1005,6 +1074,120 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
   fRun.onclick=()=>{if(fTimer){stopFvt();return;}fRun.setAttribute('aria-pressed','true');fRun.textContent='Pause';fTimer=setInterval(()=>{fStep=(fStep+1)%5;syncFvt();},2000);};
   $('#fvt-reset').onclick=()=>{stopFvt();fStep=0;syncFvt();};
   syncFvt();
+
+  /* 64-GPU DP x TP x PP x CP Allocator */
+  (function(){
+    const WORLD=64;
+    let tp=8, cp=1, pp=4, zero=1, selGpu=0;
+    const ZERO_SPEC={
+      0:{l:'ZeRO-0 (DDP)',rep:16,shard:0,desc:'16 B/param replicated on DP'},
+      1:{l:'ZeRO-1',rep:4,shard:12,desc:'4 B w+g replicated + 12 B opt sharded on DP'},
+      2:{l:'ZeRO-2',rep:2,shard:14,desc:'2 B weights replicated + 14 B g+opt sharded on DP'},
+      3:{l:'ZeRO-3 (FSDP)',rep:0,shard:16,desc:'16 B/param all sharded on DP'}
+    };
+    const PRESETS={
+      happy:{l:'Balanced (TP8×PP4×DP2)',tp:8,cp:1,pp:4},
+      badtp:{l:'Failure: TP16 Cross-Node',tp:16,cp:1,pp:2},
+      longc:{l:'Long-Context (TP4×CP4×PP2)',tp:4,cp:4,pp:2}
+    };
+    const grid=$('#m64-grid');
+    function coords(g){
+      const dp=WORLD/(tp*cp*pp);
+      const t=g%tp;
+      const c=Math.floor(g/tp)%cp;
+      const d=Math.floor(g/(tp*cp))%dp;
+      const p=Math.floor(g/(tp*cp*dp));
+      return {t,c,d,p,dp};
+    }
+    function render(){
+      const prod=tp*cp*pp;
+      const valid=(WORLD%prod===0);
+      const dp=valid?WORLD/prod:0;
+      const dpBadge=$('#m64-dp-badge');
+      dpBadge.textContent=valid?`DP = ${dp}`:`Invalid (TP×CP×PP=${prod} ∤ 64)`;
+      dpBadge.style.color=valid?'var(--t7-emerald)':'var(--t7-rose)';
+
+      grid.innerHTML='';
+      const selC=valid?coords(selGpu):null;
+      const tpPeers=[], cpPeers=[], ppPeers=[], dpPeers=[];
+      for(let n=0;n<8;n++){
+        const row=document.createElement('div');
+        row.className='t7-node-row'+(valid&&tp>8&&selC&&Math.floor(selGpu/8)!==n&&tpPeers?'':'');
+        const lbl=document.createElement('span');lbl.className='t7-node-lbl';lbl.textContent=`Node ${n} (NVL)`;
+        const gbox=document.createElement('div');gbox.className='t7-gpu-row';
+        let rowHasCrossTP=false;
+        for(let local=0;local<8;local++){
+          const g=n*8+local;
+          const b=document.createElement('button');b.type='button';b.className='t7-gpu';b.textContent=String(g);
+          b.setAttribute('aria-label',`GPU ${g} on Node ${n}`);
+          if(valid){
+            const gc=coords(g);
+            const sameTP=(gc.c===selC.c&&gc.d===selC.d&&gc.p===selC.p);
+            const sameCP=(gc.t===selC.t&&gc.d===selC.d&&gc.p===selC.p);
+            const samePP=(gc.t===selC.t&&gc.c===selC.c&&gc.d===selC.d);
+            const sameDP=(gc.t===selC.t&&gc.c===selC.c&&gc.p===selC.p);
+            if(sameTP)tpPeers.push(g);
+            if(sameCP)cpPeers.push(g);
+            if(samePP)ppPeers.push(g);
+            if(sameDP)dpPeers.push(g);
+            if(g===selGpu)b.classList.add('is-sel');
+            else if(sameTP)b.classList.add('is-tp');
+            else if(sameCP)b.classList.add('is-cp');
+            else if(samePP)b.classList.add('is-pp');
+            else if(sameDP)b.classList.add('is-dp');
+            if(sameTP&&tp>8)rowHasCrossTP=true;
+            b.title=`GPU ${g}: TP=${gc.t}, CP=${gc.c}, DP=${gc.d}, PP=${gc.p}`;
+          }
+          b.onclick=()=>{selGpu=g;render();};
+          gbox.appendChild(b);
+        }
+        if(rowHasCrossTP)row.classList.add('is-cross');
+        row.append(lbl,gbox);grid.appendChild(row);
+      }
+
+      if(!valid){
+        $('#m64-note').innerHTML=`<b style="color:var(--t7-rose)">Invalid factor product:</b> TP (${tp}) × CP (${cp}) × PP (${pp}) = ${prod}, which does not divide 64 evenly. Lower TP, CP, or PP so DP = 64 / (TP×CP×PP) is an integer.`;
+        $('#m64-formula').textContent=`64 / (${tp} × ${cp} × ${pp}) = ${(64/prod).toFixed(2)} (rejected — non-integer DP)`;
+        $('#m64-check').className='t7-check fail';
+        $('#m64-check').textContent=`✗ Check failed: TP×CP×PP = ${prod} does not divide 64.`;
+        stats($('#m64-stats'),[{v:'Invalid',l:'cluster allocation',c:'warn'},{v:String(prod),l:'TP×CP×PP'}]);
+        return;
+      }
+
+      const crossNodeTP=tp>8;
+      // Derived 70B BF16 AdamW (16 bytes/param = 2 B weights + 2 B grads + 12 B FP32 optimizer states)
+      const zs=ZERO_SPEC[zero];
+      const perRankParamsB=70/(tp*pp);
+      const staticGB=perRankParamsB*(zs.rep+zs.shard/dp);
+      const actScale=(1/(tp*cp*pp));
+      $('#m64-note').innerHTML=
+        (crossNodeTP?`<b style="color:var(--t7-rose)">Cross-node TP warning (TP=${tp} &gt; 8):</b> TP group [${tpPeers.join(', ')}] spans ${tp/8} nodes over InfiniBand/RoCE! `:'')+
+        `<b>GPU ${selGpu}</b> (Node ${Math.floor(selGpu/8)}, rank order tp-cp-dp-pp: tp=${selC.t}, cp=${selC.c}, dp=${selC.d}, pp=${selC.p}): ` +
+        `TP peers [${tpPeers.join(', ')}], CP peers [${cpPeers.join(', ')}], PP chain [${ppPeers.join(' → ')}], DP replicas [${dpPeers.join(', ')}].`;
+
+      const termStr=zs.shard===0?`${zs.rep}`:zs.rep===0?`${zs.shard}/${dp}`:`${zs.rep} + ${zs.shard}/${dp}`;
+      $('#m64-formula').textContent=`DP = 64 / (${tp} × ${cp} × ${pp}) = ${dp}   |   70B state/GPU (${zs.l}, Derived): (70 / (${tp}×${pp})) × (${termStr}) = ${staticGB.toFixed(1)} GB + ${(100*actScale).toFixed(1)}% base activations`;
+      const okProd=(tp*cp*pp*dp===64)&&(tpPeers.length===tp)&&(cpPeers.length===cp)&&(ppPeers.length===pp)&&(dpPeers.length===dp);
+      $('#m64-check').className='t7-check'+(okProd&&!crossNodeTP?'':' fail');
+      $('#m64-check').textContent=(crossNodeTP?'⚠ Cross-node TP (>8): ':'✓ Check: ')+`DP×TP×PP×CP = ${dp}×${tp}×${pp}×${cp} == 64 · |TP|=${tpPeers.length}, |CP|=${cpPeers.length}, |PP|=${ppPeers.length}, |DP|=${dpPeers.length}`;
+      stats($('#m64-stats'),[
+        {v:`${tp}×${cp}×${pp}×${dp}`,l:'TP × CP × PP × DP'},
+        {v:staticGB.toFixed(1)+' GB',l:`70B static state/GPU (${zs.l})`,c:staticGB>80?'warn':'good'},
+        {v:crossNodeTP?'IB/RoCE (Slow!)':'NVLink (Fast)',l:'TP fabric',c:crossNodeTP?'warn':'good'},
+        {v:pp>1?`${pp} stages`:'None',l:'PP P2P hops across stages'}
+      ]);
+    }
+    function buildSelectors(){
+      seg($('#m64-tp'),[1,2,4,8,16].map(v=>({l:'TP '+v,v})),tp,v=>{tp=v;render();});
+      seg($('#m64-cp'),[1,2,4,8].map(v=>({l:'CP '+v,v})),cp,v=>{cp=v;render();});
+      seg($('#m64-pp'),[1,2,4,8].map(v=>({l:'PP '+v,v})),pp,v=>{pp=v;render();});
+      seg($('#m64-zero'),[0,1,2,3].map(v=>({l:ZERO_SPEC[v].l.replace(' (DDP)','').replace(' (FSDP)',''),v})),zero,v=>{zero=v;render();});
+    }
+    function setPreset(k){const p=PRESETS[k];tp=p.tp;cp=p.cp;pp=p.pp;selGpu=0;buildSelectors();render();}
+    seg($('#m64-presets'),Object.entries(PRESETS).map(([v,p])=>({l:p.l,v})),'happy',setPreset);
+    $('#m64-reset').onclick=()=>{zero=1;seg($('#m64-presets'),Object.entries(PRESETS).map(([v,p])=>({l:p.l,v})),'happy',setPreset);setPreset('happy');};
+    setPreset('happy');
+  })();
 })();
 
 /* ---------- 11 environment ---------- */
@@ -1013,9 +1196,9 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
   const STK=[['Your training script','train.py, config, data paths','var(--accent)'],['Framework','TRL / Axolotl / DeepSpeed / Megatron','var(--g2)'],['PyTorch','built for one CUDA version (e.g. cu12x)','var(--g1)'],['NCCL','GPU-to-GPU collectives (all-reduce)','var(--g3)'],['CUDA runtime, cuDNN, cuBLAS','ship inside the container','var(--g0)'],['NVIDIA driver','on the host; must support that CUDA','var(--g1)'],['Hardware','GPUs, NVLink, InfiniBand / RoCE NICs','var(--g3)']];
   function render(){const n=+$('#en-n').value,g=+$('#en-g').value;$('#en-nv').textContent=n;$('#en-gv').textContent=g;clear(svg);
     TX(svg,10,18,'THE STACK ON EVERY NODE',10.5,'fill:var(--muted);letter-spacing:.04em');
-    STK.forEach(([a,b,c],i)=>{const y=28+i*40;R(svg,30,y,290,34,`fill:${c};${A(i*.04)}`,{rx:7});TX(svg,42,y+15,a,12.5,'font-weight:800;'+ON);TX(svg,42,y+29,b,10.5,ON);});
-    P(svg,'M24,28 L16,28 L16,214 L24,214','stroke:var(--accent);stroke-width:2;fill:none');T(svg,10,121,'container image',{'text-anchor':'middle',transform:'rotate(-90 10 121)',style:'font-size:10.5px;font-weight:800;fill:var(--accent)'});
-    TX(svg,30,322,'Driver: installed on the host.',11,'fill:var(--muted)');TX(svg,30,338,'Everything above it: in the image.',11,'fill:var(--muted)');
+    STK.forEach(([a,b,c],i)=>{const y=26+i*43;R(svg,30,y,290,38,`fill:${c};${A(i*.04)}`,{rx:7});TX(svg,42,y+15,a,12.5,'font-weight:800;'+ON);TX(svg,42,y+32,b,10.5,ON);});
+    P(svg,'M24,26 L16,26 L16,236 L24,236','stroke:var(--accent);stroke-width:2;fill:none');T(svg,10,131,'container image',{'text-anchor':'middle',transform:'rotate(-90 10 131)',style:'font-size:10.5px;font-weight:800;fill:var(--accent)'});
+    TX(svg,30,336,'Driver: installed on the host.',11,'fill:var(--muted)');TX(svg,30,356,'Everything above it: in the image.',11,'fill:var(--muted)');
     /* process layout */const rx=350;TX(svg,rx,18,`${n} NODE${n>1?'S':''} × ${g} GPU${g>1?'S':''} = WORLD SIZE ${n*g}: ONE PROCESS PER GPU`,10.5,'fill:var(--muted);letter-spacing:.04em');
     const cols=n<=4?n:4,rowsN=Math.ceil(n/cols),bw=(400-(cols-1)*8)/cols,bh=Math.min(130,(280-(rowsN-1)*8)/rowsN);
     for(let k=0;k<n;k++){const c=k%cols,r=Math.floor(k/cols),x=rx+c*(bw+8),y=28+r*(bh+8);R(svg,x,y,bw,bh,'fill:var(--surface-2);stroke:var(--line)',{rx:7});if(bh>40)TX(svg,x+6,y+14,'node '+k+(k===0?' (master)':''),10.5,'font-weight:700');
@@ -1059,28 +1242,28 @@ torchrun --nnodes=${n} --nproc-per-node=${g} \\
 /* ---------- 13 orchestration ---------- */
 (function(){
   const svg=$('#or-svg');let m='k8s';
-  function layer(y,items,label){TX(svg,10,y+24,label,10.5,'fill:var(--muted);letter-spacing:.04em');const W=560,gap=8,w=(W-(items.length-1)*gap)/items.length;
-    items.forEach(([a,b,c],i)=>box(svg,180+i*(w+gap),y,w,40,c,b?[a,b]:[a],{d:i*.03,fs:12.5,fs2:10.5,lh:14}));}
+  function layer(y,items,label){TX(svg,10,y+26,label,10.5,'fill:var(--muted);letter-spacing:.04em');const W=560,gap=8,w=(W-(items.length-1)*gap)/items.length;
+    items.forEach(([a,b,c],i)=>box(svg,180+i*(w+gap),y,w,44,c,b?[a,b]:[a],{d:i*.03,fs:12.5,fs2:10.5,lh:18}));}
   function down(y){arrow(svg,460,y,460,y+14,'var(--accent)');}
   function render(){clear(svg);
-    if(m==='slurm'){layer(10,[['sbatch train.sh','#SBATCH --nodes=4 --gpus-per-node=8','var(--accent)']],'YOU');down(52);
-      layer(68,[['slurmctld','queues, waits until 4 whole nodes are free','var(--g1)']],'SCHEDULER');down(110);
-      layer(126,[0,1,2,3].map(i=>['node '+i,'srun → torchrun','var(--g2)']),'NODES');down(168);
-      layer(184,[0,1,2,3].map(i=>['8 ranks','GPUs '+i*8+'–'+(i*8+7),'var(--g0)']),'PROCESSES');
-      TX(svg,180,262,'All nodes are allocated together, so gang scheduling comes for free.',12.5,'font-weight:700');TX(svg,180,282,'Shared filesystem (Lustre, GPFS, NFS) holds data and checkpoints.',12,'fill:var(--muted)');
+    if(m==='slurm'){layer(10,[['sbatch train.sh','#SBATCH --nodes=4 --gpus-per-node=8','var(--accent)']],'YOU');down(56);
+      layer(72,[['slurmctld','queues, waits until 4 whole nodes are free','var(--g1)']],'SCHEDULER');down(118);
+      layer(134,[0,1,2,3].map(i=>['node '+i,'srun → torchrun','var(--g2)']),'NODES');down(180);
+      layer(196,[0,1,2,3].map(i=>['8 ranks','GPUs '+i*8+'–'+(i*8+7),'var(--g0)']),'PROCESSES');
+      TX(svg,180,278,'All nodes are allocated together, so gang scheduling comes for free.',12.5,'font-weight:700');TX(svg,180,298,'Shared filesystem (Lustre, GPFS, NFS) holds data and checkpoints.',12,'fill:var(--muted)');
       $('#or-note').innerHTML=glink(`Slurm is the default on HPC clusters and most GPU clouds sold by the node. One batch script asks for nodes; srun starts the same command on each; torchrun on each node spawns one process per GPU. Simple, fast to start, but no containers or service ecosystem by default (Pyxis/Enroot add containers).`);}
-    else if(m==='k8s'){layer(10,[['TrainJob','image, command, numNodes: 4','var(--accent)'],['TrainingRuntime','reusable template: torch, MPI, …','var(--g3)']],'YOU / PLATFORM');down(52);
-      layer(68,[['Kueue','admits the job when the team\'s quota has 32 GPUs free','var(--g1)']],'QUEUE');down(110);
-      layer(126,[['Kubeflow Trainer controller','turns the TrainJob into a JobSet','var(--g2)']],'OPERATOR');down(168);
-      layer(184,[0,1,2,3].map(i=>['pod node-'+i,'torchrun, 8 GPUs','var(--g0)']),'PODS');
-      TX(svg,180,262,'Each pod requests nvidia.com/gpu: 8; ranks are set for you.',12.5,'font-weight:700');TX(svg,180,282,'Checkpoints go to a PersistentVolume or object storage.',12,'fill:var(--muted)');
+    else if(m==='k8s'){layer(10,[['TrainJob','image, command, numNodes: 4','var(--accent)'],['TrainingRuntime','reusable template: torch, MPI, …','var(--g3)']],'YOU / PLATFORM');down(56);
+      layer(72,[['Kueue','admits the job when the team\'s quota has 32 GPUs free','var(--g1)']],'QUEUE');down(118);
+      layer(134,[['Kubeflow Trainer controller','turns the TrainJob into a JobSet','var(--g2)']],'OPERATOR');down(180);
+      layer(196,[0,1,2,3].map(i=>['pod node-'+i,'torchrun, 8 GPUs','var(--g0)']),'PODS');
+      TX(svg,180,278,'Each pod requests nvidia.com/gpu: 8; ranks are set for you.',12.5,'font-weight:700');TX(svg,180,298,'Checkpoints go to a PersistentVolume or object storage.',12,'fill:var(--muted)');
       $('#or-note').innerHTML=glink(`Kubeflow Trainer v2 replaces the per-framework CRDs (PyTorchJob, MPIJob, …) with one TrainJob API: practitioners write a short TrainJob, platform admins own the TrainingRuntimes. Kueue (or Volcano) supplies queues, team quotas and all-or-nothing admission. Multi-node jobs also need the GPU operator and, for RDMA networking, the network operator on the nodes.`);}
-    else if(m==='ray'){layer(10,[['RayJob','entrypoint: python train.py, cluster spec','var(--accent)']],'YOU');down(52);
-      layer(68,[['KubeRay operator','creates the RayCluster, submits the job, can delete it after','var(--g1)']],'OPERATOR');down(110);
-      layer(126,[['head pod','GCS, scheduler, UI','var(--g3)'],['worker pod','8 GPUs','var(--g2)'],['worker pod','8 GPUs','var(--g2)'],['worker pod','8 GPUs','var(--g2)']],'RAYCLUSTER');down(168);
-      layer(184,[['TorchTrainer','ScalingConfig(num_workers=24, use_gpu=True)','var(--g0)'],['24 train workers','1 GPU each, torch.distributed set up','var(--g0)']],'RAY TRAIN');
-      layer(244,[['vLLM rollout actors','generate answers','var(--g1)'],['reward actors','score them','var(--g3)'],['trainer workers','GRPO update','var(--g2)']],'RL EXAMPLE');
-      TX(svg,180,316,'One cluster runs all roles and passes data between them.',12.5,'font-weight:700');
+    else if(m==='ray'){layer(10,[['RayJob','entrypoint: python train.py, cluster spec','var(--accent)']],'YOU');down(56);
+      layer(72,[['KubeRay operator','creates the RayCluster, submits the job, can delete it after','var(--g1)']],'OPERATOR');down(118);
+      layer(134,[['head pod','GCS, scheduler, UI','var(--g3)'],['worker pod','8 GPUs','var(--g2)'],['worker pod','8 GPUs','var(--g2)'],['worker pod','8 GPUs','var(--g2)']],'RAYCLUSTER');down(180);
+      layer(196,[['TorchTrainer','ScalingConfig(num_workers=24, use_gpu=True)','var(--g0)'],['24 train workers','1 GPU each, torch.distributed set up','var(--g0)']],'RAY TRAIN');
+      layer(258,[['vLLM rollout actors','generate answers','var(--g1)'],['reward actors','score them','var(--g3)'],['trainer workers','GRPO update','var(--g2)']],'RL EXAMPLE');
+      TX(svg,180,334,'One cluster runs all roles and passes data between them.',12.5,'font-weight:700');
       $('#or-note').innerHTML=glink(`For plain SFT, Ray Train adds little over a TrainJob. It earns its place when one job has several kinds of workers: RL with generation, reward and training workers (verl and OpenRLHF use Ray this way), data processing with Ray Data feeding training, or hyperparameter sweeps. RayJob is preferred for production runs because (with shutdownAfterJobFinishes set) the cluster lives only as long as the job.`);}
     else{const gang=m==='gang';TX(svg,10,18,'CLUSTER OF 8 GPUs; JOB A AND JOB B EACH NEED 6 GPUs TO START',10.5,'fill:var(--muted);letter-spacing:.04em');
       const own=gang?['A','A','A','A','A','A','',''] : ['A','B','A','B','A','B','A','B'];
@@ -1114,10 +1297,10 @@ torchrun --nnodes=${n} --nproc-per-node=${g} \\
     if(opt<=1440){L(svg,lx(opt),y0,lx(opt),y0+h,'stroke:var(--ok);stroke-width:1.5');C(svg,lx(opt),ly(waste(opt)),6,'fill:var(--ok)');TX(svg,Math.min(lx(opt)+6,x0+w-80),y0+12,'optimum',11.5,'font-weight:800;fill:var(--ok)');}
     C(svg,lx(I),ly(waste(I)),7,'fill:var(--accent);stroke:var(--surface);stroke-width:2');
     const bx=530;[['var(--g3)','time spent saving  c / I',1],['var(--g1)','work redone  I / (2·MTBF)',1],['var(--accent)','total (plus restarts)',0]].forEach(([col,l,dash],i)=>{L(svg,bx,48+i*22,bx+22,48+i*22,`stroke:${col};stroke-width:3;${dash?'stroke-dasharray:5 4':''}`);TX(svg,bx+30,52+i*22,l,11.5,'font-weight:700');});
-    TX(svg,bx,136,'JOB MTBF',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,158,fmtT(M/60),17,'font-weight:800');
-    TX(svg,bx,192,'YOUNG\'S OPTIMUM √(2·c·MTBF)',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,214,opt>=60?(opt/60).toFixed(1)+' h':Math.round(opt)+' min',17,'font-weight:800;fill:var(--ok)');
-    TX(svg,bx,248,'YOUR INTERVAL LOSES',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,270,(waste(I)*100).toFixed(1)+'% of GPU time',17,`font-weight:800;fill:${waste(I)>waste(opt)*1.5?'var(--bad)':'var(--ink)'}`);
-    TX(svg,10,312,'Failure rate from Llama 3: 419 unexpected interruptions, 54 days, 16,384 GPUs',11,'fill:var(--muted)');TX(svg,10,327,'≈ one per 50,700 GPU-hours. Restart time assumed 10 min.',11,'fill:var(--muted)');
+    TX(svg,bx,132,'JOB MTBF',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,158,fmtT(M/60),17,'font-weight:800');
+    TX(svg,bx,190,'YOUNG\'S OPTIMUM √(2·c·MTBF)',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,216,opt>=60?(opt/60).toFixed(1)+' h':Math.round(opt)+' min',17,'font-weight:800;fill:var(--ok)');
+    TX(svg,bx,248,'YOUR INTERVAL LOSES',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,274,(waste(I)*100).toFixed(1)+'% of GPU time',17,`font-weight:800;fill:${waste(I)>waste(opt)*1.5?'var(--bad)':'var(--ink)'}`);
+    TX(svg,10,310,'Failure rate from Llama 3: 419 unexpected interruptions, 54 days, 16,384 GPUs',11,'fill:var(--muted)');TX(svg,10,329,'≈ one per 50,700 GPU-hours. Restart time assumed 10 min.',11,'fill:var(--muted)');
     $('#fa-note').innerHTML=glink(`At 16,384 GPUs the model predicts a failure every ~3 hours, matching what Meta reported. Halve the save time with asynchronous checkpointing and the optimal interval shrinks by √2 and the loss falls with it. Young's formula is a first-order approximation; it assumes failures are random and saving blocks training.`);
     stats($('#fa-stats'),[{v:fmtT(M/60),l:'mean time between failures'},{v:1440/M<0.1?(1440/M).toFixed(3):(1440/M).toFixed(1),l:'failures per day'},{v:opt>=60?(opt/60).toFixed(1)+' h':Math.round(opt)+' min',l:'best interval'},{v:(waste(opt)*100).toFixed(1)+'%',l:'time lost at best interval'}]);}
   ['#fa-g','#fa-c','#fa-i'].forEach(q=>$(q).addEventListener('input',render));render();
@@ -1154,11 +1337,11 @@ torchrun --nnodes=${n} --nproc-per-node=${g} \\
     forget:{l:[['your task eval',[40,55,66,72,76,78],'var(--accent)'],['broad capability evals',[62,58,53,48,44,41],'var(--g1)'],['public benchmark',[55,54,52,50,48,47],'var(--g3)']],n:'Catastrophic forgetting: narrow fine-tuning (often too many epochs or too high a learning rate) erodes general skills. Mix some general data back in, lower the learning rate, use LoRA, or stop earlier.'},
     contam:{l:[['your task eval',[40,44,46,47,47,48],'var(--accent)'],['broad capability evals',[62,62,62,63,62,62],'var(--g1)'],['public benchmark',[55,68,79,86,90,92],'var(--g3)']],n:'A public benchmark jumps while private evals barely move: a sign its questions leaked into the training data. Check n-gram overlap with the training set, and trust held-out, private evals.'}};
   function render(){clear(svg);const d=D[m],x0=60,w=460,y0=20,h=220,lx=i=>x0+i/5*w,ly=v=>y0+h-(v-30)/70*h;
-    L(svg,x0,y0+h,x0+w,y0+h,'stroke:var(--line);stroke-width:1.5');[30,50,70,90].forEach(v=>{TX(svg,x0-30,ly(v)+4,String(v),11,'fill:var(--muted)');L(svg,x0,ly(v),x0+w,ly(v),'stroke:var(--line);stroke-dasharray:2 4');});
-    for(let i=0;i<6;i++)TM(svg,lx(i),y0+h+16,'ckpt '+(i+1),11,'fill:var(--muted)');
+    L(svg,x0,y0+h,x0+w,y0+h,'stroke:var(--line);stroke-width:1.5');[30,50,70,90].forEach(v=>{T(svg,x0-10,ly(v)+4,String(v),{'text-anchor':'end',style:'font-size:11px;fill:var(--muted)'});L(svg,x0,ly(v),x0+w,ly(v),'stroke:var(--line);stroke-dasharray:2 4');});
+    for(let i=0;i<6;i++)TM(svg,lx(i),y0+h+23,'ckpt '+(i+1),11,'fill:var(--muted)');
     d.l.forEach(([n,a,c],k)=>{let p='';a.forEach((v,i)=>p+=(i?'L':'M')+lx(i)+','+ly(v));P(svg,p,`stroke:${c};stroke-width:3;fill:none`);a.forEach((v,i)=>C(svg,lx(i),ly(v),4,`fill:${c}`));
       L(svg,550,40+k*28,574,40+k*28,`stroke:${c};stroke-width:3`);TX(svg,582,44+k*28,n,12.5,'font-weight:700');});
-    TX(svg,550,150,'score (illustrative)',11,'fill:var(--muted)');TM(svg,x0+w/2,y0+h+36,'checkpoints during fine-tuning',11,'fill:var(--muted)');
+    TX(svg,550,150,'score (illustrative)',11,'fill:var(--muted)');TM(svg,x0+w/2,y0+h+44,'checkpoints during fine-tuning',11,'fill:var(--muted)');
     $('#ev-note').innerHTML=glink(d.n);}
   seg($('#ev-seg'),[{l:'Healthy fine-tune',v:'good'},{l:'Forgetting',v:'forget'},{l:'Contamination',v:'contam'}],m,v=>{m=v;render();});render();
 })();

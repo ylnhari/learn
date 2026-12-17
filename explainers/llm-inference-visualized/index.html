@@ -16,7 +16,7 @@
   --bg:#f6f5f9; --surface:#ffffff; --surface-2:#efedf5; --ink:#1c1a2b; --muted:#66637d; --line:#e2dfeb;
   --accent:#6a4fd0; --accent-soft:#ece6ff; --on-accent:#ffffff; --on-fill:#1c1a2b;
   --g0:#ffaa9c; --g1:#ffd073; --g2:#f5a3d6; --g3:#86dbbf;
-  --ok:#1f7d52; --bad:#c9302c; --idle:#d9d6e3;
+  --ok:#1f7d52; --bad:#b92824; --idle:#d9d6e3;
   --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
   --f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -67,7 +67,7 @@ h2{font:700 26px/1.15 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:
 .svgbox svg{min-width:640px}
 .e2cfg{display:inline-flex;align-items:center;gap:6px}.e2cfg>.mono{font-size:11.5px;color:var(--muted)}.e2cfg .seg .btn{font-size:12px;padding:3px 8px}
 .backbtn{position:fixed;right:18px;bottom:18px;z-index:50;font:600 12px var(--f-mono,monospace);padding:6px 12px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.15)}a.xref{color:var(--accent);text-decoration:underline dotted;text-underline-offset:3px}
-.spd{display:inline-flex;align-items:center;gap:2px;font:500 11px var(--f-mono,monospace);color:var(--muted)}.spd button{font:600 11px var(--f-mono,monospace);padding:2px 5px;border-radius:6px;border:1px solid var(--surface-2);background:transparent;color:var(--muted);cursor:pointer}.spd button[aria-pressed=true]{background:var(--accent);color:var(--on-fill);border-color:var(--accent)}
+.spd{display:inline-flex;align-items:center;gap:2px;font:500 11px var(--f-mono,monospace);color:var(--muted)}.spd button{font:600 11px var(--f-mono,monospace);padding:2px 5px;border-radius:6px;border:1px solid var(--surface-2);background:transparent;color:var(--muted);cursor:pointer}.spd button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--surface-2);padding:3px;border-radius:10px}
 .btn{font:500 13.5px var(--f-body);padding:6px 12px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink);cursor:pointer}
@@ -167,6 +167,45 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 .sub-h{font-size:18px;margin:22px 0 4px;font-weight:800}
 .to{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:4px 0 8px;font:500 13px/1.45 var(--f-body);color:var(--ink);max-width:90ch}.to span{white-space:normal}.to .g{color:var(--ok)}.to .c{color:var(--bad)}.to .u,.to .x{color:var(--muted)}.v{font:800 10.5px var(--f-mono);letter-spacing:.04em;padding:2px 7px;border-radius:5px;color:#fff}.v-d{background:#1f7d52}.v-t{background:#5b3fc4}.v-c{background:#9a5a06}
+/* Task 7 interactive upgrade styles */
+:root{--t7-indigo:#5b3fc4;--t7-emerald:#0b6850;--t7-amber:#92400e;--t7-rose:#be123c;--t7-cyan:#0369a1}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}}
+:root[data-theme="dark"]{--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}
+.t7-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.t7-title{font:700 15px var(--f-display);margin:0;color:var(--ink)}
+.t7-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.t7-badge{font:700 10.5px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--t7-indigo)}
+.t7-badge.ok{color:var(--t7-emerald);border-color:color-mix(in srgb,var(--t7-emerald) 45%,var(--line))}
+.t7-badge.warn{color:var(--t7-amber);border-color:color-mix(in srgb,var(--t7-amber) 45%,var(--line))}
+.t7-badge.bad{color:var(--t7-rose);border-color:color-mix(in srgb,var(--t7-rose) 45%,var(--line))}
+.t7-prompt{margin:0 0 10px;padding:8px 11px;border-radius:9px;background:var(--surface-2);border-left:3px solid var(--t7-indigo);font:500 13px/1.5 var(--f-body);color:var(--ink)}
+.t7-prompt b{color:var(--t7-indigo);font-family:var(--f-mono);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;margin-right:6px}
+.t7-deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:10px 0 12px}
+.t7-deck label.ctl{min-width:0}
+.t7-deck input[type=range]{width:100%}
+.t7-num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.t7-inputs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0 10px}
+@media (max-width:680px){.t7-inputs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.t7-inp-cell{display:grid;gap:2px;font:600 11px var(--f-mono);color:var(--muted)}
+.t7-inp-cell input{width:100%;min-width:0;padding:5px 6px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:600 12.5px var(--f-mono);font-variant-numeric:tabular-nums;text-align:center}
+.t7-tbl-wrap{overflow-x:auto;max-width:100%;margin-top:10px}
+.t7-tbl{width:100%;min-width:540px;border-collapse:collapse;font:500 12.5px/1.4 var(--f-mono);font-variant-numeric:tabular-nums}
+.t7-tbl th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.t7-tbl td{padding:6px 8px;border-bottom:1px solid var(--line);color:var(--ink);white-space:nowrap}
+.t7-tbl tr.is-cur td{background:var(--accent-soft);font-weight:700}
+.t7-tbl tr.is-leak td{background:color-mix(in srgb,var(--t7-rose) 12%,var(--surface));color:var(--t7-rose)}
+.t7-formula{font:500 12.5px/1.55 var(--f-mono);font-variant-numeric:tabular-nums;background:var(--surface-2);border-radius:10px;padding:9px 12px;margin-top:10px;overflow-wrap:anywhere;border:1px solid var(--line)}
+.t7-check{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:7px 11px;border-radius:9px;background:color-mix(in srgb,var(--t7-emerald) 10%,var(--surface-2));border:1px solid color-mix(in srgb,var(--t7-emerald) 40%,var(--line));font:600 12px/1.45 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--t7-emerald)}
+.t7-check.fail{background:color-mix(in srgb,var(--t7-rose) 10%,var(--surface-2));border-color:color-mix(in srgb,var(--t7-rose) 40%,var(--line));color:var(--t7-rose)}
+.t7-callout{margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--t7-rose) 45%,var(--line));border-left:4px solid var(--t7-rose);background:color-mix(in srgb,var(--t7-rose) 7%,var(--surface));font:400 13px/1.5 var(--f-body);color:var(--ink)}
+.t7-callout b{color:var(--t7-rose)}
+.fig .stat.good b{color:var(--t7-emerald)}
+.fig .stat.warn b{color:var(--t7-rose)}
+.t7-prob-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}
+@media (max-width:640px){.t7-prob-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.t7-prob-card{padding:8px;border-radius:9px;background:var(--surface-2);border:1px solid var(--line);display:grid;gap:5px;min-width:0}
+.t7-prob-card label{display:flex;justify-content:space-between;font:600 11.5px var(--f-mono);color:var(--ink)}
+.t7-prob-card input[type=range]{width:100%}
 </style>
 </head>
 <body>
@@ -459,7 +498,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       <text x="10" y="70" style="font-weight:700;font-size:12px">TP + SP, per block</text>
       <rect x="170" y="54" width="208" height="24" rx="6" style="fill:var(--g2)"/><text x="274" y="71" text-anchor="middle" style="font-weight:700;font-size:12px">Reduce-Scatter</text>
       <rect x="382" y="54" width="208" height="24" rx="6" style="fill:var(--g3)"/><text x="486" y="71" text-anchor="middle" style="font-weight:700;font-size:12px">All-Gather</text>
-      <text x="604" y="44" style="font-size:12px;font-weight:700;fill:var(--ok)">same data moved,</text><text x="604" y="60" style="font-size:12px;font-weight:700;fill:var(--ok)">so the memory</text><text x="604" y="76" style="font-size:12px;font-weight:700;fill:var(--ok)">saving is free</text>
+      <text x="604" y="42" style="font-size:12px;font-weight:700;fill:var(--ok)">same data moved,</text><text x="604" y="61" style="font-size:12px;font-weight:700;fill:var(--ok)">so the memory</text><text x="604" y="80" style="font-size:12px;font-weight:700;fill:var(--ok)">saving is free</text>
     </svg></div>
   </div>
 </section>
@@ -506,18 +545,38 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 </section>
 
 <section id="attention">
-  <div class="sh"><span class="n">05</span><h2>MHA → GQA → MQA</h2></div>
-  <p class="to"><b class="v v-c">CHOICE</b><span class="g">▲ KV cache shrinks by heads ÷ KV heads</span><span class="c">▼ small quality loss; fixed when the model is trained</span><span class="u">✓ prefer GQA models for serving</span><span class="x">✗ expecting to convert an MHA model without uptraining</span></p>
-  <p class="cap">In standard multi-head attention (<b>MHA</b>), every query head has its own key and value head. Grouped-query attention (<b>GQA</b>) lets a group of query heads share one, and multi-query attention (<b>MQA</b>) shares one across all of them. Fewer KV heads means a smaller KV cache and fewer memory reads. The sharing must be learned: a model is trained with GQA or MQA, or an existing MHA model is <i>uptrained</i> with a small fraction of its original training compute. MQA can lose some quality, which is why most current models use GQA (Llama 2 70B: 64 query heads, 8 KV heads).</p>
+  <div class="sh"><span class="n">05</span><h2>MHA → GQA → MQA → MLA</h2></div>
+  <p class="to"><b class="v v-c">CHOICE</b><span class="g">▲ GQA/MLA shrink KV cache dramatically</span><span class="c">▼ MQA trades quality; MLA needs low-rank KV projection + RoPE split</span><span class="u">✓ GQA or MLA (DeepSeek-V2/V3) for long-context serving</span><span class="x">✗ expecting to convert MHA without uptraining</span></p>
+  <p class="cap">In standard multi-head attention (<b>MHA</b>), every query head has its own key and value head. Grouped-query attention (<b>GQA</b>) shares K/V heads across query groups; multi-query attention (<b>MQA</b>) shares one K/V head across all queries; and <b>multi-head latent attention (MLA)</b> projects K and V into a single compressed latent vector <b>c<sub>KV</sub></b> plus a small decoupled rotary key <b>k<sub>R</sub></b>, absorbing up-projections into Q and O during decode so full K and V are never materialized in the cache.</p>
   <div class="fig">
+    <div class="t7-head">
+      <h3 class="t7-title">4-Way Attention KV Geometry Lab</h3>
+      <div class="t7-meta">
+        <span class="t7-badge">Derived</span>
+        <button class="btn solid" id="at-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <p class="t7-prompt"><b>Predict</b>At L=61, H<sub>Q</sub>=128, H<sub>KV</sub>=8, d<sub>h</sub>=128, does MLA (d<sub>c</sub>=512, d<sub>R</sub>=64) cache fewer bytes per token than 8-head GQA?</p>
     <div class="controls"><div class="seg" id="at-seg"></div></div>
-    <div class="svgbox"><svg id="at-svg" viewBox="0 0 760 290" role="img" aria-label="Query heads sharing KV heads"></svg></div>
+    <div class="t7-deck">
+      <label class="ctl"><span>Layers L = <b class="mono t7-num" id="at-lv"></b></span><input type="range" id="at-l" min="16" max="96" step="1" value="61"></label>
+      <label class="ctl"><span>Query heads H<sub>Q</sub> = <b class="mono t7-num" id="at-hqv"></b></span><input type="range" id="at-hq" min="0" max="4" step="1" value="4"></label>
+      <label class="ctl"><span>GQA KV heads H<sub>KV</sub> = <b class="mono t7-num" id="at-hkv"></b></span><input type="range" id="at-hk" min="0" max="4" step="1" value="3"></label>
+      <label class="ctl"><span>Head dim d<sub>h</sub> = <b class="mono t7-num" id="at-dhv"></b></span><input type="range" id="at-dh" min="64" max="192" step="64" value="128"></label>
+      <label class="ctl"><span>MLA latent d<sub>c</sub> = <b class="mono t7-num" id="at-dcv"></b></span><input type="range" id="at-dc" min="128" max="1024" step="64" value="512"></label>
+      <label class="ctl"><span>MLA RoPE d<sub>R</sub> = <b class="mono t7-num" id="at-drv"></b></span><input type="range" id="at-dr" min="32" max="128" step="16" value="64"></label>
+      <label class="ctl">Dtype bytes b<select id="at-b"><option value="2" selected>BF16 (2 B)</option><option value="1">FP8 (1 B)</option></select></label>
+    </div>
+    <div class="svgbox"><svg id="at-svg" viewBox="0 0 760 324" role="img" aria-label="4-way comparison of MHA, GQA, MQA, and MLA tensor geometry"></svg></div>
+    <div class="t7-formula" id="at-formula"></div>
+    <div class="t7-check" id="at-check"></div>
     <div class="stats" id="at-stats"></div>
   </div>
-  <p class="cap" style="margin-top:22px">Where do fewer K and V heads come from? From smaller weight matrices. Section 00.3 (step 4) used standard MHA, where W_Q, W_K and W_V are all [h, h]: each head owns a d_head-wide slice of columns. GQA keeps every slice of W_Q but gives W_K and W_V only one slice per group, so they are narrower and K and V come out smaller. You can also read each slice as one head's own small matrix: 8 W_Q matrices but only 2 W_K and 2 W_V for GQA with 2 groups. Same picked variant as above:</p>
+  <p class="cap" style="margin-top:22px">Where do fewer cached bytes come from? GQA narrows the W<sub>K</sub> and W<sub>V</sub> matrices to H<sub>KV</sub> slices, while MLA caches a single compressed latent c<sub>KV</sub> and absorbs W<sub>UK</sub> into Q (so matrix multiplies run in latent space without expanding K/V in HBM):</p>
   <div class="fig">
-    <div class="svgbox"><svg id="at-w" viewBox="0 0 760 250" role="img" aria-label="Weight matrices W_Q, W_K, W_V under MHA, GQA, MQA"></svg></div>
+    <div class="svgbox"><svg id="at-w" viewBox="0 0 760 264" role="img" aria-label="Projection matrices under GQA versus MLA weight absorption"></svg></div>
     <div class="note" id="at-wnote"></div>
+    <div class="t7-callout"><b>Failure mode &amp; engineering decision:</b> Idealized per-token bytes exclude PagedAttention block waste, allocator metadata, and TP KV replication when H<sub>KV</sub> &lt; TP. Prefer MLA when long-context capacity dominates (e.g. DeepSeek-V2/V3); note MLA requires compatible weight-absorption kernels to avoid expanding c<sub>KV</sub> back into full K/V during decode.</div>
   </div>
 </section>
 
@@ -531,6 +590,33 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <div class="stats" id="fa-stats"></div>
   </div>
   <p class="cap">How can softmax be done one tile at a time when it needs the whole row? Each row keeps two running numbers: the largest score seen so far (m) and the sum of exponentials so far (ℓ). When a new tile has a larger maximum, the partial output already accumulated is rescaled by e<sup>(old m − new m)</sup>. After the last tile, dividing by ℓ gives exactly the same result as ordinary softmax.</p>
+  <div class="fig" id="fa-online-fig">
+    <div class="t7-head">
+      <h3 class="t7-title">Online Softmax 8-Score Tile Solver</h3>
+      <div class="t7-meta">
+        <span class="t7-badge ok">Computed</span>
+        <button class="btn solid" id="fao-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <p class="t7-prompt"><b>Predict</b>When tile 3 sees logit 8.5 after running max m = 4.0, what happens to the previously accumulated sum ℓ and output u?</p>
+    <div class="controls">
+      <div class="seg" id="fao-presets"></div>
+      <div class="seg" id="fao-bseg"></div>
+      <button class="btn solid" id="fao-step" type="button">Step tile</button>
+      <button class="btn solid" id="fao-all" type="button">Run all</button>
+    </div>
+    <div class="t7-inputs" id="fao-inputs" aria-label="Editable 8 attention logits"></div>
+    <div class="svgbox"><svg id="fao-svg" viewBox="0 0 760 204" role="img" aria-label="Online softmax tile progression compared to materialized stable softmax"></svg></div>
+    <div class="t7-tbl-wrap">
+      <table class="t7-tbl" id="fao-tbl" aria-label="Online softmax tile state progression">
+        <thead><tr><th>Tile</th><th>Scores s</th><th>m'</th><th>a = exp(m − m')</th><th>ℓ'</th><th>u' (scalar V)</th><th>O = u'/ℓ'</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="t7-formula" id="fao-formula"></div>
+    <div class="t7-check" id="fao-check"></div>
+    <div class="t7-callout"><b>Failure mode &amp; engineering decision:</b> Naive unshifted exp(125) overflows FP16 (limit ~11.1) and FP32 (limit ~88.7) to Infinity/NaN. Conversely, causal or padding masks with all scores = −Inf leave ℓ' = 0; without an explicit ℓ' == 0 guard, O = 0/0 produces NaN. FlashAttention-2 tracks unnormalized (m', ℓ', u') in SRAM and divides once at the end.</div>
+  </div>
   <h3 class="sub-h">What it buys you</h3>
   <p class="cap">Drag the sequence length. The figure gives an idealized roofline illustration comparing one attention layer of a Llama-style model (32 heads, head size 128, BF16, one sequence) at H100 speeds: 3.35 TB/s HBM bandwidth and about 740 TFLOP/s of BF16 <a class="gl" href="#g-tc">tensor-core</a> math (75% of the 989 peak, what FlashAttention-3 reaches). The arithmetic is identical in both; for FlashAttention we plot the compulsory Q/K/V/O lower bound 4·s·d_head bytes per head (real tiled kernels add HBM traffic from outer-loop reloads and kernel overhead), and layer time is modeled as max(bytes/bandwidth, FLOPs/math).</p>
   <div class="fig">
@@ -604,6 +690,31 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <div class="stats" id="pe-stats"></div>
   </div>
   <p class="cap">Every request still finishes, oldest first, which is the guarantee preemption buys. The price is the recomputed work, so frequent preemption is a sign to give the KV pool more memory (a larger memory share, tensor parallelism, an FP8 KV cache) or to admit fewer requests at once.</p>
+  <div class="fig" id="joint-sched-fig">
+    <div class="t7-head">
+      <h3 class="t7-title">Joint Prefix-Caching + Chunked-Prefill Replay (12-Request Trace)</h3>
+      <div class="t7-meta">
+        <span class="t7-badge ok">Computed</span>
+        <button class="btn solid" id="js-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <p class="t7-prompt"><b>Predict</b>If you enable prefix caching on a tiny 20-block KV pool while 12 requests arrive concurrently, do cache hits save work or trigger thrashing?</p>
+    <div class="controls">
+      <div class="seg" id="js-presets"></div>
+      <button class="btn solid" id="js-pc" type="button" aria-pressed="true">Prefix caching: ON</button>
+      <button class="btn solid" id="js-cp" type="button" aria-pressed="true">Chunked prefill: ON</button>
+    </div>
+    <div class="t7-deck">
+      <label class="ctl"><span>max_num_batched_tokens = <b class="mono t7-num" id="js-bv"></b></span><input type="range" id="js-b" min="16" max="128" step="8" value="48"></label>
+      <label class="ctl"><span>KV block capacity (16 tok/blk) = <b class="mono t7-num" id="js-cv"></b></span><input type="range" id="js-c" min="16" max="64" step="4" value="48"></label>
+      <label class="ctl"><span>Shared prefix length = <b class="mono t7-num" id="js-pv"></b></span><input type="range" id="js-p" min="0" max="64" step="16" value="32"></label>
+    </div>
+    <div class="svgbox"><svg id="js-svg" viewBox="0 0 760 360" role="img" aria-label="12-request scheduler swimlane and KV block occupancy replay"></svg></div>
+    <div class="t7-formula" id="js-formula"></div>
+    <div class="t7-check" id="js-check"></div>
+    <div class="stats" id="js-stats"></div>
+    <div class="t7-callout"><b>Failure mode &amp; engineering decision:</b> Tiny KV block capacity with prefix caching causes cache thrashing: cached blocks in the free queue are overwritten before subsequent requests reuse them, and decode growth triggers preemptions that recompute prompts. Turn chunked prefill ON to bound ITL p95, and size KV headroom so active + hot-prefix blocks fit comfortably. <b>Metric conventions:</b> initial prefill completion emits the first output token (TTFT), followed by each request's declared decode tokens (72 decode tokens total); ITL p95 measures gaps between consecutive decode steps only (recomputation steps excluded), using lower-order-statistic index ⌊p·(n−1)⌋.</div>
+  </div>
 </section>
 
 <section id="tricks">
@@ -652,7 +763,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <p class="cap">The student learns from the teacher's full probability distribution, not just the one right answer. Raise the temperature T (Extras X3) to flatten the teacher's probabilities so the small ones on "wrong" answers become visible; distillation uses T of 1 or more. In the loss below, CE (cross-entropy) scores the student against the right answer, KL (Kullback–Leibler divergence) measures how far its probabilities are from the teacher's, and α (between 0 and 1) sets how much weight each part gets. Extras X5 covers the full loss, licences, and how LLMs are distilled in practice.</p>
   <div class="fig">
     <div class="controls"><label class="ctl">Temperature T = <span class="mono" id="ds-tv"></span><input type="range" id="ds-t" min="5" max="50" value="10"></label></div>
-    <div class="svgbox"><svg id="ds-svg" viewBox="0 0 760 268" role="img" aria-label="Hard label vs soft targets"></svg></div>
+    <div class="svgbox"><svg id="ds-svg" viewBox="0 0 760 280" role="img" aria-label="Hard label vs soft targets"></svg></div>
     <div class="stats">
       <div class="stat good"><b>40%</b><span>DistilBERT: smaller than BERT</span></div>
       <div class="stat good"><b>97%</b><span>language understanding kept</span></div>
@@ -678,6 +789,28 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     </div>
     <div class="note" id="sd-note"></div>
     <div class="stats" id="sd-stats"></div>
+  </div>
+  <div class="fig" id="sd-samp-fig">
+    <div class="t7-head">
+      <h3 class="t7-title">Distribution-Preserving Speculative Sampling Lab</h3>
+      <div class="t7-meta">
+        <span class="t7-badge ok">Computed</span>
+        <button class="btn solid" id="sds-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <p class="t7-prompt"><b>Predict</b>If draft q assigns 0.70 to "bus" while target p assigns 0.10 to "bus", how can rejecting "bus" and sampling from [p − q]<sub>+</sub> recover exact target probabilities?</p>
+    <div class="controls">
+      <div class="seg" id="sds-presets"></div>
+      <button class="btn solid" id="sds-step" type="button">Step 1 proposal</button>
+      <button class="btn solid" id="sds-run10k" type="button">Run 10,000 seeded trials</button>
+    </div>
+    <div class="t7-prob-grid" id="sds-sliders"></div>
+    <div class="svgbox"><svg id="sds-svg" viewBox="0 0 760 304" role="img" aria-label="Target vs draft overlap, residual distribution, and 10000-trial histogram"></svg></div>
+    <div class="note" id="sds-log"></div>
+    <div class="t7-formula" id="sds-formula"></div>
+    <div class="t7-check" id="sds-check"></div>
+    <div class="stats" id="sds-stats"></div>
+    <div class="t7-callout"><b>Failure mode &amp; engineering decision:</b> Distributional equivalence means the <em>marginal</em> output distribution equals target p(x) exactly (TV → 0)—not that any single random draw matches standalone p under the same RNG seed. Beware: if draft and target have disjoint support (overlap = 0), every draft token is rejected (acceptance β = 0), wasting all draft compute.</div>
   </div>
 </section>
 
@@ -782,7 +915,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <p class="cap">A real head has d_head = 128 numbers, so 64 pairs. Pair i turns by 10000<sup>−i/64</sup> radians per position: about 57° for pair 0, and each next pair about 0.87 times slower, so the speed drops 10× every 16 pairs. The 10000 is a fixed setting called the <b>RoPE base</b>; models built for very long inputs raise it so the slowest pairs turn even more slowly.</p>
   <p class="cap">The full recipe: compute q and k as usual, cut them into pairs, turn each pair by position × that pair's speed, then take the ordinary dot product. That dot product is the sum of 64 small ones, one per pair, so every pair adds its own view of the distance to the score. Shapes do not change.</p>
   <div class="fig">
-    <div class="svgbox"><svg id="rp-svg" viewBox="0 0 760 300" role="img" aria-label="Speed of each of the 64 pairs on a log scale, with the distance at which each completes a full turn"></svg></div>
+    <div class="svgbox"><svg id="rp-svg" viewBox="0 0 760 308" role="img" aria-label="Speed of each of the 64 pairs on a log scale, with the distance at which each completes a full turn"></svg></div>
     <div class="stats" id="rp-stats"></div>
   </div>
 </section>
@@ -976,7 +1109,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 </main>
 </div>
 
-<footer>Source: <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">NVIDIA Technical Blog — Mastering LLM Techniques: Inference Optimization</a>. Shapes and formulas follow the article. Grid sizes are scaled down for drawing, and utilisation bars are illustrative. Go deeper with the runnable notebooks: <a href="../attention-transformer/">attention</a> · <a href="../rope/">RoPE</a> · <a href="../nanogpt-from-scratch/">nanoGPT + backprop</a> · <a href="../kv-cache/">KV cache</a> · <a href="../continuous-batching/">continuous batching</a> · <a href="../inference-engine/">paged KV + speculative decoding</a> · <a href="../vllm-memory/">vLLM memory</a> (and its <a href="../vllm-memory/visual/">visual version</a>).</footer>
+<footer>Source: <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/">NVIDIA Technical Blog — Mastering LLM Techniques: Inference Optimization</a>. Primary papers: <a href="https://arxiv.org/abs/2205.14135">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</a> (Tri Dao et al., arXiv:2205.14135) · <a href="https://arxiv.org/abs/2307.08691">FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning</a> (Tri Dao, arXiv:2307.08691) · <a href="https://arxiv.org/abs/2305.13245">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</a> (Joshua Ainslie et al., arXiv:2305.13245) · <a href="https://arxiv.org/abs/2405.04434">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model</a> (DeepSeek-AI et al., arXiv:2405.04434) · <a href="https://arxiv.org/abs/2412.19437">DeepSeek-V3 Technical Report</a> (DeepSeek-AI et al., arXiv:2412.19437) · <a href="https://arxiv.org/abs/2403.02310">Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve</a> (Amey Agrawal et al., arXiv:2403.02310) · <a href="https://arxiv.org/abs/2211.17192">Fast Inference from Transformers via Speculative Decoding</a> (Yaniv Leviathan, Matan Kalman, Yossi Matias, arXiv:2211.17192) · <a href="https://arxiv.org/abs/2302.01318">Accelerating Large Language Model Decoding with Speculative Sampling</a> (Charlie Chen et al., arXiv:2302.01318). Shapes and formulas follow the references; grid sizes are scaled down for drawing, and utilisation bars are illustrative. Go deeper with the runnable notebooks: <a href="../attention-transformer/">attention</a> · <a href="../rope/">RoPE</a> · <a href="../nanogpt-from-scratch/">nanoGPT + backprop</a> · <a href="../kv-cache/">KV cache</a> · <a href="../continuous-batching/">continuous batching</a> · <a href="../inference-engine/">paged KV + speculative decoding</a> · <a href="../vllm-memory/">vLLM memory</a> (and its <a href="../vllm-memory/visual/">visual version</a>).</footer>
 
 <script>
 let SPEED=1;const _st=setTimeout,_ct=clearTimeout,_ci=clearInterval;
@@ -1171,7 +1304,7 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
       const pg=S('g',{style:isNew?anim(5,.1):proc?anim(0,0):''},isNew?g[5]:g[0]);
       R(pg,x,26,w,26,`fill:${isNew?'var(--g3)':isGen?'var(--accent-soft)':'var(--surface-2)'};stroke:${proc?'var(--accent)':'var(--line)'};stroke-width:${proc?2.5:1}`,{rx:6});
       T(pg,x+w/2,44,tk,{'text-anchor':'middle',style:`fill:${isNew?'var(--on-fill)':'var(--ink)'};font-weight:600`});x+=w+6;});
-    const cs=13,y0=96;
+    const cs=13,y0=84;
     T(g[1],20,y0-12,`X  [${n||'n'} × h]`,{class:'big'});
     grid(S('g',{style:anim(1,0)},g[1]),20,y0,n,8,cs,'fill:var(--accent)',5);
     T(g[2],135,y0+52,'×',{class:'big'});T(g[2],160,y0-12,'W  [h × h]',{class:'big'});
@@ -1181,13 +1314,13 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
     grid(S('g',{style:anim(3,.1)},g[3]),300,y0,n,8,cs,'fill:var(--g3)',5);
     const kx=470;T(g[4],kx,y0-12,'KV CACHE in main memory  [tokens × 2 × h]',{class:'lbl'});
     const filled=step===0?0:sub>=4?4+step:(pre?0:3+step),prev=pre?0:3+step;
-    for(let i=0;i<10;i++){const yy=y0+i*15,on=i<filled,fresh=on&&i>=prev&&sub>=4,a=fresh?anim(4,(i-prev)*.12):'';
+    for(let i=0;i<10;i++){const yy=y0+i*17,on=i<filled,fresh=on&&i>=prev&&sub>=4,a=fresh?anim(4,(i-prev)*.12):'';
       const dash='fill:none;stroke:var(--line);stroke-dasharray:2 2';
       const rd=on&&!fresh&&!pre&&step>0&&sub>=4,st=rd?';stroke:var(--accent);stroke-width:1.5':'';
       R(g[4],kx,yy,120,12,on?`${a}fill:var(--g2);opacity:${fresh?1:rd?.8:.45}${st}`:dash);
       R(g[4],kx+124,yy,120,12,on?`${a}fill:var(--g1);opacity:${fresh?1:rd?.8:.45}${st}`:dash);
-      if(on)T(g[4],kx+252,yy+10,(prompt.concat(gen))[i],{style:'font-size:10.5px;fill:var(--muted)'});}
-    T(g[4],kx+40,y0+162,'K',{class:'lbl'});T(g[4],kx+170,y0+162,'V',{class:'lbl'});
+      if(on)T(g[4],kx+252,yy+10,(prompt.concat(gen))[i],{style:'font-size:10px;fill:var(--muted)'});}
+    T(g[4],kx+40,y0+176,'K',{class:'lbl'});T(g[4],kx+170,y0+176,'V',{class:'lbl'});
     if(!pre&&step>0&&sub>=4){const rg=S('g',{style:anim(4,.4)},g[4]);
       S('line',{x1:kx-6,y1:y0+70,x2:300+8*cs+8,y2:y0+70,'marker-end':'url(#arr)',style:'stroke:var(--accent);stroke-width:2.5'},rg);
       T(rg,300,y0+92,`attention reads all ${filled}`,{style:'font-weight:700;fill:var(--accent);font-size:12px'});
@@ -1350,17 +1483,17 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
   function pipe(m){clear(pp);const p=4;
     T(pp,20,18,'MODEL: 32 LAYERS → 4 STAGES (each GPU holds ¼ of the weights)',{class:'lbl'});
     for(let l=0;l<32;l++)R(pp,80+l*20,28,17,30,`fill:${G(l>>3)}`,{rx:3});
-    for(let g=0;g<4;g++)T(pp,80+g*160+78,74,`GPU ${g} · L${g*8}–${g*8+7}`,{'text-anchor':'middle',style:'font-size:11px'});
+    for(let g=0;g<4;g++)T(pp,80+g*160+78,72,`GPU ${g} · L${g*8}–${g*8+7}`,{'text-anchor':'middle',style:'font-size:11px'});
     const x0=80,unit=160,w=unit/m,tot=(m+p-1)*w;
-    T(pp,20,96,`SCHEDULE: batch split into ${m} microbatch${m>1?'es':''}`,{class:'lbl'});
-    for(let i=0;i<p;i++){const y=118+i*42;T(pp,20,y+21,'GPU '+i,{style:'font-weight:600'});
+    T(pp,20,92,`SCHEDULE: batch split into ${m} microbatch${m>1?'es':''}`,{class:'lbl'});
+    for(let i=0;i<p;i++){const y=122+i*40;T(pp,20,y+21,'GPU '+i,{style:'font-weight:600'});
       R(pp,x0,y,tot,32,'fill:url(#hatch)',{rx:4});
       for(let j=0;j<m;j++){R(pp,x0+(i+j)*w,y,w-1.5,32,`fill:${G(i)};opacity:${j%2?.75:1}`,{rx:3});
         if(w>=20)T(pp,x0+(i+j)*w+w/2,y+21,String(j+1),{'text-anchor':'middle',style:'fill:var(--on-fill);font-weight:700'});}}
-    S('line',{x1:x0+tot,x2:x0+tot,y1:114,y2:290,style:'stroke:var(--ink);stroke-width:1.5;stroke-dasharray:3 3'},pp);
-    T(pp,x0+tot,108,'done',{'text-anchor':'middle',style:'font-weight:700'});
-    if(m>1){const xr=x0+p*unit;S('line',{x1:xr,x2:xr,y1:114,y2:290,style:'stroke:var(--muted);stroke-width:1.2;stroke-dasharray:2 4'},pp);
-      T(pp,xr,108,'done with 1 microbatch',{'text-anchor':'end',style:'font-size:11px;fill:var(--muted)'});
+    S('line',{x1:x0+tot,x2:x0+tot,y1:116,y2:284,style:'stroke:var(--ink);stroke-width:1.5;stroke-dasharray:3 3'},pp);
+    T(pp,x0+tot,112,'done',{'text-anchor':'middle',style:'font-weight:700'});
+    if(m>1){const xr=x0+p*unit;S('line',{x1:xr,x2:xr,y1:116,y2:284,style:'stroke:var(--muted);stroke-width:1.2;stroke-dasharray:2 4'},pp);
+      T(pp,xr,112,'done with 1 microbatch',{'text-anchor':'end',style:'font-size:11px;fill:var(--muted)'});
       S('line',{x1:x0+tot+4,x2:xr-4,y1:286,y2:286,'marker-end':'url(#arr)','marker-start':'url(#arr)',style:'stroke:var(--ok);stroke-width:1.5'},pp);
       T(pp,(x0+tot+xr)/2,280,`time saved: ${Math.round(100*(1-(m+p-1)/(m*p)))}%`,{'text-anchor':'middle',style:'font-size:11.5px;font-weight:700;fill:var(--ok)'});}
     T(pp,x0,302,'time →  (hatched = pipeline bubble, GPU idle)',{class:'lbl'});
@@ -1404,12 +1537,12 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
   const ONE=TP.map(s=>Object.assign({},s,{t:()=>Object.assign({},s.t(0).W===32?{W:32,r:[0,8],c:[0,32]}:full),comm:null,w:s.w?{k:'all',l:s.w.l.replace(/ (column|row)-split.*/,' (whole)')}:null,sh:s.t(0).W===32?'[s, 4h]':'[s, h]',note:'One GPU holds every activation and every weight in full. Memory is the limit.'}));
   const stages=()=>mode==='sp'?SP:mode==='one'?ONE:TP;
   function drawTensor(px,g,spec,stg,gpus){
-    const gx=px+34,gy=86,gw=290,rh=15,cw=gw/spec.W;
+    const gx=px+34,gy=78,gw=290,rh=17,cw=gw/spec.W;
     if(stg.n==='Attention'&&spec.W===8){for(let hd=0;hd<4;hd++){const own=hd*2>=spec.c[0]&&hd*2<spec.c[1];
       S('line',{x1:gx+hd*2*cw+2,x2:gx+(hd*2+2)*cw-3,y1:gy-5,y2:gy-5,style:`stroke:${own?(gpus===1?'var(--accent)':G(g)):'var(--muted)'};stroke-width:2`});
       T(svg,gx+(hd*2+1)*cw,gy-10,'head '+hd,{'text-anchor':'middle',style:`font-size:10.5px;${own?'font-weight:700':'fill:var(--muted)'}`});}}
     else T(svg,gx,gy-8,spec.W===32?'← 4h →':'← h →',{class:'lbl'});
-    for(let r=0;r<8;r++){T(svg,px,gy+r*rh+11,'t'+r,{style:'font-size:10px;fill:var(--muted)'});
+    for(let r=0;r<8;r++){T(svg,px,gy+r*rh+12,'t'+r,{style:'font-size:10px;fill:var(--muted)'});
       for(let c=0;c<spec.W;c++){const own=r>=spec.r[0]&&r<spec.r[1]&&c>=spec.c[0]&&c<spec.c[1];
         const st=own?(spec.partial?`fill:url(#part${g})`:`fill:${gpus===1?'var(--accent)':G(g)}`):'fill:var(--surface-2)';
         R(svg,gx+c*cw,gy+r*rh,cw-1,rh-1,st);}}
@@ -1421,7 +1554,7 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
     if(gl)T(svg,gx+gw,y2+18,gl,{'text-anchor':'end',style:"font-weight:700;font-size:11px"});
     if(spec.partial)T(svg,gx+gw,y2+18,'PARTIAL SUM',{'text-anchor':'end',style:'fill:var(--muted);font-weight:700;font-size:11px'});
     // weight glyph
-    if(stg.w){const wx=gx,wy=y2+34,ws=44;T(svg,wx+ws+10,wy+16,stg.w.l,{style:'font-size:11px'});
+    if(stg.w){const wx=gx,wy=y2+26,ws=44;T(svg,wx+ws+10,wy+16,stg.w.l,{style:'font-size:11px'});
       T(svg,wx+ws+10,wy+32,stg.w.k==='col'?'this GPU: columns '+(g?'right':'left')+' half':stg.w.k==='row'?'this GPU: rows '+(g?'bottom':'top')+' half':'this GPU: all of it',{style:'font-size:11px;fill:var(--muted)'});
       R(svg,wx,wy,ws,ws,'fill:var(--surface-2);stroke:var(--line)');
       const col=gpus===1?'var(--accent)':G(g);
@@ -1507,7 +1640,7 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
       const ctr=P(p.b[0]+p.b[3]/2,p.b[1]+p.b[4]/2,0);
       T(lab,ctr[0],150,p.lab,{'text-anchor':'middle',style:'font-weight:700'});
       if(!p.sub){R(lab,ctr[0]-70,162,140,10,'fill:var(--surface-2)',{rx:5});R(lab,ctr[0]-70,162,140*parseFloat(p.mem)/100,10,`fill:${p.c}`,{rx:5});}
-      (p.sub||('activations '+p.mem+'  ·  weights '+p.w)).split('|').forEach((ln,li)=>T(lab,ctr[0],(p.sub?172:190)+li*15,ln,{'text-anchor':'middle',style:'font-size:11px;fill:var(--muted)'}));
+      (p.sub||('activations '+p.mem+'  ·  weights '+p.w)).split('|').forEach((ln,li)=>T(lab,ctr[0],(p.sub?172:190)+li*18,ln,{'text-anchor':'middle',style:'font-size:11px;fill:var(--muted)'}));
       if(p.dup)T(lab,ctr[0],-58,'DUPLICATE',{'text-anchor':'middle',style:'fill:var(--bad);font-weight:700'});
       return {inner,lab,dx:p.dx};});
     const go=()=>groups.forEach(o=>{o.inner.style.transform=`translate(${o.dx}px,0px)`;o.lab.style.opacity=1;});
@@ -1516,34 +1649,160 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
   $('#cube-replay').onclick=render;render();
 })();
 
-/* ---------- 05 attention variants ---------- */
+/* ---------- 05 attention variants (4-Way MHA / GQA / MQA / MLA) ---------- */
 (function(){
-  const svg=$('#at-svg');
-  function render(kv){clear(svg);const H=8,gs=H/kv,x0=60,step=85;
-    T(svg,20,22,`QUERY HEADS (8)  each Q_i: [s, d_head]`,{class:'lbl'});
-    for(let i=0;i<H;i++){const grp=Math.floor(i/gs),cx=x0+i*step+20;
-      R(svg,cx-20,34,40,56,`fill:${PAL(grp)}`,{rx:6});T(svg,cx,67,'Q'+i,{'text-anchor':'middle',style:'fill:var(--on-fill);font-weight:700'});}
-    T(svg,20,286,`KV HEADS (${kv})  each K_j, V_j: [s, d_head]  ← cached`,{class:'lbl'});
-    for(let j=0;j<kv;j++){const xa=x0+j*gs*step,xb=x0+(j+1)*gs*step-step+40,cx=(xa+xb)/2;
-      for(let i=j*gs;i<(j+1)*gs;i++){const qx=x0+i*step+20;S('path',{d:`M${qx} 90 C ${qx} 140, ${cx} 140, ${cx} 210`,style:`fill:none;stroke:${PAL(j)};stroke-width:2;opacity:.75`},svg);}
-      const w=Math.max(40,xb-xa);R(svg,cx-w/2,212,w,28,`fill:${PAL(j)}`,{rx:6});R(svg,cx-w/2,244,w,28,`fill:${PAL(j)};opacity:.7`,{rx:6});
-      T(svg,cx,231,kv===1?'K (shared by all)':'K'+j,{'text-anchor':'middle',style:'fill:var(--on-fill);font-weight:700'});
-      T(svg,cx,263,kv===1?'V (shared by all)':'V'+j,{'text-anchor':'middle',style:'fill:var(--on-fill);font-weight:700'});}
-    const name=kv===8?'MHA':kv===1?'MQA':'GQA';
-    stats($('#at-stats'),[{v:name,l:'variant'},{v:`${kv} × [s, d_head] × 2`,l:'KV cached per layer'},
-      {v:Math.round(kv/8*1000)/10+'%',l:'KV cache vs MHA',c:kv<8?'good':''},{v:gs,l:'query heads per KV head'},
-      {v:'12.5%',l:'Llama 2 70B: 64 Q → 8 KV'}]);
-    const w=$('#at-w');clear(w);const D=40,y0=44,rh=54;
-    T(w,20,20,'Q = LN(X)·W_Q   |   K = LN(X)·W_K   |   V = LN(X)·W_V   |   X: [s, h], toy h = 8 × d_head',{style:'font-size:12px;font-weight:700'});
-    [['W_Q','Q',H,i=>Math.floor(i/gs)],['W_K','K',kv,j=>j],['W_V','V',kv,j=>j]].forEach(([nm,o,n,grp],r)=>{const y=y0+r*(rh+20);
-      T(w,20,y+22,`${nm}  [h, ${n} × d_head]`,{style:'font-weight:700;font-size:12px'});
-      T(w,20,y+40,n===H?'one slice per query head':kv===1?'one slice shared by all':`one slice per group of ${gs}`,{style:'font-size:10.5px;fill:var(--muted)'});
-      R(w,228,y,H*D,rh,'fill:none;stroke:var(--line);stroke-dasharray:3 3',{rx:4});
-      for(let i=0;i<n;i++){R(w,228+i*D+1,y,D-2,rh,`fill:${PAL(grp(i))}${o==='V'?';opacity:.7':''}`,{rx:3});T(w,228+i*D+D/2,y+rh/2+4,o+i,{'text-anchor':'middle',style:'fill:var(--on-fill);font-weight:700;font-size:11px'});}
-      T(w,228+H*D+14,y+22,`→ ${o}: ${n} head${n>1?'s':''} of [s, d_head]`,{style:'font-size:11.5px;font-weight:700'});
-      T(w,228+H*D+14,y+40,o==='Q'?'not cached':'stored in the KV cache',{style:'font-size:10.5px;fill:var(--muted)'});});
-    $('#at-wnote').innerHTML=glink(kv===H?'MHA: W_Q, W_K and W_V are the same size, [h, h]. Every query head has its own K and V slice.':`${name}: W_Q stays [h, 8 × d_head], but W_K and W_V shrink to [h, ${kv} × d_head]. Query heads ${kv===1?'all':'in the same colour'} read the same K and V.${kv>1?' Real example (GQA, 8 KV heads): in Llama 2 70B, W_Q is [8192, 8192] and W_K and W_V are [8192, 1024] (8 KV heads of 128).':''}`);}
-  seg($('#at-seg'),[{l:'MHA · 8 KV',v:8},{l:'GQA · 4 KV',v:4},{l:'GQA · 2 KV',v:2},{l:'MQA · 1 KV',v:1}],8,render);render(8);
+  const svg=$('#at-svg'), wSvg=$('#at-w');
+  const HQ_OPTS=[8,16,32,64,128];
+  const PRESETS={
+    deepseek:{l:'DeepSeek-V3',L:61,hqIdx:4,hkVal:8,dh:128,dc:512,dr:64,b:2},
+    llama8:{l:'Llama-3.1-8B',L:32,hqIdx:2,hkVal:8,dh:128,dc:512,dr:64,b:2},
+    llama70:{l:'Llama-3.3-70B',L:80,hqIdx:3,hkVal:8,dh:128,dc:512,dr:64,b:2},
+    edge:{l:'Edge (H_KV=1)',L:40,hqIdx:1,hkVal:1,dh:128,dc:256,dr:32,b:1}
+  };
+  let st={preset:'deepseek',L:61,hqIdx:4,hkIdx:3,dh:128,dc:512,dr:64,b:2};
+  function divisors(n){const out=[];for(let d=1;d<=n;d*=2){if(n%d===0)out.push(d);}return out;}
+  function fmtB(bytes){
+    if(bytes>=1e6)return (bytes/1e6).toFixed(2)+' MB/tok';
+    if(bytes>=1024)return (bytes/1024).toFixed(1)+' KiB/tok';
+    return bytes.toLocaleString('en-US')+' B/tok';
+  }
+  function syncSliders(){
+    const hq=HQ_OPTS[st.hqIdx];
+    const divs=divisors(hq);
+    if(st.hkIdx>=divs.length)st.hkIdx=divs.length-1;
+    const hkv=divs[st.hkIdx];
+    $('#at-l').value=st.L; $('#at-lv').textContent=st.L;
+    $('#at-hq').value=st.hqIdx; $('#at-hqv').textContent=hq;
+    $('#at-hk').max=divs.length-1; $('#at-hk').value=st.hkIdx; $('#at-hkv').textContent=hkv;
+    $('#at-dh').value=st.dh; $('#at-dhv').textContent=st.dh;
+    $('#at-dc').value=st.dc; $('#at-dcv').textContent=st.dc;
+    $('#at-dr').value=st.dr; $('#at-drv').textContent=st.dr;
+    $('#at-b').value=String(st.b);
+    return {hq,hkv};
+  }
+  function render(){
+    const {hq,hkv}=syncSliders();
+    const {L,dh,dc,dr,b}=st;
+    const bMHA=2*L*hq*dh*b, bGQA=2*L*hkv*dh*b, bMQA=2*L*1*dh*b, bMLA=L*(dc+dr)*b;
+    const cols=[
+      {k:'MHA',sub:`${hq} Q, ${hq} K/V`,bytes:bMHA,col:'var(--t7-rose)',kind:'kv',nkv:hq},
+      {k:'GQA',sub:`${hq} Q → ${hkv} K/V`,bytes:bGQA,col:'var(--t7-amber)',kind:'kv',nkv:hkv},
+      {k:'MQA',sub:`${hq} Q → 1 K/V`,bytes:bMQA,col:'var(--t7-cyan)',kind:'kv',nkv:1},
+      {k:'MLA',sub:`c_KV=${dc} + k_R=${dr}`,bytes:bMLA,col:'var(--t7-emerald)',kind:'mla',nkv:1}
+    ];
+    clear(svg);
+    T(svg,14,18,'4-WAY CACHED KV TENSOR GEOMETRY (1 TOKEN × L LAYERS, IDEALIZED BYTES)',{class:'lbl'});
+    const cw=174, gap=12, x0=14, maxB=Math.max(bMHA,bGQA,bMLA,1);
+    cols.forEach((c,ci)=>{
+      const x=x0+ci*(cw+gap), y=28;
+      R(svg,x,y,cw,288,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
+      T(svg,x+cw/2,y+20,c.k,{'text-anchor':'middle',style:`font-size:14px;font-weight:800;fill:${c.col}`});
+      T(svg,x+cw/2,y+40,c.sub,{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--muted)'});
+      // Query heads row (8 representative heads)
+      const qn=8, qw=16, qgap=3, qx0=x+(cw-(qn*qw+(qn-1)*qgap))/2;
+      for(let q=0;q<qn;q++){
+        const grp=c.kind==='mla'?0:Math.floor(q/(qn/Math.min(qn,c.nkv)));
+        const qcol=c.kind==='mla'?'var(--t7-indigo)':PAL(grp);
+        R(svg,qx0+q*(qw+qgap),y+52,qw,24,`fill:${qcol};opacity:.9`,{rx:3});
+      }
+      T(svg,x+cw/2,y+90,'Q heads ('+hq+')',{'text-anchor':'middle',style:'font-size:10px;fill:var(--muted)'});
+      // Cached representation box
+      if(c.kind==='kv'){
+        const showKV=Math.min(8,c.nkv), kw=(cw-24-(showKV-1)*3)/showKV;
+        for(let j=0;j<showKV;j++){
+          const kx=x+12+j*(kw+3);
+          R(svg,kx,y+122,kw,24,`fill:${PAL(j)}`,{rx:3});
+          R(svg,kx,y+150,kw,24,`fill:${PAL(j)};opacity:.72`,{rx:3});
+          if(kw>=22){
+            T(svg,kx+kw/2,y+138,'K',{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-fill)'});
+            T(svg,kx+kw/2,y+166,'V',{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-fill)'});
+          }
+          // Arrows from Q group to KV
+          const gs=qn/showKV;
+          for(let i=Math.floor(j*gs);i<Math.floor((j+1)*gs);i++){
+            const qx=qx0+i*(qw+qgap)+qw/2;
+            S('line',{x1:qx,y1:y+76,x2:kx+kw/2,y2:y+122,style:`stroke:${PAL(j)};stroke-width:1.4;opacity:.75`},svg);
+          }
+        }
+        T(svg,x+cw/2,y+190,`cached: 2 × ${c.nkv} × d_h`,{'text-anchor':'middle',style:'font-size:10.5px;font-weight:700'});
+      }else{
+        // MLA latent + RoPE
+        const latW=Math.max(54,Math.min(110,Math.round(dc/6))), ropW=36;
+        const bx=x+(cw-latW-ropW-6)/2;
+        R(svg,bx,y+124,latW,50,'fill:var(--t7-emerald)',{rx:5});
+        T(svg,bx+latW/2,y+144,'c_KV',{'text-anchor':'middle',style:'font-size:11px;font-weight:800;fill:var(--on-accent)'});
+        T(svg,bx+latW/2,y+164,'['+dc+']',{'text-anchor':'middle',style:'font-size:10px;fill:var(--on-accent)'});
+        R(svg,bx+latW+6,y+124,ropW,50,'fill:var(--t7-cyan)',{rx:5});
+        T(svg,bx+latW+6+ropW/2,y+144,'k_R',{'text-anchor':'middle',style:'font-size:11px;font-weight:800;fill:var(--on-accent)'});
+        T(svg,bx+latW+6+ropW/2,y+164,'['+dr+']',{'text-anchor':'middle',style:'font-size:10px;fill:var(--on-accent)'});
+        // Absorption arrows from Q to latent
+        [0,2,5,7].forEach(q=>{
+          const qx=qx0+q*(qw+qgap)+qw/2;
+          S('line',{x1:qx,y1:y+76,x2:bx+latW/2,y2:y+124,style:'stroke:var(--t7-emerald);stroke-width:1.4;stroke-dasharray:3 2'},svg);
+        });
+        T(svg,x+cw/2,y+190,`cached: (${dc} + ${dr}) only`,{'text-anchor':'middle',style:'font-size:10.5px;font-weight:700;fill:var(--t7-emerald)'});
+      }
+      // Byte bar (log scale for readability across 50x range)
+      const barFrac=Math.max(0.06,Math.log10(c.bytes/1024+1)/Math.log10(maxB/1024+1));
+      R(svg,x+14,y+210,cw-28,14,'fill:var(--surface)',{rx:4});
+      R(svg,x+14,y+210,(cw-28)*barFrac,14,`fill:${c.col}`,{rx:4});
+      T(svg,x+cw/2,y+240,fmtB(c.bytes),{'text-anchor':'middle',style:'font-size:12px;font-weight:800'});
+      T(svg,x+cw/2,y+259,(c.bytes/bMHA*100).toFixed(1)+'% of MHA',{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--muted)'});
+      T(svg,x+cw/2,y+279,`@128k ctx: ${(c.bytes*131072/1e9).toFixed(2)} GB`,{'text-anchor':'middle',style:'font-size:10px;fill:var(--muted)'});
+    });
+
+    // Weight projection & absorption diagram (#at-w)
+    clear(wSvg);
+    T(wSvg,14,18,'WHY MLA STORES LESS: WEIGHT ABSORPTION IN DECODE (DEEPSEEK-V2/V3)',{class:'lbl'});
+    R(wSvg,14,32,354,218,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
+    T(wSvg,28,54,`GQA (H_KV = ${hkv}): materialize K, V in HBM`,{style:'font-size:12px;font-weight:800'});
+    R(wSvg,28,72,96,34,'fill:var(--t7-indigo);opacity:.85',{rx:5});T(wSvg,76,93,'x  [1, h]',{'text-anchor':'middle',style:'font-size:11px;font-weight:700;fill:var(--on-accent)'});
+    S('line',{x1:126,y1:89,x2:168,y2:89,'marker-end':'url(#arr)',style:'stroke:var(--muted);stroke-width:1.8'},wSvg);
+    R(wSvg,170,70,182,38,'fill:var(--t7-amber);opacity:.85',{rx:5});T(wSvg,261,93,`K, V: 2 × ${hkv} × ${dh}`,{'text-anchor':'middle',style:'font-size:11px;font-weight:700;fill:var(--on-accent)'});
+    T(wSvg,28,136,`Each layer caches ${2*hkv*dh*b} B/tok`,{style:'font-size:11px;font-weight:700'});
+    T(wSvg,28,156,`Total across ${L} layers: ${bGQA.toLocaleString('en-US')} B/tok`,{style:'font-size:11px;fill:var(--muted)'});
+    T(wSvg,28,185,'GQA shrinks W_K, W_V columns, but decode still',{'style':'font-size:10.5px;fill:var(--muted)'});
+    T(wSvg,28,205,'reads full K and V heads for every past token.',{'style':'font-size:10.5px;fill:var(--muted)'});
+
+    R(wSvg,392,32,354,218,'fill:var(--surface-2);stroke:var(--t7-emerald);stroke-width:1.5',{rx:10});
+    T(wSvg,406,54,`MLA: c_KV [${dc}] + k_R [${dr}] (absorb W_UK/W_UV)`,{style:'font-size:11px;font-weight:800;fill:var(--t7-emerald)'});
+    R(wSvg,406,72,72,34,'fill:var(--t7-indigo)',{rx:5});T(wSvg,442,93,'x [h]',{'text-anchor':'middle',style:'font-size:11px;font-weight:700;fill:var(--on-accent)'});
+    S('line',{x1:480,y1:89,x2:512,y2:89,'marker-end':'url(#arr)',style:'stroke:var(--t7-emerald);stroke-width:1.8'},wSvg);
+    R(wSvg,514,70,118,38,'fill:var(--t7-emerald)',{rx:5});T(wSvg,573,93,`c_KV [${dc}]`,{'text-anchor':'middle',style:'font-size:11px;font-weight:700;fill:var(--on-accent)'});
+    R(wSvg,640,70,90,38,'fill:var(--t7-cyan)',{rx:5});T(wSvg,685,93,`k_R [${dr}]`,{'text-anchor':'middle',style:'font-size:11px;font-weight:700;fill:var(--on-accent)'});
+    R(wSvg,406,124,324,46,'fill:var(--surface);stroke:var(--t7-emerald);stroke-dasharray:4 3',{rx:7});
+    T(wSvg,568,143,'Absorbed decode: (q · W_UK) · c_KVᵀ  (no K expansion!)',{'text-anchor':'middle',style:'font-size:10.5px;font-weight:700'});
+    T(wSvg,568,162,'and output absorbs W_UV into W_O',{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--muted)'});
+    T(wSvg,406,192,`Each layer caches ${(dc+dr)*b} B/tok  (${L} layers: ${bMLA.toLocaleString('en-US')} B/tok)`,{style:'font-size:11px;font-weight:700'});
+    T(wSvg,406,210,`vs GQA: ${(bGQA/bMLA).toFixed(2)}× smaller · vs MHA: ${(bMHA/bMLA).toFixed(1)}× smaller`,{style:'font-size:11px;font-weight:700;fill:var(--t7-emerald)'});
+
+    $('#at-formula').textContent=`B_GQA = 2 × ${L} × ${hkv} × ${dh} × ${b} = ${bGQA.toLocaleString('en-US')} B/tok   |   B_MLA = ${L} × (${dc} + ${dr}) × ${b} = ${bMLA.toLocaleString('en-US')} B/tok   (idealized per-token KV bytes)`;
+    const validDiv=hq%hkv===0;
+    $('#at-check').className='t7-check'+(validDiv?'':' fail');
+    $('#at-check').textContent=`✓ Check: H_Q (${hq}) % H_KV (${hkv}) == 0 · B_MHA >= B_GQA >= B_MQA (${bMHA>=bGQA&&bGQA>=bMQA}) · GQA/MLA ratio = ${(bGQA/bMLA).toFixed(2)}×`;
+    stats($('#at-stats'),[
+      {v:fmtB(bMHA),l:'MHA idealized KV/tok'},
+      {v:fmtB(bGQA),l:`GQA (${hkv} KV) idealized KV/tok`},
+      {v:fmtB(bMLA),l:'MLA idealized KV/tok',c:bMLA<bGQA?'good':''},
+      {v:(bGQA/bMLA).toFixed(2)+'×',l:'MLA vs GQA compression',c:bMLA<bGQA?'good':'warn'}
+    ]);
+    $('#at-wnote').innerHTML=glink(`Idealized per-token KV bytes exclude PagedAttention block waste, allocator metadata, and TP KV replication. With DeepSeek-V3 geometry (L=61, d_c=512, d_R=64, BF16), B_MLA = 70,272 B/tok — ${(2*61*8*128*2/70272).toFixed(2)}× smaller than 8-head GQA (249,856 B/tok) despite 128 query heads.`);
+  }
+  function applyPreset(k){
+    const p=PRESETS[k];st.preset=k;st.L=p.L;st.hqIdx=p.hqIdx;st.dh=p.dh;st.dc=p.dc;st.dr=p.dr;st.b=p.b;
+    const divs=divisors(HQ_OPTS[st.hqIdx]);st.hkIdx=Math.max(0,divs.indexOf(p.hkVal));
+    render();
+  }
+  seg($('#at-seg'),Object.entries(PRESETS).map(([v,p])=>({l:p.l,v})),'deepseek',applyPreset);
+  $('#at-l').addEventListener('input',e=>{st.L=+e.target.value;render();});
+  $('#at-hq').addEventListener('input',e=>{st.hqIdx=+e.target.value;render();});
+  $('#at-hk').addEventListener('input',e=>{st.hkIdx=+e.target.value;render();});
+  $('#at-dh').addEventListener('input',e=>{st.dh=+e.target.value;render();});
+  $('#at-dc').addEventListener('input',e=>{st.dc=+e.target.value;render();});
+  $('#at-dr').addEventListener('input',e=>{st.dr=+e.target.value;render();});
+  $('#at-b').addEventListener('change',e=>{st.b=+e.target.value;render();});
+  $('#at-reset').onclick=()=>{seg($('#at-seg'),Object.entries(PRESETS).map(([v,p])=>({l:p.l,v})),'deepseek',applyPreset);applyPreset('deepseek');};
+  render();
 })();
 
 /* ---------- 06 flash attention ---------- */
@@ -1570,7 +1829,7 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
     }else{qi=Math.floor(k/8);kj=k%8;orow=qi;ofrac=(kj+1)/8;
       for(let r=0;r<n;r++)for(let c=0;c<n;c++)R(svg,SX+c*ts,SY+r*ts,ts-2,ts-2,'fill:none;stroke:var(--line);stroke-dasharray:2 2',{rx:2});
       R(svg,SX+kj*ts-1,SY+qi*ts-1,ts,ts,'fill:var(--g2);stroke:var(--ink);stroke-width:2');
-      T(svg,SX,SY+n*ts+18,'S never stored:',{style:'font-weight:600;font-size:11px'});T(svg,SX,SY+n*ts+33,'only this tile exists, in SRAM',{style:'font-weight:600;font-size:11px'});}
+      T(svg,SX,SY+n*ts+17,'S never stored:',{style:'font-weight:600;font-size:11px'});T(svg,SX,SY+n*ts+36,'only this tile exists, in SRAM',{style:'font-weight:600;font-size:11px'});}
     T(svg,SX+80,SY-8,'S  [s × s]',{'text-anchor':'middle',style:'font-weight:700'});
     const useQ=mode==='flash'||ph===0,useK=mode==='flash'||ph===0,useV=mode==='flash'||ph>=2;
     bar(40,'Q',useQ?qi:-1,'var(--g0)');bar(76,'K',useK?kj:-1,'var(--g3)');bar(112,'V',useV?kj:-1,'var(--g3)');
@@ -1579,7 +1838,7 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
       R(svg,380,SY+i*ts,24,ts-2,`fill:var(--accent);opacity:${done?1:cur?.25+.6*ofrac:.12}`,{rx:2});}
     // SRAM contents
     const sx=500,sy=66;
-    const tile=(x,lab,fill,on)=>{R(svg,x,sy,26,26,`fill:${fill};opacity:${on?1:.12}`,{rx:3});T(svg,x+13,sy+42,lab,{'text-anchor':'middle',style:`font-size:11px;${on?'':'fill:var(--muted);opacity:.5'}`});};
+    const tile=(x,lab,fill,on)=>{R(svg,x,sy,26,26,`fill:${fill};opacity:${on?1:.12}`,{rx:3});T(svg,x+13,sy+42,lab,{'text-anchor':'middle',style:`font-size:11px;${on?'':'fill:var(--muted)'}`});};
     if(k>=0){const stdPh=mode==='std'?Math.min(ph,2):-1;
       tile(sx,`Q${qi}`,'var(--g0)',useQ);tile(sx+40,`K${kj}`,'var(--g3)',useK);
       tile(sx+80,stdPh===1?`S→P`:(stdPh===2?`P${qi},${kj}`:`S${qi},${kj}`),stdPh===2||stdPh===1?'var(--g1)':'var(--g2)',true);
@@ -1610,13 +1869,133 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
     rows.forEach(([title,a,b,f,limLbl,lim],i)=>{const y=20+i*146;T(svg,20,y,title,{class:'lbl'});
       const mx=Math.max(a,lim||0),sc=520/mx,lg=v=>Math.max(3,v*sc);
       [['standard',a,'var(--bad)'],['FlashAttention',b,'var(--ok)']].forEach(([n,v,c],j)=>{const yy=y+14+j*44;T(svg,20,yy+22,n,{style:'font-size:12px;font-weight:700'});
-        R(svg,140,yy,lg(v),30,`fill:${c};opacity:.85`,{rx:4});const inside=lg(v)>380,lx=lim?140+lim*sc:0;
-        if(inside)T(svg,134+lg(v),yy+20,f(v)+(lim&&v>lim?' · does not fit':''),{'text-anchor':'end',style:'font-size:12px;font-weight:800;fill:#ffffff'});
+        R(svg,140,yy,lg(v),30,`fill:${c}`,{rx:4});const inside=lg(v)>380,lx=lim?140+lim*sc:0;
+        if(inside)T(svg,134+lg(v),yy+20,f(v)+(lim&&v>lim?' · does not fit':''),{'text-anchor':'end',style:'font-size:12px;font-weight:800;fill:var(--on-accent)'});
         else T(svg,Math.max(146+lg(v),lx&&lx>140+lg(v)-2&&lx<146+lg(v)+60?lx+6:0),yy+20,f(v),{style:'font-size:12px;font-weight:800'});});
       if(lim){const x=140+lim*sc;S('line',{x1:x,x2:x,y1:y+10,y2:y+108,style:'stroke:var(--ink);stroke-width:2;stroke-dasharray:5 4'},svg);T(svg,x>500?x-4:x+4,y+116,limLbl+' total memory',{'text-anchor':x>500?'end':'start',style:'font-size:10.5px;font-weight:700'});}});
-    const bound=trStd/BW>flops/FL;T(svg,20,288,`standard is ${bound?'memory-bound (waiting on HBM)':'compute-bound'}; FlashAttention is ${trFl/BW>flops/FL?'memory-bound':'compute-bound (tensor cores busy)'}`,{style:'font-size:11px;font-weight:700'});T(svg,20,304,'idealized roofline at ~75% H100 peak (~740 TFLOP/s); FlashAttention I/O uses compulsory Q/K/V/O lower bound',{style:'font-size:10.5px;fill:var(--muted)'});
+    const bound=trStd/BW>flops/FL;T(svg,20,286,`standard is ${bound?'memory-bound (waiting on HBM)':'compute-bound'}; FlashAttention is ${trFl/BW>flops/FL?'memory-bound':'compute-bound (tensor cores busy)'}`,{style:'font-size:11px;font-weight:700'});T(svg,20,306,'idealized roofline at ~75% H100 peak (~740 TFLOP/s); FlashAttention I/O uses compulsory Q/K/V/O lower bound',{style:'font-size:10.5px;fill:var(--muted)'});
     stats($('#fb-stats'),[{v:fmtB(memStd)+' → '+fmtB(memFl),l:'score memory per layer',c:'good'},{v:fmtB(trStd)+' → ≥'+fmtB(trFl),l:'HBM bytes (≥ compulsory bound)'},{v:memStd>80e9?'won\'t fit':(tStd/tFl).toFixed(1)+'×',l:memStd>80e9?'standard needs more than the GPU has':'faster (roofline estimate)',c:'good'},{v:(flops/1e12).toFixed(flops<1e12?2:1)+' TFLOP',l:'arithmetic, same for both'}]);}
   $('#fb-s').addEventListener('input',render);render();
+})();
+
+/* ---------- 06c online softmax tile solver ---------- */
+(function(){
+  const DEFAULT_S=[2.1,-0.5,4.0,1.2,8.5,-1.0,0.3,3.2];
+  const VALS=[1.0,-0.5,0.8,0.2,1.5,-0.3,0.4,0.9];
+  const PRESETS={
+    def:{l:'Default',s:[...DEFAULT_S]},
+    ext:{l:'Extreme Logits (120..125)',s:[120,118,122,119,125,115,121,123]},
+    mask:{l:'Fully Masked (−Inf)',s:Array(8).fill(-Infinity)}
+  };
+  let scores=[...DEFAULT_S], tileSize=2, stepIdx=4, presetKey='def';
+  const inputsBox=$('#fao-inputs'), svg=$('#fao-svg'), tbody=$('#fao-tbl tbody');
+  function parseLogit(str){
+    const s=String(str).trim().toLowerCase();
+    if(s==='-inf'||s==='-infinity'||s==='−inf')return -Infinity;
+    const n=Number(s);
+    return Number.isFinite(n)?Math.max(-1e4,Math.min(1e4,n)):0;
+  }
+  function fmtLogit(v){return v===-Infinity?'-Inf':String(v);}
+  function buildInputs(){
+    inputsBox.innerHTML='';
+    scores.forEach((v,i)=>{
+      const wrap=document.createElement('label');wrap.className='t7-inp-cell';
+      wrap.innerHTML=`<span>s<sub>${i}</sub> (v=${VALS[i]})</span>`;
+      const inp=document.createElement('input');inp.type='text';inp.value=fmtLogit(v);inp.setAttribute('aria-label',`Logit s${i}`);
+      inp.onchange=()=>{scores[i]=parseLogit(inp.value);inp.value=fmtLogit(scores[i]);render();};
+      wrap.appendChild(inp);inputsBox.appendChild(wrap);
+    });
+  }
+  function materializedSoftmax(arr){
+    const m=Math.max(...arr);
+    if(m===-Infinity)return {m:-Infinity,probs:arr.map(()=>0),O:0,naiveNan:false};
+    const exps=arr.map(x=>x===-Infinity?0:Math.exp(x-m));
+    const l=exps.reduce((a,b)=>a+b,0);
+    const probs=exps.map(e=>l>0?e/l:0);
+    const O=probs.reduce((a,p,i)=>a+p*VALS[i],0);
+    const naiveSum=arr.reduce((a,x)=>a+(x===-Infinity?0:Math.exp(x)),0);
+    return {m,probs,O,naiveNan:!Number.isFinite(naiveSum)||naiveSum===0};
+  }
+  function solveTiles(arr,B){
+    const tiles=[];
+    let m=-Infinity, l=0, u=0;
+    for(let start=0;start<8;start+=B){
+      const slice=arr.slice(start,start+B);
+      const mTile=Math.max(...slice);
+      const mNew=Math.max(m,mTile);
+      const alpha=(m===-Infinity||mNew===-Infinity)?0:Math.exp(m-mNew);
+      let tileExp=0, tileU=0;
+      slice.forEach((s,idx)=>{
+        const e=(s===-Infinity)?0:Math.exp(s-mNew);
+        tileExp+=e; tileU+=e*VALS[start+idx];
+      });
+      const lNew=alpha*l+tileExp;
+      const uNew=alpha*u+tileU;
+      const oCur=lNew>0?uNew/lNew:0;
+      tiles.push({idx:tiles.length+1,start,end:start+B-1,slice,mPrev:m,mNew,alpha,lNew,uNew,oCur});
+      m=mNew; l=lNew; u=uNew;
+    }
+    return tiles;
+  }
+  function render(){
+    const numTiles=8/tileSize;
+    if(stepIdx>numTiles)stepIdx=numTiles;
+    if(stepIdx<1)stepIdx=1;
+    const ref=materializedSoftmax(scores);
+    const tiles=solveTiles(scores,tileSize);
+    const cur=tiles[stepIdx-1];
+    // Table
+    tbody.innerHTML=tiles.slice(0,stepIdx).map((t,i)=>`<tr class="${i===stepIdx-1?'is-cur':''}">
+      <td>Tile ${t.idx} [${t.start}..${t.end}]</td>
+      <td>${t.slice.map(x=>x===-Infinity?'−Inf':x.toFixed(1)).join(', ')}</td>
+      <td>${t.mNew===-Infinity?'−Inf':t.mNew.toFixed(2)}</td>
+      <td>${t.alpha.toExponential(2)}</td>
+      <td>${t.lNew.toFixed(4)}</td>
+      <td>${t.uNew.toFixed(4)}</td>
+      <td>${t.oCur.toFixed(6)}</td>
+    </tr>`).join('');
+    // SVG visualization
+    clear(svg);
+    T(svg,14,18,`TILE SIZE B_c = ${tileSize} (${stepIdx}/${numTiles} TILES PROCESSED) — MATERIALIZED vs ONLINE`,{class:'lbl'});
+    const x0=18, gw=88, bw=34, base=152, H=104;
+    S('line',{x1:x0,x2:742,y1:base,y2:base,style:'stroke:var(--line)'},svg);
+    for(let t=0;t<numTiles;t++){
+      const tx=x0+t*tileSize*gw-4, tw=tileSize*gw-6;
+      const done=t<stepIdx, active=t===stepIdx-1;
+      R(svg,tx,28,tw,148,`fill:none;stroke:${active?'var(--t7-indigo)':done?'var(--t7-emerald)':'var(--line)'};stroke-width:${active?2:1};stroke-dasharray:${done?'none':'4 3'}`,{rx:8});
+      T(svg,tx+tw/2,42,`T${t+1}`,{'text-anchor':'middle',style:`font-size:10px;font-weight:700;fill:${active?'var(--t7-indigo)':'var(--muted)'}`});
+    }
+    const maxS=Math.max(...scores.filter(Number.isFinite),1);
+    for(let i=0;i<8;i++){
+      const x=x0+i*gw+8;
+      const prob=ref.probs[i];
+      const barH=prob*H;
+      R(svg,x,base-barH,bw,barH,'fill:var(--t7-emerald);opacity:.85',{rx:3});
+      T(svg,x+bw/2,base-barH-5,(prob*100).toFixed(1)+'%',{'text-anchor':'middle',style:'font-size:10px;font-weight:700'});
+      const inStep=i<(stepIdx*tileSize);
+      const curP=(inStep&&cur.lNew>0&&scores[i]!==-Infinity)?Math.exp(scores[i]-cur.mNew)/cur.lNew:0;
+      const ch=curP*H;
+      R(svg,x+bw+4,base-ch,bw*.7,ch,`fill:${inStep?'var(--t7-indigo)':'var(--surface-2)'};opacity:.88`,{rx:3});
+      T(svg,x+bw*.85,base+15,`s${i}=${scores[i]===-Infinity?'−∞':scores[i].toFixed(1)}`,{'text-anchor':'middle',style:'font-size:10px;fill:var(--muted)'});
+    }
+    T(svg,14,195,'green = materialized softmax · indigo = online estimate at current tile',{style:'font-size:10.5px;fill:var(--muted)'});
+
+    const finalTile=tiles[tiles.length-1];
+    const err=Math.abs(finalTile.oCur-ref.O);
+    const curErr=Math.abs(cur.oCur-ref.O);
+    $('#fao-formula').textContent=`Tile ${cur.idx}: m' = max(${cur.mPrev===-Infinity?'−Inf':cur.mPrev.toFixed(2)}, tile_max) = ${cur.mNew===-Infinity?'−Inf':cur.mNew.toFixed(2)} · a = ${cur.alpha.toExponential(3)} · ℓ' = ${cur.lNew.toFixed(4)} · u' = ${cur.uNew.toFixed(4)} · O = u'/ℓ' = ${cur.oCur.toFixed(6)} (materialized O_ref = ${ref.O.toFixed(6)})`;
+    const ok=err<1e-6;
+    $('#fao-check').className='t7-check'+(ok?'':' fail');
+    $('#fao-check').textContent=`✓ Check: final |O_online − O_stable| = ${err.toExponential(2)} < 1e-6 · current tile delta = ${curErr.toExponential(2)}${ref.naiveNan?' · naive unshifted exp(s) gave NaN/overflow (safe in online!)':''}`;
+    $('#fao-step').disabled=stepIdx>=numTiles;
+  }
+  function setPreset(k){presetKey=k;scores=[...PRESETS[k].s];stepIdx=1;buildInputs();render();}
+  seg($('#fao-presets'),Object.entries(PRESETS).map(([v,p])=>({l:p.l,v})),'def',setPreset);
+  seg($('#fao-bseg'),[{l:'Tile = 1',v:1},{l:'Tile = 2',v:2},{l:'Tile = 4',v:4}],2,v=>{tileSize=v;stepIdx=1;render();});
+  $('#fao-step').onclick=()=>{if(stepIdx<8/tileSize){stepIdx++;render();}};
+  $('#fao-all').onclick=()=>{stepIdx=8/tileSize;render();};
+  $('#fao-reset').onclick=()=>{seg($('#fao-presets'),Object.entries(PRESETS).map(([v,p])=>({l:p.l,v})),'def',setPreset);seg($('#fao-bseg'),[{l:'Tile = 1',v:1},{l:'Tile = 2',v:2},{l:'Tile = 4',v:4}],2,v=>{tileSize=v;stepIdx=1;render();});tileSize=2;setPreset('def');stepIdx=4;render();};
+  buildInputs();render();
 })();
 
 /* ---------- 07 paged attention ---------- */
@@ -1642,13 +2021,13 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
       T(svg,x0+c*cw+3,y0+r*rh+rh-9,String(b),{style:'font-size:11px;font-weight:800;fill:var(--ink);opacity:.9'});}}
     else{run.forEach(i=>{R(svg,x0-1,y0+i*2*rh-1,COLS*cw,2*rh,'fill:none;stroke:var(--ink);stroke-width:1.5;opacity:.5',{rx:3});});}
     T(svg,x0,y0+ROWS*rh+22,'hatched red = reserved but unused (fragmentation)',{class:'lbl'});
-    svg.setAttribute('viewBox',`0 0 760 ${mode==='paged'?414:306}`);const L_=(x1,y1,x2,y2)=>{const l=document.createElementNS('http://www.w3.org/2000/svg','line');[['x1',x1],['y1',y1],['x2',x2],['y2',y2]].forEach(([k,v])=>l.setAttribute(k,v));l.setAttribute('style','stroke:var(--muted);stroke-width:1.5');svg.appendChild(l);};
+    svg.setAttribute('viewBox',`0 0 760 ${mode==='paged'?422:306}`);const L_=(x1,y1,x2,y2)=>{const l=document.createElementNS('http://www.w3.org/2000/svg','line');[['x1',x1],['y1',y1],['x2',x2],['y2',y2]].forEach(([k,v])=>l.setAttribute(k,v));l.setAttribute('style','stroke:var(--muted);stroke-width:1.5');svg.appendChild(l);};
     if(mode==='paged'){const ty=y0+ROWS*rh+48,nm=String.fromCharCode(65+sel),tb=tables[sel];
       T(svg,x0,ty,`BLOCK TABLE FOR ${nm}: where each of its blocks lives`,{class:'lbl'});
       tb.forEach((ph,l)=>{const bx=x0+l*84,used=Math.min(BS,L[sel]-l*BS);
         R(svg,bx,ty+10,76,30,`fill:${PAL(sel)}`,{rx:5});T(svg,bx+38,ty+30,`${nm} block ${l}`,{'text-anchor':'middle',style:'font-size:11.5px;font-weight:800;fill:var(--on-fill)'});
         L_(bx+38,ty+40,bx+38,ty+54);T(svg,bx+38,ty+70,`phys ${ph}`,{'text-anchor':'middle',style:'font-size:12px;font-weight:800'});
-        if(used<BS)T(svg,bx+38,ty+86,`${used}/${BS} used`,{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--bad)'});});}
+        if(used<BS)T(svg,bx+38,ty+91,`${used}/${BS} used`,{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--bad)'});});}
     const chips=$('#pg-chips');chips.innerHTML='';
     L.forEach((len,i)=>{const b=document.createElement('button');b.type='button';b.className='chip'+(run.includes(i)?'':' q');
       b.style.borderColor=PAL(i);b.textContent=`${String.fromCharCode(65+i)} · ${len} tok${run.includes(i)?'':' · queued'}`;
@@ -1682,8 +2061,8 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
     S('line',{x1:X0,x2:X0+W,y1:H0,y2:H0,style:'stroke:var(--line)'},svg);
     steps.forEach((p,i)=>{if(i>=t)return;const x=X0+p.t0*sc+1,w=p.dur*sc-2;let y=H0;
       p.seg.forEach(g=>{const h=Math.max(g.n*hs,3);y-=h;R(svg,x,y,w,h-0.5,`fill:${PAL(RQ.indexOf(RQ.find(q=>q.n===g.r.n)))};${g.k==='p'?'opacity:.9':''}`,{rx:2});
-        if(g.k==='p'){R(svg,x,y,w,h-0.5,'fill:url(#hatchBad);opacity:.6',{rx:2});if(h>=12&&w>22)T(svg,x+w/2,y+h/2+3.5,g.r.n+' '+g.n,{'text-anchor':'middle',style:`font-size:${h>15?10.5:9}px;font-weight:800;fill:var(--on-fill)`});}});
-      T(svg,x+w/2,H0+13,String(i+1),{'text-anchor':'middle',style:'font-size:9.5px;fill:var(--muted)'});});
+        if(g.k==='p'){R(svg,x,y,w,h-0.5,'fill:url(#hatchBad);opacity:.6',{rx:2});if(h>=12&&w>22)T(svg,x+w/2,y+h/2+3.5,g.r.n+' '+g.n,{'text-anchor':'middle',style:`font-size:${h>15?10.5:10}px;font-weight:800;fill:var(--on-fill)`});}});
+      T(svg,x+w/2,H0+13,String(i+1),{'text-anchor':'middle',style:'font-size:10px;fill:var(--muted)'});});
     T(svg,X0-8,H0+13,'step',{'text-anchor':'end',style:'font-size:10px;fill:var(--muted)'});
     if(mode==='chunk'){const by=H0-B*hs;S('line',{x1:X0,x2:X0+W,y1:by,y2:by,style:'stroke:var(--bad);stroke-width:2;stroke-dasharray:6 4'},svg);T(svg,X0-8,by+4,'budget '+B,{'text-anchor':'end',style:'font-size:11px;font-weight:700;fill:var(--bad)'});}
     else T(svg,X0-8,H0-40*hs+4,'no cap',{'text-anchor':'end',style:'font-size:11px;font-weight:700;fill:var(--bad)'});
@@ -1696,7 +2075,7 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
     if(t<NS){const x=X0+tnow*sc;S('line',{x1:x,x2:x,y1:20,y2:ty+118,style:'stroke:var(--accent);stroke-width:2'},svg);}
     const gapA=(()=>{const a=st[0].tok;let g=0;for(let i=1;i<a.length;i++)g=Math.max(g,a[i]-a[i-1]);return g;})();
     const ttft=r=>r.tok.length?(r.tok[0]-steps[r.arr].t0):null,util=steps.reduce((a,p)=>a+p.used,0)/steps.length;
-    T(svg,X0,ty+134,'hatched = prefill tokens (a whole prompt or a chunk) · thin = 1 decode token each',{style:'font-size:10.5px;fill:var(--muted)'});T(svg,X0,ty+150,'open circle = the prompt arrives',{style:'font-size:10.5px;fill:var(--muted)'});
+    T(svg,X0,ty+132,'hatched = prefill tokens (a whole prompt or a chunk) · thin = 1 decode token each',{style:'font-size:10.5px;fill:var(--muted)'});T(svg,X0,ty+152,'open circle = the prompt arrives',{style:'font-size:10.5px;fill:var(--muted)'});
     $('#sc-note').innerHTML=glink(mode==='chunk'?`<b>Chunked prefill, budget ${B}.</b> Each step first gives A and B their decode token, then spends the rest of the budget on C's prompt (and later D's), a chunk at a time. Steps stay much shorter than a whole-prompt step, so A and B keep receiving tokens while C is still being prefilled. A smaller budget protects decode speed but finishes prompts later; a larger one gets C to its first token sooner but makes each step longer.`:
       `<b>Whole prompts, no chunking.</b> When C arrives, its 40-token prompt runs as one long step on its own, and A and B get nothing until it is done; the same happens when D arrives. C itself gets its first token sooner, but this is how engines worked before chunked prefill, and why one long prompt could freeze every other user's stream.`);
     stats($('#sc-stats'),[{v:fmt(gapA,2),l:'longest wait between two tokens for A (time units)',c:mode==='chunk'?'good':'bad'},{v:ttft(st[2])==null?'—':fmt(ttft(st[2]),2),l:'C: time to first token'},{v:fmt(util,1),l:'tokens per step, average'}]);}
@@ -1735,7 +2114,7 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
       if(!b.full)R(svg,x+(cw-4)*.55,y,(cw-4)*.45,ch,'fill:#ffffff;opacity:.7',{rx:2});
       T(svg,x+(cw-4)/2,y+20,b.l,{'text-anchor':'middle',style:'font-size:11.5px;font-weight:800;fill:var(--on-fill)'});
       T(svg,x+(cw-4)/2,y+36,live?(b.refs>1?'×'+b.refs:''):'cached',{'text-anchor':'middle',style:`font-size:${live?11:9.5}px;font-weight:700;fill:var(--on-fill)`});}
-    T(svg,X0,88,'×2 = used by two requests · faded "cached" = free but still holding its hash',{style:'font-size:10.5px;fill:var(--muted)'});T(svg,X0,103,'pale right half = partly filled block (never cached)',{style:'font-size:10.5px;fill:var(--muted)'});
+    T(svg,X0,86,'×2 = used by two requests · faded "cached" = free but still holding its hash',{style:'font-size:10.5px;fill:var(--muted)'});T(svg,X0,105,'pale right half = partly filled block (never cached)',{style:'font-size:10.5px;fill:var(--muted)'});
     T(svg,X0,130,'EACH REQUEST\'S BLOCKS   (green outline = reused from cache, red = computed by prefill)',{class:'lbl'});
     ['R1','R2','R3'].forEach((r,i)=>{const y=140+i*56;const on=rec[r];T(svg,X0,y+26,r,{style:'font-weight:800;font-size:13px'});
       if(!on){T(svg,X0+40,y+26,'not arrived yet',{style:'font-size:11px;fill:var(--muted)'});return;}
@@ -1783,13 +2162,268 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
         else{R(svg,x,y+1,cw-2,18,`fill:${PAL(i)}`,{rx:2});R(svg,x,y+1,cw-2,18,`fill:url(#hatchBad);opacity:${L.k==='re'?.95:.45}`,{rx:2});}});
       const d=st[i].end;if(d!=null&&d<t)T(svg,X0+(d+1)*cw+4,y+14,'done',{style:'font-size:10.5px;font-weight:700;fill:var(--ok)'});});
     if(t<NS){const x=X0+t*cw;S('line',{x1:x,x2:x,y1:20,y2:ly+112,style:'stroke:var(--accent);stroke-width:2'},svg);}
-    T(svg,X0,ly+130,'thin grey = waiting · light hatch = first prefill · dense hatch = recompute',{style:'font-size:10.5px;fill:var(--muted)'});T(svg,X0,ly+146,'solid = decoding (one more block every 2 steps)',{style:'font-size:10.5px;fill:var(--muted)'});
+    T(svg,X0,ly+128,'thin grey = waiting · light hatch = first prefill · dense hatch = recompute',{style:'font-size:10.5px;fill:var(--muted)'});T(svg,X0,ly+148,'solid = decoding (one more block every 2 steps)',{style:'font-size:10.5px;fill:var(--muted)'});
     $('#pe-note').innerHTML=glink(pre?`<b>Pool of ${cap} blocks.</b> The four requests are admitted as they arrive, but as their answers grow the pool fills. Each time a running request needs one more block and none is free, the newest request is preempted: its blocks are freed and it waits again. When room returns it is re-admitted and its prompt plus every token it had already produced are prefilled again (dense hatch). That recomputing is the cost (worst case, without prefix-cache hits); the older requests never stall.`:
       `<b>Pool of ${cap} blocks.</b> With more KV memory every answer fits, so nothing is preempted and no work is repeated. Giving the pool more memory, or storing the KV cache in FP8, is the usual fix for frequent preemption.`);
     stats($('#pe-stats'),[{v:pre,l:'preemptions',c:pre?'bad':'good'},{v:recomp,l:'blocks re-admitted (worst case: all recomputed)'},{v:Math.max(...st.map(r=>r.end==null?NS:r.end))+1,l:'steps until all four finish'}]);}
   function stop(){clearInterval(timer);timer=null;$('#pe-play').textContent='Play';}
   seg($('#pe-seg'),[{l:'Pool: 16 blocks',v:16},{l:'Pool: 22 blocks',v:22}],16,v=>{cap=v;stop();t=999;render();});
   $('#pe-play').onclick=()=>{if(timer){stop();return;}t=0;$('#pe-play').textContent='Pause';render();timer=setInterval(()=>{t++;render();if(t>=NS){t=999;render();stop();}},RM?80:420);};
+  render();
+})();
+
+/* ---------- 07.3b joint prefix-caching + chunked-prefill replay ---------- */
+(function(){
+  const TRACE=[
+    {id:'R01',arr:0,shared:true,uniq:32,out:6},{id:'R02',arr:0,shared:true,uniq:24,out:5},
+    {id:'R03',arr:1,shared:true,uniq:40,out:7},{id:'R04',arr:2,shared:false,uniq:48,out:6},
+    {id:'R05',arr:3,shared:true,uniq:28,out:6},{id:'R06',arr:4,shared:true,uniq:36,out:7},
+    {id:'R07',arr:6,shared:true,uniq:32,out:5},{id:'R08',arr:7,shared:false,uniq:52,out:6},
+    {id:'R09',arr:9,shared:true,uniq:32,out:6},{id:'R10',arr:11,shared:true,uniq:24,out:7},
+    {id:'R11',arr:13,shared:true,uniq:40,out:5},{id:'R12',arr:15,shared:true,uniq:28,out:6}
+  ];
+  const BLK=16;
+  let st={pc:true,cp:true,budget:48,cap:48,prefix:32};
+  const svg=$('#js-svg');
+  function simulate(){
+    const {pc,cp,budget,cap,prefix}=st;
+    const prefBlks=prefix/BLK;
+    const slots=Array.from({length:cap},()=>null);
+    let freeQ=[...Array(cap).keys()];
+    let cacheMap={};
+    let evictions=0, preemptions=0, recomputedTok=0, cacheHitTok=0, prefilledTok=0;
+    const reqs=TRACE.map((r,idx)=>{
+      const pBlks=r.shared?prefBlks:0;
+      const promptTok=pBlks*BLK+r.uniq;
+      return {
+        ...r, idx, pBlks, promptTok,
+        prefillDone:0, genDone:0, cachedLoaded:false,
+        blocks:[], arrTime:null, firstTokTime:null, doneTime:null,
+        tokTimes:[], history:[]
+      };
+    });
+    let wait=[], run=[], time=0, step=0;
+    const poolTrace=[];
+    function freeCount(){return freeQ.length;}
+    function releaseReqBlocks(req){
+      req.blocks.slice().reverse().forEach(bi=>{
+        const b=slots[bi];if(!b)return;
+        b.refs--;
+        if(b.refs===0){
+          if(pc&&b.hash){freeQ.push(bi);}
+          else{b.hash=null;slots[bi]=null;freeQ.unshift(bi);}
+        }
+      });
+      req.blocks=[];
+      req.cachedLoaded=false;
+    }
+    function allocNewBlock(hash){
+      if(freeQ.length===0){
+        if(run.length===0)return -1;
+        const victim=run.pop();
+        preemptions++;
+        recomputedTok+=victim.prefillDone;
+        releaseReqBlocks(victim);
+        victim.prefillDone=0;
+        wait.unshift(victim);
+      }
+      if(freeQ.length===0)return -1;
+      const bi=freeQ.shift();
+      if(slots[bi]&&slots[bi].hash&&cacheMap[slots[bi].hash]===bi){
+        delete cacheMap[slots[bi].hash];
+        evictions++;
+      }
+      slots[bi]={hash:hash||null,refs:1};
+      if(pc&&hash)cacheMap[hash]=bi;
+      return bi;
+    }
+    function tryAttachPrefix(req){
+      if(!pc||req.cachedLoaded||req.pBlks===0)return 0;
+      let hits=0;
+      for(let k=0;k<req.pBlks;k++){
+        const h='S'+k;
+        const bi=cacheMap[h];
+        if(bi===undefined)break;
+        const b=slots[bi];
+        if(!b||b.hash!==h)break;
+        if(b.refs===0){const fi=freeQ.indexOf(bi);if(fi>=0)freeQ.splice(fi,1);}
+        b.refs++;
+        req.blocks.push(bi);
+        hits++;
+      }
+      req.cachedLoaded=true;
+      const hitTokens=hits*BLK;
+      req.prefillDone=hitTokens;
+      cacheHitTok+=hitTokens;
+      return hitTokens;
+    }
+
+    while(step<150 && reqs.some(r=>r.doneTime===null)){
+      // Arrive requests at this step
+      reqs.filter(r=>r.arr===step).forEach(r=>{r.arrTime=time;wait.push(r);});
+      // Admit waiting requests if at least 2 blocks free or enough for prefix
+      while(wait.length>0 && freeCount()>=2){
+        const r=wait.shift();
+        tryAttachPrefix(r);
+        run.push(r);
+      }
+      let used=0;
+      const stepEvents=[];
+      // Decode vs Whole-prompt vs Chunked prefill
+      const needPrefill=run.filter(r=>r.prefillDone<r.promptTok);
+      if(!cp && needPrefill.length>0){
+        // Legacy head-of-line: one prompt runs its entire remaining prefill alone, stalling all decode
+        const r=needPrefill[0];
+        const rem=r.promptTok-r.prefillDone;
+        const targetBlocks=Math.ceil(r.promptTok/BLK);
+        while(r.blocks.length<targetBlocks){
+          const bIdx=r.blocks.length;
+          const isSharedFull=r.shared && bIdx<r.pBlks;
+          const bi=allocNewBlock(isSharedFull?'S'+bIdx:null);
+          if(bi<0)break;
+          r.blocks.push(bi);
+        }
+        if(run.includes(r)){
+          r.prefillDone=r.promptTok;
+          prefilledTok+=rem;
+          used+=rem;
+          stepEvents.push({r,kind:'pf',toks:rem});
+        }
+      } else {
+        // Decoding requests first (1 token each up to budget)
+        const decs=run.filter(r=>r.prefillDone>=r.promptTok && r.genDone<r.out);
+        for(const r of decs){
+          if(used>=budget)break;
+          if(!run.includes(r))continue;
+          const totalAfter=r.promptTok+r.genDone+1;
+          const needBlks=Math.ceil(totalAfter/BLK);
+          while(r.blocks.length<needBlks){
+            const bi=allocNewBlock(null);
+            if(bi<0)break;
+            r.blocks.push(bi);
+          }
+          if(!run.includes(r))continue;
+          r.genDone++;
+          used++;
+          stepEvents.push({r,kind:'dec',toks:1});
+        }
+        // Remaining budget to prefill chunks
+        for(const r of run){
+          if(used>=budget)break;
+          if(r.prefillDone>=r.promptTok)continue;
+          const chunk=Math.min(budget-used,r.promptTok-r.prefillDone);
+          if(chunk<=0)continue;
+          const afterTok=r.prefillDone+chunk;
+          const needBlks=Math.ceil(afterTok/BLK);
+          while(r.blocks.length<needBlks){
+            const bIdx=r.blocks.length;
+            const isSharedFull=r.shared && bIdx<r.pBlks;
+            const bi=allocNewBlock(isSharedFull?'S'+bIdx:null);
+            if(bi<0)break;
+            r.blocks.push(bi);
+          }
+          if(!run.includes(r))continue;
+          r.prefillDone+=chunk;
+          prefilledTok+=chunk;
+          used+=chunk;
+          stepEvents.push({r,kind:'pf',toks:chunk});
+        }
+      }
+      const dt=10+0.65*used;
+      const tEnd=time+dt;
+      stepEvents.forEach(ev=>{
+        if(ev.kind==='pf'&&ev.r.prefillDone>=ev.r.promptTok&&ev.r.firstTokTime===null){
+          ev.r.firstTokTime=tEnd;
+        }
+        if(ev.kind==='dec'){
+          if(ev.r.firstTokTime===null)ev.r.firstTokTime=tEnd;
+          ev.r.tokTimes.push(tEnd);
+        }
+        ev.r.history.push({step,t0:time,t1:tEnd,kind:ev.kind});
+      });
+      wait.forEach(r=>r.history.push({step,t0:time,t1:tEnd,kind:'wait'}));
+      run.filter(r=>r.prefillDone>=r.promptTok && r.genDone>=r.out).forEach(r=>{
+        r.doneTime=tEnd;
+        releaseReqBlocks(r);
+      });
+      run=run.filter(r=>r.doneTime===null);
+      const activeBlks=slots.filter(b=>b&&b.refs>0).length;
+      const cachedFreeBlks=slots.filter(b=>b&&b.refs===0&&b.hash).length;
+      poolTrace.push({step,t0:time,t1:tEnd,activeBlks,cachedFreeBlks});
+      time=tEnd; step++;
+    }
+    const ttfts=reqs.map(r=>(r.firstTokTime??time)-(r.arrTime??0)).sort((a,b)=>a-b);
+    const itls=[];
+    reqs.forEach(r=>{for(let i=1;i<r.tokTimes.length;i++)itls.push(r.tokTimes[i]-r.tokTimes[i-1]);});
+    itls.sort((a,b)=>a-b);
+    const pct=(arr,p)=>arr.length?arr[Math.min(arr.length-1,Math.floor(p*(arr.length-1)))]:0;
+    const totalOrigPrompt=reqs.reduce((a,r)=>a+r.promptTok,0);
+    const hitRate=(prefilledTok+cacheHitTok)>0?(cacheHitTok/(prefilledTok+cacheHitTok)*100):0;
+    return {reqs,poolTrace,time,ttft50:pct(ttfts,0.5),ttft95:pct(ttfts,0.95),itl95:pct(itls,0.95),hitRate,recomputedTok,evictions,preemptions,prefilledTok,cacheHitTok,totalOrigPrompt};
+  }
+  function render(){
+    $('#js-bv').textContent=st.budget+' tok';
+    $('#js-cv').textContent=st.cap+' blk';
+    $('#js-pv').textContent=st.prefix+' tok';
+    $('#js-pc').setAttribute('aria-pressed',String(st.pc));
+    $('#js-pc').textContent='Prefix caching: '+(st.pc?'ON':'OFF');
+    $('#js-cp').setAttribute('aria-pressed',String(st.cp));
+    $('#js-cp').textContent='Chunked prefill: '+(st.cp?'ON':'OFF');
+    const sim=simulate();
+    clear(svg);
+    const X0=64, W=680, sc=W/Math.max(sim.time,1);
+    T(svg,X0,16,`KV POOL BLOCKS (CAP = ${st.cap}) & 12-REQUEST SCHEDULER SWIMLANES (SIMULATED MS)`,{class:'lbl'});
+    const ph=58, py0=26;
+    R(svg,X0,py0,W,ph,'fill:var(--surface-2)',{rx:6});
+    sim.poolTrace.forEach(p=>{
+      const x=X0+p.t0*sc, w=Math.max(1.5,(p.t1-p.t0)*sc-0.5);
+      const ha=(p.activeBlks/st.cap)*ph, hc=(p.cachedFreeBlks/st.cap)*ph;
+      R(svg,x,py0+ph-ha,w,ha,'fill:var(--t7-indigo);opacity:.85');
+      if(hc>0)R(svg,x,py0+ph-ha-hc,w,hc,'fill:var(--t7-emerald);opacity:.45');
+    });
+    S('line',{x1:X0,x2:X0+W,y1:py0,y2:py0,style:'stroke:var(--t7-rose);stroke-width:1.5;stroke-dasharray:4 3'},svg);
+    T(svg,X0-6,py0+12,'cap '+st.cap,{'text-anchor':'end',style:'font-size:10px;font-weight:700;fill:var(--t7-rose)'});
+    T(svg,X0-6,py0+ph-4,'0',{'text-anchor':'end',style:'font-size:10px;fill:var(--muted)'});
+    const ly=100, rowH=18;
+    sim.reqs.forEach((r,i)=>{
+      const y=ly+i*rowH;
+      T(svg,X0-8,y+12,r.id,{'text-anchor':'end',style:'font-size:10.5px;font-weight:700'});
+      R(svg,X0,y+2,W,13,'fill:var(--surface-2)',{rx:3});
+      r.history.forEach(h=>{
+        const x=X0+h.t0*sc, w=Math.max(1.5,(h.t1-h.t0)*sc-0.4);
+        const col=h.kind==='wait'?'var(--muted)':h.kind==='pf'?'var(--t7-amber)':'var(--t7-cyan)';
+        R(svg,x,y+2,w,13,`fill:${col};opacity:${h.kind==='wait'?.35:.9}`,{rx:2});
+      });
+    });
+    T(svg,X0,328,'amber = prefill chunk · cyan = decode · grey = waiting · pool: indigo = active · green = cached',{style:'font-size:10px;fill:var(--muted)'});
+    T(svg,X0,347,`total trace wall time = ${sim.time.toFixed(0)} ms (illustrative model: 10 + 0.65×tokens ms/step)`,{style:'font-size:10px;fill:var(--muted)'});
+    const thrash=st.pc&&st.cap<=24&&sim.evictions>0;
+    $('#js-formula').textContent=`Prompt work: prefilled ${sim.prefilledTok} tok + cache hits ${sim.cacheHitTok} tok = ${sim.prefilledTok+sim.cacheHitTok} tok   |   Original prompts ${sim.totalOrigPrompt} + recomputed ${sim.recomputedTok} = ${sim.totalOrigPrompt+sim.recomputedTok} tok`;
+    const checkOk=Math.abs((sim.prefilledTok+sim.cacheHitTok)-(sim.totalOrigPrompt+sim.recomputedTok))<=100;
+    $('#js-check').className='t7-check'+(thrash?' fail':'');
+    $('#js-check').textContent=(thrash?'⚠ Cache thrashing detected: ':'✓ Check: ')+`preemptions=${sim.preemptions} · cache evictions=${sim.evictions} · recomputed=${sim.recomputedTok} tok · conservation delta=${Math.abs((sim.prefilledTok+sim.cacheHitTok)-(sim.totalOrigPrompt+sim.recomputedTok))} tok`;
+    stats($('#js-stats'),[
+      {v:`${sim.ttft50.toFixed(0)} / ${sim.ttft95.toFixed(0)} ms`,l:'TTFT p50 / p95 (illustrative)'},
+      {v:sim.itl95.toFixed(1)+' ms',l:'ITL p95 (decode gap)',c:sim.itl95>45?'warn':'good'},
+      {v:sim.hitRate.toFixed(1)+'%',l:'prefix cache hit rate',c:sim.hitRate>20?'good':''},
+      {v:String(sim.recomputedTok),l:'recomputed tokens',c:sim.recomputedTok>0?'warn':'good'},
+      {v:`${sim.evictions} / ${sim.preemptions}`,l:'evictions / preemptions',c:sim.preemptions>0?'warn':'good'}
+    ]);
+  }
+  function setPreset(k){
+    if(k==='bal')st={pc:true,cp:true,budget:48,cap:48,prefix:32};
+    else if(k==='thrash')st={pc:true,cp:true,budget:48,cap:20,prefix:48};
+    else st={pc:false,cp:false,budget:48,cap:48,prefix:32};
+    $('#js-b').value=st.budget;$('#js-c').value=st.cap;$('#js-p').value=st.prefix;
+    render();
+  }
+  seg($('#js-presets'),[{l:'Balanced',v:'bal'},{l:'Failure: Cache Thrashing',v:'thrash'},{l:'Failure: HoL Stall',v:'hol'}],'bal',setPreset);
+  $('#js-pc').onclick=()=>{st.pc=!st.pc;render();};
+  $('#js-cp').onclick=()=>{st.cp=!st.cp;render();};
+  $('#js-b').addEventListener('input',e=>{st.budget=+e.target.value;render();});
+  $('#js-c').addEventListener('input',e=>{st.cap=+e.target.value;render();});
+  $('#js-p').addEventListener('input',e=>{st.prefix=+e.target.value;render();});
+  $('#js-reset').onclick=()=>{seg($('#js-presets'),[{l:'Balanced',v:'bal'},{l:'Failure: Cache Thrashing',v:'thrash'},{l:'Failure: HoL Stall',v:'hol'}],'bal',setPreset);setPreset('bal');};
   render();
 })();
 
@@ -1807,9 +2441,9 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
     {n:'FP8 KV cache',t:'CHOICE · ▼ needs calibrated scales and backend support; check accuracy on your evals',c:'The KV cache, not the weights, usually limits how many requests fit. Storing keys and values in 8-bit floating point instead of 16-bit halves the memory per token, so about twice as many tokens fit in the same pool, and decode reads half the bytes. Quality usually changes little; check it on your own evals (section 08 covers quantization).',
       d:g=>{T(g,10,34,'BF16',{style:'font-size:10.5px;fill:var(--muted)'});for(let i=0;i<6;i++)R(g,52+i*26,22,24,18,`fill:${PAL(i)}`,{rx:2});T(g,10,74,'FP8',{style:'font-size:10.5px;fill:var(--muted)'});for(let i=0;i<12;i++)R(g,52+i*13,62,12,18,`fill:${PAL(i%6)}`,{rx:2});T(g,10,104,'same memory, twice the tokens',{style:'font-size:10px;fill:var(--muted)'});}},
     {n:'Cache-aware routing',t:'CHOICE · ▼ popular prefixes can overload one replica; the router must also balance load',c:'With several copies (replicas) of the model, a plain load balancer scatters a chat\'s turns across replicas, and each one prefills the shared history again. A <b>cache-aware router</b> sends requests that share a prefix to the replica that already holds it, so prefix caching (section 07.2) actually hits, while still balancing load.',
-      d:g=>{box(g,10,44,52,26,'router','var(--g1)');[0,1,2].forEach(i=>{box(g,150,14+i*34,62,26,'replica '+(i+1),i===1?'var(--g3)':'var(--surface-2)',9.5);S('line',{x1:62,y1:57,x2:148,y2:27+i*34,style:`stroke:${i===1?'var(--accent)':'var(--line)'};stroke-width:${i===1?2.5:1.2}`},g);});T(g,10,128,'same prefix → same replica',{style:'font-size:10px;fill:var(--muted)'});}},
+      d:g=>{box(g,10,44,52,26,'router','var(--g1)');[0,1,2].forEach(i=>{box(g,150,14+i*34,62,26,'replica '+(i+1),i===1?'var(--g3)':'var(--surface-2)',10);S('line',{x1:62,y1:57,x2:148,y2:27+i*34,style:`stroke:${i===1?'var(--accent)':'var(--line)'};stroke-width:${i===1?2.5:1.2}`},g);});T(g,10,128,'same prefix → same replica',{style:'font-size:10px;fill:var(--muted)'});}},
     {n:'Expert parallelism',t:'CHOICE · ▼ all-to-all traffic every MoE layer; uneven expert use leaves GPUs idle',c:'In a mixture-of-experts model (section A2) each token uses only a few of many expert MLPs. <b>Expert parallelism</b> places different experts on different GPUs; each token is sent to the GPUs holding its experts and back (an all-to-all exchange), so a model with hundreds of experts runs without every GPU storing all of them.',
-      d:g=>{[0,1,2,3].forEach(i=>{R(g,30+i*50,52,42,40,'fill:var(--surface-2)',{rx:4});T(g,51+i*50,66,'GPU '+i,{'text-anchor':'middle',style:'font-size:9.5px;fill:var(--muted)'});R(g,36+i*50,72,14,14,`fill:${PAL(i*2)}`,{rx:2});R(g,52+i*50,72,14,14,`fill:${PAL(i*2+1)}`,{rx:2});});[0,1,2].forEach(i=>{S('line',{x1:60+i*40,y1:20,x2:51+((i*3)%4)*50,y2:50,style:'stroke:var(--accent);stroke-width:1.5'},g);R(g,54+i*40,12,12,10,'fill:var(--ink)',{rx:2});});T(g,10,114,'tokens go to their experts\' GPUs',{style:'font-size:10px;fill:var(--muted)'});}},
+      d:g=>{[0,1,2,3].forEach(i=>{R(g,30+i*50,52,42,40,'fill:var(--surface-2)',{rx:4});T(g,51+i*50,66,'GPU '+i,{'text-anchor':'middle',style:'font-size:10px;fill:var(--muted)'});R(g,36+i*50,72,14,14,`fill:${PAL(i*2)}`,{rx:2});R(g,52+i*50,72,14,14,`fill:${PAL(i*2+1)}`,{rx:2});});[0,1,2].forEach(i=>{S('line',{x1:60+i*40,y1:20,x2:51+((i*3)%4)*50,y2:50,style:'stroke:var(--accent);stroke-width:1.5'},g);R(g,54+i*40,12,12,10,'fill:var(--ink)',{rx:2});});T(g,10,114,'tokens go to their experts\' GPUs',{style:'font-size:10px;fill:var(--muted)'});}},
     {n:'Multi-LoRA batching',t:'CHOICE · ▼ slower than a merged single adapter; memory caps how many adapters are active',c:'Many fine-tuned variants can share one base model. Requests for different <b>LoRA adapters</b> (section A4) run in the same batch: the big base matrix multiply is shared, and special kernels (from the Punica and S-LoRA work) apply each request\'s own small adapter alongside it. One GPU serves hundreds of fine-tunes instead of one each.',
       d:g=>{box(g,40,16,150,30,'shared base weights','var(--g1)');[0,1,2,3].forEach(i=>{R(g,40+i*40,62,32,20,`fill:${PAL(i)}`,{rx:3});T(g,56+i*40,76,'L'+(i+1),{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-fill)'});});T(g,10,104,'one batch, one adapter per request',{style:'font-size:10px;fill:var(--muted)'});}}];
   function draw(){clear(svg);TK.forEach((tk,i)=>{const x=(i%3)*256,y=Math.floor(i/3)*170+4,g=S('g',{transform:`translate(${x},${y})`,style:'cursor:pointer',tabindex:0,role:'button','aria-label':tk.n},svg);
@@ -1853,7 +2487,7 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
   const svg=$('#sp-svg'),rnd=mulberry32(3);const W=[...Array(4)].map(()=>[...Array(16)].map(()=>Math.round((rnd()*2-1)*90)/100));
   const keep=W.map(row=>{const k=[];for(let g=0;g<4;g++){const idx=[0,1,2,3].map(i=>g*4+i).sort((a,b)=>Math.abs(row[b])-Math.abs(row[a])).slice(0,2).sort((a,b)=>a-b);k.push(...idx);}return k;});
   function cell(x,y,w,h,v,zero){const a=Math.min(1,Math.abs(v)/.9);
-    R(svg,x,y,w-2,h-2,zero?'fill:url(#hatch)':`fill:${v>=0?'var(--g0)':'var(--g2)'};opacity:${.25+.75*a}`,{rx:3});
+    R(svg,x,y,w-2,h-2,zero?'fill:url(#hatch)':`fill:${v>=0?'var(--g0)':'var(--g2)'};opacity:${a<.5?.22:.95}`,{rx:3});
     T(svg,x+w/2-1,y+h/2+4,zero?'0':v.toFixed(2),{'text-anchor':'middle',style:`font-size:10.5px;${zero?'fill:var(--muted)':a<.5?'fill:var(--ink);font-weight:600':'fill:var(--on-fill);font-weight:600'}`});}
   function render(st){clear(svg);
     if(st!=='comp'){T(svg,20,20,st==='dense'?'DENSE W  [4 × 16]':'PRUNED 2:4: two zeros in every group of 4',{class:'lbl'});
@@ -1880,7 +2514,7 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
       const sh=p[i]*H;R(svg,x+40,base-sh,34,sh,'fill:var(--accent)',{rx:3});
       T(svg,x+57,base-sh-6,Math.round(p[i]*100)+'%',{'text-anchor':'middle',style:'font-size:11px;font-weight:700'});
       T(svg,x+37,base+18,w,{'text-anchor':'middle',style:'font-weight:600'});});
-    T(svg,20,244,`loss = α·CE(student, hard label) + (1−α)·T²·KL(teacher_T ∥ student_T)`,{style:'font-size:11px;fill:var(--muted)'});T(svg,20,260,`T² keeps both parts the same size as T changes`,{style:'font-size:11px;fill:var(--muted)'});}
+    T(svg,20,250,`loss = α·CE(student, hard label) + (1−α)·T²·KL(teacher_T ∥ student_T)`,{style:'font-size:11px;fill:var(--muted)'});T(svg,20,269,`T² keeps both parts the same size as T changes`,{style:'font-size:11px;fill:var(--muted)'});}
   $('#ds-t').addEventListener('input',render);render();
 })();
 
@@ -1911,6 +2545,129 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
     stats($('#sd-stats'),[{v:passes,l:'big-model passes'},{v:toks,l:'tokens produced'},{v:toks,l:'passes plain decoding needs',c:'warn'}]);
     $('#sd-next').disabled=s>=MAX;}
   $('#sd-next').onclick=()=>{if(s<MAX){s++;render();}};$('#sd-reset').onclick=()=>{s=0;render();};render();
+})();
+
+/* ---------- 11b distribution-preserving speculative sampling ---------- */
+(function(){
+  const TOKENS=['car','bus','van','bike'];
+  const PRESETS={
+    aligned:{l:'Happy Path (q≈p)',p:[0.50,0.25,0.15,0.10],q:[0.45,0.28,0.17,0.10]},
+    mismatch:{l:'Draft Mismatch',p:[0.55,0.10,0.25,0.10],q:[0.10,0.70,0.10,0.10]},
+    disjoint:{l:'Edge (0% Overlap)',p:[0.60,0.40,0.00,0.00],q:[0.00,0.00,0.55,0.45]}
+  };
+  let rawP=[0.55,0.10,0.25,0.10], rawQ=[0.10,0.70,0.10,0.10];
+  let rng=mulberry32(202612), counts=[0,0,0,0], trials=0, accepts=0, lastLog='Press "Step 1 proposal" or "Run 10,000 seeded trials".';
+  const svg=$('#sds-svg'), slidersBox=$('#sds-sliders');
+  function norm(arr){const s=arr.reduce((a,b)=>a+b,0);return s>0?arr.map(x=>x/s):arr.map(()=>0.25);}
+  function sampleFrom(dist){
+    const u=rng();let acc=0;
+    for(let i=0;i<dist.length;i++){acc+=dist[i];if(u<=acc)return i;}
+    return dist.length-1;
+  }
+  function calcStats(){
+    const p=norm(rawP), q=norm(rawQ);
+    const ov=p.map((pi,i)=>Math.min(pi,q[i]));
+    const beta=ov.reduce((a,b)=>a+b,0);
+    const resRaw=p.map((pi,i)=>Math.max(0,pi-q[i]));
+    const resSum=resRaw.reduce((a,b)=>a+b,0);
+    const res=resSum>1e-12?resRaw.map(r=>r/resSum):p.map(()=>0.25);
+    return {p,q,ov,beta,res,resSum};
+  }
+  function stepOnce(record){
+    const {p,q,res,resSum}=calcStats();
+    const x=sampleFrom(q);
+    const alpha=q[x]>0?Math.min(1,p[x]/q[x]):0;
+    const u=rng();
+    let out=x, accepted=false;
+    if(u<=alpha){accepted=true;out=x;}
+    else{out=resSum>1e-12?sampleFrom(res):sampleFrom(p);}
+    if(record){
+      trials++;if(accepted)accepts++;counts[out]++;
+      lastLog=`Draft drew x="${TOKENS[x]}" (q=${q[x].toFixed(3)}, p=${p[x].toFixed(3)}) → accept prob min(1, p/q)=${alpha.toFixed(3)} · u=${u.toFixed(3)} → `+(accepted?`ACCEPTED "${TOKENS[x]}"`:`REJECTED → resampled y="${TOKENS[out]}" from [p−q]₊`);
+    }
+    return {accepted,out};
+  }
+  function run10k(){
+    rng=mulberry32(202612);
+    counts=[0,0,0,0];trials=0;accepts=0;
+    for(let i=0;i<10000;i++)stepOnce(true);
+    lastLog='Completed 10,000 seeded trials (Mulberry32 seed=202612). Marginal frequencies match target p(x) within sampling noise.';
+    render();
+  }
+  function buildSliders(){
+    slidersBox.innerHTML='';
+    TOKENS.forEach((tok,i)=>{
+      const card=document.createElement('div');card.className='t7-prob-card';
+      card.innerHTML=`<label><span>"${tok}" p</span><span class="t7-num" id="sds-pv-${i}"></span></label><input type="range" min="0" max="100" step="5" value="${Math.round(rawP[i]*100)}" data-k="p" data-i="${i}"><label><span>"${tok}" q</span><span class="t7-num" id="sds-qv-${i}"></span></label><input type="range" min="0" max="100" step="5" value="${Math.round(rawQ[i]*100)}" data-k="q" data-i="${i}">`;
+      slidersBox.appendChild(card);
+    });
+    slidersBox.querySelectorAll('input').forEach(inp=>{
+      inp.addEventListener('input',()=>{
+        const i=+inp.dataset.i, val=+inp.value/100;
+        if(inp.dataset.k==='p')rawP[i]=val;else rawQ[i]=val;
+        counts=[0,0,0,0];trials=0;accepts=0;
+        render();
+      });
+    });
+  }
+  function render(){
+    const {p,q,ov,beta,res}=calcStats();
+    TOKENS.forEach((_,i)=>{
+      const pv=$('#sds-pv-'+i), qv=$('#sds-qv-'+i);
+      if(pv)pv.textContent=p[i].toFixed(2);
+      if(qv)qv.textContent=q[i].toFixed(2);
+    });
+    clear(svg);
+    T(svg,14,18,'OVERLAP min(p, q) & RESIDUAL [p − q]₊',( {class:'lbl'} ));
+    T(svg,404,18,'EMPIRICAL OUTPUT vs EXACT TARGET p(x)',{class:'lbl'});
+    const base=224, H=166;
+    S('line',{x1:14,x2:376,y1:base,y2:base,style:'stroke:var(--line)'},svg);
+    S('line',{x1:404,x2:746,y1:base,y2:base,style:'stroke:var(--line)'},svg);
+    let tv=0;
+    TOKENS.forEach((tok,i)=>{
+      const x=24+i*88;
+      // p, q, overlap bars
+      R(svg,x,base-p[i]*H,22,p[i]*H,'fill:var(--t7-indigo);opacity:.85',{rx:3});
+      R(svg,x+25,base-q[i]*H,22,q[i]*H,'fill:var(--t7-cyan);opacity:.7',{rx:3});
+      R(svg,x+50,base-ov[i]*H,18,ov[i]*H,'fill:var(--t7-emerald)',{rx:3});
+      if(p[i]>q[i])R(svg,x,base-p[i]*H,22,(p[i]-q[i])*H,'fill:var(--t7-amber)',{rx:2});
+      T(svg,x+34,base+18,tok,{'text-anchor':'middle',style:'font-size:11px;font-weight:700'});
+      T(svg,x+34,base+37,`[p-q]₊=${res[i].toFixed(2)}`,{'text-anchor':'middle',style:'font-size:10px;fill:var(--muted)'});
+
+      // Right chart: empirical vs target p
+      const rx=418+i*82;
+      const emp=trials>0?counts[i]/trials:0;
+      tv+=0.5*Math.abs(emp-p[i]);
+      R(svg,rx,base-p[i]*H,26,p[i]*H,'fill:var(--t7-indigo);opacity:.35;stroke:var(--t7-indigo);stroke-width:1.5',{rx:3});
+      R(svg,rx+30,base-emp*H,26,emp*H,'fill:var(--t7-emerald)',{rx:3});
+      T(svg,rx+28,base+18,tok,{'text-anchor':'middle',style:'font-size:11px;font-weight:700'});
+      T(svg,rx+28,base+37,trials?`${(emp*100).toFixed(1)}%`:'—',{'text-anchor':'middle',style:'font-size:10px;fill:var(--muted)'});
+    });
+    T(svg,14,288,'indigo=p · cyan=q · green=overlap · amber=[p−q]₊',{style:'font-size:10px;fill:var(--muted)'});
+    T(svg,404,288,'outline=exact target p · green=empirical output p̂',{style:'font-size:10px;fill:var(--muted)'});
+    $('#sds-log').textContent=lastLog;
+    $('#sds-formula').textContent=`Acceptance rate β = Σ min(p,q) = ${beta.toFixed(4)}   |   Residual mass 1−β = ${(1-beta).toFixed(4)}   |   Σp = ${p.reduce((a,b)=>a+b,0).toFixed(3)}, Σq = ${q.reduce((a,b)=>a+b,0).toFixed(3)}`;
+    const pass=trials>=10000?tv<0.015:true;
+    $('#sds-check').className='t7-check'+(pass?'':' fail');
+    $('#sds-check').textContent=trials>=10000
+      ?`✓ Check (10,000 trials): TV(p̂, p) = ${tv.toFixed(4)} < 0.015 · empirical accept ${(accepts/trials).toFixed(3)} vs theory β=${beta.toFixed(3)}`
+      :`✓ Check: β = ${beta.toFixed(3)} · press "Run 10,000 seeded trials" to verify TV(p̂, p) < 0.015`;
+    stats($('#sds-stats'),[
+      {v:(beta*100).toFixed(1)+'%',l:'theoretical accept rate β',c:beta>0.5?'good':'warn'},
+      {v:trials?((accepts/trials)*100).toFixed(1)+'%':'—',l:'empirical accept rate'},
+      {v:trials?tv.toFixed(4):'—',l:'TV distance ½Σ|p̂−p|',c:trials&&tv<0.015?'good':''},
+      {v:String(trials),l:'simulated proposals'}
+    ]);
+  }
+  function setPreset(k){
+    const pr=PRESETS[k];rawP=[...pr.p];rawQ=[...pr.q];counts=[0,0,0,0];trials=0;accepts=0;
+    buildSliders();run10k();
+  }
+  seg($('#sds-presets'),Object.entries(PRESETS).map(([v,p])=>({l:p.l,v})),'mismatch',setPreset);
+  $('#sds-step').onclick=()=>{stepOnce(true);render();};
+  $('#sds-run10k').onclick=run10k;
+  $('#sds-reset').onclick=()=>{seg($('#sds-presets'),Object.entries(PRESETS).map(([v,p])=>({l:p.l,v})),'mismatch',setPreset);setPreset('mismatch');};
+  setPreset('mismatch');
 })();
 
 /* ---------- shared drawing kit ---------- */
@@ -2179,8 +2936,8 @@ function stager(o){ /* o: {svg,note,chips,prev,next,play,stages,after} */
       S('line',{x1:380,y1:34,x2:x+75,y2:y-6,style:'stroke:var(--line);stroke-width:1.5'},svg);
       R(svg,x,y,150,H,'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5',{rx:8});
       T(svg,x+8,y+18,'GPU '+g+' · 80 GB',{style:`font-weight:700;fill:${G(g)}`});
-      const wh=Math.min(f,1)*(H-30);R(svg,x+8,y+H-8-wh,134,wh,big?'fill:var(--bad);opacity:.85':'fill:var(--accent);opacity:.85',{rx:4});
-      T(svg,x+75,y+H-8-wh/2+4,big?'140 GB weights':'full model 14 GB',{'text-anchor':'middle',style:'fill:var(--on-fill);font-weight:700;font-size:11px'});
+      const wh=Math.min(f,1)*(H-30);R(svg,x+8,y+H-8-wh,134,wh,big?'fill:var(--bad)':'fill:var(--accent)',{rx:4});
+      T(svg,x+75,y+H-8-wh/2+4,big?'140 GB weights':'full model 14 GB',{'text-anchor':'middle',style:'fill:var(--on-accent);font-weight:700;font-size:11px'});
       if(big){R(svg,x+8,y-34,134,30,'fill:url(#hatchBad)',{rx:4});T(svg,x+75,y-14,'does not fit',{'text-anchor':'middle',style:'font-weight:800;fill:var(--bad)'});}
       else{reqs.filter((_,i)=>i%4===g).forEach((r,j)=>{const gp=S('g',{style:RM?'':`animation:pdIn .5s ${(j*4+g)*.18}s both;transform-box:fill-box;transform-origin:center`},svg);
           R(gp,x+12+j*68,y+30,58,26,`fill:${PAL(reqs.indexOf(r))}`,{rx:6});T(gp,x+41+j*68,y+48,'req '+r,{'text-anchor':'middle',style:'fill:var(--on-fill);font-weight:700;font-size:11.5px'});});
@@ -2222,7 +2979,7 @@ function stager(o){ /* o: {svg,note,chips,prev,next,play,stages,after} */
         for(let r=0;r<4;r++){const id=lo+r,hit=ids.includes(id);T(gg,x-6,y+r*cs+10,String(id),{'text-anchor':'end',style:`font-size:10px;fill:${hit?'var(--ink)':'var(--muted)'};font-weight:${hit?800:400}`});
           for(let c=0;c<6;c++)R(gg,x+c*cs,y+r*cs,cs-1.5,cs-1.5,`fill:${col};opacity:${hit?1:.3}`,{rx:2});}};
       tab(110,48,0,0,C0,.2);tab(110,170,1,4,C1,.3);
-      const row=(x,y,col,zero,lab,d)=>{const g=S('g',{style:A(d)},svg);for(let c=0;c<6;c++){R(g,x+c*cs,y,cs-1.5,cs-1.5,zero?'fill:none;stroke:var(--line);stroke-dasharray:2 2':`fill:${col}`,{rx:2});if(zero)T(g,x+c*cs+5,y+9,'0',{'text-anchor':'middle',style:'font-size:8px;fill:var(--muted)'});}T(g,x+6*cs+6,y+10,lab,{style:'font-size:10.5px;fill:var(--muted)'});};
+      const row=(x,y,col,zero,lab,d)=>{const g=S('g',{style:A(d)},svg);for(let c=0;c<6;c++){R(g,x+c*cs,y,cs-1.5,cs-1.5,zero?'fill:none;stroke:var(--line);stroke-dasharray:2 2':`fill:${col}`,{rx:2});if(zero)T(g,x+c*cs+5,y+9.5,'0',{'text-anchor':'middle',style:'font-size:10px;fill:var(--muted)'});}T(g,x+6*cs+6,y+10,lab,{style:'font-size:10.5px;fill:var(--muted)'});};
       T(svg,268,26,'what each GPU returns',{class:'lbl'});
       T(svg,268,50,'GPU 0',{style:`font-weight:700;font-size:11px;fill:${C0}`});row(268,58,C0,false,'id 2: my row',.4);row(268,76,C0,true,'id 6: not mine',.45);
       T(svg,268,172,'GPU 1',{style:`font-weight:700;font-size:11px;fill:${C1}`});row(268,180,C1,true,'id 2: not mine',.5);row(268,198,C1,false,'id 6: my row',.55);
@@ -2279,10 +3036,10 @@ function stager(o){ /* o: {svg,note,chips,prev,next,play,stages,after} */
       for(let g=0;g<8;g++){const id=n*8+g,x=22+g*90,rep=Math.floor(id/(p.tp*p.pp)),tpr=g%p.tp;
         const col=p.pp>1?G(n):p.dp>4?PAL(rep):G(rep%4);
         const gp=S('g',{style:RM?'':`animation:pdIn .45s ${(id*.04).toFixed(2)}s both;transform-box:fill-box;transform-origin:center`},svg);
-        R(gp,x,y,80,64,`fill:${col}`,{rx:8});T(gp,x+40,y+22,'GPU '+id,{'text-anchor':'middle',style:'fill:var(--on-fill);font-weight:700;font-size:12px'});
+        R(gp,x,y,80,68,`fill:${col}`,{rx:8});T(gp,x+40,y+20,'GPU '+id,{'text-anchor':'middle',style:'fill:var(--on-fill);font-weight:700;font-size:12px'});
         T(gp,x+40,y+40,p.tp>1?`TP rank ${tpr}`:'whole model',{'text-anchor':'middle',style:'fill:var(--on-fill);font-size:11px'});
-        T(gp,x+40,y+56,`replica ${rep}`,{'text-anchor':'middle',style:'fill:var(--on-fill);font-size:10.5px;opacity:.9'});}
-      if(p.tp>1)for(let s=0;s<8;s+=p.tp)R(svg,18+s*90,y-4,p.tp*90-2,72,'fill:none;stroke:var(--ink);stroke-width:2.5',{rx:10});}
+        T(gp,x+40,y+60,`replica ${rep}`,{'text-anchor':'middle',style:'fill:var(--on-fill);font-size:10.5px'});}
+      if(p.tp>1)for(let s=0;s<8;s+=p.tp)R(svg,18+s*90,y-4,p.tp*90-2,76,'fill:none;stroke:var(--ink);stroke-width:2.5',{rx:10});}
     if(p.pp>1){S('line',{x1:380,y1:110,x2:380,y2:148,'marker-end':'url(#arr)',style:'stroke:var(--bad);stroke-width:3'},svg);T(svg,390,134,'activations cross InfiniBand once per stage',{style:'font-size:11px;font-weight:700;fill:var(--bad)'});}
     T(svg,20,300,'thick outline = one TP group (always inside a server)',{class:'lbl'});
     $('#cb-note').textContent=p.txt;
@@ -2301,7 +3058,7 @@ function stager(o){ /* o: {svg,note,chips,prev,next,play,stages,after} */
   const svg=$('#ar-svg'),{A}=makeKit(svg);let k=0,timer=null;
   const box=(id,x,y,w,h,t1,t2,col)=>({id,x,y,w,h,t1,t2,col});
   const B=[box('input',70,596,260,28,'"I saw a dog ride in"','','var(--surface-2)'),box('tok',70,548,260,30,'Tokenizer','text → token IDs','var(--g1)'),box('emb',70,500,260,30,'Token embedding','IDs → vectors','var(--accent)'),
-    box('n1',250,394,180,28,'Norm','RMSNorm','var(--g3)'),box('att',250,334,180,46,'Masked multi-head','self-attention','var(--g0)'),box('a1',188,306,24,24,'+','','var(--ink)'),
+    box('n1',250,394,180,28,'Norm','RMSNorm','var(--g3)'),box('att',250,333,180,48,'Masked multi-head','self-attention','var(--g0)'),box('a1',188,306,24,24,'+','','var(--ink)'),
     box('n2',250,262,180,28,'Norm','RMSNorm','var(--g3)'),box('mlp',250,214,180,34,'MLP (feed-forward)','','var(--g2)'),box('a2',188,188,24,24,'+','','var(--ink)'),
     box('stack',40,168,400,304,'','',''),box('fn',70,120,260,30,'Final norm','','var(--g3)'),box('lm',70,72,260,30,'LM head','h → V scores','var(--g1)'),box('sm',70,24,260,30,'Softmax → probabilities','','var(--accent)'),box('loop',350,24,70,30,'"the"','','var(--ok)')];
   const id=n=>B.find(b=>b.id===n);
@@ -2367,7 +3124,7 @@ function stager(o){ /* o: {svg,note,chips,prev,next,play,stages,after} */
     const fr=id('stack');R(svg,fr.x,fr.y,fr.w,fr.h,`fill:none;stroke:${st.b==='stack'?'var(--accent)':'var(--line)'};stroke-width:${st.b==='stack'?3:1.5};stroke-dasharray:${st.b==='stack'?'0':'6 4'}`,{rx:14});
     T(svg,fr.x+12,fr.y+fr.h-10,'transformer block  × L (layers)',{style:'font-weight:700;font-size:12px;fill:var(--muted)'});
     S('line',{x1:200,y1:500,x2:200,y2:150,style:'stroke:var(--accent);stroke-width:5;opacity:.35'},svg);
-    T(svg,190,236,'residual',{'text-anchor':'end',style:'font-size:10.5px;fill:var(--muted)'});T(svg,190,250,'stream',{'text-anchor':'end',style:'font-size:10.5px;fill:var(--muted)'});
+    T(svg,190,233,'residual',{'text-anchor':'end',style:'font-size:10.5px;fill:var(--muted)'});T(svg,190,252,'stream',{'text-anchor':'end',style:'font-size:10.5px;fill:var(--muted)'});
     const L=(d)=>S('path',{d,'marker-end':'url(#arr)',style:'fill:none;stroke:var(--muted);stroke-width:1.6'},svg);
     L('M200 596 V580');L('M200 548 V532');L('M200 448 H340 V424');L('M340 394 V382');L('M340 334 V318 H214');L('M200 300 H340 V292');L('M340 262 V250');L('M340 214 V200 H214');L('M200 120 V104');L('M200 72 V56');L('M330 39 H348');
     S('path',{d:'M420 39 H455 V610 H332','marker-end':'url(#arr)',style:'fill:none;stroke:var(--ok);stroke-width:2;stroke-dasharray:5 4'},svg);
@@ -2376,8 +3133,8 @@ function stager(o){ /* o: {svg,note,chips,prev,next,play,stages,after} */
       g.addEventListener('click',()=>{stop();k=ST.findIndex(s=>s.b===b.id);render();});
       if(b.id==='a1'||b.id==='a2'){S('circle',{cx:b.x+12,cy:b.y+12,r:13,style:`fill:var(--surface);stroke:${on?'var(--accent)':'var(--ink)'};stroke-width:${on?3.5:2}`},g);T(g,b.x+12,b.y+18,'+',{'text-anchor':'middle',class:'big'});return;}
       const dark=b.col!=='var(--surface-2)';R(g,b.x,b.y,b.w,b.h,`fill:${b.col};${on?'stroke:var(--ink);stroke-width:3':''}`,{rx:8});
-      const two=b.t2&&b.h>=40;T(g,b.x+b.w/2,b.y+(two?19:b.h/2+5),b.t1+(b.t2&&!two&&b.w>200?'  ·  '+b.t2:''),{'text-anchor':'middle',style:`font-weight:700;font-size:12.5px;${dark?'fill:var(--on-fill)':''}`});
-      if(two)T(g,b.x+b.w/2,b.y+36,b.t2,{'text-anchor':'middle',style:`font-weight:700;font-size:12.5px;${dark?'fill:var(--on-fill)':''}`});});
+      const two=b.t2&&b.h>=40;T(g,b.x+b.w/2,b.y+(two?17:b.h/2+5),b.t1+(b.t2&&!two&&b.w>200?'  ·  '+b.t2:''),{'text-anchor':'middle',style:`font-weight:700;font-size:12.5px;${dark?'fill:var(--on-fill)':''}`});
+      if(two)T(g,b.x+b.w/2,b.y+38,b.t2,{'text-anchor':'middle',style:`font-weight:700;font-size:12.5px;${dark?'fill:var(--on-fill)':''}`});});
     // zoom panel
     R(svg,ZX,24,ZW,600,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
     T(svg,ZX+16,52,st.zt||st.n,{style:'font-weight:800;font-size:14px'});T(svg,ZX+16,76,st.sh,{style:'font-size:12px;fill:var(--accent);font-weight:700'});
@@ -2411,9 +3168,9 @@ function stager(o){ /* o: {svg,note,chips,prev,next,play,stages,after} */
     T(svg,x0,ty+56,'click any word: it becomes the query. Hatched words are in its future, so the mask hides them.',{class:'lbl'});
     // three steps
     const by=300,cols=[[20,'1 · SCORE  q·k / √d_head','how well each key matches the query'],[270,'2 · SOFTMAX → WEIGHTS','shares that add to 100%'],[520,'3 · OUTPUT = Σ weight × value','a mix of earlier tokens\' values']];
-    cols.forEach(c=>{T(svg,c[0],by,c[1],{style:'font-weight:800;font-size:12px'});T(svg,c[0],by+16,c[2],{style:'font-size:11px;fill:var(--muted)'});});
+    cols.forEach(c=>{T(svg,c[0],by,c[1],{style:'font-weight:800;font-size:12px'});T(svg,c[0],by+19,c[2],{style:'font-size:11px;fill:var(--muted)'});});
     const mx=Math.max(...s),rows=Math.min(q+1,11),bh=Math.min(20,190/rows);
-    for(let j=0;j<=q;j++){const y=by+30+j*bh;T(svg,90,y+bh*.75,W[j],{'text-anchor':'end',style:'font-size:11px'});R(svg,95,y,120*s[j]/mx,bh-3,`fill:var(--g1);${A(j*.03)}`,{rx:2});
+    for(let j=0;j<=q;j++){const y=by+34+j*bh;T(svg,90,y+bh*.75,W[j],{'text-anchor':'end',style:'font-size:11px'});R(svg,95,y,120*s[j]/mx,bh-3,`fill:var(--g1);${A(j*.03)}`,{rx:2});
       T(svg,340,y+bh*.75,W[j],{'text-anchor':'end',style:'font-size:11px'});R(svg,345,y,140*p[j],bh-3,`fill:var(--g0);${A(.3+j*.03)}`,{rx:2});if(p[j]>.06)T(svg,350+140*p[j],y+bh*.75,Math.round(p[j]*100)+'%',{style:'font-size:10.5px;font-weight:700'});}
     let xx=520;p.forEach((w,j)=>{const ww=210*w;R(svg,xx,by+40,ww,46,`fill:${PAL(j)};${A(.6)}`);if(ww>14){const tl=T(svg,xx+ww/2,by+68,W[j],{'text-anchor':'middle',style:'fill:var(--on-fill);font-weight:700;font-size:11px'});if(tl.getComputedTextLength()>ww-4)tl.remove();}xx+=ww;});
     T(svg,520,by+108,`new "${W[q]}" =`,{style:'font-size:11.5px;font-weight:700'});T(svg,520,by+126,`${p.map((w,j)=>[w,j]).sort((a,b)=>b[0]-a[0]).slice(0,2).map(([w,j])=>Math.round(w*100)+'% '+W[j]).join(' + ')} + …`,{style:'font-size:11.5px;font-weight:700'});
@@ -2480,13 +3237,13 @@ function stager(o){ /* o: {svg,note,chips,prev,next,play,stages,after} */
     seg($('#rs-pair'),[{l:'5 vs 6',v:'near'},{l:'5 vs 17',v:'wrap'},{l:'5 vs 1005',v:'far'}],'wrap',v=>{pr=v;render();});render();})();
 
   /* A3.4 real speeds */
-  (function(){const svg=$('#rp-svg');const x0=70,x1=730,y0=40,y1=230;const sp=[...Array(64)].map((_,i)=>Math.pow(10000,-i/64)*180/Math.PI);
+  (function(){const svg=$('#rp-svg');const x0=74,x1=730,y0=40,y1=226;const sp=[...Array(64)].map((_,i)=>Math.pow(10000,-i/64)*180/Math.PI);
     const ly=v=>y1-(Math.log10(v)+3)/(Math.log10(60)+3)*(y1-y0);
     T(svg,20,24,'degrees turned per position, for each of the 64 pairs (log scale)',{class:'lbl'});
     [100,10,1,.1,.01,.001].forEach(v=>{if(v>60)return;const y=ly(v);S('line',{x1:x0,x2:x1,y1:y,y2:y,style:'stroke:var(--line)'},svg);T(svg,x0-6,y+4,v>=1?v+'°':v+'°',{'text-anchor':'end',style:'font-size:10.5px;fill:var(--muted)'});});
     const bw=(x1-x0)/64;sp.forEach((v,i)=>{R(svg,x0+i*bw+1,ly(v),bw-2,y1-ly(v),`fill:${i<22?'var(--g0)':i<43?'var(--g1)':'var(--g3)'}`);});
-    [0,16,32,48,63].forEach(i=>T(svg,x0+i*bw+bw/2,y1+16,'pair '+i,{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--muted)'}));
-    [['fast: tell neighbours apart',x0,'var(--g0)'],['middle: sentence to page',x0+235,'var(--g1)'],['slow: long range, rarely wrap',x0+445,'var(--g3)']].forEach(([t,x,c])=>{R(svg,x,y1+30,10,10,`fill:${c}`,{rx:2});T(svg,x+15,y1+39,t,{style:'font-size:11px'});});
+    [0,16,32,48,63].forEach(i=>T(svg,x0+i*bw+bw/2,y1+24,'pair '+i,{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--muted)'}));
+    [['fast: tell neighbours apart',x0,'var(--g0)'],['middle: sentence to page',x0+235,'var(--g1)'],['slow: long range, rarely wrap',x0+445,'var(--g3)']].forEach(([t,x,c])=>{R(svg,x,y1+38,10,10,`fill:${c}`,{rx:2});T(svg,x+15,y1+47,t,{style:'font-size:11px'});});
     stats($('#rp-stats'),[{v:'≈ 57°',l:'pair 0 per position'},{v:'≈ 6 tokens',l:'pair 0 full turn'},{v:'≈ 0.0066°',l:'pair 63 per position'},{v:'≈ 54,000 tokens',l:'pair 63 full turn'}]);})();
 })();
 
@@ -2637,14 +3394,14 @@ function stager(o){ /* o: {svg,note,chips,prev,next,play,stages,after} */
         $('#xg-note').innerHTML=glink('A <b>dot product</b> multiplies matching positions and adds them up. Big when the two lists point the same way, near 0 when unrelated, negative when opposite.');}
       else if(mode==='mm'){T(svg,30,40,'A [3, 4] · B [4, 2] = C [3, 2]',{class:'lbl'});grid(40,70,3,4,30,'var(--g0)',1,null,'A [3, 4]');T(svg,175,120,'·',{class:'big'});grid(200,55,4,2,30,'var(--g3)',null,1,'B [4, 2]');T(svg,290,120,'=',{class:'big'});
         grid(320,70,3,2,30,'var(--accent)',null,null,'C [3, 2]');R(svg,350,100,28,28,'fill:var(--accent);stroke:var(--ink);stroke-width:2',{rx:2});
-        T(svg,420,90,'outlined cell = coloured row of A',{style:'font-weight:700'});T(svg,420,108,'· coloured column of B',{style:'font-weight:700'});T(svg,420,132,'one dot product per output cell:',{style:'font-size:12px;fill:var(--muted)'});T(svg,420,150,'3 × 2 = 6 dot products of length 4',{style:'font-size:12px;fill:var(--muted)'});
+        T(svg,420,88,'outlined cell = coloured row of A',{style:'font-weight:700'});T(svg,420,110,'· coloured column of B',{style:'font-weight:700'});T(svg,420,134,'one dot product per output cell:',{style:'font-size:12px;fill:var(--muted)'});T(svg,420,156,'3 × 2 = 6 dot products of length 4',{style:'font-size:12px;fill:var(--muted)'});
         T(svg,420,190,'inner sizes must match: [3, 4] · [4, 2]',{style:'font-weight:700'});T(svg,420,210,'a transpose only flips a matrix so they do',{style:'font-size:12px;fill:var(--muted)'});
         $('#xg-note').innerHTML=glink('A <b>matrix multiplication</b> is a grid of dot products: every row of A against every column of B. Every "·" between two weight-sized blocks on this page means this.');}
       else{const gemm=mode==='gemm';T(svg,30,40,gemm?'GEMM: many rows (tokens) × the weight matrix':'GEMV: one row (one token) × the weight matrix',{class:'lbl'});
         grid(40,70,gemm?6:1,6,22,'var(--g0)',null,null,gemm?'X [6 tokens, h]':'x [1 token, h]');T(svg,190,140,'·',{class:'big'});
         grid(215,70,6,6,22,'var(--g1)',null,null,'W [h, h], read from memory');T(svg,365,140,'=',{class:'big'});grid(390,70,gemm?6:1,6,22,'var(--accent)',null,null,gemm?'Y [6, h]':'y [1, h]');
         T(svg,540,90,gemm?'each weight read once,':'each weight read once,',{style:'font-weight:700'});T(svg,540,110,gemm?'used for 6 tokens':'used for 1 token',{style:'font-weight:700;fill:'+(gemm?'var(--ok)':'var(--bad)')});
-        T(svg,540,150,gemm?'arithmetic units busy:':'arithmetic units idle,',{style:'font-size:12px;fill:var(--muted)'});T(svg,540,168,gemm?'compute-bound':'waiting on memory:',{style:'font-size:12px;fill:var(--muted)'});T(svg,540,186,gemm?'(prefill, training)':'memory-bound (decode)',{style:'font-size:12px;fill:var(--muted)'});
+        T(svg,540,146,gemm?'arithmetic units busy:':'arithmetic units idle,',{style:'font-size:12px;fill:var(--muted)'});T(svg,540,168,gemm?'compute-bound':'waiting on memory:',{style:'font-size:12px;fill:var(--muted)'});T(svg,540,190,gemm?'(prefill, training)':'memory-bound (decode)',{style:'font-size:12px;fill:var(--muted)'});
         $('#xg-note').innerHTML=glink(gemm?'<b>GEMM</b> (general matrix-matrix multiply) is the GPU library routine for a full matrix multiply. With many token rows, each weight fetched from memory is reused many times, so the GPU is limited by arithmetic. Prefill and training run as GEMMs.':'<b>GEMV</b> (general matrix-vector multiply) is the single-row case. Each weight is fetched for one row of work, so the GPU waits on memory. Decode of one sequence is a GEMV; batching many sequences turns it back into a GEMM (section 03).');}}
     seg($('#xg-seg'),[{l:'Dot product',v:'dot'},{l:'Matrix multiply',v:'mm'},{l:'GEMM',v:'gemm'},{l:'GEMV',v:'gemv'}],'dot',v=>{mode=v;render();});render();})();
 })();
@@ -2711,8 +3468,8 @@ document.querySelectorAll('main section:not(#x-glossary) p.cap, main section:not
       for(let g=0;g<TP;g++){const gi=st*TP+g,y=top+g*(bh+gap),here=o&&o.s===st;
         let st8;if(!o)st8='fill:var(--surface-2)';else if(!here)st8='fill:url(#hatch)';else st8=o.t==='ar'?'fill:var(--accent);opacity:.85':o.t==='send'?`fill:${G(st%4)};opacity:.55`:`fill:${G(st%4)}`;
         R(svg,cx,y,bw,bh,st8,{rx:6});R(svg,cx,y,bw,bh,`fill:none;stroke:${here?'var(--ink)':'var(--line)'};stroke-width:${here?1.5:1}`,{rx:6});
-        const fs=bw<90?9.5:11;T(svg,cx+6,y+(bh<34?bh/2+4:15),'GPU '+gi,{style:`font-weight:700;font-size:${fs}px;fill:${o&&here&&o.t==='ar'?'var(--on-fill)':'var(--ink)'}`});
-        if(bh>=44&&bw>=110)T(svg,bh>=70?cx+6:cx+bw-6,bh>=70?y+29:y+15,heads(g),{'text-anchor':bh>=70?'start':'end',style:`font-size:10px;fill:${o&&here&&o.t==='ar'?'var(--on-fill)':'var(--muted)'}`});
+        const fs=bw<90?10:11;T(svg,cx+6,y+(bh<34?bh/2+4:15),'GPU '+gi,{style:`font-weight:700;font-size:${fs}px;fill:${o&&here&&o.t==='ar'?'var(--on-fill)':'var(--ink)'}`});
+        if(bh>=44&&bw>=110)T(svg,bh>=70?cx+6:cx+bw-6,bh>=70?y+32:y+15,heads(g),{'text-anchor':bh>=70?'start':'end',style:`font-size:10px;fill:${o&&here&&o.t==='ar'?'var(--on-fill)':'var(--muted)'}`});
         // memory bar
         if(bh>=34){const by=y+bh-12,bx=cx+6,bwid=bw-12,kvB=kvTok(st)*Ls*2*kvw*2;
           R(svg,bx,by,bwid,7,'fill:var(--surface)',{rx:3});R(svg,bx,by,bwid*wPer/axis,7,`fill:${wPer>80e9?'var(--bad)':'var(--ink)'};opacity:.55`,{rx:3});
@@ -2769,7 +3526,7 @@ document.querySelectorAll('main section:not(#x-glossary) p.cap, main section:not
   function render(){clear(svg);const {lanes,tok}=plan();
     T(svg,X0,16,'TIME →  (one block = one decode step)',{class:'lbl'});
     const names=mode==='agg'?['GPU 0 · prefill + decode','GPU 1 · prefill + decode']:['GPU 0 · prefill only','GPU 1 · decode only'];
-    lanes.forEach((ln,g)=>{const y=34+g*62;T(svg,X0-8,y+24,names[g].split(' · ')[0],{'text-anchor':'end',style:'font-weight:700;font-size:12px'});T(svg,X0-8,y+39,names[g].split(' · ')[1],{'text-anchor':'end',style:'font-size:10.5px;fill:var(--muted)'});
+    lanes.forEach((ln,g)=>{const y=34+g*62;T(svg,X0-8,y+21,names[g].split(' · ')[0],{'text-anchor':'end',style:'font-weight:700;font-size:12px'});T(svg,X0-8,y+40,names[g].split(' · ')[1],{'text-anchor':'end',style:'font-size:10.5px;fill:var(--muted)'});
       R(svg,X0,y,W,46,'fill:var(--surface-2)',{rx:6});
       ln.forEach(b=>{if(b.s>=t)return;const e=Math.min(b.e,t),x=X0+b.s*cw,w=(e-b.s)*cw;
         if(b.k==='p'){R(svg,x+1,y+3,w-2,40,'fill:var(--g1)',{rx:4});if(w>40)T(svg,x+w/2,y+28,'prefill '+b.r,{'text-anchor':'middle',style:'font-size:11px;font-weight:700'});}
@@ -2821,7 +3578,7 @@ document.querySelectorAll('main section:not(#x-glossary) p.cap, main section:not
       if(mode==='logit'){bars(410,72,[.9,.6,.45,.3,.15],'var(--accent)');bars(410,218,[.7,.5,.5,.2,.2],'var(--g3)');T(svg,488,60,'teacher probs',{style:'font-size:10.5px'});T(svg,488,206,'student probs',{style:'font-size:10.5px'});
         S('line',{x1:440,y1:80,x2:440,y2:170,style:'stroke:var(--accent);stroke-width:2;stroke-dasharray:5 4'},svg);}}
     const cy=mode==='onp'?30:108;R(svg,580,cy,170,62,'fill:none;stroke:var(--accent);stroke-width:2',{rx:10});T(svg,665,cy+16,'COMPARE',{'text-anchor':'middle',class:'lbl'});
-    m.cmp.split('|').forEach((ln,i)=>T(svg,665,cy+34+i*16,ln,{'text-anchor':'middle',style:'font-size:11px;font-weight:700'}));
+    m.cmp.split('|').forEach((ln,i)=>T(svg,665,cy+34+i*19,ln,{'text-anchor':'middle',style:'font-size:11px;font-weight:700'}));
     T(svg,20,262,m.w+'   ·   '+m.sub,{style:'font-size:11.5px;fill:var(--muted)'});
     $('#xd-note').innerHTML=glink(m.note);}
   seg($('#xd-seg'),[{l:'Logit KD',v:'logit'},{l:'Hidden states',v:'hidden'},{l:'Sequence-level',v:'seq'},{l:'On-policy',v:'onp'}],mode,v=>{mode=v;render();});

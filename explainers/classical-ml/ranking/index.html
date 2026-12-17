@@ -53,13 +53,26 @@
     .split-strip { display:grid; grid-template-columns:repeat(30,minmax(0,1fr)); gap:5px; margin:20px 0 10px }
     .split-strip span { height:20px; background:var(--accent); border-radius:3px }.split-strip .held { background:var(--ok) }
     .ok-key { background:var(--ok) }.held-key { background:repeating-linear-gradient(to right,var(--ink) 0 6px,transparent 6px 10px) }
-    .spaced { margin-top:18px }.compact { margin-bottom:0 }.training-chart svg { overflow:hidden }
+    .spaced { margin-top:18px }.compact { margin-bottom:0 }.training-chart { overflow-x:auto }.training-chart svg { min-width:440px; overflow:hidden }
     .tree { padding:0; list-style:none; font-size:12px }.tree ul { list-style:none; padding-left:16px; border-left:1px solid var(--line); margin:8px 0 }
     .tree li { margin:8px 0 }.tree-node { display:inline-block; padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2) }
     .tree-node.leaf { border-color:var(--accent) }.tree-node small { display:block; color:var(--muted) }
     .checklist { padding-left:22px; display:grid; gap:10px; font-size:14px }
     .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
     #round-control { flex:1 1 180px; max-width:400px }.formula { font-variant-numeric:tabular-nums }
+    :root { --t7-indigo:#5b3fc4; --t7-emerald:#0b6850; --t7-amber:#92400e; --t7-rose:#be123c; --t7-cyan:#0369a1 }
+    @media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) { --t7-indigo:#b7a3ff; --t7-emerald:#34d399; --t7-amber:#fbbf24; --t7-rose:#fb7185; --t7-cyan:#38bdf8 } }
+    :root[data-theme="dark"] { --t7-indigo:#b7a3ff; --t7-emerald:#34d399; --t7-amber:#fbbf24; --t7-rose:#fb7185; --t7-cyan:#38bdf8 }
+    .t7-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding-bottom:12px; margin-bottom:12px; border-bottom:1px solid var(--line) }
+    .t7-badge { font:700 10.5px var(--f-mono); letter-spacing:.05em; text-transform:uppercase; padding:3px 9px; border-radius:999px; border:1px solid var(--line); background:var(--surface-2); color:var(--t7-indigo) }
+    .t7-prompt { margin:0 0 14px; padding:10px 12px; border-radius:9px; background:var(--surface-2); border-left:3px solid var(--t7-indigo); font:500 14px/1.5 var(--f-body); color:var(--ink) }
+    .t7-prompt b { color:var(--t7-indigo); font-family:var(--f-mono); font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; margin-right:6px }
+    .t7-check { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; padding:9px 12px; border-radius:9px; background:color-mix(in srgb,var(--t7-emerald) 10%,var(--surface-2)); border:1px solid color-mix(in srgb,var(--t7-emerald) 40%,var(--line)); font:600 12.5px/1.45 var(--f-mono); font-variant-numeric:tabular-nums; color:var(--t7-emerald) }
+    .t7-check.fail { background:color-mix(in srgb,var(--t7-rose) 10%,var(--surface-2)); border-color:color-mix(in srgb,var(--t7-rose) 40%,var(--line)); color:var(--t7-rose) }
+    .t7-callout { margin-top:14px; padding:10px 14px; border-radius:10px; border:1px solid color-mix(in srgb,var(--t7-rose) 45%,var(--line)); border-left:4px solid var(--t7-rose); background:color-mix(in srgb,var(--t7-rose) 7%,var(--surface)); font:400 13.5px/1.55 var(--f-body); color:var(--ink) }
+    .t7-callout b { color:var(--t7-rose) }
+    .bias-svgbox { overflow-x:auto; margin-top:12px }
+    .bias-svgbox svg { width:100%; min-width:600px; height:auto; display:block }
     @media (max-width:1200px) { .metric-cards { grid-template-columns:repeat(2,minmax(0,1fr)) } }
     @media (max-width:720px) {
       .rank-row { gap:8px; padding:10px 8px; grid-template-columns:22px minmax(0,1fr) auto }
@@ -79,7 +92,7 @@
   <header class="masthead"><span class="series">Classical ML</span></header>
   <div class="lesson-layout">
     <nav class="rail" aria-label="Lesson steps"><p>In this lesson</p><ol>
-      <li><a href="#data" aria-current="step"><b>01</b> Data</a></li><li><a href="#model"><b>02</b> Metrics</a></li><li><a href="#loss"><b>03</b> Losses</a></li><li><a href="#training"><b>04</b> Training</a></li><li><a href="#result"><b>05</b> Result</a></li>
+      <li><a href="#data" aria-current="step"><b>01</b> Data</a></li><li><a href="#model"><b>02</b> Metrics</a></li><li><a href="#loss"><b>03</b> Losses</a></li><li><a href="#training"><b>04</b> Training</a></li><li><a href="#result"><b>05</b> Result</a></li><li><a href="#bias"><b>06</b> Position bias</a></li>
     </ol></nav>
     <main>
       <div class="hero"><p class="eyebrow">Learning to rank · Lesson 10</p><h1>Put the best<br>answer first.</h1><p>A useful result buried at the bottom is still a bad search. Learn the order, one query at a time.</p></div>
@@ -151,6 +164,35 @@
         <div class="grid">
           <div class="card"><h3>Same held-out searches, every method</h3><div id="result-table" class="table-wrap spaced" tabindex="0" role="region" aria-label="Held-out ranking comparison"></div><p class="small compact">Mean reciprocal rank uses the first grade ≥ 2 anywhere in each list. NDCG at 5 rewards graded relevance only in the first five positions. Higher is better for both.</p></div>
           <div class="card"><h3>Before you trust a ranker</h3><ul class="checklist"><li>Split by query, not by result row.</li><li>Optimise for the positions people actually see.</li><li>Check against online behaviour: clicks, useful answers and successful searches.</li></ul><p class="small compact">These are invented searches. Better offline ordering is a reason to test with readers, not proof of a better search experience.</p></div>
+        </div>
+      </section>
+      <section id="bias" aria-labelledby="bias-title">
+        <div class="section-heading"><span class="number">06</span><h2 id="bias-title">Clicks follow position, not just relevance.</h2></div>
+        <p class="intro">Users examine top slots far more often than lower slots: P(click) = P(examine | rank) × P(click | examine). Training on raw clicks mistakes rank exposure for quality until you reweight by inverse propensity (IPW).</p>
+        <div class="card">
+          <div class="t7-head">
+            <h3>Exposure &amp; Position Bias Lab (5,000 Seeded Impressions)</h3>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span class="t7-badge">Computed</span>
+              <button id="bias-reset" type="button">Reset</button>
+            </div>
+          </div>
+          <p class="t7-prompt"><b>Predict</b>If Item A (true relevance 0.65) sits at Slot 4 while Item M (true relevance 0.20) sits at Slot 1 under η = 1.2, which item gets higher raw CTR?</p>
+          <div class="segmented" id="bias-presets" role="group" aria-label="Position bias presets"></div>
+          <div class="sliders">
+            <div id="bias-eta-host"></div>
+            <div id="bias-clip-host"></div>
+          </div>
+          <div class="controls">
+            <button id="bias-swap" type="button">Swap Slots 1 ↔ 4</button>
+            <button id="bias-sim" class="primary" type="button">Simulate 5,000 impressions</button>
+          </div>
+          <dl class="metric-cards" id="bias-cards" aria-live="polite"></dl>
+          <div class="bias-svgbox"><svg id="bias-svg" viewBox="0 0 700 264" role="img" aria-label="Naive CTR versus unclipped and clipped IPW estimates across slots"></svg></div>
+          <div class="table-wrap spaced" id="bias-table" tabindex="0" role="region" aria-label="Position bias and IPW table"></div>
+          <div class="formula" id="bias-formula"></div>
+          <div class="t7-check" id="bias-check"></div>
+          <div class="t7-callout"><b>Failure mode &amp; engineering decision:</b> Unclipped IPW (1 / r<sup>−η</sup>) is unbiased in expectation, yet at low ranks with steep η (e.g. rank 5, η = 2.2 → weight 34.5×), rare clicks explode variance. Propensity clipping (max(c, p<sub>r</sub>)) trades a small downward bias for dramatic variance stability (Thorsten Joachims, Adith Swaminathan, Tobias Schnabel, <a href="https://arxiv.org/abs/1608.04468">Unbiased Learning-to-Rank with Biased Feedback, arXiv:1608.04468</a>).</div>
         </div>
       </section>
       <footer class="next"><a href="../calibration/">← Calibration</a><a href="../tuning-ensembles/">Tuning &amp; ensembles →</a></footer>
@@ -471,6 +513,112 @@ document.addEventListener('DOMContentLoaded', () => {
   function motion(){runner.pause();$('training-runner').children[1].hidden=reduced.matches;}
   reduced.addEventListener('change',motion);motion();
   document.addEventListener('visibilitychange',()=>{if(document.hidden)runner.pause();});
+
+  /* ---------- 06 exposure & position bias lab ---------- */
+  (function(){
+    const BASE_ITEMS=[
+      {id:'M',name:'Fresh distraction',rel:0.20},
+      {id:'B',name:'Solid guide',rel:0.35},
+      {id:'C',name:'Reference sheet',rel:0.45},
+      {id:'A',name:'Best answer',rel:0.65},
+      {id:'E',name:'Niche note',rel:0.12}
+    ];
+    const N_IMP=5000, NS='http://www.w3.org/2000/svg';
+    let order=[0,1,2,3,4], eta=1.2, clip=0.10, bSeed=160804, simRows=[];
+    const etaSlider=L.slider($('bias-eta-host'),{id:'bias-eta',label:'Position bias η (p_r = r^−η)',min:0,max:2.5,step:0.1,value:1.2,format:v=>f(v,1),onInput:v=>{eta=v;runSim();}});
+    const clipSlider=L.slider($('bias-clip-host'),{id:'bias-clip',label:'Propensity clip floor c',min:0.02,max:0.50,step:0.02,value:0.10,format:v=>f(v,2),onInput:v=>{clip=v;runSim();}});
+    function nextRand(){bSeed=(Math.imul(bSeed,1664525)+1013904223)>>>0;return bSeed/4294967296;}
+    function runSim(){
+      simRows=order.map((itemIdx,slotIdx)=>{
+        const rank=slotIdx+1, it=BASE_ITEMS[itemIdx];
+        const prop=Math.pow(rank,-eta);
+        const propClip=Math.max(clip,prop);
+        const pClick=prop*it.rel;
+        let clicks=0;
+        for(let n=0;n<N_IMP;n++){
+          if(nextRand()<prop && nextRand()<it.rel)clicks++;
+        }
+        const naive=clicks/N_IMP;
+        const ipw=naive/prop;
+        const ipwClip=naive/propClip;
+        const seUnclipped=Math.sqrt((pClick*(1-pClick))/(N_IMP*prop*prop));
+        const seClipped=Math.sqrt((pClick*(1-pClick))/(N_IMP*propClip*propClip));
+        return {rank,it,prop,propClip,clicks,naive,ipw,ipwClip,seUnclipped,seClipped};
+      });
+      renderBias();
+    }
+    function renderBias(){
+      const s1=simRows[0], s4=simRows[3];
+      const naiveInverted=(s1.it.rel<s4.it.rel && s1.naive>s4.naive);
+      const ipwFixed=(s1.it.rel<s4.it.rel ? s4.ipw>s1.ipw : s1.ipw>s4.ipw);
+      $('bias-cards').innerHTML=
+        metricCard('Slot 1 Naive CTR',s1.naive,`${s1.it.id} (true ${f(s1.it.rel,2)})`)+
+        metricCard('Slot 4 Naive CTR',s4.naive,`${s4.it.id} (true ${f(s4.it.rel,2)})`)+
+        metricCard('Slot 4 Unclipped IPW',s4.ipw,`± ${f(s4.seUnclipped,3)} SE (w=${f(1/s4.prop,1)}×)`)+
+        metricCard('Slot 5 Max Weight',1/simRows[4].prop,`clipped ${f(1/simRows[4].propClip,1)}×`);
+
+      const svg=$('bias-svg');
+      while(svg.firstChild)svg.removeChild(svg.firstChild);
+      const el=(tag,attrs,txt)=>{const n=document.createElementNS(NS,tag);Object.entries(attrs||{}).forEach(([k,v])=>n.setAttribute(k,v));if(txt!==undefined)n.textContent=txt;return n;};
+      const base=188, H=142, maxV=Math.max(1.0,...simRows.map(r=>r.ipw+r.seUnclipped));
+      svg.append(el('text',{x:12,y:18,style:'font:700 11px var(--f-mono);fill:var(--muted)'},'TRUE P(click|E) vs NAIVE CTR vs UNCLIPPED IPW (±1 SE) vs CLIPPED IPW'));
+      svg.append(el('line',{x1:12,x2:688,y1:base,y2:base,style:'stroke:var(--line)'}));
+      simRows.forEach((r,i)=>{
+        const x=20+i*134, bw=22, gap=4;
+        const bars=[
+          [r.it.rel,'var(--t7-indigo)'],
+          [r.naive,'var(--t7-rose)'],
+          [r.ipw,'var(--t7-emerald)'],
+          [r.ipwClip,'var(--t7-cyan)']
+        ];
+        bars.forEach(([v,c],j)=>{
+          const h=Math.min(H,(v/maxV)*H);
+          svg.append(el('rect',{x:x+j*(bw+gap),y:base-h,width:bw,height:h,rx:3,style:`fill:${c};opacity:.9`}));
+        });
+        // SE whisker on unclipped IPW
+        const ix=x+2*(bw+gap)+bw/2;
+        const yHi=Math.max(24,base-((r.ipw+r.seUnclipped)/maxV)*H);
+        const yLo=Math.min(base,base-((Math.max(0,r.ipw-r.seUnclipped))/maxV)*H);
+        svg.append(el('line',{x1:ix,x2:ix,y1:yHi,y2:yLo,style:'stroke:var(--ink);stroke-width:1.8'}));
+        svg.append(el('text',{x:x+48,y:base+18,'text-anchor':'middle',style:'font:700 11px var(--f-mono);fill:var(--ink)'},`#${r.rank} · ${r.it.id}`));
+        svg.append(el('text',{x:x+48,y:base+37,'text-anchor':'middle',style:'font:500 11px var(--f-mono);fill:var(--muted)'},`p=${f(r.prop,2)}`));
+      });
+      svg.append(el('text',{x:12,y:252,style:'font:500 11px var(--f-mono);fill:var(--muted)'},'indigo = true P(click|E) · rose = naive CTR · green = unclipped IPW (±1 SE) · cyan = clipped IPW'));
+
+      L.table($('bias-table'),{
+        columns:['Rank · Item','True P(c|E)','Propensity r^−η','Naive CTR','IPW (SE)','Clipped IPW'],
+        rows:simRows.map(r=>[
+          `#${r.rank} · ${r.it.id} (${r.it.name})`,
+          f(r.it.rel,3),
+          `${f(r.prop,3)} (${f(1/r.prop,1)}×)`,
+          f(r.naive,3),
+          `${f(r.ipw,3)} (±${f(r.seUnclipped,3)})`,
+          `${f(r.ipwClip,3)} (±${f(r.seClipped,3)})`
+        ])
+      });
+
+      const maxZ=Math.max(...simRows.map(r=>Math.abs(r.ipw-r.it.rel)/(r.seUnclipped||1e-6)));
+      $('bias-formula').textContent=`P(click_r) = r^−η · P(click|examine)   |   Slot 4 (r=4, η=${f(eta,1)}): p_4 = ${f(s4.prop,3)}, weight = ${f(1/s4.prop,2)}×   |   Naive (${f(s4.naive,3)}) vs IPW (${f(s4.ipw,3)}) vs True (${f(s4.it.rel,3)})`;
+      const ok=maxZ<=3.5;
+      $('bias-check').className='t7-check'+(ok?'':' fail');
+      $('bias-check').textContent=`✓ Check (${N_IMP} trials): max |IPW − true| / SE = ${f(maxZ,2)}σ ≤ 3.5σ · ${naiveInverted?'Naive CTR inverted Slot 1 > Slot 4! ':'Naive order matches · '}Unclipped IPW ${ipwFixed?'recovers true best item ✓':'noisy'}`;
+    }
+    const PRESETS={
+      trap:{l:'Position Bias Trap (η=1.2)',eta:1.2,clip:0.10,swap:false},
+      var:{l:'Variance Blow-Up (η=2.2)',eta:2.2,clip:0.02,swap:false},
+      clip:{l:'Clipped IPW (η=1.8, c=0.20)',eta:1.8,clip:0.20,swap:false}
+    };
+    const pBox=$('bias-presets');
+    Object.entries(PRESETS).forEach(([k,p])=>{
+      const b=document.createElement('button');b.type='button';b.textContent=p.l;b.setAttribute('aria-pressed',String(k==='trap'));
+      b.onclick=()=>{[...pBox.children].forEach(c=>c.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');eta=p.eta;clip=p.clip;order=[0,1,2,3,4];etaSlider.set(eta);clipSlider.set(clip);runSim();};
+      pBox.appendChild(b);
+    });
+    $('bias-swap').onclick=()=>{[order[0],order[3]]=[order[3],order[0]];runSim();};
+    $('bias-sim').onclick=runSim;
+    $('bias-reset').onclick=()=>{order=[0,1,2,3,4];eta=1.2;clip=0.10;bSeed=160804;etaSlider.set(eta);clipSlider.set(clip);[...pBox.children].forEach((c,i)=>c.setAttribute('aria-pressed',String(i===0)));runSim();};
+    runSim();
+  })();
 });
 </script>
 </body>

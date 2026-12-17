@@ -167,7 +167,8 @@ nav.rail{margin-top:44px;max-height:calc(100vh - var(--site-bar-h, 0px) - 60px)}
 ul.rows{margin:6px 0;padding-left:20px}
 ul.rows li{margin:2px 0}
 footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
-.svgbox-resp{overflow-x:visible}.svgbox-resp svg{width:100%;min-width:0;height:auto;display:block}
+.svgbox-resp{overflow-x:auto}.svgbox-resp svg{width:100%;min-width:340px;height:auto;display:block}
+@media (min-width:640px){.svgbox-resp svg{min-width:760px}}
 .unit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:12px}
 .unit-card{text-align:left;font:inherit;background:var(--surface-2);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;color:var(--ink);display:grid;gap:3px;transition:border-color .15s,background-color .15s}
 .unit-card:hover{border-color:var(--accent)}
@@ -246,6 +247,26 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 @media (max-width:860px){.gen-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:480px){.gen-grid{grid-template-columns:1fr}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+:root{--t7-indigo:#5b3fc4;--t7-emerald:#0b6850;--t7-amber:#92400e;--t7-rose:#be123c;--t7-cyan:#0369a1}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}}
+:root[data-theme="dark"]{--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}
+.t7-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.t7-title{font:700 15px var(--f-display);margin:0;color:var(--ink)}
+.t7-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.t7-badge{font:700 10.5px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--t7-indigo)}
+.t7-prompt{margin:0 0 10px;padding:8px 11px;border-radius:9px;background:var(--surface-2);border-left:3px solid var(--t7-indigo);font:500 13px/1.5 var(--f-body);color:var(--ink)}
+.t7-prompt b{color:var(--t7-indigo);font-family:var(--f-mono);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;margin-right:6px}
+.t7-deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0 12px}
+.t7-deck label.ctl{min-width:0}
+.t7-deck input[type=range]{width:100%}
+.t7-num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.t7-formula{font:500 12.5px/1.55 var(--f-mono);font-variant-numeric:tabular-nums;background:var(--surface-2);border-radius:10px;padding:9px 12px;margin-top:10px;overflow-wrap:anywhere;border:1px solid var(--line)}
+.t7-check{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:7px 11px;border-radius:9px;background:color-mix(in srgb,var(--t7-emerald) 10%,var(--surface-2));border:1px solid color-mix(in srgb,var(--t7-emerald) 40%,var(--line));font:600 12px/1.45 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--t7-emerald)}
+.t7-check.fail{background:color-mix(in srgb,var(--t7-rose) 10%,var(--surface-2));border-color:color-mix(in srgb,var(--t7-rose) 40%,var(--line));color:var(--t7-rose)}
+.t7-callout{margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--t7-rose) 45%,var(--line));border-left:4px solid var(--t7-rose);background:color-mix(in srgb,var(--t7-rose) 7%,var(--surface));font:400 13px/1.5 var(--f-body);color:var(--ink)}
+.t7-callout b{color:var(--t7-rose)}
+.fig .stat.good b{color:var(--t7-emerald)}
+.fig .stat.warn b{color:var(--t7-rose)}
 </style>
 </head>
 <body>
@@ -630,6 +651,28 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <div class="note" id="ts-note" style="margin-top:10px"></div>
     <div class="stats" id="ts-stats"></div>
   </div>
+
+  <div class="fig" id="gb-fig">
+    <div class="t7-head">
+      <h3 class="t7-title">Gradient Bucketing &amp; Exposed Communication Gantt (12 Backward Layers)</h3>
+      <div class="t7-meta">
+        <span class="t7-badge">Derived</span>
+        <button class="btn solid" id="gb-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <p class="t7-prompt"><b>Predict</b>If PyTorch DDP's 25 MB bucket cap cuts exposed tail latency, why does shrinking buckets to 5 MB hurt step time just as badly as 400 MB?</p>
+    <div class="controls">
+      <div class="seg" id="gb-presets" role="group" aria-label="Bucket size presets"></div>
+    </div>
+    <div class="t7-deck">
+      <label class="ctl"><span>DDP bucket_cap_mb = <b class="mono t7-num" id="gb-bv"></b></span><input type="range" id="gb-b" min="5" max="400" step="5" value="25"></label>
+    </div>
+    <div class="svgbox"><svg id="gb-svg" viewBox="0 0 760 270" role="img" aria-label="Dual-track backward compute stream versus NCCL AllReduce bucket stream"></svg></div>
+    <div class="t7-formula" id="gb-formula"></div>
+    <div class="t7-check" id="gb-check"></div>
+    <div class="stats" id="gb-stats"></div>
+    <div class="t7-callout"><b>Failure mode &amp; engineering decision:</b> Tiny buckets (5 MB) launch 96 separate NCCL AllReduces, paying fixed kernel/network startup latency α on every tiny slice. Giant buckets (400 MB) wait until nearly all backward layers finish before firing, exposing a large unhidden AllReduce tail before the optimizer can step. PyTorch DDP's 25 MB default balances α overhead against overlap.</div>
+  </div>
 </section>
 
 <div class="part"><span>EXTRAS</span><h3>Terms</h3></div>
@@ -700,7 +743,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 </main>
 </div>
 
-<footer>Sources: <a href="https://www.nvidia.com/en-us/data-center/a100/">NVIDIA A100</a> · <a href="https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/">NVIDIA Hopper Architecture In-Depth</a> · <a href="https://www.nvidia.com/en-us/data-center/h100/">NVIDIA H100</a> · <a href="https://www.nvidia.com/en-us/data-center/h200/">NVIDIA H200</a> · <a href="https://www.nvidia.com/en-us/data-center/technologies/blackwell-architecture/">NVIDIA Blackwell Architecture</a> · <a href="https://www.nvidia.com/en-us/data-center/dgx-b200/">DGX B200</a> · <a href="https://www.nvidia.com/en-us/data-center/hgx/">NVIDIA HGX</a> · <a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html">NVIDIA PTX ISA</a> · <a href="https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html">CUDA Hopper Tuning Guide</a> · <a href="https://docs.nvidia.com/cuda/cuda-programming-guide/">CUDA Programming Guide</a> · <a href="https://www.nvidia.com/en-us/data-center/dgx-h100/">DGX H100</a> · <a href="https://www.nvidia.com/en-us/data-center/gb200-nvl72/">GB200 NVL72</a> · <a href="https://docs.vllm.ai/en/latest/features/quantization/fp8/">vLLM FP8 Docs</a> · <a href="https://arxiv.org/abs/2006.15704">PyTorch Distributed (DDP) paper</a> · <a href="https://github.com/NVIDIA/nccl">NCCL</a>. Hardware numbers are for SXM GPUs from NVIDIA datasheets unless noted; B200 per-GPU Tensor Core rates are derived from NVIDIA's 8-GPU HGX/DGX B200 specs (÷ 8). Diagrams are simplified; timings and speed-ups marked illustrative are not measurements.</footer>
+<footer>Sources: <a href="https://www.nvidia.com/en-us/data-center/a100/">NVIDIA A100</a> · <a href="https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/">NVIDIA Hopper Architecture In-Depth</a> · <a href="https://www.nvidia.com/en-us/data-center/h100/">NVIDIA H100</a> · <a href="https://www.nvidia.com/en-us/data-center/h200/">NVIDIA H200</a> · <a href="https://www.nvidia.com/en-us/data-center/technologies/blackwell-architecture/">NVIDIA Blackwell Architecture</a> · <a href="https://www.nvidia.com/en-us/data-center/dgx-b200/">DGX B200</a> · <a href="https://www.nvidia.com/en-us/data-center/hgx/">NVIDIA HGX</a> · <a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html">NVIDIA PTX ISA</a> · <a href="https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html">CUDA Hopper Tuning Guide</a> · <a href="https://docs.nvidia.com/cuda/cuda-programming-guide/">CUDA Programming Guide</a> · <a href="https://www.nvidia.com/en-us/data-center/dgx-h100/">DGX H100</a> · <a href="https://www.nvidia.com/en-us/data-center/gb200-nvl72/">GB200 NVL72</a> · <a href="https://docs.vllm.ai/en/latest/features/quantization/fp8/">vLLM FP8 Docs</a> · <a href="https://arxiv.org/abs/2006.15704">PyTorch Distributed (DDP) paper</a> · <a href="https://arxiv.org/abs/2205.14135">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness (Tri Dao et al., arXiv:2205.14135)</a> · <a href="https://arxiv.org/abs/2307.08691">FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning (Tri Dao, arXiv:2307.08691)</a> · <a href="https://github.com/NVIDIA/nccl">NCCL</a>. Hardware numbers are for SXM GPUs from NVIDIA datasheets unless noted; B200 per-GPU Tensor Core rates are derived from NVIDIA's 8-GPU HGX/DGX B200 specs (÷ 8). Diagrams are simplified; timings and speed-ups marked illustrative are not measurements.</footer>
 
 <script>
 let SPEED=1;const _st=setTimeout,_ct=clearTimeout,_ci=clearInterval;
@@ -735,8 +778,8 @@ function fmt(n,d){return n.toLocaleString('en-US',{minimumFractionDigits:d,maxim
 function box(p,x,y,w,h,t1,t2,fill,o){o=o||{};const g=S('g',{},p);
   R(g,x,y,w,h,`fill:${fill};${o.on?'stroke:var(--ink);stroke-width:2.5':o.dash?'stroke:var(--muted);stroke-dasharray:4 3':''}`,{rx:o.rx==null?8:o.rx});
   const fs=o.fs||12.5,tc=o.tcol||(fill==='var(--accent)'?'var(--on-accent)':'var(--on-fill)');
-  if(t1)T(g,x+w/2,y+(t2?h/2-3:h/2+fs*0.38),t1,{'text-anchor':'middle',style:`font-weight:700;font-size:${fs}px;fill:${tc}`});
-  if(t2)T(g,x+w/2,y+h/2+13,t2,{'text-anchor':'middle',style:`font-size:${o.fs2||10.5}px;fill:${tc}`});return g;}
+  if(t1)T(g,x+w/2,y+(t2?h/2-4:h/2+fs*0.38),t1,{'text-anchor':'middle',style:`font-weight:700;font-size:${fs}px;fill:${tc}`});
+  if(t2)T(g,x+w/2,y+h/2+14,t2,{'text-anchor':'middle',style:`font-size:${o.fs2||10.5}px;fill:${tc}`});return g;}
 function arr(p,x1,y1,x2,y2,col,o){o=o||{};return S('line',{x1,y1,x2,y2,'marker-end':'url(#arr)',style:`stroke:${col||'var(--muted)'};stroke-width:${o.w||2}${o.dash?';stroke-dasharray:5 4':''}`},p);}
 function lbl(p,x,y,s,o){o=o||{};return T(p,x,y,s,Object.assign({style:`font-size:${o.fs||11}px;${o.b?'font-weight:700;':''}fill:${o.c||'var(--muted)'}`},o.a?{'text-anchor':o.a}:{}));}
 function mono(p,x,y,lines,o){o=o||{};lines.forEach((ln,i)=>T(p,x,y+i*(o.lh||16),ln,{style:`font:${o.w||500} ${o.fs||12}px var(--f-mono);fill:${o.c||'var(--ink)'}`}));}
@@ -811,7 +854,7 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     T(svg,cx,cy-6,'one turn of the loop =',{'text-anchor':'middle',style:'font-size:12px;fill:var(--muted)'});T(svg,cx,cy+14,'one long list of GPU kernels',{'text-anchor':'middle',style:'font-weight:700;font-size:13px'});
     P.forEach((p,i)=>{const a=-Math.PI/2+i*2*Math.PI/n,x=cx+rx*Math.cos(a),y=cy+ry*Math.sin(a),on=i===k;
       const gpu=/Forward|Backward|Loss|Optimizer|Sum|Sample/.test(p[0]);
-      box(svg,x-88,y-24,176,48,p[0],p[1],on?'var(--accent)':gpu?'var(--g0)':'var(--g1)',{on,fs:12,fs2:9.5});});
+      box(svg,x-88,y-24,176,48,p[0],p[1],on?'var(--accent)':gpu?'var(--g0)':'var(--g1)',{on,fs:12,fs2:10});});
     [['var(--g1)','mostly CPU'],['var(--g0)','GPU kernels']].forEach(([c,l],i)=>{R(svg,20+i*130,282,12,12,`fill:${c}`,{rx:2});lbl(svg,36+i*130,293,l,{fs:10.5});});
     $('#lp-note').innerHTML=glink(NOTE[mode]);}
   function stop(){clearInterval(timer);timer=null;$('#lp-play').textContent='Play one turn';}
@@ -830,11 +873,11 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     {n:'Library',c:'The CUDA implementation of a matrix multiply hands the work to <b>cuBLAS</b> (or its cuBLASLt interface, used for example when a bias add is fused), which picks one of many pre-tuned GEMM kernels for these shapes: tile size, number of thread blocks, tensor cores or not.'},
     {n:'Launch',c:'<b>cudaLaunchKernel</b> puts the kernel, its grid and block sizes and its arguments on the current CUDA stream and returns at once. The CPU goes back to Python and launches the next op while the GPU is still busy.'},
     {n:'CPU runs ahead',c:'The normal state: the CPU is several kernels ahead, filling the stream, and the GPU drains it. If the CPU falls behind (many tiny kernels), the GPU sits idle between kernels; section 18 shows the fix.'}];
-  stepper('pt',ST,(svg,st,k)=>{svg.setAttribute('viewBox',`0 0 760 ${k>=4?400:300}`);
-    LV.forEach((l,i)=>{const y=12+i*46,on=i===k,done=i<k;const g=box(svg,20,y,300,38,l[0],'',on?'var(--accent)':i===5?'var(--g0)':'var(--g1)',{on,fs:12});g.style.opacity=done||on?1:.7;
-      T(svg,334,y+16,l[1],{style:'font:600 11.5px var(--f-mono);fill:var(--ink)'});lbl(svg,334,y+32,l[2],{fs:10.5});
-      if(i<5)S('line',{x1:170,y1:y+38,x2:170,y2:y+46,style:'stroke:var(--muted);stroke-width:1.5'},svg);});
-    if(k>=4){const y0=336;lbl(svg,20,y0+4,'CPU',{b:1});lbl(svg,20,y0+42,'GPU',{b:1});
+  stepper('pt',ST,(svg,st,k)=>{svg.setAttribute('viewBox',`0 0 760 ${k>=4?410:308}`);
+    LV.forEach((l,i)=>{const y=12+i*48,on=i===k,done=i<k;const g=box(svg,20,y,300,40,l[0],'',on?'var(--accent)':i===5?'var(--g0)':'var(--g1)',{on,fs:12});g.style.opacity=done||on?1:.7;
+      T(svg,334,y+15,l[1],{style:'font:600 11.5px var(--f-mono);fill:var(--ink)'});lbl(svg,334,y+34,l[2],{fs:10.5});
+      if(i<5)S('line',{x1:170,y1:y+40,x2:170,y2:y+48,style:'stroke:var(--muted);stroke-width:1.5'},svg);});
+    if(k>=4){const y0=344;lbl(svg,20,y0+4,'CPU',{b:1});lbl(svg,20,y0+42,'GPU',{b:1});
       const ops=['norm','qkv','rope','attn','o','add','norm','up'];ops.forEach((o,i)=>{const x=60+i*58;R(svg,x,y0-8,50,18,'fill:var(--g1)',{rx:3});T(svg,x+25,y0+5,o,{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-fill)'});
         if(i<(k===5?6:3)){R(svg,x+70,y0+30,48,18,'fill:var(--g0)',{rx:3});T(svg,x+94,y0+43,o,{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-fill)'});}});
       lbl(svg,560,y0+4,'launches (CPU)',{fs:10.5});lbl(svg,560,y0+44,'kernels run later (GPU)',{fs:10.5});}
@@ -970,46 +1013,46 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
         if(on){box(svg,x,y,68,82,t1,t2,'var(--g0)',{fs:10.5,fs2:10});}
         else{R(svg,x,y,68,82,'fill:url(#hatch);stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 3',{rx:8});
           R(svg,x+4,y+22,60,38,'fill:var(--surface-2);opacity:.92',{rx:4});
-          T(svg,x+34,y+38,'6th site',{'text-anchor':'middle',style:'font-weight:700;font-size:10px;fill:var(--muted)'});
-          T(svg,x+34,y+52,'unused/filler',{'text-anchor':'middle',style:'font-size:8.5px;fill:var(--muted)'});}
+          T(svg,x+34,y+34,'6th site',{'text-anchor':'middle',style:'font-weight:700;font-size:10px;fill:var(--muted)'});
+          T(svg,x+34,y+54,'unused/filler',{'text-anchor':'middle',style:'font-size:10px;fill:var(--muted)'});}
       });
       lbl(svg,380,382,'5 active HBM3 stacks (5 × 16 GB = 80 GB, 10 × 512-bit controllers) · 6th GH100 site unused/filler',{a:'middle',fs:10,c:'var(--ink)'});}
     else if(lv==='gpc'){svg.setAttribute('viewBox','0 0 760 400');lbl(svg,20,24,'ONE GPC (graphics processing cluster): pairs of SMs called TPCs',{b:1});
       for(let t=0;t<9;t++){const x=20+(t%5)*146,y=40+Math.floor(t/5)*170,harv=t===8;
         R(svg,x,y,136,156,`fill:${harv?'var(--surface-2)':'var(--g3)'};opacity:.35`,{rx:8});
         T(svg,x+8,y+16,harv?'TPC 8 (off)':'TPC '+t,{style:'font-weight:700;font-size:10.5px'});
-        for(let s=0;s<2;s++)box(svg,x+8+s*64,y+26,58,120,'SM',harv?'off':'',harv?'var(--surface-2)':'var(--g3)',{fs:12,fs2:9.5,dash:harv});}
+        for(let s=0;s<2;s++)box(svg,x+8+s*64,y+26,58,120,'SM',harv?'off':'',harv?'var(--surface-2)':'var(--g3)',{fs:12,fs2:10,dash:harv});}
       lbl(svg,20,388,'Up to 9 TPCs (18 SMs) per GPC on full die; H100 SXM5 harvests whole TPCs to 66 active (132 SMs).',{fs:10.5});}
-    else if(lv==='sm'){svg.setAttribute('viewBox','0 0 760 548');
+    else if(lv==='sm'){svg.setAttribute('viewBox','0 0 760 584');
       lbl(svg,20,22,'ONE STREAMING MULTIPROCESSOR (SM) · 4 partitions (click any unit)',{b:1});
-      R(svg,16,32,728,424,'fill:var(--surface-2);stroke:var(--line)',{rx:12});
-      for(let p=0;p<4;p++){const x=26+p*179;R(svg,x,42,171,304,'fill:var(--surface);stroke:var(--line)',{rx:8});T(svg,x+8,58,'partition '+p,{style:'font-weight:700;font-size:10.5px'});
-        tag(box(svg,x+8,64,155,28,'warp sched. + dispatch','1 each / partition','var(--g2)',{on:selU==='sched',fs:9.2,fs2:8.2}),'sched');
-        tag(box(svg,x+8,97,155,28,'register file','64 KB (16K × 32-bit)','var(--g1)',{on:selU==='reg',fs:9.5,fs2:8.5}),'reg');
-        const gfp=S('g',{style:'cursor:pointer'},svg);R(gfp,x+8,130,155,44,`fill:var(--g3);opacity:.22;${selU==='fp32'?'stroke:var(--ink);stroke-width:2':''}`,{rx:6});
-        for(let c=0;c<32;c++)R(gfp,x+13+(c%16)*9.1,134+Math.floor(c/16)*11,7.6,9,'fill:var(--g3)',{rx:1.5});
-        T(gfp,x+85.5,168,'32 FP32 cores (128/SM)',{'text-anchor':'middle',style:'font-size:9px;font-weight:700;fill:var(--ink)'});tag(gfp,'fp32');
-        tag(box(svg,x+8,179,75,30,'16 INT32','64 / SM','var(--g3)',{on:selU==='int32',fs:9.5,fs2:8.5}),'int32');
-        tag(box(svg,x+88,179,75,30,'16 FP64','64 / SM','var(--g3)',{on:selU==='fp64',fs:9.5,fs2:8.5}),'fp64');
-        tag(box(svg,x+8,214,155,36,'4th-gen Tensor Core','1 / part (4 / SM) · FP8/BF16','var(--accent)',{on:selU==='tc',fs:10,fs2:8.5}),'tc');
-        tag(box(svg,x+8,256,75,32,'4 SFUs','16 / SM','var(--g0)',{on:selU==='sfu',fs:9.5,fs2:8.5}),'sfu');
-        tag(box(svg,x+88,256,75,32,'8 LD/ST','32 / SM','var(--surface-2)',{on:selU==='ldst',fs:9.5,fs2:8.5}),'ldst');
-        lbl(svg,x+85.5,302,'exp, sqrt → SFU · mem → LD/ST',{a:'middle',fs:8.2});
-        lbl(svg,x+85.5,316,'GEMM → Tensor Core',{a:'middle',fs:8.2});}
-      tag(box(svg,26,356,708,38,'L1 data cache + shared memory · 256 KB unified (up to 228 KB shared)','shared across all 4 partitions','var(--g1)',{on:selU==='smem',fs:11.5,fs2:9.5}),'smem');
-      tag(box(svg,26,402,708,42,'TMA (Tensor Memory Accelerator) · 1 unit / SM','copies 1D–5D tensor tiles asynchronously between global memory and shared memory','var(--g0)',{on:selU==='tma',fs:11,fs2:9.5}),'tma');
-      arr(svg,260,456,260,484,'var(--accent)',{w:2});arr(svg,260,484,260,456,'var(--accent)',{w:2});
-      arr(svg,500,446,500,484,'var(--muted)',{w:2});arr(svg,500,484,500,446,'var(--muted)',{w:2});
-      tag(box(svg,16,488,728,46,'Chip level: L2 cache · 50 MB (shared by all 132 SMs)','every read & write to the 80 GB HBM3 (5 active stacks) passes through L2','var(--surface-2)',{on:selU==='l2',fs:11.5,fs2:9.5}),'l2');}
+      R(svg,16,32,728,458,'fill:var(--surface-2);stroke:var(--line)',{rx:12});
+      for(let p=0;p<4;p++){const x=26+p*179;R(svg,x,42,171,334,'fill:var(--surface);stroke:var(--line)',{rx:8});T(svg,x+8,56,'partition '+p,{style:'font-weight:700;font-size:10.5px'});
+        tag(box(svg,x+8,64,155,34,'warp sched. + dispatch','1 each / partition','var(--g2)',{on:selU==='sched',fs:10,fs2:10}),'sched');
+        tag(box(svg,x+8,103,155,34,'register file','64 KB (16K × 32-bit)','var(--g1)',{on:selU==='reg',fs:10,fs2:10}),'reg');
+        const gfp=S('g',{style:'cursor:pointer'},svg);R(gfp,x+8,142,155,46,`fill:var(--g3);opacity:.22;${selU==='fp32'?'stroke:var(--ink);stroke-width:2':''}`,{rx:6});
+        for(let c=0;c<32;c++)R(gfp,x+13+(c%16)*9.1,146+Math.floor(c/16)*11,7.6,9,'fill:var(--g3)',{rx:1.5});
+        T(gfp,x+85.5,182,'32 FP32 cores (128/SM)',{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--ink)'});tag(gfp,'fp32');
+        tag(box(svg,x+8,193,75,34,'16 INT32','64 / SM','var(--g3)',{on:selU==='int32',fs:10,fs2:10}),'int32');
+        tag(box(svg,x+88,193,75,34,'16 FP64','64 / SM','var(--g3)',{on:selU==='fp64',fs:10,fs2:10}),'fp64');
+        tag(box(svg,x+8,232,155,38,'4th-gen Tensor Core','1 / part (4 / SM) · FP8/BF16','var(--accent)',{on:selU==='tc',fs:10,fs2:10}),'tc');
+        tag(box(svg,x+8,275,75,36,'4 SFUs','16 / SM','var(--g0)',{on:selU==='sfu',fs:10,fs2:10}),'sfu');
+        tag(box(svg,x+88,275,75,36,'8 LD/ST','32 / SM','var(--surface-2)',{on:selU==='ldst',fs:10,fs2:10}),'ldst');
+        lbl(svg,x+85.5,332,'exp, sqrt → SFU · mem → LD/ST',{a:'middle',fs:10});
+        lbl(svg,x+85.5,352,'GEMM → Tensor Core',{a:'middle',fs:10});}
+      tag(box(svg,26,386,708,42,'L1 data cache + shared memory · 256 KB unified (up to 228 KB shared)','shared across all 4 partitions','var(--g1)',{on:selU==='smem',fs:11.5,fs2:10}),'smem');
+      tag(box(svg,26,436,708,44,'TMA (Tensor Memory Accelerator) · 1 unit / SM','copies 1D–5D tensor tiles asynchronously between global memory and shared memory','var(--g0)',{on:selU==='tma',fs:11,fs2:10}),'tma');
+      arr(svg,260,490,260,518,'var(--accent)',{w:2});arr(svg,260,518,260,490,'var(--accent)',{w:2});
+      arr(svg,500,480,500,518,'var(--muted)',{w:2});arr(svg,500,518,500,480,'var(--muted)',{w:2});
+      tag(box(svg,16,522,728,48,'Chip level: L2 cache · 50 MB (shared by all 132 SMs)','every read & write to the 80 GB HBM3 (5 active stacks) passes through L2','var(--surface-2)',{on:selU==='l2',fs:11.5,fs2:10}),'l2');}
     else{svg.setAttribute('viewBox','0 0 760 360');lbl(svg,20,24,'ONE SM PARTITION, ONE CLOCK CYCLE',{b:1});
       for(let w=0;w<8;w++){const y=40+w*30,ready=[1,0,1,1,0,0,1,0][w];R(svg,20,y,150,24,ready?'fill:var(--g3)':'fill:url(#hatch)',{rx:4});T(svg,28,y+16,`warp ${w} · ${ready?'ready':'waiting for memory'}`,{style:'font-size:10.5px;font-weight:700'});}
-      tag(box(svg,208,118,186,66,'warp scheduler + dispatch','picks warp 2 each cycle','var(--g2)',{on:selU==='sched',fs:10,fs2:9.2}),'sched');arr(svg,170,112,206,148,'var(--accent)',{w:2.5});
+      tag(box(svg,208,118,186,66,'warp scheduler + dispatch','picks warp 2 each cycle','var(--g2)',{on:selU==='sched',fs:10,fs2:10}),'sched');arr(svg,170,112,206,148,'var(--accent)',{w:2.5});
       [72,150,228].forEach(yy=>arr(svg,394,150,432,yy,'var(--muted)'));
-      tag(box(svg,436,42,304,54,'32 FP32 · 16 INT32 · 16 FP64','CUDA cores (elementwise, indexing, HPC)','var(--g3)',{on:selU==='fp32'||selU==='int32'||selU==='fp64',fs:11,fs2:9.5}),'fp32');
-      tag(box(svg,436,118,304,56,'1 fourth-gen Tensor Core','matrix tile multiply per instruction','var(--accent)',{on:selU==='tc',fs:11.5,fs2:9.5}),'tc');
-      tag(box(svg,436,196,148,54,'4 SFUs','exp, sqrt (softmax)','var(--g0)',{on:selU==='sfu',fs:11,fs2:9.5}),'sfu');
-      tag(box(svg,592,196,148,54,'8 LD/ST units','to reg / L1 / L2','var(--surface-2)',{on:selU==='ldst',fs:11,fs2:9.5}),'ldst');
-      tag(box(svg,436,266,304,34,'64 KB register file (16,384 × 32-bit)','operands & accumulators','var(--g1)',{on:selU==='reg',fs:10.5,fs2:9}),'reg');
+      tag(box(svg,436,42,304,54,'32 FP32 · 16 INT32 · 16 FP64','CUDA cores (elementwise, indexing, HPC)','var(--g3)',{on:selU==='fp32'||selU==='int32'||selU==='fp64',fs:11,fs2:10}),'fp32');
+      tag(box(svg,436,118,304,56,'1 fourth-gen Tensor Core','matrix tile multiply per instruction','var(--accent)',{on:selU==='tc',fs:11.5,fs2:10}),'tc');
+      tag(box(svg,436,196,148,54,'4 SFUs','exp, sqrt (softmax)','var(--g0)',{on:selU==='sfu',fs:11,fs2:10}),'sfu');
+      tag(box(svg,592,196,148,54,'8 LD/ST units','to reg / L1 / L2','var(--surface-2)',{on:selU==='ldst',fs:11,fs2:10}),'ldst');
+      tag(box(svg,436,266,304,34,'64 KB register file (16,384 × 32-bit)','operands & accumulators','var(--g1)',{on:selU==='reg',fs:10.5,fs2:10}),'reg');
       lbl(svg,20,334,'Every cycle, each partition\'s scheduler + dispatch issues 1 instruction for a ready warp; stalled warps cost nothing.',{fs:10});}
     renderUnits();
     const uObj=SM_UNITS.find(u=>u.k===selU);
@@ -1242,47 +1285,47 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
       // Row 1: Native path
       R(pathSvg,12,12,736,92,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
       lbl(pathSvg,24,30,`NATIVE HARDWARE PATH · ${fmtName} on ${natGPU}`,{b:1,fs:10,c:'var(--ok)'});
-      box(pathSvg,24,42,148,48,'HBM weights',`${fmtName} · small`,'var(--g0)',{fs:11,fs2:9.5});
+      box(pathSvg,24,42,148,48,'HBM weights',`${fmtName} · small`,'var(--g0)',{fs:11,fs2:10});
       arr(pathSvg,174,66,208,66,'var(--ok)',{w:2.2});
-      box(pathSvg,212,42,156,48,'Shared mem / TMEM','stay in '+fmtName,'var(--g1)',{fs:11,fs2:9.5});
+      box(pathSvg,212,42,156,48,'Shared mem / TMEM','stay in '+fmtName,'var(--g1)',{fs:11,fs2:10});
       arr(pathSvg,370,66,404,66,'var(--ok)',{w:2.2});
-      box(pathSvg,408,42,172,48,'Tensor Core (native)','native hardware circuit','var(--accent)',{fs:10.5,fs2:9.5});
+      box(pathSvg,408,42,172,48,'Tensor Core (native)','native hardware circuit','var(--accent)',{fs:10.5,fs2:10});
       arr(pathSvg,582,66,616,66,'var(--ok)',{w:2.2});
-      box(pathSvg,620,42,116,48,'Result','smaller + faster','var(--g3)',{fs:11,fs2:9.5});
+      box(pathSvg,620,42,116,48,'Result','smaller + faster','var(--g3)',{fs:11,fs2:10});
 
       // Row 2: Fallback unpack path
       R(pathSvg,12,118,736,96,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
       lbl(pathSvg,24,136,`NO NATIVE PATH · ${fmtName} on ${swGPU}`,{b:1,fs:10,c:'var(--bad)'});
-      box(pathSvg,24,148,148,50,'HBM weights',`${fmtName} · small`,'var(--g0)',{fs:11,fs2:9.5});
+      box(pathSvg,24,148,148,50,'HBM weights',`${fmtName} · small`,'var(--g0)',{fs:11,fs2:10});
       arr(pathSvg,174,173,208,173,'var(--bad)',{w:2.2});
-      box(pathSvg,212,148,156,50,isFp8?'Marlin unpack':'Software unpack','upcast → '+upFmt,'var(--g2)',{dash:true,fs:10.5,fs2:9.5});
+      box(pathSvg,212,148,156,50,isFp8?'Marlin unpack':'Software unpack','upcast → '+upFmt,'var(--g2)',{dash:true,fs:10.5,fs2:10});
       arr(pathSvg,370,173,404,173,'var(--bad)',{w:2.2});
-      box(pathSvg,408,148,172,50,'Tensor Core ('+upFmt+')','native 16-bit math','var(--g1)',{fs:10.5,fs2:9.5});
+      box(pathSvg,408,148,172,50,'Tensor Core ('+upFmt+')','native 16-bit math','var(--g1)',{fs:10.5,fs2:10});
       arr(pathSvg,582,173,616,173,'var(--bad)',{w:2.2});
-      box(pathSvg,620,148,116,50,'Result','smaller, not faster','var(--surface)',{dash:true,fs:10.5,fs2:9});
+      box(pathSvg,620,148,116,50,'Result','smaller, not faster','var(--surface)',{dash:true,fs:10.5,fs2:10});
     }else{
       pathSvg.setAttribute('viewBox','0 0 360 400');
       R(pathSvg,10,8,340,186,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
-      lbl(pathSvg,20,26,`NATIVE · ${fmtName} on ${natGPU}`,{b:1,fs:9.5,c:'var(--ok)'});
-      box(pathSvg,20,36,150,44,'HBM weights',fmtName+' (small)','var(--g0)',{fs:10.5,fs2:9});
+      lbl(pathSvg,20,26,`NATIVE · ${fmtName} on ${natGPU}`,{b:1,fs:10,c:'var(--ok)'});
+      box(pathSvg,20,36,150,44,'HBM weights',fmtName+' (small)','var(--g0)',{fs:10.5,fs2:10});
       arr(pathSvg,172,58,194,58,'var(--ok)',{w:2});
-      box(pathSvg,198,36,142,44,'Shared / TMEM','stays '+fmtName,'var(--g1)',{fs:10.5,fs2:9});
+      box(pathSvg,198,36,142,44,'Shared / TMEM','stays '+fmtName,'var(--g1)',{fs:10.5,fs2:10});
       arr(pathSvg,269,82,269,106,'var(--ok)',{w:2});
-      box(pathSvg,20,110,150,46,'Result','smaller + faster','var(--g3)',{fs:10.5,fs2:9});
+      box(pathSvg,20,110,150,46,'Result','smaller + faster','var(--g3)',{fs:10.5,fs2:10});
       arr(pathSvg,196,133,174,133,'var(--ok)',{w:2});
-      box(pathSvg,198,110,142,46,'Tensor Core','native hardware','var(--accent)',{fs:10,fs2:9});
-      lbl(pathSvg,180,178,'direct hardware multiply · peak TFLOPS rises',{a:'middle',fs:9.5,c:'var(--ink)'});
+      box(pathSvg,198,110,142,46,'Tensor Core','native hardware','var(--accent)',{fs:10,fs2:10});
+      lbl(pathSvg,180,178,'direct hardware multiply · peak TFLOPS rises',{a:'middle',fs:10,c:'var(--ink)'});
 
       R(pathSvg,10,206,340,186,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
-      lbl(pathSvg,20,224,`NO NATIVE PATH · ${fmtName} on ${swGPU}`,{b:1,fs:9.5,c:'var(--bad)'});
-      box(pathSvg,20,234,150,44,'HBM weights',fmtName+' (small)','var(--g0)',{fs:10.5,fs2:9});
+      lbl(pathSvg,20,224,`NO NATIVE PATH · ${fmtName} on ${swGPU}`,{b:1,fs:10,c:'var(--bad)'});
+      box(pathSvg,20,234,150,44,'HBM weights',fmtName+' (small)','var(--g0)',{fs:10.5,fs2:10});
       arr(pathSvg,172,256,194,256,'var(--bad)',{w:2});
-      box(pathSvg,198,234,142,44,isFp8?'Marlin unpack':'Software unpack','upcast → '+upFmt,'var(--g2)',{dash:true,fs:10,fs2:9});
+      box(pathSvg,198,234,142,44,isFp8?'Marlin unpack':'Software unpack','upcast → '+upFmt,'var(--g2)',{dash:true,fs:10,fs2:10});
       arr(pathSvg,269,280,269,304,'var(--bad)',{w:2});
-      box(pathSvg,20,308,150,46,'Result','smaller, not faster','var(--surface)',{dash:true,fs:10,fs2:9});
+      box(pathSvg,20,308,150,46,'Result','smaller, not faster','var(--surface)',{dash:true,fs:10,fs2:10});
       arr(pathSvg,196,331,174,331,'var(--bad)',{w:2});
-      box(pathSvg,198,308,142,46,'Tensor Core',upFmt+' math','var(--g1)',{fs:10.5,fs2:9});
-      lbl(pathSvg,180,376,'saves VRAM; extra unpack work can slow prefill',{a:'middle',fs:9.5,c:'var(--ink)'});
+      box(pathSvg,198,308,142,46,'Tensor Core',upFmt+' math','var(--g1)',{fs:10.5,fs2:10});
+      lbl(pathSvg,180,376,'saves VRAM; extra unpack work can slow prefill',{a:'middle',fs:10,c:'var(--ink)'});
     }
   }
 
@@ -1375,30 +1418,30 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     const gx=i=>i<4?36+i*80:528+(i-4)*80;
 
     // Tier 1: Cluster Network
-    box(svg,24,12,832,36,'Cluster Network · InfiniBand / Ethernet','up to 400 Gb/s per OSFP port (50 GB/s each way)',mode==='net'?'var(--accent)':'var(--surface-2)',{on:mode==='net',fs:12,fs2:10});
+    box(svg,24,12,832,36,'Cluster Network · InfiniBand / Ethernet','up to 400 Gb/s per OSFP port (50 GB/s each way)',mode==='net'?'var(--accent)':'var(--surface-2)',{on:mode==='net',fs:12,fs2:10.5});
 
     // Tier 2: 2 Network Modules (4 x ConnectX-7 each, paired 1:1 with GPUs 0-3 and 4-7)
     R(svg,28,62,332,74,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
-    lbl(svg,36,75,'NET MODULE 0 · 4 × CX-7 (GPUs 0–3)',{b:1,fs:8.8,c:'var(--ink)'});
+    lbl(svg,36,75,'NET MODULE 0 · 4 × CX-7 (GPUs 0–3)',{b:1,fs:10.2,c:'var(--ink)'});
     link(svg,313,50,313,84,cNT,mkNT,{w:2.2,op:ntOn?1:.25});
     S('line',{x1:73,y1:84,x2:313,y2:84,style:`stroke:${cNT};stroke-width:2;opacity:${ntOn?1:.25}`},svg);
 
     R(svg,520,62,332,74,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
-    lbl(svg,844,75,'NET MODULE 1 · 4 × CX-7 (GPUs 4–7)',{a:'end',b:1,fs:8.8,c:'var(--ink)'});
+    lbl(svg,844,75,'NET MODULE 1 · 4 × CX-7 (GPUs 4–7)',{a:'end',b:1,fs:10.2,c:'var(--ink)'});
     link(svg,565,50,565,84,cNT,mkNT,{w:2.2,op:ntOn?1:.25});
     S('line',{x1:565,y1:84,x2:805,y2:84,style:`stroke:${cNT};stroke-width:2;opacity:${ntOn?1:.25}`},svg);
 
     for(let i=0;i<8;i++){
       const x=gx(i),hl=mode==='net'&&i===2;
       link(svg,x+37,84,x+37,90,hl?'var(--accent)':cNT,hl?'sr-acc':mkNT,{w:hl?2.4:1.6,op:ntOn?1:.25,bi:false});
-      box(svg,x,92,74,38,'NIC '+i,'CX-7 · 400G',hl?'var(--accent)':'var(--g1)',{on:hl,fs:10.5,fs2:9});
+      box(svg,x,92,74,38,'NIC '+i,'CX-7 · 400G',hl?'var(--accent)':'var(--g1)',{on:hl,fs:10.5,fs2:10});
     }
 
     // Center callout 1: GPUDirect RDMA (between Net Mod 0 and Net Mod 1)
     R(svg,372,66,136,64,'fill:var(--surface-2);stroke:var(--line)',{rx:8});
-    lbl(svg,440,84,'GPUDirect RDMA',{a:'middle',b:1,fs:10,c:ntOn?'var(--ink)':'var(--muted)'});
-    lbl(svg,440,99,'GPU ↔ ConnectX-7',{a:'middle',fs:9,c:'var(--ink)'});
-    lbl(svg,440,114,'PCIe · skips CPU RAM',{a:'middle',fs:8.5,b:1,c:mode==='net'?'var(--accent)':'var(--muted)'});
+    lbl(svg,440,82,'GPUDirect RDMA',{a:'middle',b:1,fs:10.5,c:ntOn?'var(--ink)':'var(--muted)'});
+    lbl(svg,440,101,'GPU ↔ ConnectX-7',{a:'middle',fs:10,c:'var(--ink)'});
+    lbl(svg,440,120,'PCIe · skips CPU RAM',{a:'middle',fs:10,b:1,c:mode==='net'?'var(--accent)':'var(--muted)'});
 
     // Tier 3-4: 8-GPU + NVSwitch Baseboard
     R(svg,24,164,832,184,'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5',{rx:12});
@@ -1407,7 +1450,7 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
       const rdOp=(ntOn||pcOn)?1:.22;
       // 1:1 ConnectX-7 <-> GPU over PCIe Gen5 (GPUDirect RDMA path)
       link(svg,x+37,133,x+37,172,hlNet?'var(--accent)':cRD,hlNet?'sr-acc':mkRD,{w:hlNet?2.8:2,op:rdOp,dash:!hlNet&&mode!=='net'});
-      box(svg,x,176,74,46,'GPU '+i,'H100 · 80 GB',(hlNet||hlNV||hlPC)?'var(--accent)':'var(--g0)',{on:hlNet||hlNV||hlPC,fs:11,fs2:9.5});
+      box(svg,x,176,74,46,'GPU '+i,'H100 · 80 GB',(hlNet||hlNV||hlPC)?'var(--accent)':'var(--g0)',{on:hlNet||hlNV||hlPC,fs:11,fs2:10});
       // Vertical drop from GPU to NVLink collector bus (y=248)
       const activeNV=mode==='nv'?(i===1||i===6):mode==='all';
       link(svg,x+37,225,x+37,248,hlNV?'var(--accent)':cNV,hlNV?'sr-acc':mkNV,{w:hlNV?2.8:1.8,op:nvOn?(activeNV?1:.3):.2});
@@ -1417,19 +1460,19 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
 
     // Center callout 2: NVLink 4.0 (inside clear center aisle between GPU 3 and GPU 4)
     R(svg,372,172,136,54,'fill:var(--surface);stroke:var(--line)',{rx:8});
-    lbl(svg,440,189,'NVLink 4.0',{a:'middle',b:1,fs:10,c:nvOn?'var(--ink)':'var(--muted)'});
-    lbl(svg,440,203,'18 links / GPU',{a:'middle',fs:9,c:'var(--ink)'});
-    lbl(svg,440,217,'900 GB/s (450/way)',{a:'middle',fs:8.5,b:1,c:mode==='nv'?'var(--accent)':'var(--muted)'});
+    lbl(svg,440,185,'NVLink 4.0',{a:'middle',b:1,fs:10.5,c:nvOn?'var(--ink)':'var(--muted)'});
+    lbl(svg,440,204,'18 links / GPU',{a:'middle',fs:10,c:'var(--ink)'});
+    lbl(svg,440,223,'900 GB/s (450/way)',{a:'middle',fs:10,b:1,c:mode==='nv'?'var(--accent)':'var(--muted)'});
 
     // 4 NVSwitches (y=272..314) + NVSw -> PCIe Sw 2 mgmt collector (y=326)
     for(let q=0;q<4;q++){
       const sx=92+q*186;
       link(svg,sx+70,248,sx+70,268,cNV,mkNV,{w:mode==='nv'?2.6:1.8,op:nvOn?1:.2});
-      box(svg,sx,272,140,42,'NVSwitch '+q,'4th-gen NVLink',mode==='nv'?'var(--accent)':'var(--g2)',{on:mode==='nv',fs:10.5,fs2:9});
+      box(svg,sx,272,140,42,'NVSwitch '+q,'4th-gen NVLink',mode==='nv'?'var(--accent)':'var(--g2)',{on:mode==='nv',fs:10.5,fs2:10});
       S('line',{x1:sx+70,y1:314,x2:sx+70,y2:326,style:`stroke:${cPC};stroke-width:${mode==='pcie'?2:1.4};opacity:${pcOn?.85:.2};stroke-dasharray:4 3`},svg);
     }
     S('line',{x1:162,y1:326,x2:720,y2:326,style:`stroke:${cPC};stroke-width:${mode==='pcie'?2:1.4};opacity:${pcOn?.85:.2};stroke-dasharray:4 3`},svg);
-    lbl(svg,36,341,'8-GPU BASEBOARD · 640 GB HBM3 TOTAL',{b:1,fs:9});
+    lbl(svg,36,341,'8-GPU BASEBOARD · 640 GB HBM3 TOTAL',{b:1,fs:10});
 
     // Outer PCIe Gen5 CPU <-> Network Module paths (no PCIe switch between CPU and GPU)
     pathLink(svg,'M108,468 L14,468 L14,111 L26,111',cPC,mkPC,{w:mode==='pcie'?2.4:1.7,op:pcOn?1:.22,dash:true});
@@ -1437,35 +1480,35 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
 
     // Tier 5: 3rd PCIe Switch (NVSwitch mgmt -> CPU 0)
     link(svg,440,326,440,368,cPC,mkPC,{w:mode==='pcie'?2.4:1.7,op:pcOn?1:.22,dash:true});
-    box(svg,356,372,168,42,'PCIe Switch 2','NVSwitch mgmt → CPU 0',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
+    box(svg,356,372,168,42,'PCIe Switch 2','NVSwitch mgmt → CPU 0',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:10});
     pathLink(svg,'M440,416 L440,428 L250,428 L250,444',cPC,mkPC,{w:mode==='pcie'?2.4:1.7,op:pcOn?1:.22,dash:true});
 
     // Tier 6: 2 CPUs + CPU interconnect (not PCIe)
-    box(svg,110,446,200,50,'CPU 0 · Xeon 8480C','56 cores · GPUs 0–3 · 1 TB',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
-    box(svg,570,446,200,50,'CPU 1 · Xeon 8480C','56 cores · GPUs 4–7 · 1 TB',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
+    box(svg,110,446,200,50,'CPU 0 · Xeon 8480C','56 cores · GPUs 0–3 · 1 TB',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:10});
+    box(svg,570,446,200,50,'CPU 1 · Xeon 8480C','56 cores · GPUs 4–7 · 1 TB',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:10});
     link(svg,314,471,566,471,cUP,mkUP,{w:mode==='pcie'?3:2.4,op:pcOn?1:.3});
-    lbl(svg,440,462,'CPU interconnect (UPI)',{a:'middle',b:1,fs:9.5,c:mode==='pcie'?'var(--accent)':'var(--ink)'});
+    lbl(svg,440,462,'CPU interconnect (UPI)',{a:'middle',b:1,fs:10,c:mode==='pcie'?'var(--accent)':'var(--ink)'});
 
     // Tier 7: PCIe Switch 0 (CPU 0), PCIe Switch 1 (CPU 1), + Direct attachments
     // Under CPU 0: direct 2 x M.2 OS + PCIe Switch 0 -> 4 x U.2 NVMe + Dual CX-7
     pathLink(svg,'M136,498 L136,516 L76,516 L76,534',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
-    box(svg,24,536,108,46,'2 × NVMe M.2','OS RAID 1 · direct',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10,fs2:8.5});
+    box(svg,24,536,108,46,'2 × NVMe M.2','OS RAID 1 · direct',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10.2,fs2:10});
     link(svg,254,498,254,532,cPC,mkPC,{w:mode==='pcie'?2.6:1.8,op:pcOn?1:.22,dash:true});
-    box(svg,160,536,188,42,'PCIe Switch 0','under CPU 0 (Gen5)',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
+    box(svg,160,536,188,42,'PCIe Switch 0','under CPU 0 (Gen5)',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:10});
     pathLink(svg,'M230,580 L230,592 L213,592 L213,604',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
     pathLink(svg,'M280,580 L280,592 L353,592 L353,604',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
-    box(svg,146,606,134,46,'4 × U.2 NVMe','3.84 TB each (cache)',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10,fs2:8.5});
-    box(svg,290,606,126,46,'Dual CX-7 NIC','storage & mgmt',mode==='net'?'var(--accent)':(mode==='pcie'?'var(--g1)':'var(--g1)'),{on:mode==='net',fs:10,fs2:8.5});
+    box(svg,146,606,134,46,'4 × U.2 NVMe','3.84 TB each (cache)',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10.2,fs2:10});
+    box(svg,290,606,126,46,'Dual CX-7 NIC','storage & mgmt',mode==='net'?'var(--accent)':(mode==='pcie'?'var(--g1)':'var(--g1)'),{on:mode==='net',fs:10.2,fs2:10});
 
     // Under CPU 1: PCIe Switch 1 -> 4 x U.2 NVMe + Dual CX-7 + direct 100 GbE NIC
     link(svg,626,498,626,532,cPC,mkPC,{w:mode==='pcie'?2.6:1.8,op:pcOn?1:.22,dash:true});
-    box(svg,532,536,188,42,'PCIe Switch 1','under CPU 1 (Gen5)',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:9});
+    box(svg,532,536,188,42,'PCIe Switch 1','under CPU 1 (Gen5)',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.5,fs2:10});
     pathLink(svg,'M600,580 L600,592 L527,592 L527,604',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
     pathLink(svg,'M650,580 L650,592 L667,592 L667,604',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
-    box(svg,464,606,126,46,'Dual CX-7 NIC','storage & mgmt',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10,fs2:8.5});
-    box(svg,600,606,134,46,'4 × U.2 NVMe','3.84 TB each (cache)',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10,fs2:8.5});
+    box(svg,464,606,126,46,'Dual CX-7 NIC','storage & mgmt',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10.2,fs2:10});
+    box(svg,600,606,134,46,'4 × U.2 NVMe','3.84 TB each (cache)',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10.2,fs2:10});
     pathLink(svg,'M744,498 L744,516 L802,516 L802,534',cPC,mkPC,{w:mode==='pcie'?2.2:1.6,op:pcOn?1:.22,dash:true});
-    box(svg,748,536,108,46,'100 GbE NIC','mgmt · direct PCIe',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10,fs2:8.5});
+    box(svg,748,536,108,46,'100 GbE NIC','mgmt · direct PCIe',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10.2,fs2:10});
 
     // Tier 8: Legend
     R(svg,24,666,832,42,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
@@ -1492,16 +1535,16 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     const cRD=mode==='net'?'var(--accent)':cPC,mkRD=mode==='net'?'sr-acc':mkPC;
 
     // Cluster Network + 2 Network Modules
-    box(svg,14,8,348,36,'Cluster Network · InfiniBand / Ethernet','400 Gb/s OSFP ports (50 GB/s/way)',mode==='net'?'var(--accent)':'var(--surface-2)',{on:mode==='net',fs:10.5,fs2:9});
+    box(svg,14,8,348,36,'Cluster Network · IB / Ethernet','400G OSFP ports (50 GB/s/way)',mode==='net'?'var(--accent)':'var(--surface-2)',{on:mode==='net',fs:10.5,fs2:10});
     link(svg,97,46,97,62,cNT,mkNT,{w:2,op:ntOn?1:.25});
     link(svg,279,46,279,62,cNT,mkNT,{w:2,op:ntOn?1:.25});
-    box(svg,14,64,166,44,'Net Mod 0 · 4 × CX-7','NICs 0–3 · GPUs 0–3',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10,fs2:8.5});
-    box(svg,196,64,166,44,'Net Mod 1 · 4 × CX-7','NICs 4–7 · GPUs 4–7',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10,fs2:8.5});
+    box(svg,14,64,166,44,'Net Mod 0 · 4× CX-7','NICs 0–3 · GPUs 0–3',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10.2,fs2:10});
+    box(svg,196,64,166,44,'Net Mod 1 · 4× CX-7','NICs 4–7 · GPUs 4–7',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10.2,fs2:10});
 
     // Paired 1:1 NIC <-> GPU PCIe / GPUDirect RDMA links
     link(svg,97,110,97,142,cRD,mkRD,{w:2.2,op:(ntOn||pcOn)?1:.22,dash:mode!=='net'});
     link(svg,279,110,279,142,cRD,mkRD,{w:2.2,op:(ntOn||pcOn)?1:.22,dash:mode!=='net'});
-    lbl(svg,188,129,'GPU ↔ CX-7 (RDMA)',{a:'middle',b:1,fs:8.5,c:mode==='net'?'var(--accent)':'var(--ink)'});
+    lbl(svg,188,129,'GPU ↔ CX-7 RDMA',{a:'middle',b:1,fs:10,c:mode==='net'?'var(--accent)':'var(--ink)'});
 
     // Outer PCIe rails: CPU 0 <-> Net Mod 0 and CPU 1 <-> Net Mod 1
     pathLink(svg,'M12,456 L5,456 L5,86 L12,86',cPC,mkPC,{w:mode==='pcie'?2.2:1.5,op:pcOn?1:.22,dash:true});
@@ -1512,62 +1555,62 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     for(let i=0;i<8;i++){
       const gx=i<4?22+(i%2)*78:204+((i-4)%2)*78,gy=154+Math.floor((i%4)/2)*42;
       const hlNet=mode==='net'&&i===2,hlNV=mode==='nv'&&(i===1||i===6),hlPC=mode==='pcie'&&i===0;
-      box(svg,gx,gy,72,36,'GPU '+i,'80 GB',(hlNet||hlNV||hlPC)?'var(--accent)':'var(--g0)',{on:hlNet||hlNV||hlPC,fs:10,fs2:8.5});
+      box(svg,gx,gy,72,36,'GPU '+i,'80 GB',(hlNet||hlNV||hlPC)?'var(--accent)':'var(--g0)',{on:hlNet||hlNV||hlPC,fs:10.2,fs2:10});
     }
     [58,136,240,318].forEach(cx=>S('line',{x1:cx,y1:234,x2:cx,y2:246,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.4:1.6};opacity:${nvOn?1:.2}`},svg));
     S('line',{x1:58,y1:246,x2:318,y2:246,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.6:1.8};opacity:${nvOn?1:.2}`},svg);
     link(svg,188,246,188,255,cNV,mkNV,{w:2,op:nvOn?1:.25,bi:false});
-    lbl(svg,188,266,'NVLink 4.0 · 900 GB/s per GPU (450/way)',{a:'middle',b:1,fs:9,c:mode==='nv'?'var(--accent)':'var(--ink)'});
+    lbl(svg,188,266,'NVLink 4.0 · 900 GB/s (450/way)',{a:'middle',b:1,fs:10,c:mode==='nv'?'var(--accent)':'var(--ink)'});
     S('line',{x1:188,y1:270,x2:188,y2:278,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.4:1.6};opacity:${nvOn?1:.2}`},svg);
     S('line',{x1:61,y1:278,x2:313,y2:278,style:`stroke:${cNV};stroke-width:${mode==='nv'?2.6:1.8};opacity:${nvOn?1:.2}`},svg);
     for(let q=0;q<4;q++){
       const cx=61+q*84;
       link(svg,cx,278,cx,284,cNV,mkNV,{w:2,op:nvOn?1:.25,bi:false});
-      box(svg,22+q*84,286,78,34,'NVSw '+q,'NVLink',mode==='nv'?'var(--accent)':'var(--g2)',{on:mode==='nv',fs:9.5,fs2:8});
+      box(svg,22+q*84,286,78,34,'NVSw '+q,'NVLink',mode==='nv'?'var(--accent)':'var(--g2)',{on:mode==='nv',fs:10.2,fs2:10});
       S('line',{x1:cx,y1:320,x2:cx,y2:334,style:`stroke:${cPC};stroke-width:${mode==='pcie'?1.8:1.3};opacity:${pcOn?.85:.2};stroke-dasharray:4 3`},svg);
     }
 
     // PCIe Switch 2 (NVSwitch mgmt -> CPU 0)
     S('line',{x1:61,y1:334,x2:313,y2:334,style:`stroke:${cPC};stroke-width:${mode==='pcie'?1.8:1.3};opacity:${pcOn?.85:.2};stroke-dasharray:4 3`},svg);
     link(svg,188,334,188,348,cPC,mkPC,{w:2,op:pcOn?1:.22,dash:true});
-    box(svg,98,350,180,38,'PCIe Switch 2','NVSwitch mgmt → CPU 0',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10,fs2:8.5});
+    box(svg,98,350,180,38,'PCIe Switch 2','NVSwitch mgmt → CPU 0',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.2,fs2:10});
     pathLink(svg,'M188,390 L188,410 L87,410 L87,430',cPC,mkPC,{w:2,op:pcOn?1:.22,dash:true});
 
     // 2 CPUs + CPU interconnect
-    box(svg,14,432,146,48,'CPU 0 · Xeon 8480C','GPUs 0–3 · 1 TB RAM',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:9.5,fs2:8});
-    box(svg,216,432,146,48,'CPU 1 · Xeon 8480C','GPUs 4–7 · 1 TB RAM',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:9.5,fs2:8});
+    box(svg,14,432,146,48,'CPU 0 · Xeon 8480C','GPUs 0–3 · 1 TB',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.2,fs2:10});
+    box(svg,216,432,146,48,'CPU 1 · Xeon 8480C','GPUs 4–7 · 1 TB',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.2,fs2:10});
     link(svg,162,456,214,456,cUP,mkUP,{w:2.4,op:pcOn?1:.3});
-    lbl(svg,188,448,'UPI',{a:'middle',b:1,fs:8.5,c:mode==='pcie'?'var(--accent)':'var(--ink)'});
+    lbl(svg,188,448,'UPI',{a:'middle',b:1,fs:10,c:mode==='pcie'?'var(--accent)':'var(--ink)'});
 
     // Under CPU 0: direct 2 x M.2 + PCIe Switch 0 -> 4 x U.2 + Dual CX-7
     link(svg,50,482,50,506,cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
     link(svg,135,482,135,506,cPC,mkPC,{w:2,op:pcOn?1:.22,dash:true});
-    box(svg,14,508,72,40,'2× M.2','OS direct',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:9.5,fs2:8});
-    box(svg,92,508,86,40,'PCIe Sw 0','under CPU 0',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:9.5,fs2:8});
+    box(svg,14,508,72,40,'2× M.2','direct',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10.2,fs2:10});
+    box(svg,92,508,86,40,'PCIe Sw 0','CPU 0',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.2,fs2:10});
     pathLink(svg,'M122,550 L122,564 L53,564 L53,576',cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
     pathLink(svg,'M146,550 L146,564 L138,564 L138,576',cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
-    box(svg,14,578,78,42,'4× NVMe','U.2 cache',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:9.5,fs2:8});
-    box(svg,98,578,80,42,'Dual CX-7','storage/net',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:9.5,fs2:8});
+    box(svg,14,578,78,42,'4× NVMe','U.2 cache',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10.2,fs2:10});
+    box(svg,98,578,80,42,'Dual CX-7','storage',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10.2,fs2:10});
 
     // Under CPU 1: PCIe Switch 1 -> Dual CX-7 + 4 x U.2 + direct 100 GbE
     link(svg,241,482,241,506,cPC,mkPC,{w:2,op:pcOn?1:.22,dash:true});
     link(svg,326,482,326,506,cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
-    box(svg,198,508,86,40,'PCIe Sw 1','under CPU 1',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:9.5,fs2:8});
-    box(svg,290,508,72,40,'100 GbE','mgmt direct',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:9.5,fs2:8});
+    box(svg,198,508,86,40,'PCIe Sw 1','CPU 1',mode==='pcie'?'var(--accent)':'var(--g3)',{on:mode==='pcie',fs:10.2,fs2:10});
+    box(svg,290,508,72,40,'100 GbE','mgmt',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10.2,fs2:10});
     pathLink(svg,'M230,550 L230,564 L238,564 L238,576',cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
     pathLink(svg,'M254,550 L254,564 L323,564 L323,576',cPC,mkPC,{w:1.8,op:pcOn?1:.22,dash:true});
-    box(svg,198,578,80,42,'Dual CX-7','storage/net',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:9.5,fs2:8});
-    box(svg,284,578,78,42,'4× NVMe','U.2 cache',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:9.5,fs2:8});
+    box(svg,198,578,80,42,'Dual CX-7','storage',mode==='net'?'var(--accent)':'var(--g1)',{on:mode==='net',fs:10.2,fs2:10});
+    box(svg,284,578,78,42,'4× NVMe','U.2 cache',mode==='pcie'?'var(--accent)':'var(--surface-2)',{on:mode==='pcie',fs:10.2,fs2:10});
 
     // Legend
     R(svg,14,638,348,132,'fill:var(--surface-2);stroke:var(--line)',{rx:10});
-    lbl(svg,26,657,'LINK LEGEND (↔ bidirectional flow)',{b:1,fs:9.5});
+    lbl(svg,26,657,'LINK LEGEND (↔ bidirectional flow)',{b:1,fs:10});
     [['var(--g2)','sr-nv','NVLink 4.0 · 900 GB/s / GPU (450/way)',false],
-     ['var(--g3)','sr-pcie','PCIe Gen5 x16 · 64 GB/s/way (CPU ↔ CX-7 ↔ GPU & 3 Sw)',true],
-     ['var(--ink)','sr-cpu','CPU interconnect (UPI · CPU 0 ↔ CPU 1)',false],
-     ['var(--g1)','sr-net','ConnectX-7 (400G) & 100 GbE · RDMA GPU ↔ CX-7',false]
+     ['var(--g3)','sr-pcie','PCIe Gen5 · 64 GB/s (CPU/GPU/Sw)',true],
+     ['var(--ink)','sr-cpu','CPU interconnect (UPI · CPU 0 ↔ 1)',false],
+     ['var(--g1)','sr-net','CX-7 (400G) & 100GbE · RDMA',false]
     ].forEach(([c,mk,txt,dsh],i)=>{
-      const ly=678+i*24;link(svg,26,ly,54,ly,c,mk,{w:2,dash:dsh});lbl(svg,62,ly+4,txt,{fs:9,c:'var(--ink)'});
+      const ly=678+i*24;link(svg,26,ly,54,ly,c,mk,{w:2,dash:dsh});lbl(svg,62,ly+4,txt,{fs:10,c:'var(--ink)'});
     });
   }
 
@@ -1624,10 +1667,10 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     else if(lv==='rack'){R(svg,250,10,260,360,'fill:var(--surface-2)',{rx:10});lbl(svg,520,30,'ONE GB200 NVL72 RACK',{b:1,fs:10.5});
       let y=18;for(let i=0;i<27;i++){const sw=i>=9&&i<18;R(svg,262,y,236,11,sw?'fill:var(--g2)':'fill:var(--g0)',{rx:2});
         if(!sw){for(let g=0;g<4;g++)R(svg,300+g*30,y+2,22,7,'fill:var(--accent)',{rx:1.5});for(let c=0;c<2;c++)R(svg,430+c*26,y+2,18,7,'fill:var(--g3)',{rx:1.5});}y+=13;}
-      lbl(svg,520,62,'18 compute trays,',{fs:11.5,c:'var(--ink)',b:1});lbl(svg,520,80,'each: 4 Blackwell GPUs',{fs:11});lbl(svg,520,96,'+ 2 Grace CPUs',{fs:11});
-      lbl(svg,520,160,'9 NVLink switch trays',{fs:11.5,c:'var(--ink)',b:1});lbl(svg,520,178,'connect all 72 GPUs',{fs:11});lbl(svg,520,194,'as one NVLink domain',{fs:11});
+      lbl(svg,520,60,'18 compute trays,',{fs:11.5,c:'var(--ink)',b:1});lbl(svg,520,79,'each: 4 Blackwell GPUs',{fs:11});lbl(svg,520,98,'+ 2 Grace CPUs',{fs:11});
+      lbl(svg,520,158,'9 NVLink switch trays',{fs:11.5,c:'var(--ink)',b:1});lbl(svg,520,177,'connect all 72 GPUs',{fs:11});lbl(svg,520,196,'as one NVLink domain',{fs:11});
       [['var(--accent)','GPU'],['var(--g3)','CPU'],['var(--g2)','NVLink switch tray']].forEach(([c,l],i)=>{R(svg,20,40+i*22,12,12,`fill:${c}`,{rx:2});lbl(svg,38,51+i*22,l,{fs:11});});
-      lbl(svg,20,140,'Trays drawn in a simple order;',{fs:10.5});lbl(svg,20,156,'the real rack interleaves them.',{fs:10.5});
+      lbl(svg,20,138,'Trays drawn in a simple order;',{fs:10.5});lbl(svg,20,157,'the real rack interleaves them.',{fs:10.5});
       stats($('#rk-stats'),[{v:'72',l:'Blackwell GPUs in one NVLink domain'},{v:'36',l:'Grace CPUs'},{v:'1.8 TB/s',l:'NVLink per GPU (both ways)'},{v:'130 TB/s',l:'total NVLink bandwidth'}]);
       $('#rk-note').innerHTML=glink('A rack-scale system: the NVLink domain grows from 8 GPUs to 72, connected by NVLink switch trays through a copper spine at the back of the rack. Models too big for 8 GPUs can now keep their heavy communication on NVLink. The whole rack is liquid-cooled.');}
     else{lbl(svg,20,24,'A CLUSTER: SERVERS ON A FAT-TREE NETWORK',{b:1,fs:10.5});
@@ -1635,7 +1678,7 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
       for(let l=0;l<8;l++){box(svg,30+l*90,150,80,34,'leaf '+l,'','var(--g1)',{fs:11});for(let s=0;s<4;s++)S('line',{x1:70+l*90,y1:150,x2:205+s*130,y2:74,style:'stroke:var(--line);stroke-width:1'},svg);}
       for(let v=0;v<4;v++){const x=40+v*180;R(svg,x,250,160,90,'fill:var(--surface-2)',{rx:8});T(svg,x+80,334,'server '+v,{'text-anchor':'middle',style:'font-weight:700;font-size:11.5px'});}
       for(let v=0;v<4;v++){const x=40+v*180;for(let g=0;g<8;g++)S('line',{x1:x+15+g*19,y1:262,x2:70+g*90,y2:184,style:`stroke:${PAL(g)};stroke-width:1.2;opacity:.7`},svg);}
-      for(let v=0;v<4;v++){const x=40+v*180;for(let g=0;g<8;g++){R(svg,x+8+g*19,262,15,52,'fill:var(--g0)',{rx:2});T(svg,x+15.5+g*19,292,String(g),{'text-anchor':'middle',style:'font-size:9px;font-weight:700;fill:var(--on-fill)'});}}
+      for(let v=0;v<4;v++){const x=40+v*180;for(let g=0;g<8;g++){R(svg,x+8+g*19,262,15,52,'fill:var(--g0)',{rx:2});T(svg,x+15.5+g*19,292,String(g),{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-fill)'});}}
       lbl(svg,20,365,'"Rail-optimised": GPU g of every server connects to leaf g, so GPU g talks to GPU g elsewhere in one switch hop.',{fs:10.5});
       stats($('#rk-stats'),[{v:'1 hop',l:'between same-numbered GPUs (same leaf)'},{v:'3 hops',l:'leaf → spine → leaf otherwise'},{v:'InfiniBand / Ethernet',l:'400–800 Gb/s per link today'}]);
       $('#rk-note').innerHTML=glink('Beyond one NVLink domain, servers or racks connect through a <b>fat tree</b> of switches: leaf switches near the servers, spine switches above them, with enough links that every server can send at full speed at once. Large training jobs place their communication so the heaviest traffic stays on NVLink and the rest crosses as few switch hops as possible.');}
@@ -1676,7 +1719,7 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
   function render(){clear(svg);const {ev,end,bwdEnd}=plan(),sc=600/80,x0=130;
     lbl(svg,x0,20,'TIME (illustrative) · one GPU of many',{b:1,fs:10.5});
     [['compute stream',40],['NCCL stream',110]].forEach(([n,y])=>{T(svg,x0-8,y+22,n,{'text-anchor':'end',style:'font-size:11px;font-weight:700'});R(svg,x0,y,600,40,'fill:var(--surface-2)',{rx:6});});
-    ev.forEach(e=>{if(e.s>=t)return;const y=e.lane?114:44,w=(Math.min(e.e,t)-e.s)*sc;R(svg,x0+e.s*sc,y,Math.max(w-1,1),32,`fill:${e.c}`,{rx:3});if(w>26&&e.lane===0)T(svg,x0+e.s*sc+w/2,y+20,e.n,{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-fill)'});if(w>110&&e.lane===1)T(svg,x0+e.s*sc+w/2,y+20,e.n,{'text-anchor':'middle',style:'font-size:9.5px;font-weight:700;fill:var(--on-fill)'});});
+    ev.forEach(e=>{if(e.s>=t)return;const y=e.lane?114:44,w=(Math.min(e.e,t)-e.s)*sc;R(svg,x0+e.s*sc,y,Math.max(w-1,1),32,`fill:${e.c}`,{rx:3});if(w>26&&e.lane===0)T(svg,x0+e.s*sc+w/2,y+20,e.n,{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-fill)'});if(w>110&&e.lane===1)T(svg,x0+e.s*sc+w/2,y+20,e.n,{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-fill)'});});
     if(t<end)S('line',{x1:x0+t*sc,x2:x0+t*sc,y1:34,y2:160,style:'stroke:var(--bad);stroke-width:2'},svg);
     [['var(--g1)','forward'],['var(--accent)','backward'],[PAL(0),'gradient All-Reduce'],['var(--g3)','optimizer']].forEach(([c,l],i)=>{R(svg,x0+i*150,186,12,12,`fill:${c}`,{rx:2});lbl(svg,x0+16+i*150,197,l,{fs:10.5});});
     const exposed=end-OPT-bwdEnd;
@@ -1685,6 +1728,119 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
   function stop(){clearInterval(timer);timer=null;$('#ts-play').textContent='Play one step';}
   seg($('#ts-seg'),[{l:'Naive',v:'naive'},{l:'Bucketed + overlapped',v:'ovl'}],mode,v=>{stop();mode=v;t=999;render();});
   $('#ts-play').onclick=()=>{if(timer){stop();return;}t=0;render();$('#ts-play').textContent='Pause';const end=plan().end;timer=setInterval(()=>{t+=1;render();if(t>=end){t=999;render();stop();}},RM?15:110);};
+  render();
+})();
+
+/* ---------- 19b gradient bucketing gantt ---------- */
+(function(){
+  const svg=$('#gb-svg');
+  const LAYERS=12, TENSORS_PER_LAYER=8, TENSOR_MB=5, LAYER_MS=4.0, ALPHA_MS=0.45, BW_MB_MS=20.0, OPT_MS=3.0;
+  const TOTAL_MB=LAYERS*TENSORS_PER_LAYER*TENSOR_MB; // 480 MB
+  let capMB=25;
+  function simulate(cap){
+    // Backward runs layers 11 -> 0; each layer produces 8 tensors of 5 MB evenly across LAYER_MS
+    const bwdEnd=LAYERS*LAYER_MS; // 48.0 ms
+    const buckets=[];
+    let accMB=0, bIdx=0;
+    for(let li=0;li<LAYERS;li++){
+      const layerNum=LAYERS-1-li;
+      for(let ti=0;ti<TENSORS_PER_LAYER;ti++){
+        accMB+=TENSOR_MB;
+        const tReady=li*LAYER_MS+((ti+1)/TENSORS_PER_LAYER)*LAYER_MS;
+        const isLast=(li===LAYERS-1&&ti===TENSORS_PER_LAYER-1);
+        if(accMB>=cap||isLast){
+          buckets.push({id:++bIdx,mb:accMB,ready:tReady,lastLayer:layerNum});
+          accMB=0;
+        }
+      }
+    }
+    let ncclCur=0;
+    buckets.forEach(b=>{
+      b.start=Math.max(b.ready,ncclCur);
+      b.dur=ALPHA_MS+b.mb/BW_MB_MS;
+      b.end=b.start+b.dur;
+      ncclCur=b.end;
+    });
+    const ncclEnd=ncclCur;
+    const exposed=Math.max(0,ncclEnd-bwdEnd);
+    const totalStep=Math.max(bwdEnd,ncclEnd)+OPT_MS;
+    const alphaTotal=buckets.length*ALPHA_MS;
+    return {bwdEnd,buckets,ncclEnd,exposed,totalStep,alphaTotal};
+  }
+  function render(){
+    $('#gb-bv').textContent=capMB+' MB';
+    $('#gb-b').value=capMB;
+    const sim=simulate(capMB);
+    clear(svg);
+    const x0=122, W=620, maxT=Math.max(78,sim.totalStep*1.06), sc=W/maxT;
+    lbl(svg,x0,18,'12-LAYER BACKWARD PASS: COMPUTE STREAM vs NCCL ALLREDUCE STREAM (MS, ILLUSTRATIVE)',{b:1,fs:10.5});
+    [['Compute stream',36],['NCCL AllReduce',98]].forEach(([nm,y])=>{
+      T(svg,x0-8,y+22,nm,{'text-anchor':'end',style:'font-size:11px;font-weight:700'});
+      R(svg,x0,y,W,38,'fill:var(--surface-2)',{rx:6});
+    });
+    // Backward layers B11..B0
+    for(let li=0;li<LAYERS;li++){
+      const s=li*LAYER_MS, x=x0+s*sc, w=LAYER_MS*sc-1.2;
+      R(svg,x,40,w,30,'fill:var(--t7-indigo);opacity:.88',{rx:3});
+      if(w>18)T(svg,x+w/2,59,'B'+(LAYERS-1-li),{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-accent)'});
+    }
+    // Optimizer after max(bwdEnd, ncclEnd)
+    const optStart=Math.max(sim.bwdEnd,sim.ncclEnd);
+    R(svg,x0+optStart*sc,40,Math.max(6,OPT_MS*sc),30,'fill:var(--t7-emerald)',{rx:3});
+    T(svg,x0+optStart*sc+Math.max(6,OPT_MS*sc)/2,59,'Opt',{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-accent)'});
+    // Exposed gap bar on Compute stream
+    if(sim.exposed>0.05){
+      const gx=x0+sim.bwdEnd*sc, gw=sim.exposed*sc;
+      R(svg,gx,40,gw,30,'fill:var(--t7-rose);opacity:.28;stroke:var(--t7-rose);stroke-width:1.4;stroke-dasharray:3 2',{rx:3});
+      if(gw>48)T(svg,gx+gw/2,59,'exposed',{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--t7-rose)'});
+    }
+    // NCCL buckets
+    sim.buckets.forEach((b,idx)=>{
+      const x=x0+b.start*sc, w=Math.max(1.5,b.dur*sc-0.8);
+      const isAlpha=sim.buckets.length>=40;
+      R(svg,x,102,w,30,`fill:${isAlpha?'var(--t7-amber)':'var(--t7-cyan)'};opacity:${idx%2?0.78:0.95}`,{rx:2});
+      if(w>36)T(svg,x+w/2,121,`${b.mb}MB`,{'text-anchor':'middle',style:'font-size:10px;font-weight:700;fill:var(--on-accent)'});
+    });
+    // Backward end marker
+    S('line',{x1:x0+sim.bwdEnd*sc,x2:x0+sim.bwdEnd*sc,y1:30,y2:146,style:'stroke:var(--ink);stroke-width:1.4;stroke-dasharray:4 3'},svg);
+    T(svg,x0+sim.bwdEnd*sc,158,`bwdEnd=${sim.bwdEnd.toFixed(0)}ms`,{'text-anchor':'middle',style:'font-size:10px;font-weight:700'});
+    // Bucket-size sweep U-curve (5..400 MB) at bottom
+    const cy0=180, cw=W, ch=62;
+    R(svg,x0,cy0,cw,ch,'fill:var(--surface-2)',{rx:6});
+    T(svg,x0-8,cy0+22,'Exposed tail',{'text-anchor':'end',style:'font-size:10.5px;font-weight:700'});
+    T(svg,x0-8,cy0+42,'vs bucket size',{'text-anchor':'end',style:'font-size:10px;fill:var(--muted)'});
+    const samples=[];
+    for(let mb=5;mb<=400;mb+=5){samples.push({mb,exp:simulate(mb).exposed});}
+    const maxExp=Math.max(...samples.map(s=>s.exp),1);
+    const pts=samples.map(s=>{
+      const px=x0+8+((s.mb-5)/395)*(cw-16);
+      const py=cy0+ch-10-(s.exp/maxExp)*(ch-22);
+      return `${px.toFixed(1)},${py.toFixed(1)}`;
+    }).join(' ');
+    S('polyline',{points:pts,style:'fill:none;stroke:var(--t7-indigo);stroke-width:2'},svg);
+    const curX=x0+8+((capMB-5)/395)*(cw-16);
+    const curY=cy0+ch-10-(sim.exposed/maxExp)*(ch-22);
+    S('circle',{cx:curX,cy:curY,r:5,style:`fill:${sim.exposed>8?'var(--t7-rose)':'var(--t7-emerald)'};stroke:var(--surface);stroke-width:1.5`},svg);
+    T(svg,x0+10,cy0+ch+14,'5 MB (α-bound)',{style:'font-size:10px;fill:var(--muted)'});
+    T(svg,x0+cw/2,cy0+ch+14,'25 MB DDP sweet spot',{'text-anchor':'middle',style:'font-size:10px;fill:var(--t7-emerald);font-weight:700'});
+    T(svg,x0+cw-10,cy0+ch+14,'400 MB (tail-bound)',{'text-anchor':'end',style:'font-size:10px;fill:var(--muted)'});
+
+    const sumMB=sim.buckets.reduce((a,b)=>a+b.mb,0);
+    $('#gb-formula').textContent=`Buckets = ${sim.buckets.length} (${TOTAL_MB} MB total)   |   Launch α = ${sim.buckets.length}×${ALPHA_MS} = ${sim.alphaTotal.toFixed(1)} ms + Transfer ${TOTAL_MB}/${BW_MB_MS} = ${(TOTAL_MB/BW_MB_MS).toFixed(1)} ms   |   Exposed tail = max(0, ${sim.ncclEnd.toFixed(1)} − ${sim.bwdEnd.toFixed(1)}) = ${sim.exposed.toFixed(1)} ms`;
+    const ok=(sumMB===TOTAL_MB);
+    $('#gb-check').className='t7-check'+(ok&&sim.exposed<=8?'':' fail');
+    $('#gb-check').textContent=(sim.exposed>8?(capMB<=10?'⚠ Tiny-bucket α explosion: ':'⚠ Giant-bucket exposed tail: '):'✓ Check: ')+`Σ bucket_MB = ${sumMB} == ${TOTAL_MB} MB · exposed = ${sim.exposed.toFixed(1)} ms · total step = ${sim.totalStep.toFixed(1)} ms`;
+    stats($('#gb-stats'),[
+      {v:String(sim.buckets.length),l:'AllReduce launches',c:sim.buckets.length>40?'warn':''},
+      {v:sim.alphaTotal.toFixed(1)+' ms',l:'NCCL α startup overhead'},
+      {v:sim.exposed.toFixed(1)+' ms',l:'exposed comm tail',c:sim.exposed>8?'warn':'good'},
+      {v:sim.totalStep.toFixed(1)+' ms',l:'backward + sync + opt step'}
+    ]);
+  }
+  const PRESETS={tiny:{l:'Tiny (5 MB · α-bound)',v:5},def:{l:'DDP Default (25 MB)',v:25},giant:{l:'Giant (400 MB · tail)',v:400}};
+  seg($('#gb-presets'),Object.entries(PRESETS).map(([k,p])=>({l:p.l,v:p.v})),25,v=>{capMB=v;render();});
+  $('#gb-b').addEventListener('input',e=>{capMB=+e.target.value;render();});
+  $('#gb-reset').onclick=()=>{capMB=25;seg($('#gb-presets'),Object.entries(PRESETS).map(([k,p])=>({l:p.l,v:p.v})),25,v=>{capMB=v;render();});render();};
   render();
 })();
 
@@ -1879,47 +2035,47 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
     if(st.lv==='server'){
       svgEl.setAttribute('viewBox','0 0 740 350');
       const gN=S('g',{},svgEl);
-      box(gN,20,12,336,36,'Net Module 0 · NICs 0–3 (400G)','direct PCIe ↔ CPU 0 & GPUs 0–3',fillFor('nics','var(--g1)'),{on:st.part==='nics',fs:10.5,fs2:9});
-      box(gN,384,12,336,36,'Net Module 1 · NICs 4–7 (400G)','direct PCIe ↔ CPU 1 & GPUs 4–7',fillFor('nics','var(--g1)'),{on:st.part==='nics',fs:10.5,fs2:9});
+      box(gN,20,12,336,36,'Net Module 0 · NICs 0–3 (400G)','direct PCIe ↔ CPU 0 & GPUs 0–3',fillFor('nics','var(--g1)'),{on:st.part==='nics',fs:10.5,fs2:10});
+      box(gN,384,12,336,36,'Net Module 1 · NICs 4–7 (400G)','direct PCIe ↔ CPU 1 & GPUs 4–7',fillFor('nics','var(--g1)'),{on:st.part==='nics',fs:10.5,fs2:10});
       pick(gN,'nics');
       S('line',{x1:188,y1:48,x2:188,y2:66,style:'stroke:var(--g3);stroke-width:2;stroke-dasharray:4 3'},svgEl);
       S('line',{x1:552,y1:48,x2:552,y2:66,style:'stroke:var(--g3);stroke-width:2;stroke-dasharray:4 3'},svgEl);
-      lbl(svgEl,370,60,'GPUDirect RDMA: GPU ↔ CX-7',{a:'middle',fs:9.5,b:1,c:'var(--ink)'});
-      for(let i=0;i<8;i++){const x=i<4?20+i*85:384+(i-4)*85;pick(box(svgEl,x,68,78,44,'GPU '+i,'80 GB',fillFor('gpus','var(--g0)'),{on:st.part==='gpus',fs:10.5,fs2:8.5}),'gpus');}
+      lbl(svgEl,370,60,'GPUDirect RDMA: GPU ↔ CX-7',{a:'middle',fs:10,b:1,c:'var(--ink)'});
+      for(let i=0;i<8;i++){const x=i<4?20+i*85:384+(i-4)*85;pick(box(svgEl,x,68,78,44,'GPU '+i,'80 GB',fillFor('gpus','var(--g0)'),{on:st.part==='gpus',fs:10.5,fs2:10}),'gpus');}
       pick(box(svgEl,20,122,700,22,'NVLink 4.0 · 900 GB/s per GPU (each GPU → all 4 NVSwitches)','',fillFor('nvlink','var(--g2)'),{on:st.part==='nvlink',fs:10}),'nvlink');
       for(let q=0;q<4;q++){pick(box(svgEl,50+q*168,152,140,30,'NVSwitch '+q,'',fillFor('nvswitch','var(--g2)'),{on:st.part==='nvswitch',fs:10.5}),'nvswitch');}
-      pick(box(svgEl,270,192,200,30,'PCIe Switch 2','NVSwitch mgmt → CPU 0',fillFor('pcie','var(--g3)'),{on:st.part==='pcie',fs:10,fs2:8.5}),'pcie');
+      pick(box(svgEl,270,192,200,30,'PCIe Switch 2','NVSwitch mgmt → CPU 0',fillFor('pcie','var(--g3)'),{on:st.part==='pcie',fs:10.2,fs2:10}),'pcie');
       S('line',{x1:254,y1:254,x2:486,y2:254,style:'stroke:var(--ink);stroke-width:2.5'},svgEl);
-      lbl(svgEl,370,247,'CPU interconnect',{a:'middle',fs:9,b:1,c:'var(--ink)'});
-      pick(box(svgEl,64,232,190,44,'CPU 0 · Xeon 8480C','GPUs 0–3 · 1 TB RAM',fillFor('cpus','var(--g3)'),{on:st.part==='cpus',fs:10.5,fs2:8.5}),'cpus');
-      pick(box(svgEl,486,232,190,44,'CPU 1 · Xeon 8480C','GPUs 4–7 · 1 TB RAM',fillFor('cpus','var(--g3)'),{on:st.part==='cpus',fs:10.5,fs2:8.5}),'cpus');
-      pick(box(svgEl,20,286,96,34,'2× M.2 OS','direct CPU 0',fillFor('pcie','var(--surface-2)'),{on:st.part==='pcie',fs:9.5,fs2:8}),'pcie');
-      pick(box(svgEl,124,286,226,34,'PCIe Sw 0','4× U.2 NVMe + Dual CX-7',fillFor('pcie','var(--g3)'),{on:st.part==='pcie',fs:9.5,fs2:8}),'pcie');
-      pick(box(svgEl,390,286,226,34,'PCIe Sw 1','4× U.2 NVMe + Dual CX-7',fillFor('pcie','var(--g3)'),{on:st.part==='pcie',fs:9.5,fs2:8}),'pcie');
-      pick(box(svgEl,624,286,96,34,'100 GbE','direct CPU 1',fillFor('nics','var(--g1)'),{on:st.part==='nics',fs:9.5,fs2:8}),'nics');
+      lbl(svgEl,370,247,'CPU interconnect',{a:'middle',fs:10,b:1,c:'var(--ink)'});
+      pick(box(svgEl,64,232,190,44,'CPU 0 · Xeon 8480C','GPUs 0–3 · 1 TB RAM',fillFor('cpus','var(--g3)'),{on:st.part==='cpus',fs:10.5,fs2:10}),'cpus');
+      pick(box(svgEl,486,232,190,44,'CPU 1 · Xeon 8480C','GPUs 4–7 · 1 TB RAM',fillFor('cpus','var(--g3)'),{on:st.part==='cpus',fs:10.5,fs2:10}),'cpus');
+      pick(box(svgEl,20,286,96,34,'2× M.2 OS','direct CPU 0',fillFor('pcie','var(--surface-2)'),{on:st.part==='pcie',fs:10.2,fs2:10}),'pcie');
+      pick(box(svgEl,124,286,226,34,'PCIe Sw 0','4× U.2 NVMe + Dual CX-7',fillFor('pcie','var(--g3)'),{on:st.part==='pcie',fs:10.2,fs2:10}),'pcie');
+      pick(box(svgEl,390,286,226,34,'PCIe Sw 1','4× U.2 NVMe + Dual CX-7',fillFor('pcie','var(--g3)'),{on:st.part==='pcie',fs:10.2,fs2:10}),'pcie');
+      pick(box(svgEl,624,286,96,34,'100 GbE','direct CPU 1',fillFor('nics','var(--g1)'),{on:st.part==='nics',fs:10.2,fs2:10}),'nics');
       lbl(svgEl,370,338,'Tap any part to inspect · tap GPUs again to zoom into one H100 package',{a:'middle',fs:10});
     }else if(st.lv==='package'){
       svgEl.setAttribute('viewBox','0 0 740 310');
-      pick(box(svgEl,16,14,708,282,'Silicon interposer & substrate','',fillFor('interposer','var(--surface-2)'),{on:st.part==='interposer',fs:10}),'interposer');
+      const gInt=S('g',{},svgEl);R(gInt,16,14,708,282,`fill:${fillFor('interposer','var(--surface-2)')};stroke:${st.part==='interposer'?'var(--ink)':'var(--line)'};stroke-width:${st.part==='interposer'?2.2:1.2}`,{rx:10});lbl(gInt,370,289,'Silicon interposer & substrate',{a:'middle',b:1,fs:10,c:st.part==='interposer'?'var(--accent)':'var(--muted)'});pick(gInt,'interposer');
       R(svgEl,120,34,500,240,'fill:var(--surface);stroke:var(--line)',{rx:10});
       pick(box(svgEl,134,46,472,28,'GPU work distributor (CUDA front end)','',fillFor('frontend','var(--g2)'),{on:st.part==='frontend',fs:11}),'frontend');
       pick(box(svgEl,134,84,472,110,'8 GPCs · 132 active SMs (66 TPCs)','tap again to zoom into one SM',fillFor('gpcs','var(--g3)'),{on:st.part==='gpcs',fs:13,fs2:10}),'gpcs');
       pick(box(svgEl,134,204,472,44,'L2 cache · 50 MB (shared by all 132 SMs)','',fillFor('l2','var(--g1)'),{on:st.part==='l2',fs:11.5}),'l2');
       [[30,40,1,'HBM3 0'],[30,118,1,'HBM3 1'],[30,196,1,'HBM3 2'],[634,40,1,'HBM3 3'],[634,118,1,'HBM3 4'],[634,196,0,'6th site']].forEach(([x,y,on,t])=>{
-        if(on)pick(box(svgEl,x,y,76,66,t,'16 GB',fillFor('hbm','var(--g0)'),{on:st.part==='hbm',fs:10.5,fs2:9.5}),'hbm');
-        else pick(box(svgEl,x,y,76,66,t,'unused',fillFor('hbm6','var(--surface-2)'),{on:st.part==='hbm6',dash:true,fs:10,fs2:9}),'hbm6');
+        if(on)pick(box(svgEl,x,y,76,66,t,'16 GB',fillFor('hbm','var(--g0)'),{on:st.part==='hbm',fs:10.5,fs2:10}),'hbm');
+        else pick(box(svgEl,x,y,76,66,t,'unused',fillFor('hbm6','var(--surface-2)'),{on:st.part==='hbm6',dash:true,fs:10,fs2:10}),'hbm6');
       });
     }else{
       svgEl.setAttribute('viewBox','0 0 740 310');
       for(let p=0;p<4;p++){const x=16+p*179;R(svgEl,x,14,171,190,'fill:var(--surface);stroke:var(--line)',{rx:8});
-        pick(box(svgEl,x+6,22,159,22,'Sched + Dispatch','1/part',fillFor('sched','var(--g2)'),{on:st.part==='sched',fs:9,fs2:8}),'sched');
-        pick(box(svgEl,x+6,48,159,22,'Register file 64 KB','',fillFor('reg','var(--g1)'),{on:st.part==='reg',fs:9.5}),'reg');
-        pick(box(svgEl,x+6,74,159,24,'32 FP32 cores','',fillFor('fp32','var(--g3)'),{on:st.part==='fp32',fs:9.5}),'fp32');
-        pick(box(svgEl,x+6,102,77,22,'16 INT32','',fillFor('int32','var(--g3)'),{on:st.part==='int32',fs:9}),'int32');
-        pick(box(svgEl,x+88,102,77,22,'16 FP64','',fillFor('fp64','var(--g3)'),{on:st.part==='fp64',fs:9}),'fp64');
-        pick(box(svgEl,x+6,128,159,28,'Tensor Core (4th-gen)','',fillFor('tc','var(--accent)'),{on:st.part==='tc',fs:9.5}),'tc');
-        pick(box(svgEl,x+6,162,77,28,'4 SFU','',fillFor('sfu','var(--g0)'),{on:st.part==='sfu',fs:9}),'sfu');
-        pick(box(svgEl,x+88,162,77,28,'8 LD/ST','',fillFor('ldst','var(--surface-2)'),{on:st.part==='ldst',fs:9}),'ldst');
+        pick(box(svgEl,x+6,22,159,22,'Sched + Dispatch','1/part',fillFor('sched','var(--g2)'),{on:st.part==='sched',fs:10,fs2:10}),'sched');
+        pick(box(svgEl,x+6,48,159,22,'Register file 64 KB','',fillFor('reg','var(--g1)'),{on:st.part==='reg',fs:10}),'reg');
+        pick(box(svgEl,x+6,74,159,24,'32 FP32 cores','',fillFor('fp32','var(--g3)'),{on:st.part==='fp32',fs:10}),'fp32');
+        pick(box(svgEl,x+6,102,77,22,'16 INT32','',fillFor('int32','var(--g3)'),{on:st.part==='int32',fs:10}),'int32');
+        pick(box(svgEl,x+88,102,77,22,'16 FP64','',fillFor('fp64','var(--g3)'),{on:st.part==='fp64',fs:10}),'fp64');
+        pick(box(svgEl,x+6,128,159,28,'Tensor Core (4th-gen)','',fillFor('tc','var(--accent)'),{on:st.part==='tc',fs:10}),'tc');
+        pick(box(svgEl,x+6,162,77,28,'4 SFU','',fillFor('sfu','var(--g0)'),{on:st.part==='sfu',fs:10}),'sfu');
+        pick(box(svgEl,x+88,162,77,28,'8 LD/ST','',fillFor('ldst','var(--surface-2)'),{on:st.part==='ldst',fs:10}),'ldst');
       }
       pick(box(svgEl,16,212,440,36,'L1 cache + shared memory · 256 KB (up to 228 KB shared)','',fillFor('smem','var(--g1)'),{on:st.part==='smem',fs:10.5}),'smem');
       pick(box(svgEl,466,212,258,36,'TMA · 1 / SM (async tile copy)','',fillFor('tma','var(--g0)'),{on:st.part==='tma',fs:10.5}),'tma');
