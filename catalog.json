@@ -1,44 +1,295 @@
 {
-  "categories": [
+  "topics": [
     {
       "id": "foundations",
-      "title": "Foundations",
-      "desc": "How a transformer works, built up from attention and positions."
+      "title": "Transformer Foundations",
+      "shortTitle": "Foundations",
+      "colorKey": "accent",
+      "desc": "How a transformer works, from positional encodings and attention up to full architectures.",
+      "subtopics": [
+        {
+          "id": "attention-rope",
+          "label": "Attention & RoPE"
+        },
+        {
+          "id": "architectures",
+          "label": "End-to-End Architectures"
+        }
+      ]
     },
     {
       "id": "training",
-      "title": "Training",
-      "desc": "Turning data into a model: pretraining, fine-tuning, RL, and the GPUs and jobs it runs on."
-    },
-    {
-      "id": "practice",
-      "title": "ML engineering practice",
-      "desc": "Shipping and running ML systems: pipelines, metrics, monitoring, skew and iteration."
+      "title": "Training & Fine-Tuning",
+      "shortTitle": "Training",
+      "colorKey": "g0",
+      "desc": "Pretraining, post-training (SFT, RLHF, DPO, GRPO), and distributed multi-GPU training.",
+      "subtopics": [
+        {
+          "id": "pre-post-training",
+          "label": "Pretraining & Post-Training"
+        },
+        {
+          "id": "distributed-training",
+          "label": "Distributed Training"
+        }
+      ]
     },
     {
       "id": "inference",
-      "title": "Inference and serving",
-      "desc": "Running a trained model fast: KV cache, batching, paged memory, speculative decoding, serving engines."
+      "title": "Inference & Serving",
+      "shortTitle": "Inference",
+      "colorKey": "cyan",
+      "desc": "KV cache memory, continuous batching, speculative decoding, compilers, serving routing, and GPU sizing.",
+      "subtopics": [
+        {
+          "id": "kv-memory",
+          "label": "KV Cache & Paged Memory"
+        },
+        {
+          "id": "batching-spec",
+          "label": "Batching & Speculative Decoding"
+        },
+        {
+          "id": "compilers-cuda",
+          "label": "Compilers & CUDA Graphs"
+        },
+        {
+          "id": "serving-arch",
+          "label": "Disaggregated Serving & Routing"
+        },
+        {
+          "id": "sizing-vllm",
+          "label": "vLLM & GPU Sizing"
+        }
+      ]
     },
     {
-      "id": "retrieval",
-      "title": "Retrieval and RAG",
-      "desc": "Grounding answers in your documents: indexing, keyword and vector search, reranking, evaluation."
+      "id": "gpus-systems",
+      "title": "GPUs & Hardware Systems",
+      "shortTitle": "GPUs & Systems",
+      "colorKey": "blue",
+      "desc": "GPU silicon, warps, matmul tiling, collectives, networking, and load-testing reliability.",
+      "subtopics": [
+        {
+          "id": "gpu-kernels",
+          "label": "GPU Silicon, Warps & GEMM"
+        },
+        {
+          "id": "collectives-net",
+          "label": "Collectives & Networking"
+        },
+        {
+          "id": "load-reliability",
+          "label": "Load Testing & Reliability"
+        }
+      ]
     },
     {
       "id": "numbers",
-      "title": "Numbers and quantization",
-      "desc": "How numbers are stored, and how models are shrunk to fewer bits."
+      "title": "Numbers & Quantization",
+      "shortTitle": "Quantization",
+      "colorKey": "g4",
+      "desc": "Floating-point formats (FP32, BF16, FP8, FP4) and low-bit / vector quantization.",
+      "subtopics": [
+        {
+          "id": "floating-point",
+          "label": "Floating Point: FP32/BF16/FP8/FP4"
+        },
+        {
+          "id": "low-bit-quant",
+          "label": "Low-Bit & Vector Quantization"
+        }
+      ]
     },
     {
-      "id": "systems",
-      "title": "GPUs and production systems",
-      "desc": "The hardware stack under the models, and how to test services under load."
+      "id": "retrieval-ranking",
+      "title": "Retrieval, Search & Ranking",
+      "shortTitle": "Retrieval & Ranking",
+      "colorKey": "g1",
+      "desc": "RAG, hybrid BM25 + dense search, ANN vector indexes, and multi-stage recommendations & ranking.",
+      "subtopics": [
+        {
+          "id": "rag-hybrid",
+          "label": "RAG & Hybrid Search"
+        },
+        {
+          "id": "vector-indexes",
+          "label": "Vector Indexes & ANN"
+        },
+        {
+          "id": "recs-ranking",
+          "label": "Recommendations & Ranking"
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "title": "Agents & AI Engineering",
+      "shortTitle": "Agents",
+      "colorKey": "g5",
+      "desc": "Agent loops, tool use, orchestration patterns, evaluations, and personal AI workflows.",
+      "subtopics": [
+        {
+          "id": "agent-loops",
+          "label": "Agent Loops, Tools & Guardrails"
+        },
+        {
+          "id": "agent-design-evals",
+          "label": "Agent System Design & Evals"
+        },
+        {
+          "id": "ai-workflows",
+          "label": "Personal AI Workflows"
+        }
+      ]
+    },
+    {
+      "id": "prod-ml",
+      "title": "Production ML & Experimentation",
+      "shortTitle": "Production ML",
+      "colorKey": "g6",
+      "desc": "Production ML engineering, training-serving skew, streaming features, and online experiments.",
+      "subtopics": [
+        {
+          "id": "ml-eng-skew",
+          "label": "ML Engineering & Skew"
+        },
+        {
+          "id": "streaming-features",
+          "label": "Streaming Features & Feature Stores"
+        },
+        {
+          "id": "experiments-evals",
+          "label": "Online A/B Testing & Evals"
+        }
+      ]
     },
     {
       "id": "classical",
       "title": "Classical ML",
-      "desc": "Regression, classification and boosting on small tables: from raw rows to a trained model, one step at a time."
+      "shortTitle": "Classical ML",
+      "colorKey": "g3",
+      "desc": "Tabular regression, classification, trees, boosting, calibration, losses, validation, ranking, and SHAP.",
+      "subtopics": [
+        {
+          "id": "core-models",
+          "label": "Linear, Logistic & Trees"
+        },
+        {
+          "id": "features-tuning",
+          "label": "Features, Validation & Tuning"
+        },
+        {
+          "id": "metrics-losses",
+          "label": "Metrics, Calibration & Losses"
+        },
+        {
+          "id": "forecast-rank-shap",
+          "label": "Forecasting, Ranking & SHAP"
+        }
+      ]
+    },
+    {
+      "id": "benchmarks-guides",
+      "title": "Benchmarks & Guides",
+      "shortTitle": "Benchmarks & Guides",
+      "colorKey": "g2",
+      "desc": "Frontier model capability-vs-price comparisons and practical consumer guides.",
+      "subtopics": [
+        {
+          "id": "frontier-pricing",
+          "label": "Frontier Models & Pricing"
+        },
+        {
+          "id": "practical-guides",
+          "label": "Consumer & Practical Guides"
+        }
+      ]
+    }
+  ],
+  "_upcoming": [
+    {
+      "path": "3d/gpu-collectives/",
+      "section": "3d",
+      "topics": [
+        "training",
+        "gpus-systems"
+      ],
+      "subtopics": [
+        "distributed-training",
+        "collectives-net"
+      ]
+    },
+    {
+      "path": "explainers/hybrid-search-visualized/",
+      "section": "explainers",
+      "topics": [
+        "retrieval-ranking"
+      ],
+      "subtopics": [
+        "rag-hybrid"
+      ]
+    },
+    {
+      "path": "explainers/vector-indexes-visualized/",
+      "section": "explainers",
+      "topics": [
+        "retrieval-ranking"
+      ],
+      "subtopics": [
+        "vector-indexes"
+      ]
+    },
+    {
+      "path": "system-design/real-time-ranking/",
+      "section": "systemDesign",
+      "topics": [
+        "retrieval-ranking"
+      ],
+      "subtopics": [
+        "recs-ranking"
+      ]
+    },
+    {
+      "path": "explainers/agentic-ai-visualized/",
+      "section": "explainers",
+      "topics": [
+        "agents"
+      ],
+      "subtopics": [
+        "agent-loops"
+      ]
+    },
+    {
+      "path": "system-design/investigation-agent/",
+      "section": "systemDesign",
+      "topics": [
+        "agents"
+      ],
+      "subtopics": [
+        "agent-loops",
+        "agent-design-evals"
+      ]
+    },
+    {
+      "path": "explainers/streaming-features-visualized/",
+      "section": "explainers",
+      "topics": [
+        "prod-ml"
+      ],
+      "subtopics": [
+        "streaming-features"
+      ]
+    },
+    {
+      "path": "explainers/online-experiments-visualized/",
+      "section": "explainers",
+      "topics": [
+        "prod-ml"
+      ],
+      "subtopics": [
+        "experiments-evals"
+      ]
     }
   ],
   "explainers": [
@@ -46,7 +297,6 @@
       "path": "explainers/rope/",
       "title": "RoPE: rotary positional embeddings from scratch",
       "desc": "Why rotating query and key pairs encodes relative position, built up from one pair.",
-      "category": "foundations",
       "kind": "notebook",
       "tags": [
         "attention",
@@ -55,13 +305,18 @@
       "keywords": [
         "rotary",
         "positional encoding"
+      ],
+      "topics": [
+        "foundations"
+      ],
+      "subtopics": [
+        "attention-rope"
       ]
     },
     {
       "path": "explainers/attention-transformer/",
       "title": "Attention Is All You Need: step-by-step visual guide",
       "desc": "The 2017 transformer paper traced on one real input, end to end.",
-      "category": "foundations",
       "kind": "notebook",
       "tags": [
         "attention",
@@ -72,13 +327,19 @@
         "self-attention",
         "multi-head",
         "transformer"
+      ],
+      "topics": [
+        "foundations"
+      ],
+      "subtopics": [
+        "attention-rope",
+        "architectures"
       ]
     },
     {
       "path": "explainers/llm-training-visualized/",
       "title": "LLM Training, Visualized",
       "desc": "Pretraining, SFT, annotation, RLHF, DPO, GRPO, memory math, multi-GPU strategies, and running jobs on Slurm, Kubernetes and Ray.",
-      "category": "training",
       "kind": "interactive",
       "tags": [
         "training",
@@ -104,13 +365,21 @@
         "annotation",
         "kappa",
         "chinchilla"
+      ],
+      "topics": [
+        "training",
+        "gpus-systems"
+      ],
+      "subtopics": [
+        "pre-post-training",
+        "distributed-training",
+        "collectives-net"
       ]
     },
     {
       "path": "explainers/nanogpt-from-scratch/",
       "title": "nanoGPT From Scratch: watch a transformer learn",
       "desc": "Train a small GPT in NumPy with hand-written backprop.",
-      "category": "training",
       "kind": "notebook",
       "tags": [
         "training",
@@ -120,13 +389,20 @@
         "backprop",
         "gpt",
         "numpy"
+      ],
+      "topics": [
+        "training",
+        "foundations"
+      ],
+      "subtopics": [
+        "pre-post-training",
+        "architectures"
       ]
     },
     {
       "path": "explainers/rules-of-ml-visualized/",
       "title": "Rules of ML, Visualized",
       "desc": "Martin Zinkevich's 43 Rules of Machine Learning: pipelines, independent tests, freshness, proxy objectives, Rule 21 feature scaling, model deltas, training-serving skew, and mapping to LLM systems today.",
-      "category": "practice",
       "kind": "interactive",
       "tags": [
         "ml engineering",
@@ -151,13 +427,19 @@
         "monitoring",
         "heuristic",
         "ensemble"
+      ],
+      "topics": [
+        "prod-ml"
+      ],
+      "subtopics": [
+        "ml-eng-skew",
+        "experiments-evals"
       ]
     },
     {
       "path": "explainers/vllm-model-chooser-visualized/",
       "title": "vLLM Model Chooser, Visualized",
       "desc": "How vLLM Model Chooser decides whether an LLM fits on a GPU setup: weights, memory budget, KV cache geometry, sliding windows, FP8 KV, dual format check, tight headroom, concurrency, and multi-GPU scaling.",
-      "category": "inference",
       "kind": "interactive",
       "tags": [
         "inference",
@@ -177,13 +459,21 @@
         "nvfp4",
         "mxfp4",
         "tensor parallel"
+      ],
+      "topics": [
+        "inference",
+        "numbers"
+      ],
+      "subtopics": [
+        "sizing-vllm",
+        "kv-memory",
+        "floating-point"
       ]
     },
     {
       "path": "explainers/llm-serving-visualized/",
       "title": "Real-Time LLM Serving, Visualized",
       "desc": "From one GPU to a 405B prefill and decode pool: memory math, cluster bandwidth, parallelism, prefill versus decode, disaggregated serving, KV-aware routing, the software stack, autoscaling and failures.",
-      "category": "inference",
       "kind": "interactive",
       "tags": [
         "inference",
@@ -214,13 +504,22 @@
         "autoscaling",
         "405b",
         "b200"
+      ],
+      "topics": [
+        "inference",
+        "gpus-systems"
+      ],
+      "subtopics": [
+        "serving-arch",
+        "batching-spec",
+        "collectives-net",
+        "load-reliability"
       ]
     },
     {
       "path": "explainers/llm-inference-visualized/",
       "title": "LLM Inference, Visualized",
       "desc": "The transformer, attention, KV cache, batching, parallelism, disaggregated serving and every other serving trick, as live step-through figures.",
-      "category": "inference",
       "kind": "interactive",
       "tags": [
         "inference",
@@ -242,13 +541,22 @@
         "lora",
         "moe",
         "flashattention"
+      ],
+      "topics": [
+        "inference",
+        "foundations"
+      ],
+      "subtopics": [
+        "kv-memory",
+        "batching-spec",
+        "serving-arch",
+        "attention-rope"
       ]
     },
     {
       "path": "explainers/torch-compile-cuda-graphs/",
       "title": "torch.compile & CUDA Graphs, Visualized",
-      "desc": "Dynamo bytecode tracing, FX graphs, guards, AOTAutograd, Inductor Triton fusion, CUDA Graph capture/replay, CUDAGraph Trees, shape bucketing, VRAM pools, and pod cold-start caching.",
-      "category": "inference",
+      "desc": "15-chapter interactive guide: why serving GPUs wait, PCIe/DMA & pinned memory, CUDA streams & overlap, Dynamo/Inductor/Triton compilation, CUDA Graphs & CUDAGraph Trees, shape bucketing, VRAM pools, cold start, MPS/MIG multi-worker sharing, and profiling.",
       "kind": "interactive",
       "tags": [
         "inference",
@@ -268,14 +576,25 @@
         "fx graph",
         "dynamic shapes",
         "buckets",
-        "cold start"
+        "cold start",
+        "pinned memory",
+        "cuda streams",
+        "mps",
+        "mig"
+      ],
+      "topics": [
+        "inference",
+        "gpus-systems"
+      ],
+      "subtopics": [
+        "compilers-cuda",
+        "gpu-kernels"
       ]
     },
     {
       "path": "explainers/vllm-memory/visual/",
       "title": "vLLM Memory, Visualized",
       "desc": "vLLM's GPU memory lifecycle as an interactive page, with the explainer's Python running in the browser.",
-      "category": "inference",
       "kind": "interactive",
       "tags": [
         "inference",
@@ -288,13 +607,19 @@
         "kv cache",
         "preemption",
         "profile run"
+      ],
+      "topics": [
+        "inference"
+      ],
+      "subtopics": [
+        "kv-memory",
+        "sizing-vllm"
       ]
     },
     {
       "path": "explainers/vllm-memory/",
       "title": "vLLM GPU Memory: from startup profiling to serving requests",
       "desc": "Profile run, KV pool sizing, scheduler steps and preemption, traced through one executed notebook.",
-      "category": "inference",
       "kind": "notebook",
       "tags": [
         "inference",
@@ -306,13 +631,19 @@
         "gpu memory",
         "kv cache",
         "preemption"
+      ],
+      "topics": [
+        "inference"
+      ],
+      "subtopics": [
+        "kv-memory",
+        "sizing-vllm"
       ]
     },
     {
       "path": "explainers/inference-engine/",
       "title": "A Tiny Inference Engine: paged KV cache + speculative decoding",
       "desc": "A paged KV cache and speculative decoding built from scratch and run end to end.",
-      "category": "inference",
       "kind": "notebook",
       "tags": [
         "inference",
@@ -322,13 +653,19 @@
       "keywords": [
         "paged kv cache",
         "speculative decoding"
+      ],
+      "topics": [
+        "inference"
+      ],
+      "subtopics": [
+        "kv-memory",
+        "batching-spec"
       ]
     },
     {
       "path": "explainers/continuous-batching/",
       "title": "Continuous Batching: keep the batch full",
       "desc": "A request scheduler that swaps finished sequences out mid-batch, measured against static batching.",
-      "category": "inference",
       "kind": "notebook",
       "tags": [
         "inference",
@@ -337,13 +674,18 @@
       "keywords": [
         "scheduler",
         "batching"
+      ],
+      "topics": [
+        "inference"
+      ],
+      "subtopics": [
+        "batching-spec"
       ]
     },
     {
       "path": "explainers/kv-cache/",
       "title": "The KV Cache: make generation fast without changing the answer",
       "desc": "Builds on nanoGPT to cache keys and values, and checks the output is identical.",
-      "category": "inference",
       "kind": "notebook",
       "tags": [
         "inference",
@@ -352,13 +694,18 @@
       "keywords": [
         "kv cache",
         "decoding"
+      ],
+      "topics": [
+        "inference"
+      ],
+      "subtopics": [
+        "kv-memory"
       ]
     },
     {
       "path": "explainers/rag-visualized/",
       "title": "RAG, Visualized",
       "desc": "Retrieval-augmented generation on one real document: parsing, chunking, BM25 and the inverted index, embeddings, HNSW, hybrid search, reranking, prompts, evaluation.",
-      "category": "retrieval",
       "kind": "interactive",
       "tags": [
         "retrieval",
@@ -384,13 +731,19 @@
         "ndcg",
         "graphrag",
         "colbert"
+      ],
+      "topics": [
+        "retrieval-ranking"
+      ],
+      "subtopics": [
+        "rag-hybrid",
+        "vector-indexes"
       ]
     },
     {
       "path": "explainers/number-formats-visualized/",
       "title": "Number Formats, Visualized",
       "desc": "From binary and hex to FP32, BF16, FP16, FP8 and FP4: how numbers are encoded, range vs precision, overflow, rounding, casting, INT8/INT4 quantization, MXFP4/NVFP4, loss scaling, TFLOPS, and a converter for any number.",
-      "category": "numbers",
       "kind": "interactive",
       "tags": [
         "number formats",
@@ -412,13 +765,19 @@
         "floating point",
         "two's complement",
         "loss scaling"
+      ],
+      "topics": [
+        "numbers"
+      ],
+      "subtopics": [
+        "floating-point",
+        "low-bit-quant"
       ]
     },
     {
       "path": "explainers/additive-inference/",
       "title": "Inference Without Multiplying: how a 1.7-bit model works",
       "desc": "Ternary weights turn matrix multiplies into additions (Mach-1 / BitNet style).",
-      "category": "numbers",
       "kind": "notebook",
       "tags": [
         "inference",
@@ -428,13 +787,18 @@
         "bitnet",
         "ternary",
         "1.58-bit"
+      ],
+      "topics": [
+        "numbers"
+      ],
+      "subtopics": [
+        "low-bit-quant"
       ]
     },
     {
       "path": "explainers/turbo-quant/",
       "title": "TurboQuant: step-by-step visual guide",
       "desc": "The ICLR 2026 vector-quantization method, worked through on real vectors.",
-      "category": "numbers",
       "kind": "notebook",
       "tags": [
         "quantization",
@@ -443,13 +807,20 @@
       "keywords": [
         "vector quantization",
         "kv cache compression"
+      ],
+      "topics": [
+        "numbers",
+        "retrieval-ranking"
+      ],
+      "subtopics": [
+        "low-bit-quant",
+        "vector-indexes"
       ]
     },
     {
       "path": "explainers/load-testing-visualized/",
       "title": "Load Testing, Visualized",
       "desc": "Open vs closed load and coordinated omission, arrival patterns, queueing laws, the six test types, what to watch (CPU throttling, GC, GPU metrics, probes), sizing, autoscaling lag, guardrails and LLM serving, as live simulations.",
-      "category": "systems",
       "kind": "interactive",
       "tags": [
         "load testing",
@@ -468,13 +839,20 @@
         "itl",
         "goodput",
         "throttling"
+      ],
+      "topics": [
+        "gpus-systems",
+        "prod-ml"
+      ],
+      "subtopics": [
+        "load-reliability",
+        "ml-eng-skew"
       ]
     },
     {
       "path": "explainers/gpu-stack-visualized/",
       "title": "The GPU Stack, Visualized",
       "desc": "From your code to the silicon for training and inference: kernels, CUDA, SMs, warps, tensor cores, HBM/L2 and coalescing, kernel optimization and fusion, NVLink, All-Reduce, racks.",
-      "category": "systems",
       "kind": "interactive",
       "tags": [
         "inference",
@@ -496,13 +874,19 @@
         "nccl",
         "ptx",
         "cuda graphs"
+      ],
+      "topics": [
+        "gpus-systems"
+      ],
+      "subtopics": [
+        "gpu-kernels",
+        "collectives-net"
       ]
     },
     {
       "path": "explainers/classical-ml/linear-regression/",
       "title": "Linear Regression: from data to a model",
       "desc": "Fit a line by gradient descent, watch the loss surface in 3D, then add ridge and lasso.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -515,13 +899,18 @@
         "lasso",
         "least squares",
         "r squared"
+      ],
+      "topics": [
+        "classical"
+      ],
+      "subtopics": [
+        "core-models"
       ]
     },
     {
       "path": "explainers/classical-ml/logistic-regression/",
       "title": "Logistic and Softmax Regression",
       "desc": "Turn scores into probabilities, train on log loss, and see the probability surface in 3D.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -534,13 +923,18 @@
         "decision boundary",
         "threshold",
         "classification"
+      ],
+      "topics": [
+        "classical"
+      ],
+      "subtopics": [
+        "core-models"
       ]
     },
     {
       "path": "explainers/classical-ml/decision-trees/",
       "title": "Decision Trees and Random Forests",
       "desc": "Grow a tree split by split with Gini and entropy, then average many trees into a forest.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -552,13 +946,18 @@
         "random forest",
         "bagging",
         "split"
+      ],
+      "topics": [
+        "classical"
+      ],
+      "subtopics": [
+        "core-models"
       ]
     },
     {
       "path": "explainers/classical-ml/gradient-boosting/",
       "title": "Gradient Boosting: XGBoost, LightGBM, CatBoost",
       "desc": "Add small trees that each fit the gradient, with leaf weights, split gain and early stopping.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -572,13 +971,18 @@
         "early stopping",
         "learning rate",
         "boosting"
+      ],
+      "topics": [
+        "classical"
+      ],
+      "subtopics": [
+        "core-models"
       ]
     },
     {
       "path": "explainers/classical-ml/validation/",
       "title": "Splits, Leakage and Overfitting",
       "desc": "Watch validation error turn up as a model overfits, compare random, k-fold and time splits, and catch leakage.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -594,13 +998,20 @@
         "underfitting",
         "bias variance",
         "polynomial degree"
+      ],
+      "topics": [
+        "classical",
+        "prod-ml"
+      ],
+      "subtopics": [
+        "features-tuning",
+        "ml-eng-skew"
       ]
     },
     {
       "path": "explainers/classical-ml/metrics/",
       "title": "Metrics, Thresholds and Class Imbalance",
       "desc": "Slide a threshold over rare-fraud scores and watch the confusion matrix, ROC and precision–recall curves, and the cheapest cutoff.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -618,13 +1029,20 @@
         "class imbalance",
         "cost-sensitive",
         "accuracy paradox"
+      ],
+      "topics": [
+        "classical",
+        "prod-ml"
+      ],
+      "subtopics": [
+        "metrics-losses",
+        "experiments-evals"
       ]
     },
     {
       "path": "explainers/classical-ml/features/",
       "title": "Preparing Features",
       "desc": "Scale, encode, fill gaps and transform features on a small house-price table, and watch validation error drop step by step.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -641,13 +1059,18 @@
         "log transform",
         "polynomial features",
         "preprocessing"
+      ],
+      "topics": [
+        "classical"
+      ],
+      "subtopics": [
+        "features-tuning"
       ]
     },
     {
       "path": "explainers/classical-ml/forecasting/",
       "title": "Forecasting with Regressors",
       "desc": "Turn a sales series into a table, backtest on future weeks, compare boosted trees with baselines and put an interval on the forecast.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -665,13 +1088,18 @@
         "wape",
         "seasonality",
         "differencing"
+      ],
+      "topics": [
+        "classical"
+      ],
+      "subtopics": [
+        "forecast-rank-shap"
       ]
     },
     {
       "path": "explainers/classical-ml/calibration/",
       "title": "Probability Calibration: making probabilities honest",
       "desc": "Check predicted risk with reliability diagrams, Brier score and log loss, calibrate with Platt scaling, isotonic regression and temperature scaling, and choose cost-aware cutoffs.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -690,13 +1118,20 @@
         "temperature scaling",
         "auc",
         "cost-sensitive"
+      ],
+      "topics": [
+        "classical",
+        "prod-ml"
+      ],
+      "subtopics": [
+        "metrics-losses",
+        "experiments-evals"
       ]
     },
     {
       "path": "explainers/classical-ml/ranking/",
       "title": "Learning to Rank: put the best answer first",
       "desc": "Reorder search results to inspect Precision@k, MRR and NDCG, compare pointwise, pairwise and lambda gradients, and train linear rankers and LambdaMART on query-level splits.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -714,13 +1149,20 @@
         "lambdamart",
         "query split",
         "relevance"
+      ],
+      "topics": [
+        "classical",
+        "retrieval-ranking"
+      ],
+      "subtopics": [
+        "forecast-rank-shap",
+        "recs-ranking"
       ]
     },
     {
       "path": "explainers/classical-ml/tuning-ensembles/",
       "title": "Tuning and Combining Models",
       "desc": "Compare grid, random and Bayesian hyperparameter search with successive halving, combine diverse models by averaging, bagging and out-of-fold stacking, and check selection optimism on a sealed test set.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -740,13 +1182,18 @@
         "error correlation",
         "selection optimism",
         "test set"
+      ],
+      "topics": [
+        "classical"
+      ],
+      "subtopics": [
+        "features-tuning"
       ]
     },
     {
       "path": "explainers/classical-ml/explainability/",
       "title": "Explaining Predictions",
       "desc": "Compute exact Shapley values on a house-price model, inspect waterfalls and interactions, compare interventional and conditional backgrounds, and see how proxies and leakage skew attributions.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -765,13 +1212,18 @@
         "correlated features",
         "interaction",
         "data leakage"
+      ],
+      "topics": [
+        "classical"
+      ],
+      "subtopics": [
+        "forecast-rank-shap"
       ]
     },
     {
       "path": "explainers/classical-ml/losses/",
       "title": "Losses for Counts, Amounts and Outliers",
       "desc": "Match losses to counts, zero-heavy claims and outliers via likelihoods, derivatives and 3D loss bowls, then fit quantile bands and log-link Poisson and Tweedie models.",
-      "category": "classical",
       "kind": "interactive",
       "tags": [
         "classical-ml"
@@ -791,6 +1243,12 @@
         "outliers",
         "3d loss surface",
         "prediction interval"
+      ],
+      "topics": [
+        "classical"
+      ],
+      "subtopics": [
+        "metrics-losses"
       ]
     }
   ],
@@ -799,7 +1257,6 @@
       "path": "3d/transformer/",
       "title": "The Transformer in 3D",
       "desc": "A tiny model, end to end: from words to the next word. Watch it play, or stop at any part and look inside.",
-      "category": "foundations",
       "tags": [
         "transformer",
         "attention",
@@ -813,13 +1270,19 @@
         "self-attention",
         "residual",
         "logits"
+      ],
+      "topics": [
+        "foundations"
+      ],
+      "subtopics": [
+        "architectures",
+        "attention-rope"
       ]
     },
     {
       "path": "3d/matmul-cube-3d/",
       "title": "The Matmul Cube: one GPU matrix multiply in 3D",
       "desc": "A matrix multiply folded into a 3D cube: one output is a column, work is the volume, and a GPU tile walks down k through shared memory and tensor cores.",
-      "category": "systems",
       "tags": [
         "systems",
         "3d"
@@ -835,13 +1298,18 @@
         "thread block",
         "3d",
         "three.js"
+      ],
+      "topics": [
+        "gpus-systems"
+      ],
+      "subtopics": [
+        "gpu-kernels"
       ]
     },
     {
       "path": "3d/kv-cache-3d-prototype/",
       "title": "KV Cache in 3D (prototype)",
       "desc": "Prototype: one request's KV cache in 3D. Watch decoding fill it, see it paged in GPU memory, pull out a layer, then pinch into one block and one number.",
-      "category": "inference",
       "tags": [
         "inference",
         "3d"
@@ -857,6 +1325,14 @@
         "bf16 bits",
         "key outliers",
         "decode"
+      ],
+      "topics": [
+        "inference",
+        "numbers"
+      ],
+      "subtopics": [
+        "kv-memory",
+        "floating-point"
       ]
     }
   ],
@@ -865,7 +1341,6 @@
       "path": "system-design/image-recommendation/",
       "title": "Design an Image-Based Recommendation System",
       "desc": "Paste a photo and get personalized recommendations in ~100 ms using Two-Tower ANN retrieval and a Cross-Encoder ranker.",
-      "category": "ML & AI systems",
       "date": "2026-12-07",
       "tags": [
         "two-tower",
@@ -883,6 +1358,13 @@
         "cross-encoder",
         "kafka",
         "recommendation"
+      ],
+      "topics": [
+        "retrieval-ranking"
+      ],
+      "subtopics": [
+        "recs-ranking",
+        "vector-indexes"
       ]
     }
   ],
@@ -903,6 +1385,12 @@
         "artificial analysis",
         "efficient frontier",
         "interactive"
+      ],
+      "topics": [
+        "benchmarks-guides"
+      ],
+      "subtopics": [
+        "frontier-pricing"
       ]
     },
     {
@@ -924,6 +1412,14 @@
         "fp8",
         "nvfp4",
         "concurrency"
+      ],
+      "topics": [
+        "inference",
+        "numbers"
+      ],
+      "subtopics": [
+        "sizing-vllm",
+        "floating-point"
       ]
     }
   ],
@@ -947,6 +1443,13 @@
         "a2a",
         "evals",
         "pass^k"
+      ],
+      "topics": [
+        "agents"
+      ],
+      "subtopics": [
+        "agent-design-evals",
+        "agent-loops"
       ]
     },
     {
@@ -965,6 +1468,15 @@
         "decode",
         "pagedattention",
         "speculative decoding"
+      ],
+      "topics": [
+        "inference",
+        "foundations"
+      ],
+      "subtopics": [
+        "kv-memory",
+        "batching-spec",
+        "attention-rope"
       ]
     },
     {
@@ -984,6 +1496,12 @@
         "prime lite",
         "myjio",
         "voucher"
+      ],
+      "topics": [
+        "benchmarks-guides"
+      ],
+      "subtopics": [
+        "practical-guides"
       ]
     },
     {
@@ -1002,6 +1520,12 @@
         "sonnet 5",
         "grok 4.5",
         "pricing"
+      ],
+      "topics": [
+        "benchmarks-guides"
+      ],
+      "subtopics": [
+        "frontier-pricing"
       ]
     },
     {
@@ -1020,6 +1544,12 @@
         "kimi k3",
         "open weights",
         "moonshot"
+      ],
+      "topics": [
+        "benchmarks-guides"
+      ],
+      "subtopics": [
+        "frontier-pricing"
       ]
     },
     {
@@ -1040,6 +1570,12 @@
         "sol",
         "terra",
         "luna"
+      ],
+      "topics": [
+        "benchmarks-guides"
+      ],
+      "subtopics": [
+        "frontier-pricing"
       ]
     },
     {
@@ -1058,6 +1594,12 @@
         "frontier",
         "open-weight",
         "efficiency"
+      ],
+      "topics": [
+        "benchmarks-guides"
+      ],
+      "subtopics": [
+        "frontier-pricing"
       ]
     },
     {
@@ -1077,6 +1619,12 @@
         "gpt-5.5",
         "long context",
         "ultra mode"
+      ],
+      "topics": [
+        "benchmarks-guides"
+      ],
+      "subtopics": [
+        "frontier-pricing"
       ]
     },
     {
@@ -1095,6 +1643,16 @@
         "nanogpt",
         "paged attention",
         "continuous batching"
+      ],
+      "topics": [
+        "inference",
+        "foundations"
+      ],
+      "subtopics": [
+        "kv-memory",
+        "batching-spec",
+        "attention-rope",
+        "architectures"
       ]
     },
     {
@@ -1114,6 +1672,14 @@
         "opencode",
         "rover",
         "wireguard"
+      ],
+      "topics": [
+        "agents",
+        "benchmarks-guides"
+      ],
+      "subtopics": [
+        "ai-workflows",
+        "practical-guides"
       ]
     },
     {
@@ -1132,6 +1698,12 @@
         "medium",
         "publishing",
         "workflow"
+      ],
+      "topics": [
+        "agents"
+      ],
+      "subtopics": [
+        "ai-workflows"
       ]
     },
     {
@@ -1150,6 +1722,12 @@
         "vram",
         "kv cache",
         "quantization"
+      ],
+      "topics": [
+        "inference"
+      ],
+      "subtopics": [
+        "sizing-vllm"
       ]
     }
   ],
@@ -1170,6 +1748,20 @@
         "answers",
         "flashcards",
         "system design"
+      ],
+      "topics": [
+        "prod-ml",
+        "training",
+        "inference",
+        "gpus-systems",
+        "retrieval-ranking"
+      ],
+      "subtopics": [
+        "ml-eng-skew",
+        "distributed-training",
+        "serving-arch",
+        "collectives-net",
+        "recs-ranking"
       ]
     }
   ]

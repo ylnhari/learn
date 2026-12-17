@@ -17,12 +17,21 @@
 <body class="home">
   <div class="home-layout" id="home-layout">
     <div class="sidebar-scrim" id="sidebar-scrim" aria-hidden="true"></div>
-    <aside class="home-sidebar" id="home-sidebar" aria-label="Portal navigation and filters" tabindex="-1">
+    <aside class="home-sidebar" id="home-sidebar" aria-label="Browse and filters" tabindex="-1">
       <div class="sidebar-inner">
+        <div class="sidebar-drawer-head">
+          <span class="sidebar-drawer-title">Browse &amp; Filters</span>
+          <div class="sidebar-drawer-actions">
+            <button type="button" class="sidebar-drawer-clear" id="sb-drawer-clear" hidden>Clear</button>
+            <button type="button" class="sidebar-drawer-close" id="sb-drawer-close" aria-label="Close filters">Done</button>
+          </div>
+        </div>
         <div class="sidebar-scroll">
           <div class="sidebar-group">
-            <div class="sidebar-heading" id="sb-heading-browse">Browse</div>
-            <nav class="sidebar-nav" id="sec-pills" aria-labelledby="sb-heading-browse"></nav>
+            <button type="button" class="sidebar-all-btn is-active" id="sb-all-btn" aria-pressed="true">
+              <span class="sidebar-label">All topics</span>
+              <span class="sec-pill-cnt" id="sb-all-count">—</span>
+            </button>
           </div>
           <div class="sidebar-group sidebar-group--topics" id="sb-topics-group">
             <button type="button" class="sidebar-heading sidebar-heading--toggle" id="sb-topics-toggle" aria-expanded="true" aria-controls="sb-topics-collapse">
@@ -33,7 +42,7 @@
             </button>
             <div class="sidebar-collapse" id="sb-topics-collapse">
               <div class="sidebar-collapse-inner">
-                <div class="sidebar-topics" id="topic-chips" role="group" aria-labelledby="sb-topics-toggle"></div>
+                <div class="sidebar-topics" id="sb-topics-list" role="group" aria-labelledby="sb-topics-toggle"></div>
               </div>
             </div>
           </div>
@@ -74,13 +83,6 @@
           <button id="search-clear" class="search-clear" type="button" hidden>Clear</button>
           <span class="search-kbd" aria-hidden="true">/</span>
         </div>
-
-        <div class="hero-stats" id="hero-stats" aria-label="Section counts">
-          <a class="hero-stat" href="#explainers"><b id="stat-explainers">—</b><span>Explainers</span></a>
-          <a class="hero-stat" href="#3d"><b id="stat-3d">—</b><span>3D</span></a>
-          <a class="hero-stat" href="#tools"><b id="stat-tools">—</b><span>Tools</span></a>
-          <a class="hero-stat" href="#blog"><b id="stat-blog">—</b><span>Blog</span></a>
-        </div>
       </div>
 
       <div class="kmap-stage" id="kmap-stage">
@@ -96,6 +98,7 @@
                 <button class="kmap-btn" id="kmap-mode-2d" type="button" aria-pressed="false">2D</button>
               </div>
               <button class="kmap-reset" id="kmap-reset" type="button">Reset</button>
+              <button class="kmap-clear" id="kmap-clear-filters" type="button" hidden>Clear filters</button>
             </div>
           </div>
 
@@ -113,22 +116,38 @@
         </div>
 
         <div class="kmap-legend-bar">
-          <div class="kmap-legend" id="kmap-legend" aria-hidden="true"></div>
-          <div class="kmap-hint" aria-hidden="true">Drag to orbit · click node</div>
+          <div class="kmap-legend" id="kmap-legend" role="group" aria-label="Filter by topic"></div>
+          <div class="kmap-hint-row">
+            <span class="kmap-hint">Drag to orbit · click node</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="paths-band" id="learning-paths" aria-labelledby="paths-title">
-      <div class="paths-head">
-        <div class="paths-label-wrap">
-          <span class="paths-kicker" id="paths-kicker">Start here</span>
-          <h2 class="paths-title" id="paths-title">Learning paths</h2>
+    <section class="paths-band" id="learning-paths" aria-label="Guided learning paths">
+      <div class="paths-bar">
+        <div class="paths-bar-copy">
+          <span class="paths-kicker" id="paths-kicker">Guided entry</span>
+          <span class="paths-summary" id="paths-summary">New here? Explore guided learning paths</span>
         </div>
-        <span class="paths-active-label" id="paths-active-label"></span>
+        <div class="paths-bar-actions">
+          <button class="paths-toggle-btn" id="paths-toggle-btn" type="button" aria-expanded="false" aria-controls="paths-drawer">Explore paths →</button>
+          <button class="paths-close-btn" id="paths-close-btn" type="button" hidden>Hide</button>
+        </div>
       </div>
-      <div class="path-flow" id="path-flow"></div>
+      <div class="paths-drawer" id="paths-drawer" hidden>
+        <div class="paths-choices" id="paths-choices" role="group" aria-label="Select a learning path"></div>
+        <div class="path-flow" id="path-flow"></div>
+      </div>
     </section>
+
+    <div class="subtopic-bar" id="subtopic-bar" hidden>
+      <div class="subtopic-bar-head">
+        <span class="subtopic-bar-label" id="subtopic-bar-label">Topic</span>
+        <span class="subtopic-bar-count" id="subtopic-bar-count"></span>
+      </div>
+      <div class="subtopic-pills" id="subtopic-pills" role="group" aria-label="Filter by subtopic"></div>
+    </div>
 
     <div id="catalog-sections">
       <section class="portal-section" id="explainers" aria-labelledby="h-explainers">

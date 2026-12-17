@@ -154,28 +154,54 @@
     var inner = document.createElement('div');
     inner.className = 'site-bar-inner';
 
-    if (isHome) {
-      var menuBtn = document.createElement('button');
-      menuBtn.type = 'button';
-      menuBtn.id = 'site-menu-btn';
-      menuBtn.className = 'site-menu-btn';
-      menuBtn.setAttribute('aria-label', 'Toggle menu');
-      menuBtn.setAttribute('aria-expanded', 'false');
-      menuBtn.setAttribute('aria-controls', 'home-sidebar');
-      menuBtn.innerHTML =
-        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-          '<line x1="4" y1="6" x2="20" y2="6"/>' +
-          '<line x1="4" y1="12" x2="20" y2="12"/>' +
-          '<line x1="4" y1="18" x2="20" y2="18"/>' +
-        '</svg>';
-      inner.appendChild(menuBtn);
-    }
-
     var brand = document.createElement('a');
     brand.className = 'site-brand';
     brand.href = HOME_HREF;
     brand.textContent = 'Learn';
     inner.appendChild(brand);
+
+    if (isHome) {
+      var homeNavScroll = document.createElement('nav');
+      homeNavScroll.className = 'site-nav-scroll site-nav-scroll--home';
+      homeNavScroll.setAttribute('aria-label', 'Formats');
+
+      var homeMainGroup = document.createElement('div');
+      homeMainGroup.className = 'site-nav-main';
+      sections.forEach(function (pair) {
+        var a = document.createElement('a');
+        a.className = 'site-link';
+        a.href = '#' + pair[0];
+        a.setAttribute('data-section', pair[0]);
+        var lbl = document.createElement('span');
+        lbl.className = 'site-link-label';
+        lbl.textContent = pair[1];
+        var cnt = document.createElement('span');
+        cnt.className = 'site-link-cnt';
+        cnt.id = 'top-cnt-' + pair[0];
+        cnt.textContent = '0';
+        a.appendChild(lbl);
+        a.appendChild(cnt);
+        homeMainGroup.appendChild(a);
+      });
+      homeNavScroll.appendChild(homeMainGroup);
+      inner.appendChild(homeNavScroll);
+
+      var menuBtn = document.createElement('button');
+      menuBtn.type = 'button';
+      menuBtn.id = 'site-menu-btn';
+      menuBtn.className = 'site-menu-btn';
+      menuBtn.setAttribute('aria-label', 'Filters');
+      menuBtn.setAttribute('aria-expanded', 'false');
+      menuBtn.setAttribute('aria-controls', 'home-sidebar');
+      menuBtn.innerHTML =
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<line x1="4" y1="6" x2="20" y2="6"/>' +
+          '<line x1="7" y1="12" x2="17" y2="12"/>' +
+          '<line x1="10" y1="18" x2="14" y2="18"/>' +
+        '</svg>' +
+        '<span class="site-menu-label" id="site-menu-label">Filters</span>';
+      inner.appendChild(menuBtn);
+    }
 
     if (!isHome) {
       var navScroll = document.createElement('nav');
