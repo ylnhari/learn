@@ -38,7 +38,7 @@ b.k{color:var(--k)} b.v{color:var(--v)}
 .top>*{pointer-events:auto}
 .brand{font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;letter-spacing:.02em}
 .top h1{font-size:15px;font-weight:650;margin:0;letter-spacing:-.01em}
-.proto{font:700 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--p);border:1px solid var(--p);border-radius:999px;padding:2px 7px;margin-left:6px;vertical-align:2px}
+.proto{font:700 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--p);border:1px solid var(--p);border-radius:999px;padding:2px 7px;margin-left:-4px;vertical-align:2px}
 .top .sp{flex:1}
 .iconbtn{font:inherit;font-size:13px;color:var(--ink);background:var(--chip);border:1px solid var(--card-line);border-radius:999px;padding:6px 12px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .iconbtn:hover{border-color:var(--p)}
@@ -47,6 +47,7 @@ b.k{color:var(--k)} b.v{color:var(--v)}
 .stage{position:relative;height:calc(100vh - var(--site-bar-h, 0px));height:calc(100dvh - var(--site-bar-h, 0px));min-height:0;overflow:hidden;
   background:radial-gradient(120% 90% at 55% 40%,var(--bg0) 0%,var(--bg0) 30%,var(--bg1) 100%)}
 #c3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+#c3d:focus-visible{outline:2px solid var(--p);outline-offset:-3px}
 #c3d:active{cursor:grabbing}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lb{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap;font-size:12.5px;font-weight:600;color:var(--muted);visibility:hidden}
@@ -128,7 +129,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 24px 40px;font-size:13px;color:v
 <div class="stage" id="stage">
   <div class="top">
     <a class="brand" href="../../#3d">3D</a>
-    <h1>KV Cache in 3D<span class="proto">prototype</span></h1>
+    <h1>KV Cache in 3D</h1><span class="proto">prototype</span>
     <span class="sp"></span>
   </div>
   <div class="canvaswrap" id="cw">
@@ -142,9 +143,9 @@ footer{max-width:1180px;margin:0 auto;padding:0 24px 40px;font-size:13px;color:v
   <div class="card" id="card" aria-live="polite">
     <!-- level 0: the whole cache -->
     <div id="lv0">
-      <div class="kicker"><span>Whole cache · Llama-3.1-8B</span><a href="#cube">link</a></div>
+      <div class="kicker"><span id="model-id">Whole cache · Llama-3.1-8B (BF16)</span><a href="#cube">link</a></div>
       <h2>One request's KV cache</h2>
-      <p>For every token it reads, the model stores a <b class="k">key</b> and a <b class="v">value</b> in every layer and every key/value head, so it never has to recompute them. One cube is one 16-token block of one layer and one head.</p>
+      <p id="lv0-intro">For every token it reads, the model stores a <b class="k">key</b> and a <b class="v">value</b> in every layer and every key/value head, so it never has to recompute them. Each cube is one 16-token block of one layer and one head for either <b class="k">K</b> or <b class="v">V</b> (a single K or V slice, not both).</p>
       <div class="stats" id="stats"></div>
       <div class="row"><span class="lab">tokens</span><input type="range" id="t-r" min="1" max="2048" step="1" value="200" aria-label="Tokens in the request"><output id="t-v">200</output></div>
       <div class="row"><span class="lab">decode</span><button class="btn pri" id="play" type="button">▶ Play</button><span class="seg" id="speed" role="group" aria-label="Animation speed"></span></div>
@@ -183,9 +184,9 @@ footer{max-width:1180px;margin:0 auto;padding:0 24px 40px;font-size:13px;color:v
   <div class="wrap">
     <section id="cube">
       <h2>What you are looking at</h2>
-      <p>The model is <strong>Llama-3.1-8B</strong>: 32 layers, each with 8 key/value heads of 128 numbers, stored in BF16 (2 bytes a number). Its 32 query heads share those 8, which is called grouped-query attention (GQA).</p>
-      <p><strong>Across</strong> are tokens, in blocks of 16: vLLM, the serving engine, hands out memory one 16-token block at a time. <strong>Up</strong> are the layers; <b class="k">keys</b> and <b class="v">values</b> are two towers, side by side on a wide screen and stacked on a phone. <strong>Deep</strong> are the heads. The last block is only partly full; its empty part is still reserved.</p>
-      <p>The sizes are exact. The numbers inside a cube are made up, with a realistic shape: a few key channels much larger than the rest.</p>
+      <p id="cube-model">The default model is <strong>Llama-3.1-8B</strong>: 32 layers, each with 8 key/value heads of 128 numbers, stored in BF16 (2 bytes a number). Its 32 query heads share those 8, which is called grouped-query attention (GQA).</p>
+      <p><strong>Across</strong> are tokens, in blocks of <span id="cube-block">16</span>: vLLM, the serving engine, hands out memory one block at a time. <strong>Up</strong> are the layers; <b class="k">keys</b> and <b class="v">values</b> are two towers, side by side on a wide screen and stacked on a phone. <strong>Deep</strong> are the heads. Each cube is a single <b class="k">K</b> or <b class="v">V</b> slice for one block, one layer, and one head. The last block is only partly full; its empty part is still reserved.</p>
+      <p>The memory sizes are exact. The numbers inside a cube are synthetic samples with a realistic shape: a few key channels much larger than the rest.</p>
     </section>
     <section id="explore">
       <h2>Things to try</h2>
@@ -193,14 +194,19 @@ footer{max-width:1180px;margin:0 auto;padding:0 24px 40px;font-size:13px;color:v
         <li><strong>Play</strong> decoding: each new token reads every layer from the bottom up, then writes one more key and value in each.</li>
         <li>Switch <strong>layout</strong> to GPU memory: the blocks scatter into free slots, the way PagedAttention stores them.</li>
         <li><strong>Pull out</strong> one layer or one head to see it on its own.</li>
-        <li><strong>Tap or pinch into a cube</strong> to see the 16 × 128 numbers it holds, then tap one number to see its 16 bits.</li>
+        <li><strong>Tap or pinch into a cube</strong> to see the <span id="explore-dim">16 × 128</span> synthetic numbers it holds, then tap one number to see its bits.</li>
       </ul>
+    </section>
+    <section id="go-deeper">
+      <h2>Go deeper</h2>
+      <p>See how KV blocks fit into total GPU VRAM and multi-request batching in <a href="../../explainers/vllm-memory/visual/">vLLM Memory, Visualized</a>.</p>
+      <p>Explore BF16, FP8 (E4M3), FP32, and IEEE ties-to-even rounding bit by bit in <a href="../../explainers/number-formats-visualized/">Number Formats, Visualized</a>.</p>
     </section>
   </div>
   <div class="runwrap">
     <section id="run">
       <h2>Run the formula</h2>
-      <p>Every size on this page comes from these lines. Press <strong>Run</strong> and real Python (Pyodide) runs them in your browser. Change <code>TOKENS</code>, <code>LAYERS</code>, <code>KV_HEADS</code>, <code>BLOCK</code> or <code>BYTES = 1</code> (an FP8 cache, 8-bit floats) and run again: the 3D view rebuilds from what Python computed, and the bits view switches format.</p>
+      <p>Every size on this page comes from these lines. Press <strong>Run</strong> and real Python (Pyodide) runs them in your browser. Change <code>TOKENS</code>, <code>LAYERS</code>, <code>KV_HEADS</code>, <code>BLOCK</code> or <code>BYTES = 1</code> (FP8 E4M3, 8-bit floats saturating at ±448) and run again: the 3D view and model label rebuild from what Python computed, and the bits view switches format.</p>
       <p>Python downloads only when you press Run (a few MB, first run only).</p>
       <div class="row"><button class="btn pri" id="py-run" type="button">▶ Run</button><button class="btn" id="py-reset" type="button">Reset code</button><span id="py-status" style="font-family:var(--mono);font-size:12px;color:var(--muted)">not started</span></div>
     </section>
@@ -209,7 +215,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 24px 40px;font-size:13px;color:v
       <pre class="log" id="py-out">Press Run.</pre>
     </section>
   </div>
-  <footer>Model shape from Llama-3.1-8B's Hugging Face config.</footer>
+  <footer>Default model shape from Llama-3.1-8B's Hugging Face config.</footer>
 </div>
 
 <script>/* if the 3D library cannot be downloaded, show the flat picture instead of an empty stage */
@@ -236,6 +242,20 @@ function seg(box,opts,init,cb){box.innerHTML='';opts.forEach(o=>{const b=documen
 const UI={show:'both',hl:'none',hlIdx:0,view:'3d',lay:'order'};
 function refreshText(){
   const c=calc();
+  const fmtName=S.BYTES===1?'FP8 (E4M3)':S.BYTES>=4?'FP32':'BF16';
+  const isLlamaShape=S.LAYERS===DEF.LAYERS&&S.KV_HEADS===DEF.KV_HEADS&&S.HEAD_DIM===DEF.HEAD_DIM;
+  const modelLabel=isLlamaShape
+    ?(S.BYTES===DEF.BYTES?'Llama-3.1-8B (BF16)':`Llama-3.1-8B shape (${fmtName})`)
+    :`Custom shape (${S.LAYERS}L · ${S.KV_HEADS} KV heads · ${S.HEAD_DIM}d · ${fmtName})`;
+  const mid=$('#model-id');if(mid)mid.textContent='Whole cache · '+modelLabel;
+  const intro=$('#lv0-intro');
+  if(intro)intro.innerHTML=`For every token it reads, the model stores a <b class="k">key</b> and a <b class="v">value</b> in every layer and every key/value head, so it never has to recompute them. Each cube is one ${S.BLOCK}-token block of one layer and one head for either <b class="k">K</b> or <b class="v">V</b> (a single K or V slice, not both).`;
+  const cm=$('#cube-model');
+  if(cm)cm.innerHTML=isLlamaShape
+    ?`The model shape is <strong>Llama-3.1-8B</strong>: ${S.LAYERS} layers, each with ${S.KV_HEADS} key/value heads of ${S.HEAD_DIM} numbers, stored in ${fmtName} (${S.BYTES} ${S.BYTES===1?'byte':'bytes'} a number). Its 32 query heads share those 8, which is called grouped-query attention (GQA).`
+    :`Current custom geometry: <strong>${S.LAYERS} layers</strong>, each with ${S.KV_HEADS} key/value heads of ${S.HEAD_DIM} numbers, stored in ${fmtName} (${S.BYTES} ${S.BYTES===1?'byte':'bytes'} per number), with ${S.BLOCK} tokens per block.`;
+  const cb=$('#cube-block');if(cb)cb.textContent=String(S.BLOCK);
+  const ed=$('#explore-dim');if(ed)ed.textContent=`${Math.min(S.BLOCK,32)} × ${Math.min(S.HEAD_DIM,256)}`;
   $('#t-v').textContent=fmt(S.TOKENS);
   const st=[{v:fmt(S.TOKENS),l:`tokens in ${fmt(c.blocks)} blocks`},{v:bytesStr(c.used),l:'keys + values stored'},{v:bytesStr(c.perTok),l:'per token'}];
   $('#stats').innerHTML=st.map(s=>`<div class="stat"><b>${s.v}</b><span>${s.l}</span></div>`).join('');
@@ -266,7 +286,7 @@ return {S,DEF,UI,MAX_SHOW,MAXT,$,fmt,bytesStr,calc,seg,refreshText,drawFallback,
 })();
 
 /* ---------- Python drives the 3D view ---------- */
-(function(){const {S,$}=KV;
+(function(){const {S,DEF,$}=KV;
 const PYCODE=`# Llama-3.1-8B in BF16. Change any number, press Run, and the 3D view follows.
 LAYERS   = 32     # transformer layers
 KV_HEADS = 8      # key/value heads per layer (GQA: 32 query heads share them)
@@ -304,7 +324,9 @@ $('#py-run').onclick=async()=>{$('#py-run').disabled=true;let buf='',ns=null;
     KV.refreshText();}
   catch(e){out.textContent=py?buf+tidy(String(e.message||e)):String(e.message||e);st.textContent=py?'error in the code (see output)':'Python could not load here (offline, or the CDN is blocked).';loading=py?loading:null;}
   finally{if(ns)ns.destroy();$('#py-run').disabled=false;}};
-$('#py-reset').onclick=()=>{ta.value=PYCODE;};})();
+$('#py-reset').onclick=()=>{ta.value=PYCODE;Object.assign(S,DEF);$('#t-r').value=Math.min(KV.MAXT,S.TOKENS);
+  if(KV.view)KV.view.rebuild();else if(!$('#fallback').hidden)KV.drawFallback('3D is off here.');
+  KV.refreshText();out.textContent='Press Run.';st.textContent='not started';};})();
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -571,18 +593,20 @@ function rawValue(kind,l,h,t,d){
     return g*(ch===21?0.55:0.27);}
   return g*0.3;
 }
-/* number formats: sign, exponent bits, fraction bits, bias */
+/* number formats: sign, exponent bits, fraction bits, bias (round-to-nearest, ties-to-even) */
 function fmtSpec(){return S.BYTES===1?{n:'FP8 (E4M3)',E:4,M:3,B:7,fp8:true}:S.BYTES>=4?{n:'FP32',E:8,M:23,B:127}:{n:'BF16',E:8,M:7,B:127};}
+function roundTiesToEven(x){const f=Math.floor(x),d=x-f;if(d>0.5)return f+1;if(d<0.5)return f;return f%2?f+1:f;}
 function encode(v,F){
-  const s=v<0||Object.is(v,-0)?1:0,a=Math.abs(v),M1=2**F.M;let e=0,m=0;
-  if(a>0){let x=Math.floor(Math.log2(a));
-    if(x<1-F.B){m=Math.round(a/2**(1-F.B)*M1);if(m>=M1){e=1;m=0;}}
-    else{m=Math.round((a/2**x-1)*M1);if(m>=M1){m=0;x++;}e=x+F.B;}
+  const s=v<0||Object.is(v,-0)?1:0,a=Math.abs(v),M1=2**F.M;let e=0,m=0,sat=false;
+  if(a>0){let x=Math.floor(Math.log2(a));while(a<2**x)x--;while(a>=2**(x+1))x++;
+    if(x<1-F.B){m=roundTiesToEven(a/2**(1-F.B)*M1);if(m>=M1){e=1;m=0;}}
+    else{m=roundTiesToEven((a/2**x-1)*M1);if(m>=M1){m=0;x++;}e=x+F.B;}
     const emax=F.fp8?15:2**F.E-2,mmax=F.fp8?6:M1-1;
-    if(e>emax||(e===emax&&m>mmax)){e=emax;m=mmax;}}
+    const maxVal=(1+mmax/M1)*2**(emax-F.B);
+    if(e>emax||(e===emax&&m>mmax)||a>maxVal){if(e>emax||(e===emax&&m>mmax)){e=emax;m=mmax;}sat=true;}}
   const val=(s?-1:1)*(e===0?m/M1*2**(1-F.B):(1+m/M1)*2**(e-F.B));
   const bits=[s];for(let i=F.E-1;i>=0;i--)bits.push(e>>i&1);for(let i=F.M-1;i>=0;i--)bits.push(Math.floor(m/2**i)%2);
-  return {s,e,m,val,bits};
+  return {s,e,m,val,bits,sat};
 }
 const WORDS=('The cache keeps a key and a value for every token the model has read so the next token can look back at all of them '+
  'without doing that work again . When a new word is written the model reads every stored key in every layer , scores how much each one matters , '+
@@ -798,7 +822,7 @@ function makeWorld(){
     const l0=st.level===0&&!st.leaving,X=lay.ext.x/2,Y=lay.ext.y/2,Z=lay.ext.z/2,top=UI.view==='top';
     const kY=towerY('K')+(L-1)*PY/2-lay.center.y,vY=(L-1)*PY/2-lay.center.y,tw=towerW();
     const kP=SIDE?tmpV.clone().set(tw/2-PX/2-lay.center.x,Y+1.0,Z):new THREE.Vector3(-X-2.4,kY,Z),vP=SIDE?new THREE.Vector3(tw+GAPX+tw/2-PX/2-lay.center.x,Y+1.0,Z):new THREE.Vector3(-X-2.4,vY,Z);
-    place(lab('ax','ax',lay.m>0.5?'GPU memory, one slot per block →':'tokens, 16 per block →'),tmpV.set(SIDE?tw/2-PX/2-lay.center.x:0,-Y-0.9,Z+0.6),l0);
+    place(lab('ax','ax',lay.m>0.5?'GPU memory, one slot per block →':`tokens, ${S.BLOCK} per block →`),tmpV.set(SIDE?tw/2-PX/2-lay.center.x:0,-Y-0.9,Z+0.6),l0);
     place(lab('ay','ax','layers ↑'),tmpV.set(-X-1.6,Y+0.6,Z),l0&&!top);
     place(lab('az','ax','heads'),tmpV.set(X+1.4,-Y,0),l0&&UI.view!=='front');
     place(lab('k','pill k','K · keys'),kP,l0&&UI.show!=='V'&&(SIDE||!top));
@@ -911,8 +935,8 @@ function makeWorld(){
       $('#l1-body').innerHTML=`Each row is one token's ${o.k==='K'?'key':'value'} for this head: ${S.HEAD_DIM} numbers. Bar height and colour show each number. Tap a bar to read it.`+
         (filled<S.BLOCK?` Only ${filled} of the ${S.BLOCK} rows are written yet; the flat grey rows are reserved for the next tokens.`:'');
       $('#l1-note').textContent=o.k==='K'
-        ?'The tall bars in the same columns in every row are real: in trained models a few key channels carry much larger numbers than the rest. That is one reason an 8-bit cache needs care.'
-        :'Values look more even than keys. Attention mixes these rows, weighted by how well each key matched the new token.';
+        ?'These values are synthetic, modeled on a real pattern: in trained models a few key channels carry much larger numbers than the rest, which is why an 8-bit cache needs care.'
+        :'These values are synthetic, modeled on a real pattern: values look more even than keys. Attention mixes these rows, weighted by how well each key matched the new token.';
       $('#kv-sw').textContent=o.k==='K'?'Show values':'Show keys';
       $('#l-dn').disabled=o.l===0;$('#l-up').disabled=o.l===L-1;$('#h-dn').disabled=o.h===0;$('#h-up').disabled=o.h===H-1;
     }
@@ -929,8 +953,9 @@ function makeWorld(){
         :`${sgn} × 2^(${E.e} − ${F.B}) × (1 + ${E.m}/${M1}) = ${fmtNum(E.val)}`;
       const c2=calc();
       $('#l2-body').innerHTML=`Token ${t+1} (“${word(t)}”), layer ${o.l+1}, head ${o.h+1}, ${o.k==='K'?'key':'value'} number ${c+1} of ${S.HEAD_DIM}. `+
-        `The model computed <b>${raw.toPrecision(6)}</b>; storing it in ${S.BYTES*8} bits rounds it to ${fmtNum(E.val)}. `+
-        `This cube holds ${fmt(S.BLOCK*S.HEAD_DIM)} of these; the whole cache holds ${fmt(c2.numbers)}.`;
+        `Synthetic sample value <b>${raw.toPrecision(6)}</b>; round-to-nearest, ties-to-even in ${F.n} gives ${fmtNum(E.val)}${E.sat?' (saturated to max finite)':''}. `+
+        (F.fp8?'FP8 (E4M3) has no infinity (exponent 15, mantissa 7 is NaN), so magnitudes above 448 saturate to ±448. ':'')+
+        `This single-${o.k} cube holds ${fmt(S.BLOCK*S.HEAD_DIM)} numbers; the whole cache holds ${fmt(c2.numbers)}.`;
     }
     $('#hint').textContent=st.level===0?'Drag to turn · tap a cube, or pinch into it, to open it':st.level===1?'Tap a bar, or pinch into it · pinch out or Esc to go back':'Pinch out or Esc to go back';
   }
@@ -1037,9 +1062,10 @@ function makeWorld(){
   $('#kv-sw').onclick=()=>reopen(st.open.k==='K'?'V':'K',st.open.l,st.open.h);
 
   function rebuild(){
-    if(st.level>0){st.level=0;pick.visible=false;PL.u=0;PL.uTo=0;writePlate();st.tf=st.tfTo=1;setOpacity(1);outline.material.opacity=0;ui();}
+    const wasOpen=st.level>0;
+    if(wasOpen){st.level=0;pick.visible=false;PL.u=0;PL.uTo=0;writePlate();st.tf=st.tfTo=1;setOpacity(1);outline.material.opacity=0;fly.t=1;ui();}
     build();planMemory(calc().shownBlocks);writeTowers();colourTowers();writeGlow();hlSync();
-    if(!userMoved){const v=viewFor(UI.view);camera.position.copy(v.pos);controls.target.copy(v.tgt);}
+    if(wasOpen||!userMoved){const v=viewFor(UI.view);camera.position.copy(v.pos);controls.target.copy(v.tgt);controls.update();fly.t=1;}
     kick();
   }
   KV.setOnTheme(()=>{readColours();colourTowers();writePlate();writeTowers();kick();});
@@ -1059,7 +1085,7 @@ try{
   const probe=document.createElement('canvas');
   if(!(probe.getContext('webgl2')||probe.getContext('webgl')))throw new Error('no webgl');
   makeWorld();window.__kvReady=true;
-}catch(e){console.error(e);window.__kvReady=true;KV.drawFallback('This browser cannot draw 3D (WebGL is off or missing).');}
+}catch(e){window.__kvReady=true;KV.drawFallback('This browser cannot draw 3D (WebGL is off or missing).');}
 </script>
 </body>
 </html>

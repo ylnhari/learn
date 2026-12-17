@@ -43,6 +43,7 @@ a:hover{color:var(--p)}
 .stage{position:relative;height:calc(100vh - var(--site-bar-h, 0px));height:calc(100dvh - var(--site-bar-h, 0px));min-height:0;overflow:hidden;
   background:radial-gradient(120% 90% at 50% 38%,var(--bg0) 0%,var(--bg0) 35%,var(--bg1) 100%)}
 #c3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#c3d:focus-visible{outline:2px solid var(--p);outline-offset:-3px}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lb{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap;font-size:13px;font-weight:600;
   padding:3px 9px;border-radius:999px;background:var(--chip);border:1px solid var(--card-line);box-shadow:0 2px 8px rgba(0,0,0,.08);
@@ -429,9 +430,9 @@ const stepFlops=2*REAL.T*REAL.T*REAL.BK;               // multiply + add per ste
    ============================================================ */
 const STEPS=[
  {title:'A matrix multiply, drawn flat',
-  body:()=>`<p>C = A × B. Each green number in <b style="color:var(--c)">C</b> is one row of <b style="color:var(--a)">A</b> times one column of <b style="color:var(--b)">B</b>, added up.</p>
+  body:()=>`<p>GPUs compute far faster than they can read main memory, so kernels split a multiply into <b>tiles</b> to reuse each loaded number many times on chip. Start flat: <b style="color:var(--c)">C</b> = <b style="color:var(--a)">A</b> × <b style="color:var(--b)">B</b>.</p>
   <div class="eq"><span class="c">C</span>[i, j] = Σ<sub>k</sub> <span class="a">A</span>[i, k] · <span class="b">B</span>[k, j]</div>
-  <p class="dim">Three letters, i, j and k, but the page only has two directions. k is hidden inside the sum.</p>`},
+  <p class="dim">Three indices, i, j and k, but the page only has two directions. k is hidden inside the sum.</p>`},
  {title:'Fold it into a cube',
   body:()=>`<p>Stand <b style="color:var(--a)">A</b> up as the back wall and <b style="color:var(--b)">B</b> as the left wall. Lay <b style="color:var(--c)">C</b> on the floor.</p>
   <p>Now every single multiply <span style="font-family:var(--mono)">A[i,k] · B[k,j]</span> has its own spot (i, j, k) between the walls: 4 × 4 × 4 = <b>64</b> of them.</p>
@@ -448,11 +449,12 @@ const STEPS=[
  {title:'A real layer, cut into tiles',
   body:()=>`<p>One linear layer: ${fmt(REAL.M)} × ${fmt(REAL.M)} times ${fmt(REAL.M)} × ${fmt(REAL.M)}. The kernel cuts <b style="color:var(--c)">C</b> into ${REAL.T} × ${REAL.T} tiles. Each tile is one <b>thread block</b>, and its work is the column above it.</p>
   <div class="stats"><div class="stat"><b>${fmt(tiles)}</b><span>tiles (thread blocks)</span></div><div class="stat"><b>${REAL.SM}</b><span>streaming multiprocessors (SMs) on an H100</span></div><div class="stat"><b>≈ ${rounds}</b><span>rounds of blocks</span></div></div>
-  <p class="dim">Drawn 8 × 8. Each band that lights up stands for one round of ${REAL.SM} blocks.</p>`},
+  <p class="dim">Drawn 8 × 8. Each band stands for one wave of ${REAL.SM} blocks, assuming 1 thread block per SM (real kernels can schedule multiple smaller blocks per SM if registers and shared memory allow).</p>`},
  {title:'One tile walks down k',
   body:()=>`<p>One SM owns one column. It does not fetch it all at once; it walks down k in thin slabs:</p>
   <p id="s6line" class="eq" style="white-space:normal">…</p>
-  <div class="stats"><div class="stat"><b>${Math.round(sliceBytes/1024)} KB</b><span>copied per slab (a slice of A and of B)</span></div><div class="stat"><b>${(stepFlops/1e6).toFixed(1)} M</b><span>math operations per slab</span></div><div class="stat"><b>${kSteps}</b><span>slabs per tile (8 drawn)</span></div></div>`},
+  <div class="stats"><div class="stat"><b>${Math.round(sliceBytes/1024)} KiB</b><span>copied per slab (a slice of A and of B)</span></div><div class="stat"><b>${(stepFlops/1e6).toFixed(1)} M</b><span>math operations per slab</span></div><div class="stat"><b>${kSteps}</b><span>slabs per tile (8 drawn)</span></div></div>
+  <p class="dim">A 4,096-deep column takes ${kSteps} slabs of ${REAL.BK} along k; 8 slabs are illustrated here so each step stays visible.</p>`},
  {title:'Why tiles: every number is used T times',
   body:()=>`<p>A tile T wide brings in a strip of <b style="color:var(--a)">A</b> and a strip of <b style="color:var(--b)">B</b> (the walls) and does the whole block of work between them (the volume).</p>
   <div class="ctl"><label for="tsz">Tile width T</label><input id="tsz" type="range" min="1" max="12" step="1" value="4"><b id="tval" style="font-family:var(--mono)">4</b></div>

@@ -46,6 +46,7 @@ b.k{color:var(--k)} b.v{color:var(--v)}
 .stage{position:relative;height:calc(100vh - var(--site-bar-h, 0px));height:calc(100dvh - var(--site-bar-h, 0px));min-height:0;overflow:hidden;
   background:radial-gradient(120% 90% at 55% 40%,var(--bg0) 0%,var(--bg0) 30%,var(--bg1) 100%)}
 #c3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+#c3d:focus-visible{outline:2px solid var(--p);outline-offset:-3px}
 #c3d:active{cursor:grabbing}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lb{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap;font-size:12.5px;font-weight:600;color:var(--muted);visibility:hidden}
@@ -235,8 +236,8 @@ details.w summary{cursor:pointer;font-size:12px;color:var(--muted);margin:4px 0}
 /* theme first, so the page never flashes the wrong colours */
 (function(){if(!document.documentElement.dataset.theme){var t=null;try{t=localStorage.getItem('tf3d-theme')}catch(e){}if(t)document.documentElement.dataset.theme=t;}})();
 /* if three.js cannot load (offline, blocked CDN), say so instead of showing an empty stage */
-setTimeout(function(){if(!window.__tfReady){var f=document.getElementById('fallback');f.hidden=false;document.getElementById('hint').hidden=true;
-  f.innerHTML='<p>The 3D view could not start here (the three.js library did not load, or WebGL is off). The Explore panel and the reading below still work once it loads; try reloading the page.</p>';}},9000);
+setTimeout(function(){if(!window.__tfReady){var f=document.getElementById('fallback');f.hidden=false;document.getElementById('c3d').hidden=true;document.getElementById('hint').hidden=true;
+  f.innerHTML='<p>The 3D view could not start here (the three.js library did not load, or WebGL is off). Try reloading the page, or read the summary below.</p>';}},9000);
 /* ---------- the toy transformer, computed for real in your browser ---------- */
 var TF=(function(){
 const VOCAB=['the','cat','sat','on','mat','a','dog','ran','red','big','.','and'];
@@ -285,8 +286,63 @@ return {VOCAB,TEXT,IDS,T,D,NH,DH,FF,NL,E,P,M,best,words:IDS.map(i=>VOCAB[i])};
 })();
 </script>
 <script type="module">
-import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+/* ============================================================
+   0. helpers and shared state
+   ============================================================ */
+const {VOCAB,M,T,D,IDS,words}=TF;
+const Lw=M.L,E_T=M.ET;
+const $=q=>document.querySelector(q);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PHONE=matchMedia('(max-width:760px)').matches;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const easeOut=t=>1-Math.pow(1-t,3);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const root=document.documentElement;
+const f2=v=>v===null||v===undefined?'–':(Math.abs(v)<0.005?'0.00':v.toFixed(2));
+const canvas=$('#c3d'),wrap=$('#cw');
+let speed=1,FLATT=0,userMoved=false;
+const view={mode:'watch',focus:-1,reached:-1,overview:false,hlEdge:null};
+const fly={t:1,dur:1.3};
+const OV={t:-1};
+let THREE=null,OrbitControls=null;
+try{
+  THREE=await import('three');
+  ({OrbitControls}=await import('three/addons/controls/OrbitControls.js'));
+}catch(e){THREE=null;OrbitControls=null;}
+
+function showFallback(msg){
+  const f=$('#fallback');f.hidden=false;f.innerHTML=`<p>${msg}</p>`;
+  canvas.hidden=true;$('#hint').hidden=true;window.__tfReady=true;
+}
+
+const FALLBACK_STATIONS=[
+  {id:'tokens',grp:'Input',title:'Tokens'},
+  {id:'embed',grp:'Input',title:'Embedding lookup'},
+  {id:'pos',grp:'Input',title:'Add positions'},
+  ...[0,1].flatMap(l=>{const g='Layer '+(l+1),pre='L'+(l+1)+'-';return [
+    {id:pre+'qkv',grp:g,title:'Query, key, value',layer:l},
+    {id:pre+'scores',grp:g,title:'Queries meet keys',layer:l},
+    {id:pre+'softmax',grp:g,title:'Softmax',layer:l},
+    {id:pre+'mix',grp:g,title:'Weighted sum of values',layer:l},
+    {id:pre+'concat',grp:g,title:'Join heads, mix with W_O',layer:l},
+    {id:pre+'norm1',grp:g,title:'Add and normalize',layer:l},
+    {id:pre+'ffn',grp:g,title:'Feed-forward network',layer:l},
+    {id:pre+'norm2',grp:g,title:'Add and normalize',layer:l},
+  ];}),
+  {id:'logits',grp:'Output',title:'Score every word'},
+  {id:'next',grp:'Output',title:'Pick the next word'},
+].map((s,idx)=>({...s,idx,mats:[],syms:[],p:1,hidden:false}));
+
+function initWorld(){
+if(!THREE||!OrbitControls)throw new Error('three.js did not load');
+const probe=document.createElement('canvas');
+if(!(probe.getContext('webgl2')||probe.getContext('webgl')))throw new Error('WebGL is off or unavailable');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,PHONE?1.75:2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 /* RoomEnvironment: from three.js r187 examples (MIT licence), inlined so the page needs one fewer download */
 const RoomEnvironment=(()=>{const {BackSide, BoxGeometry, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, Scene, Object3D}=THREE;
 class RoomEnvironment extends Scene {
@@ -524,29 +580,8 @@ class RoundedBoxGeometry extends BoxGeometry {
 
 return RoundedBoxGeometry;})();
 /* ============================================================
-   0. helpers
+   1. the world: studio lights, floor
    ============================================================ */
-const {VOCAB,M,T,D,IDS,words}=TF;
-const $=q=>document.querySelector(q);
-const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const PHONE=matchMedia('(max-width:760px)').matches;
-const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
-const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-const easeOut=t=>1-Math.pow(1-t,3);
-const lerp=(a,b,t)=>a+(b-a)*t;
-const root=document.documentElement;
-const f2=v=>v===null||v===undefined?'–':(Math.abs(v)<0.005?'0.00':v.toFixed(2));
-let speed=1;
-
-/* ============================================================
-   1. the world: renderer, studio lights, floor
-   ============================================================ */
-const canvas=$('#c3d'),wrap=$('#cw');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,PHONE?1.75:2));
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 const pmrem=new THREE.PMREMGenerator(renderer);
 scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
@@ -599,7 +634,7 @@ const PITCH=0.36,TILE=0.30,HG=0.22,GAP=1.15;
 const gTile=new RoundedBoxGeometry(1,1,1,2,0.1);
 /* bars: height = size of the number; positive in front of the glass slab, negative behind it.
    FLAT goes 0 -> 1 when the reader switches to the matrix view (thin tiles with the numbers on them). */
-let FLAT=0,FLATT=0;
+let FLAT=0;
 const BARMAX=1.05;
 function barH(v,max){return lerp(0.05+BARMAX*clamp(Math.abs(v)/(max||1)),0.05,FLAT);}
 function barZ(v,h){return (v<0&&FLAT<0.5)?-(0.045+h/2):(0.045+h/2);}
@@ -680,7 +715,6 @@ function place(e,v,show,op){
    4. the stations, laid out left to right
    ============================================================ */
 const STATIONS=[];const SG=4.6;let cursor=0;
-const Lw=M.L;
 /* lay one row of matrices and symbols: items are matrices or {sym:'×',op:'softmax'} */
 function rowOf(st,items,y,x0=0){
   let x=x0;const out=[];
@@ -711,7 +745,6 @@ Station({id:'tokens',grp:'Input',title:'Tokens',build(st){
   st.chipX=(i,sp)=>{let x=0;for(let k=0;k<i;k++)x+=CHIPW[k]+sp;return st.x0+x+CHIPW[i]/2;};
   st.extra=[new THREE.Box3(new THREE.Vector3(st.x0-0.3,-1.0,0),new THREE.Vector3(st.x0+6.0,1.0,0.6))];
 }});
-const E_T=M.ET;
 Station({id:'embed',grp:'Input',title:'Embedding lookup',build(st){
   st.E=Mat({name:'E',data:TF.E,role:'emb',learned:true,rows:VOCAB,note:'embedding table'});
   st.X=Mat({name:'X',data:M.X,role:'emb',rows:words});
@@ -944,7 +977,7 @@ function fitBox(box,dir=DIR,margin=1.1){
   const d=Math.max(s.x/2/Math.tan(hf/2)*margin,(s.y/2+0.9)/Math.tan(vf/2)*margin*1.08)+s.z;
   return {pos:dir.clone().multiplyScalar(d).add(c),tgt:c};
 }
-const fly={t:1,dur:1.3,p0:new THREE.Vector3(),p1:new THREE.Vector3(),t0:new THREE.Vector3(),t1:new THREE.Vector3()};
+fly.p0=new THREE.Vector3();fly.p1=new THREE.Vector3();fly.t0=new THREE.Vector3();fly.t1=new THREE.Vector3();
 function flyTo(v,dur=1.3){
   if(RM){camera.position.copy(v.pos);controls.target.copy(v.tgt);fly.t=1;return;}
   fly.p0.copy(camera.position);fly.t0.copy(controls.target);fly.p1.copy(v.pos);fly.t1.copy(v.tgt);fly.t=0;
@@ -960,7 +993,6 @@ function camBox(st,p){
 }
 function overviewView(){const T=TOTAL;return {pos:new THREE.Vector3(T*0.12,T*0.2,T*0.34),tgt:new THREE.Vector3(T*0.56,-1,0)};}
 /* whole model: a slow dolly along the row, then a pull-back to the full map */
-const OV={t:-1};
 function ovAt(u){const tgt=new THREE.Vector3(lerp(3,TOTAL-4,u),-0.5,0);return {pos:tgt.clone().add(new THREE.Vector3(-9,8,22)),tgt};}
 function ovTick(dt){
   if(OV.t<0)return;if(!view.overview||userMoved){OV.t=-1;return;}
@@ -968,146 +1000,6 @@ function ovTick(dt){
   OV.t+=dt/16;const u=Math.min(1,OV.t),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,v=ovAt(e);
   camera.position.copy(v.pos);controls.target.copy(v.tgt);
   if(OV.t>=1){OV.t=-1;flyTo(overviewView(),2.2);}
-}
-
-/* ============================================================
-   9. Watch: fifteen steps
-   ============================================================ */
-const L2=['qkv','scores','softmax','mix','concat','norm1','ffn','norm2'].map(s=>'L2-'+s);
-const STEPS=[
- {st:'tokens',p:[0,0.3],grp:'Input',title:'A sentence goes in',body:"A transformer reads text and predicts the next word. Ours reads <b>“the cat sat on the”</b>. It is a tiny toy (12 words, 8 numbers per word, 2 attention heads, 2 layers) so every matrix fits on screen.",eq:'input: "the cat sat on the"'},
- {st:'tokens',p:[0.3,1],grp:'Input',title:'Text becomes tokens',body:'The tokenizer cuts the text into tokens and looks each one up in a fixed vocabulary, giving one ID per token. Real models have about 100,000 subword tokens; ours has 12 words.',eq:'ids = [0, 1, 2, 3, 0]'},
- {st:'embed',grp:'Input',title:'Each ID picks a row',body:'The embedding table E holds one learned row of 8 numbers per word. Five IDs pull out five rows, so X is 5 × 8. Both “the”s get the same row.',eq:'X = E[ids]   (12 × 8) → (5 × 8)'},
- {st:'pos',grp:'Input',title:'Add where each token sits',body:'Attention ignores order, so a position vector is added to each row. Now the two “the”s differ: one sits at position 0, the other at 4.',eq:'H = X + P',dim:'Sine and cosine positions from the 2017 paper. Most new models rotate Q and K instead (RoPE).'},
- {st:'L1-qkv',grp:'Layer 1',title:'Query, key and value',body:'Three learned 8 × 8 matrices turn every token into a <b>query</b> (what am I looking for), a <b>key</b> (what do I offer) and a <b>value</b> (what do I pass on). Each is cut into 2 heads of 4 numbers.',eq:'Q = H·W_Q   K = H·W_K   V = H·W_V'},
- {st:'L1-scores',grp:'Layer 1',title:'Queries meet keys',body:'In each head every query is compared with every key by a dot product: a 5 × 5 table of how well token i matches token j, divided by √4 = 2. Grey tiles are the future: a token may only look at itself and earlier tokens (the causal mask).',eq:'S = Q_h · K_hᵀ / √4'},
- {st:'L1-softmax',grp:'Layer 1',title:'Scores become weights',body:'Softmax turns each row into positive weights that add up to 1. Blocked tiles get 0.',eq:'A = softmax(S), row by row'},
- {st:'L1-mix',grp:'Layer 1',title:'A weighted mix of values',body:'Row i of A says how much token i takes from each earlier token’s value. Each head gives a 5 × 4 result.',eq:'Z_h = A_h · V_h'},
- {st:'L1-concat',grp:'Layer 1',title:'Join the heads, then mix',body:'The two heads sit side by side again (5 × 8), and a learned W_O mixes them.',eq:'O = [Z₁ | Z₂] · W_O'},
- {st:'L1-norm1',grp:'Layer 1',title:'Add and normalize',body:'The attention output is added back to the block’s input (the wire arching over the top) and each row is rescaled to mean 0, spread 1: layer normalization.',eq:'H₁ = LayerNorm(H + O)',dim:'GPT-2 and Llama normalize before each part instead.'},
- {st:'L1-ffn',grp:'Layer 1',title:'The feed-forward network',body:'Each token on its own: widen to 16 numbers, set negatives to 0 (ReLU), squeeze back to 8. Tokens don’t talk to each other here, and most of a model’s parameters live here.',eq:'F = ReLU(H₁·W₁)·W₂'},
- {st:'L1-norm2',grp:'Layer 1',title:'Add and normalize again',body:'Another residual add and layer normalization. That completes one transformer block: 5 × 8 in, 5 × 8 out.',eq:'H_out = LayerNorm(H₁ + F)'},
- {st:L2,grp:'Layer 2',title:'Stack another block',body:'Layer 2 repeats the same eight steps with its own weights, on layer 1’s output. Real models stack 30 to 120 blocks.',eq:'H_out(2) = Block₂(H_out(1))'},
- {st:'logits',grp:'Output',title:'Score every word',body:'Only the last row predicts what comes next. It is multiplied by the embedding table turned on its side (8 × 12): one score, a logit, per word. Reusing E here is called weight tying.',eq:'logits = h · Eᵀ   (1 × 8)·(8 × 12) → (1 × 12)'},
- {st:'next',grp:'Output',title:'Pick the next word',body:`Softmax turns the 12 scores into probabilities. The top one, <b>mat</b> (${(M.probs[0][TF.best]*100).toFixed(0)}%), joins the text, and the whole model runs again for the next word.`,eq:'p = softmax(logits)  →  “the cat sat on the mat”',dim:'The weights are random; only the “mat” embedding is set so this toy predicts it.'},
-];
-const W_={step:0,t:0,phase:'fly',playing:false,dur:3.6};
-const HOLD=2.4;
-function stepStations(s){return Array.isArray(STEPS[s].st)?STEPS[s].st.map(id=>ST[id]):[ST[STEPS[s].st]];}
-function go(s,fromHash){
-  s=clamp(s,0,STEPS.length-1);W_.step=s;W_.t=0;W_.phase='fly';const S=STEPS[s],sts=stepStations(s);
-  view.mode='watch';view.overview=false;
-  view.reached=sts[0].idx;view.focus=sts[0].idx;W_.sub=0;
-  sts.forEach(st=>st.p=S.p?S.p[0]:0);
-  applyState();
-  W_.dur=sts.length>1?2.6*sts.length:(S.p?(S.p[1]-S.p[0])*4.2:3.6);
-  flyTo(fitBox(camBox(sts[0],sts[0].p),DIR,1.1));
-  renderWatchCard();if(!fromHash)history.replaceState(null,'','#step-'+(s+1));
-}
-function renderWatchCard(){
-  const s=W_.step,S=STEPS[s];
-  $('#w-kick').innerHTML=`<span>Step ${s+1} of ${STEPS.length} · <span class="grp">${S.grp}</span></span>`;
-  $('#w-link').href='#step-'+(s+1);
-  $('#w-title').textContent=S.title;$('#w-body').innerHTML=`<p>${S.body}</p>`+(S.dim?`<p class="dim">${S.dim}</p>`:'');$('#w-eq').textContent=S.eq;
-  [...$('#dots').children].forEach((d,i)=>{d.setAttribute('aria-current',String(i===s));d.classList.toggle('done',i<s);});
-  $('#back').disabled=s===0;$('#next').disabled=s===STEPS.length-1;
-}
-function setPlaying(on){W_.playing=on;$('#play').textContent=on?'❚❚ Pause':'▶ Play';$('#play').classList.remove('pulse');
-  if(on&&W_.step===STEPS.length-1&&W_.phase==='hold')go(0);}
-function watchTick(dt){
-  const S=STEPS[W_.step],sts=stepStations(W_.step);
-  if(W_.phase==='fly'){if(fly.t>=1||RM){W_.phase='anim';W_.t=0;}return;}
-  if(W_.phase==='anim'){W_.t+=dt/W_.dur;const u=clamp(W_.t);
-    if(sts.length>1){const n=sts.length,f=u*n,i=Math.min(n-1,Math.floor(f));
-      if(i!==W_.sub){W_.sub=i;const st=sts[i];view.reached=st.idx;view.focus=st.idx;st.p=0;applyState();if(!userMoved)flyTo(fitBox(camBox(st,0),DIR,1.1),0.7);}
-      const st=sts[i],pi=clamp((f-i)*1.25);st.p=pi;anim(st,pi);}
-    else{const st=sts[0],a=S.p?lerp(S.p[0],S.p[1],ease(u)):u;st.p=a;anim(st,a);
-      if(st.id.endsWith('ffn')&&!userMoved){const v=fitBox(camBox(st,a),DIR,1.1);camera.position.lerp(v.pos,0.04);controls.target.lerp(v.tgt,0.04);}}
-    if(W_.t>=1){W_.phase='hold';W_.t=0;}return;}
-  if(W_.phase==='hold'&&W_.playing){W_.t+=dt;if(W_.t>=HOLD){if(W_.step<STEPS.length-1){userMoved=false;go(W_.step+1);}else setPlaying(false);}}
-}
-
-/* ============================================================
-   10. Explore: stop at any part, input → transform → output
-   ============================================================ */
-const X_={sel:0,phase:'out',t:1};
-const WHAT={
- tokens:['Text → tokens','The tokenizer splits the text and maps each piece to its ID in the vocabulary.'],
- embed:['Embedding lookup','Each token ID selects one row of the learned embedding table.'],
- pos:['Add positions','A fixed position vector is added to each token’s row, so order is visible.'],
- qkv:['Query, key, value','Three learned matrices project every token into a query, a key and a value, each split into 2 heads of 4.'],
- scores:['Attention scores','Every query is dotted with every key (scaled by √4); future tokens are blocked.'],
- softmax:['Softmax','Each row of scores becomes weights that are positive and add up to 1.'],
- mix:['Weighted sum of values','Each token takes a weighted average of the values of itself and earlier tokens.'],
- concat:['Join heads and project','The two 5 × 4 head outputs are joined into 5 × 8, then mixed by W_O.'],
- norm1:['Add and normalize','The residual path adds the block input back; LayerNorm rescales each row to mean 0, spread 1.'],
- ffn:['Feed-forward network','Each token separately: 8 → 16 numbers, ReLU sets negatives to 0, then 16 → 8.'],
- norm2:['Add and normalize','The second residual add and LayerNorm; this is the block’s output.'],
- logits:['Final linear','The last token’s row times Eᵀ gives one score (logit) per vocabulary word.'],
- next:['Softmax over words','The logits become probabilities; the most likely word is appended to the text.'],
-};
-const kindOf=st=>st.id.replace(/^L\d-/,'');
-function ioOf(st){
-  const L=st.layer!==undefined?Lw[st.layer]:null,k=kindOf(st);
-  const t=(name,data,o={})=>({name,data,...o});
-  switch(k){
-    case 'tokens':return {in:[],raw:`<div class="op">“${TF.TEXT}”</div>`,op:'split into tokens, look up each ID',shape:'text → 5 IDs',out:[t('ids',[IDS],{cols:words})]};
-    case 'embed':return {in:[t('ids',[IDS],{cols:words}),t('E',TF.E,{rows:VOCAB,w:1,m:st.E})],op:'X = E[ids]',shape:'(12 × 8)[5 ids] → (5 × 8)',out:[t('X',M.X,{rows:words,m:st.X})]};
-    case 'pos':return {in:[t('X',M.X,{rows:words,m:st.X}),t('P',M.P,{rows:words,m:st.P})],op:'H = X + P',shape:'(5 × 8) + (5 × 8) → (5 × 8)',out:[t('H',M.H0,{rows:words,m:st.H})]};
-    case 'qkv':return {in:[t('H',L.H,{rows:words,m:st.H}),t('W_Q',L.Wq,{w:1,m:st.Wq}),t('W_K',L.Wk,{w:1,m:st.Wk}),t('W_V',L.Wv,{w:1,m:st.Wv})],op:'Q = H·W_Q, K = H·W_K, V = H·W_V',shape:'(5 × 8)·(8 × 8) → (5 × 8), three times; columns 1–4 are head 1, 5–8 head 2',out:[t('Q',L.Q,{rows:words,m:st.Q}),t('K',L.K,{rows:words,m:st.K}),t('V',L.V,{rows:words,m:st.V})]};
-    case 'scores':return {in:[0,1].flatMap(h=>[t('Q'+(h+1),L.heads[h].Qh,{rows:words,m:st.Qh[h]}),t('K'+(h+1),L.heads[h].Kh,{rows:words})]),op:'S_h = Q_h·K_hᵀ / √4, future masked',shape:'(5 × 4)·(4 × 5) → (5 × 5) per head',out:[0,1].map(h=>t('S'+(h+1),L.heads[h].S,{rows:words,cols:words,m:st.S[h]}))};
-    case 'softmax':return {in:[0,1].map(h=>t('S'+(h+1),L.heads[h].S,{rows:words,cols:words,m:st.S[h]})),op:'A = softmax(S) along each row',shape:'(5 × 5) → (5 × 5), each row adds to 1',out:[0,1].map(h=>t('A'+(h+1),L.heads[h].A.map((r,i)=>r.map((v,j)=>j>i?null:v)),{rows:words,cols:words,m:st.A[h]}))};
-    case 'mix':return {in:[0,1].flatMap(h=>[t('A'+(h+1),L.heads[h].A.map((r,i)=>r.map((v,j)=>j>i?null:v)),{rows:words,cols:words,m:st.A[h]}),t('V'+(h+1),L.heads[h].Vh,{rows:words,m:st.Vh[h]})]),op:'Z_h = A_h·V_h',shape:'(5 × 5)·(5 × 4) → (5 × 4) per head',out:[0,1].map(h=>t('Z'+(h+1),L.heads[h].Z,{rows:words,m:st.Z[h]}))};
-    case 'concat':return {in:[t('Z1',L.heads[0].Z,{rows:words,m:st.Zh[0]}),t('Z2',L.heads[1].Z,{rows:words,m:st.Zh[1]}),t('W_O',L.Wo,{w:1,m:st.Wo})],op:'O = [Z₁ | Z₂]·W_O',shape:'2 × (5 × 4) → (5 × 8), ·(8 × 8) → (5 × 8)',out:[t('O',L.O,{rows:words,m:st.O})]};
-    case 'norm1':return {in:[t('H (block input)',L.H,{rows:words,m:st.H}),t('O',L.O,{rows:words,m:st.O})],op:'H₁ = LayerNorm(H + O)',shape:'(5 × 8) → (5 × 8); each row ends with mean 0, spread 1',out:[t('H + O',L.R1,{rows:words,m:st.R}),t('H₁',L.H1,{rows:words,m:st.H1})]};
-    case 'ffn':return {in:[t('H₁',L.H1,{rows:words,m:st.H1}),t('W₁',L.W1,{w:1,m:st.W1}),t('W₂',L.W2,{w:1,m:st.W2})],op:'F = ReLU(H₁·W₁)·W₂',shape:'(5 × 8)·(8 × 16) → (5 × 16) → ReLU → ·(16 × 8) → (5 × 8)',out:[t('H₁·W₁',L.Pre,{rows:words,m:st.Pre}),t('ReLU',L.Act,{rows:words,m:st.Act}),t('F',L.F,{rows:words,m:st.F})]};
-    case 'norm2':return {in:[t('H₁',L.H1,{rows:words,m:st.H1}),t('F',L.F,{rows:words,m:st.F})],op:'H_out = LayerNorm(H₁ + F)',shape:'(5 × 8) → (5 × 8)',out:[t('H₁ + F',L.R2,{rows:words,m:st.R}),t('H_out',L.Hout,{rows:words,m:st.Ho})]};
-    case 'logits':return {in:[t('H_out (layer 2)',Lw[1].Hout,{rows:words,m:st.Ho}),t('Eᵀ',E_T,{cols:VOCAB,w:1,m:st.ET})],op:'logits = h·Eᵀ, h = last row',shape:'(1 × 8)·(8 × 12) → (1 × 12)',out:[t('logits',M.logits,{cols:VOCAB,m:st.lg})]};
-    case 'next':return {in:[t('logits',M.logits,{cols:VOCAB,m:st.lg})],op:'p = softmax(logits); pick the largest',shape:'(1 × 12) → (1 × 12), adds to 1',out:[t('p',M.probs,{cols:VOCAB,pct:1})]};
-  }
-}
-function table(o,ti){
-  const R=o.data.length,C=o.data[0].length;let mx=0;o.data.forEach(r=>r.forEach(v=>{if(v!==null)mx=Math.max(mx,Math.abs(v));}));
-  let h=`<div class="tbl"><div class="cap">${o.name} <span>${R} × ${C}${o.w?' · learned':''}</span></div><table><tr><th></th>${Array.from({length:C},(_,c)=>`<th>${o.cols?o.cols[c]:c+1}</th>`).join('')}</tr>`;
-  o.data.forEach((r,i)=>{h+=`<tr><th>${o.rows?o.rows[i]:i+1}</th>`+r.map((v,c)=>{
-    if(v===null)return `<td class="mask">–</td>`;const a=clamp(Math.abs(v)/(mx||1))*0.55,col=v<0?'91,124,255':'255,179,71';
-    return `<td data-t="${ti}" data-r="${i}" data-c="${c}" style="background:rgba(${col},${a.toFixed(2)})">${o.pct?(v*100).toFixed(1)+'%':f2(v)}</td>`;}).join('')+'</tr>';});
-  return h+'</table></div>';
-}
-let TBL=[];
-function renderExplore(){
-  const st=STATIONS[X_.sel],k=kindOf(st),io=ioOf(st);TBL=[];
-  $('#x-sel').value=String(X_.sel);
-  $('#x-kick').innerHTML=`<span>Explore · <span class="grp">${st.grp}</span> · part ${X_.sel+1} of ${STATIONS.length}</span>`;$('#x-link').href='#part-'+st.id;
-  $('#x-title').textContent=WHAT[k][0];$('#x-what').textContent=WHAT[k][1];
-  const tb=list=>list.map(o=>{TBL.push(o);const html=table(o,TBL.length-1);return o.w?`<details class="w"><summary>${o.name}, learned weights (${o.data.length} × ${o.data[0].length})</summary>${html}</details>`:html;}).join('');
-  const ph=X_.phase;
-  let h='';
-  h+=`<div class="io"><h3>1 · Input <i></i></h3>${io.raw||''}${tb(io.in)}</div>`;
-  h+=`<div class="io"${ph==='in'?' style="opacity:.45"':''}><h3>2 · Transform <i></i></h3><div class="op">${io.op}<small>${io.shape}</small></div></div>`;
-  h+=`<div class="io"${ph!=='out'?' style="opacity:.45"':''}><h3>3 · Output <i></i></h3>${ph==='in'?'<p class="dim">Press Transform to compute it.</p>':tb(io.out)}</div>`;
-  $('#x-io').innerHTML=h;
-  [...$('#phase').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(['in','tr','out'][i]===ph)));
-}
-function select(i,phase='in',fromHash){
-  X_.sel=clamp(i,0,STATIONS.length-1);view.mode='explore';view.overview=false;view.focus=X_.sel;
-  const st=STATIONS[X_.sel];X_.phase=phase;X_.t=phase==='out'?1:0;st.p=phase==='out'?1:pIn(st);applyState();
-  flyTo(fitBox(camBox(st,st.p),DIR,1.1));renderExplore();
-  if(!fromHash)history.replaceState(null,'','#part-'+st.id);
-}
-const pIn=st=>st.id==='tokens'?0.3:0;
-function setPhase(ph){
-  const st=STATIONS[X_.sel];X_.phase=ph;
-  if(ph==='in'){st.p=pIn(st);anim(st,st.p);}
-  if(ph==='tr'){X_.t=0;}
-  if(ph==='out'){st.p=1;anim(st,1);}
-  renderExplore();
-}
-function exploreTick(dt){
-  if(X_.phase!=='tr')return;const st=STATIONS[X_.sel];
-  X_.t+=dt/3.6;const u=clamp(X_.t);st.p=lerp(pIn(st),1,ease(u));anim(st,st.p);
-  if(st.id.endsWith('ffn')&&!userMoved){const v=fitBox(camBox(st,st.p),DIR,1.1);camera.position.lerp(v.pos,0.04);controls.target.lerp(v.tgt,0.04);}
-  if(X_.t>=1){X_.phase='out';renderExplore();}
 }
 
 /* ============================================================
@@ -1125,7 +1017,6 @@ function labelsInner(){OVX=-1e9;
   const near=i=>!ov&&i===f;
   STATIONS.forEach((st,i)=>{
     const reached=!st.hidden,isF=near(i)&&reached,show=reached||st.mats.some(m=>m.learned);
-    /* the title of each part: the neighbours of the focused part, or all in the whole-model view */
     const nb=Math.abs(i-f)===1&&f>=0;const showT=(ov&&reached)||(!multi&&nb&&reached)||(multi&&isF);
     let skipT=false;if(showT&&ov){PV.set((st.box.min.x+st.box.max.x)/2,st.box.max.y+0.9,0.2).project(camera);const sx=(PV.x+1)/2*W;if(Math.abs(sx-OVX)<118)skipT=true;else OVX=sx;}
     if(showT&&!skipT){const e=lab('st'+i,'st',st.title);if(!e.onclick)e.onclick=()=>{setMode('explore');select(i,'out');};
@@ -1144,7 +1035,6 @@ function labelsInner(){OVX=-1e9;
     });
     st.syms.forEach((s,j)=>{const e=lab('s'+i+'_'+j,s.op?'op2':'sym',s.op?`${s.sym} ${s.op}`:s.sym);place(e,tv.set(s.x,s.y,0.2),true);});
   });
-  /* tokens: the text bar and the IDs */
   const t=ST.tokens,tp=t.hidden?0:t.p,inT=near(0)||(view.mode==='watch'&&W_.step<2);
   for(let i=0;i<5;i++){
     const sp=clamp((tp-0.35)/0.45),x=lerp(t.chipX(i,0.02),t.chipX(i,0.4),ease(sp));
@@ -1187,7 +1077,6 @@ canvas.addEventListener('pointerleave',()=>{$('#tip').hidden=true;if(hoverM){hov
 $('#x-io').addEventListener('pointerover',e=>{const td=e.target.closest('td[data-t]');if(hoverM){hoverM.hl=-1;hoverM.dirty=true;hoverM=null;}
   if(!td)return;const o=TBL[+td.dataset.t];if(!o||!o.m)return;const m=o.m,r=+td.dataset.r,c=+td.dataset.c;
   if(r<m.R&&c<m.C){m.hl=r*m.C+c;m.dirty=true;hoverM=m;}});
-/* click a part to explore it */
 let downAt=null;
 canvas.addEventListener('pointerdown',e=>{downAt=[e.clientX,e.clientY];});
 canvas.addEventListener('pointerup',e=>{
@@ -1202,7 +1091,7 @@ canvas.addEventListener('pointerup',e=>{
 /* ============================================================
    13. the loop
    ============================================================ */
-let userMoved=false,lastT=0;
+let lastT=0;
 controls.addEventListener('start',()=>{fly.t=1;userMoved=true;});
 function flatTick(dt){if(FLAT===FLATT)return;FLAT=FLATT>FLAT?Math.min(FLATT,FLAT+dt*2.2):Math.max(FLATT,FLAT-dt*2.2);MATS.forEach(m=>m.dirty=true);}
 function loop(now){
@@ -1212,17 +1101,197 @@ function loop(now){
   if(view.mode==='watch')watchTick(dt);else exploreTick(dt);ovTick(dt);
   flyMesh.count=flyN;if(flyN){flyMesh.instanceMatrix.needsUpdate=true;flyMesh.instanceColor.needsUpdate=true;}
   writeAll();writeChips();
-  /* particles on the wires in and out of the focused part */
   let k=0;const tt=now/1000;
   EDGES.forEach((e,j)=>{if(!e.on&&!(view.overview&&e.mesh.visible))return;const n=view.overview?3:PPER;
     for(let q=0;q<n;q++){const u=((tt*0.22+q/n+j*0.137)%1);e.curve.getPointAt(u,tv);DM.position.copy(tv);DM.scale.setScalar(view.overview?2.2:1);DM.updateMatrix();parts.setMatrixAt(k++,DM.matrix);}});
   parts.count=k;parts.instanceMatrix.needsUpdate=true;
   controls.update();
-  /* the light, the floor dots and the rim follow the camera target */
   const tg=controls.target;key.position.set(tg.x+9,tg.y+20,tg.z+14);key.target.position.copy(tg);
   rim.position.set(tg.x-16,tg.y+9,tg.z-12);rim.target.position.copy(tg);dots.position.x=tg.x;dots.position.z=tg.z;
   renderer.render(scene,camera);labels();
   requestAnimationFrame(loop);
+}
+
+return {
+  STATIONS,ST,MATS,total:()=>TOTAL,DIR,DIR3,DIRF,camera,controls,
+  applyState,anim,resize,flyTo,fitBox,camBox,ovAt,readColours,
+  setViewDir(f){DIR.copy(f?DIRF:DIR3);},
+  syncCam(){camera.position.copy(fly.p1);controls.target.copy(fly.t1);fly.t=1;},
+  cam(p,t){camera.position.set(...p);controls.target.set(...t);fly.t=1;},
+  advance(sec){const n=Math.ceil(sec/0.05);for(let i=0;i<n;i++){flyN=0;flatTick(0.05);if(fly.t<1){fly.t=Math.min(1,fly.t+0.05/fly.dur);const e=ease(fly.t);camera.position.lerpVectors(fly.p0,fly.p1,e);controls.target.lerpVectors(fly.t0,fly.t1,e);}
+    if(view.mode==='watch')watchTick(0.05*speed);else exploreTick(0.05*speed);ovTick(0.05*speed);}writeAll();writeChips();controls.update();renderer.render(scene,camera);labels();},
+  start(){requestAnimationFrame(loop);}
+};
+}
+
+let world=null;
+try{world=initWorld();}catch(e){
+  world=null;
+  showFallback(THREE?'The 3D view could not start here (WebGL is off or unavailable). The Watch steps, Explore tables, and the reading below still work.'
+    :'The 3D view could not start here (the three.js library did not load). The Watch steps, Explore tables, and the reading below still work.');
+}
+const STATIONS=world?world.STATIONS:FALLBACK_STATIONS;
+const ST=world?world.ST:Object.fromEntries(STATIONS.map(s=>[s.id,s]));
+const applyState=()=>world&&world.applyState();
+const anim=(st,p)=>world&&world.anim(st,p);
+const flyTo=(v,d)=>world&&world.flyTo(v,d);
+const fitBox=(b,d,m)=>world?world.fitBox(b,d,m):null;
+const camBox=(st,p)=>world?world.camBox(st,p):null;
+const resize=()=>world&&world.resize();
+const readColours=()=>world&&world.readColours();
+const DIR=world?world.DIR:null;
+
+/* ============================================================
+   9. Watch: fifteen steps
+   ============================================================ */
+const L2=['qkv','scores','softmax','mix','concat','norm1','ffn','norm2'].map(s=>'L2-'+s);
+const STEPS=[
+ {st:'tokens',p:[0,0.3],grp:'Input',title:'A sentence goes in',body:"A transformer reads text and predicts the next word. Ours reads <b>“the cat sat on the”</b>. It is a tiny toy (12 words, 8 numbers per word, 2 attention heads, 2 layers) so every matrix fits on screen.",eq:'input: "the cat sat on the"',dim:'The weights are random; only the “mat” embedding is set so this toy predicts it.'},
+ {st:'tokens',p:[0.3,1],grp:'Input',title:'Text becomes tokens',body:'The tokenizer cuts the text into tokens and looks each one up in a fixed vocabulary, giving one ID per token. Real models have about 100,000 subword tokens; ours has 12 words.',eq:'ids = [0, 1, 2, 3, 0]'},
+ {st:'embed',grp:'Input',title:'Each ID picks a row',body:'The embedding table E holds one learned row of 8 numbers per word. Five IDs pull out five rows, so X is 5 × 8. Both “the”s get the same row.',eq:'X = E[ids]   (12 × 8) → (5 × 8)'},
+ {st:'pos',grp:'Input',title:'Add where each token sits',body:'Attention ignores order, so a position vector is added to each row. Now the two “the”s differ: one sits at position 0, the other at 4.',eq:'H = X + P',dim:'Sine and cosine positions from the 2017 paper. Most new models rotate Q and K instead (RoPE).'},
+ {st:'L1-qkv',grp:'Layer 1',title:'Query, key and value',body:'Three learned 8 × 8 matrices turn every token into a <b>query</b> (what am I looking for), a <b>key</b> (what do I offer) and a <b>value</b> (what do I pass on). Each is cut into 2 heads of 4 numbers.',eq:'Q = H·W_Q   K = H·W_K   V = H·W_V'},
+ {st:'L1-scores',grp:'Layer 1',title:'Queries meet keys',body:'In each head every query is compared with every key by a dot product: a 5 × 5 table of how well token i matches token j, divided by √4 = 2. Grey tiles are the future: a token may only look at itself and earlier tokens (the causal mask).',eq:'S = Q_h · K_hᵀ / √4'},
+ {st:'L1-softmax',grp:'Layer 1',title:'Scores become weights',body:'Softmax turns each row into positive weights that add up to 1. Blocked tiles get 0.',eq:'A = softmax(S), row by row'},
+ {st:'L1-mix',grp:'Layer 1',title:'A weighted mix of values',body:'Row i of A says how much token i takes from each earlier token’s value. Each head gives a 5 × 4 result.',eq:'Z_h = A_h · V_h'},
+ {st:'L1-concat',grp:'Layer 1',title:'Join the heads, then mix',body:'The two heads sit side by side again (5 × 8), and a learned W_O mixes them.',eq:'O = [Z₁ | Z₂] · W_O'},
+ {st:'L1-norm1',grp:'Layer 1',title:'Add and normalize',body:'The attention output is added back to the block’s input (the wire arching over the top) and each row is rescaled to mean 0, spread 1: layer normalization.',eq:'H₁ = LayerNorm(H + O)',dim:'GPT-2 and Llama normalize before each part instead.'},
+ {st:'L1-ffn',grp:'Layer 1',title:'The feed-forward network',body:'Each token on its own: widen to 16 numbers, set negatives to 0 (ReLU), squeeze back to 8. Tokens don’t talk to each other here, and most of a model’s parameters live here.',eq:'F = ReLU(H₁·W₁)·W₂'},
+ {st:'L1-norm2',grp:'Layer 1',title:'Add and normalize again',body:'Another residual add and layer normalization. That completes one transformer block: 5 × 8 in, 5 × 8 out.',eq:'H_out = LayerNorm(H₁ + F)'},
+ {st:L2,grp:'Layer 2',title:'Stack another block',body:'Layer 2 repeats the same eight steps with its own weights, on layer 1’s output. Real models stack 30 to 120 blocks.',eq:'H_out(2) = Block₂(H_out(1))'},
+ {st:'logits',grp:'Output',title:'Score every word',body:'Only the last row predicts what comes next. It is multiplied by the embedding table turned on its side (8 × 12): one score, a logit, per word. Reusing E here is called weight tying.',eq:'logits = h · Eᵀ   (1 × 8)·(8 × 12) → (1 × 12)'},
+ {st:'next',grp:'Output',title:'Pick the next word',body:`Softmax turns the 12 scores into probabilities. The top one, <b>mat</b> (${(M.probs[0][TF.best]*100).toFixed(0)}%), joins the text, and the whole model runs again for the next word.`,eq:'p = softmax(logits)  →  “the cat sat on the mat”'},
+];
+const W_={step:0,t:0,phase:'fly',playing:false,dur:3.6};
+const HOLD=2.4;
+function stepStations(s){return Array.isArray(STEPS[s].st)?STEPS[s].st.map(id=>ST[id]):[ST[STEPS[s].st]];}
+function syncModeUI(m){
+  $('#m-watch').setAttribute('aria-pressed',String(m==='watch'));$('#m-explore').setAttribute('aria-pressed',String(m==='explore'));
+  $('#watch').hidden=m!=='watch';$('#explore').hidden=m!=='explore';
+  view.mode=m;$('#x-back').textContent='◀ Back to step '+(W_.step+1);requestAnimationFrame(resize);
+}
+function go(s,fromHash){
+  s=clamp(s,0,STEPS.length-1);W_.step=s;W_.t=0;W_.phase='fly';const S=STEPS[s],sts=stepStations(s);
+  if(view.mode!=='watch')syncModeUI('watch');
+  view.overview=false;
+  view.reached=sts[0].idx;view.focus=sts[0].idx;W_.sub=0;
+  sts.forEach(st=>st.p=S.p?S.p[0]:0);
+  applyState();
+  W_.dur=sts.length>1?2.6*sts.length:(S.p?(S.p[1]-S.p[0])*4.2:3.6);
+  if(world)flyTo(fitBox(camBox(sts[0],sts[0].p),DIR,1.1));
+  renderWatchCard();if(!fromHash)history.replaceState(null,'','#step-'+(s+1));
+}
+function renderWatchCard(){
+  const s=W_.step,S=STEPS[s];
+  $('#w-kick').innerHTML=`<span>Step ${s+1} of ${STEPS.length} · <span class="grp">${S.grp}</span></span>`;
+  $('#w-link').href='#step-'+(s+1);
+  $('#w-title').textContent=S.title;$('#w-body').innerHTML=`<p>${S.body}</p>`+(S.dim?`<p class="dim">${S.dim}</p>`:'');$('#w-eq').textContent=S.eq;
+  [...$('#dots').children].forEach((d,i)=>{d.setAttribute('aria-current',String(i===s));d.classList.toggle('done',i<s);});
+  $('#back').disabled=s===0;$('#next').disabled=s===STEPS.length-1;
+}
+let fbLast=0;
+function fbLoop(now){
+  if(!W_.playing||world){fbLast=0;return;}
+  const dt=Math.min(0.05,fbLast?(now-fbLast)/1000:0.016)*speed;fbLast=now;
+  watchTick(dt);requestAnimationFrame(fbLoop);
+}
+function setPlaying(on){W_.playing=on;$('#play').textContent=on?'❚❚ Pause':'▶ Play';$('#play').classList.remove('pulse');
+  if(on&&W_.step===STEPS.length-1&&W_.phase==='hold')go(0);
+  if(on&&!world){fbLast=0;requestAnimationFrame(fbLoop);}}
+function watchTick(dt){
+  const S=STEPS[W_.step],sts=stepStations(W_.step);
+  if(W_.phase==='fly'){if(!world||fly.t>=1||RM){W_.phase='anim';W_.t=0;}return;}
+  if(W_.phase==='anim'){W_.t+=dt/W_.dur;const u=clamp(W_.t);
+    if(sts.length>1){const n=sts.length,f=u*n,i=Math.min(n-1,Math.floor(f));
+      if(i!==W_.sub){W_.sub=i;const st=sts[i];view.reached=st.idx;view.focus=st.idx;st.p=0;applyState();if(world&&!userMoved)flyTo(fitBox(camBox(st,0),DIR,1.1),0.7);}
+      const st=sts[i],pi=clamp((f-i)*1.25);st.p=pi;anim(st,pi);}
+    else{const st=sts[0],a=S.p?lerp(S.p[0],S.p[1],ease(u)):u;st.p=a;anim(st,a);
+      if(world&&st.id.endsWith('ffn')&&!userMoved){const v=fitBox(camBox(st,a),DIR,1.1);world.camera.position.lerp(v.pos,0.04);world.controls.target.lerp(v.tgt,0.04);}}
+    if(W_.t>=1){W_.phase='hold';W_.t=0;}return;}
+  if(W_.phase==='hold'&&W_.playing){W_.t+=dt;if(W_.t>=HOLD){if(W_.step<STEPS.length-1){userMoved=false;go(W_.step+1);}else setPlaying(false);}}
+}
+
+/* ============================================================
+   10. Explore: stop at any part, input → transform → output
+   ============================================================ */
+const X_={sel:0,phase:'out',t:1};
+const WHAT={
+ tokens:['Text → tokens','The tokenizer splits the text and maps each piece to its ID in the vocabulary.'],
+ embed:['Embedding lookup','Each token ID selects one row of the learned embedding table.'],
+ pos:['Add positions','A fixed position vector is added to each token’s row, so order is visible.'],
+ qkv:['Query, key, value','Three learned matrices project every token into a query, a key and a value, each split into 2 heads of 4.'],
+ scores:['Attention scores','Every query is dotted with every key (scaled by √4); future tokens are blocked.'],
+ softmax:['Softmax','Each row of scores becomes weights that are positive and add up to 1.'],
+ mix:['Weighted sum of values','Each token takes a weighted average of the values of itself and earlier tokens.'],
+ concat:['Join heads and project','The two 5 × 4 head outputs are joined into 5 × 8, then mixed by W_O.'],
+ norm1:['Add and normalize','The residual path adds the block input back; LayerNorm rescales each row to mean 0, spread 1.'],
+ ffn:['Feed-forward network','Each token separately: 8 → 16 numbers, ReLU sets negatives to 0, then 16 → 8.'],
+ norm2:['Add and normalize','The second residual add and LayerNorm; this is the block’s output.'],
+ logits:['Final linear','The last token’s row times Eᵀ gives one score (logit) per vocabulary word.'],
+ next:['Softmax over words','The logits become probabilities; the most likely word is appended to the text.'],
+};
+const kindOf=st=>st.id.replace(/^L\d-/,'');
+function ioOf(st){
+  const L=st.layer!==undefined?Lw[st.layer]:null,k=kindOf(st);
+  const t=(name,data,o={})=>({name,data,...o});
+  switch(k){
+    case 'tokens':return {in:[],raw:`<div class="op">“${TF.TEXT}”</div>`,op:'split into tokens, look up each ID',shape:'text → 5 IDs',out:[t('ids',[IDS],{cols:words})]};
+    case 'embed':return {in:[t('ids',[IDS],{cols:words}),t('E',TF.E,{rows:VOCAB,w:1,m:st.E})],op:'X = E[ids]',shape:'(12 × 8)[5 ids] → (5 × 8)',out:[t('X',M.X,{rows:words,m:st.X})]};
+    case 'pos':return {in:[t('X',M.X,{rows:words,m:st.X}),t('P',M.P,{rows:words,m:st.P})],op:'H = X + P',shape:'(5 × 8) + (5 × 8) → (5 × 8)',out:[t('H',M.H0,{rows:words,m:st.H})]};
+    case 'qkv':return {in:[t('H',L.H,{rows:words,m:st.H}),t('W_Q',L.Wq,{w:1,m:st.Wq}),t('W_K',L.Wk,{w:1,m:st.Wk}),t('W_V',L.Wv,{w:1,m:st.Wv})],op:'Q = H·W_Q, K = H·W_K, V = H·W_V',shape:'(5 × 8)·(8 × 8) → (5 × 8), three times; columns 1–4 are head 1, 5–8 head 2',out:[t('Q',L.Q,{rows:words,m:st.Q}),t('K',L.K,{rows:words,m:st.K}),t('V',L.V,{rows:words,m:st.V})]};
+    case 'scores':return {in:[0,1].flatMap(h=>[t('Q'+(h+1),L.heads[h].Qh,{rows:words,m:st.Qh?.[h]}),t('K'+(h+1),L.heads[h].Kh,{rows:words})]),op:'S_h = Q_h·K_hᵀ / √4, future masked',shape:'(5 × 4)·(4 × 5) → (5 × 5) per head',out:[0,1].map(h=>t('S'+(h+1),L.heads[h].S,{rows:words,cols:words,m:st.S?.[h]}))};
+    case 'softmax':return {in:[0,1].map(h=>t('S'+(h+1),L.heads[h].S,{rows:words,cols:words,m:st.S?.[h]})),op:'A = softmax(S) along each row',shape:'(5 × 5) → (5 × 5), each row adds to 1',out:[0,1].map(h=>t('A'+(h+1),L.heads[h].A.map((r,i)=>r.map((v,j)=>j>i?null:v)),{rows:words,cols:words,m:st.A?.[h]}))};
+    case 'mix':return {in:[0,1].flatMap(h=>[t('A'+(h+1),L.heads[h].A.map((r,i)=>r.map((v,j)=>j>i?null:v)),{rows:words,cols:words,m:st.A?.[h]}),t('V'+(h+1),L.heads[h].Vh,{rows:words,m:st.Vh?.[h]})]),op:'Z_h = A_h·V_h',shape:'(5 × 5)·(5 × 4) → (5 × 4) per head',out:[0,1].map(h=>t('Z'+(h+1),L.heads[h].Z,{rows:words,m:st.Z?.[h]}))};
+    case 'concat':return {in:[t('Z1',L.heads[0].Z,{rows:words,m:st.Zh?.[0]}),t('Z2',L.heads[1].Z,{rows:words,m:st.Zh?.[1]}),t('W_O',L.Wo,{w:1,m:st.Wo})],op:'O = [Z₁ | Z₂]·W_O',shape:'2 × (5 × 4) → (5 × 8), ·(8 × 8) → (5 × 8)',out:[t('O',L.O,{rows:words,m:st.O})]};
+    case 'norm1':return {in:[t('H (block input)',L.H,{rows:words,m:st.H}),t('O',L.O,{rows:words,m:st.O})],op:'H₁ = LayerNorm(H + O)',shape:'(5 × 8) → (5 × 8); each row ends with mean 0, spread 1',out:[t('H + O',L.R1,{rows:words,m:st.R}),t('H₁',L.H1,{rows:words,m:st.H1})]};
+    case 'ffn':return {in:[t('H₁',L.H1,{rows:words,m:st.H1}),t('W₁',L.W1,{w:1,m:st.W1}),t('W₂',L.W2,{w:1,m:st.W2})],op:'F = ReLU(H₁·W₁)·W₂',shape:'(5 × 8)·(8 × 16) → (5 × 16) → ReLU → ·(16 × 8) → (5 × 8)',out:[t('H₁·W₁',L.Pre,{rows:words,m:st.Pre}),t('ReLU',L.Act,{rows:words,m:st.Act}),t('F',L.F,{rows:words,m:st.F})]};
+    case 'norm2':return {in:[t('H₁',L.H1,{rows:words,m:st.H1}),t('F',L.F,{rows:words,m:st.F})],op:'H_out = LayerNorm(H₁ + F)',shape:'(5 × 8) → (5 × 8)',out:[t('H₁ + F',L.R2,{rows:words,m:st.R}),t('H_out',L.Hout,{rows:words,m:st.Ho})]};
+    case 'logits':return {in:[t('H_out (layer 2)',Lw[1].Hout,{rows:words,m:st.Ho}),t('Eᵀ',E_T,{cols:VOCAB,w:1,m:st.ET})],op:'logits = h·Eᵀ, h = last row',shape:'(1 × 8)·(8 × 12) → (1 × 12)',out:[t('logits',M.logits,{cols:VOCAB,m:st.lg})]};
+    case 'next':return {in:[t('logits',M.logits,{cols:VOCAB,m:st.lg})],op:'p = softmax(logits); pick the largest',shape:'(1 × 12) → (1 × 12), adds to 1',out:[t('p',M.probs,{cols:VOCAB,pct:1})]};
+  }
+}
+function table(o,ti){
+  const R=o.data.length,C=o.data[0].length;let mx=0;o.data.forEach(r=>r.forEach(v=>{if(v!==null)mx=Math.max(mx,Math.abs(v));}));
+  let h=`<div class="tbl"><div class="cap">${o.name} <span>${R} × ${C}${o.w?' · learned':''}</span></div><table><tr><th></th>${Array.from({length:C},(_,c)=>`<th>${o.cols?o.cols[c]:c+1}</th>`).join('')}</tr>`;
+  o.data.forEach((r,i)=>{h+=`<tr><th>${o.rows?o.rows[i]:i+1}</th>`+r.map((v,c)=>{
+    if(v===null)return `<td class="mask">–</td>`;const a=clamp(Math.abs(v)/(mx||1))*0.55,col=v<0?'91,124,255':'255,179,71';
+    return `<td data-t="${ti}" data-r="${i}" data-c="${c}" style="background:rgba(${col},${a.toFixed(2)})">${o.pct?(v*100).toFixed(1)+'%':f2(v)}</td>`;}).join('')+'</tr>';});
+  return h+'</table></div>';
+}
+let TBL=[];
+function renderExplore(){
+  const st=STATIONS[X_.sel],k=kindOf(st),io=ioOf(st);TBL=[];
+  $('#x-sel').value=String(X_.sel);
+  $('#x-kick').innerHTML=`<span>Explore · <span class="grp">${st.grp}</span> · part ${X_.sel+1} of ${STATIONS.length}</span>`;$('#x-link').href='#part-'+st.id;
+  $('#x-title').textContent=WHAT[k][0];$('#x-what').textContent=WHAT[k][1];
+  const tb=list=>list.map(o=>{TBL.push(o);const html=table(o,TBL.length-1);return o.w?`<details class="w"><summary>${o.name}, learned weights (${o.data.length} × ${o.data[0].length})</summary>${html}</details>`:html;}).join('');
+  const ph=X_.phase;
+  let h='';
+  h+=`<div class="io"><h3>1 · Input <i></i></h3>${io.raw||''}${tb(io.in)}</div>`;
+  h+=`<div class="io"${ph==='in'?' style="opacity:.45"':''}><h3>2 · Transform <i></i></h3><div class="op">${io.op}<small>${io.shape}</small></div></div>`;
+  h+=`<div class="io"${ph!=='out'?' style="opacity:.45"':''}><h3>3 · Output <i></i></h3>${ph==='in'?'<p class="dim">Press Transform to compute it.</p>':tb(io.out)}</div>`;
+  $('#x-io').innerHTML=h;
+  [...$('#phase').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(['in','tr','out'][i]===ph)));
+}
+function select(i,phase='in',fromHash){
+  X_.sel=clamp(i,0,STATIONS.length-1);if(view.mode!=='explore')syncModeUI('explore');view.overview=false;view.focus=X_.sel;
+  const st=STATIONS[X_.sel];X_.phase=phase;X_.t=phase==='out'?1:0;st.p=phase==='out'?1:pIn(st);applyState();
+  if(world)flyTo(fitBox(camBox(st,st.p),DIR,1.1));renderExplore();
+  if(!fromHash)history.replaceState(null,'','#part-'+st.id);
+}
+const pIn=st=>st.id==='tokens'?0.3:0;
+function setPhase(ph){
+  const st=STATIONS[X_.sel];X_.phase=ph;
+  if(ph==='in'){st.p=pIn(st);anim(st,st.p);}
+  if(ph==='tr'){X_.t=0;if(!world){X_.phase='out';}}
+  if(ph==='out'){st.p=1;anim(st,1);}
+  renderExplore();
+}
+function exploreTick(dt){
+  if(X_.phase!=='tr')return;const st=STATIONS[X_.sel];
+  X_.t+=dt/3.6;const u=clamp(X_.t);st.p=lerp(pIn(st),1,ease(u));anim(st,st.p);
+  if(world&&st.id.endsWith('ffn')&&!userMoved){const v=fitBox(camBox(st,st.p),DIR,1.1);world.camera.position.lerp(v.pos,0.04);world.controls.target.lerp(v.tgt,0.04);}
+  if(X_.t>=1){X_.phase='out';renderExplore();}
 }
 
 /* ============================================================
@@ -1234,7 +1303,8 @@ $('#next').onclick=()=>{userMoved=false;go(view.overview?W_.step:W_.step+1);};
 $('#back').onclick=()=>{userMoved=false;go(W_.step-1);};
 $('#x-back').onclick=()=>setMode('watch');
 function setView(f){FLATT=f?1:0;$('#v-3d').setAttribute('aria-pressed',String(!f));$('#v-mat').setAttribute('aria-pressed',String(!!f));
-  DIR.copy(f?DIRF:DIR3);userMoved=false;
+  if(!world)return;
+  world.setViewDir(f);userMoved=false;
   if(view.overview)return;const st=STATIONS[view.focus];if(st)flyTo(fitBox(camBox(st,st.p),DIR,1.1),0.9);}
 $('#v-3d').onclick=()=>setView(false);$('#v-mat').onclick=()=>setView(true);
 KVseg($('#speed'),[{l:'0.5×',v:0.5},{l:'1×',v:1},{l:'2×',v:2}],1,v=>{speed=v;});
@@ -1248,42 +1318,47 @@ $('#x-replay').onclick=()=>setPhase('tr');
   sel.onchange=()=>select(+sel.value,'in');}
 $('#x-prev').onclick=()=>select(X_.sel-1,'in');$('#x-next').onclick=()=>select(X_.sel+1,'in');
 function setMode(m){
-  $('#m-watch').setAttribute('aria-pressed',String(m==='watch'));$('#m-explore').setAttribute('aria-pressed',String(m==='explore'));
-  $('#watch').hidden=m!=='watch';$('#explore').hidden=m!=='explore';
-  if(m==='watch'&&view.mode!=='watch'){userMoved=false;go(W_.step);}
+  const prev=view.mode;syncModeUI(m);
+  if(m==='watch'&&prev!=='watch'){userMoved=false;go(W_.step);}
   if(m==='explore'){if(W_.playing)setPlaying(false);}
-  view.mode=m;$('#x-back').textContent='◀ Back to step '+(W_.step+1);requestAnimationFrame(resize);
 }
 $('#m-watch').onclick=()=>setMode('watch');
-$('#m-explore').onclick=()=>{if(view.mode==='explore')return;const sts=stepStations(W_.step);setMode('explore');select(sts[0].idx,'in');};
-$('#whole').onclick=()=>{if(W_.playing)setPlaying(false);view.overview=true;view.focus=-1;if(view.mode==='watch')view.reached=Math.max(view.reached,STATIONS.length-1);applyState();userMoved=false;OV.t=0;flyTo(ovAt(0),1.6);
+$('#m-explore').onclick=()=>{if(view.mode==='explore')return;const sts=stepStations(W_.step);syncModeUI('explore');select(sts[0].idx,'in');};
+$('#whole').onclick=()=>{if(W_.playing)setPlaying(false);view.overview=true;view.focus=-1;if(view.mode==='watch')view.reached=Math.max(view.reached,STATIONS.length-1);applyState();userMoved=false;
+  if(world){OV.t=0;flyTo(world.ovAt(0),1.6);}
   if(view.mode==='watch'){$('#w-kick').textContent='Whole model';$('#w-title').textContent='The whole model, end to end';
     $('#w-body').innerHTML='The camera flies from the words to the prediction: tokens, embeddings, two transformer layers and the output. Drag to look around, or press Next to go part by part.';$('#w-eq').textContent='text → tokens → layer 1 → layer 2 → next word';}};
-function setTheme(t){root.dataset.theme=t;var tb=$('#theme');if(tb)tb.textContent=t==='dark'?'Light':'Dark';try{localStorage.setItem('tf3d-theme',t)}catch(e){}readColours();MATS.forEach(m=>m.dirty=true);}
+function setTheme(t){root.dataset.theme=t;var tb=$('#theme');if(tb)tb.textContent=t==='dark'?'Light':'Dark';try{localStorage.setItem('tf3d-theme',t)}catch(e){}readColours();if(world)world.MATS.forEach(m=>m.dirty=true);}
 if($('#theme'))$('#theme').onclick=()=>setTheme(root.dataset.theme==='dark'?'light':'dark');
 window.addEventListener('learn:theme',e=>{if(e.detail&&e.detail.theme)setTheme(e.detail.theme);});
 setTheme(root.dataset.theme||((()=>{try{return localStorage.getItem('tf3d-theme')}catch(e){return null}})()||'light'));
-addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;
-  if(e.key===' '){e.preventDefault();setMode('watch');setPlaying(!W_.playing);}
+addEventListener('keydown',e=>{
+  const tgt=e.target instanceof Element?e.target:null;
+  if(tgt&&tgt.closest('input,select,textarea,[contenteditable]'))return;
+  if(e.key===' '){
+    if(tgt&&tgt.closest('button,a,summary,[role="button"],[role="link"],[role="tab"]'))return;
+    e.preventDefault();setMode('watch');setPlaying(!W_.playing);
+  }
   else if(e.key==='ArrowRight'){if(view.mode==='watch'){userMoved=false;go(W_.step+1);}else select(X_.sel+1,'in');}
   else if(e.key==='ArrowLeft'){if(view.mode==='watch'){userMoved=false;go(W_.step-1);}else select(X_.sel-1,'in');}
   else if(e.key==='Escape'&&view.mode==='explore')setMode('watch');});
-function fromHash(){const h=location.hash;let m=h.match(/^#step-(\d+)/);if(m){setMode('watch');go(+m[1]-1,true);return true;}
-  m=h.match(/^#part-(.+)/);if(m&&ST[m[1]]){setMode('explore');select(ST[m[1]].idx,'out',true);return true;}return false;}
+function fromHash(){const h=location.hash;let m=h.match(/^#step-(\d+)/);if(m){syncModeUI('watch');go(+m[1]-1,true);return true;}
+  m=h.match(/^#part-(.+)/);if(m&&ST[m[1]]){syncModeUI('explore');select(ST[m[1]].idx,'out',true);return true;}return false;}
 addEventListener('hashchange',fromHash);
 addEventListener('resize',resize);
-new ResizeObserver(resize).observe(wrap);
-new ResizeObserver(resize).observe($('#card'));
-resize();
+if(world){
+  new ResizeObserver(resize).observe(wrap);
+  new ResizeObserver(resize).observe($('#card'));
+  resize();
+}
 if(!fromHash()){go(0,true);}
-camera.position.copy(fly.p1);controls.target.copy(fly.t1);fly.t=1;
+if(world)world.syncCam();
 canvas.setAttribute('aria-label','3D view of a tiny transformer: the sentence "the cat sat on the" goes through tokens, embeddings, two attention blocks and the output, which predicts "mat".');
 setTimeout(()=>{$('#hint').classList.add('gone');},9000);
-window.__tf={total:()=>TOTAL,cam(p,t){camera.position.set(...p);controls.target.set(...t);fly.t=1;},steps:STEPS,stations:STATIONS,go,select,setPhase,model:M,setMode,view,W_,X_,
-  advance(sec){const n=Math.ceil(sec/0.05);for(let i=0;i<n;i++){flyN=0;flatTick(0.05);if(fly.t<1){fly.t=Math.min(1,fly.t+0.05/fly.dur);const e=ease(fly.t);camera.position.lerpVectors(fly.p0,fly.p1,e);controls.target.lerpVectors(fly.t0,fly.t1,e);}
-    if(view.mode==='watch')watchTick(0.05*speed);else exploreTick(0.05*speed);ovTick(0.05*speed);}writeAll();writeChips();controls.update();renderer.render(scene,camera);labels();}};
+window.__tf={total:()=>world?world.total():0,cam:(p,t)=>world&&world.cam(p,t),steps:STEPS,stations:STATIONS,go,select,setPhase,model:M,setMode,view,W_,X_,webgl:!!world,
+  advance(sec){if(world)world.advance(sec);}};
 window.__tfReady=true;
-requestAnimationFrame(loop);
+if(world)world.start();
 </script>
 </body>
 </html>
