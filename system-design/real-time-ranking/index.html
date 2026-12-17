@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design a Real-Time Retrieval &amp; Ranking System · System Design</title>
+<meta name="description" content="Design a fictional marketplace retrieval and ranking system through seeded latency traces, ESMM probability experiments, and expected-value policy trade-offs.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<a class="skip" href="#problem">Skip to the design</a>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li><a href="../../#system-design"><b>←</b>All designs</a></li>
+    <li class="grp">FRAME IT</li>
+    <li><a href="#problem"><b>01</b>The question</a></li>
+    <li><a href="#requirements"><b>02</b>Requirements</a></li>
+    <li><a href="#estimates"><b>03</b>Back of the envelope</a></li>
+    <li class="grp">DESIGN IT</li>
+    <li><a href="#api"><b>04</b>API</a></li>
+    <li><a href="#data"><b>05</b>Data model</a></li>
+    <li><a href="#architecture"><b>06</b>Architecture &amp; flows</a></li>
+    <li><a href="#deep-dive"><b>07</b>Deep dive · ESMM</a></li>
+    <li class="grp">STRESS IT</li>
+    <li><a href="#scaling"><b>08</b>Scaling &amp; bottlenecks</a></li>
+    <li><a href="#failures"><b>09</b>Failure modes</a></li>
+    <li><a href="#tradeoffs"><b>10</b>Policy &amp; trade-offs</a></li>
+    <li class="grp">INTERVIEW</li>
+    <li><a href="#interview"><b>11</b>45-min plan</a></li>
+    <li><a href="#sources"><b>12</b>Sources &amp; glossary</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <p class="eyebrow">SYSTEM DESIGN · PRACTICE</p>
+  <h1>1M items, 10 slots, 100 ms:<br>clicks or expected value?</h1>
+  <p class="dek">Design a real-time retrieval and ranking system. Optimizing clicks can slash contribution value, and individually fast stages can still miss a 100 ms tail budget. Test both failure modes interactively below before committing to an architecture.</p>
+
+  <div class="case-card">
+    <div class="case-head">
+      <span class="case-title">Running Scenario · Northstar Marketplace</span>
+      <span class="badge t-illustrative">Illustrative</span>
+    </div>
+    <p class="case-desc">A fictional outdoor-gear marketplace serving personalized 10-slot slates from 1,000,000 eligible catalog items within a 100 ms server-side p99 SLA.</p>
+    <div class="case-grid">
+      <div class="case-kv"><span>Catalog</span><b>1,000,000 items</b></div>
+      <div class="case-kv"><span>Output Slate</span><b>10 slots</b></div>
+      <div class="case-kv"><span>Server SLA</span><b>≤ 100 ms p99</b></div>
+      <div class="case-kv"><span>Objective</span><b>pCTCVR × Value</b></div>
+    </div>
+    <div class="hero-flow" aria-label="Illustrative candidate funnel">
+      <div><b>1M</b><span>eligible</span></div>
+      <span aria-hidden="true">→</span>
+      <div><b>500</b><span>retrieved</span></div>
+      <span aria-hidden="true">→</span>
+      <div><b>150</b><span>filtered</span></div>
+      <span aria-hidden="true">→</span>
+      <div><b>150</b><span>scored</span></div>
+      <span aria-hidden="true">→</span>
+      <div><b>10</b><span>shown</span></div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <span>12 sections</span>
+    <span>3 core simulations</span>
+    <span>8 mini-labs</span>
+    <span>Deterministic seeded math</span>
+    <span>Practice · Hard · 45 min</span>
+  </div>
+</header>
+
+<noscript>
+  <div class="case-card">
+    <b>JavaScript is turned off.</b>
+    <p class="case-desc">The architecture, equations, sources, and glossary remain readable. Interactive calculators and simulations require JavaScript. Worked reference: 0.20 pCTR × 0.30 pCVR|click × 100 credits = 6.00 expected credits per impression; a parallel fan-out waits for max(branch_i) + merge before adding serial stages.</p>
+  </div>
+</noscript>
+
+<section id="problem">
+  <div class="sh"><span class="n">01</span><h2>The question, and what to clarify first</h2></div>
+  <p class="cap"><b>Practice question:</b> “Design a real-time retrieval and ranking system for Northstar Marketplace: one million eligible items, ten recommendation slots, and a 100 ms latency target. Should it optimize clicks or expected value?”</p>
+  <ul class="cap">
+    <li><b>Clarifying question — what is “value”?</b> <b>Assumption:</b> expected contribution in fictional marketplace credits per rendered slate, before returns or long-term retention effects.</li>
+    <li><b>Clarifying question — which latency clock?</b> <b>Assumption:</b> server ingress to response completion at p99 (≤ 100 ms); client network RTT and image decoding are measured separately.</li>
+    <li><b>Clarifying question — freshness and eligibility?</b> <b>Assumption:</b> user preferences and item features may tolerate seconds-to-minutes staleness, but out-of-stock or policy-restricted items must fail closed at request time.</li>
+    <li><b>Out of scope:</b> checkout payments, ad auctions, image encoders, and offline training cluster scheduling. All scenarios and numbers are synthetic, with zero employer data.</li>
+  </ul>
+  <div class="mini" data-mini="objective"></div>
+</section>
+
+<section id="requirements">
+  <div class="sh"><span class="n">02</span><h2>Requirements</h2></div>
+  <div class="req">
+    <div>
+      <h4>Functional</h4>
+      <p>Retrieve bounded candidates from multiple sources, filter ineligible items, score pCTR and pCVR, apply diversity and policy guardrails, serve 10 slots with unique impression IDs, and log rendered impressions, clicks, and conversions for offline joins.</p>
+    </div>
+    <div>
+      <h4>Non-functional</h4>
+      <p><span class="badge t-illustrative">Illustrative</span> Server-side p99 ≤ 100 ms; 99.9% monthly availability target. Ranking features may fall back to defaults on timeout; safety and stock rules fail closed. Accepted feedback events survive a single broker/storage-node failure.</p>
+    </div>
+    <div>
+      <h4>Scale (live from section 03)</h4>
+      <p id="scale-summary"></p>
+      <p class="small">Raw storage excludes replication factor, secondary indexes, and compaction overhead.</p>
+    </div>
+  </div>
+  <div class="mini" data-mini="availability"></div>
+</section>
+
+<section id="estimates">
+  <div class="sh"><span class="n">03</span><h2>Back of the envelope</h2></div>
+  <ul class="cap">
+    <li>Every derived capacity figure in section 02 and section 08 updates live from these inputs.</li>
+    <li>Notice what sizes each tier: <b>Peak QPS</b> sizes stateless serving instances, <b>DAU × requests × 10 slots</b> drives event log storage, and <b>hot catalog items × feature bytes</b> sizes the online KV cache.</li>
+  </ul>
+  <p class="predict">Predict: if peak traffic doubles while the catalog stays at 1M items, which quantities double and which stay flat?</p>
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-derived">Derived</span>
+      <b>Capacity estimator</b>
+      <button id="est-reset" type="button">Reset</button>
+    </div>
+    <p class="small">Inputs are illustrative. Assumes 10 logged slot events per rendered response and 1 hot feature record per hot catalog item.</p>
+    <div id="est"></div>
+    <div class="svgbox"><svg id="est-svg" role="img" aria-label="Estimated system quantities on a log scale"></svg></div>
+    <div class="failure"><b>Failure → decision.</b> Raw event bytes underestimate provisioned disk. Multiply by replication (typically 3×), index overhead, and retention headroom, and validate sustainable QPS per instance under realistic payload mixes before provisioning.</div>
+  </div>
+</section>
+
+<section id="api">
+  <div class="sh"><span class="n">04</span><h2>API: the response is not the impression</h2></div>
+  <p class="cap">Only a client render acknowledgement creates an exposure label. Returning a candidate that scrolls below the fold must never become an unclicked negative example.</p>
+  <div class="api-grid">
+    <article>
+      <h3>POST /v1/recommendations</h3>
+      <pre class="api">Req: { "request_id": "req_9f2a", "user_key": "u_401",
+       "context": { "surface": "home", "device": "mobile" },
+       "limit": 10 }
+
+200: { "impression_id": "imp_77c1", "model_version": "rank-v14",
+       "degraded": false, "fallback_reason": null,
+       "items": [{ "item_id": "i_881", "slot": 1, "score": 15.40 }] }
+Errors: 400 invalid limit · 429 shed · 503 no safe fallback</pre>
+    </article>
+    <article>
+      <h3>POST /v1/events</h3>
+      <pre class="api">Req: { "event_id": "evt_18b0", "impression_id": "imp_77c1",
+       "item_id": "i_881", "slot": 1,
+       "type": "render_ack | click | conversion",
+       "event_time": 1797542100, "available_time": 1797542104 }
+
+202: { "accepted": true, "event_id": "evt_18b0" }
+Errors: 400 bad schema · 409 conflicting reuse of event_id</pre>
+      <p class="small">Exact retries of the same <code>event_id</code> return <code>202</code> idempotently; conversion joins preserve both <code>event_time</code> and <code>available_time</code> to prevent future leakage.</p>
+    </article>
+  </div>
+  <div class="mini" data-mini="dedup"></div>
+</section>
+
+<section id="data">
+  <div class="sh"><span class="n">05</span><h2>Data model: access patterns choose the stores</h2></div>
+  <div class="data-grid">
+    <article>
+      <span class="badge t-source">POINT LOOKUP</span>
+      <h3>Feature Store (Online KV + PIT Log)</h3>
+      <p><b>Online key:</b> <code>(entity_id, feature_version)</code> in Redis/KV for batched multi-get under a strict timeout. <b>Offline key:</b> <code>(entity_id, event_time, available_time)</code> in columnar storage for leak-free point-in-time training joins.</p>
+    </article>
+    <article>
+      <span class="badge t-source">ANN SHARDS</span>
+      <h3>Retrieval Index</h3>
+      <p><b>Payload:</b> <code>item_id, embedding, category, index_version</code>. Partitioned by item hash across shards; each query fans out in parallel, swaps versioned snapshots atomically, and tails an incremental delta stream.</p>
+    </article>
+    <article>
+      <span class="badge t-source">APPEND + JOIN</span>
+      <h3>Feedback &amp; Exposure Log</h3>
+      <p><b>Dedup key:</b> <code>event_id</code>; <b>Join key:</b> <code>impression_id</code>. Partitioned by impression hash for co-located render/click/conversion attribution, preserving serving propensities and model version.</p>
+    </article>
+    <article>
+      <span class="badge t-source">AUTHORITATIVE</span>
+      <h3>Eligibility &amp; Inventory</h3>
+      <p><b>Key:</b> <code>item_id → (in_stock, safety_state, policy_version)</code>. Rechecked right before returning the slate; stale caches cannot authorize a restricted or sold-out item.</p>
+    </article>
+  </div>
+  <div class="mini" data-mini="shards"></div>
+</section>
+
+<section id="architecture">
+  <div class="sh"><span class="n">06</span><h2>Architecture &amp; trace-simulated latency</h2></div>
+  <p class="cap">Two-stage split following <a href="https://research.google/pubs/deep-neural-networks-for-youtube-recommendations/">Covington et al. (YouTube recommendations)</a>: fast parallel candidate generation narrows 1M items to <code>K</code>, then a heavy multitask ranker spends rich user/item features only on survivors. Feedback flows asynchronously and never blocks live reads.</p>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-illustrative">Illustrative</span>
+      <b>Online serving, durable feedback, and degraded fallback</b>
+      <button id="arch-reset" type="button">Reset</button>
+    </div>
+    <div class="controls" id="arch-ctl"></div>
+    <div class="svgbox"><svg id="arch-svg" role="img" aria-label="Architecture diagram showing live read, durable feedback, and timeout fallback flows"></svg></div>
+    <div class="note" id="arch-note"></div>
+    <div class="failure"><b>Failure → decision.</b> A feature-store timeout must never stall serving or corrupt feedback logs. Enforce a bounded read deadline, fall back to versioned defaults with <code>degraded: true</code>, and keep event ingestion decoupled.</div>
+  </div>
+
+  <p class="predict">Predict: does adding a second parallel recall branch reduce or increase whole-request p99 latency?</p>
+
+  <div class="lab" id="funnel-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Computed</span>
+      <b>Candidate funnel &amp; 2,000-trace tail latency simulator</b>
+      <div class="preset-group">
+        <button type="button" data-preset="funnel-default">Happy path</button>
+        <button type="button" data-preset="funnel-fail">Failure mode</button>
+        <button type="button" data-preset="funnel-edge">Edge case</button>
+        <button type="button" data-reset="funnel">Reset</button>
+      </div>
+    </div>
+
+    <div class="control-grid" id="funnel-controls"></div>
+    <div id="funnel" class="funnel" aria-label="Candidate funnel counts"></div>
+    <div id="trace-stats" class="metric-grid" aria-live="polite"></div>
+    <div id="funnel-compare" class="formula"></div>
+
+    <div class="svgbox">
+      <svg id="latency-svg" class="chart" role="img" aria-label="Histogram of 2,000 complete simulated request traces"></svg>
+    </div>
+
+    <div class="inspect-bar">
+      <label class="inspect" for="trace-id">Inspect trace
+        <select id="trace-id">
+          <option value="0">First request (#1)</option>
+          <option value="999">Middle request (#1000)</option>
+          <option value="1999">Last request (#2000)</option>
+        </select>
+      </label>
+      <div class="quick-jumps" role="group" aria-label="Jump to percentile trace">
+        <button type="button" data-jump="p50">Jump to p50</button>
+        <button type="button" data-jump="p95">Jump to p95</button>
+        <button type="button" data-jump="p99">Jump to p99</button>
+        <button type="button" data-jump="max">Jump to slowest</button>
+      </div>
+    </div>
+
+    <div id="trace-detail" class="formula"></div>
+
+    <details>
+      <summary>Read the exact synthetic latency model (seed 104729, N = 2,000)</summary>
+      <p>For each trace, seeded uniform draws <code>U</code> produce exponential delays <code>E(s) = −ln(1−U) × s</code>. Queue delay = <code>E(QPS / 150)</code>. Each parallel recall branch draws <code>8 + K/100 + E(6) + (3% chance of +35 ms GC/tail spike)</code>; recall latency is <code>max(branch_1 … branch_m) + 2 ms merge</code> (using common random numbers across branch counts). Filter = <code>2 ms</code>; features = <code>min(timeout, 4 + E(16))</code>; rank = <code>4 + ceil(0.3K / batch) × 2 + batch / 32 + E(3)</code>; policy = <code>2 ms</code>. Naive sum of component p99s adds individual stage p99s instead of simulating whole traces and fails to model parallel branch tail amplification.</p>
+    </details>
+
+    <div class="failure" id="trace-decision"></div>
+  </div>
+</section>
+
+<section id="deep-dive">
+  <div class="sh"><span class="n">07</span><h2>Deep dive: multitask CTR &amp; CVR learning (ESMM)</h2></div>
+  <p class="cap">In e-commerce ranking, <code>pCTR</code> is click probability per impression and <code>pCVR</code> here denotes conversion probability <em>conditional on a click</em>. Their product, <code>pCTCVR = pCTR × pCVR|click</code>, bounds both estimates to <code>0 ≤ pCTCVR ≤ pCTR ≤ 1</code>. Naive CVR models trained only on clicked rows suffer <b>sample selection bias</b> when high-value cohorts have low click volume.</p>
+
+  <div class="prob-flow" aria-label="Causal probability chain">
+    <div><b>Impression (N)</b><span>All exposed items</span></div>
+    <span aria-hidden="true">→ pCTR →</span>
+    <div><b>Click (N<sub>c</sub>)</b><span>Selected subset</span></div>
+    <span aria-hidden="true">→ pCVR|click →</span>
+    <div><b>Conversion (N<sub>ct</sub>)</b><span>Subject to delay</span></div>
+  </div>
+
+  <p class="predict">Predict: if conversions take days to arrive (conversion delay &gt; 0), can ESMM still produce well-calibrated conversion probabilities?</p>
+
+  <div class="lab" id="esmm-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Computed</span>
+      <b>Entire-Space Multi-Task Model (ESMM) lab</b>
+      <div class="preset-group">
+        <button type="button" data-preset="esmm-default">Happy path</button>
+        <button type="button" data-preset="esmm-fail">Failure mode</button>
+        <button type="button" data-preset="esmm-edge">Edge case</button>
+        <button type="button" data-reset="esmm">Reset</button>
+      </div>
+    </div>
+
+    <div class="control-grid" id="esmm-controls"></div>
+    <div id="cohort-view" class="cohorts"></div>
+    <div class="svgbox">
+      <svg id="esmm-svg" class="chart" role="img" aria-label="Comparison of true, clicked-only, and entire-space ESMM joint conversion probabilities"></svg>
+    </div>
+    <div id="esmm-stats" class="metric-grid" aria-live="polite"></div>
+    <div id="esmm-math" class="formula"></div>
+
+    <details>
+      <summary>What this toy trains (seed 2718, 800 synthetic impressions)</summary>
+      <p>800 impressions split 400/400 between Accessories (<code>pCTR = 0.20 + 0.15b</code>, <code>pCVR|click = 0.12</code>) and Gear (<code>pCTR = 0.20 − 0.15b</code>, <code>pCVR|click = 0.55</code>). An independent censoring draw hides fraction <code>d</code> of conversions as zero labels. The Clicked-Only baseline uses smoothed click-subset counts <code>(observed + 1) / (clicks + 4)</code>. The ESMM toy initializes <code>pCTR = 0.20, pCVR = 0.25</code> and runs 600 exact gradient steps (lr = 0.4) minimizing <code>BCE(y_c, pCTR) + λ × BCE(y_ct, pCTR × pCVR)</code> over all 800 impressions. At <code>λ = 0</code>, the conversion head receives zero gradient and stays frozen at <code>0.25</code>.</p>
+    </details>
+
+    <div class="failure"><b>Failure → decision.</b> Entire-space training avoids click-subset shrinkage and enforces <code>0 ≤ pCTCVR ≤ pCTR ≤ 1</code>, but it cannot invent missing delayed labels or undo position bias. Mature the conversion window (or model delay weighting), audit position propensities, and recalibrate on a temporal holdout.</div>
+  </div>
+
+  <p class="cap">Reference: <a href="https://arxiv.org/html/1804.07931v2">Ma et al. (ESMM, SIGIR 2018)</a> introduces the entire-space probability factorization and explicitly leaves delayed feedback out of scope; <a href="https://research.google/pubs/modeling-task-relationships-in-multi-task-learning-with-multi-gate-mixture-of-experts/">Ma et al. (MMoE)</a> uses shared experts with task-specific gates to avoid negative transfer across tasks.</p>
+</section>
+
+<section id="scaling">
+  <div class="sh"><span class="n">08</span><h2>Scaling and bottlenecks</h2></div>
+  <div class="tcard">
+    <div class="pick">
+      <b>At 10×: protect the ranker &amp; feature store</b>
+      Batch item feature reads, cap candidate depth <code>K</code>, and enforce queue-depth admission control.
+      <small>Cache hot item embeddings and feature vectors; keep lightweight request-time eligibility checks.</small>
+    </div>
+    <div>
+      <b>At 100×: control shard fan-out &amp; retries</b>
+      Partition the ANN index and replicate hot shards locally per zone.
+      <small>Widening shard fan-out amplifies tail latency; hedge only inside a strict load budget so retries never trigger overload storms.</small>
+    </div>
+    <div>
+      <b>Hot items ≠ hot users</b>
+      Replicate popular item records in L1 process caches; shard user state by consistent hash.
+      <small>Version embedding tables and ranker checkpoints together so blue-green rollouts never mix incompatible spaces.</small>
+    </div>
+  </div>
+  <div class="mini" data-mini="scale"></div>
+</section>
+
+<section id="failures">
+  <div class="sh"><span class="n">09</span><h2>Failure modes</h2></div>
+  <div class="data-grid">
+    <article>
+      <h3>Recall or feature timeout</h3>
+      <p>Serve versioned popular candidates or cached feature defaults; mark <code>degraded: true</code> in the response. Keep eligibility checks active and alert on fallback rate spikes.</p>
+    </article>
+    <article>
+      <h3>Eligibility authority unavailable</h3>
+      <p>Fail closed: return fewer verified slots or an empty safe slate. Never trust an unverified cache for safety or stock compliance.</p>
+    </article>
+    <article>
+      <h3>Feedback stream unavailable</h3>
+      <p>Return <code>503</code> on <code>/v1/events</code> so clients buffer and retry with the same <code>event_id</code>. Serving reads stay unaffected; mark the training window gap in data audits.</p>
+    </article>
+    <article>
+      <h3>Whole region unavailable</h3>
+      <p>Drain traffic to a healthy region holding spare serving capacity, a compatible model/index snapshot, and local eligibility state. Reconcile event IDs after recovery.</p>
+    </article>
+  </div>
+  <div class="mini" data-mini="failure"></div>
+</section>
+
+<section id="tradeoffs">
+  <div class="sh"><span class="n">10</span><h2>Trade-offs: ranking policy &amp; EV sandbox</h2></div>
+  <p class="cap">Even with perfectly calibrated probabilities, the ranking objective determines what wins the 10 slots. Optimizing <code>pCTR</code> favors high-click, low-margin accessories and starves high-contribution gear.</p>
+  <p class="predict">Predict: if we switch from Expected Value to pure CTR ranking, how much click volume do we gain — and how much value do we lose?</p>
+
+  <div class="lab" id="policy-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Computed</span>
+      <b>Ranking policy &amp; diversity sandbox (12 synthetic items)</b>
+      <div class="preset-group">
+        <button type="button" data-preset="policy-default">Happy path</button>
+        <button type="button" data-preset="policy-fail">Failure mode</button>
+        <button type="button" data-preset="policy-edge">Edge case</button>
+        <button type="button" data-reset="policy">Reset</button>
+      </div>
+    </div>
+
+    <div class="control-grid">
+      <label for="policy">Rank by
+        <select id="policy">
+          <option value="ctr">CTR · clicks</option>
+          <option value="ctcvr">CTCVR · purchases</option>
+          <option value="ev" selected>EV · expected contribution</option>
+          <option value="diverse">EV + category cap</option>
+        </select>
+      </label>
+      <label for="cap">Max items per category
+        <select id="cap">
+          <option value="2">2 (strict)</option>
+          <option value="3">3</option>
+          <option value="4" selected>4</option>
+          <option value="5">5</option>
+          <option value="10">10 (unconstrained)</option>
+        </select>
+      </label>
+    </div>
+
+    <p class="small">Illustrative inputs: 12 synthetic candidates across Accessories, Gear, and Apparel with fixed calibrated probabilities and equal examination across all 10 slots. <code>V</code> is contribution credits per purchase (not price).</p>
+
+    <div id="policy-stats" class="metric-grid" aria-live="polite"></div>
+    <div id="policy-comparison" class="formula"></div>
+    <div class="svgbox">
+      <svg id="policy-svg" class="chart" role="img" aria-label="Expected value and click contribution of all 12 items under the active policy"></svg>
+    </div>
+    <div id="slate" class="slate"></div>
+    <div id="policy-math" class="formula"></div>
+    <div class="failure" id="policy-decision"></div>
+  </div>
+
+  <div class="tcard">
+    <div class="pick">
+      <b>Expected Value + product guardrails</b>
+      Rank by calibrated <code>pCTCVR × V</code> subject to hard eligibility and diversity caps.
+      <small>Verify online against return rates, seller concentration, and long-term retention.</small>
+    </div>
+    <div>
+      <b>CTR or CTCVR alone</b>
+      Simpler objectives, but neither encodes unit economics or contribution margin.
+      <small>Great diagnostic heads; poor standalone launch criteria for a marketplace.</small>
+    </div>
+    <div>
+      <b>Greedy category diversity cap</b>
+      Walk EV-sorted candidates and accept only up to <code>cap</code> per category.
+      <small>Easy to explain and audit; an overly tight cap can leave slots unfilled.</small>
+    </div>
+  </div>
+</section>
+
+<section id="interview">
+  <div class="sh"><span class="n">11</span><h2>How to run this in a 45-minute interview</h2></div>
+  <div class="thought"><b>Practice draft · personal notes pending.</b> No personal interview history or employer details are included here. After running a live mock interview, note which assumptions were pushed on and which derivations needed tighter pacing.</div>
+  <p class="cap"><span class="badge t-illustrative">Illustrative</span> Allocate most of your time to the architecture, probability formulation, and tail-latency math rather than arithmetic.</p>
+  <div class="svgbox"><svg id="pace-svg" role="img" aria-label="45-minute interview pacing timeline"></svg></div>
+  <div class="mini" data-mini="time"></div>
+  <div class="qa">
+    <details>
+      <summary>Follow-up: Why not run the heavy multitask ranker on all 1M catalog items?</summary>
+      <p>Cross-features and deep scoring scale linearly with candidate count. A two-stage split uses fast retrieval to isolate ~500 candidates first (section 06), while monitoring retrieval recall separately because the ranker cannot recover missed items.</p>
+    </details>
+    <details>
+      <summary>Follow-up: Why can’t I estimate SLA headroom by adding component p99s?</summary>
+      <p>Component p99s do not capture correlation across shared queues or parallel tail amplification (<code>max</code> over <code>m</code> branches). Simulate complete request traces with serial sums and parallel maxima, then take the quantile over the trace distribution (section 06).</p>
+    </details>
+    <details>
+      <summary>Follow-up: Does ESMM completely eliminate bias in conversion modeling?</summary>
+      <p>No. ESMM resolves click-subset data sparsity and enforces <code>0 ≤ pCTCVR ≤ pCTR ≤ 1</code> over the entire impression space (section 07), but delayed conversions, position bias, and unobserved confounding still require explicit windowing, propensity checks, and calibration.</p>
+    </details>
+    <details>
+      <summary>Follow-up: What evidence is required before shipping a new ranking objective?</summary>
+      <p>Temporal offline splits by slice, mature-label calibration curves (section 12), whole-trace load tests, fallback drills (section 09), and a randomized online A/B test tracking both expected value and latency/availability guardrails.</p>
+    </details>
+  </div>
+</section>
+
+<section id="sources">
+  <div class="sh"><span class="n">12</span><h2>Sources and glossary</h2></div>
+  <p class="cap">All Northstar inputs and latency distributions are illustrative synthetic fixtures; computed outputs come from deterministic browser math, never production benchmarks. These sources document the underlying methods.</p>
+  <ul class="cap sources">
+    <li><a href="https://research.google/pubs/deep-neural-networks-for-youtube-recommendations/">Covington et al. · Deep Neural Networks for YouTube Recommendations</a> — two-stage candidate generation and ranking architecture.</li>
+    <li><a href="https://www.tensorflow.org/recommenders/examples/basic_retrieval">TensorFlow Recommenders · Basic Retrieval</a> — two-tower retrieval formulation and top-K evaluation.</li>
+    <li><a href="https://arxiv.org/html/1804.07931v2">Ma et al. · Entire Space Multi-Task Model (ESMM, SIGIR 2018)</a> — joint <code>pCTCVR = pCTR × pCVR</code> training over the full impression space.</li>
+    <li><a href="https://research.google/pubs/modeling-task-relationships-in-multi-task-learning-with-multi-gate-mixture-of-experts/">Ma et al. · MMoE (KDD 2018)</a> — multi-gate mixture-of-experts for balancing related ranking tasks.</li>
+    <li><a href="https://scikit-learn.org/stable/modules/calibration.html">scikit-learn · Probability Calibration</a> — reliability diagrams and calibration checks on held-out slices.</li>
+    <li><a href="https://arxiv.org/abs/1608.04468">Joachims et al. · Unbiased Learning-to-Rank with Biased Feedback (WSDM 2017)</a> — modeling examination propensity and inverse propensity weighting.</li>
+  </ul>
+
+  <div class="mini" data-mini="calibration"></div>
+
+  <dl class="gl-list">
+    <div class="gl-i" id="g-ctr"><dt>CTR</dt><dd>Click-through rate: probability of a click given an impression.</dd></div>
+    <div class="gl-i" id="g-cvr"><dt>CVR</dt><dd>Here, conditional conversion probability given a click (<code>p(conv | click)</code>). Always specify the denominator.</dd></div>
+    <div class="gl-i" id="g-ctcvr"><dt>CTCVR</dt><dd>Joint click-and-conversion probability per impression: <code>pCTR × pCVR|click</code>.</dd></div>
+    <div class="gl-i" id="g-esmm"><dt>ESMM</dt><dd>Entire Space Multi-Task Model: trains <code>pCTR</code> and <code>pCTCVR</code> across all impressions to prevent click-subset sparsity.</dd></div>
+    <div class="gl-i" id="g-bce"><dt>BCE</dt><dd>Binary cross-entropy: <code>−y ln(p) − (1−y) ln(1−p)</code>, averaged across impressions.</dd></div>
+    <div class="gl-i" id="g-p99"><dt>p99</dt><dd>99th percentile latency: the threshold at or below which 99% of complete request traces finish.</dd></div>
+    <div class="gl-i" id="g-ev"><dt>Expected value</dt><dd>Probability-weighted return per impression: <code>pCTCVR × V</code> contribution credits.</dd></div>
+    <div class="gl-i" id="g-calibration"><dt>Calibration</dt><dd>Agreement between predicted probabilities and observed outcome frequencies within comparable cohorts.</dd></div>
+    <div class="gl-i" id="g-propensity"><dt>Propensity</dt><dd>Probability that an item at a given slot is examined or exposed under the logging policy.</dd></div>
+    <div class="gl-i" id="g-censoring"><dt>Censoring</dt><dd>Delayed outcomes not yet observed before the training cutoff; “not yet converted” is not “never converted.”</dd></div>
+    <div class="gl-i" id="g-fanout"><dt>Fan-out</dt><dd>Dispatching parallel subrequests where stage completion must wait for the slowest branch.</dd></div>
+    <div class="gl-i" id="g-qps"><dt>QPS</dt><dd>Queries per second: request arrival rate, distinct from per-request latency.</dd></div>
+  </dl>
+
+  <aside class="go-deeper" aria-label="Go deeper across Learn">
+    <div class="go-deeper-head">Go Deeper Across Learn</div>
+    <div class="go-deeper-grid">
+      <a class="go-card" href="../image-recommendation/"><b>Image Recommendation →</b><span>Two-Tower ANN retrieval + Cross-Encoder ranking for visual similarity search.</span></a>
+      <a class="go-card" href="../../explainers/classical-ml/ranking/"><b>Ranking &amp; Exposure Bias →</b><span>Position examination decay, naive CTR vs. IPW, and nDCG evaluation.</span></a>
+      <a class="go-card" href="../../explainers/classical-ml/calibration/"><b>Probability Calibration →</b><span>Reliability curves, Brier score, Platt scaling, and isotonic regression.</span></a>
+      <a class="go-card" href="../../explainers/rules-of-ml-visualized/"><b>Rules of ML, Visualized →</b><span>Point-in-time feature joins, training-serving skew, and multi-metric launches.</span></a>
+    </div>
+  </aside>
+</section>
+</main>
+</div>
+
+<script src="../assets/kit.js"></script>
+<script src="./page.js"></script>
+</body>
+</html>

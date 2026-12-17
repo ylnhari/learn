@@ -63,8 +63,8 @@ SD.arch=function(sel,spec){
     if(cur&&!drawn.has(cur.from+'>'+cur.to))drawEdge(cur.from,cur.to,cur.label,false,'cur');
     spec.nodes.forEach(n=>{const [fill]=SD.KINDS[n.kind]||SD.KINDS.service;const on=cur&&(cur.from===n.id||cur.to===n.id);
       R(svg,n.x,n.y,n.w,n.h,`fill:${fill};stroke:${on?'var(--accent)':'var(--line)'};stroke-width:${on?2.5:1.2}`,{rx:n.kind==='store'?14:9});
-      T(svg,n.x+n.w/2,n.y+(n.sub?n.h/2-2:n.h/2+5),n.label,{'text-anchor':'middle',style:'font-size:12.5px;font-weight:800;fill:var(--on-fill)'});
-      if(n.sub)T(svg,n.x+n.w/2,n.y+n.h/2+13,n.sub,{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--on-fill);opacity:.8'});});
+      T(svg,n.x+n.w/2,n.y+(n.sub?n.h/2-5:n.h/2+5),n.label,{'text-anchor':'middle',style:'font-size:12.5px;font-weight:800;fill:var(--on-fill)'});
+      if(n.sub)T(svg,n.x+n.w/2,n.y+n.h/2+15,n.sub,{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--on-fill);opacity:.8'});});
     const used=[...new Set(spec.nodes.map(n=>n.kind))];let lx=10;used.forEach(k=>{const [f,l]=SD.KINDS[k]||SD.KINDS.service;R(svg,lx,H-18,12,12,`fill:${f};stroke:var(--line)`,{rx:3});T(svg,lx+16,H-8,l,{style:'font-size:10.5px;fill:var(--muted)'});lx+=30+l.length*6.6;});
     if(spec.note){const nb=$(spec.note);if(nb)nb.innerHTML=cur?glink(`<b>Step ${step+1} of ${spec.flows[flow].steps.length}:</b> ${cur.note}`):(spec.flows&&spec.flows.length?glink(`Pick a flow and press <b>Next</b> or <b>Play</b> to follow one request through the system.`):'');}}
   if(spec.controls&&spec.flows&&spec.flows.length){const box=$(spec.controls);box.innerHTML='<div class="seg"></div><button class="btn solid" type="button">◀ Prev</button><button class="btn solid" type="button">Next ▶</button><button class="btn solid" type="button">Play</button>';

@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hybrid Search, Visualized</title>
+<meta name="description" content="Search a synthetic camping catalog with BM25, dense cosine, and hybrid fusion. Inspect term math, rank swaps, reranking budgets, and evaluation by query slice.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#queries">Skip to experiments</a>
+<div class="layout">
+<nav class="rail" id="rail" aria-label="Chapters">
+  <a href="#queries" class="on">01 · The query matters</a>
+  <a href="#postings">02 · Follow the words</a>
+  <a href="#bm25">03 · Weigh the evidence</a>
+  <a href="#dense">04 · Search by direction</a>
+  <a href="#disagreement">05 · Two different lists</a>
+  <a href="#fusion">06 · Fuse the rankings</a>
+  <a href="#reranking">07 · Spend the budget</a>
+  <a href="#evaluation">08 · Check every slice</a>
+  <a href="#glossary">Glossary</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<main>
+<header>
+  <span class="eyebrow">Retrieval lab / words meet meaning</span>
+  <h1>Hybrid Search,<br>Visualized</h1>
+  <p class="lede">You know the part number. Search misses the manual.<br>You describe a cold drink. Search finds a sticker.</p>
+  <p class="muted">Exact words and similar meaning solve different problems. Follow one field catalog from the first query to the final ranked list.</p>
+
+  <div class="hero-art">
+    <div class="hero-card">
+      <span class="badge t-illustrative">Illustrative · exact identifier</span>
+      <strong>“XJ-42”</strong>
+      <span class="token">XJ-42 Solar Inverter Manual</span>
+      <p>A strong lexical match can disappear in a sea of broadly related electronics.</p>
+    </div>
+    <div class="hero-card">
+      <span class="badge t-illustrative">Illustrative · semantic need</span>
+      <strong>“keeps my drink cold”</strong>
+      <span class="token">Vacuum-Insulated 32oz Camp Tumbler</span>
+      <p>The right product may never use the words in your query.</p>
+    </div>
+  </div>
+
+  <div class="flow" aria-label="Retrieval pipeline">
+    <span>Words + vectors</span><b aria-hidden="true">→</b>
+    <span>Fuse candidates</span><b aria-hidden="true">→</b>
+    <span>Rerank</span><b aria-hidden="true">→</b>
+    <span>Evaluate</span>
+  </div>
+
+  <p><span class="badge t-illustrative">Illustrative dataset · 48 documents · 6 queries · seed 42</span></p>
+  <p class="muted">Camping &amp; Electronics Field Catalog. Original synthetic text, vectors, and relevance labels; no model downloads or real benchmark claims. This guide ends at a ranked list. <a href="../rag-visualized/">Continue to RAG for generation.</a></p>
+
+  <details>
+    <summary>How to read the evidence</summary>
+    <p><span class="badge t-computed">Computed</span> calculated live in the browser from the synthetic catalog. <span class="badge t-derived">Derived</span> equation or hand calculation. <span class="badge t-illustrative">Illustrative</span> authored inputs, latency model, and mock pair scorer. <span class="badge t-source">Source-specific</span> pinned implementation convention (Lucene 9.12.1).</p>
+    <p>Every query carries exhaustive authored relevance grades: 0 irrelevant, 1 related, 2 useful, 3 ideal. These are teaching judgments, not human evaluation data. Change the query once; every downstream chapter follows it. Each lab has its own Reset.</p>
+  </details>
+
+  <noscript>
+    <div class="failure">
+      <strong>JavaScript is needed for the interactive experiments.</strong>
+      <p>The explanations, formulas, glossary, and primary sources remain readable below. Hand check: reciprocal rank fusion at ranks 1 and 4 with c = 60 gives 1/61 + 1/64 = 0.032018. A reranker only reorders retrieved candidates; it cannot recover an absent manual.</p>
+    </div>
+  </noscript>
+</header>
+
+<section class="chapter" id="queries">
+  <span class="num">01 / Intent</span>
+  <h2>The query changes the winner.</h2>
+  <p>A SKU, a paraphrase, a rare technical term, and an ambiguous attribute bundle need different evidence. Try the same catalog with all of them.</p>
+  <p class="prediction"><b>Predict:</b> Which retriever should win on the part number? Which should win when none of the useful product’s words appear in the query?</p>
+  <div class="lab">
+    <div class="labhead">
+      <span class="badge t-computed">Computed rankings · illustrative vectors and grades</span>
+      <button type="button" data-reset="query">Reset</button>
+    </div>
+    <div class="controls">
+      <label class="wide" for="query">Search the field catalog<select id="query"></select></label>
+    </div>
+    <div id="query-summary" class="readout" aria-live="polite"></div>
+    <div id="rankings" class="rankings"></div>
+    <div id="query-inspector" class="inspector" aria-live="polite"></div>
+    <p class="muted">Showing the leading hits per retriever. Select any hit to inspect its BM25 per-term contribution bars inline; sparse results require at least one matching token, and hybrid uses the settings in Chapter 06.</p>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> A semantic neighbor is not necessarily the exact SKU. Literal overlap is not necessarily the intended product.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Keep identifiers searchable and evaluate paraphrases separately before choosing a retrieval strategy.</div>
+</section>
+
+<section class="chapter" id="postings">
+  <span class="num">02 / Inverted index</span>
+  <h2>Follow a word to its documents.</h2>
+  <p>An inverted index maps a token to a postings list so search avoids scanning every document for that token. Here the tokenizer lowercases text and preserves internal hyphens, keeping part numbers like <code>xj-42</code> intact.</p>
+  <p class="prediction"><b>Predict:</b> Does “cold” reach the insulated tumbler, or only the sticker sheet that literally says “cold”?</p>
+  <div class="lab">
+    <div class="labhead">
+      <span class="badge t-computed">Computed · postings and document frequency</span>
+      <button type="button" data-reset="postings">Reset</button>
+    </div>
+    <div class="controls">
+      <label for="term">Query token<select id="term"></select></label>
+    </div>
+    <div id="posting-summary" class="readout" aria-live="polite"></div>
+    <div id="posting-list" class="posting"></div>
+    <div id="posting-preview" class="inspector" aria-live="polite"></div>
+    <p class="muted">Select a posting to highlight the matched token in its document. No stemming, stopword removal, synonyms, phrase matching, or field boosts are applied; query terms form an OR query.</p>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> If no query token appears in the right document, BM25 cannot assign it a positive score.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Check the analyzer and postings before tuning ranking weights.</div>
+</section>
+
+<section class="chapter" id="bm25">
+  <span class="num">03 / Sparse evidence</span>
+  <h2>Rare words count. Repetition saturates.</h2>
+  <p>BM25 combines term rarity with diminishing returns from repeated terms. Length normalization reduces the advantage of verbose documents. Increasing <code>b</code> strengthens that correction; setting <code>k₁</code> to zero makes binary term presence sufficient.</p>
+  <p class="prediction"><b>Predict:</b> Will removing length normalization (<code>b = 0</code>) help a long overview more than a short manual?</p>
+  <div class="lab">
+    <div class="labhead">
+      <span class="badge t-source">Source-specific · Lucene 9.12.1 convention</span>
+      <button type="button" data-reset="bm25">Reset</button>
+    </div>
+    <div class="controls">
+      <label for="k1">Term saturation k₁ <output id="k1-out"></output><input id="k1" type="range" min="0" max="2.4" step="0.6" value="1.2"></label>
+      <label for="b">Length normalization b <output id="b-out"></output><input id="b" type="range" min="0" max="1" step="0.25" value="0.75"></label>
+      <label class="wide" for="document">Inspect any document<select id="document"></select></label>
+    </div>
+    <div id="document-text" class="docbody"></div>
+    <div id="bm25-math" class="readout" aria-live="polite"></div>
+    <div id="term-contributions" class="termrows"></div>
+    <details>
+      <summary>Formula, precision, and a hand check</summary>
+      <p><span class="badge t-derived">Derived</span> <code>IDF = ln(1 + (N − df + 0.5) / (df + 0.5))</code>. Each term contribution = <code>IDF × tf / (tf + k₁ × (1 − b + b × decodedLength / averageLength))</code>. Sum over matching query terms.</p>
+      <p><span class="badge t-source">Source-specific</span> Follows <a href="https://github.com/apache/lucene/blob/releases/lucene/9.12.1/lucene/core/src/java/org/apache/lucene/search/similarities/BM25Similarity.java">Lucene’s pinned scorer</a>: boost = 1, no <code>(k₁ + 1)</code> multiplier, float32 per-term arithmetic with byte-decoded length norms, and double-precision sum across query terms. This is a browser reproduction of that convention, not an embedded Lucene index.</p>
+      <p><span class="badge t-derived">Derived fixture</span> For <code>N = 48, df = 3, tf = 1, k₁ = 1.2, b = 0</code>: <code>ln(14) / 2.2 ≈ 1.199572</code>. Non-matching terms contribute <code>0</code> even when <code>k₁ = 0</code>.</p>
+    </details>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> A document can repeat the right words while describing the wrong product. A higher BM25 score is not a probability of relevance.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Tune saturation and length normalization on labeled queries, and preserve per-term score explanations for debugging.</div>
+</section>
+
+<section class="chapter" id="dense">
+  <span class="num">04 / Dense evidence</span>
+  <h2>Compare directions, not spellings.</h2>
+  <p>A bi-encoder maps queries and documents into vectors and compares them via dot product or cosine similarity. <a href="https://arxiv.org/abs/1908.10084">Sentence-BERT</a> shows one learned bi-encoder architecture. Here the 8 coordinates are authored teaching dimensions so you can inspect every axis directly.</p>
+  <p class="prediction"><b>Predict:</b> Can a general “Power” direction separate one specific inverter manual from a broad solar energy guide?</p>
+  <div class="lab">
+    <div class="labhead">
+      <span class="badge t-illustrative">Illustrative coordinates · computed cosine</span>
+      <button type="button" data-reset="dense">Reset</button>
+    </div>
+    <div class="controls">
+      <label for="vector-doc" class="wide">Compare query with document<select id="vector-doc"></select></label>
+    </div>
+    <div class="legend">
+      <span style="--c:var(--sparse)">Query coordinate</span>
+      <span style="--c:var(--dense)">Document coordinate</span>
+    </div>
+    <div id="vectors" class="vectorgrid"></div>
+    <div id="cosine-math" class="readout" aria-live="polite"></div>
+    <details>
+      <summary>How these vectors were made</summary>
+      <p>Each of the eight product groups has an authored coordinate template. A linear congruential generator seeded at <code>42</code> adds up to <code>±0.07</code> per coordinate, then clips negatives to zero; selected teaching cases override the template. Queries have explicit vectors. Displayed coordinates are rounded for legibility while cosine is computed from the exact values.</p>
+      <p>No trained model runs here. Real embedding dimensions rarely carry human-readable labels. This page scans all 48 vectors exactly; <a href="../../index.html?topic=retrieval-ranking&amp;subtopic=vector-indexes#explainers">approximate vector indexes</a> are a separate trade-off.</p>
+    </details>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Topical direction similarity can hide a wrong part number or a missing hard attribute.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Test exact identifiers and hard negatives even when semantic paraphrases look convincing.</div>
+</section>
+
+<section class="chapter" id="disagreement">
+  <span class="num">05 / Complementarity</span>
+  <h2>Disagreement is a signal.</h2>
+  <p>Before combining systems, inspect what each retrieves on its own. A second retriever adds the most value when it contributes relevant documents the first retriever missed.</p>
+  <p class="prediction"><b>Predict:</b> Does higher list overlap guarantee better relevance, or just both retrievers making similar mistakes?</p>
+  <div class="lab">
+    <div class="labhead">
+      <span class="badge t-computed">Computed · set overlap and relevant hits</span>
+      <button type="button" data-reset="overlap">Reset</button>
+    </div>
+    <div class="controls">
+      <label for="overlap">Compare leading documents
+        <select id="overlap">
+          <option>5</option>
+          <option selected>10</option>
+          <option>20</option>
+          <option>48</option>
+        </select>
+      </label>
+    </div>
+    <div id="overlap-stats" class="stats"></div>
+    <div id="overlap-math" class="readout" aria-live="polite"></div>
+    <div id="overlap-docs"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Overlap alone cannot separate two strong retrievers from two retrievers that agree on the same distractors.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Measure unique relevant hits alongside set overlap; extra non-relevant candidates only increase reranker cost.</div>
+</section>
+
+<section class="chapter" id="fusion">
+  <span class="num">06 / Hybrid retrieval</span>
+  <h2>Blend ranks, or blend scores.</h2>
+  <p>Reciprocal rank fusion (RRF) rewards documents near the top of either list using rank positions alone. Normalized weighted fusion instead blends min–max scaled score magnitudes. The choice changes which evidence survives.</p>
+  <p class="prediction"><b>Predict:</b> Can a mediocre #3/#3 consensus document beat the exact #1 SKU manual under RRF?</p>
+  <div class="lab">
+    <div class="labhead">
+      <span class="badge t-computed">Computed · fusion of actual candidate lists</span>
+      <button type="button" data-reset="fusion">Reset</button>
+    </div>
+    <div class="presets">
+      <button type="button" id="happy">Happy path · paraphrase</button>
+      <button type="button" id="failure">Failure · SKU consensus</button>
+      <button type="button" id="edge">Edge · sparse only</button>
+    </div>
+    <div class="controls">
+      <label for="mode">Fusion method
+        <select id="mode">
+          <option value="rrf">Reciprocal rank fusion</option>
+          <option value="weighted">Normalized weighted fusion</option>
+        </select>
+      </label>
+      <label for="depth">Candidate depth per retriever
+        <select id="depth">
+          <option>5</option>
+          <option selected>10</option>
+          <option>20</option>
+          <option>48</option>
+        </select>
+      </label>
+      <label for="c">RRF smoothing c <output id="c-out"></output><input id="c" type="range" min="1" max="120" step="1" value="60"></label>
+      <label for="alpha">Sparse weight α <output id="alpha-out"></output><input id="alpha" type="range" min="0" max="1" step="0.1" value="0.5"></label>
+    </div>
+    <div class="legend">
+      <span style="--c:var(--sparse)">Sparse rank</span>
+      <span style="--c:var(--good)">Fused rank</span>
+      <span style="--c:var(--dense)">Dense rank</span>
+    </div>
+    <svg id="bump" class="chart" viewBox="0 0 600 340" role="img" aria-label="Rank connectors from Sparse and Dense lists into Fused top 5"></svg>
+    <p class="muted" style="margin:6px 0 0;font-size:12.5px">Solid ribbon = ranked within top K · Dashed ribbon = absent from list (contributes 0). Click or press Enter on any node to inspect its fusion score.</p>
+    <div id="fusion-math" class="readout" aria-live="polite"></div>
+    <div id="fusion-inspector" class="inspector" aria-live="polite"></div>
+    <div id="fusion-table" class="tablebox"></div>
+    <details>
+      <summary>Fusion rules and hand-check fixture</summary>
+      <p><span class="badge t-derived">Derived</span> <code>RRF = sum of 1 / (c + rank)</code>, with 1-based ranks. Missing candidates contribute <code>0</code>. At ranks 1 and 4 with <code>c = 60</code>: <code>1/61 + 1/64 = <b id="rrf-fixture">0.032018</b></code>. <a href="https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf">Cormack et al. (SIGIR 2009)</a> used 60 in their experiments; it is a convention, not a universal optimum.</p>
+      <p><span class="badge t-derived">Derived</span> <code>Weighted = α × norm(sparse) + (1 − α) × norm(dense)</code>. Each list uses min–max scaling over its retrieved top-K candidates; a constant-score list maps to <code>0</code>, absent candidates contribute <code>0</code>, and ties break by document ID. Notice that changing candidate depth changes the min–max denominator.</p>
+    </details>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> RRF can reward mediocre consensus over an exact #1 match. Min–max scaling can magnify tiny score gaps or map a short list’s lowest hit to zero. Neither score is a calibrated probability.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Evaluate fusion weights and candidate depth by query slice, and consider a validated identifier rule when exact SKUs are mandatory.</div>
+</section>
+
+<section class="chapter" id="reranking">
+  <span class="num">07 / Candidate budget</span>
+  <h2>You cannot rerank what you missed.</h2>
+  <p>A second-stage reranker scores query–document pairs after first-stage retrieval. <a href="https://www.sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html">Retrieve-and-rerank pipelines</a> trade pair-scoring latency for a better-ordered final list.</p>
+  <p class="prediction"><b>Predict:</b> If the exact manual sits outside the retrieved top-K pool, can even an oracle reranker put it first?</p>
+  <div class="lab">
+    <div class="labhead">
+      <span class="badge t-computed">Computed quality · illustrative latency and pair scorer</span>
+      <button type="button" data-reset="reranking">Reset</button>
+    </div>
+    <div class="controls">
+      <label for="source">Candidate source
+        <select id="source">
+          <option value="dense">Dense</option>
+          <option value="sparse">BM25</option>
+          <option value="hybrid" selected>Hybrid RRF</option>
+        </select>
+      </label>
+      <label for="budget">Candidate limit K <output id="budget-out"></output><input id="budget" type="range" min="5" max="48" step="1" value="10"></label>
+    </div>
+    <p class="muted">Retrieval is fixed to <code>k₁ = 1.2, b = 0.75, RRF c = 60</code> across the full pool before slicing top-<code>K</code> candidates (sparse search may return fewer than <code>K</code>). Click or use Left/Right arrows on either chart to scrub <code>K</code>.</p>
+    <div id="frontier-stats" class="stats"></div>
+    <div class="legend">
+      <span style="--c:var(--sparse)">Recall@K</span>
+      <span style="--c:var(--dense)">Final nDCG@10</span>
+      <span style="--c:var(--good)">Oracle nDCG@10</span>
+    </div>
+    <svg id="frontier" class="chart scrubbable" viewBox="0 0 600 306" tabindex="0" role="slider" aria-label="Recall and ranking quality against candidate depth K" aria-valuemin="5" aria-valuemax="48" aria-valuenow="10"></svg>
+    <svg id="latency" class="chart scrubbable" viewBox="0 0 600 198" tabindex="0" role="slider" aria-label="Illustrative latency against candidate depth K" aria-valuemin="5" aria-valuemax="48" aria-valuenow="10"></svg>
+    <div id="rerank-math" class="readout" aria-live="polite"></div>
+    <div id="rerank-list"></div>
+    <details>
+      <summary>What the mock pair scorer knows</summary>
+      <p><span class="badge t-illustrative">Illustrative</span> <code>Pair score = 0.55 × cosine + 0.30 × query-token coverage + 0.35 × exact phrase − 0.28 × accessory flag</code>. The accessory flag detects “accessory”, “case only”, “stickers”, “replacement”, or “spare”. This intentionally imperfect heuristic uses text and vectors, never relevance labels—it is not a cross-encoder.</p>
+      <p>Only the oracle reads authored relevance grades to sort the retrieved pool optimally. Latency uses an illustrative serial cost model (<code>4 ms + 0.6 ms × candidates</code>) with no batching, caching, or hardware benchmark implied.</p>
+    </details>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Expanding <code>K</code> can raise the oracle ceiling while an imperfect reranker still ranks distractors above the best document.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Separate Stage 1 missing-candidate failures (Recall@K) from Stage 2 ordering errors (Oracle − Final nDCG@10) before buying a larger reranker budget.</div>
+</section>
+
+<section class="chapter" id="evaluation">
+  <span class="num">08 / Evaluation</span>
+  <h2>A good average can hide a broken slice.</h2>
+  <p>Score every retriever on the same labeled queries. <a href="https://arxiv.org/abs/2104.08663">BEIR</a> motivates testing across heterogeneous retrieval tasks; this small authored catalog demonstrates slice-level diagnosis, not a production benchmark.</p>
+  <p class="prediction"><b>Predict:</b> Does your best overall retriever still win when you filter down to exact part numbers?</p>
+  <div class="lab">
+    <div class="labhead">
+      <span class="badge t-computed">Computed metrics · illustrative relevance judgments</span>
+      <button type="button" data-reset="evaluation">Reset</button>
+    </div>
+    <div class="controls">
+      <label for="slice">Query slice
+        <select id="slice">
+          <option value="all">All queries</option>
+          <option>Exact SKU</option>
+          <option>Semantic paraphrase</option>
+          <option>Rare term</option>
+          <option>Ambiguous</option>
+        </select>
+      </label>
+    </div>
+    <div id="evaluation-table" class="tablebox"></div>
+    <div id="evaluation-math" class="readout" aria-live="polite"></div>
+    <details>
+      <summary>Metric definitions and all authored labels</summary>
+      <p><span class="badge t-derived">Derived</span> <code>Recall@10</code> = relevant hits in top 10 / total relevant docs (grade &gt; 0). <code>MRR@10</code> averages <code>1 / rank</code> of the first relevant hit within 10 (0 if absent). <code>nDCG@10</code> = <code>sum((2^grade − 1) / log₂(rank + 1)) / ideal DCG@10</code> over the full catalog, padding short lists with zero gain.</p>
+      <p><span class="badge t-illustrative">Illustrative</span> Grades: <code>0</code> irrelevant, <code>1</code> related, <code>2</code> useful, <code>3</code> ideal. Every query has equal weight inside a slice, so the all-query average weights larger slices more heavily.</p>
+      <div id="labels"></div>
+    </details>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> One blended average hides SKU or rare-term regressions. Six authored queries cannot estimate real-world traffic quality.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Maintain slice-tagged held-out judgments, measure Stage 1 recall separately from Stage 2 nDCG, and gate deploys on per-slice regressions.</div>
+</section>
+
+<section class="chapter" id="glossary">
+  <h2>A compact field glossary</h2>
+  <dl class="glossary">
+    <div id="g-postings"><dt>Postings list</dt><dd>The list of documents containing a token, together with term-frequency counts used for lexical scoring.</dd></div>
+    <div id="g-bm25"><dt>BM25</dt><dd>A lexical ranking function combining term rarity (IDF), saturating term frequency (k₁), and document-length normalization (b).</dd></div>
+    <div id="g-idf"><dt>Inverse document frequency (IDF)</dt><dd>A rarity weight assigning higher scores to tokens that appear in fewer catalog documents.</dd></div>
+    <div id="g-cosine"><dt>Cosine similarity</dt><dd>The dot product of two vectors divided by the product of their Euclidean norms, measuring directional alignment.</dd></div>
+    <div id="g-rrf"><dt>Reciprocal rank fusion (RRF)</dt><dd>Summing 1 / (c + rank) across retrieved lists without comparing raw score scales. Absent candidates add zero.</dd></div>
+    <div id="g-normalization"><dt>Min–max normalization</dt><dd>Rescaling scores onto [0, 1] using the smallest and largest scores in a candidate list. Constant lists map to zero.</dd></div>
+    <div id="g-reranker"><dt>Reranker</dt><dd>A second-stage scorer that reorders top-K retrieved candidates. It cannot surface documents missed in Stage 1.</dd></div>
+    <div id="g-recall"><dt>Recall@K</dt><dd>The fraction of all relevant documents for a query that appear inside the top K retrieved candidates.</dd></div>
+    <div id="g-mrr"><dt>MRR@10</dt><dd>Mean reciprocal rank of the first relevant document within the top 10 results, or zero if none qualifies.</dd></div>
+    <div id="g-ndcg"><dt>nDCG@10</dt><dd>Rank-discounted graded relevance gain divided by the ideal ordering over the full catalog.</dd></div>
+  </dl>
+</section>
+
+<section class="chapter" id="deeper">
+  <h2>Go deeper</h2>
+  <div class="deeper">
+    <a href="../rag-visualized/">From ranking to RAG<small>Context assembly, grounding, and generation after retrieval.</small></a>
+    <a href="../classical-ml/ranking/">Learning to rank<small>Pairwise, listwise, and position-bias scoring objectives.</small></a>
+    <a href="../../system-design/image-recommendation/">Design a recommender<small>Place multi-stage retrieval inside an end-to-end system.</small></a>
+  </div>
+</section>
+
+<section class="chapter" id="sources">
+  <h2>Sources &amp; conventions</h2>
+  <p class="muted">Primary references. BM25 implementation pinned to Apache Lucene 9.12.1; catalog text, vectors, and relevance labels authored for this page.</p>
+  <ol>
+    <li><a href="https://www.staff.city.ac.uk/~sbrp622/papers/foundations_bm25_review.pdf">Robertson &amp; Zaragoza — The Probabilistic Relevance Framework: BM25 and Beyond</a>, saturation and length normalization.</li>
+    <li><a href="https://github.com/apache/lucene/blob/releases/lucene/9.12.1/lucene/core/src/java/org/apache/lucene/search/similarities/BM25Similarity.java">Apache Lucene 9.12.1 — BM25Similarity</a> and <a href="https://github.com/apache/lucene/blob/releases/lucene/9.12.1/lucene/core/src/java/org/apache/lucene/util/SmallFloat.java">SmallFloat length norms</a>.</li>
+    <li><a href="https://arxiv.org/abs/1908.10084">Reimers &amp; Gurevych — Sentence-BERT (arXiv:1908.10084)</a>, bi-encoder geometry.</li>
+    <li><a href="https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf">Cormack, Clarke &amp; Büttcher — Reciprocal Rank Fusion (SIGIR 2009)</a>, rank fusion.</li>
+    <li><a href="https://arxiv.org/abs/2104.08663">Thakur et al. — BEIR (arXiv:2104.08663)</a>, heterogeneous retrieval evaluation.</li>
+    <li><a href="https://www.sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html">Sentence Transformers — Retrieve &amp; Re-Rank</a>, candidate retrieval followed by pair scoring.</li>
+  </ol>
+</section>
+
+<footer class="local"><a href="../../#explainers">← All explainers</a></footer>
+</main>
+</div>
+</body>
+</html>
