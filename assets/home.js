@@ -1759,6 +1759,9 @@
         activeFilterSet = matchingIds;
         activePathIds = pathIds || null;
         drawOnce();
+      },
+      resize() {
+        resize();
       }
     };
   }
@@ -1944,16 +1947,16 @@
 
   function renderLearningPaths() {
     const bandEl = document.getElementById('learning-paths');
-    const tabsEl = document.getElementById('paths-tabs');
     const flowEl = document.getElementById('path-flow');
     const kickerEl = document.getElementById('paths-kicker');
-    if (!tabsEl || !flowEl) return;
+    const activeLabelEl = document.getElementById('paths-active-label');
+    if (!flowEl) return;
 
     const matching = getMatchingPaths(activeTopic);
     if (!matching.length) {
       activePathId = null;
-      tabsEl.innerHTML = '';
       flowEl.innerHTML = '';
+      if (activeLabelEl) activeLabelEl.textContent = '';
       if (bandEl) bandEl.hidden = true;
       return;
     }
@@ -1967,35 +1970,10 @@
       activePathId = matching[0].id;
     }
 
-    const focusedId = tabsEl.contains(document.activeElement)
-      ? (document.activeElement.dataset && document.activeElement.dataset.pathId)
-      : null;
-
-    tabsEl.innerHTML = '';
-    matching.forEach(track => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'path-tab';
-      btn.dataset.pathId = track.id;
-      btn.setAttribute('aria-pressed', String(track.id === activePathId));
-      btn.textContent = track.label;
-      btn.addEventListener('click', () => {
-        if (activePathId === track.id) return;
-        activePathId = track.id;
-        renderLearningPaths();
-        if (kmapController) {
-          kmapController.setFilter(currentMatchingSet(), getActivePathIds());
-        }
-      });
-      tabsEl.appendChild(btn);
-    });
-
-    if (focusedId) {
-      const toFocus = tabsEl.querySelector(`.path-tab[data-path-id="${focusedId}"]`) || tabsEl.querySelector('.path-tab');
-      if (toFocus) toFocus.focus();
-    }
-
     const current = matching.find(p => p.id === activePathId) || matching[0];
+    if (activeLabelEl) {
+      activeLabelEl.textContent = current.label;
+    }
     const visibleSteps = current.steps.filter(s => itemByPath[s.path]);
     flowEl.innerHTML = '';
     visibleSteps.forEach((step, idx) => {
@@ -2019,6 +1997,257 @@
     });
   }
 
+  /* ==================== COLLAPSIBLE SIDEBAR & MOBILE DRAWER ==================== */
+
+  const SIDEBAR_KEY = 'learn:sidebar';
+  const TOPICS_KEY = 'learn:topics';
+  const sidebarEl = document.getElementById('home-sidebar');
+  const scrimEl = document.getElementById('sidebar-scrim');
+  const topicsGroupEl = document.getElementById('sb-topics-group');
+  const topicsToggleEl = document.getElementById('sb-topics-toggle');
+  const topicsCollapseEl = document.getElementById('sb-topics-collapse');
+  const mqDesktop = window.matchMedia('(min-width: 900px)');
+
+  function readPref(key, collapsedVal) {
+    try {
+      return localStorage.getItem(key) === collapsedVal ? collapsedVal : 'open';
+    } catch (e) {
+      return 'open';
+    }
+  }
+
+  function writePref(key, val) {
+    try {
+      localStorage.setItem(key, val);
+    } catch (e) {}
+  }
+
+  let desktopPref = readPref(SIDEBAR_KEY, 'collapsed');
+  let topicsPref = readPref(TOPICS_KEY, 'collapsed');
+  let mobileOpen = false;
+  let suppressSpyUntil = 0;
+
+  function syncTopicsGroupState() {
+    const isOpen = topicsPref === 'open';
+    if (topicsGroupEl) {
+      topicsGroupEl.classList.toggle('is-collapsed', !isOpen);
+    }
+    if (topicsToggleEl) {
+      topicsToggleEl.setAttribute('aria-expanded', String(isOpen));
+    }
+    if (topicsCollapseEl) {
+      topicsCollapseEl.inert = !isOpen;
+    }
+  }
+
+  if (topicsToggleEl) {
+    topicsToggleEl.addEventListener('click', () => {
+      topicsPref = topicsPref === 'open' ? 'collapsed' : 'open';
+      writePref(TOPICS_KEY, topicsPref);
+      syncTopicsGroupState();
+    });
+  }
+  syncTopicsGroupState();
+
+  function syncSidebarState(opts) {
+    const moveFocus = opts && opts.moveFocus;
+    const resizeMap = opts && opts.resizeMap;
+    const menuBtn = document.getElementById('site-menu-btn');
+
+    if (mqDesktop.matches) {
+      mobileOpen = false;
+      document.body.classList.remove('sidebar-mobile-open');
+      document.documentElement.classList.remove('sidebar-scroll-lock');
+      const isOpen = desktopPref === 'open';
+      document.body.classList.toggle('sidebar-collapsed', !isOpen);
+      if (sidebarEl) {
+        sidebarEl.inert = !isOpen;
+        sidebarEl.setAttribute('aria-hidden', String(!isOpen));
+      }
+      if (menuBtn) {
+        menuBtn.setAttribute('aria-expanded', String(isOpen));
+      }
+    } else {
+      document.body.classList.remove('sidebar-collapsed');
+      document.body.classList.toggle('sidebar-mobile-open', mobileOpen);
+      document.documentElement.classList.toggle('sidebar-scroll-lock', mobileOpen);
+      if (sidebarEl) {
+        sidebarEl.inert = !mobileOpen;
+        sidebarEl.setAttribute('aria-hidden', String(!mobileOpen));
+      }
+      if (menuBtn) {
+        menuBtn.setAttribute('aria-expanded', String(mobileOpen));
+      }
+      if (moveFocus) {
+        if (mobileOpen && sidebarEl) {
+          requestAnimationFrame(() => {
+            const first = sidebarEl.querySelector('a[href], button:not([disabled])');
+            if (first) first.focus({ preventScroll: true });
+            else sidebarEl.focus();
+          });
+        } else if (!mobileOpen && menuBtn) {
+          menuBtn.focus({ preventScroll: true });
+        }
+      }
+    }
+
+    if (resizeMap && kmapController) {
+      kmapController.resize();
+      requestAnimationFrame(() => {
+        if (kmapController) kmapController.resize();
+      });
+    }
+  }
+
+  function closeMobileDrawer(moveFocus) {
+    if (mqDesktop.matches || !mobileOpen) return;
+    mobileOpen = false;
+    syncSidebarState({ moveFocus: moveFocus !== false });
+  }
+
+  function toggleSidebar() {
+    if (mqDesktop.matches) {
+      desktopPref = desktopPref === 'open' ? 'collapsed' : 'open';
+      writePref(SIDEBAR_KEY, desktopPref);
+      syncSidebarState({ resizeMap: true });
+    } else {
+      mobileOpen = !mobileOpen;
+      syncSidebarState({ moveFocus: true });
+    }
+  }
+
+  function bindMenuButton() {
+    const menuBtn = document.getElementById('site-menu-btn');
+    if (menuBtn && !menuBtn.dataset.bound) {
+      menuBtn.dataset.bound = '1';
+      menuBtn.addEventListener('click', toggleSidebar);
+    }
+    syncSidebarState();
+  }
+
+  if (document.getElementById('site-menu-btn')) {
+    bindMenuButton();
+  } else {
+    document.addEventListener('DOMContentLoaded', bindMenuButton);
+  }
+  syncSidebarState();
+
+  if (scrimEl) {
+    scrimEl.addEventListener('click', () => closeMobileDrawer(true));
+  }
+
+  if (sidebarEl) {
+    sidebarEl.addEventListener('transitionend', (e) => {
+      if (e.target === sidebarEl && (e.propertyName === 'width' || e.propertyName === 'flex-basis') && kmapController) {
+        kmapController.resize();
+      }
+    });
+    sidebarEl.querySelectorAll('.sidebar-more a').forEach(a => {
+      a.addEventListener('click', () => closeMobileDrawer(false));
+    });
+  }
+
+  if (mqDesktop.addEventListener) {
+    mqDesktop.addEventListener('change', () => {
+      mobileOpen = false;
+      syncSidebarState({ resizeMap: true });
+    });
+  }
+
+  function setBrowseActive(targetId) {
+    const secPills = document.getElementById('sec-pills');
+    if (!secPills) return;
+    secPills.querySelectorAll('.sec-pill').forEach(p => {
+      p.classList.toggle('is-active', p.dataset.target === targetId);
+    });
+  }
+
+  function computeActiveSection() {
+    const visibleSecs = Array.from(document.querySelectorAll('.portal-section')).filter(s => !s.hidden);
+    if (!visibleSecs.length) return 'all';
+    if (window.scrollY < 80) return 'all';
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    if (maxScroll > 0 && window.scrollY >= maxScroll - 4) {
+      return visibleSecs[visibleSecs.length - 1].id;
+    }
+    const threshold = Math.max(124, window.innerHeight * 0.32);
+    let active = 'all';
+    for (let i = 0; i < visibleSecs.length; i++) {
+      const rect = visibleSecs[i].getBoundingClientRect();
+      if (rect.top <= threshold) {
+        active = visibleSecs[i].id;
+      } else {
+        break;
+      }
+    }
+    return active;
+  }
+
+  function syncTopicPickerUI() {
+    const topicChips = document.getElementById('topic-chips');
+    if (!topicChips) return;
+
+    const matching = getMatchingPaths(activeTopic);
+    if (matching.length && !matching.some(p => p.id === activePathId)) {
+      activePathId = matching[0].id;
+    }
+
+    topicChips.querySelectorAll('.topic-item').forEach(itemEl => {
+      const oldSub = itemEl.querySelector('.topic-sublist');
+      if (oldSub) oldSub.remove();
+
+      const btn = itemEl.querySelector('.topic-chip');
+      if (!btn) return;
+      const type = itemEl.dataset.topicType;
+      const value = itemEl.dataset.topicValue;
+      const isPressed = (!activeTopic && type === 'all') ||
+        (activeTopic && activeTopic.type === type && activeTopic.value === value);
+      btn.setAttribute('aria-pressed', String(isPressed));
+
+      if (isPressed && matching.length) {
+        const subList = document.createElement('div');
+        subList.className = 'topic-sublist';
+        subList.setAttribute('role', 'group');
+        subList.setAttribute('aria-label', 'Subtopics');
+
+        matching.forEach(track => {
+          const subBtn = document.createElement('button');
+          subBtn.type = 'button';
+          subBtn.className = 'topic-subbtn';
+          subBtn.dataset.pathId = track.id;
+          subBtn.title = track.label;
+          const isCur = track.id === activePathId;
+          subBtn.setAttribute('aria-pressed', String(isCur));
+          if (isCur) subBtn.setAttribute('aria-current', 'true');
+          subBtn.innerHTML = `<span class="sidebar-label">${esc(track.label)}</span>`;
+          subBtn.addEventListener('click', () => {
+            activePathId = track.id;
+            syncTopicPickerUI();
+            renderLearningPaths();
+            if (kmapController) {
+              kmapController.setFilter(currentMatchingSet(), getActivePathIds());
+            }
+            if (!mqDesktop.matches) {
+              closeMobileDrawer(false);
+              const band = document.getElementById('learning-paths');
+              if (band && !band.hidden) {
+                const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                requestAnimationFrame(() => {
+                  band.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+                });
+              }
+            }
+          });
+          subList.appendChild(subBtn);
+        });
+
+        itemEl.appendChild(subList);
+      }
+    });
+  }
+
+  let spyBound = false;
+
   function renderNavDock(cat, extraSections) {
     const secPills = document.getElementById('sec-pills');
     const topicChips = document.getElementById('topic-chips');
@@ -2037,10 +2266,11 @@
     allPill.className = 'sec-pill is-active';
     allPill.href = '#main';
     allPill.dataset.target = 'all';
-    allPill.innerHTML = `All <span class="sec-pill-cnt">${allItems.length}</span>`;
+    allPill.innerHTML = `<span class="sidebar-label">All</span><span class="sec-pill-cnt">${allItems.length}</span>`;
     allPill.addEventListener('click', () => {
-      secPills.querySelectorAll('.sec-pill').forEach(p => p.classList.remove('is-active'));
-      allPill.classList.add('is-active');
+      suppressSpyUntil = Date.now() + 450;
+      setBrowseActive('all');
+      closeMobileDrawer(true);
     });
     secPills.appendChild(allPill);
 
@@ -2050,10 +2280,11 @@
       a.className = 'sec-pill';
       a.href = '#' + s.id;
       a.dataset.target = s.id;
-      a.innerHTML = `${esc(s.label)} <span class="sec-pill-cnt">${s.count}</span>`;
+      a.innerHTML = `<span class="sidebar-label">${esc(s.label)}</span><span class="sec-pill-cnt">${s.count}</span>`;
       a.addEventListener('click', () => {
-        secPills.querySelectorAll('.sec-pill').forEach(p => p.classList.remove('is-active'));
-        a.classList.add('is-active');
+        suppressSpyUntil = Date.now() + 450;
+        setBrowseActive(s.id);
+        closeMobileDrawer(true);
       });
       secPills.appendChild(a);
     });
@@ -2084,44 +2315,44 @@
 
     topicChips.innerHTML = '';
     chips.forEach(ch => {
+      const itemEl = document.createElement('div');
+      itemEl.className = 'topic-item';
+      itemEl.dataset.topicType = ch.type;
+      itemEl.dataset.topicValue = ch.value;
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'topic-chip';
-      const isPressed = (!activeTopic && ch.type === 'all') ||
-        (activeTopic && activeTopic.type === ch.type && activeTopic.value === ch.value);
-      btn.setAttribute('aria-pressed', String(isPressed));
-      btn.textContent = ch.label;
+      btn.title = ch.label;
+      btn.innerHTML = `<span class="sidebar-label">${esc(ch.label)}</span>`;
       btn.addEventListener('click', () => {
         if (ch.type === 'all' || (activeTopic && activeTopic.type === ch.type && activeTopic.value === ch.value)) {
           activeTopic = null;
         } else {
           activeTopic = ch;
         }
-        topicChips.querySelectorAll('.topic-chip').forEach(b => b.setAttribute('aria-pressed', 'false'));
-        if (!activeTopic) {
-          topicChips.querySelector('.topic-chip').setAttribute('aria-pressed', 'true');
-        } else {
-          btn.setAttribute('aria-pressed', 'true');
-        }
+        const matching = getMatchingPaths(activeTopic);
+        activePathId = matching.length ? matching[0].id : null;
+        syncTopicPickerUI();
         applyFilter();
+        closeMobileDrawer(true);
       });
-      topicChips.appendChild(btn);
+      itemEl.appendChild(btn);
+      topicChips.appendChild(itemEl);
     });
 
-    if ('IntersectionObserver' in window) {
-      const secEls = Array.from(document.querySelectorAll('.portal-section'));
-      const io = new IntersectionObserver((entries) => {
-        let best = null;
-        entries.forEach(en => {
-          if (en.isIntersecting) best = en.target.id;
-        });
-        if (best) {
-          secPills.querySelectorAll('.sec-pill').forEach(p => {
-            p.classList.toggle('is-active', p.dataset.target === best);
-          });
-        }
-      }, { rootMargin: '-25% 0px -65% 0px' });
-      secEls.forEach(el => io.observe(el));
+    syncTopicPickerUI();
+
+    if (!spyBound) {
+      spyBound = true;
+      window.addEventListener('scroll', () => {
+        if (Date.now() < suppressSpyUntil) return;
+        setBrowseActive(computeActiveSection());
+      }, { passive: true });
+      window.addEventListener('resize', () => {
+        if (Date.now() < suppressSpyUntil) return;
+        setBrowseActive(computeActiveSection());
+      }, { passive: true });
     }
   }
 
@@ -2433,12 +2664,7 @@
     input.value = '';
     activeTopic = null;
     activePathId = LEARNING_PATHS[0].id;
-    const topicChips = document.getElementById('topic-chips');
-    if (topicChips) {
-      topicChips.querySelectorAll('.topic-chip').forEach((b, i) => {
-        b.setAttribute('aria-pressed', String(i === 0));
-      });
-    }
+    syncTopicPickerUI();
     applyFilter();
     input.focus();
   };
@@ -2456,6 +2682,11 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !mqDesktop.matches && mobileOpen) {
+      e.preventDefault();
+      closeMobileDrawer(true);
+      return;
+    }
     if (e.key === '/' && document.activeElement !== input && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const tag = (document.activeElement && document.activeElement.tagName) || '';
       if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
@@ -2474,8 +2705,15 @@
     try { id = decodeURIComponent(id); } catch (e) {}
     const target = document.getElementById(id);
     if (target && !target.hidden) {
+      if (target.classList.contains('portal-section')) {
+        suppressSpyUntil = Date.now() + 500;
+        setBrowseActive(target.id);
+      }
       requestAnimationFrame(() => {
         target.scrollIntoView({ behavior: 'auto', block: 'start' });
+        if (target.classList.contains('portal-section')) {
+          setBrowseActive(target.id);
+        }
       });
     }
   };

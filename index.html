@@ -15,7 +15,47 @@
   <script src="assets/home.js" defer></script>
 </head>
 <body class="home">
-  <main class="home-shell" id="main">
+  <div class="home-layout" id="home-layout">
+    <div class="sidebar-scrim" id="sidebar-scrim" aria-hidden="true"></div>
+    <aside class="home-sidebar" id="home-sidebar" aria-label="Portal navigation and filters" tabindex="-1">
+      <div class="sidebar-inner">
+        <div class="sidebar-scroll">
+          <div class="sidebar-group">
+            <div class="sidebar-heading" id="sb-heading-browse">Browse</div>
+            <nav class="sidebar-nav" id="sec-pills" aria-labelledby="sb-heading-browse"></nav>
+          </div>
+          <div class="sidebar-group sidebar-group--topics" id="sb-topics-group">
+            <button type="button" class="sidebar-heading sidebar-heading--toggle" id="sb-topics-toggle" aria-expanded="true" aria-controls="sb-topics-collapse">
+              <span>Topics</span>
+              <svg class="sidebar-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+            <div class="sidebar-collapse" id="sb-topics-collapse">
+              <div class="sidebar-collapse-inner">
+                <div class="sidebar-topics" id="topic-chips" role="group" aria-labelledby="sb-topics-toggle"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sidebar-group sidebar-group--more">
+          <div class="sidebar-heading" id="sb-heading-more">More</div>
+          <div class="sidebar-more" aria-labelledby="sb-heading-more">
+            <a class="sidebar-link sidebar-ext" href="https://ylnhari.github.io/ai-signal/">
+              <span class="sidebar-label">AI Signal</span>
+              <span class="sidebar-ext-icon" aria-hidden="true">↗</span>
+            </a>
+            <a class="sidebar-link sidebar-ext" href="https://ylnhari.github.io/">
+              <span class="sidebar-label">Portfolio</span>
+              <span class="sidebar-ext-icon" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="home-main-wrap">
+      <main class="home-shell" id="main">
     <section class="hero-stage" aria-label="Portal overview and knowledge map">
       <div class="hero-copy">
         <div class="hero-eyebrow" id="hero-eyebrow">
@@ -79,18 +119,13 @@
       </div>
     </section>
 
-    <nav class="nav-dock" id="nav-dock" aria-label="Section switcher and topic filters">
-      <div class="dock-row" id="sec-pills"></div>
-      <div class="dock-row" id="topic-chips"></div>
-    </nav>
-
     <section class="paths-band" id="learning-paths" aria-labelledby="paths-title">
       <div class="paths-head">
         <div class="paths-label-wrap">
           <span class="paths-kicker" id="paths-kicker">Start here</span>
           <h2 class="paths-title" id="paths-title">Learning paths</h2>
         </div>
-        <div class="paths-tabs" id="paths-tabs" role="group" aria-label="Subtopics"></div>
+        <span class="paths-active-label" id="paths-active-label"></span>
       </div>
       <div class="path-flow" id="path-flow"></div>
     </section>
@@ -173,6 +208,8 @@
       <span id="empty-text">No matches found.</span>
       <button class="empty-btn" id="empty-reset" type="button">Reset filters</button>
     </div>
-  </main>
+      </main>
+    </div>
+  </div>
 </body>
 </html>

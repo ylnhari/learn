@@ -137,6 +137,7 @@
     if (!document.body || document.querySelector('.site-bar')) return;
 
     var sec = currentSection();
+    var isHome = (ROOT === '' && !sec) || document.body.classList.contains('home');
     var sections = [
       ['explainers', 'Explainers'],
       ['3d', '3D'],
@@ -147,11 +148,28 @@
     ];
 
     var bar = document.createElement('header');
-    bar.className = 'site-bar';
+    bar.className = 'site-bar' + (isHome ? ' site-bar--home' : '');
     bar.setAttribute('role', 'banner');
 
     var inner = document.createElement('div');
     inner.className = 'site-bar-inner';
+
+    if (isHome) {
+      var menuBtn = document.createElement('button');
+      menuBtn.type = 'button';
+      menuBtn.id = 'site-menu-btn';
+      menuBtn.className = 'site-menu-btn';
+      menuBtn.setAttribute('aria-label', 'Toggle menu');
+      menuBtn.setAttribute('aria-expanded', 'false');
+      menuBtn.setAttribute('aria-controls', 'home-sidebar');
+      menuBtn.innerHTML =
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<line x1="4" y1="6" x2="20" y2="6"/>' +
+          '<line x1="4" y1="12" x2="20" y2="12"/>' +
+          '<line x1="4" y1="18" x2="20" y2="18"/>' +
+        '</svg>';
+      inner.appendChild(menuBtn);
+    }
 
     var brand = document.createElement('a');
     brand.className = 'site-brand';
@@ -159,37 +177,39 @@
     brand.textContent = 'Learn';
     inner.appendChild(brand);
 
-    var navScroll = document.createElement('nav');
-    navScroll.className = 'site-nav-scroll';
-    navScroll.setAttribute('aria-label', 'Portal sections');
+    if (!isHome) {
+      var navScroll = document.createElement('nav');
+      navScroll.className = 'site-nav-scroll';
+      navScroll.setAttribute('aria-label', 'Portal sections');
 
-    var mainGroup = document.createElement('div');
-    mainGroup.className = 'site-nav-main';
-    sections.forEach(function (pair) {
-      var a = document.createElement('a');
-      a.className = 'site-link';
-      a.href = ROOT + '#' + pair[0];
-      a.textContent = pair[1];
-      if (sec === pair[0]) a.setAttribute('aria-current', 'page');
-      mainGroup.appendChild(a);
-    });
-    navScroll.appendChild(mainGroup);
+      var mainGroup = document.createElement('div');
+      mainGroup.className = 'site-nav-main';
+      sections.forEach(function (pair) {
+        var a = document.createElement('a');
+        a.className = 'site-link';
+        a.href = ROOT + '#' + pair[0];
+        a.textContent = pair[1];
+        if (sec === pair[0]) a.setAttribute('aria-current', 'page');
+        mainGroup.appendChild(a);
+      });
+      navScroll.appendChild(mainGroup);
 
-    var extGroup = document.createElement('div');
-    extGroup.className = 'site-nav-ext';
-    var extLinks = [
-      ['https://ylnhari.github.io/ai-signal/', 'AI Signal'],
-      ['https://ylnhari.github.io/', 'Portfolio']
-    ];
-    extLinks.forEach(function (pair) {
-      var a = document.createElement('a');
-      a.className = 'site-link';
-      a.href = pair[0];
-      a.textContent = pair[1];
-      extGroup.appendChild(a);
-    });
-    navScroll.appendChild(extGroup);
-    inner.appendChild(navScroll);
+      var extGroup = document.createElement('div');
+      extGroup.className = 'site-nav-ext';
+      var extLinks = [
+        ['https://ylnhari.github.io/ai-signal/', 'AI Signal'],
+        ['https://ylnhari.github.io/', 'Portfolio']
+      ];
+      extLinks.forEach(function (pair) {
+        var a = document.createElement('a');
+        a.className = 'site-link';
+        a.href = pair[0];
+        a.textContent = pair[1];
+        extGroup.appendChild(a);
+      });
+      navScroll.appendChild(extGroup);
+      inner.appendChild(navScroll);
+    }
 
     var toggle = document.createElement('button');
     toggle.type = 'button';
@@ -215,7 +235,6 @@
     }
 
     // Small footer on reading pages (skip home index and full-viewport 3D stages)
-    var isHome = ROOT === '' && !sec;
     var is3D = sec === '3d';
     if (!isHome && !is3D && !document.querySelector('.site-footer')) {
       var foot = document.createElement('footer');
