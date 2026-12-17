@@ -231,7 +231,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <header class="top">
   <div class="top-in">
     <h1>Rules of ML, Visualized</h1>
-    <p class="dek">Why production ML succeeds or silently breaks, taught through all 43 engineering rules: ship without ML first, keep the end-to-end pipeline solid, scale features with data, diagnose training–serving skew, and know when your objective is wrong. Based on Martin Zinkevich, <a href="https://developers.google.com/machine-learning/guides/rules-of-ml">Rules of Machine Learning</a> (Google for Developers), licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <p class="dek">An upstream feature table freezes for six months, no pipeline exception fires, and the model silently adapts around stale values until refreshing the table lifts installs +2% without changing a weight. Why production ML succeeds or silently breaks, taught through Martin Zinkevich's 43 Rules of Machine Learning (<a href="https://developers.google.com/machine-learning/guides/rules-of-ml">Google for Developers</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>): ship without ML first, keep the pipeline solid, scale features with data, diagnose training–serving skew, and know when your objective is wrong.</p>
     <nav class="parts" aria-label="Parts">
       <a href="#before-ml"><span>BEFORE ML</span><b>Ship &amp; log first</b><small>Four-step approach, core terms on one search result, heuristics, and pre-ML logging (Rules 1–3).</small></a>
       <a href="#first-pipeline"><span>PHASE I</span><b>First solid pipeline</b><small>Independent infra tests, freshness, silent failures, and simple observable objectives (Rules 4–15).</small></a>
@@ -444,14 +444,14 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   </div>
   <ul class="cap">
     <li><a class="gl" href="#g-skew"><b>Training–serving skew</b></a> arises from three causes: training and serving compute features differently (Rules 29, 32), joined lookup tables mutate between train and serve (Rule 31), or predictions feed back into future clicks and <a class="gl" href="#g-position-bias"><b>positional features</b></a> (Rules 35–36).</li>
-    <li><b>Rule 30:</b> When sampling examples at probability <span class="mono">p</span> (any class, not just negatives), apply <a class="gl" href="#g-importance-weight"><b>importance weighting</b></a> <span class="mono">1/p</span> (e.g. 30% → weight 10/3) to preserve <a class="gl" href="#g-calibration">calibration</a>; data never shown to users can be dropped directly.</li>
+    <li><b>Rule 30:</b> Downsampling one class (e.g. keeping negatives at <span class="mono">p₋ = 30%</span> while keeping positives at <span class="mono">p₊ = 100%</span>) shrinks the sampled class's share to <span class="mono">p₋</span> and shifts unweighted positive:negative odds by <span class="mono">p₊/p₋</span> (here inflating positive odds <span class="mono">3.33×</span>). Apply <a class="gl" href="#g-importance-weight"><b>importance weighting</b></a> <span class="mono">1/p</span> separately per kept class (<span class="mono">10/3</span> for 30% negatives, <span class="mono">1</span> for 100% positives) to preserve <a class="gl" href="#g-calibration">calibration</a>; data never shown to users can be dropped directly.</li>
     <li><b>Rules 33–34:</b> Use a <a class="gl" href="#g-time-split"><b>time split</b></a> (train through Jan 5, test Jan 6+) rather than random leakage, and keep an unfiltered <a class="gl" href="#g-holdout"><b>holdout</b></a> (1% bypassed → a filter blocking 75% still blocks ≥74%; tiny slices like 0.1% or 0.001% suffice, though it gets harder above 95% block rates).</li>
     <li><b>Rule 37:</b> Compare training, holdout, next-day (tuning <a class="gl" href="#g-regularization">regularization</a> to maximize next-day performance and catch time-sensitive features), and live performance—next-day vs live gaps signal engineering bugs.</li>
   </ul>
   <div class="fig">
     <div class="controls">
       <div class="seg" id="sk-seg"></div>
-      <span id="sk-wctl" style="display:none"><label class="ctl">sampling probability p <span class="mono" id="sk-pv"></span><input type="range" id="sk-p" min="5" max="100" step="5" value="30"></label></span>
+      <span id="sk-wctl" style="display:none"><label class="ctl">pos retention p₊ <span class="mono" id="sk-ppv"></span><input type="range" id="sk-pp" min="20" max="100" step="10" value="100"></label><label class="ctl">neg retention p₋ <span class="mono" id="sk-pv"></span><input type="range" id="sk-p" min="10" max="100" step="5" value="30"></label></span>
       <span id="sk-tctl" style="display:none"><div class="seg" id="sk-tseg"></div></span>
       <span id="sk-hctl" style="display:none"><label class="ctl">unfiltered holdout % <span class="mono" id="sk-hv"></span><input type="range" id="sk-h" min="0" max="5" step="0.1" value="1"></label></span>
       <span id="sk-lctl" style="display:none"><div class="seg" id="sk-lseg"></div></span>
@@ -1253,26 +1253,35 @@ function wrapText(p,x,y,str,maxChars,size,lh,extra){const words=str.split(' ');l
       $('#sk-note').innerHTML=glink('Click each of the three causes above. Rule 29 (logging serving-time features into training logs) eliminates both code divergence and table-mutation skew at once.');
       stats($('#sk-stats'),[{v:CAUSES[cause].t.slice(3),l:'selected cause'},{v:cause===0?'Rules 29, 32':cause===1?'Rules 29, 31':'Rules 35, 36',l:'key rules'}]);
     } else if(mode==='weight'){
-      const pPct=+$('#sk-p').value,p=pPct/100,w=1/p;$('#sk-pv').textContent=pPct+'%';
-      TX(svg,10,18,'RULE 30: IMPORTANCE-WEIGHT SAMPLED SHOWN EXAMPLES SO CALIBRATION STAYS INTACT',10.5,'fill:var(--muted);letter-spacing:.04em');
-      const N=20,kept=Math.max(1,Math.round(N*p)),frac=pPct===30?'10/3':w.toFixed(2);
+      const ppPct=+$('#sk-pp').value,pmPct=+$('#sk-p').value,pp=ppPct/100,pm=pmPct/100,wp=1/pp,wm=1/pm;
+      $('#sk-ppv').textContent=ppPct+'%';$('#sk-pv').textContent=pmPct+'%';
+      TX(svg,10,18,'RULE 30: SEPARATE POSITIVE vs NEGATIVE RETENTION & IMPORTANCE WEIGHTS',10.5,'fill:var(--muted);letter-spacing:.04em');
+      const posN=10,negN=20,keptPos=Math.round(posN*pp),keptNeg=Math.round(negN*pm);
+      const trueOdds=posN/negN,rawOdds=keptPos/keptNeg,oddsMult=rawOdds/trueOdds;
+      const wMassPos=keptPos*wp,wMassNeg=keptNeg*wm,wOdds=wMassPos/wMassNeg;
+      const fmtW=(pct,w)=>pct===30?'10/3':Number.isInteger(w)?String(w):w.toFixed(2);
+      const wps=fmtW(ppPct,wp),wms=fmtW(pmPct,wm),unbiased=Math.abs(oddsMult-1)<0.01;
       R(svg,10,36,740,86,'fill:var(--surface-2)',{rx:9});
-      TX(svg,24,58,`20 RAW SHOWN EXAMPLES IN SAMPLED SLICE (kept ${kept} at p = ${pPct}%)`,11,'font-weight:800');
-      for(let i=0;i<N;i++){const on=i<kept;C(svg,34+i*35,90,10,`fill:${on?'var(--accent)':'var(--idle)'}`);}
-      R(svg,10,138,355,154,`fill:var(--surface-2);stroke:${pPct===100?'var(--ok)':'var(--bad)'};stroke-width:1.5`,{rx:10});
-      TX(svg,24,162,'WITHOUT IMPORTANCE WEIGHT (weight = 1)',11.5,`font-weight:800;fill:${pPct===100?'var(--ok)':'var(--bad)'}`);
-      TX(svg,24,192,`Effective count = ${kept} × 1 = ${kept}`,13,'font-weight:800');
-      wrapText(svg,24,222,pPct===100?'No sampling, no bias (p = 100%): all shown examples keep weight 1 and calibration stays exact.':`Sampled-class odds shift by ~${(N/kept).toFixed(1)}× vs reality → calibration breaks!`,42,11.5,17,'fill:var(--muted)');
+      TX(svg,24,56,`30 SHOWN EXAMPLES: ${posN} POS (p₊ = ${ppPct}% → ${keptPos}) · ${negN} NEG (p₋ = ${pmPct}% → ${keptNeg})`,11,'font-weight:800');
+      TX(svg,24,74,'Positives (+)',10,'font-weight:700;fill:var(--ok)');
+      for(let i=0;i<posN;i++){const on=i<keptPos;C(svg,34+i*22,95,7.5,`fill:${on?'var(--ok)':'var(--idle)'}`);}
+      TX(svg,280,74,'Negatives (−)',10,'font-weight:700;fill:var(--accent)');
+      for(let i=0;i<negN;i++){const on=i<keptNeg;C(svg,290+i*22,95,7.5,`fill:${on?'var(--accent)':'var(--idle)'}`);}
+      R(svg,10,138,355,154,`fill:var(--surface-2);stroke:${unbiased?'var(--ok)':'var(--bad)'};stroke-width:1.5`,{rx:10});
+      TX(svg,24,162,'WITHOUT IMPORTANCE WEIGHTS (w₊ = w₋ = 1)',11.5,`font-weight:800;fill:${unbiased?'var(--ok)':'var(--bad)'}`);
+      TX(svg,24,190,`Raw ratio = ${keptPos}+ : ${keptNeg}− (odds ${rawOdds.toFixed(2)} vs ${trueOdds.toFixed(2)})`,12.5,'font-weight:800');
+      const dirMsg=unbiased?'Equal retention leaves relative pos:neg odds unbiased (1.00×), though 1/p keeps total scale.':oddsMult>1?`Downsampling neg to ${pmPct}% cuts negative mass to ${pm.toFixed(2)}× → pos:neg odds inflate ${oddsMult.toFixed(2)}× (over-predicts +)!`:`Downsampling pos to ${ppPct}% cuts pos:neg odds to ${oddsMult.toFixed(2)}× reality (under-predicts +)!`;
+      wrapText(svg,24,218,dirMsg,43,11.5,17,'fill:var(--muted)');
       R(svg,395,138,355,154,'fill:var(--surface-2);stroke:var(--ok);stroke-width:1.5',{rx:10});
-      TX(svg,409,162,'RULE 30: IMPORTANCE WEIGHT = 1/p',11.5,'font-weight:800;fill:var(--ok)');
-      TX(svg,409,192,`Weight per kept row = ${frac} (${w.toFixed(2)}×)`,13,'font-weight:800');
-      TX(svg,409,220,`Effective count = ${kept} × ${w.toFixed(2)} = ${(kept*w).toFixed(1)} ≈ 20`,12,'font-weight:700;fill:var(--ok)');
-      wrapText(svg,409,248,'Guide example: sampling at 30% gives each kept row weight 10/3 (3.33×), preserving calibration.',42,11.5,17,'fill:var(--muted)');
+      TX(svg,409,162,'RULE 30: PER-CLASS WEIGHTS w = 1/p',11.5,'font-weight:800;fill:var(--ok)');
+      TX(svg,409,190,`w₊ = ${wps} (${wp.toFixed(2)}×)  ·  w₋ = ${wms} (${wm.toFixed(2)}×)`,12.5,'font-weight:800');
+      TX(svg,409,218,`Weighted mass = ${wMassPos.toFixed(0)}+ : ${wMassNeg.toFixed(0)}− → odds ${wOdds.toFixed(2)} ✓`,11.5,'font-weight:700;fill:var(--ok)');
+      wrapText(svg,409,246,'Default example (p₊ = 100%, p₋ = 30%): negative weight 10/3 (3.33×) offsets 0.30× sampling.',43,11.5,17,'fill:var(--muted)');
       R(svg,10,308,740,68,'fill:var(--accent-soft)',{rx:10});
-      TX(svg,24,334,`FORMULA: weight = 1 / (${pPct}/100) = ${frac}`,13,'font-weight:800;fill:var(--accent)');
-      TX(svg,24,358,'Data never shown to users can be dropped directly; use 1/p importance weighting for the rest.',11.5,'font-weight:600');
-      $('#sk-note').innerHTML=glink('Rule 30 applies to any sampled shown examples (not just negatives): data never shown to users can be dropped, while importance weighting 1/p preserves calibration for the rest. Set p = 30% for the guide\'s 10/3 weight.');
-      stats($('#sk-stats'),[{v:pPct+'%',l:'sampling probability p'},{v:frac,l:'importance weight (1/p)'},{v:(kept*w).toFixed(1)+' / 20',l:'weighted sample mass',c:'good'}]);
+      TX(svg,24,334,`TRUE ODDS: ${trueOdds.toFixed(2)}   |   UNWEIGHTED: ${rawOdds.toFixed(2)} (${oddsMult.toFixed(2)}×)   |   REWEIGHTED: ${wOdds.toFixed(2)}`,12.5,'font-weight:800;fill:var(--accent)');
+      TX(svg,24,358,'Odds scale by p₊/p₋ before reweighting; data never shown to users can be dropped directly.',11.5,'font-weight:600');
+      $('#sk-note').innerHTML=glink('Rule 30 applies separately to whichever shown examples are sampled: downsampling negatives to p₋ = 30% while keeping positives at p₊ = 100% shrinks the negative share to 0.30× (inflating raw positive odds 3.33×) until weight 1/p₋ = 10/3 restores the true odds.');
+      stats($('#sk-stats'),[{v:oddsMult.toFixed(2)+'×',l:'raw pos:neg odds multiplier',c:unbiased?'good':'warn'},{v:`${wps} / ${wms}`,l:'weights (w₊ / w₋)'},{v:`${wMassPos.toFixed(0)}:${wMassNeg.toFixed(0)} (${wOdds.toFixed(2)})`,l:'reweighted pos:neg odds',c:'good'}]);
     } else if(mode==='time'){
       const isTime=tsplit==='time';
       TX(svg,10,18,isTime?'RULE 33: TRAIN ≤ JAN 5, TEST ≥ JAN 6 (HONEST FUTURE SPLIT)':'RANDOM SPLIT LEAKS JAN 6+ REGIME INTO TRAINING (INFLATES OFFLINE METRICS)',10.5,'fill:var(--muted);letter-spacing:.04em');
@@ -1337,7 +1346,7 @@ function wrapText(p,x,y,str,maxChars,size,lh,extra){const words=str.split(' ');l
   seg($('#sk-seg'),[{l:'3 skew causes',v:'causes'},{l:'Weighting (30)',v:'weight'},{l:'Time split (33)',v:'time'},{l:'Holdout (34)',v:'holdout'},{l:'4 levels (37)',v:'levels'}],mode,v=>{mode=v;render();});
   seg($('#sk-tseg'),[{l:'Time split (≤Jan 5 / ≥Jan 6)',v:'time'},{l:'Random split',v:'rand'}],tsplit,v=>{tsplit=v;render();});
   seg($('#sk-lseg'),[{l:'Healthy',v:'healthy'},{l:'Overfit',v:'overfit'},{l:'Time-sensitive',v:'timesens'},{l:'Pipeline bug',v:'bug'}],lscen,v=>{lscen=v;render();});
-  ['#sk-p','#sk-h'].forEach(q=>$(q).addEventListener('input',render));render();
+  ['#sk-pp','#sk-p','#sk-h'].forEach(q=>$(q).addEventListener('input',render));render();
 })();
 
 /* ---------- 10 phase-three ---------- */

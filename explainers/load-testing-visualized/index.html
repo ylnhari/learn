@@ -247,7 +247,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <li><b><a class="gl" href="#g-closed">Closed model</a>:</b> a fixed number of virtual users; each sends its next request only after the previous one answers. If the server slows down, the users slow down with it.</li>
     <li><b><a class="gl" href="#g-open">Open model</a>:</b> requests start on a schedule (say 100 per second) whether or not earlier ones have finished, the way independent internet users behave.</li>
     <li><b><a class="gl" href="#g-co">Coordinated omission</a>:</b> when the server stalls, a closed-model tool stops sending, so the requests that <i>would</i> have waited are never measured. The stall shows up as one slow sample instead of hundreds. The tail <a class="gl" href="#g-pct">percentiles</a> look great exactly when users suffer.</li>
-    <li><b>Fix:</b> use an open-model generator (k6 <span class="mono">constant-arrival-rate</span>, wrk2, Vegeta), or measure each request from the time it <i>should</i> have been sent. Closed is still right when the real system is closed, such as a fixed pool of batch workers.</li>
+    <li><b>Fix:</b> use an open-model generator (k6 <span class="mono">constant-arrival-rate</span>, wrk2, Vegeta), or measure scheduled-start latency with catch-up (distinct from post-hoc HdrHistogram correction, which synthetically fills missed intervals). Closed is still right when the real system is closed, such as a fixed pool of batch workers.</li>
   </ul>
   <p class="cap">Try it: the server answers in 5 ms (so 100 requests per second keeps it 50% busy) but freezes for 1 second at t = 2 s (a garbage-collection pause, a lock, a slow disk). Both tools aim at 100 requests per second; the closed tool's single user waits 5 ms between requests to get there.</p>
   <div class="fig">
@@ -663,8 +663,8 @@ function gamma(rng,k){if(k<1){return gamma(rng,k+1)*Math.pow(rng(),1/k);}const d
     const slow=lat.filter(v=>v>100).length;
     $('#co-note').innerHTML={closed:`The closed tool's one virtual user was stuck waiting on the frozen server, so it sent <b>nothing</b> for a second. It recorded ${lat.length} requests, only ${slow} of them slow, and reports p99 = ${ms(pct(lat,.99))}. That is coordinated omission: the tool coordinated with the stall and omitted the requests users would have sent.`,
       open:`The open tool kept sending 100 requests per second. Every request that arrived during the stall queued behind it, and the backlog took about another second to drain, so ${slow} samples are over 100 ms and p99 = ${ms(pct(lat,.99))}. This is what users experienced.`,
-      corr:`Same closed tool, but each latency is measured from when the request <i>should</i> have been sent (what wrk2 and HdrHistogram's correction do). The delayed requests now count: ${slow} slow samples, p99 = ${ms(pct(lat,.99))}, the same picture as the open model.`}[mode];}
-  seg($('#co-seg'),[{l:'Closed model (what the tool reports)',v:'closed'},{l:'Open model (what users see)',v:'open'},{l:'Closed + corrected',v:'corr'}],mode,v=>{mode=v;render();});
+      corr:`Requests still queue on one slot, but follow a 100/s schedule, catch up back-to-back after the stall, and measure latency from each request's scheduled start (like wrk2's intended-start loop). By contrast, post-hoc HdrHistogram correction operates on an unscheduled closed trace and synthetically backfills missed intervals afterward. Result: ${slow} slow samples, p99 = ${ms(pct(lat,.99))}, matching the open model.`}[mode];}
+  seg($('#co-seg'),[{l:'Closed model (what the tool reports)',v:'closed'},{l:'Open model (what users see)',v:'open'},{l:'Scheduled-start latency with catch-up',v:'corr'}],mode,v=>{mode=v;render();});
   render();
 })();
 

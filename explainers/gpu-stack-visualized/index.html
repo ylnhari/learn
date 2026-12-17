@@ -299,7 +299,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <header class="top">
   <div class="top-in">
     <h1>The GPU Stack, Visualized</h1>
-    <p class="dek">From your code to the silicon. What really happens when an AI model trains or answers a prompt: how framework calls become CUDA kernels, how kernels run on streaming multiprocessors, warps and tensor cores, how data climbs from HBM through L2 and shared memory, what makes a kernel fast, and how many GPUs talk over NVLink, NVSwitch and the network. Every idea is a live figure you can step through.</p>
+    <p class="dek">One matrix multiply (matmul) saturates an H100's 989 TFLOPS tensor cores at batch 512, yet stalls at ~3% utilization for a single decode token while waiting on HBM bandwidth. Follow that matmul down the stack from PyTorch to silicon: how calls become CUDA kernels running on streaming multiprocessors, warps, and tensor cores, how data climbs from HBM through L2 and shared memory, what hits the roofline, and how many GPUs talk over NVLink, NVSwitch, and InfiniBand.</p>
     <nav class="parts" aria-label="Parts">
       <a href="#journey"><span>START HERE</span><b>The whole stack</b><small>One training step and one inference step, from your code down to the hardware.</small></a>
       <a href="#cuda"><span>CORE</span><b>CUDA and one GPU</b><small>Kernels, warps, SMs, tensor cores, HBM, L2, shared memory, the roofline.</small></a>
@@ -514,8 +514,8 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 
 <section id="roofline">
   <div class="sh"><span class="n">12</span><h2>Compute-bound or memory-bound? The roofline</h2></div>
-  <p class="cap">Every kernel needs arithmetic (FLOPs, floating-point operations) and bytes moved from HBM. Their ratio, FLOPs per byte, is its <b>arithmetic intensity</b>. An H100 SXM5 can do about 989 trillion BF16 (bfloat16, a 2-byte number format) FLOPs per second on its tensor cores but read only about 3.35 TB per second from HBM, so a kernel needs about <b>295 FLOPs per byte</b> before the tensor cores, not memory, become the limit.</p>
-  <p class="cap">For a weight matrix multiplied by the activations of <b>n tokens</b>, each weight is read once and used n times, so intensity grows with n. Drag n: one inference step for a single request (n = 1) is deep in the memory-bound zone; a training batch or a long prompt is compute-bound.</p>
+  <p class="cap">Every kernel needs arithmetic (FLOPs, floating-point operations) and bytes transferred (read + written) in HBM. Their ratio, FLOPs per byte transferred, is its <b>arithmetic intensity</b>. An H100 SXM5 can do about 989 trillion BF16 (bfloat16, a 2-byte number format) FLOPs per second on its tensor cores but move only about 3.35 TB per second from/to HBM, so a kernel needs about <b>295 FLOPs per byte</b> before the tensor cores, not memory, become the limit.</p>
+  <p class="cap">For a weight matrix W multiplied by the activations A of <b>n tokens</b> (C = A·W in BF16), each weight is read once and reused n times, and total HBM bytes transferred include reading W + A and writing C (<code>bytes = 2·(K·N + n·K + n·N)</code>): so intensity grows with n. Drag n: one inference step for a single request (n = 1) is deep in the memory-bound zone; a training batch or a long prompt is compute-bound.</p>
   <div class="fig">
     <div class="controls"><label class="ctl">tokens per weight read, n = <span class="mono" id="rf-nv"></span><input type="range" id="rf-n" min="0" max="13" value="0"></label></div>
     <div class="svgbox"><svg id="rf-svg" viewBox="0 0 760 320" role="img" aria-label="Roofline model for an H100"></svg></div>
@@ -973,18 +973,18 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
           T(svg,x+34,y+38,'6th site',{'text-anchor':'middle',style:'font-weight:700;font-size:10px;fill:var(--muted)'});
           T(svg,x+34,y+52,'unused/filler',{'text-anchor':'middle',style:'font-size:8.5px;fill:var(--muted)'});}
       });
-      lbl(svg,380,382,'5 active HBM3 stacks (5 × 16 GB = 80 GB, 10 × 512-bit controllers) · 6th GH100 site is an unused/filler position',{a:'middle',fs:10.5,c:'var(--ink)'});}
+      lbl(svg,380,382,'5 active HBM3 stacks (5 × 16 GB = 80 GB, 10 × 512-bit controllers) · 6th GH100 site unused/filler',{a:'middle',fs:10,c:'var(--ink)'});}
     else if(lv==='gpc'){svg.setAttribute('viewBox','0 0 760 400');lbl(svg,20,24,'ONE GPC (graphics processing cluster): pairs of SMs called TPCs',{b:1});
       for(let t=0;t<9;t++){const x=20+(t%5)*146,y=40+Math.floor(t/5)*170,harv=t===8;
         R(svg,x,y,136,156,`fill:${harv?'var(--surface-2)':'var(--g3)'};opacity:.35`,{rx:8});
-        T(svg,x+8,y+16,harv?'TPC 8 (harvested)':'TPC '+t,{style:'font-weight:700;font-size:11px'});
+        T(svg,x+8,y+16,harv?'TPC 8 (off)':'TPC '+t,{style:'font-weight:700;font-size:10.5px'});
         for(let s=0;s<2;s++)box(svg,x+8+s*64,y+26,58,120,'SM',harv?'off':'',harv?'var(--surface-2)':'var(--g3)',{fs:12,fs2:9.5,dash:harv});}
-      lbl(svg,20,388,'Up to 9 TPCs (18 SMs) per GPC on the full die. On an H100 SXM5 whole TPCs are switched off: 66 active TPCs, 132 SMs.',{fs:11});}
+      lbl(svg,20,388,'Up to 9 TPCs (18 SMs) per GPC on full die; H100 SXM5 harvests whole TPCs to 66 active (132 SMs).',{fs:10.5});}
     else if(lv==='sm'){svg.setAttribute('viewBox','0 0 760 548');
       lbl(svg,20,22,'ONE STREAMING MULTIPROCESSOR (SM) · 4 partitions (click any unit)',{b:1});
       R(svg,16,32,728,424,'fill:var(--surface-2);stroke:var(--line)',{rx:12});
       for(let p=0;p<4;p++){const x=26+p*179;R(svg,x,42,171,304,'fill:var(--surface);stroke:var(--line)',{rx:8});T(svg,x+8,58,'partition '+p,{style:'font-weight:700;font-size:10.5px'});
-        tag(box(svg,x+8,64,155,28,'warp scheduler + dispatch','1 each / partition','var(--g2)',{on:selU==='sched',fs:9.5,fs2:8.5}),'sched');
+        tag(box(svg,x+8,64,155,28,'warp sched. + dispatch','1 each / partition','var(--g2)',{on:selU==='sched',fs:9.2,fs2:8.2}),'sched');
         tag(box(svg,x+8,97,155,28,'register file','64 KB (16K × 32-bit)','var(--g1)',{on:selU==='reg',fs:9.5,fs2:8.5}),'reg');
         const gfp=S('g',{style:'cursor:pointer'},svg);R(gfp,x+8,130,155,44,`fill:var(--g3);opacity:.22;${selU==='fp32'?'stroke:var(--ink);stroke-width:2':''}`,{rx:6});
         for(let c=0;c<32;c++)R(gfp,x+13+(c%16)*9.1,134+Math.floor(c/16)*11,7.6,9,'fill:var(--g3)',{rx:1.5});
@@ -1003,14 +1003,14 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
       tag(box(svg,16,488,728,46,'Chip level: L2 cache · 50 MB (shared by all 132 SMs)','every read & write to the 80 GB HBM3 (5 active stacks) passes through L2','var(--surface-2)',{on:selU==='l2',fs:11.5,fs2:9.5}),'l2');}
     else{svg.setAttribute('viewBox','0 0 760 360');lbl(svg,20,24,'ONE SM PARTITION, ONE CLOCK CYCLE',{b:1});
       for(let w=0;w<8;w++){const y=40+w*30,ready=[1,0,1,1,0,0,1,0][w];R(svg,20,y,150,24,ready?'fill:var(--g3)':'fill:url(#hatch)',{rx:4});T(svg,28,y+16,`warp ${w} · ${ready?'ready':'waiting for memory'}`,{style:'font-size:10.5px;font-weight:700'});}
-      tag(box(svg,220,118,164,66,'warp scheduler + dispatch','picks warp 2 each cycle','var(--g2)',{on:selU==='sched',fs:11,fs2:9.5}),'sched');arr(svg,170,112,218,148,'var(--accent)',{w:2.5});
-      [72,150,228].forEach(yy=>arr(svg,384,150,432,yy,'var(--muted)'));
+      tag(box(svg,208,118,186,66,'warp scheduler + dispatch','picks warp 2 each cycle','var(--g2)',{on:selU==='sched',fs:10,fs2:9.2}),'sched');arr(svg,170,112,206,148,'var(--accent)',{w:2.5});
+      [72,150,228].forEach(yy=>arr(svg,394,150,432,yy,'var(--muted)'));
       tag(box(svg,436,42,304,54,'32 FP32 · 16 INT32 · 16 FP64','CUDA cores (elementwise, indexing, HPC)','var(--g3)',{on:selU==='fp32'||selU==='int32'||selU==='fp64',fs:11,fs2:9.5}),'fp32');
       tag(box(svg,436,118,304,56,'1 fourth-gen Tensor Core','matrix tile multiply per instruction','var(--accent)',{on:selU==='tc',fs:11.5,fs2:9.5}),'tc');
       tag(box(svg,436,196,148,54,'4 SFUs','exp, sqrt (softmax)','var(--g0)',{on:selU==='sfu',fs:11,fs2:9.5}),'sfu');
       tag(box(svg,592,196,148,54,'8 LD/ST units','to reg / L1 / L2','var(--surface-2)',{on:selU==='ldst',fs:11,fs2:9.5}),'ldst');
       tag(box(svg,436,266,304,34,'64 KB register file (16,384 × 32-bit)','operands & accumulators','var(--g1)',{on:selU==='reg',fs:10.5,fs2:9}),'reg');
-      lbl(svg,20,334,'Every cycle, each of the 4 schedulers + dispatch units issues one instruction for one ready warp; waiting warps cost nothing.',{fs:10.5});}
+      lbl(svg,20,334,'Every cycle, each partition\'s scheduler + dispatch issues 1 instruction for a ready warp; stalled warps cost nothing.',{fs:10});}
     renderUnits();
     const uObj=SM_UNITS.find(u=>u.k===selU);
     const N={chip:'The whole H100 SXM5: <b>132 SMs</b> in 8 GPCs (16 or 18 drawn per GPC here; the exact split varies from chip to chip), a <b>50 MB L2 cache</b> shared by all SMs, and <b>80 GB of HBM3</b> across <b>5 active 16 GB stacks</b> (3.35 TB/s). The full GH100 die has 6 HBM3 sites; H100 SXM5 leaves the 6th site as an unused filler position.',
@@ -1127,13 +1127,13 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     const I=n*K*N/(K*N+n*(K+N)),att=Math.min(PK,I*BW),ridge=PK/BW;
     [1,10,100,1000].forEach(v=>{S('line',{x1:X0,x2:X1,y1:ly(v),y2:ly(v),style:'stroke:var(--line)'},svg);lbl(svg,X0-6,ly(v)+4,String(v),{a:'end',fs:10});});
     [1,10,100,1000].forEach(v=>{S('line',{x1:lx(v),x2:lx(v),y1:Y1,y2:Y0,style:'stroke:var(--line)'},svg);lbl(svg,lx(v),Y0+16,String(v),{a:'middle',fs:10});});
-    lbl(svg,X0,Y1-10,'achievable TFLOPS (log)',{b:1,fs:10.5});lbl(svg,X1,Y0+34,'arithmetic intensity: FLOPs per byte read (log)',{a:'end',b:1,fs:10.5});
+    lbl(svg,X0,Y1-10,'achievable TFLOPS (log)',{b:1,fs:10.5});lbl(svg,X1,Y0+34,'arithmetic intensity: FLOPs per byte transferred (read + written, log)',{a:'end',b:1,fs:10.5});
     const pts=[[0.5,0.5*BW],[ridge,PK],[4000,PK]];S('polyline',{points:pts.map(p=>lx(p[0])+','+ly(p[1])).join(' '),style:'fill:none;stroke:var(--accent);stroke-width:3'},svg);
     S('line',{x1:lx(ridge),x2:lx(ridge),y1:ly(PK),y2:Y0,style:'stroke:var(--muted);stroke-dasharray:4 4'},svg);lbl(svg,lx(ridge)+6,Y0-8,'ridge ≈ 295',{fs:10.5,b:1});
     lbl(svg,lx(2),ly(30),'memory-bound: speed = intensity × 3.35 TB/s',{fs:11,b:1,c:'var(--ink)'});lbl(svg,lx(400),ly(PK)-10,'compute-bound: 989 TFLOPS',{fs:11,b:1,c:'var(--ink)'});
     S('circle',{cx:lx(I),cy:ly(Math.max(att,1)),r:7,style:'fill:var(--bad);stroke:var(--surface);stroke-width:2'},svg);
     const flops=2*n*K*N,bytes=2*(K*N+n*K+n*N),tus=Math.max(flops/(PK*1e12),bytes/(BW*1e12))*1e6;
-    stats($('#rf-stats'),[{v:I.toFixed(1),l:'FLOPs per byte for this GEMM'},{v:Math.round(att)+' TFLOPS',l:'best possible speed'},{v:I<ridge?'memory-bound':'compute-bound',l:'limited by',c:I<ridge?'warn':'good'},{v:tus<10?tus.toFixed(1)+' µs':Math.round(tus)+' µs',l:'lower bound on time (BF16, 4096 × 4096 weight)'}]);}
+    stats($('#rf-stats'),[{v:I.toFixed(1),l:'FLOPs per byte transferred (W+A read, C written)'},{v:Math.round(att)+' TFLOPS',l:'best possible speed'},{v:I<ridge?'memory-bound':'compute-bound',l:'limited by',c:I<ridge?'warn':'good'},{v:tus<10?tus.toFixed(1)+' µs':Math.round(tus)+' µs',l:'lower bound on time (BF16, 4096 × 4096 weight)'}]);}
   $('#rf-n').addEventListener('input',render);render();
 })();
 

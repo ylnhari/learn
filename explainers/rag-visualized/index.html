@@ -234,7 +234,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <header class="top">
   <div class="top-in">
     <h1>RAG, Visualized</h1>
-    <p class="dek">Retrieval-augmented generation, end to end, on one real example: a three-section laptop support document. Watch it get parsed and chunked, turned into BM25 terms in an inverted index and into vectors in an HNSW graph, searched three ways, fused, reranked, packed into a prompt, and evaluated. Every score on this page is computed live from that document. Companion to <a href="../llm-inference-visualized/">LLM Inference, Visualized</a>; system designs that use RAG live on the <a href="../../#system-design">System Design</a> site.</p>
+    <p class="dek">Ask <em>"my laptop got wet, will you fix it"</em> and keyword search (BM25) misses the warranty section altogether—matching "laptop" in the returns policy (C1) instead—while vector embeddings rank Warranty (C5) #1. Watch that real support document get parsed, chunked, indexed in BM25 and an HNSW graph, fused with RRF, reranked, packed into a prompt, and evaluated—every score computed live. Companion to <a href="../llm-inference-visualized/">LLM Inference, Visualized</a>; system designs that use RAG live on the <a href="../../#system-design">System Design</a> page.</p>
     <nav class="parts" aria-label="Parts">
       <a href="#pipeline"><span>PART I</span><b>The idea</b><small>Why retrieve at all, the offline and online pipelines, and getting clean text out of PDFs.</small></a>
       <a href="#chunking"><span>PART II</span><b>Indexing</b><small>Chunking, the inverted index, embeddings, what a stored record looks like, and the HNSW graph.</small></a>
@@ -339,11 +339,11 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <ul class="cap">
     <li><b>Brute force</b> compares the query with every vector: exact, but at 100 million vectors that is 100 million dot products per question. <b><a class="gl" href="#g-ann">Approximate nearest neighbour</a></b> (ANN) indexes trade a little recall for orders of magnitude less work.</li>
     <li><b><a class="gl" href="#g-hnsw">HNSW</a></b> builds a graph: every vector links to a few of its nearest vectors (up to M links; 2M on the bottom layer). Vectors are also placed, at random, in sparser upper layers with longer links, like express lanes.</li>
-    <li><b>Search:</b> start at the entry point on the top layer, hop greedily to whichever neighbour is closer to the query until no neighbour is closer, drop a layer, repeat. On the bottom layer keep a candidate list of size <b>ef</b> and explore around it. Bigger ef = better recall, slower.</li>
+    <li><b>Search:</b> start at the entry point on the top layer, hop greedily to whichever neighbour is closer to the query until no neighbour is closer, drop a layer, repeat. On the bottom layer explore with a candidate list of size <b>efSearch ≥ k</b> and return the top <b>k</b> nearest. Raising <b>efSearch</b> while <b>k</b> stays fixed improves recall@k at the cost of extra distance checks.</li>
     <li>Other ANN families: <b>IVF</b> (cluster the vectors, search only the nearest clusters) and <b>product quantization</b> (compress vectors into short codes); often combined.</li>
   </ul>
   <div class="fig">
-    <div class="controls"><label class="ctl">search step <span class="mono" id="hn-sv"></span><input type="range" id="hn-s" min="0" max="20" step="1" value="0"></label><label class="ctl">ef (bottom-layer candidate list) <span class="mono" id="hn-ev"></span><input type="range" id="hn-e" min="1" max="10" step="1" value="4"></label><button class="pill" id="hn-q" type="button">New query point</button></div>
+    <div class="controls"><label class="ctl">search step <span class="mono" id="hn-sv"></span><input type="range" id="hn-s" min="0" max="20" step="1" value="0"></label><label class="ctl">top k (fixed cutoff) <select id="hn-k"><option value="1">1</option><option value="4" selected>4</option></select></label><label class="ctl">efSearch (candidate list ≥ k) <span class="mono" id="hn-ev"></span><input type="range" id="hn-e" min="4" max="12" step="1" value="4"></label><button class="pill" id="hn-q" type="button">New query point</button></div>
     <div class="svgbox"><svg id="hn-svg" viewBox="0 0 760 380" role="img" aria-label="HNSW layers and a greedy search path"></svg></div>
     <div class="note" id="hn-note"></div>
     <div class="stats" id="hn-stats"></div>
@@ -618,6 +618,12 @@ const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
 function dense(q){const e=embed(q);return CHUNKS.map(c=>({id:c.id,s:dot(e,EMB[c.id])}));}
 const rankOf=list=>[...list].sort((a,b)=>b.s-a.s||a.id.localeCompare(b.id));
 const chunk=id=>CHUNKS.find(c=>c.id===id);
+const HYBRID={k:60,denseTopN:4,onChange:[]};
+function fuseHybrid(q,k=HYBRID.k,topN=HYBRID.denseTopN){
+  const b=rankOf(bm25(q,1.2,.75)).filter(r=>r.s>0),d=rankOf(dense(q)).slice(0,topN),rrf={};
+  [b,d].forEach(l=>l.forEach((r,i)=>{rrf[r.id]=(rrf[r.id]||0)+1/(k+i+1);}));
+  return {b,d,f:Object.entries(rrf).map(([id,s])=>({id,s})).sort((a,c)=>c.s-a.s||a.id.localeCompare(c.id))};
+}
 function querySeg(el,cb){let qi=0;seg(el,QUERIES.map((Q,i)=>({l:'"'+Q.q+'"',v:i})),qi,v=>{qi=v;cb(v);});return ()=>qi;}
 
 /* ---------- 01 pipeline ---------- */
@@ -727,7 +733,12 @@ function querySeg(el,cb){let qi=0;seg(el,QUERIES.map((Q,i)=>({l:'"'+Q.q+'"',v:i}
     const bc=EMB[best.id];TX(svg,10,qy+40,`cos(query, ${best.id}) = Σ q_i × c_i = `+qe.map((x,i)=>x&&bc[i]?`${x.toFixed(2)}×${bc[i].toFixed(2)}`:'').filter(Boolean).join(' + ')+` = ${best.s.toFixed(3)}`,11.5,'font-family:var(--f-mono)');
     const b25=rankOf(bm25(Q.q,1.2,.75))[0];TX(svg,10,qy+66,`Dense top hit: ${best.id} (${chunk(best.id).sec}).  BM25 top hit for the same question: ${b25.s>0?b25.id+' ('+chunk(b25.id).sec+')':'none (no shared terms)'}.`,12.5,`font-weight:800;fill:${best.id===b25.id?'var(--ink)':'var(--accent)'}`);
     svg.setAttribute('viewBox',`0 0 760 ${qy+82}`);
-    $('#em-note').innerHTML=glink(qi===1?'"wet" and "fix" never appear in the document, so keyword search can only match "laptop" (C1, the returns policy). In the toy embedding "wet" loads on the damage dimension and "fix" on repair, so the Warranty chunk C5 ("Water damage … not covered") comes out on top. Real embedding models learn these associations from data instead of a word table.':'Shaded cells are the vector values. A real model outputs, for example, 768 or 1,024 unnamed numbers per chunk; similarity is still one dot product. Vectors are scaled to length 1 so the dot product equals the cosine.');}
+    const denseOk=Q.rel.includes(best.id),bmOk=b25.s>0&&Q.rel.includes(b25.id);
+    const unmapped=qt.filter(t=>!INDEX[t]);
+    const dyn=bmOk&&denseOk
+      ?`For "${Q.q}", both methods agree on ${best.id} (${chunk(best.id).sec}): shared terms keep BM25 accurate while embeddings also align along [${DIMS.filter((_,i)=>qe[i]>0.2).join(', ')}].`
+      :`For "${Q.q}", BM25 lands on ${b25.s>0?b25.id+' ('+chunk(b25.id).sec+')':'nothing'}${unmapped.length?` because [${unmapped.join(', ')}] never appear in C1–C6`:''}, whereas the embedding maps query terms to dimensions [${DIMS.filter((_,i)=>qe[i]>0.2).join(', ')}] and puts ${best.id} (${chunk(best.id).sec}, ${denseOk?'relevant ✓':'miss'}) #1.`;
+    $('#em-note').innerHTML=glink(dyn+' Real models output e.g. 768 or 1,024 unnamed unit-length numbers, so dot product equals cosine similarity.');}
   querySeg($('#em-seg'),v=>{qi=v;render();});qi=0;render();
 })();
 
@@ -758,20 +769,21 @@ function querySeg(el,cb){let qi=0;seg(el,QUERIES.map((Q,i)=>({l:'"'+Q.q+'"',v:i}
   const d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
   const nbr=[0,1,2].map(l=>pts.map((p,i)=>p.lv>=l?pts.map((q,j)=>[j,d2(p,q)]).filter(([j])=>j!==i&&pts[j].lv>=l).sort((a,b)=>a[1]-b[1]).slice(0,l===0?2*M:M).map(z=>z[0]):[]));
   /* make links two-way */for(let l=0;l<3;l++)nbr[l].forEach((ns,i)=>ns.forEach(j=>{if(!nbr[l][j].includes(i))nbr[l][j].push(i);}));
-  let q={x:.82,y:.78};
+  let q={x:0.5479014315642416,y:0.7618736950680614};
   function search(ef){const trace=[];let cur=0,evals=1;
     for(let l=2;l>=1;l--){let improved=true;trace.push({l,cur,note:`layer ${l}: start at ${l===2?'the entry point':'the node found on layer '+(l+1)}`});
       while(improved){improved=false;for(const j of nbr[l][cur]){evals++;if(d2(pts[j],q)<d2(pts[cur],q)){cur=j;improved=true;}}if(improved)trace.push({l,cur,note:`layer ${l}: hop to a neighbour closer to the query`});}}
     /* layer 0 beam search */
-    let cand=[cur],best=[cur],vis=new Set([cur]);trace.push({l:0,cur,best:[...best],note:'layer 0: beam search with ef = '+ef});
+    let cand=[cur],best=[cur],vis=new Set([cur]);trace.push({l:0,cur,best:[...best],note:'layer 0: beam search with efSearch = '+ef});
     while(cand.length){cand.sort((a,b)=>d2(pts[a],q)-d2(pts[b],q));const c=cand.shift();const worst=best.length?Math.max(...best.map(b=>d2(pts[b],q))):Infinity;if(d2(pts[c],q)>worst&&best.length>=ef)break;
       for(const j of nbr[0][c]){if(vis.has(j))continue;vis.add(j);evals++;const w=Math.max(...best.map(b=>d2(pts[b],q)));if(best.length<ef||d2(pts[j],q)<w){cand.push(j);best.push(j);best.sort((a,b)=>d2(pts[a],q)-d2(pts[b],q));if(best.length>ef)best.pop();}}
       trace.push({l:0,cur:c,best:[...best],note:`layer 0: expand node, keep the ${ef} closest seen`});}
     return {trace,evals,best};}
-  (function(){const r2=mulberry32(5);for(let t=0;t<200;t++){const c={x:r2(),y:r2()};q=c;const nn=pts.map((p,i)=>[i,d2(p,q)]).sort((a,b)=>a[1]-b[1])[0][0];if(!search(1).best.includes(nn))return;}q={x:.82,y:.78};})();
-  function render(){const ef=+$('#hn-e').value;$('#hn-ev').textContent=ef;const r=search(ef),T=r.trace;const sl=$('#hn-s');sl.max=T.length-1;if(+sl.value>T.length-1)sl.value=T.length-1;const s=+sl.value;$('#hn-sv').textContent=`${s+1} / ${T.length}`;
-    clear(svg);const st=T[s];const truth=pts.map((p,i)=>[i,d2(p,q)]).sort((a,b)=>a[1]-b[1]).slice(0,ef).map(z=>z[0]);
-    [2,1,0].forEach((l,k)=>{const ox=10+k*250,oy=30,W=230,H=230;R(svg,ox,oy,W,H,`fill:var(--surface-2);${st.l===l?'stroke:var(--accent);stroke-width:2.5':''}`,{rx:8});TM(svg,ox+W/2,oy-10,`layer ${l} (${pts.filter(p=>p.lv>=l).length} nodes)`,12,'font-weight:800');
+  function render(){const k=+$('#hn-k').value,slE=$('#hn-e');slE.min=k;if(+slE.value<k)slE.value=k;const ef=+slE.value;$('#hn-ev').textContent=ef;
+    const r=search(ef),T=r.trace;const sl=$('#hn-s');sl.max=T.length-1;if(+sl.value>T.length-1)sl.value=T.length-1;const s=+sl.value;$('#hn-sv').textContent=`${s+1} / ${T.length}`;
+    clear(svg);const st=T[s];const truth=pts.map((p,i)=>[i,d2(p,q)]).sort((a,b)=>a[1]-b[1]).slice(0,k).map(z=>z[0]);
+    const ret=r.best.slice(0,k);
+    [2,1,0].forEach((l,kIdx)=>{const ox=10+kIdx*250,oy=30,W=230,H=230;R(svg,ox,oy,W,H,`fill:var(--surface-2);${st.l===l?'stroke:var(--accent);stroke-width:2.5':''}`,{rx:8});TM(svg,ox+W/2,oy-10,`layer ${l} (${pts.filter(p=>p.lv>=l).length} nodes)`,12,'font-weight:800');
       const X=p=>ox+10+p.x*(W-20),Y=p=>oy+10+p.y*(H-20);
       nbr[l].forEach((ns,i)=>ns.forEach(j=>{if(j>i)L(svg,X(pts[i]),Y(pts[i]),X(pts[j]),Y(pts[j]),'stroke:var(--line);stroke-width:1');}));
       /* path on this layer */const path=T.slice(0,s+1).filter(t=>t.l===l).map(t=>t.cur);for(let i=1;i<path.length;i++)if(path[i]!==path[i-1])arrow(svg,X(pts[path[i-1]]),Y(pts[path[i-1]]),X(pts[path[i]]),Y(pts[path[i]]),'var(--accent)');
@@ -779,12 +791,12 @@ function querySeg(el,cb){let qi=0;seg(el,QUERIES.map((Q,i)=>({l:'"'+Q.q+'"',v:i}
       if(st.l===l)C(svg,X(pts[st.cur]),Y(pts[st.cur]),9,'fill:none;stroke:var(--accent);stroke-width:3');
       P(svg,`M${X(q)-7},${Y(q)} L${X(q)+7},${Y(q)} M${X(q)},${Y(q)-7} L${X(q)},${Y(q)+7}`,'stroke:var(--bad);stroke-width:3');});
     TX(svg,10,288,`Step ${s+1}: ${st.note}.`,13,'font-weight:800');
-    const fin=s===T.length-1,hit=r.best.filter(i=>truth.includes(i)).length;
-    TX(svg,10,312,fin?`Done: ${hit} of the true ${ef} nearest found (recall ${Math.round(hit/ef*100)}%), ${r.evals} distances computed vs ${N}.`:'Drag the step slider to walk the search; the red cross is the query, the ring is the current node.',12.5,`fill:${fin?(hit===ef?'var(--ok)':'var(--ink)'):'var(--muted)'};font-weight:${fin?700:500}`);
-    [['var(--g3)','entry point'],['var(--ok)','current best (layer 0)'],['var(--bad)','query']].forEach(([c,l],i)=>{C(svg,18+i*190,344,6,`fill:${c}`);TX(svg,30+i*190,348,l,12);});
-    $('#hn-note').innerHTML=glink(`Each node sits on layer 0 and, with falling probability, on higher layers. Upper layers have few nodes, so each hop covers a long distance. Set ef = 1, then raise it: the narrow search misses the true nearest neighbour for this query, a wider candidate list finds it (try New query point too). This toy graph links each node to its ${M} nearest on upper layers and ${2*M} on layer 0 (real builds insert nodes one at a time and use a diversity rule). With ${N} points the saving is small; at millions of vectors the hops grow only roughly logarithmically, while brute force grows linearly.`);
-    stats($('#hn-stats'),[{v:String(r.evals),l:'distance computations'},{v:String(N),l:'brute force would need'},{v:Math.round(hit/ef*100)+'%',l:'recall vs exact top '+ef}]);}
-  $('#hn-s').addEventListener('input',render);$('#hn-e').addEventListener('input',()=>{$('#hn-s').value=0;render();});
+    const fin=s===T.length-1,hit=ret.filter(i=>truth.includes(i)).length;
+    TX(svg,10,312,fin?`Done: returned top-${k} out of efSearch=${ef} matches ${hit} of true ${k} nearest (recall@${k} = ${Math.round(hit/k*100)}%), ${r.evals} distances vs ${N}.`:'Drag the step slider to walk the search; the red cross is the query, the ring is the current node.',12,`fill:${fin?(hit===k?'var(--ok)':'var(--ink)'):'var(--muted)'};font-weight:${fin?700:500}`);
+    [['var(--g3)','entry point'],['var(--ok)','candidate list (layer 0)'],['var(--bad)','query']].forEach(([c,l],i)=>{C(svg,18+i*195,344,6,`fill:${c}`);TX(svg,30+i*195,348,l,12);});
+    $('#hn-note').innerHTML=glink(`Top k is fixed (${k} target neighbours) while efSearch (${ef} ≥ ${k}) sets how wide layer 0 searches before trimming to k. Raise efSearch at fixed k=4 to watch recall@${k} climb from 50% (efSearch=4) to 100% (efSearch≥6) as the wider candidate list escapes local minima. At millions of vectors hops grow roughly logarithmically instead of linearly.`);
+    stats($('#hn-stats'),[{v:String(r.evals),l:'distance computations'},{v:String(N),l:'brute force would need'},{v:`${Math.round(hit/k*100)}% (${hit}/${k})`,l:`recall@${k} (efSearch = ${ef})`}]);}
+  $('#hn-s').addEventListener('input',render);$('#hn-e').addEventListener('input',()=>{$('#hn-s').value=0;render();});$('#hn-k').addEventListener('change',()=>{$('#hn-s').value=0;render();});
   $('#hn-q').addEventListener('click',()=>{q={x:rnd(),y:rnd()};$('#hn-s').value=0;render();});render();
 })();
 
@@ -805,25 +817,34 @@ function querySeg(el,cb){let qi=0;seg(el,QUERIES.map((Q,i)=>({l:'"'+Q.q+'"',v:i}
     if(ex){const tf=INDEX[t0][ex.id],dl=DL[ex.id];exl=`Worked example, "${t0}" in ${ex.id}: tf part = ${tf}·(${k1.toFixed(1)}+1) / (${tf} + ${k1.toFixed(1)}·(1 − ${b.toFixed(2)} + ${b.toFixed(2)}·${dl}/${AVGDL.toFixed(2)})) = ${(tf*(k1+1)/(tf+k1*(1-b+b*dl/AVGDL))).toFixed(3)}`;}
     TX(svg,10,y0+6*40+22,exl,11.5,'font-family:var(--f-mono)');
     TX(svg,10,y0+6*40+46,rk[0].s>0?`Ranking: ${rk.filter(r=>r.s>0).map(r=>r.id).join(' > ')}.  ✓ = chunk that actually answers the question.`:'No chunk shares a term with the query: BM25 returns nothing.',12.5,'font-weight:700');
-    $('#bm-note').innerHTML=glink(qi===1?'Only "laptop" matches, and it matches the returns policy C1: BM25 confidently returns the wrong chunk because "wet" and "fix" never appear in the document. Section 09 shows dense search finding the warranty chunk instead.':`Set k1 = 0: term frequency stops mattering (every match scores just its IDF). Set b = 0: chunk length stops mattering. "battery" appears twice in C3, but with k1 = 1.2 the second occurrence adds far less than the first.`);}
+    const matched=qt.filter(t=>INDEX[t]),missed=qt.filter(t=>!INDEX[t]);
+    const bmTopOk=rk[0].s>0&&Q.rel.includes(rk[0].id);
+    const bmDyn=bmTopOk
+      ?`"${Q.q}": matched terms [${matched.join(', ')}] put ${rk[0].id} (${chunk(rk[0].id).sec}, ✓) #1.`
+      :`"${Q.q}": query terms [${missed.join(', ')||'—'}] do not appear in C1–C6, so only [${matched.join(', ')||'none'}] matched—putting ${rk[0].s>0?rk[0].id+' ('+chunk(rk[0].id).sec+')':'nothing'} first instead of ${Q.rel.join('/')}. Section 09 adds dense vectors.`;
+    $('#bm-note').innerHTML=glink(bmDyn+` Tune parameters: k1 = 0 ignores term frequency (IDF only); b = 0 ignores chunk length.`);}
   querySeg($('#bm-q'),v=>{qi=v;render();});['#bm-k','#bm-b'].forEach(q=>$(q).addEventListener('input',render));render();
 })();
 
 /* ---------- 09 hybrid ---------- */
 (function(){
   const svg=$('#hy-svg');let qi=1;
-  function render(){const k=+$('#hy-k').value;$('#hy-kv').textContent=k;const Q=QUERIES[qi];clear(svg);
-    const b=rankOf(bm25(Q.q,1.2,.75)).filter(r=>r.s>0),d=rankOf(dense(Q.q)).slice(0,4);
-    const rrf={};[b,d].forEach(list=>list.forEach((r,i)=>{rrf[r.id]=(rrf[r.id]||0)+1/(k+i+1);}));const f=Object.entries(rrf).map(([id,s])=>({id,s})).sort((a,c)=>c.s-a.s||a.id.localeCompare(c.id));
+  function render(){const k=+$('#hy-k').value;HYBRID.k=k;$('#hy-kv').textContent=k;const Q=QUERIES[qi];clear(svg);
+    const {b,d,f}=fuseHybrid(Q.q,k,HYBRID.denseTopN);
     const col=(x,title,list,fmt)=>{TX(svg,x,22,title,11,'font-weight:800;letter-spacing:.04em');if(!list.length)TX(svg,x,52,'(no results)',12,'fill:var(--muted)');
       list.forEach((r,i)=>{const y=34+i*44,rel=Q.rel.includes(r.id);R(svg,x,y,220,38,`fill:${rel?'var(--ok)':'var(--surface-2)'};${A(i*.04)}`,{rx:6});TX(svg,x+10,y+16,`${i+1}. ${r.id} · ${chunk(r.id).sec}`,12,`font-weight:800;${rel?ON:''}`);TX(svg,x+10,y+31,fmt(r,i),11,`font-family:var(--f-mono);${rel?ON:'fill:var(--muted)'}`);});};
-    col(10,'KEYWORD (BM25)',b.slice(0,6),r=>'score '+r.s.toFixed(2));col(270,'DENSE (cosine, top 4)',d,r=>'cosine '+r.s.toFixed(3));
+    col(10,'KEYWORD (BM25, s > 0)',b.slice(0,6),r=>'score '+r.s.toFixed(2));col(270,`DENSE (cosine, top ${HYBRID.denseTopN})`,d,r=>'cosine '+r.s.toFixed(3));
     col(530,`FUSED (RRF, k = ${k})`,f.slice(0,6),r=>{const bi=b.findIndex(z=>z.id===r.id),di=d.findIndex(z=>z.id===r.id);return [bi>=0?`1/${k+bi+1}`:'',di>=0?`1/${k+di+1}`:''].filter(Boolean).join('+')+' = '+r.s.toFixed(4);});
     TX(svg,10,316,'green = chunk that actually answers the question',11.5,'fill:var(--muted)');
     const fr=f[0]&&Q.rel.includes(f[0].id);TX(svg,10,342,`Top fused result: ${f[0]?f[0].id+' ('+chunk(f[0].id).sec+')':'none'} ${fr?'✓ correct':'✗ wrong'}`,13,`font-weight:800;fill:${fr?'var(--ok)':'var(--bad)'}`);
     TX(svg,10,364,k<=5?'Small k: first place in either list dominates the fused order.':'Large k: positions count almost equally; agreement between the lists decides.',12,'fill:var(--muted)');
-    $('#hy-note').innerHTML=glink(qi===1?'For "my laptop got wet", BM25 returns only C1 (it shares "laptop"), while dense puts C5 first and C1 fourth. RRF rewards agreement, so C1, present in both lists, edges past C5: fusion fails here. That is the job of the reranker (section 10), which reads the question with each chunk; some systems also weight the lists. For an error code or product name the failure runs the other way, which is why both searches run.':'Each list contributes 1/(k + rank) for every chunk it returns; scores are summed and sorted. RRF needs no score calibration, only ranks, which is why it is a common default (for example Elasticsearch\'s rrf retriever and Azure AI Search); other engines normalize and weight the scores instead. Dense search always returns k results, even unrelated ones, and each earns RRF points.');}
-  querySeg($('#hy-q'),v=>{qi=v;render();});$('#hy-k').addEventListener('input',render);qi=0;render();
+    const bTop=b[0]?`${b[0].id} (BM25 #1)`:'nothing',dTop=d[0]?`${d[0].id} (dense #1)`:'nothing',fTop=f[0]?f[0].id:'none';
+    const inBoth=f[0]&&b.some(x=>x.id===fTop)&&d.some(x=>x.id===fTop);
+    const hyDyn=fr
+      ?`For "${Q.q}", ${fTop} leads RRF (BM25 top: ${bTop}; dense top-${HYBRID.denseTopN} top: ${dTop}). ${inBoth?'Agreement across both lists puts the relevant chunk cleanly on top.':'Rank fusion preserves the strongest relevant match.'}`
+      :`For "${Q.q}", dense ranks ${dTop} highest while BM25 matches only ${bTop}. Because ${fTop} appears in both BM25 and the dense top-${HYBRID.denseTopN}, two weaker ranks (${f[0].s.toFixed(4)}) beat one #1 rank (${f[1]?f[1].id+' at '+f[1].s.toFixed(4):'—'})—so unweighted RRF misses here, motivating a cross-encoder reranker (section 10).`;
+    $('#hy-note').innerHTML=glink(hyDyn+` Section 12 uses these same hybrid settings (dense top-${HYBRID.denseTopN}, RRF k = ${k}).`);}
+  querySeg($('#hy-q'),v=>{qi=v;render();});$('#hy-k').addEventListener('input',()=>{render();HYBRID.onChange.forEach(fn=>fn());});qi=0;render();
 })();
 
 /* ---------- 10 rerank ---------- */
@@ -873,8 +894,7 @@ function querySeg(el,cb){let qi=0;seg(el,QUERIES.map((Q,i)=>({l:'"'+Q.q+'"',v:i}
 (function(){
   const svg=$('#pr-svg');let qi=0;
   function render(){const k=+$('#pr-k').value;$('#pr-kv').textContent=k;const Q=QUERIES[qi];
-    const b=rankOf(bm25(Q.q,1.2,.75)).filter(r=>r.s>0),d=rankOf(dense(Q.q)),rrf={};[b,d].forEach(l=>l.forEach((r,i)=>rrf[r.id]=(rrf[r.id]||0)+1/(61+i)));
-    const top=Object.entries(rrf).sort((a,c)=>c[1]-a[1]||a[0].localeCompare(c[0])).slice(0,k).map(z=>z[0]);
+    const top=fuseHybrid(Q.q,HYBRID.k,HYBRID.denseTopN).f.slice(0,k).map(z=>z.id);
     const src=top.map(id=>`<source id="${id}" doc="laptop-guide" section="${chunk(id).sec}">\n${chunk(id).text}\n</source>`).join('\n');
     $('#pr-code').textContent=`SYSTEM: Answer using only the sources below. Cite the source id in brackets
 after each claim, e.g. [C3]. If the sources do not contain the answer, say so.
@@ -889,8 +909,8 @@ USER: ${Q.q}`;
     let dd='';for(let i=0;i<=20;i++){const t=i/20,acc=.55+.2*Math.pow(2*t-1,2)-.03*t;dd+=(i?'L':'M')+(60+t*660)+','+(196-acc*110);}P(svg,dd,'stroke:var(--accent);stroke-width:3;fill:none');
     TX(svg,60,206,'first in context',11,'fill:var(--muted)');TX(svg,640,206,'last in context',11,'fill:var(--muted)');TM(svg,390,206,'middle: worst',11,'font-weight:700;fill:var(--bad)');
     const hasRel=top.some(id=>Q.rel.includes(id));
-    $('#pr-note').innerHTML=glink(`Top ${top.length} fused chunks: ${top.join(', ')} ${hasRel?'(includes the answer)':'(the answer is <b>missing</b>: the model should say it does not know)'}. Each chunk keeps its ID and section so the answer can cite it and a reader can check it. With many chunks, put the strongest first or last, not in the middle.`);}
-  querySeg($('#pr-q'),v=>{qi=v;render();});$('#pr-k').addEventListener('input',render);render();
+    $('#pr-note').innerHTML=glink(`Top ${top.length} fused chunks (BM25 s>0 + dense top-${HYBRID.denseTopN}, RRF k=${HYBRID.k}): ${top.join(', ')} ${hasRel?'(includes the answer)':'(the answer is <b>missing</b>: the model should say it does not know)'}. Each chunk keeps its ID and section so the answer can cite it and a reader can check it. With many chunks, put the strongest first or last, not in the middle.`);}
+  querySeg($('#pr-q'),v=>{qi=v;render();});$('#pr-k').addEventListener('input',render);HYBRID.onChange.push(render);render();
 })();
 
 /* ---------- 13 evaluation ---------- */

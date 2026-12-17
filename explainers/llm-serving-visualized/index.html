@@ -319,7 +319,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       </table>
     </div>
     <div class="svgbox" style="margin-top:12px">
-      <svg id="a-pc-svg" viewBox="0 0 760 238" role="img" aria-label="Selected topology per-step weight read vs communication latency estimate"></svg>
+      <svg id="a-pc-svg" viewBox="0 0 760 250" role="img" aria-label="Selected topology per-step weight read vs communication latency estimate"></svg>
     </div>
     <div class="note" id="a-pc-note"></div>
     <div class="stats" id="a-pc-stats"></div>
@@ -376,7 +376,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     if(b>=1e12)return (b/1e12).toFixed(2)+' TB';
     if(b>=1e9)return (b/1e9).toFixed(b>=100e9?0:1)+' GB';
     if(b>=1e6)return (b/1e6).toFixed(1)+' MB';
-    if(b>=1e3)return (b/1e3).toFixed(1)+' KiB';
+    if(b>=1024)return (b/1024).toFixed(1)+' KiB';
     return Math.round(b)+' B';
   }
   function fmtTok(n){
@@ -396,15 +396,16 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       '13b-gptq':{l:'13B 4-bit GPTQ (~7 GB)',weightsGB:7.0,kvPerTok:819200,tokPerBlock:16,label:'13B GPTQ (~7 GB · typical 40L, 40 KV heads: 800 KiB/tok)'},
       '13b-bf16':{l:'13B BF16 (26 GB)',weightsGB:26.0,kvPerTok:819200,tokPerBlock:16,label:'13B BF16 (overflows 24 GB)'}
     };
-    const POOL_BLOCKS=48; // visual paged-KV pool representing real kvPoolGB
+    const POOL_BLOCKS=48; // 48 visual cells abstracting the real pool of 16-token physical blocks
     const SLOTS=4;
+    const SIM_DT=0.05; // 50 ms simulated scheduler step (decoupled from playback speed)
     let modelKey='7b-bf16', mode='cont', prefixOn=true, rate=5, speed=1;
     let playing=false, inView=true, timer=null;
-    let rng, tickCount, nextId, active, queue, doneCount, totalTokensGen, prefixHits, prefixLookups, blocks, sharedSysBlocks, waitStepsSum, admittedCount;
+    let rng, tickCount, simTime, nextId, active, queue, doneCount, totalTokensGen, prefixHits, prefixLookups, blocks, sharedSysBlocks, waitStepsSum, waitTimeSum, admittedCount;
 
     function resetSim(){
       rng=mulberry32(42);
-      tickCount=0; nextId=1; doneCount=0; totalTokensGen=0; prefixHits=0; prefixLookups=0; waitStepsSum=0; admittedCount=0;
+      tickCount=0; simTime=0; nextId=1; doneCount=0; totalTokensGen=0; prefixHits=0; prefixLookups=0; waitStepsSum=0; waitTimeSum=0; admittedCount=0;
       active=[]; queue=[];
       blocks=Array.from({length:POOL_BLOCKS},()=>({owner:null,shared:false,kind:'free'}));
       sharedSysBlocks=0;
@@ -422,6 +423,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       queue.push({
         id:nextId++,
         enqTick:tickCount,
+        enqTime:simTime,
         colorIdx:(nextId)%4,
         hasShared,
         prefixBlocks,
@@ -461,10 +463,13 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
         return;
       }
       tickCount++;
-      // arrivals proportional to rate (rate 1..12 -> prob ~0.12..0.95 per step)
-      const pArr=Math.min(0.95,rate*0.085);
-      if(rng()<pArr&&queue.length<18)enqueueReq();
-      if(rate>=9&&rng()<0.45&&queue.length<18)enqueueReq();
+      simTime+=SIM_DT;
+      // Poisson arrivals over SIM_DT simulated seconds using rate (req/s), decoupled from playback speed
+      const L=Math.exp(-rate*SIM_DT);
+      let arrK=0, arrP=1;
+      do{arrK++; arrP*=rng();}while(arrP>L);
+      const nArr=arrK-1;
+      for(let a=0;a<nArr&&queue.length<18;a++)enqueueReq();
 
       if(mode==='static'){
         // Static batching: only admit a new batch when ALL active slots are empty
@@ -474,7 +479,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
             const candidate=queue[0];
             if(freeCnt<candidate.maxReserve)break;
             const req=queue.shift();
-            waitStepsSum+=(tickCount-req.enqTick); admittedCount++;
+            waitStepsSum+=(tickCount-req.enqTick); waitTimeSum+=(simTime-req.enqTime); admittedCount++;
             // Static batch reserves contiguous maxReserve blocks up front (internal waste!)
             const usedInitial=req.prefixBlocks+req.promptOwn;
             for(let k=0;k<req.maxReserve;k++){
@@ -536,7 +541,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
           const freeCnt=blocks.filter(b=>b.owner===null&&!b.shared).length;
           if(freeCnt>=need){
             queue.shift();
-            waitStepsSum+=(tickCount-nextReq.enqTick); admittedCount++;
+            waitStepsSum+=(tickCount-nextReq.enqTick); waitTimeSum+=(simTime-nextReq.enqTime); admittedCount++;
             if(nextReq.hasShared){
               if(prefixOn&&sharedSysBlocks===0){
                 for(let k=0;k<nextReq.prefixBlocks;k++){
@@ -638,8 +643,8 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
         return;
       }
 
-      // 2. Left panel: Paged KV Block Pool (48 blocks, 12x4)
-      TX(svg,12,130,'KV CACHE POOL (48 VISUAL PAGES · '+(kvPoolGB).toFixed(1)+' GB TOTAL)',10.5,'fill:var(--muted);letter-spacing:.05em');
+      // 2. Left panel: Paged KV Block Pool (48 visual cells abstracting 16-token physical blocks)
+      TX(svg,12,130,'KV CACHE POOL (48 VISUAL CELLS · '+(kvPoolGB).toFixed(1)+' GB TOTAL)',10.5,'fill:var(--muted);letter-spacing:.05em');
       const gx=12,gy=142,cols=12,cw=26,ch=26,gap=4;
       blocks.forEach((b,i)=>{
         const r=Math.floor(i/cols), c=i%cols;
@@ -652,8 +657,11 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
         if(txt)TM(svg,x+cw/2,y+17,txt,10,`font-weight:800;${b.kind==='shared'?'fill:var(--on-accent)':b.kind==='waste'?'fill:var(--bad)':ON}`);
       });
       const tokCap=Math.floor((kvPoolGB*GB)/m.kvPerTok);
-      TX(svg,12,276,`Capacity ≈ ${fmtTok(tokCap)} tokens (typical · ${(kvPoolGB*1024/POOL_BLOCKS).toFixed(0)} MiB/page)`,11,'fill:var(--muted)');
-      TX(svg,12,294,`★ = shared system prompt   × = static pre-alloc waste`,11,'fill:var(--muted)');
+      const physBlocks=Math.floor(tokCap/m.tokPerBlock);
+      const blkMiB=(m.tokPerBlock*m.kvPerTok)/(1024*1024);
+      const cellMiB=(kvPoolGB*GB)/(1024*1024)/POOL_BLOCKS;
+      TX(svg,12,276,`Capacity ≈ ${fmtTok(tokCap)} tok · ${physBlocks.toLocaleString()} × 16-tok blocks (${blkMiB.toFixed(1)} MiB/blk)`,9.8,'fill:var(--muted)');
+      TX(svg,12,294,`★ = shared prefix  × = static waste  ·  1 cell ≈ ${Math.max(1,Math.round(physBlocks/POOL_BLOCKS))} blocks (${cellMiB.toFixed(0)} MiB)`,9.8,'fill:var(--muted)');
 
       // 3. Right panel: Active Batch Slots + Queue
       const rx=392;
@@ -692,27 +700,28 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       const estTokS=busySlots===0?0:batch1TokS*Math.pow(busySlots,0.78);
       const saturated=queue.length>=5||usedFrac>0.85;
       R(svg,12,356,736,80,`fill:${saturated?'color-mix(in srgb,var(--bad) 12%,var(--surface-2))':'var(--surface-2)'};stroke:${saturated?'var(--bad)':'var(--line)'}`,{rx:10});
-      TX(svg,26,380,`Step ${tickCount}  ·  Active compute slots: ${busySlots}/${SLOTS}  ·  KV pool used: ${Math.round(usedFrac*100)}%`,13,'font-weight:800');
+      TX(svg,26,380,`Step ${tickCount} (${simTime.toFixed(1)}s sim)  ·  Active slots: ${busySlots}/${SLOTS}  ·  KV pool used: ${Math.round(usedFrac*100)}%`,13,'font-weight:800');
       TX(svg,26,402,saturated
         ?'SATURATED: KV pool full or queue backing up — adding more users only adds queue wait.'
         :(mode==='static'
-          ?'Static batching leaves finished slots idle and pre-reserves unused KV blocks (×).'
-          :'Continuous batching frees finished KV pages immediately and refills slots every step.'),
+          ?'Static batching leaves finished slots idle and pre-reserves unused KV cells (×).'
+          :'Continuous batching frees finished KV cells immediately and refills slots every step.'),
         12,`font-weight:600;fill:${saturated?'var(--bad)':'var(--muted)'}`);
       TX(svg,26,422,`L4 decode ceiling at batch 1 ≈ ${batch1TokS.toFixed(1)} tok/s (300 GB/s ÷ ${m.weightsGB.toFixed(1)} GB weights) — scales sub-linearly with batch.`,11,'fill:var(--muted)');
 
       const hitRate=prefixLookups?Math.round(prefixHits/prefixLookups*100):0;
       const meanWait=admittedCount?(waitStepsSum/admittedCount):0;
+      const meanWaitSec=admittedCount?(waitTimeSum/admittedCount):0;
       const avgTokStep=tickCount?(totalTokensGen/tickCount):0;
       $('a-og-note').innerHTML=mode==='static'
-        ?`<b>Static batching (${rate} req/s):</b> requests wait in batch barriers and reserve worst-case pages (<code>×</code>), averaging <b>${meanWait.toFixed(1)} steps</b> wait and <b>${avgTokStep.toFixed(1)} tok/step</b>. Switch to Continuous + Paged to refill slots immediately.`
+        ?`<b>Static batching (${rate} req/s):</b> requests wait in batch barriers and reserve worst-case cells (<code>×</code>), averaging <b>${meanWaitSec.toFixed(2)} s</b> (${meanWait.toFixed(1)} steps) wait and <b>${avgTokStep.toFixed(1)} tok/step</b>. Switch to Continuous + Paged to refill slots immediately.`
         :saturated
-          ?`<b>Saturated at ${rate} req/s:</b> ${m.weightsGB.toFixed(1)} GB weights leave ${kvPoolGB.toFixed(1)} GB for KV (~${fmtTok(tokCap)} tok), so queue is backing up (${queue.length} waiting, avg wait ${meanWait.toFixed(1)} steps). Time for more GPUs.`
-          :`<b>Keeping up at ${rate} req/s:</b> ${m.weightsGB.toFixed(1)} GB weights leave ${kvPoolGB.toFixed(1)} GB for KV (~${fmtTok(tokCap)} tok). Continuous batching keeps mean wait at ${meanWait.toFixed(1)} steps (${avgTokStep.toFixed(1)} tok/step). Raise rate toward 10–12 req/s to saturate.`;
+          ?`<b>Saturated at ${rate} req/s:</b> ${m.weightsGB.toFixed(1)} GB weights leave ${kvPoolGB.toFixed(1)} GB for KV (~${fmtTok(tokCap)} tok · ${physBlocks.toLocaleString()} physical 16-tok blocks), so queue is backing up (${queue.length} waiting, avg wait ${meanWaitSec.toFixed(2)} s). Time for more GPUs.`
+          :`<b>Keeping up at ${rate} req/s:</b> ${m.weightsGB.toFixed(1)} GB weights leave ${kvPoolGB.toFixed(1)} GB for KV (~${fmtTok(tokCap)} tok · ${physBlocks.toLocaleString()} physical 16-tok blocks). Continuous batching keeps mean wait at ${meanWaitSec.toFixed(2)} s (${avgTokStep.toFixed(1)} tok/step). Raise rate toward 10–12 req/s to saturate.`;
       stats($('a-og-stats'),[
         {v:estTokS.toFixed(1)+' tok/s',l:'inst. throughput'},
         {v:avgTokStep.toFixed(1)+' tok/step',l:'avg batch util'},
-        {v:meanWait.toFixed(1)+' steps',l:'mean queue wait',c:meanWait>5?'warn':''},
+        {v:meanWaitSec.toFixed(2)+' s',l:'mean queue wait (sim)',c:meanWait>5?'warn':''},
         {v:mode==='cont'&&prefixOn?hitRate+'%':'off',l:'prefix cache hits'},
         {v:`${doneCount} (${queue.length} q)`,l:'done (waiting)',c:queue.length>=5?'warn':'good'}
       ]);
@@ -1581,13 +1590,13 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
           if(w>74)TM(pcSvg,cx+w/2,70,`${ms.toFixed(1)} ms`,11,'font-weight:800;'+ON);
           cx+=w;
         });
-        TX(pcSvg,x0,112,`Ideal decode step floor ≈ ${cur.totFloorMs.toFixed(2)} ms  (≤ ${(1000/cur.totFloorMs).toFixed(0)} tok/s/stream)`,12,'font-weight:800');
-        TX(pcSvg,x0,132,`Aggregate across ${cur.dp} DP replica${cur.dp>1?'s':''}: ≤ ${(cur.dp*1000/cur.totFloorMs).toFixed(0)} tok/s (batch 1 ceiling)`,11.5,'font-weight:700;fill:var(--accent)');
-        TX(pcSvg,x0,156,`Stored weights/GPU: ${cur.wPerGpu.toFixed(1)} GB${pm.moe?` (step reads ~${cur.readWGB.toFixed(0)} GB active)`:''} · KV headroom/GPU (0.9 util): ${cur.kvPerGpu.toFixed(1)} GB · Replica KV: ${(cur.kvPerGpu*cur.replicaGpus).toFixed(0)} GB`,11,'fill:var(--muted)');
-        TX(pcSvg,x0,176,`Comm payload/step: TP ${(cur.tpBytesPerStep/MB).toFixed(1)} MB · PP ${(cur.ppBytesPerStep/1024).toFixed(0)} KiB · EP ${(cur.epBytesPerStep/MB).toFixed(1)} MB`,11,'fill:var(--muted)');
+        TX(pcSvg,x0,110,`Ideal decode step floor ≈ ${cur.totFloorMs.toFixed(2)} ms  (≤ ${(1000/cur.totFloorMs).toFixed(0)} tok/s/stream)`,12,'font-weight:800');
+        TX(pcSvg,x0,130,`Aggregate across ${cur.dp} DP replica${cur.dp>1?'s':''}: ≤ ${(cur.dp*1000/cur.totFloorMs).toFixed(0)} tok/s (batch 1 ceiling)`,11.5,'font-weight:700;fill:var(--accent)');
+        TX(pcSvg,x0,152,`Stored weights/GPU: ${cur.wPerGpu.toFixed(1)} GB${pm.moe?` (reads ~${cur.readWGB.toFixed(0)} GB/step)`:''} · KV headroom/GPU (0.9 util): ${cur.kvPerGpu.toFixed(1)} GB`,11,'fill:var(--muted)');
+        TX(pcSvg,x0,170,`Replica KV headroom: ${(cur.kvPerGpu*cur.replicaGpus).toFixed(0)} GB · Per-step comm: TP ${(cur.tpBytesPerStep/MB).toFixed(1)} MB · PP ${(cur.ppBytesPerStep/1024).toFixed(0)} KiB · EP ${(cur.epBytesPerStep/MB).toFixed(1)} MB`,11,'fill:var(--muted)');
         parts.forEach(([lbl,ms,col],idx)=>{
-          R(pcSvg,x0+idx*175,202,12,12,`fill:${col}`,{rx:2});
-          TX(pcSvg,x0+18+idx*175,212,`${lbl}`,11,'fill:var(--muted)');
+          R(pcSvg,x0+idx*175,198,12,12,`fill:${col}`,{rx:2});
+          TX(pcSvg,x0+18+idx*175,208,`${lbl}`,11,'fill:var(--muted)');
         });
       }
 
@@ -1692,7 +1701,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="disagg">
   <div class="sh"><span class="n">06</span><h2>Aggregated vs disaggregated serving</h2></div>
   <ul class="cap">
-    <li><b>Example setup (disaggregated):</b> separate prefill and decode pools run on independent nodes, transferring KV tensors over RDMA or NVLink.</li>
+    <li><b>Example setup (disaggregated):</b> separate prefill and decode pools run on independent nodes; prefill builds the prompt's KV cache and transfers those KV tensors over RDMA or NVLink before decode begins (so disaggregated TTFT covers prefill wait, prefill compute, and the KV hop, while decode ITL stays free of prefill stalls).</li>
     <li>Isolating decode protects <b>goodput</b>: requests/s meeting both TTFT and ITL <b>Service-Level Objective (SLO)</b> targets.</li>
     <li>Both pools still hold full weights, so short prompts, low load, or slow links favor unified pools.</li>
   </ul>
@@ -2001,7 +2010,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       clear(svg);
       TX(svg,12,18,`B200 ROOFLINE (TP${tp}, ${prec}, DENSE PEAK) — WHERE PREFILL VS DECODE SIT`,10.5,'fill:var(--muted);letter-spacing:.04em');
 
-      const x0=70,y0=42,w=470,h=224;
+      const x0=70,y0=42,w=456,h=224;
       const aiMin=0.2,aiMax=20000,yMin=1e12,yMax=1e17;
       const lx=v=>x0+Math.log10(Math.min(aiMax,Math.max(aiMin,v))/aiMin)/Math.log10(aiMax/aiMin)*w;
       const ly=v=>y0+h-Math.log10(Math.min(yMax,Math.max(yMin,v))/yMin)/Math.log10(yMax/yMin)*h;
@@ -2065,12 +2074,12 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       TM(svg,plx+pW/2,ply+12,pLbl,10.5,'font-weight:800;fill:var(--ink)');
 
       /* Right Legend & Status Panel */
-      const bx=560;
+      const bx=548;
       TX(svg,bx,44,'CEILINGS',10.5,'fill:var(--muted);letter-spacing:.05em');
       L(svg,bx,62,bx+24,62,'stroke:var(--muted);stroke-width:2;stroke-dasharray:5 4');
       TX(svg,bx+30,66,'Ideal HBM/FLOP roof',11);
       L(svg,bx,84,bx+24,84,'stroke:var(--accent);stroke-width:3');
-      TX(svg,bx+30,88,`Est. (${mfuPct}% MFU, ${bwPct}% BW)`,11);
+      TX(svg,bx+30,88,`Est. (${mfuPct}% MFU, ${bwPct}% BW)`,10.5);
       C(svg,bx+12,110,5.5,'fill:var(--g0);stroke:var(--ink);stroke-width:1.5');
       TX(svg,bx+28,114,'Decode step (batch '+B+')',11.5,'font-weight:700');
       C(svg,bx+12,134,5.5,'fill:var(--g3);stroke:var(--ink);stroke-width:1.5');
@@ -2078,11 +2087,11 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 
       const fitCol=r.memFits?'var(--ok)':'var(--bad)';
       const boxTitle=!r.weightsFit?'WEIGHTS EXCEED HBM':!r.memFits?'KV EXCEEDS HBM BUDGET':'WEIGHTS + KV FIT IN HBM';
-      R(svg,bx,158,188,88,`fill:var(--surface-2);stroke:${fitCol};stroke-width:1.5`,{rx:9});
+      R(svg,bx,158,200,88,`fill:var(--surface-2);stroke:${fitCol};stroke-width:1.5`,{rx:9});
       TX(svg,bx+10,178,boxTitle,10.2,`font-weight:800;fill:${fitCol}`);
       TX(svg,bx+10,198,`Weights+KV: ${(r.totBytes/1e9).toFixed(0)} GB`,11.5);
       TX(svg,bx+10,216,`Budget (90%): ${(r.hbmCap/1e9).toFixed(0)} GB`,11.5);
-      TX(svg,bx+10,234,tp>8?'Cross-node RoCE TP (30 µs/All-Reduce)':'Intra-node NVLink5 TP',10.2,'fill:var(--muted)');
+      TX(svg,bx+10,234,tp>8?'Cross-node RoCE TP':'Intra-node NVLink5 TP',10.2,'fill:var(--muted)');
 
       TX(svg,12,326,`Ideal assumes 100% HBM BW & 0 comm; est. uses ${mfuPct}% Model FLOPs Utilization (MFU), ${bwPct}% BW + 252 TP all-reduces.`,9.5,'fill:var(--muted)');
 
@@ -2227,7 +2236,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     let step=0, link='rdma', timer=null;
     const LINKS={
       rdma:{l:'RDMA 400 GB/s',bw:400e9},
-      nic:{l:'1× 400G NIC 50 GB/s',bw:50e9},
+      nic:{l:'400 Gb/s NIC (50 GB/s)',bw:50e9},
       tcp:{l:'10G TCP 1.25 GB/s',bw:1.25e9}
     };
     const NODES=[
@@ -2241,9 +2250,9 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       '1. Client sends a 4,096-token prompt to the OpenAI-compatible Frontend (press Play or Step to trace).',
       '2. Frontend parses tokens and hands the request to the Router.',
       '3. Router scores Prefill workers (prefix overlap + queue) and pairs a Decode worker (free KV + ITL headroom).',
-      '4. Prefill worker runs compute-bound prompt forward pass (~210 ms est. FP8 with TP8 comms) to populate 2.11 GB of BF16 KV tensors (or 1.06 GB FP8 KV).',
-      '5. NIXL transfers the 2.11 GB BF16 KV cache directly from Prefill GPU HBM to Decode GPU HBM over the fabric.',
-      '6. Decode worker streams tokens smoothly (~11 ms/tok est.) back through Frontend to Client via Server-Sent Events (SSE) with zero prefill interference.'
+      '4. Prefill worker runs compute-bound prompt forward pass (~210 ms est. FP8 with TP8 comms) to populate 2.11 GB of BF16 prefill KV tensors (1.06 GB in FP8 KV).',
+      '5. NIXL transfers the 2.11 GB BF16 prefill KV cache directly from Prefill GPU HBM to Decode GPU HBM over the fabric (part of disaggregated TTFT before Decode starts).',
+      '6. Decode worker admits the request with its prefill KV and streams tokens smoothly (~11 ms/tok est.) back through Frontend to Client via SSE with zero prefill interference.'
     ];
 
     function render(){
@@ -2284,7 +2293,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       if(step>=5)step=0;
       timer=setInterval(()=>{step=(step+1)%6;render();if(step===5)stop();},750);}
 
-    seg($('#b-path-link'),[{l:'RDMA 400 GB/s',v:'rdma'},{l:'1× 400G NIC 50 GB/s',v:'nic'},{l:'10G TCP 1.25 GB/s',v:'tcp'}],link,v=>{link=v;render();});
+    seg($('#b-path-link'),[{l:'RDMA 400 GB/s',v:'rdma'},{l:'400 Gb/s NIC (50 GB/s)',v:'nic'},{l:'10G TCP 1.25 GB/s',v:'tcp'}],link,v=>{link=v;render();});
     $('#b-path-play').onclick=play;
     $('#b-path-step').onclick=()=>{stop();step=(step+1)%6;render();};
     $('#b-path-reset').onclick=()=>{stop();step=0;render();};
@@ -2300,7 +2309,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       long:{l:'Long prompts (4k, 2.4 req/s)', p:4096, r:2.4, t:900, i:35, lk:'rdma'},
       short:{l:'Short prompts (256, 12 req/s)', p:256, r:12.0, t:200, i:35, lk:'rdma'},
       slow:{l:'Slow 10G TCP (8k, 2.5 req/s)', p:8192, r:2.5, t:900, i:40, lk:'tcp'},
-      low:{l:'Low load (4k, 0.6 req/s, 50G NIC)', p:4096, r:0.6, t:240, i:35, lk:'nic'}
+      low:{l:'Low load (4k, 0.6 req/s, 400 Gb/s NIC (50 GB/s theoretical))', p:4096, r:0.6, t:240, i:35, lk:'nic'}
     };
     let sim=null;
 
@@ -2466,7 +2475,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       TX(svg,14,y0+h-4,'0',9.5,'fill:var(--muted)');
       TM(svg,x0+w/2,y0+h+14,'last 16 reqs worst ITL (ms)',10,'fill:var(--muted)');
 
-      TX(svg,10,156,isDis?'HBM weights: 810 GB total (1P + 1D × 405 GB · only D holds KV)':'HBM weights: 810 GB total (2 × 405 GB · both serve KV)',10,'fill:var(--muted)');
+      TX(svg,10,156,isDis?'Weights: 810 GB (1P+1D × 405 GB · KV on D)':'Weights: 810 GB (2 × 405 GB · both hold KV)',10,'fill:var(--muted)');
       TX(svg,10,172,isDis?`Avg KV hop: ${data.kvAvg.toFixed(1)} ms | p99 TTFT ${Math.round(t99)} ms`:`p99 TTFT ${Math.round(t99)} ms | p99 ITL ${i99.toFixed(1)} ms`,10,'font-weight:700;fill:'+(isDis&&data.kvAvg>120?'var(--bad)':'var(--accent)'));
     }
 
@@ -2524,7 +2533,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
       timer=setInterval(()=>{sim.tick=Math.min(sim.maxTick,sim.tick+16);render();if(sim.tick>=sim.maxTick)stop();},260);}
 
     function renderLinkSeg(){
-      seg($('#b-dg-link'),[{l:'RDMA 400 GB/s',v:'rdma'},{l:'1× 400G NIC 50 GB/s',v:'nic'},{l:'10G TCP 1.25 GB/s',v:'tcp'}],link,v=>{link=v;clearPreset();sim=null;render();});
+      seg($('#b-dg-link'),[{l:'RDMA 400 GB/s',v:'rdma'},{l:'400 Gb/s NIC (50 GB/s)',v:'nic'},{l:'10G TCP 1.25 GB/s',v:'tcp'}],link,v=>{link=v;clearPreset();sim=null;render();});
     }
     seg($('#b-dg-preset'),Object.keys(PRESETS).map(k=>({l:PRESETS[k].l,v:k})),preset,v=>{
       preset=v; const p=PRESETS[v];

@@ -227,7 +227,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
     <div class="top-bar">
       <h1>vLLM Model Chooser, Visualized</h1>
     </div>
-    <p class="dek">How <a href="../../tools/vllm-model-chooser/">vLLM Model Chooser</a> decides whether a large language model (LLM) actually fits on a graphics processing unit (GPU) setup under vLLM — combining model weights, memory budget, key/value cache geometry, and hardware format compatibility.</p>
+    <p class="dek">Try loading Llama-3.3-70B on one 80 GB H100: FP8 weights take 70 GB—fitting inside 80 GB physical VRAM, until vLLM's 0.92 budget preset caps usable memory at 73.6 GB, a 32K KV cache demands another 10.7 GB, and an H100 lacks native FP4 tensor cores for the 35 GB checkpoint. How <a href="../../tools/vllm-model-chooser/">vLLM Model Chooser</a> checks weights, utilization ceiling, KV geometry, hardware formats, and model context limits.</p>
     <p class="snap-note">The figures on this page are calculated in your browser from six models taken from the chooser's dataset (12 Dec 2026). The live tool covers 137 models.</p>
     <div class="legend" aria-label="Color key">
       <span><i class="sw" style="background:var(--accent)"></i>Weights</span>
@@ -252,7 +252,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <ul class="cap">
     <li>A model's parameter count alone cannot tell you whether it fits in video random-access memory (VRAM) on a GPU.</li>
     <li>The exact same 70-billion-parameter model (<code>Llama-3.3-70B-Instruct</code>) needs <b>140 GB</b> of weights in brain float 16 (<b>BF16</b>, 2 bytes per number), <b>70 GB</b> in 8-bit floating point (<b>FP8</b>, 1 byte), or <b>35 GB</b> in NVIDIA 4-bit floating point (<b><a class="gl" href="#g-nvfp4-mxfp4-mxfp8">NVFP4</a></b>, 0.5 bytes).</li>
-    <li>Compare those three bars against a single 80 GB NVIDIA H100 (73.6 GB usable budget at vLLM's 0.92 default): size is only half the test — you also need conversation memory (section 4) and hardware support for the number format (section 8).</li>
+    <li>Compare those three bars against a single 80 GB NVIDIA H100 (73.6 GB usable budget at the chooser's 0.92 utilization preset; vLLM's own CLI default is 0.90): size is only half the test — you also need conversation memory (section 4), hardware support for the number format (section 8), and a context within the model's max limit.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="q-seg"></div></div>
@@ -286,7 +286,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
   <div class="sh"><span class="n">03</span><h2>The memory budget</h2></div>
   <p class="to"><b class="v v-t">TUNE</b><span class="g">▲ higher util expands the KV pool</span><span class="c">▼ lower safety margin for CUDA context and other processes</span><span class="u">✓ raise toward 0.95 on a dedicated server; avoid 0.98 if startup headroom is tight</span></p>
   <ul class="cap">
-    <li>vLLM never claims 100% of physical VRAM. Its hard ceiling is <b>budget = GPU count × physical VRAM × <a class="gl" href="#g-mem-util">--gpu-memory-utilization</a></b> (default <b>0.92</b>).</li>
+    <li>vLLM never claims 100% of physical VRAM. Its hard ceiling is <b>budget = GPU count × physical VRAM × <a class="gl" href="#g-mem-util">--gpu-memory-utilization</a></b> (vLLM CLI default <b>0.90</b>; this chooser uses a <b>0.92</b> preset).</li>
     <li>Inside that budget sit weights, conversation cache (KV pool), and leftover headroom for working tensors. Everything above <code>util</code> (<code>1 − util</code>) stays outside vLLM's budget.</li>
     <li>There is no fixed "activation reserve" subtracted here. vLLM measures its activation peak at startup, and that peak varies too much to guess, so the chooser flags tight headroom instead (section 7).</li>
   </ul>
@@ -544,7 +544,7 @@ Headroom: 66.46 GB | Worst-case full-context concurrency: 7 reqs</pre>
     <div class="gl-i" id="g-marlin"><dt>Marlin kernels</dt><dd>High-throughput CUDA kernels used in vLLM's software path to unpack quantized weights (such as INT4/AWQ/GPTQ or FP8 on Ampere A100) into FP16 on the fly when the GPU lacks native hardware math for that format. Section 8.</dd></div>
     <div class="gl-i" id="g-w4a16-w8a8"><dt>W4A16 / W8A8</dt><dd>Precision notation naming weight bit-width and activation bit-width: W4A16 keeps 4-bit weights in memory and unpacks to 16-bit floats for compute; W8A8 runs 8-bit integer weights and activations (native INT8 tensor cores on Ampere/Ada/Hopper; software Triton fallback in vLLM on Blackwell). Section 8.</dd></div>
     <div class="gl-i" id="g-nvfp4-mxfp4-mxfp8"><dt>NVFP4 / MXFP4 / MXFP8</dt><dd>Block-scaled 4-bit and 8-bit floating-point formats: NVFP4 (NVIDIA's 4-bit format, produced with tools such as NVIDIA ModelOpt) and MXFP8 (OCP microscaling FP8) run natively only on Blackwell GPUs; MXFP4 runs natively on Blackwell and via software dequantization on older GPUs. Section 8.</dd></div>
-    <div class="gl-i" id="g-mem-util"><dt>--gpu-memory-utilization</dt><dd>vLLM server flag (default 0.92) setting the fraction of each GPU's physical memory vLLM reserves as the hard ceiling for weights, activations, CUDA graphs, and the KV cache pool combined. Section 3.</dd></div>
+    <div class="gl-i" id="g-mem-util"><dt>--gpu-memory-utilization</dt><dd>vLLM server flag (vLLM CLI default 0.90; this chooser uses a 0.92 preset) setting the fraction of each GPU's physical memory vLLM reserves as the hard ceiling for weights, activations, CUDA graphs, and the KV cache pool combined. Section 3.</dd></div>
     <div class="gl-i" id="g-max-model-len"><dt>--max-model-len</dt><dd>vLLM server flag capping the maximum combined prompt + output tokens any single request may hold, bounding worst-case KV cache allocation. Section 9 and section 12.</dd></div>
   </dl>
 </section>
@@ -553,7 +553,7 @@ Headroom: 66.46 GB | Worst-case full-context concurrency: 7 reqs</pre>
   <div class="sh"><span class="n">→</span><h2>Links and companion pages</h2></div>
   <nav class="parts" aria-label="Links and companions" style="grid-template-columns:repeat(3,minmax(0,1fr))">
     <a href="../../tools/vllm-model-chooser/"><span>LIVE TOOL</span><b>vLLM Model Chooser</b><small>Filter all 137 models by GPU, count, context length, utilization, and FP8 KV dtype.</small></a>
-    <a href="../../blog/2026-06-22-vllm-model-chooser/"><span>BLOG POST</span><b>Design write-up (June 2026)</b><small>The original design walkthrough. It used 0.95 utilization and a fixed 4 GB reserve; this page follows vLLM's 0.92 default.</small></a>
+    <a href="../../blog/2026-06-22-vllm-model-chooser/"><span>BLOG POST</span><b>Design write-up (June 2026)</b><small>The original design walkthrough. It used 0.95 utilization and a fixed 4 GB reserve; this page aligns with the chooser's 0.92 utilization preset.</small></a>
     <a href="../vllm-memory/visual/"><span>COMPANION</span><b>vLLM Memory, Visualized</b><small>Startup profiling, block tables, continuous batching scheduler, and preemption step by step.</small></a>
     <a href="../llm-inference-visualized/"><span>COMPANION</span><b>LLM Inference, Visualized</b><small>Attention, KV cache tensor shapes, GQA, PagedAttention, and tensor parallelism.</small></a>
     <a href="../number-formats-visualized/"><span>COMPANION</span><b>Number Formats, Visualized</b><small>BF16, FP8, INT8/INT4, MXFP4, and NVFP4 bit layouts and quantization trade-offs.</small></a>
@@ -588,7 +588,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /* ---------- Model and GPU data (vLLM Model Chooser dataset, 2026-12-12) ---------- */
-const DEFAULT_MEM_UTIL = 0.92;
+const DEFAULT_MEM_UTIL = 0.92;  // chooser preset (vLLM CLI default is 0.90)
 const TIGHT_HEADROOM_GB_PER_GPU = 8;
 const BYTES_PER_PARAM = { BF16: 2, FP8: 1, INT8: 1, INT4: 0.5, NVFP4: 0.5, MXFP4: 0.5, MXFP8: 1 };
 const KV_GB_PER_PARAM_PER_TOKEN = 3.3e-6;
@@ -668,6 +668,7 @@ function modelFitsGPU(model, gpus, gpuType, tokens, util, kvDtype) {
   if (gpus === 0) return { fits: true, reason: 'Any configuration', rows: [] };
   const usable = getGPUVRAM(gpus, gpuType, util);
   const kv = estKVCacheGB(model, tokens, kvDtype);
+  const contextExceeded = tokens > 0 && model.contextLength && tokens > model.contextLength;
   let vramWouldFit = false;
   const candidates = [{ prec: model.prec, vram: model.vram, base: true }, ...(model.variants || [])];
   let chosen = null;
@@ -678,7 +679,7 @@ function modelFitsGPU(model, gpus, gpuType, tokens, util, kvDtype) {
     const memOk = c.vram + kv <= usable;
     const level = precSupportLevel(prec, gpuType);
     if (memOk && level === null) vramWouldFit = true;
-    const pass = memOk && level !== null;
+    const pass = !contextExceeded && memOk && level !== null;
     const row = { prec, vram: c.vram, base: !!c.base, note: c.note || '', memOk, level, pass, total: c.vram + kv };
     rows.push(row);
     if (!chosen && pass) {
@@ -691,7 +692,8 @@ function modelFitsGPU(model, gpus, gpuType, tokens, util, kvDtype) {
   const smallest = candidates.filter(c => c.vram).sort((a, b) => a.vram - b.vram)[0];
   return {
     fits: false,
-    reason: vramWouldFit ? 'quant' : 'vram',
+    reason: contextExceeded ? 'context' : (vramWouldFit ? 'quant' : 'vram'),
+    maxContext: model.contextLength || null,
     weights: smallest ? smallest.vram : model.vram,
     prec: smallest ? (smallest.prec || model.prec) : model.prec,
     kv, usable, rows
@@ -1199,7 +1201,8 @@ function setKVDtype(v) {
     { id: 'c1', label: '1) 70B · 2× H100 · 32K', m: 'Llama-3.3-70B-Instruct', g: 'H100-80GB', c: 2, t: 32768 },
     { id: 'c2', label: '2) 70B · 1× H100 · 32K', m: 'Llama-3.3-70B-Instruct', g: 'H100-80GB', c: 1, t: 32768 },
     { id: 'c3', label: '3) 70B · 1× H100 · 4K',  m: 'Llama-3.3-70B-Instruct', g: 'H100-80GB', c: 1, t: 4096 },
-    { id: 'c4', label: '4) 8B · 1× L4 · 128K',   m: 'Llama-3.1-8B-Instruct',  g: 'L4-24GB',   c: 1, t: 131072 }
+    { id: 'c4', label: '4) 8B · 1× L4 · 128K',   m: 'Llama-3.1-8B-Instruct',  g: 'L4-24GB',   c: 1, t: 131072 },
+    { id: 'c5', label: '5) Qwen3-32B · 1× H100 · 64K (>40K)', m: 'Qwen3-32B', g: 'H100-80GB', c: 1, t: 65536 }
   ];
 
   function render() {
@@ -1215,7 +1218,9 @@ function setKVDtype(v) {
     const phys = count * GPU_CONFIG[gpuType].vram;
     const maxScale = Math.max(res.usable, res.weights + res.kv, phys);
     const x0 = 20, W = 720, sc = W / maxScale;
-    const tag = res.fits ? (res.tight ? '✓ FITS (TIGHT)' : '✓ FITS') : '✗ DOES NOT FIT';
+    const tag = res.reason === 'context'
+      ? `✗ UNSUPPORTED CONTEXT (MAX ${res.maxContext.toLocaleString('en-US')})`
+      : res.fits ? (res.tight ? '✓ FITS (TIGHT)' : '✓ FITS') : '✗ DOES NOT FIT';
     TX(svg, 10, 18, `${mod.name.toUpperCase()} ON ${count}× ${GPU_CONFIG[gpuType].name.toUpperCase()} @ ${tok ? tok.toLocaleString('en-US') + ' TOKENS' : 'NO KV'} — ${tag}`, 10.5, `font-weight:800;fill:${res.fits ? (res.tight ? 'var(--warn)' : 'var(--ok)') : 'var(--bad)'}`);
 
     const yB = 46, hB = 44;
@@ -1233,7 +1238,9 @@ function setKVDtype(v) {
     const bx = x0 + res.usable * sc;
     L(svg, bx, yB - 8, bx, yB + hB + 14, 'stroke:var(--ink);stroke-width:2.5;stroke-dasharray:5 4');
     TR(svg, Math.min(x0 + W, Math.max(x0 + 130, bx)), yB + hB + 28, `budget = ${fmtGB2(res.usable)} GB`, 11, 'font-weight:800;fill:var(--accent)');
-    TX(svg, x0, yB + hB + 28, `${res.fits ? 'Chosen' : 'Smallest'} (${res.prec}): ${fmtGB2(res.weights)} GB weights + ${fmtGB2(res.kv)} GB KV = ${fmtGB2(res.weights + res.kv)} GB${!res.fits && res.reason === 'quant' ? ' — fits VRAM, unsupported on ' + GPU_CONFIG[gpuType].name : ''}`, 11, 'font-weight:700');
+    TX(svg, x0, yB + hB + 28, res.reason === 'context'
+      ? `${tok.toLocaleString('en-US')} tokens exceeds ${mod.name}'s ${res.maxContext.toLocaleString('en-US')}-token max context`
+      : `${res.fits ? 'Chosen' : 'Smallest'} (${res.prec}): ${fmtGB2(res.weights)} GB weights + ${fmtGB2(res.kv)} GB KV = ${fmtGB2(res.weights + res.kv)} GB${!res.fits && res.reason === 'quant' ? ' — fits VRAM, unsupported on ' + GPU_CONFIG[gpuType].name : ''}`, 11, 'font-weight:700');
 
     /* Candidate order table */
     let chosenFound = false;
@@ -1249,7 +1256,8 @@ function setKVDtype(v) {
         ? `<span class="badge b-warn">Software path</span>`
         : `<span class="badge b-bad">Unsupported</span>`;
       let outcome = '';
-      if (isChosen) outcome = res.tight ? `<span class="badge b-warn">★ CHOSEN (tight)</span>` : `<span class="badge b-ok">★ CHOSEN</span>`;
+      if (res.reason === 'context') outcome = `<span class="badge b-bad">exceeds max ${res.maxContext.toLocaleString('en-US')}</span>`;
+      else if (isChosen) outcome = res.tight ? `<span class="badge b-warn">★ CHOSEN (tight)</span>` : `<span class="badge b-ok">★ CHOSEN</span>`;
       else if (chosenFound) outcome = `<span class="badge b-idle">skipped (earlier hit)</span>`;
       else if (!r.memOk) outcome = `<span class="badge b-bad">fails memory</span>`;
       else outcome = `<span class="badge b-bad">fails GPU format</span>`;
@@ -1265,12 +1273,14 @@ function setKVDtype(v) {
 
     $('#f-note').innerHTML = secLink(res.fits
       ? `${res.prec} is the first candidate passing both gates (${res.level === 'sw' ? 'software path: loads without tensor-core speedup' : 'native hardware'}). Headroom is ${fmtGB2(res.headroom)} GB${res.tight ? ` — TIGHT (under ${tightLimit} GB = 8 GB × ${count} GPU); vLLM's measured startup activation peak may not fit` : ' (comfortable above 8 GB/GPU)'}.`
+      : res.reason === 'context'
+      ? `Unsupported context: ${mod.name} has a ${res.maxContext.toLocaleString('en-US')}-token maximum context length, so ${tok.toLocaleString('en-US')} tokens is invalid even if VRAM fits (unless RoPE scaling is enabled). Lower Context to ≤ ${res.maxContext.toLocaleString('en-US')} tokens.`
       : res.reason === 'quant'
       ? `No candidate passes both gates. ${res.prec} fits inside the ${fmtGB2(res.usable)} GB memory budget, but ${GPU_CONFIG[gpuType].name} cannot run it. See section 12 for fixes.`
       : `Even the smallest checkpoint (${res.prec}, ${res.weights} GB + ${fmtGB2(res.kv)} GB KV = ${fmtGB2(res.weights + res.kv)} GB) exceeds the ${fmtGB2(res.usable)} GB budget.`);
 
     stats($('#f-stats'), [
-      { v: res.fits ? (res.tight ? '✓ Tight' : '✓ Fits') : '✗ Miss', l: 'verdict', c: res.fits ? (res.tight ? 'tight' : 'good') : 'warn' },
+      { v: res.reason === 'context' ? '✗ Unsupported' : res.fits ? (res.tight ? '✓ Tight' : '✓ Fits') : '✗ Miss', l: res.reason === 'context' ? `exceeds ${res.maxContext.toLocaleString('en-US')} max` : 'verdict', c: res.fits ? (res.tight ? 'tight' : 'good') : 'warn' },
       { v: res.prec + (res.fits && res.level === 'sw' ? ' (SW)' : ''), l: res.fits ? 'chosen precision' : 'smallest candidate' },
       { v: fmtGB2(res.usable) + ' GB', l: 'budget' },
       { v: fmtGB2(res.kv) + ' GB', l: 'KV @ ' + (tok ? tok.toLocaleString('en-US') : '0') },
@@ -1472,10 +1482,10 @@ function setKVDtype(v) {
       const amber = r.fits && (r.tight || !tp.valid);
       const cls = r.fits ? (amber ? 'fit-tight' : 'fit-ok') : 'fit-no';
       const vcls = r.fits ? (amber ? 'tight' : 'ok') : 'no';
-      const vtxt = r.fits ? (r.tight ? '✓ Fits (tight)' : '✓ Fits') : '✗ Miss';
+      const vtxt = r.fits ? (r.tight ? '✓ Fits (tight)' : '✓ Fits') : (r.reason === 'context' ? '✗ > max ctx' : '✗ Miss');
       const sub = r.fits
         ? `${r.prec}${r.level === 'sw' ? ' (SW)' : ''} · ${fmtGB2(r.headroom)} GB free${conc != null ? ' · ' + conc + ' req' + (conc === 1 ? '' : 's') : ''}`
-        : (r.reason === 'quant' ? `${r.prec} unsupported` : `needs ${fmtGB2(r.weights + r.kv)} GB`);
+        : r.reason === 'context' ? `max ${r.maxContext.toLocaleString('en-US')} tok` : (r.reason === 'quant' ? `${r.prec} unsupported` : `needs ${fmtGB2(r.weights + r.kv)} GB`);
       const tpNote = r.fits && !tp.valid
         ? `<div class="gcard-tp">TP=${g} can't split ${!tp.qOk ? mod.num_attention_heads + ' heads' : mod.num_key_value_heads + ' KV heads'}: use pipeline parallel or ${validMulti} GPUs</div>`
         : '';
@@ -1485,7 +1495,9 @@ function setKVDtype(v) {
     const headDesc = mod.num_attention_heads
       ? (mod.isMLA ? `${mod.num_attention_heads} attention heads (MLA)` : `${mod.num_attention_heads} attention heads, ${mod.num_key_value_heads} KV heads`)
       : 'unannotated head geometry';
-    $('#mg-note').innerHTML = secLink(minFit
+    $('#mg-note').innerHTML = secLink(mod.contextLength && tok > mod.contextLength
+      ? `Unsupported context: ${mod.name} has a ${mod.contextLength.toLocaleString('en-US')}-token maximum context length, so ${tok.toLocaleString('en-US')} tokens cannot be served without RoPE scaling at any GPU count.`
+      : minFit
       ? `${mod.name} (${headDesc}) first fits memory on ${minFit}× ${GPU_CONFIG[gpuType].name}; smallest TP-valid fit is ${minTpFit ? minTpFit + '×' : 'none (1–8×)'}. Amber lines flag GPU counts that cannot split the attention heads evenly.`
       : `${mod.name} does not fit on 8× ${GPU_CONFIG[gpuType].name} at ${tok.toLocaleString('en-US')} tokens. Try a larger GPU (H200/B200/B300) or shorter context.`);
     stats($('#mg-stats'), [
@@ -1545,7 +1557,7 @@ function setKVDtype(v) {
 const PYCODE = `# vLLM Model Chooser — pure-Python fit calculator (no NumPy required)
 # Model data: vLLM Model Chooser dataset (2026-12-12)
 
-DEFAULT_MEM_UTIL = 0.92
+DEFAULT_MEM_UTIL = 0.92  # chooser preset (vLLM CLI default is 0.90)
 TIGHT_HEADROOM_GB_PER_GPU = 8
 
 GPU_CONFIG = {
@@ -1570,32 +1582,32 @@ GPU_QUANT_COMPAT = {
 
 MODELS = {
     "Llama-3.1-8B-Instruct": {
-        "prec": "BF16", "vram": 16,
+        "prec": "BF16", "vram": 16, "max_context": 131072,
         "variants": [("FP8", 8), ("NVFP4", 4), ("INT8", 8), ("INT4", 4)],
         "kv_full": 131072, "kv_sliding": 0, "kv_window": 0,
     },
     "Llama-3.3-70B-Instruct": {
-        "prec": "BF16", "vram": 140,
+        "prec": "BF16", "vram": 140, "max_context": 131072,
         "variants": [("FP8", 70), ("NVFP4", 35)],
         "kv_full": 327680, "kv_sliding": 0, "kv_window": 0,
     },
     "Qwen3-32B": {
-        "prec": "BF16", "vram": 64,
+        "prec": "BF16", "vram": 64, "max_context": 40960,
         "variants": [("FP8", 32), ("AWQ", 16), ("NVFP4", 16)],
         "kv_full": 262144, "kv_sliding": 0, "kv_window": 0,
     },
     "gemma-4-31B-it": {
-        "prec": "BF16", "vram": 62,
+        "prec": "BF16", "vram": 62, "max_context": 262144,
         "variants": [("FP8", 31), ("NVFP4", 16), ("W4A16", 16)],
         "kv_full": 163840, "kv_sliding": 819200, "kv_window": 1024,
     },
     "gpt-oss-120b": {
-        "prec": "MXFP4", "vram": 63,
+        "prec": "MXFP4", "vram": 63, "max_context": 131072,
         "variants": [("AMD-FP8", 80)],
         "kv_full": 36864, "kv_sliding": 36864, "kv_window": 128,
     },
     "DeepSeek-V3.2": {
-        "prec": "FP8", "vram": 671,
+        "prec": "FP8", "vram": 671, "max_context": 163840,
         "variants": [("NVFP4", 336)],
         "kv_full": 70272, "kv_sliding": 0, "kv_window": 0,
     },
@@ -1653,7 +1665,9 @@ def evaluate_fit(model_name, gpu_type, gpus, context_len, util=DEFAULT_MEM_UTIL,
         if chosen is None and mem_ok and level:
             chosen = (prec, w, level)
 
-    if chosen is None:
+    if context_len > m["max_context"]:
+        print(f"VERDICT: UNSUPPORTED CONTEXT ({context_len:,} > max {m['max_context']:,} tokens)")
+    elif chosen is None:
         print("VERDICT: DOES NOT FIT")
     else:
         prec, w, level = chosen
