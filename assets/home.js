@@ -1913,27 +1913,74 @@
   let allItems = [];
   let itemByPath = {};
 
+  function itemMatchesTopic(item, topic) {
+    if (!item) return false;
+    if (!topic || topic.type === 'all') return true;
+    if (topic.type === 'category') {
+      return (item.category || '') === topic.value;
+    }
+    if (topic.type === 'tag') {
+      const tags = (item.tags || []).map(t => t.toLowerCase());
+      return tags.includes(topic.value.toLowerCase());
+    }
+    return true;
+  }
+
+  function getMatchingPaths(topic) {
+    return LEARNING_PATHS.filter(track => {
+      const available = track.steps.filter(s => itemByPath[s.path]);
+      if (!available.length) return false;
+      if (!topic || topic.type === 'all') return true;
+      return available.some(s => itemMatchesTopic(itemByPath[s.path], topic));
+    });
+  }
+
   function getActivePathIds() {
-    const tr = LEARNING_PATHS.find(p => p.id === activePathId);
+    if (!activePathId) return null;
+    const tr = getMatchingPaths(activeTopic).find(p => p.id === activePathId);
     if (!tr) return null;
     return tr.steps.map(s => s.path).filter(p => itemByPath[p]);
   }
 
   function renderLearningPaths() {
+    const bandEl = document.getElementById('learning-paths');
     const tabsEl = document.getElementById('paths-tabs');
     const flowEl = document.getElementById('path-flow');
+    const kickerEl = document.getElementById('paths-kicker');
     if (!tabsEl || !flowEl) return;
 
+    const matching = getMatchingPaths(activeTopic);
+    if (!matching.length) {
+      activePathId = null;
+      tabsEl.innerHTML = '';
+      flowEl.innerHTML = '';
+      if (bandEl) bandEl.hidden = true;
+      return;
+    }
+
+    if (bandEl) bandEl.hidden = false;
+    if (kickerEl) {
+      kickerEl.textContent = activeTopic ? 'Topic subtopics' : 'Start here';
+    }
+
+    if (!matching.some(p => p.id === activePathId)) {
+      activePathId = matching[0].id;
+    }
+
+    const focusedId = tabsEl.contains(document.activeElement)
+      ? (document.activeElement.dataset && document.activeElement.dataset.pathId)
+      : null;
+
     tabsEl.innerHTML = '';
-    LEARNING_PATHS.forEach(track => {
-      const available = track.steps.filter(s => itemByPath[s.path]);
-      if (!available.length) return;
+    matching.forEach(track => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'path-tab';
+      btn.dataset.pathId = track.id;
       btn.setAttribute('aria-pressed', String(track.id === activePathId));
       btn.textContent = track.label;
       btn.addEventListener('click', () => {
+        if (activePathId === track.id) return;
         activePathId = track.id;
         renderLearningPaths();
         if (kmapController) {
@@ -1943,18 +1990,27 @@
       tabsEl.appendChild(btn);
     });
 
-    const current = LEARNING_PATHS.find(p => p.id === activePathId) || LEARNING_PATHS[0];
+    if (focusedId) {
+      const toFocus = tabsEl.querySelector(`.path-tab[data-path-id="${focusedId}"]`) || tabsEl.querySelector('.path-tab');
+      if (toFocus) toFocus.focus();
+    }
+
+    const current = matching.find(p => p.id === activePathId) || matching[0];
+    const visibleSteps = current.steps.filter(s => itemByPath[s.path]);
     flowEl.innerHTML = '';
-    current.steps.forEach((step, idx) => {
+    visibleSteps.forEach((step, idx) => {
       const item = itemByPath[step.path];
-      if (!item) return;
       const a = document.createElement('a');
       a.className = 'path-step';
       a.href = item.path;
+      if (item.external) {
+        a.target = '_blank';
+        a.rel = 'noopener';
+      }
       a.innerHTML = `
         <div class="path-step-top">
           <span class="path-step-num">${esc(step.tag)}</span>
-          <span class="path-step-arrow" aria-hidden="true">${idx < current.steps.length - 1 ? '→' : '↗'}</span>
+          <span class="path-step-arrow" aria-hidden="true">${idx < visibleSteps.length - 1 ? '→' : '↗'}</span>
         </div>
         <div class="path-step-title">${esc(item.title)}</div>
         <div class="path-step-sub">${esc(item.desc)}</div>
@@ -2354,6 +2410,8 @@
       }
     });
 
+    renderLearningPaths();
+
     if (kmapController) {
       kmapController.setFilter(matchSet, getActivePathIds());
     }
@@ -2374,6 +2432,7 @@
   const resetAll = () => {
     input.value = '';
     activeTopic = null;
+    activePathId = LEARNING_PATHS[0].id;
     const topicChips = document.getElementById('topic-chips');
     if (topicChips) {
       topicChips.querySelectorAll('.topic-chip').forEach((b, i) => {
