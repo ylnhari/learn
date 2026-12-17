@@ -881,6 +881,14 @@
         { path: 'explainers/rules-of-ml-visualized/', tag: '03 · Production ML' },
         { path: 'blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html', tag: '04 · Frontier plot' }
       ]
+    },
+    {
+      id: 'agents',
+      label: 'Build Reliable AI Agents',
+      steps: [
+        { path: 'explainers/agentic-ai-visualized/', tag: '01 · Start here' },
+        { path: 'blog/2026-11-17-agentic-system-design/', tag: '02 · Design patterns' }
+      ]
     }
   ];
 
@@ -2016,7 +2024,7 @@
     'gpus-systems': 'gpu',
     numbers: 'gpu',
     'retrieval-ranking': 'rag',
-    agents: 'rag',
+    agents: 'agents',
     'prod-ml': 'rag',
     classical: 'classical',
     'benchmarks-guides': 'inference'

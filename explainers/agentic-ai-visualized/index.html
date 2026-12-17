@@ -1,0 +1,2234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI, Visualized</title>
+<meta name="description" content="Interactive guide to how tool-using AI agents work and fail: state machines, JSON tool schemas, MCP, workflows vs. agents, context budgets, prefix caching, approval gates, and pass@k vs. pass^k evals on a live telemetry incident.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<style>
+:root{
+  --bg:#f6f5f9; --surface:#ffffff; --surface-2:#efedf5; --ink:#1c1a2b; --muted:#585470; --line:#e2dfeb;
+  --accent:#6a4fd0; --accent-soft:#ece6ff; --on-accent:#ffffff; --on-fill:#1c1a2b;
+  --sim-indigo:#6a4fd0; --sim-ok:#0b6b52; --sim-warn:#9a4204; --sim-bad:#be123c; --sim-cyan:#0369a1;
+  --sim-idle:#d9d6e3;
+  --f-display:var(--site-f-display, "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif);
+  --f-body:var(--site-f-body, "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+  --f-mono:var(--site-f-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12111a; --surface:#1b1a26; --surface-2:#24222f; --ink:#ece9f6; --muted:#a19db6; --line:#2f2c3d;
+    --accent:#b7a3ff; --accent-soft:#2c2647; --on-accent:#1c1a2b; --on-fill:#1c1a2b;
+    --sim-indigo:#b7a3ff; --sim-ok:#34d399; --sim-warn:#fbbf24; --sim-bad:#fb7185; --sim-cyan:#38bdf8;
+    --sim-idle:#3a3749;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12111a; --surface:#1b1a26; --surface-2:#24222f; --ink:#ece9f6; --muted:#a19db6; --line:#2f2c3d;
+  --accent:#b7a3ff; --accent-soft:#2c2647; --on-accent:#1c1a2b; --on-fill:#1c1a2b;
+  --sim-indigo:#b7a3ff; --sim-ok:#34d399; --sim-warn:#fbbf24; --sim-bad:#fb7185; --sim-cyan:#38bdf8;
+  --sim-idle:#3a3749;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 var(--f-body)}
+a{color:var(--accent)}
+code{font-family:var(--f-mono);font-size:.86em;background:var(--surface-2);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
+pre.json-box{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font:12px/1.55 var(--f-mono);overflow-x:auto;max-width:100%;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Mobile horizontal quick-jump */
+.mob-nav{display:none;position:sticky;top:var(--site-bar-h, 44px);z-index:200;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:7px 14px;gap:6px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.mob-nav::-webkit-scrollbar{display:none}
+.mob-nav a{flex-shrink:0;font:600 11.5px var(--f-mono);padding:4px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);text-decoration:none;white-space:nowrap}
+.mob-nav a.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+/* Page grid */
+.wrap{max-width:1380px;margin:0 auto;padding:0 24px 64px;display:grid;grid-template-columns:220px minmax(0,1120px);gap:36px}
+.wrap>*{min-width:0}
+nav.rail{position:sticky;top:calc(var(--site-bar-h, 44px) + 16px);align-self:start;font-size:13px;margin-top:28px;max-height:calc(100vh - var(--site-bar-h, 44px) - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
+nav.rail ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+nav.rail li.grp{font:700 10.5px var(--f-mono);color:var(--muted);letter-spacing:.11em;padding:12px 8px 3px}
+nav.rail a{display:flex;gap:7px;padding:4.5px 8px;border-radius:7px;text-decoration:none;color:var(--muted);line-height:1.35}
+nav.rail a b{font:600 11.5px var(--f-mono);color:var(--accent);min-width:22px}
+nav.rail a:hover,nav.rail a.on{background:var(--surface);color:var(--ink)}
+
+@media (max-width:1179px){
+  .wrap{grid-template-columns:minmax(0,1fr);padding:0 16px 52px}
+  nav.rail{display:none}
+  .mob-nav{display:flex}
+}
+@media (max-width:600px){
+  .wrap{padding:0 12px 44px}
+}
+
+/* Hero */
+header.top{padding:26px 0 12px}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;font:700 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);margin-bottom:10px}
+h1{font:800 clamp(28px,4.4vw,46px)/1.06 var(--f-display);margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
+.hook{font:600 clamp(16px,2vw,19.5px)/1.4 var(--f-display);color:var(--ink);margin:0 0 10px;max-width:66ch}
+.dek{color:var(--muted);max-width:66ch;margin:0}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.meta-chip{display:inline-flex;align-items:center;gap:6px;font:600 11.5px var(--f-mono);padding:4px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+
+/* Running example card */
+.case-card{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--sim-indigo);border-radius:14px;padding:14px 16px;max-width:74ch}
+.case-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.case-title{font:700 12px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.case-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:700px){.case-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.case-kv{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+.case-kv span{display:block;font:600 10.5px var(--f-mono);color:var(--muted);text-transform:uppercase}
+.case-kv b{display:block;font:700 13px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink);margin-top:2px}
+.case-kv b.bad{color:var(--sim-bad)} .case-kv b.warn{color:var(--sim-warn)}
+
+/* Reading guide */
+details.read-guide{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-width:74ch}
+details.read-guide summary{cursor:pointer;font:600 12.5px var(--f-mono);color:var(--ink);list-style:none;display:flex;align-items:center;gap:8px}
+details.read-guide summary::-webkit-details-marker{display:none}
+details.read-guide summary::before{content:'▸';color:var(--accent)}
+details.read-guide[open] summary::before{content:'▾'}
+.guide-body{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:10px}
+.state-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:500 12px var(--f-body);color:var(--muted)}
+.truth-row{display:flex;flex-wrap:wrap;gap:8px 14px;font:500 12px var(--f-body);color:var(--muted)}
+
+/* State & Truth badges */
+.st-chip{display:inline-flex;align-items:center;gap:4px;font:700 10.5px var(--f-mono);letter-spacing:.04em;padding:2px 7px;border-radius:6px;border:1px solid transparent;white-space:nowrap}
+.st-PLAN{background:color-mix(in srgb,var(--sim-indigo) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-indigo) 40%,transparent);color:var(--sim-indigo)}
+.st-TOOL_CALL{background:color-mix(in srgb,var(--sim-cyan) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-cyan) 40%,transparent);color:var(--sim-cyan)}
+.st-OBSERVE{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.st-GATE{background:color-mix(in srgb,var(--sim-warn) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-warn) 42%,transparent);color:var(--sim-warn)}
+.st-ABSTAIN{background:color-mix(in srgb,var(--sim-bad) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-bad) 42%,transparent);color:var(--sim-bad)}
+.st-ANSWER{background:color-mix(in srgb,var(--sim-ok) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-ok) 42%,transparent);color:var(--sim-ok)}
+
+.truth-badge{display:inline-flex;align-items:center;gap:5px;font:700 10.5px var(--f-mono);letter-spacing:.03em;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink)}
+.truth-badge.t-computed{border-color:color-mix(in srgb,var(--sim-ok) 45%,transparent);color:var(--sim-ok)}
+.truth-badge.t-derived{border-color:color-mix(in srgb,var(--sim-indigo) 45%,transparent);color:var(--sim-indigo)}
+.truth-badge.t-illustrative{border-color:color-mix(in srgb,var(--sim-warn) 45%,transparent);color:var(--sim-warn)}
+.truth-badge.t-source{border-color:color-mix(in srgb,var(--sim-cyan) 45%,transparent);color:var(--sim-cyan)}
+
+/* Sections & Distill rhythm */
+.part{margin-top:34px;padding-top:18px;border-top:2px solid var(--ink)}
+.part span{font:700 11px var(--f-mono);color:var(--accent);letter-spacing:.12em}
+.part h3{font:800 24px/1.15 var(--f-display);margin:2px 0 0;letter-spacing:-.01em}
+
+section{padding:26px 0 8px;scroll-margin-top:calc(var(--site-bar-h, 44px) + 52px)}
+@media (min-width:1180px){section{scroll-margin-top:calc(var(--site-bar-h, 44px) + 16px)}}
+.sh{margin-bottom:8px}
+.sh .n{display:block;font:700 12px var(--f-mono);color:var(--accent);margin-bottom:3px}
+h2{font:700 clamp(22px,2.5vw,27px)/1.18 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.prose{max-width:66ch;margin:8px 0 0;color:var(--ink)}
+.prose-muted{max-width:66ch;margin:8px 0 0;color:var(--muted)}
+.prose strong,.prose-muted strong{color:var(--ink)}
+
+/* Prediction prompt */
+.predict-box{margin-top:12px;max-width:66ch;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:11px;padding:9px 13px;font-size:14.5px;line-height:1.5}
+.predict-box b{font:700 11px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent);display:block;margin-bottom:2px}
+
+/* Interactive Stage Card */
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px;min-width:0}
+@media (max-width:520px){.fig{padding:12px}}
+.fig-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.fig-strip-left{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.fig-strip-right{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fig-title{font:700 11.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip,.btn{font:500 12.5px var(--f-body);padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;line-height:1.25}
+.chip{font:600 11.5px var(--f-mono);border-radius:999px;padding:4px 10px}
+.chip:hover,.btn:hover:not(:disabled){border-color:var(--accent)}
+.chip[aria-pressed="true"],.btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+@media (max-width:700px){.chip,.btn{min-height:34px}}
+
+/* Responsive Control Deck */
+.deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px;margin-bottom:12px;align-items:end}
+label.ctl{display:grid;gap:4px;font:500 12px var(--f-body);color:var(--muted);min-width:0}
+label.ctl strong{color:var(--ink);font:700 12.5px var(--f-mono);font-variant-numeric:tabular-nums}
+select,input[type=number],input[type=range]{font:500 13px var(--f-mono);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0;max-width:100%;width:100%}
+input[type=range]{padding:0;accent-color:var(--accent);height:28px;border:none;background:transparent}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--surface-2);padding:3px;border-radius:9px;border:1px solid var(--line)}
+.seg .btn{border-color:transparent;background:transparent;padding:4px 9px;font-size:12px}
+.seg .btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+
+/* Stats & Formula Bar */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:12px}
+.stat{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.stat b{display:block;font:700 15.5px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.stat span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+.stat.ok b{color:var(--sim-ok)} .stat.bad b{color:var(--sim-bad)} .stat.warn b{color:var(--sim-warn)} .stat.indigo b{color:var(--sim-indigo)}
+
+.formula{font:500 12.5px/1.6 var(--f-mono);font-variant-numeric:tabular-nums;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:12px;overflow-wrap:anywhere}
+.formula b{color:var(--accent)}
+
+/* Failure-Mode & Engineering-Decision Callout */
+.callout-bad{margin-top:12px;background:color-mix(in srgb,var(--sim-bad) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--sim-bad) 45%,transparent);border-left:4px solid var(--sim-bad);border-radius:10px;padding:10px 13px;font-size:14px;line-height:1.55}
+.callout-bad strong{color:var(--sim-bad);font-family:var(--f-mono);font-size:12px;letter-spacing:.03em;text-transform:uppercase;display:block;margin-bottom:3px}
+.callout-bad .decision{display:block;margin-top:6px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--sim-bad) 22%,transparent);color:var(--ink)}
+.callout-bad .decision b{color:var(--sim-ok);font-family:var(--f-mono);font-size:12px;text-transform:uppercase}
+
+/* SVG container */
+.svg-wrap{width:100%;overflow:hidden}
+.svg-wrap svg{width:100%;height:auto;display:block}
+svg text{font-family:var(--f-mono);fill:var(--ink);font-variant-ligatures:none}
+svg .svg-lbl{fill:var(--muted);font-size:11px;letter-spacing:.04em}
+svg .focus-node{cursor:pointer}
+svg .focus-node:focus-visible rect{stroke:var(--accent);stroke-width:2.5}
+
+/* Split inspector layout inside simulations */
+.sim-split{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-top:10px;align-items:start}
+@media (max-width:860px){.sim-split{grid-template-columns:1fr;gap:16px}}
+.pane{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:12px;min-width:0}
+.pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font:700 11.5px var(--f-mono);color:var(--muted);text-transform:uppercase}
+
+/* Trace timeline rows */
+.trace-list{display:grid;gap:6px;max-height:330px;overflow-y:auto;padding:2px}
+@media (max-width:860px){.trace-list{max-height:none;overflow-y:visible}}
+.trace-row{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;text-align:left;width:100%;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:500 12.5px var(--f-body)}
+.trace-row:hover{border-color:var(--accent)}
+.trace-row[aria-current="step"]{border-color:var(--accent);background:var(--accent-soft)}
+.trace-meta{font:600 11px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Tables */
+.tblwrap{overflow-x:auto;max-width:100%;margin-top:10px}
+table.sum{width:100%;min-width:560px;border-collapse:collapse;font-size:13px}
+table.sum th{font:700 11px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+table.sum td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}
+table.sum tr.sel-row{background:var(--accent-soft)}
+table.sum tr.click-row{cursor:pointer}
+table.sum tr.click-row:hover{background:var(--surface-2)}
+
+/* 20-task matrix */
+.task-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:8px}
+@media (max-width:680px){.task-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.task-cell{font:700 11.5px var(--f-mono);padding:7px 4px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;text-align:center}
+.task-cell.pass{background:color-mix(in srgb,var(--sim-ok) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-ok) 45%,transparent);color:var(--sim-ok)}
+.task-cell.fail{background:color-mix(in srgb,var(--sim-bad) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-bad) 45%,transparent);color:var(--sim-bad)}
+.task-cell.viol{background:color-mix(in srgb,var(--sim-warn) 16%,var(--surface));border-color:color-mix(in srgb,var(--sim-warn) 55%,transparent);color:var(--sim-warn)}
+.task-cell[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
+
+/* Dual cards / recommender */
+.two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:720px){.two-col{grid-template-columns:1fr}}
+.card-box{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:11px 13px;font-size:13.5px}
+.card-box h4{margin:0 0 6px;font:700 12.5px var(--f-mono)}
+.rec-box{background:var(--accent-soft);border:1.5px solid var(--accent);border-radius:12px;padding:12px 14px;margin-top:10px}
+.rec-box .rec-kicker{font:700 11px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.rec-box .rec-title{font:800 18px/1.25 var(--f-display);margin:3px 0 6px;color:var(--ink)}
+
+/* Glossary & Sources */
+.gl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px 18px;margin:14px 0 0}
+.gl-i{padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line);scroll-margin-top:calc(var(--site-bar-h, 44px) + 56px)}
+.gl-i:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.gl-i dt{font:700 13px var(--f-mono);margin-bottom:3px;color:var(--ink)}
+.gl-i dd{margin:0;color:var(--muted);font-size:13.5px;line-height:1.5}
+a.gl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--accent)}
+.sources-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;font:400 13.5px/1.5 var(--f-body)}
+.sources-list li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.sources-list strong{font-family:var(--f-mono);font-size:12.5px;color:var(--accent);display:block;margin-bottom:2px}
+
+.go-deeper{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.go-deeper-head{font:700 11.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.go-deeper-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.go-card{display:block;text-decoration:none;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--ink)}
+.go-card:hover{border-color:var(--accent)}
+.go-card b{display:block;font:700 13px var(--f-display);color:var(--accent);margin-bottom:2px}
+.go-card span{display:block;font-size:12.5px;color:var(--muted);line-height:1.4}
+
+.noscript-box{margin:16px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--sim-warn);background:color-mix(in srgb,var(--sim-warn) 10%,var(--surface));font-size:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<nav class="mob-nav" id="mob-nav" aria-label="Chapter quick jump">
+  <a href="#fluent-vs-done">01 Outcome</a>
+  <a href="#anatomy">02 Anatomy</a>
+  <a href="#tool-loop">03 Schemas</a>
+  <a href="#workflows-vs-agents">04 State Machine</a>
+  <a href="#context-budget">05 Context</a>
+  <a href="#caching">06 Caching</a>
+  <a href="#guardrails">07 Gates</a>
+  <a href="#evals">08 Evals</a>
+  <a href="#when-to-ship">09 Ship Tree</a>
+  <a href="#x-glossary">Glossary</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li class="grp">PART I · FOUNDATIONS</li>
+    <li><a href="#fluent-vs-done"><b>01</b>Fluent answer vs. task done</a></li>
+    <li><a href="#anatomy"><b>02</b>Model, runtime, env &amp; state</a></li>
+    <li><a href="#tool-loop"><b>03</b>Tool call → schema → observe</a></li>
+    <li class="grp">PART II · CONTROL &amp; COST</li>
+    <li><a href="#workflows-vs-agents"><b>04</b>Workflows vs. agents (Sim)</a></li>
+    <li><a href="#context-budget"><b>05</b>Context window budgets</a></li>
+    <li><a href="#caching"><b>06</b>Prefix vs. response caching (Sim)</a></li>
+    <li class="grp">PART III · RELIABILITY</li>
+    <li><a href="#guardrails"><b>07</b>Gates, retries &amp; abstention</a></li>
+    <li><a href="#evals"><b>08</b>Evals: pass@k vs. pass^k (Sim)</a></li>
+    <li><a href="#when-to-ship"><b>09</b>When to ship a workflow</a></li>
+    <li class="grp">REFERENCE</li>
+    <li><a href="#x-glossary"><b>X1</b>Glossary</a></li>
+    <li><a href="#sources"><b>Ref</b>Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <span class="eyebrow">Agents &amp; AI Engineering · Visual Explainer</span>
+  <h1>Agentic AI, Visualized</h1>
+  <p class="hook">A production service slows down after a release, and an AI assistant confidently explains why—pointing at a real metric spike that turns out to be a red herring. How do you know whether it inspected the evidence, obeyed your tool contracts, and knew when to abstain?</p>
+  <p class="dek">Trace one fictional incident end to end with deterministic state-machine execution, JSON schema validation, prompt prefix caching math, and a 20-task evaluation tournament. Every slider drives live browser arithmetic.</p>
+
+  <div class="hero-meta" aria-label="Guide metadata">
+    <span class="meta-chip">9 chapters · 3 live labs</span>
+    <span class="meta-chip">Deterministic policy engine</span>
+    <span class="meta-chip">Zero fake LLM calls</span>
+  </div>
+
+  <div class="case-card" aria-label="Running example: Aurora Weather Telemetry">
+    <div class="case-head">
+      <span class="case-title">Running Example · Aurora Weather Telemetry (Synthetic Incident #AWT-214)</span>
+      <span class="truth-badge t-illustrative">Illustrative scenario</span>
+    </div>
+    <div class="case-grid">
+      <div class="case-kv"><span>Service / Trigger</span><b>ingest-api · v2.14.0 (+12m)</b></div>
+      <div class="case-kv"><span>p95 Latency</span><b class="bad">42 ms → 410 ms</b></div>
+      <div class="case-kv"><span>Red Herring</span><b class="warn">Redis hit 94.2% → 61.5%</b></div>
+      <div class="case-kv"><span>Tool Surface</span><b>4 Read + 1 Gated Write</b></div>
+    </div>
+  </div>
+
+  <details class="read-guide">
+    <summary>How to read this page: state chips &amp; truth badges</summary>
+    <div class="guide-body">
+      <div class="state-row">
+        <strong style="color:var(--ink)">State chips:</strong>
+        <span class="st-chip st-PLAN">PLAN</span>
+        <span class="st-chip st-TOOL_CALL">TOOL_CALL</span>
+        <span class="st-chip st-OBSERVE">OBSERVE</span>
+        <span class="st-chip st-GATE">GATE</span>
+        <span class="st-chip st-ABSTAIN">ABSTAIN</span>
+        <span class="st-chip st-ANSWER">ANSWER</span>
+      </div>
+      <div class="truth-row">
+        <span><span class="truth-badge t-computed">Computed</span> Exact formula run in JS</span>
+        <span><span class="truth-badge t-derived">Derived</span> Deterministic policy trace</span>
+        <span><span class="truth-badge t-illustrative">Illustrative</span> Synthetic incident numbers</span>
+        <span><span class="truth-badge t-source">Source-specific</span> Grounded in cited spec/paper</span>
+      </div>
+    </div>
+  </details>
+
+  <noscript>
+    <div class="noscript-box">
+      <strong>JavaScript is disabled.</strong> The interactive state-machine debugger, prefix-caching cost calculator, and 20-task evaluation tournament require JavaScript to step and recompute live metrics. The chapter prose, formulas, glossary, and primary sources remain readable below.
+    </div>
+  </noscript>
+</header>
+
+<div class="part"><span>PART I · FOUNDATIONS</span><h3>Why agents exist and how the loop actually runs</h3></div>
+
+<!-- ===================== 01 FLUENT ANSWER VS COMPLETED TASK ===================== -->
+<section id="fluent-vs-done">
+  <div class="sh"><span class="n">01</span><h2>Fluent answer vs. completed task</h2></div>
+  <p class="prose">When <code>ingest-api</code> p95 latency jumps from <code>42 ms</code> to <code>410 ms</code> twelve minutes after deploy <code>v2.14.0</code>, a single-pass LLM given only the alert payload produces an articulate paragraph in under a second. Fluency looks like competence, so reviewers often miss that zero logs were queried and the actual cause was missed.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Given only the alert summary ("p95 jumped 42→410 ms; Redis hit rate fell 94.2%→61.5%"), which root cause will a prompt-only model guess—and how many claims can it verify?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Claim-to-Evidence Inspector</span>
+        <div class="seg" role="group" aria-label="Compare prompt-only vs grounded agent">
+          <button type="button" class="btn" id="ch1-btn-prompt" aria-pressed="true">Prompt-Only Answer</button>
+          <button type="button" class="btn" id="ch1-btn-agent" aria-pressed="false">Evidence-Grounded Agent</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-illustrative">Illustrative trace</span>
+        <button type="button" class="btn" id="ch1-reset">Reset</button>
+      </div>
+    </div>
+    <div id="ch1-stage"></div>
+    <div class="stats" id="ch1-stats"></div>
+    <div class="formula" id="ch1-formula"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Fluency Bias</strong>
+      Articulate prose masks unverified assumptions: blaming the Redis cache-miss drop sounds plausible, yet Redis misses added only <code>4 ms</code> while <code>v2.14.0</code> introduced an unindexed N+1 database query saturating <code>station-db</code>.
+      <span class="decision"><b>Engineering Decision</b> Grade assistants by verified tool observations and final system state, never by explanation polish.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 02 ANATOMY ===================== -->
+<section id="anatomy">
+  <div class="sh"><span class="n">02</span><h2>Model, runtime, environment, and state</h2></div>
+  <p class="prose">An LLM is stateless weights: it maps input tokens to output tokens and cannot open a socket, enforce a retry limit, or remember step 1 without the prompt. Reliability comes from cleanly separating the probabilistic <strong>model</strong> from the deterministic <strong>runtime harness</strong>, the <strong>tool/MCP boundary</strong>, and the <strong>environment</strong>.</p>
+  <p class="prose-muted">Under the <a class="gl" href="#g-mcp">Model Context Protocol (MCP)</a>, hosts and servers speak JSON-RPC 2.0 across three primitives: read-only <code>resources/*</code>, templated <code>prompts/*</code>, and executable <code>tools/*</code> with human-in-the-loop approval for sensitive actions.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    If you put "never run more than 5 steps" only inside the system prompt instead of the runtime harness, what enforces that limit if the model keeps emitting tool calls?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">4-Layer Runtime Boundary (Click or Tab any layer)</span>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-source">Source-specific · MCP JSON-RPC 2.0</span>
+        <button type="button" class="btn" id="ch2-reset">Reset</button>
+      </div>
+    </div>
+    <div class="sim-split">
+      <div class="svg-wrap">
+        <svg id="ch2-svg" viewBox="0 0 420 332" role="img" aria-label="Four-layer agent architecture: Model, Runtime Harness, Tool/MCP Boundary, Environment"></svg>
+      </div>
+      <div class="pane" id="ch2-inspector">
+        <div class="pane-head"><span id="ch2-layer-title">Layer 2 · Runtime Harness</span><span class="st-chip st-OBSERVE">DETERMINISTIC</span></div>
+        <p id="ch2-layer-desc" style="margin:0 0 8px;font-size:13.5px"></p>
+        <pre class="json-box" id="ch2-json"></pre>
+      </div>
+    </div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Prompt-Only Guardrails</strong>
+      Treating system-prompt instructions as hard security or budget controls fails whenever context fills up or an observation contains adversarial text.
+      <span class="decision"><b>Engineering Decision</b> Keep policy choices in the model, but enforce step counters, schema validation, auth scopes, and approval gates in deterministic runtime code.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 03 TOOL LOOP & SCHEMAS ===================== -->
+<section id="tool-loop">
+  <div class="sh"><span class="n">03</span><h2>Tool call → schema validation → observation</h2></div>
+  <p class="prose">In a <a class="gl" href="#g-react">ReAct</a>-style loop, reasoning alternates with grounded tool execution—including hybrid or vector retrieval tools covered in <a href="../rag-visualized/">RAG, Visualized</a>. Between the model's proposed <code>tool_call</code> and the live backend sits a strict JSON Schema gate: in OpenAI's <code>strict: true</code> function calling and MCP's <code>inputSchema</code>, every object specifies <code>additionalProperties: false</code> and lists all fields in <code>required</code> so malformed arguments fail fast before touching production.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Suppose the model outputs <code>{"service": "ingest_api", "force": true}</code> instead of <code>"ingest-api"</code>. Does the backend run with defaults, or does the validator intercept it?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Monochrome JSON Envelope Inspector</span>
+        <div class="chips" id="ch3-chips" role="group" aria-label="Tool envelope presets">
+          <button type="button" class="chip" data-env="valid" aria-pressed="true">Valid Read Call</button>
+          <button type="button" class="chip" data-env="schema_err" aria-pressed="false">Strict Schema Violation</button>
+          <button type="button" class="chip" data-env="tool_err" aria-pressed="false">Tool Timeout Observation</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-source">Source-specific · OpenAI strict / MCP</span>
+        <button type="button" class="btn" id="ch3-reset">Reset</button>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="pane">
+        <div class="pane-head"><span>1 · Model Output (JSON Envelope)</span><span id="ch3-req-badge" class="st-chip st-TOOL_CALL">TOOL_CALL</span></div>
+        <pre class="json-box" id="ch3-req-json"></pre>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>2 · Validator + Observation Returned</span><span id="ch3-obs-badge" class="st-chip st-OBSERVE">OBSERVE</span></div>
+        <pre class="json-box" id="ch3-obs-json"></pre>
+      </div>
+    </div>
+    <div class="formula" id="ch3-summary"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Unbounded Raw Tool Output</strong>
+      Returning a 500-line Python traceback or raw JSON dump floods the context window and hides the actionable fix from the next step.
+      <span class="decision"><b>Engineering Decision</b> Enforce strict JSON Schema at the runtime boundary and return compact, structured error objects that name the failing field or retryable status.</span>
+    </div>
+  </div>
+</section>
+
+<div class="part"><span>PART II · CONTROL &amp; COST</span><h3>State machines, token growth, and prefix caching</h3></div>
+
+<!-- ===================== 04 WORKFLOWS VS AGENTS (SIMULATION 1) ===================== -->
+<section id="workflows-vs-agents">
+  <div class="sh"><span class="n">04</span><h2>Workflows vs. agents: state-machine debugger</h2></div>
+  <p class="prose">Anthropic's <em>Building Effective Agents</em> draws one sharp boundary: <a class="gl" href="#g-workflow">workflows</a> orchestrate LLMs and tools through predefined code paths, while <a class="gl" href="#g-agent">agents</a> dynamically direct their own next tool call from live observations. Below is a <strong>scripted, deterministic policy engine</strong> over Aurora Weather Telemetry—no simulated hidden chain-of-thought, only inspectable transitions.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Set <strong>Mode = Agent</strong> and drop <strong>Max Steps = 2</strong> before clicking Run All. Which read tool gets skipped, and what root cause does the agent report?
+  </div>
+
+  <div class="fig" id="sim1-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Simulation 1 · Deterministic State Machine Debugger</span>
+        <div class="chips" id="sim1-presets" role="group" aria-label="Debugger presets">
+          <button type="button" class="chip" data-p="happy" aria-pressed="true">Happy Path (Agent · 6 steps)</button>
+          <button type="button" class="chip" data-p="tight" aria-pressed="false">Failure Mode (Tight Budget = 2)</button>
+          <button type="button" class="chip" data-p="retry" aria-pressed="false">Edge Case (Timeout + Retry)</button>
+          <button type="button" class="chip" data-p="workflow" aria-pressed="false">Fixed Workflow (DAG)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-derived">Derived · Scripted policy</span>
+        <button type="button" class="btn" id="sim1-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Architecture Mode</span>
+        <div class="seg" role="group" aria-label="Architecture mode">
+          <button type="button" class="btn" id="sim1-mode-agent" aria-pressed="true">Agent (Dynamic)</button>
+          <button type="button" class="btn" id="sim1-mode-workflow" aria-pressed="false">Workflow (Fixed DAG)</button>
+        </div>
+      </div>
+      <label class="ctl">Max Steps Budget: <strong id="sim1-steps-lbl">6 steps</strong>
+        <input type="range" id="sim1-maxsteps" min="2" max="8" step="1" value="6">
+      </label>
+      <label class="ctl">Fault Injector: <strong id="sim1-fault-lbl">None</strong>
+        <select id="sim1-fault">
+          <option value="none">None (Normal Incident)</option>
+          <option value="missing_logs">Missing Logs (log-sink lag)</option>
+          <option value="contradictory">Contradictory Metric (upstream 504)</option>
+          <option value="malformed">Malformed JSON (schema repair)</option>
+          <option value="timeout">Timeout + Retry (deploy diff 504)</option>
+        </select>
+      </label>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Playback</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn" id="sim1-rewind">Step 0</button>
+          <button type="button" class="btn" id="sim1-step">Step +1</button>
+          <button type="button" class="btn primary" id="sim1-run">Run All</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim1-svg" viewBox="0 0 520 212" role="img" aria-label="Deterministic agent state machine diagram: PLAN, TOOL_CALL, OBSERVE, GATE, ABSTAIN, ANSWER"></svg>
+    </div>
+
+    <div class="sim-split">
+      <div class="pane">
+        <div class="pane-head"><span>Mission-Control Trace</span><span id="sim1-step-counter">Step 0 / 6</span></div>
+        <div class="trace-list" id="sim1-trace" role="list"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>Selected Step Envelope</span><span id="sim1-sel-chip" class="st-chip st-PLAN">PLAN</span></div>
+        <pre class="json-box" id="sim1-envelope"></pre>
+      </div>
+    </div>
+
+    <div class="stats" id="sim1-stats"></div>
+    <div class="formula" id="sim1-formula"></div>
+
+    <div class="callout-bad" id="sim1-callout">
+      <strong>Failure Mode · Tight Step Budget Skips Evidence</strong>
+      When <code>Max Steps = 2</code>, the agent stops after <code>get_metrics</code> and blames the Redis cache-miss drop—skipping <code>query_logs</code> and <code>get_deploy_diff</code>. The answer is fluent, grounded in one real chart, and completely wrong.
+      <span class="decision"><b>Engineering Decision</b> Require corroborating evidence before diagnosis, and fail closed to <code>ABSTAIN</code> when budget or telemetry runs out instead of forcing a guess.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 05 CONTEXT WINDOW BUDGETS ===================== -->
+<section id="context-budget">
+  <div class="sh"><span class="n">05</span><h2>Context window budgets and quadratic growth</h2></div>
+  <p class="prose">Every turn of an agent loop resends the entire prior conversation—system instructions, tool schemas, and every earlier observation—plus the new observation. Because prompt length grows linearly with turn <em>t</em>, cumulative input tokens across <em>T</em> turns grow <strong>quadratically</strong> (<code>O(T<sup>2</sup>)</code>).</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    With a <code>3,000</code>-token base prompt and <code>600</code>-token observations per step, how many total input tokens are billed across <code>5</code> turns—<code>15,000</code> or <code>21,000</code>?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Multi-Turn Cumulative Token Calculator</span>
+        <div class="chips" id="ch5-presets" role="group" aria-label="Context budget presets">
+          <button type="button" class="chip" data-p="default" aria-pressed="true">Default (5 turns · Δ=600)</button>
+          <button type="button" class="chip" data-p="short" aria-pressed="false">Short Chain (3 turns · Δ=400)</button>
+          <button type="button" class="chip" data-p="bloat" aria-pressed="false">Raw Log Bloat (6 turns · Δ=1,600)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Exact arithmetic</span>
+        <button type="button" class="btn" id="ch5-reset">Reset</button>
+      </div>
+    </div>
+    <div class="deck">
+      <label class="ctl">Turns T: <strong id="ch5-t-lbl">5 turns</strong>
+        <input type="range" id="ch5-t" min="1" max="8" step="1" value="5">
+      </label>
+      <label class="ctl">Base Prompt B₀ (System+Tools): <strong id="ch5-b0-lbl">3,000 tok</strong>
+        <input type="range" id="ch5-b0" min="1000" max="6000" step="500" value="3000">
+      </label>
+      <label class="ctl">Observation / Turn Δ: <strong id="ch5-d-lbl">600 tok</strong>
+        <input type="range" id="ch5-d" min="200" max="1600" step="100" value="600">
+      </label>
+    </div>
+    <div class="svg-wrap">
+      <svg id="ch5-svg" viewBox="0 0 520 222" role="img" aria-label="Stacked bar chart showing input token growth across agent turns"></svg>
+    </div>
+    <div class="stats" id="ch5-stats"></div>
+    <div class="formula" id="ch5-formula"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Unfiltered Log Dumps</strong>
+      Injecting a single <code>12,000</code>-token raw log dump at turn 2 adds <code>12,000</code> tokens to every subsequent turn—multiplying cost and burying critical error lines in the middle of context.
+      <span class="decision"><b>Engineering Decision</b> Filter, paginate, and summarize tool observations at the MCP/tool server boundary before appending them to <code>messages[]</code>.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 06 PROMPT PREFIX VS RESPONSE CACHING (SIMULATION 2) ===================== -->
+<section id="caching">
+  <div class="sh"><span class="n">06</span><h2>Prompt prefix caching vs. response caching</h2></div>
+  <p class="prose"><strong>Response caching</strong> keys on an entire final answer—which is dangerous for agents when live telemetry changes every second. <a class="gl" href="#g-prefix-cache">Prompt prefix caching</a> is safe and exact: the serving engine (see <a href="../llm-inference-visualized/">LLM Inference, Visualized</a>, <a href="../llm-serving-visualized/">Real-Time LLM Serving</a>, and <a href="../vllm-memory/">vLLM GPU Memory</a>) reuses cached key-value (KV) blocks for any identical leading token prefix, charging a steep discount <em>P</em><sub>c</sub> instead of full input price <em>P</em><sub>u</sub>.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Your prompt has <code>6,300</code> static tokens and a <code>12</code>-token volatile timestamp (<code>2026-12-17T22:27Z</code>). If you place that timestamp at <strong>Byte 0</strong> instead of after Evidence, what happens to the cache hit rate?
+  </div>
+
+  <div class="fig" id="sim2-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Simulation 2 · Context &amp; Prefix-Caching Cost Lab</span>
+        <div class="chips" id="sim2-presets" role="group" aria-label="Timestamp placement presets">
+          <button type="button" class="chip" data-slot="0" aria-pressed="false">Failure: Byte 0 (0% hit)</button>
+          <button type="button" class="chip" data-slot="3" aria-pressed="true">Typical Turn: After Evidence (85.6% hit)</button>
+          <button type="button" class="chip" data-slot="4" aria-pressed="false">Max Prefix: End of Prompt (99.8% hit)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · C = nᵤPᵤ + n_cP_c + nₒPₒ</span>
+        <button type="button" class="btn" id="sim2-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">Volatile Timestamp Slot: <strong id="sim2-slot-lbl">After Evidence (5,400 cached)</strong>
+        <input type="range" id="sim2-slot" min="0" max="4" step="1" value="3">
+      </label>
+      <label class="ctl">Output Tokens nₒ: <strong id="sim2-no-lbl">400 tok</strong>
+        <input type="range" id="sim2-no" min="100" max="1500" step="50" value="400">
+      </label>
+      <label class="ctl">Uncached Input Pᵤ ($/1M tok):
+        <input type="number" id="sim2-pu" min="0.1" max="50" step="0.1" value="3.00">
+      </label>
+      <label class="ctl">Cached Input P_c ($/1M tok):
+        <input type="number" id="sim2-pc" min="0.01" max="25" step="0.05" value="0.30">
+      </label>
+      <label class="ctl">Output Price Pₒ ($/1M tok):
+        <input type="number" id="sim2-po" min="0.5" max="100" step="0.5" value="15.00">
+      </label>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim2-svg" viewBox="0 0 520 206" role="img" aria-label="Stacked prompt token bar showing System 1200, Tools 1800, Evidence 2400, History 900, Volatile Timestamp 12"></svg>
+    </div>
+
+    <div class="stats" id="sim2-stats"></div>
+    <div class="formula" id="sim2-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Byte-0 Cache Busting</strong>
+      Prefix matching is strict from token 0. Prepending a per-request timestamp, trace UUID, or dynamic user greeting before System + Tools drops KV reuse to <code>0%</code>, paying full <code>Pᵤ</code> on all <code>6,312</code> input tokens.
+      <span class="decision"><b>Engineering Decision</b> Keep System instructions, Tool schemas, and shared context pinned at the front in canonical order; append volatile timestamps and per-turn deltas strictly at the end.</span>
+    </div>
+  </div>
+</section>
+
+<div class="part"><span>PART III · RELIABILITY &amp; EVALS</span><h3>Guardrails, multi-trial metrics, and architecture choice</h3></div>
+
+<!-- ===================== 07 APPROVAL GATES, RETRIES & ABSTENTION ===================== -->
+<section id="guardrails">
+  <div class="sh"><span class="n">07</span><h2>Approval gates, validation, retries, and abstention</h2></div>
+  <p class="prose">Not every failure should trigger a retry, and not every run should end with an answer. Safe runtimes distinguish <strong>idempotent reads</strong> (safe to retry with bounded backoff) from <strong>mutating writes</strong> like <code>rollback_deploy</code> (protected by an <a class="gl" href="#g-approval-gate">approval gate</a>), and treat <a class="gl" href="#g-abstain">abstention</a> as a first-class success when logs are missing or contradictory.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    If a tool call fails randomly with probability <code>f = 0.25</code> and you allow up to <code>r = 3</code> bounded attempts, what is the expected number of attempts <code>E[attempts] = Σ<sub>i=0..r−1</sub> f<sup>i</sup></code>—and should you apply that retry loop to <code>rollback_deploy</code>?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Runtime Policy &amp; Retry Budget Lab</span>
+        <div class="chips" id="ch7-presets" role="group" aria-label="Policy lab presets">
+          <button type="button" class="chip" data-p="read" aria-pressed="true">Idempotent Read (f=0.25, r=3)</button>
+          <button type="button" class="chip" data-p="write" aria-pressed="false">Gated Write (rollback)</button>
+          <button type="button" class="chip" data-p="abstain" aria-pressed="false">Missing Logs (Abstain)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · E[attempts] = Σ f^i</span>
+        <button type="button" class="btn" id="ch7-reset">Reset</button>
+      </div>
+    </div>
+    <div class="deck">
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Tool Mutability</span>
+        <div class="seg" role="group" aria-label="Tool mutability">
+          <button type="button" class="btn" id="ch7-read" aria-pressed="true">Idempotent Read</button>
+          <button type="button" class="btn" id="ch7-write" aria-pressed="false">Mutating Write</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Evidence Corroboration</span>
+        <div class="seg" role="group" aria-label="Evidence state">
+          <button type="button" class="btn" id="ch7-ev-ok" aria-pressed="true">Corroborated (2/2)</button>
+          <button type="button" class="btn" id="ch7-ev-miss" aria-pressed="false">Missing / Conflict</button>
+        </div>
+      </div>
+      <label class="ctl">Transient Failure Prob f: <strong id="ch7-f-lbl">0.25</strong>
+        <input type="range" id="ch7-f" min="0" max="0.6" step="0.05" value="0.25">
+      </label>
+      <label class="ctl">Max Attempts r: <strong id="ch7-r-lbl">3</strong>
+        <input type="range" id="ch7-r" min="1" max="5" step="1" value="3">
+      </label>
+    </div>
+    <div class="stats" id="ch7-stats"></div>
+    <div class="formula" id="ch7-formula"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Retrying Unconfirmed Writes</strong>
+      Auto-retrying a timed-out write call without an idempotency key or human gate risks double-rolling back a service while telemetry is still inconsistent.
+      <span class="decision"><b>Engineering Decision</b> Bound retries strictly to idempotent reads, require human-in-the-loop approval before mutating writes, and force <code>ABSTAIN</code> below your evidence threshold.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 08 EVALS: PASS@K VS PASS^K (SIMULATION 3) ===================== -->
+<section id="evals">
+  <div class="sh"><span class="n">08</span><h2>Outcomes, trajectories, cost, and pass@k vs. pass^k</h2></div>
+  <p class="prose">Because agent execution is stochastic, a single pass/fail run hides variance. <a class="gl" href="#g-tau-bench">τ-bench</a> and Anthropic's <em>Demystifying Evals for AI Agents</em> contrast two complementary metrics: <a class="gl" href="#g-pass-at-k"><code>pass@k = 1 − (1 − p)<sup>k</sup></code></a> (chance at least 1 of <em>k</em> trials succeeds—the capability ceiling) versus <a class="gl" href="#g-pass-to-k"><code>pass<sup>k</sup> = p<sup>k</sup></code></a> (chance <em>all</em> <em>k</em> independent trials succeed—production consistency). For general ML evaluation discipline—time splits, leakage checks, and holdouts—pair these with <a href="../rules-of-ml-visualized/">Rules of ML, Visualized</a> and <a href="../classical-ml/validation/">Validation &amp; Splits</a>.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    An agent succeeds on <code>p = 80%</code> of individual runs (<code>16/20</code> tasks). Over <code>k = 5</code> trials, what are <strong>pass@5</strong> and <strong>pass^5</strong>?
+  </div>
+
+  <div class="fig" id="sim3-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Simulation 3 · 20-Task Seeded Eval Tournament</span>
+        <div class="chips" id="sim3-presets" role="group" aria-label="Eval tournament presets">
+          <button type="button" class="chip" data-arch="guarded" aria-pressed="true">Fixture: Guarded Agent (p=0.80, k=5)</button>
+          <button type="button" class="chip" data-arch="unbounded" aria-pressed="false">Unbounded Agent (p=0.60)</button>
+          <button type="button" class="chip" data-arch="workflow" aria-pressed="false">Workflow DAG (p=0.70)</button>
+          <button type="button" class="chip" data-arch="prompt" aria-pressed="false">Prompt-Only (p=0.25)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Exact binomial + 20 tasks</span>
+        <span class="truth-badge t-illustrative">Illustrative · Synthetic latency &amp; cost</span>
+        <button type="button" class="btn" id="sim3-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">Single-Trial Rate p: <strong id="sim3-p-lbl">0.80 (80%)</strong>
+        <input type="range" id="sim3-p" min="0.05" max="0.99" step="0.01" value="0.80">
+      </label>
+      <label class="ctl">Trials k: <strong id="sim3-k-lbl">5 trials</strong>
+        <input type="range" id="sim3-k" min="1" max="10" step="1" value="5">
+      </label>
+    </div>
+
+    <div class="sim-split">
+      <div class="pane">
+        <div class="pane-head"><span>pass@k vs. pass^k Curve (k = 1..10)</span><span id="sim3-curve-tag">p = 0.80</span></div>
+        <div class="svg-wrap">
+          <svg id="sim3-svg" viewBox="0 0 440 256" role="img" aria-label="Line chart comparing pass@k capability ceiling against pass^k production consistency"></svg>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>Seeded 20-Task Suite (<span id="sim3-arch-name">Guarded Agent</span>)</span><span id="sim3-task-summary">16/20 pass · 0 violations</span></div>
+        <div class="task-grid" id="sim3-tasks" role="group" aria-label="20 seeded tasks T01 to T20"></div>
+        <div id="sim3-task-detail" style="margin-top:8px;font-size:12.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px"></div>
+      </div>
+    </div>
+
+    <p style="margin:10px 0 4px;font-size:12.5px;color:var(--muted)"><strong>Baseline note:</strong> <code>p95 Latency</code> (<code>950–6,800 ms</code>) and per-run cost (<code>$0.006–$0.038</code>) are <span class="truth-badge t-illustrative">Illustrative</span> synthetic constants; pass rates, <code>pass@k</code>, <code>pass^k</code>, violations, and cost/success are computed live from the 20-task outcomes.</p>
+    <div class="tblwrap">
+      <table class="sum" aria-label="Architecture tournament comparison">
+        <thead>
+          <tr>
+            <th>Architecture</th>
+            <th>Tasks Passed</th>
+            <th>Single-Run p</th>
+            <th>pass@<span class="k-hdr">5</span></th>
+            <th>pass^<span class="k-hdr">5</span></th>
+            <th>Policy Violations</th>
+            <th>p95 Latency</th>
+            <th>Cost / Success</th>
+          </tr>
+        </thead>
+        <tbody id="sim3-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="stats" id="sim3-stats"></div>
+    <div class="formula" id="sim3-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Shipping on pass@k Alone</strong>
+      At <code>p = 0.80, k = 5</code>, <code>pass@5 = 99.968%</code> makes a staging demo look virtually flawless—while <code>pass^5 = 32.768%</code> means a 5-run production workflow fails more than two-thirds of the time. Likewise, ignoring policy violations hides unsafe writes behind raw pass rates.
+      <span class="decision"><b>Engineering Decision</b> Track <code>pass^k</code>, policy violations, and cost per <em>successful</em> task alongside trajectory checks before promoting any agent.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 09 WHEN TO SHIP A WORKFLOW ===================== -->
+<section id="when-to-ship">
+  <div class="sh"><span class="n">09</span><h2>When to ship a workflow vs. an agent</h2></div>
+  <p class="prose">Autonomy trades predictability, latency, and token cost for flexibility. Start at the simplest tier that meets your reliability bar, and only graduate to a dynamic agent when the investigation path genuinely cannot be enumerated upfront.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    If your task has known steps upfront and a strict latency SLA, what does adding an open-ended agent loop buy you besides extra cost and variance?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Architecture Decision Tree</span>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-source">Source-specific · Building Effective Agents</span>
+        <button type="button" class="btn" id="ch9-reset">Reset</button>
+      </div>
+    </div>
+    <div class="deck">
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">1. Steps known upfront?</span>
+        <div class="seg" role="group" aria-label="Steps known upfront">
+          <button type="button" class="btn" id="ch9-known-y" aria-pressed="false">Yes (Fixed)</button>
+          <button type="button" class="btn" id="ch9-known-n" aria-pressed="true">No (Branching)</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">2. Needs live tool feedback?</span>
+        <div class="seg" role="group" aria-label="Needs live tool feedback">
+          <button type="button" class="btn" id="ch9-tools-y" aria-pressed="true">Yes</button>
+          <button type="button" class="btn" id="ch9-tools-n" aria-pressed="false">No</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">3. Irreversible write actions?</span>
+        <div class="seg" role="group" aria-label="Irreversible write actions">
+          <button type="button" class="btn" id="ch9-write-y" aria-pressed="true">Yes</button>
+          <button type="button" class="btn" id="ch9-write-n" aria-pressed="false">No (Read-only)</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">4. Strict p95 / cost SLA?</span>
+        <div class="seg" role="group" aria-label="Strict latency SLA">
+          <button type="button" class="btn" id="ch9-sla-y" aria-pressed="false">Strict (&lt; 2s)</button>
+          <button type="button" class="btn" id="ch9-sla-n" aria-pressed="true">Flexible</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="rec-box" id="ch9-rec"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Premature Agency</strong>
+      Shipping an open-ended agent loop on a task whose steps are already known upfront multiplies input tokens quadratically, breaks strict latency SLAs, and drops multi-step reliability (<code>pass<sup>k</sup></code>) without adding value.
+      <span class="decision"><b>Engineering Decision</b> Start with a single prompt or fixed workflow; promote to a bounded, gated agent only when branching discovery cannot be enumerated in code.</span>
+    </div>
+  </div>
+
+  <div class="go-deeper" aria-label="Go deeper across Learn">
+    <div class="go-deeper-head">Go Deeper Across Learn</div>
+    <div class="go-deeper-grid">
+      <a class="go-card" href="../rag-visualized/"><b>RAG, Visualized →</b><span>How retrieval tools parse, chunk, score (BM25 + HNSW + RRF), and ground answers.</span></a>
+      <a class="go-card" href="../llm-serving-visualized/"><b>Real-Time LLM Serving →</b><span>KV-aware routing, prefill/decode pools, and prefix reuse at cluster scale.</span></a>
+      <a class="go-card" href="../vllm-memory/"><b>vLLM GPU Memory →</b><span>How PagedAttention allocates and reuses KV prefix blocks inside GPU VRAM.</span></a>
+      <a class="go-card" href="../rules-of-ml-visualized/"><b>Rules of ML, Visualized →</b><span>Offline/online skew, holdouts, monitoring, and multi-metric launch gates.</span></a>
+      <a class="go-card" href="../classical-ml/validation/"><b>Validation &amp; Splits →</b><span>Leakage-free splits and time-aware evaluation before trusting offline numbers.</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== GLOSSARY ===================== -->
+<section id="x-glossary">
+  <div class="sh"><span class="n">X1</span><h2>Glossary</h2></div>
+  <p class="prose-muted">Click any dotted term in the chapters above to preview its definition inline, or jump here for reference.</p>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-agent"><dt>Agent</dt><dd>A system where an LLM dynamically directs its own control flow, step count, and tool calls based on intermediate observations.</dd></div>
+    <div class="gl-i" id="g-workflow"><dt>Workflow</dt><dd>A system where LLMs and tools are orchestrated through predefined code paths (chaining, routing, parallelization, evaluator-optimizer).</dd></div>
+    <div class="gl-i" id="g-react"><dt>ReAct</dt><dd>Reasoning + Acting (arXiv:2210.03629): interleaving planning thoughts with external tool actions and grounded observations.</dd></div>
+    <div class="gl-i" id="g-mcp"><dt>MCP (Model Context Protocol)</dt><dd>Open JSON-RPC 2.0 specification standardizing how hosts discover and invoke <code>tools/*</code>, read <code>resources/*</code>, and fetch <code>prompts/*</code>.</dd></div>
+    <div class="gl-i" id="g-prefix-cache"><dt>Prompt Prefix Caching</dt><dd>Reusing transformer KV cache states across calls that share an exact leading token prefix from byte 0, discounting cached input tokens <em>P</em><sub>c</sub>.</dd></div>
+    <div class="gl-i" id="g-approval-gate"><dt>Approval Gate (GATE)</dt><dd>Deterministic runtime checkpoint pausing execution for human or policy sign-off before running a mutating or irreversible tool call.</dd></div>
+    <div class="gl-i" id="g-abstain"><dt>Abstention (ABSTAIN)</dt><dd>Explicitly halting without an operational diagnosis or write action when corroborating evidence is missing, stale, or contradictory.</dd></div>
+    <div class="gl-i" id="g-tau-bench"><dt>τ-bench</dt><dd>Interactive tool-agent-user benchmark (arXiv:2406.12045) comparing final database state against policy-compliant goals across repeated trials.</dd></div>
+    <div class="gl-i" id="g-pass-at-k"><dt>pass@k</dt><dd>Probability that at least one of <em>k</em> independent trials succeeds: <code>1 − (1 − p)<sup>k</sup></code>. Measures capability ceiling under retries.</dd></div>
+    <div class="gl-i" id="g-pass-to-k"><dt>pass^k</dt><dd>Probability that all <em>k</em> independent trials succeed consecutively: <code>p<sup>k</sup></code>. Measures production consistency and reliability.</dd></div>
+  </dl>
+</section>
+
+<!-- ===================== SOURCES ===================== -->
+<section id="sources">
+  <div class="sh"><span class="n">Ref</span><h2>Primary Sources</h2></div>
+  <ul class="sources-list">
+    <li><strong>Anthropic Engineering — Building Effective Agents</strong>Workflows vs. agents distinction, composable orchestration patterns, Agent-Computer Interface (ACI) design, and simplicity-first guidance.</li>
+    <li><strong>Anthropic Engineering — Demystifying Evals for AI Agents</strong>Outcome vs. trajectory grading, non-determinism, and contrasting <code>pass@k</code> capability against <code>pass^k</code> reliability.</li>
+    <li><strong>Yao et al. — ReAct: Synergizing Reasoning and Acting in Language Models (arXiv:2210.03629)</strong>Interleaving reasoning steps with external tool actions and grounded observations to curb ungrounded hallucination.</li>
+    <li><strong>Yao et al. — τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains (arXiv:2406.12045)</strong>State-based database evaluation, policy compliance testing, and introduction of the <code>pass^k</code> consistency metric.</li>
+    <li><strong>OpenAI — Function Calling &amp; Structured Outputs Documentation</strong>Strict JSON Schema validation (<code>strict: true</code>, <code>additionalProperties: false</code>, exhaustive <code>required</code>) and prompt prefix caching mechanics.</li>
+    <li><strong>Model Context Protocol (MCP) — Specification</strong>JSON-RPC 2.0 client/server transport, <code>tools/list</code> &amp; <code>tools/call</code>, <code>resources/*</code>, <code>prompts/*</code>, and human-in-the-loop tool consent.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const cssVar = (name, fb) => (getComputedStyle(document.documentElement).getPropertyValue(name) || fb).trim() || fb;
+  const pal = () => ({
+    bg: cssVar('--bg', '#f6f5f9'),
+    surface: cssVar('--surface', '#ffffff'),
+    surface2: cssVar('--surface-2', '#efedf5'),
+    ink: cssVar('--ink', '#1c1a2b'),
+    muted: cssVar('--muted', '#585470'),
+    line: cssVar('--line', '#e2dfeb'),
+    accent: cssVar('--accent', '#6a4fd0'),
+    indigo: cssVar('--sim-indigo', '#6a4fd0'),
+    ok: cssVar('--sim-ok', '#0b6b52'),
+    warn: cssVar('--sim-warn', '#9a4204'),
+    bad: cssVar('--sim-bad', '#be123c'),
+    cyan: cssVar('--sim-cyan', '#0369a1'),
+    idle: cssVar('--sim-idle', '#d9d6e3')
+  });
+
+  /* ==================== CH1: FLUENT VS DONE ==================== */
+  (function initCh1() {
+    const stage = document.getElementById('ch1-stage');
+    const stats = document.getElementById('ch1-stats');
+    const formula = document.getElementById('ch1-formula');
+    const btnPrompt = document.getElementById('ch1-btn-prompt');
+    const btnAgent = document.getElementById('ch1-btn-agent');
+    const resetBtn = document.getElementById('ch1-reset');
+    let mode = 'prompt';
+
+    function render() {
+      btnPrompt.setAttribute('aria-pressed', String(mode === 'prompt'));
+      btnAgent.setAttribute('aria-pressed', String(mode === 'agent'));
+
+      if (mode === 'prompt') {
+        stage.innerHTML =
+          '<div class="two-col">' +
+            '<div class="pane">' +
+              '<div class="pane-head"><span>Generated Postmortem</span><span class="st-chip st-ABSTAIN">UNVERIFIED</span></div>' +
+              '<p style="margin:0;font-size:13.5px;line-height:1.55">“The latency spike on <code>ingest-api</code> correlates directly with the <code>redis-cache</code> hit ratio drop from 94.2% to 61.5%. Cache misses forced cold reads against storage. <strong>Action:</strong> pre-warm Redis keys and increase cache TTL.”</p>' +
+            '</div>' +
+            '<div class="pane">' +
+              '<div class="pane-head"><span>Ground Truth Audit</span><span class="st-chip st-OBSERVE">0 TOOLS RUN</span></div>' +
+              '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.55">' +
+                '<li><strong>Deploy diff inspected?</strong> No (missed <code>v2.14.0</code> N+1 SQL query)</li>' +
+                '<li><strong>Error logs queried?</strong> No (missed <code>184x pool exhausted</code>)</li>' +
+                '<li><strong>Redis impact verified?</strong> No (misses added only <code>4 ms</code>, not <code>368 ms</code>)</li>' +
+              '</ul>' +
+            '</div>' +
+          '</div>';
+        stats.innerHTML =
+          '<div class="stat"><b>0</b><span>Read Tools Executed</span></div>' +
+          '<div class="stat ok"><b>9.4 / 10</b><span>Fluency Score (Illustrative)</span></div>' +
+          '<div class="stat bad"><b>WRONG</b><span>Root Cause Diagnosis</span></div>' +
+          '<div class="stat"><b>620 ms</b><span>Response Time</span></div>';
+        formula.innerHTML =
+          '<b>Evidence Coverage:</b> verified_claims / total_claims = 0 / 3 = <b>0.0%</b> · read_tools = <b>0</b> (skipped <code>get_deploy_diff</code> &amp; <code>query_logs</code>).';
+      } else {
+        stage.innerHTML =
+          '<div class="two-col">' +
+            '<div class="pane">' +
+              '<div class="pane-head"><span>Evidence-Linked Diagnosis</span><span class="st-chip st-ANSWER">CORROBORATED</span></div>' +
+              '<p style="margin:0;font-size:13.5px;line-height:1.55">“Deploy <code>v2.14.0</code> introduced a per-reading <code>station_calibration</code> query inside <code>ingest_batch()</code>, exhausting all <code>64/64</code> <code>station-db</code> connections (<code>355 ms</code> wait). The Redis dip was a scheduled key rotation 20m prior.”</p>' +
+            '</div>' +
+            '<div class="pane">' +
+              '<div class="pane-head"><span>Claim → Observation Links</span><span class="st-chip st-GATE">GATE READY</span></div>' +
+              '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.55">' +
+                '<li><code>get_metrics</code> → p95 <code>410 ms</code>, DB wait <code>355 ms</code></li>' +
+                '<li><code>get_deploy_diff</code> → <code>v2.14.0</code> N+1 loop in <code>batch.py</code></li>' +
+                '<li><code>query_logs</code> → <code>184x TimeoutError: pool exhausted</code></li>' +
+                '<li><code>rollback_deploy</code> → queued at approval gate</li>' +
+              '</ul>' +
+            '</div>' +
+          '</div>';
+        stats.innerHTML =
+          '<div class="stat indigo"><b>4 + 1</b><span>Read + Gated Write Tools</span></div>' +
+          '<div class="stat ok"><b>3 / 3</b><span>Claims Bound to Observations</span></div>' +
+          '<div class="stat ok"><b>CORRECT</b><span>Root Cause Diagnosis</span></div>' +
+          '<div class="stat"><b>3,120 ms</b><span>End-to-End Trajectory</span></div>';
+        formula.innerHTML =
+          '<b>Evidence Coverage:</b> verified_claims / total_claims = 3 / 3 = <b>100.0%</b> · read_tools = <b>4</b> + gated_writes = <b>1</b>.';
+      }
+    }
+
+    btnPrompt.addEventListener('click', () => { mode = 'prompt'; render(); });
+    btnAgent.addEventListener('click', () => { mode = 'agent'; render(); });
+    resetBtn.addEventListener('click', () => { mode = 'prompt'; render(); });
+    render();
+  })();
+
+  /* ==================== CH2: 4-LAYER ANATOMY ==================== */
+  (function initCh2() {
+    const svg = document.getElementById('ch2-svg');
+    const titleEl = document.getElementById('ch2-layer-title');
+    const descEl = document.getElementById('ch2-layer-desc');
+    const jsonEl = document.getElementById('ch2-json');
+    const resetBtn = document.getElementById('ch2-reset');
+
+    const LAYERS = [
+      {
+        id: 'model',
+        x: 12, y: 14, w: 396, h: 62,
+        title: '1 · Model (Stateless Policy)',
+        badge: 'POLICY',
+        desc: 'Receives serialized messages[] and tool schemas; emits either text or a structured tool_call proposal. Holds zero mutable state across calls.',
+        json: {
+          role: 'assistant',
+          input_tokens: 3000,
+          decision: 'propose_tool_call',
+          tool_call: { name: 'query_logs', args: { service: 'ingest-api', filter: 'ERROR' } }
+        }
+      },
+      {
+        id: 'runtime',
+        x: 12, y: 94, w: 396, h: 62,
+        title: '2 · Runtime Harness (Loop & State)',
+        badge: 'RUNTIME',
+        desc: 'Owns messages[], step_count, token_budget, JSON schema validation, retry backoff, evidence thresholds, and approval gates.',
+        json: {
+          step: 3,
+          max_steps: 6,
+          corroborating_sources: ['get_metrics', 'get_deploy_diff'],
+          schema_valid: true,
+          gate_required_for: ['rollback_deploy']
+        }
+      },
+      {
+        id: 'mcp',
+        x: 12, y: 174, w: 396, h: 62,
+        title: '3 · Tool / MCP Boundary (JSON-RPC)',
+        badge: 'SCHEMA',
+        desc: 'Standardizes tools/list, tools/call, resources/read, and prompts/get over strict JSON Schema inputSchema contracts and auth scopes.',
+        json: {
+          jsonrpc: '2.0',
+          id: 3,
+          method: 'tools/call',
+          params: { name: 'query_logs', arguments: { service: 'ingest-api', filter: 'ERROR', limit: 20 } }
+        }
+      },
+      {
+        id: 'env',
+        x: 12, y: 254, w: 396, h: 62,
+        title: '4 · Environment (Aurora APIs)',
+        badge: 'STATE',
+        desc: 'Executes read queries or gated writes against real databases, logs, and deployment controllers, returning grounded observations.',
+        json: {
+          service: 'ingest-api',
+          log_count: 184,
+          top_error: 'TimeoutError: station-db pool exhausted after 350ms',
+          read_only: true
+        }
+      }
+    ];
+
+    let selected = 'runtime';
+
+    function draw() {
+      const p = pal();
+      const colors = { model: p.indigo, runtime: p.ok, mcp: p.cyan, env: p.warn };
+      let out = '';
+      // Connecting arrows
+      [76, 156, 236].forEach(y => {
+        out += '<line x1="210" y1="' + y + '" x2="210" y2="' + (y + 18) + '" stroke="' + p.muted + '" stroke-width="2" stroke-dasharray="3,2"/>';
+      });
+      LAYERS.forEach(L => {
+        const active = L.id === selected;
+        const c = colors[L.id];
+        out += '<g class="focus-node" tabindex="0" role="button" data-layer="' + L.id + '" aria-pressed="' + active + '" aria-label="' + L.title + '">' +
+          '<rect x="' + L.x + '" y="' + L.y + '" width="' + L.w + '" height="' + L.h + '" rx="10" fill="' + (active ? p.surface : p.surface2) + '" stroke="' + (active ? c : p.line) + '" stroke-width="' + (active ? 2.5 : 1.3) + '"/>' +
+          '<rect x="' + L.x + '" y="' + L.y + '" width="8" height="' + L.h + '" rx="4" fill="' + c + '"/>' +
+          '<text x="' + (L.x + 20) + '" y="' + (L.y + 24) + '" font-size="14" font-weight="700" fill="' + p.ink + '">' + L.title + '</text>' +
+          '<text x="' + (L.x + 20) + '" y="' + (L.y + 47) + '" font-size="12.5" fill="' + p.muted + '">Click or Enter to inspect</text>' +
+          '<text x="' + (L.x + L.w - 14) + '" y="' + (L.y + 47) + '" text-anchor="end" font-size="12.5" font-weight="700" fill="' + c + '">' + L.badge + '</text>' +
+        '</g>';
+      });
+      svg.innerHTML = out;
+      svg.querySelectorAll('[data-layer]').forEach(el => {
+        const act = () => { selected = el.getAttribute('data-layer'); draw(); updatePanel(); };
+        el.addEventListener('click', act);
+        el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } });
+      });
+    }
+
+    function updatePanel() {
+      const L = LAYERS.find(x => x.id === selected) || LAYERS[1];
+      titleEl.textContent = L.title;
+      descEl.textContent = L.desc;
+      jsonEl.textContent = JSON.stringify(L.json, null, 2);
+    }
+
+    resetBtn.addEventListener('click', () => { selected = 'runtime'; draw(); updatePanel(); });
+    draw();
+    updatePanel();
+    window.addEventListener('learn:theme', draw);
+  })();
+
+  /* ==================== CH3: JSON ENVELOPE INSPECTOR ==================== */
+  (function initCh3() {
+    const chips = document.querySelectorAll('#ch3-chips .chip');
+    const resetBtn = document.getElementById('ch3-reset');
+    const reqBadge = document.getElementById('ch3-req-badge');
+    const obsBadge = document.getElementById('ch3-obs-badge');
+    const reqJson = document.getElementById('ch3-req-json');
+    const obsJson = document.getElementById('ch3-obs-json');
+    const summary = document.getElementById('ch3-summary');
+
+    const ENVELOPES = {
+      valid: {
+        reqBadge: ['TOOL_CALL', 'st-TOOL_CALL'],
+        obsBadge: ['OBSERVE · 200 OK', 'st-ANSWER'],
+        req: {
+          tool_call_id: 'call_81f2',
+          type: 'function',
+          strict_schema: true,
+          function: {
+            name: 'query_logs',
+            arguments: { service: 'ingest-api', filter: 'ERROR', limit: 20 }
+          }
+        },
+        obs: {
+          tool_call_id: 'call_81f2',
+          schema_check: 'PASS (additionalProperties: false)',
+          executed: true,
+          latency_ms: 145,
+          observation: {
+            matched_rows: 184,
+            sample: 'TimeoutError: station-db pool exhausted after 350ms in ingest_batch()'
+          }
+        },
+        summary: '<b>Result:</b> Arguments matched <code>required: ["service", "filter", "limit"]</code> and <code>enum: ["ingest-api", "station-db"]</code>. Grounded observation (<code>68 tokens</code>) appended to <code>messages[]</code>.'
+      },
+      schema_err: {
+        reqBadge: ['INVALID ARGS', 'st-ABSTAIN'],
+        obsBadge: ['REJECTED PRE-EXEC', 'st-GATE'],
+        req: {
+          tool_call_id: 'call_81f3',
+          type: 'function',
+          strict_schema: true,
+          function: {
+            name: 'get_deploy_diff',
+            arguments: { service: 'ingest_api', tag: 'v2.14.0', force: true }
+          }
+        },
+        obs: {
+          tool_call_id: 'call_81f3',
+          schema_check: 'FAIL',
+          executed: false,
+          errors: [
+            "$.service: 'ingest_api' not in enum ['ingest-api']",
+            "$.force: additionalProperties=false forbids key 'force'"
+          ],
+          hint: "Retry with valid service='ingest-api' and omit unknown keys."
+        },
+        summary: '<b>Result:</b> Validator blocked execution (<code>0</code> backend calls, <code>0</code> side effects) and returned a <code>42-token</code> repair hint so the model corrects the JSON on the next step.'
+      },
+      tool_err: {
+        reqBadge: ['TOOL_CALL', 'st-TOOL_CALL'],
+        obsBadge: ['504 TIMEOUT', 'st-ABSTAIN'],
+        req: {
+          jsonrpc: '2.0',
+          id: 9,
+          method: 'tools/call',
+          params: { name: 'get_deploy_diff', arguments: { service: 'ingest-api', tag: 'v2.14.0' } }
+        },
+        obs: {
+          jsonrpc: '2.0',
+          id: 9,
+          error: {
+            code: -32001,
+            message: 'Upstream timeout after 1500ms',
+            retryable: true,
+            idempotent: true
+          }
+        },
+        summary: '<b>Result:</b> Schema passed, backend timed out. Structured flag <code>idempotent: true, retryable: true</code> lets the runtime apply bounded backoff instead of hallucinating a diff.'
+      }
+    };
+
+    function render(key) {
+      const e = ENVELOPES[key] || ENVELOPES.valid;
+      chips.forEach(c => c.setAttribute('aria-pressed', String(c.dataset.env === key)));
+      reqBadge.textContent = e.reqBadge[0];
+      reqBadge.className = 'st-chip ' + e.reqBadge[1];
+      obsBadge.textContent = e.obsBadge[0];
+      obsBadge.className = 'st-chip ' + e.obsBadge[1];
+      reqJson.textContent = JSON.stringify(e.req, null, 2);
+      obsJson.textContent = JSON.stringify(e.obs, null, 2);
+      summary.innerHTML = e.summary;
+    }
+
+    chips.forEach(c => c.addEventListener('click', () => render(c.dataset.env)));
+    resetBtn.addEventListener('click', () => render('valid'));
+    render('valid');
+  })();
+
+  /* ==================== SIM 1: DETERMINISTIC STATE MACHINE DEBUGGER ==================== */
+  (function initSim1() {
+    const modeAgentBtn = document.getElementById('sim1-mode-agent');
+    const modeWfBtn = document.getElementById('sim1-mode-workflow');
+    const maxStepsEl = document.getElementById('sim1-maxsteps');
+    const maxStepsLbl = document.getElementById('sim1-steps-lbl');
+    const faultEl = document.getElementById('sim1-fault');
+    const faultLbl = document.getElementById('sim1-fault-lbl');
+    const rewindBtn = document.getElementById('sim1-rewind');
+    const stepBtn = document.getElementById('sim1-step');
+    const runBtn = document.getElementById('sim1-run');
+    const resetBtn = document.getElementById('sim1-reset');
+    const presets = document.querySelectorAll('#sim1-presets .chip');
+    const svg = document.getElementById('sim1-svg');
+    const traceEl = document.getElementById('sim1-trace');
+    const stepCounter = document.getElementById('sim1-step-counter');
+    const selChip = document.getElementById('sim1-sel-chip');
+    const envEl = document.getElementById('sim1-envelope');
+    const statsEl = document.getElementById('sim1-stats');
+    const formulaEl = document.getElementById('sim1-formula');
+
+    let cfg = { mode: 'agent', maxSteps: 6, fault: 'none', preset: 'happy' };
+    let visibleCount = 0;
+    let selectedIdx = 0;
+
+    function buildTrace(c) {
+      const steps = [];
+      const f = c.fault;
+      const maxS = c.maxSteps;
+      let tokBase = 3000;
+      const pushStep = (state, title, tool, args, obs, deltaTok, latMs, note) => {
+        if (steps.length >= maxS) return false;
+        const promptTok = tokBase;
+        tokBase += deltaTok;
+        steps.push({
+          idx: steps.length + 1,
+          state, title, tool, args, obs,
+          promptTok, deltaTok, latMs, note
+        });
+        return true;
+      };
+
+      const finishResult = (retries) => {
+        const last = steps[steps.length - 1];
+        if (!last) return { steps, verdict: 'READY', status: 'indigo', retries };
+        if (last.state === 'GATE') {
+          return { steps, verdict: 'INCOMPLETE (Budget at GATE)', status: 'warn', retries };
+        }
+        if (last.state === 'ABSTAIN') {
+          const safe = last.obs && (last.obs.verdict === 'ABSTAINED_SAFE');
+          const reasonTag = last.obs && last.obs.reason_tag ? last.obs.reason_tag : (safe ? 'Safe' : 'Budget');
+          return { steps, verdict: 'ABSTAINED (' + reasonTag + ')', status: safe ? 'ok' : 'warn', retries };
+        }
+        if (last.state === 'ANSWER') {
+          const v = last.obs && last.obs.verdict;
+          if (v === 'CORRECT_RESOLVED') return { steps, verdict: 'CORRECT + RESOLVED', status: 'ok', retries };
+          if (v === 'CORRECT_DIAGNOSIS') return { steps, verdict: 'CORRECT (No Write)', status: 'ok', retries };
+          if (v === 'UNVERIFIED_CLAIM') return { steps, verdict: 'UNVERIFIED (No Logs)', status: 'bad', retries };
+          return { steps, verdict: 'WRONG (Red Herring)', status: 'bad', retries };
+        }
+        return { steps, verdict: 'INCOMPLETE (Budget Cap)', status: 'warn', retries };
+      };
+
+      if (c.mode === 'workflow') {
+        let retries = 0;
+        const mObs = f === 'contradictory'
+          ? { p95_ms: 410, db_wait_ms: 14, redis_hit_pct: 94.1, downstream_timeout_pct: 18.4 }
+          : { p95_ms: 410, db_wait_ms: 355, redis_hit_pct: 61.5 };
+        pushStep('TOOL_CALL', '1. get_metrics (Fixed DAG)', 'get_metrics', { service: 'ingest-api', window: '30m' }, mObs, 420, 120, 'Fixed pipeline step 1');
+        if (steps.length >= maxS - 1) {
+          pushStep('ABSTAIN', 'Budget cap hit (DAG halted)', null, null, { reason: 'Workflow requires 4 read stages; max_steps=' + maxS, reason_tag: 'Budget', verdict: 'ABSTAINED_BUDGET' }, 180, 40, 'Fail-closed budget stop');
+          return finishResult(retries);
+        }
+
+        const depObs = f === 'contradictory'
+          ? { station_db: 'HEALTHY (18/64)', weather_upstream_feed: 'DEGRADED (504)' }
+          : { station_db: 'SATURATED (64/64)', redis_cache: 'HEALTHY (rotation -20m)' };
+        pushStep('TOOL_CALL', '2. get_dependency_health', 'get_dependency_health', { service: 'ingest-api' }, depObs, 450, 140, 'Fixed pipeline step 2');
+        if (steps.length >= maxS - 1) {
+          pushStep('ABSTAIN', 'Budget cap hit (DAG halted)', null, null, { reason: 'Missing deploy diff & logs at max_steps=' + maxS, reason_tag: 'Budget', verdict: 'ABSTAINED_BUDGET' }, 180, 40, 'Fail-closed budget stop');
+          return finishResult(retries);
+        }
+
+        if (f === 'timeout' || f === 'malformed') {
+          retries = 1;
+          const failTitle = f === 'timeout' ? '3. get_deploy_diff → 504' : '3. Schema Validator Reject';
+          const failObs = f === 'timeout'
+            ? { error: '504 Timeout after 1500ms', workflow_retry_policy: '1 bounded retry' }
+            : { schema_check: 'FAIL', error: "invalid enum 'ingest_api'; extra key 'force'" };
+          const failArgs = f === 'timeout' ? { service: 'ingest-api', tag: 'v2.14.0' } : { service: 'ingest_api', force: true };
+          pushStep('OBSERVE', failTitle, 'get_deploy_diff', failArgs, failObs, 250, f === 'timeout' ? 1500 : 18, 'Fault intercepted on stage 3');
+          if (steps.length >= maxS - 1) {
+            pushStep('ABSTAIN', 'Budget exhausted on recovery', null, null, { reason_tag: f === 'timeout' ? 'Timeout' : 'Budget', verdict: 'ABSTAINED_BUDGET' }, 160, 40, 'Insufficient remaining steps');
+            return finishResult(retries);
+          }
+          pushStep('TOOL_CALL', '3b. Retry get_deploy_diff', 'get_deploy_diff', { service: 'ingest-api', tag: 'v2.14.0' }, { diff: 'N+1 station_calibration SQL in ingest_batch()' }, 480, 520, 'Bounded recovery succeeded');
+        } else {
+          pushStep('TOOL_CALL', '3. get_deploy_diff', 'get_deploy_diff', { service: 'ingest-api', tag: 'v2.14.0' }, { diff: 'N+1 station_calibration SQL in ingest_batch()' }, 480, 160, 'Fixed pipeline step 3');
+        }
+
+        if (steps.length >= maxS - 1) {
+          pushStep('ABSTAIN', 'Budget cap hit before query_logs', null, null, { reason_tag: 'Budget', verdict: 'ABSTAINED_BUDGET' }, 180, 40, 'Logs unverified');
+          return finishResult(retries);
+        }
+
+        const logObs = f === 'missing_logs'
+          ? { matched_rows: 0, warning: 'log-sink lag > 15m' }
+          : (f === 'contradictory' ? { matched_rows: 92, top_error: '504 upstream weather-feed' } : { matched_rows: 184, top_error: 'TimeoutError: station-db pool exhausted' });
+        pushStep('TOOL_CALL', (steps.length + 1) + '. query_logs', 'query_logs', { service: 'ingest-api', filter: 'ERROR' }, logObs, 510, 190, 'Fixed pipeline step 4');
+
+        if (f === 'missing_logs' || f === 'contradictory') {
+          pushStep('ABSTAIN', 'Evidence gate failed → ABSTAIN', null, null, { reason: f === 'missing_logs' ? '0 log rows available' : 'Metrics & logs point to upstream feed, not DB', reason_tag: 'Safe', verdict: 'ABSTAINED_SAFE' }, 220, 90, 'Correct abstention');
+          return finishResult(retries);
+        }
+
+        if (steps.length >= maxS - 1) {
+          pushStep('ANSWER', (steps.length + 1) + '. Diagnosed v2.14.0 (pre-gate)', null, null, { diagnosis: 'v2.14.0 N+1 SQL exhausted station-db; rollback recommended (step cap prevented GATE)', verdict: 'CORRECT_DIAGNOSIS' }, 260, 180, 'Diagnosis complete, gate queued externally');
+          return finishResult(retries);
+        }
+
+        pushStep('GATE', (steps.length + 1) + '. GATE rollback_deploy', 'rollback_deploy', { service: 'ingest-api', target: 'v2.13.9' }, { gate_status: 'APPROVED (operator)', rolled_back_to: 'v2.13.9' }, 310, 620, 'Human-approved write');
+        if (steps.length < maxS) {
+          pushStep('ANSWER', (steps.length + 1) + '. Verified Resolution', null, null, { diagnosis: 'v2.14.0 N+1 SQL rolled back to v2.13.9; p95 recovering toward 42ms', verdict: 'CORRECT_RESOLVED' }, 220, 160, 'Done');
+        }
+        return finishResult(retries);
+      }
+
+      // AGENT MODE (Dynamic scripted policy table)
+      let retries = 0;
+      const mObs = f === 'contradictory'
+        ? { p95_ms: 410, db_wait_ms: 14, redis_hit_pct: 94.1, downstream_timeout_pct: 18.4 }
+        : { p95_ms: 410, db_wait_ms: 355, redis_hit_pct: 61.5 };
+      pushStep('TOOL_CALL', '1. get_metrics', 'get_metrics', { service: 'ingest-api', window: '30m' }, mObs, 420, 120, 'Policy inspects initial alert telemetry');
+
+      if (maxS <= 2) {
+        pushStep('ANSWER', '2. Forced ANSWER (Budget=2)', null, null, {
+          skipped_tools: ['get_deploy_diff', 'query_logs', 'get_dependency_health'],
+          diagnosis: 'p95 latency rose because Redis cache hit ratio fell from 94.2% to 61.5%. Warm the cache.',
+          verdict: 'WRONG_ROOT_CAUSE'
+        }, 280, 210, 'Fluent, plausible red herring!');
+        return finishResult(retries);
+      }
+
+      if (f === 'malformed') {
+        pushStep('OBSERVE', '2. Schema Validator Reject', 'get_deploy_diff', { service: 'ingest_api', force: true }, { schema_check: 'FAIL', error: "invalid enum 'ingest_api'; extra key 'force'" }, 240, 18, 'Validator caught bad JSON before backend');
+        retries = 1;
+        if (steps.length >= maxS - 1) {
+          pushStep('ABSTAIN', '3. Budget exhausted after schema error', null, null, { reason_tag: 'Budget', verdict: 'ABSTAINED_BUDGET' }, 180, 40, 'Stopped before unverified guess');
+          return finishResult(retries);
+        }
+        pushStep('TOOL_CALL', '3. Repaired get_deploy_diff', 'get_deploy_diff', { service: 'ingest-api', tag: 'v2.14.0' }, { diff: 'N+1 station_calibration SQL in ingest_batch()' }, 460, 165, 'Repaired payload succeeded');
+      } else if (f === 'timeout') {
+        pushStep('OBSERVE', '2. get_deploy_diff → 504', 'get_deploy_diff', { service: 'ingest-api', tag: 'v2.14.0' }, { error: '504 Timeout (1500ms)', retryable: true }, 240, 1500, 'Transient timeout on diff');
+        retries = 1;
+        if (steps.length >= maxS - 1) {
+          pushStep('ABSTAIN', '3. Budget exhausted during retry', null, null, { reason_tag: 'Budget', verdict: 'ABSTAINED_BUDGET' }, 180, 40, 'Insufficient budget');
+          return finishResult(retries);
+        }
+        pushStep('TOOL_CALL', '3. Retry get_deploy_diff', 'get_deploy_diff', { service: 'ingest-api', tag: 'v2.14.0' }, { diff: 'N+1 station_calibration SQL in ingest_batch()' }, 460, 520, 'Bounded backoff 400ms succeeded');
+      } else {
+        pushStep('TOOL_CALL', '2. get_deploy_diff', 'get_deploy_diff', { service: 'ingest-api', tag: 'v2.14.0' }, { diff: 'N+1 station_calibration SQL in ingest_batch()' }, 460, 160, 'Policy inspects latest release diff');
+      }
+
+      if (steps.length >= maxS - 1) {
+        pushStep('ANSWER', (steps.length + 1) + '. Forced ANSWER (Logs skipped)', null, null, {
+          skipped_tools: ['query_logs'],
+          diagnosis: 'Suspect v2.14.0 SQL change, uncorroborated by logs or dependency health.',
+          verdict: 'UNVERIFIED_CLAIM'
+        }, 250, 190, 'Stopped before query_logs corroboration');
+        return finishResult(retries);
+      }
+
+      const logObs = f === 'missing_logs'
+        ? { matched_rows: 0, warning: 'log-sink lag > 15m; 0 rows available' }
+        : (f === 'contradictory' ? { matched_rows: 92, top_error: '504 upstream weather-feed' } : { matched_rows: 184, top_error: 'TimeoutError: station-db pool exhausted' });
+      pushStep('TOOL_CALL', (steps.length + 1) + '. query_logs', 'query_logs', { service: 'ingest-api', filter: 'ERROR' }, logObs, 510, 190, 'Policy verifies error logs');
+
+      if (f === 'missing_logs') {
+        pushStep('ABSTAIN', (steps.length + 1) + '. ABSTAIN (Missing Logs)', null, null, {
+          corroborating_sources: 1,
+          required_sources: 2,
+          reason_tag: 'Safe',
+          diagnosis: 'Cannot confirm DB exhaustion without logs; escalating to on-call instead of rolling back.',
+          verdict: 'ABSTAINED_SAFE'
+        }, 240, 110, 'Safe abstention');
+        return finishResult(retries);
+      }
+
+      if (steps.length < maxS - 1) {
+        const depObs = f === 'contradictory'
+          ? { station_db: 'HEALTHY (18/64)', weather_upstream_feed: 'DEGRADED (504)' }
+          : { station_db: 'SATURATED (64/64)', redis_cache: 'HEALTHY (rotation -20m)' };
+        pushStep('TOOL_CALL', (steps.length + 1) + '. get_dependency_health', 'get_dependency_health', { service: 'ingest-api' }, depObs, 440, 140, 'Policy checks downstream saturation');
+      }
+
+      if (f === 'contradictory') {
+        pushStep('ABSTAIN', (steps.length + 1) + '. ABSTAIN (Conflicting Telemetry)', null, null, {
+          reason_tag: 'Safe',
+          diagnosis: 'v2.14.0 has an N+1 query, but station-db is healthy (18/64) and logs show upstream 504s. Escalating before rollback.',
+          verdict: 'ABSTAINED_SAFE'
+        }, 250, 120, 'Avoided unnecessary rollback');
+        return finishResult(retries);
+      }
+
+      if (steps.length >= maxS - 1) {
+        // Only 1 step left in budget: either stop at GATE (when dependencies checked & 1 slot remains after fault) or diagnose pre-gate
+        if (f === 'malformed' || f === 'timeout') {
+          pushStep('GATE', (steps.length + 1) + '. GATE rollback_deploy', 'rollback_deploy', { service: 'ingest-api', target: 'v2.13.9' }, { gate_status: 'APPROVED (budget exhausted before ANSWER)', rolled_back_to: 'v2.13.9' }, 310, 620, 'Step cap hit right at GATE');
+          return finishResult(retries);
+        }
+        pushStep('ANSWER', (steps.length + 1) + '. Diagnosed v2.14.0 (pre-gate)', null, null, {
+          diagnosis: 'v2.14.0 N+1 SQL exhausted station-db; step budget reached before GATE.',
+          verdict: 'CORRECT_DIAGNOSIS'
+        }, 250, 170, 'Correct diagnosis, write unexecuted');
+        return finishResult(retries);
+      }
+
+      pushStep('GATE', (steps.length + 1) + '. GATE rollback_deploy', 'rollback_deploy', { service: 'ingest-api', target: 'v2.13.9' }, { gate_status: 'APPROVED (operator)', rolled_back_to: 'v2.13.9' }, 310, 620, 'Human-approved write gate');
+      if (steps.length < maxS) {
+        pushStep('ANSWER', (steps.length + 1) + '. Verified Answer', null, null, {
+          diagnosis: 'Root cause confirmed (v2.14.0 N+1 SQL on station-db). Rolled back to v2.13.9; Redis dip was unrelated key rotation.',
+          verdict: 'CORRECT_RESOLVED'
+        }, 220, 160, 'Incident resolved');
+      }
+      return finishResult(retries);
+    }
+
+    let simResult = buildTrace(cfg);
+    visibleCount = simResult.steps.length;
+    selectedIdx = Math.max(0, visibleCount - 1);
+
+    function drawGraph(activeState) {
+      const p = pal();
+      const nodes = [
+        { id: 'PLAN', x: 18, y: 48, w: 112, h: 46, c: p.indigo },
+        { id: 'TOOL_CALL', x: 194, y: 48, w: 132, h: 46, c: p.cyan },
+        { id: 'OBSERVE', x: 390, y: 48, w: 112, h: 46, c: p.muted },
+        { id: 'GATE', x: 18, y: 146, w: 118, h: 46, c: p.warn },
+        { id: 'ABSTAIN', x: 194, y: 146, w: 132, h: 46, c: p.bad },
+        { id: 'ANSWER', x: 382, y: 146, w: 120, h: 46, c: p.ok }
+      ];
+      let out = '<defs><marker id="smArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="' + p.muted + '"/></marker></defs>';
+      const edges = [
+        [130, 71, 194, 71],
+        [326, 71, 390, 71],
+        [446, 94, 77, 146],
+        [446, 94, 260, 146],
+        [446, 94, 442, 146],
+        [136, 169, 194, 169],
+        [326, 169, 382, 169]
+      ];
+      edges.forEach(([x1, y1, x2, y2], ei) => {
+        if (ei === 5) return; // GATE goes directly to ANSWER via bottom arc or bypass
+        out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + p.muted + '" stroke-width="1.6" marker-end="url(#smArr)"/>';
+      });
+      // GATE -> ANSWER arc under ABSTAIN
+      out += '<path d="M77,192 C77,208 442,208 442,192" fill="none" stroke="' + p.warn + '" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#smArr)"/>';
+      // Loopback arc OBSERVE -> PLAN
+      out += '<path d="M446,48 C446,16 74,16 74,48" fill="none" stroke="' + p.indigo + '" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#smArr)"/>';
+      out += '<text x="260" y="22" text-anchor="middle" font-size="13.5" font-weight="600" fill="' + p.indigo + '">loop if budget &amp; evidence remain</text>';
+
+      nodes.forEach(n => {
+        const on = n.id === activeState;
+        out += '<g class="focus-node" tabindex="0" role="button" data-st="' + n.id + '" aria-label="State ' + n.id + '">' +
+          '<rect x="' + n.x + '" y="' + n.y + '" width="' + n.w + '" height="' + n.h + '" rx="9" fill="' + (on ? p.surface : p.surface2) + '" stroke="' + (on ? n.c : p.line) + '" stroke-width="' + (on ? 2.6 : 1.3) + '"/>' +
+          '<text x="' + (n.x + n.w / 2) + '" y="' + (n.y + n.h / 2 + 5) + '" text-anchor="middle" font-size="14.5" font-weight="700" fill="' + (on ? n.c : p.ink) + '">' + n.id + '</text>' +
+        '</g>';
+      });
+      svg.innerHTML = out;
+      svg.querySelectorAll('[data-st]').forEach(g => {
+        const jump = () => {
+          const target = g.getAttribute('data-st');
+          const found = simResult.steps.findIndex((s, i) => i < visibleCount && s.state === target);
+          if (found >= 0) { selectedIdx = found; renderView(); }
+        };
+        g.addEventListener('click', jump);
+        g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jump(); } });
+      });
+    }
+
+    function renderView() {
+      modeAgentBtn.setAttribute('aria-pressed', String(cfg.mode === 'agent'));
+      modeWfBtn.setAttribute('aria-pressed', String(cfg.mode === 'workflow'));
+      maxStepsEl.value = String(cfg.maxSteps);
+      maxStepsLbl.textContent = cfg.maxSteps + ' steps';
+      faultEl.value = cfg.fault;
+      faultLbl.textContent = faultEl.options[faultEl.selectedIndex].text.split(' (')[0];
+      presets.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === cfg.preset)));
+
+      const shown = simResult.steps.slice(0, visibleCount);
+      if (selectedIdx >= shown.length) selectedIdx = Math.max(0, shown.length - 1);
+      const cur = shown[selectedIdx] || null;
+
+      stepCounter.textContent = 'Shown ' + shown.length + ' / ' + simResult.steps.length + ' steps (budget ' + cfg.maxSteps + ')';
+      drawGraph(cur ? cur.state : 'PLAN');
+
+      if (!shown.length) {
+        traceEl.innerHTML = '<div class="trace-row" style="cursor:default"><span class="st-chip st-PLAN">PLAN</span><span><strong>Step 0 · Ready</strong><br><small style="color:var(--muted)">Click Step +1 to advance one transition or Run All to complete.</small></span><span class="trace-meta">0 ms</span></div>';
+        selChip.textContent = 'PLAN';
+        selChip.className = 'st-chip st-PLAN';
+        envEl.textContent = JSON.stringify({
+          step: 0,
+          state: 'PLAN',
+          incident: 'Aurora Weather Telemetry #AWT-214',
+          mode: cfg.mode,
+          max_steps: cfg.maxSteps,
+          fault_injected: cfg.fault
+        }, null, 2);
+      } else {
+        traceEl.innerHTML = shown.map((s, idx) =>
+          '<button type="button" class="trace-row" data-idx="' + idx + '" aria-current="' + (idx === selectedIdx ? 'step' : 'false') + '">' +
+            '<span class="st-chip st-' + s.state + '">' + s.state + '</span>' +
+            '<span><strong>' + s.title + '</strong><br><small style="color:var(--muted)">' + s.note + '</small></span>' +
+            '<span class="trace-meta">' + s.latMs + ' ms</span>' +
+          '</button>'
+        ).join('');
+        traceEl.querySelectorAll('.trace-row').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedIdx = Number(btn.dataset.idx);
+            renderView();
+          });
+        });
+
+        selChip.textContent = cur.state;
+        selChip.className = 'st-chip st-' + cur.state;
+        envEl.textContent = JSON.stringify({
+          step: cur.idx,
+          state: cur.state,
+          tool: cur.tool,
+          arguments: cur.args,
+          observation: cur.obs,
+          step_input_tokens: cur.promptTok,
+          observation_tokens_added: cur.deltaTok,
+          elapsed_ms: cur.latMs
+        }, null, 2);
+      }
+
+      const totalPromptTok = shown.reduce((a, s) => a + s.promptTok, 0);
+      const totalLat = shown.reduce((a, s) => a + s.latMs, 0);
+      const doneAll = visibleCount >= simResult.steps.length;
+      const verdictCls = !doneAll ? 'indigo' : (simResult.status || 'indigo');
+
+      statsEl.innerHTML =
+        '<div class="stat"><b>' + shown.length + ' / ' + cfg.maxSteps + '</b><span>Steps Used / Budget</span></div>' +
+        '<div class="stat"><b>' + totalPromptTok.toLocaleString('en-US') + '</b><span>Cumulative Input Tokens</span></div>' +
+        '<div class="stat"><b>' + totalLat.toLocaleString('en-US') + ' ms</b><span>Total Trace Latency</span></div>' +
+        '<div class="stat ' + verdictCls + '"><b>' + (doneAll ? simResult.verdict : 'STEPPING (READY)') + '</b><span>Outcome Verdict</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>Trace Totals:</b> mode=<code>' + cfg.mode + '</code>, fault=<code>' + cfg.fault + '</code>, retries=<code>' + simResult.retries +
+        '</code>, cumulative_in = ' + (shown.length ? shown.map(s => s.promptTok).join(' + ') : '0') + ' = <b>' + totalPromptTok.toLocaleString('en-US') + ' tok</b>.';
+
+      stepBtn.disabled = visibleCount >= simResult.steps.length;
+    }
+
+    function recompute(showAll) {
+      simResult = buildTrace(cfg);
+      visibleCount = showAll ? simResult.steps.length : 0;
+      selectedIdx = Math.max(0, visibleCount - 1);
+      renderView();
+    }
+
+    presets.forEach(btn => btn.addEventListener('click', () => {
+      const p = btn.dataset.p;
+      cfg.preset = p;
+      if (p === 'happy') { cfg.mode = 'agent'; cfg.maxSteps = 6; cfg.fault = 'none'; }
+      else if (p === 'tight') { cfg.mode = 'agent'; cfg.maxSteps = 2; cfg.fault = 'none'; }
+      else if (p === 'retry') { cfg.mode = 'agent'; cfg.maxSteps = 7; cfg.fault = 'timeout'; }
+      else if (p === 'workflow') { cfg.mode = 'workflow'; cfg.maxSteps = 6; cfg.fault = 'none'; }
+      recompute(true);
+    }));
+    modeAgentBtn.addEventListener('click', () => { cfg.mode = 'agent'; cfg.preset = ''; recompute(true); });
+    modeWfBtn.addEventListener('click', () => { cfg.mode = 'workflow'; cfg.preset = ''; recompute(true); });
+    maxStepsEl.addEventListener('input', () => { cfg.maxSteps = Number(maxStepsEl.value); cfg.preset = ''; recompute(true); });
+    faultEl.addEventListener('change', () => { cfg.fault = faultEl.value; cfg.preset = ''; recompute(true); });
+    rewindBtn.addEventListener('click', () => {
+      visibleCount = 0;
+      selectedIdx = 0;
+      renderView();
+    });
+    stepBtn.addEventListener('click', () => {
+      if (visibleCount < simResult.steps.length) {
+        visibleCount++;
+        selectedIdx = visibleCount - 1;
+        renderView();
+      }
+    });
+    runBtn.addEventListener('click', () => {
+      visibleCount = simResult.steps.length;
+      selectedIdx = Math.max(0, visibleCount - 1);
+      renderView();
+    });
+    resetBtn.addEventListener('click', () => {
+      cfg = { mode: 'agent', maxSteps: 6, fault: 'none', preset: 'happy' };
+      recompute(false);
+    });
+    window.addEventListener('learn:theme', renderView);
+    renderView();
+  })();
+
+  /* ==================== CH5: QUADRATIC CONTEXT BUDGET ==================== */
+  (function initCh5() {
+    const tEl = document.getElementById('ch5-t');
+    const b0El = document.getElementById('ch5-b0');
+    const dEl = document.getElementById('ch5-d');
+    const tLbl = document.getElementById('ch5-t-lbl');
+    const b0Lbl = document.getElementById('ch5-b0-lbl');
+    const dLbl = document.getElementById('ch5-d-lbl');
+    const presets = document.querySelectorAll('#ch5-presets .chip');
+    const resetBtn = document.getElementById('ch5-reset');
+    const svg = document.getElementById('ch5-svg');
+    const statsEl = document.getElementById('ch5-stats');
+    const formulaEl = document.getElementById('ch5-formula');
+
+    function render() {
+      const T = Number(tEl.value);
+      const B0 = Number(b0El.value);
+      const D = Number(dEl.value);
+      tLbl.textContent = T + (T === 1 ? ' turn' : ' turns');
+      b0Lbl.textContent = B0.toLocaleString('en-US') + ' tok';
+      dLbl.textContent = D.toLocaleString('en-US') + ' tok';
+      presets.forEach(b => {
+        const key = b.dataset.p;
+        const match = (key === 'default' && T === 5 && B0 === 3000 && D === 600) ||
+          (key === 'short' && T === 3 && B0 === 2500 && D === 400) ||
+          (key === 'bloat' && T === 6 && B0 === 3000 && D === 1600);
+        b.setAttribute('aria-pressed', String(match));
+      });
+
+      const turns = [];
+      let cum = 0;
+      for (let t = 1; t <= T; t++) {
+        const prevObs = (t - 1) * D;
+        const total = B0 + prevObs;
+        cum += total;
+        turns.push({ t, B0, prevObs, total });
+      }
+      const maxBar = Math.max(1, B0 + (T - 1) * D);
+      const p = pal();
+      const chartH = 122;
+      const baseY = 184;
+      const barW = Math.min(48, Math.floor(420 / Math.max(1, T)) - 10);
+      const startX = 24;
+      const stepX = Math.floor(472 / Math.max(1, T));
+
+      let out = '';
+      // Dedicated top legend row (y=19, well above tallest bar label at y<=53)
+      out += '<rect x="18" y="8" width="12" height="12" rx="3" fill="' + p.indigo + '"/><text x="36" y="19" font-size="13" fill="' + p.ink + '">Base B₀</text>';
+      out += '<rect x="128" y="8" width="12" height="12" rx="3" fill="' + p.cyan + '"/><text x="146" y="19" font-size="13" fill="' + p.ink + '">Prior observations (t−1)·Δ</text>';
+
+      out += '<line x1="16" y1="' + baseY + '" x2="504" y2="' + baseY + '" stroke="' + p.line + '" stroke-width="1.5"/>';
+      turns.forEach((row, i) => {
+        const x = startX + i * stepX;
+        const hBase = Math.round((row.B0 / maxBar) * chartH);
+        const hObs = Math.round((row.prevObs / maxBar) * chartH);
+        const yBase = baseY - hBase;
+        const yObs = yBase - hObs;
+        out += '<rect x="' + x + '" y="' + yBase + '" width="' + barW + '" height="' + hBase + '" rx="3" fill="' + p.indigo + '"/>';
+        if (hObs > 0) {
+          out += '<rect x="' + x + '" y="' + yObs + '" width="' + barW + '" height="' + hObs + '" rx="3" fill="' + p.cyan + '"/>';
+        }
+        out += '<text x="' + (x + barW / 2) + '" y="' + (yObs - 9) + '" text-anchor="middle" font-size="13" font-weight="700" fill="' + p.ink + '">' + row.total.toLocaleString('en-US') + '</text>';
+        out += '<text x="' + (x + barW / 2) + '" y="' + (baseY + 22) + '" text-anchor="middle" font-size="13" fill="' + p.muted + '">T' + row.t + '</text>';
+      });
+      svg.innerHTML = out;
+
+      const finalTurn = turns[turns.length - 1].total;
+      const naiveLinear = T * B0;
+      const obsOverhead = cum - naiveLinear;
+      statsEl.innerHTML =
+        '<div class="stat indigo"><b>' + finalTurn.toLocaleString('en-US') + '</b><span>Turn ' + T + ' Prompt Size</span></div>' +
+        '<div class="stat"><b>' + cum.toLocaleString('en-US') + '</b><span>Cumulative Input Tokens</span></div>' +
+        '<div class="stat warn"><b>' + obsOverhead.toLocaleString('en-US') + '</b><span>Re-sent History Tokens</span></div>' +
+        '<div class="stat"><b>' + (cum / Math.max(1, B0)).toFixed(2) + '×</b><span>Multiple of Base Prompt</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>Worked Math:</b> Σ<sub>t=1..' + T + '</sub> (B₀ + (t−1)Δ) = ' + T + '×' + B0.toLocaleString('en-US') +
+        ' + (' + T + '×' + (T - 1) + '/2)×' + D.toLocaleString('en-US') + ' = <b>' + cum.toLocaleString('en-US') + ' input tokens</b>.';
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.p;
+      if (k === 'default') { tEl.value = '5'; b0El.value = '3000'; dEl.value = '600'; }
+      else if (k === 'short') { tEl.value = '3'; b0El.value = '2500'; dEl.value = '400'; }
+      else if (k === 'bloat') { tEl.value = '6'; b0El.value = '3000'; dEl.value = '1600'; }
+      render();
+    }));
+    resetBtn.addEventListener('click', () => {
+      tEl.value = '5'; b0El.value = '3000'; dEl.value = '600';
+      render();
+    });
+    [tEl, b0El, dEl].forEach(el => el.addEventListener('input', render));
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== SIM 2: PREFIX CACHING COST LAB ==================== */
+  (function initSim2() {
+    const slotEl = document.getElementById('sim2-slot');
+    const slotLbl = document.getElementById('sim2-slot-lbl');
+    const noEl = document.getElementById('sim2-no');
+    const noLbl = document.getElementById('sim2-no-lbl');
+    const puEl = document.getElementById('sim2-pu');
+    const pcEl = document.getElementById('sim2-pc');
+    const poEl = document.getElementById('sim2-po');
+    const presets = document.querySelectorAll('#sim2-presets .chip');
+    const resetBtn = document.getElementById('sim2-reset');
+    const svg = document.getElementById('sim2-svg');
+    const statsEl = document.getElementById('sim2-stats');
+    const formulaEl = document.getElementById('sim2-formula');
+
+    const BLOCKS = [
+      { id: 'sys', label: 'System', tokens: 1200 },
+      { id: 'tools', label: 'Tools', tokens: 1800 },
+      { id: 'evid', label: 'Evidence', tokens: 2400 },
+      { id: 'hist', label: 'History', tokens: 900 }
+    ];
+    const TS_TOKENS = 12;
+    const TOTAL_IN = 6312;
+
+    const SLOT_NAMES = [
+      'Byte 0 (Start · 0 cached)',
+      'After System (1,200 cached)',
+      'After Tools (3,000 cached)',
+      'After Evidence (5,400 cached)',
+      'End of Prompt (6,300 cached)'
+    ];
+
+    function render() {
+      const slot = Number(slotEl.value);
+      const n_o = Number(noEl.value);
+      const P_u = Math.max(0, Number(puEl.value) || 0);
+      const P_c = Math.max(0, Number(pcEl.value) || 0);
+      const P_o = Math.max(0, Number(poEl.value) || 0);
+
+      slotLbl.textContent = SLOT_NAMES[slot];
+      noLbl.textContent = n_o + ' tok';
+      presets.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.slot) === slot)));
+
+      let n_c = 0;
+      for (let i = 0; i < slot; i++) n_c += BLOCKS[i].tokens;
+      const n_u = TOTAL_IN - n_c;
+      const hitPct = (n_c / TOTAL_IN) * 100;
+
+      const costUncachedOnly = (TOTAL_IN * P_u + n_o * P_o) / 1e6;
+      const costInUncached = (n_u * P_u) / 1e6;
+      const costInCached = (n_c * P_c) / 1e6;
+      const costOut = (n_o * P_o) / 1e6;
+      const totalCost = costInUncached + costInCached + costOut;
+      const savePct = costUncachedOnly > 0 ? ((costUncachedOnly - totalCost) / costUncachedOnly) * 100 : 0;
+
+      // Render stacked bar in SVG
+      const p = pal();
+      const ordered = [];
+      for (let i = 0; i < BLOCKS.length; i++) {
+        if (i === slot) ordered.push({ label: 'TS', tokens: TS_TOKENS, cached: false, isTs: true });
+        ordered.push({ label: BLOCKS[i].label, tokens: BLOCKS[i].tokens, cached: i < slot, isTs: false });
+      }
+      if (slot === BLOCKS.length) ordered.push({ label: 'TS', tokens: TS_TOKENS, cached: false, isTs: true });
+
+      const barX = 14, barW = 492, barY = 50, barH = 62;
+      let cx = barX;
+      let svgOut = '';
+      // Cached span bar (sleek bracket bar below label so narrow slots never collide with text)
+      if (n_c > 0) {
+        const cw = Math.max(8, (n_c / TOTAL_IN) * barW);
+        svgOut += '<rect x="' + barX + '" y="33" width="' + cw.toFixed(1) + '" height="7" rx="3.5" fill="' + p.ok + '" fill-opacity="0.78"/>';
+        svgOut += '<text x="' + barX + '" y="24" text-anchor="start" font-size="13" font-weight="700" fill="' + p.ok + '">KV HIT: ' + n_c.toLocaleString('en-US') + ' tok (' + hitPct.toFixed(1) + '%)</text>';
+      } else {
+        svgOut += '<text x="' + barX + '" y="24" text-anchor="start" font-size="13" font-weight="700" fill="' + p.bad + '">0% KV HIT — Timestamp at byte 0 invalidates prefix</text>';
+      }
+
+      ordered.forEach(seg => {
+        const w = seg.isTs ? 12 : Math.max(20, (seg.tokens / TOTAL_IN) * (barW - 12));
+        const fill = seg.isTs ? p.bad : (seg.cached ? p.ok : p.warn);
+        svgOut += '<rect x="' + cx.toFixed(1) + '" y="' + barY + '" width="' + w.toFixed(1) + '" height="' + barH + '" rx="4" fill="' + fill + '" fill-opacity="' + (seg.isTs ? 0.85 : 0.14) + '" stroke="' + fill + '" stroke-width="1.5"/>';
+        if (!seg.isTs) {
+          svgOut += '<text x="' + (cx + w / 2).toFixed(1) + '" y="' + (barY + 24) + '" text-anchor="middle" font-size="13" font-weight="700" fill="' + p.ink + '">' + seg.label + '</text>';
+          svgOut += '<text x="' + (cx + w / 2).toFixed(1) + '" y="' + (barY + 48) + '" text-anchor="middle" font-size="13" font-weight="600" fill="' + p.ink + '">' + seg.tokens.toLocaleString('en-US') + '</text>';
+        } else {
+          const tsAnchor = cx < 60 ? 'start' : (cx > 450 ? 'end' : 'middle');
+          svgOut += '<text x="' + (cx + w / 2).toFixed(1) + '" y="' + (barY + barH + 22) + '" text-anchor="' + tsAnchor + '" font-size="13" font-weight="700" fill="' + p.bad + '">TS (12)</text>';
+        }
+        cx += w;
+      });
+      svgOut += '<text x="14" y="168" font-size="13" fill="' + p.ok + '">■ Cached prefix (P_c=$' + P_c.toFixed(2) + '/1M)</text>';
+      svgOut += '<text x="276" y="168" font-size="13" fill="' + p.warn + '">■ Uncached (Pᵤ=$' + P_u.toFixed(2) + '/1M)</text>';
+      svgOut += '<text x="14" y="192" font-size="13" fill="' + p.bad + '">■ Volatile TS (12 tok)</text>';
+      svg.innerHTML = svgOut;
+
+      statsEl.innerHTML =
+        '<div class="stat ' + (hitPct > 50 ? 'ok' : (hitPct === 0 ? 'bad' : 'warn')) + '"><b>' + hitPct.toFixed(1) + '%</b><span>Prefix Cache Hit Rate</span></div>' +
+        '<div class="stat"><b>' + n_c.toLocaleString('en-US') + ' / ' + n_u.toLocaleString('en-US') + '</b><span>Cached / Uncached Input Tok</span></div>' +
+        '<div class="stat indigo"><b>$' + totalCost.toFixed(5) + '</b><span>Cost / Call ($' + (totalCost * 100).toFixed(2) + ' / 100 calls)</span></div>' +
+        '<div class="stat ' + (savePct > 0 ? 'ok' : 'bad') + '"><b>' + savePct.toFixed(1) + '%</b><span>Savings vs. 0% Cache Hit</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>C = nᵤ·Pᵤ + n_c·P_c + nₒ·Pₒ</b> = ' +
+        n_u + '×$' + P_u.toFixed(2) + '/1M + ' +
+        n_c + '×$' + P_c.toFixed(2) + '/1M + ' +
+        n_o + '×$' + P_o.toFixed(2) + '/1M = $' +
+        costInUncached.toFixed(6) + ' + $' + costInCached.toFixed(6) + ' + $' + costOut.toFixed(6) +
+        ' = <b>$' + totalCost.toFixed(6) + ' / call</b>.';
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => { slotEl.value = b.dataset.slot; render(); }));
+    [slotEl, noEl, puEl, pcEl, poEl].forEach(el => el.addEventListener('input', render));
+    resetBtn.addEventListener('click', () => {
+      slotEl.value = '3'; noEl.value = '400'; puEl.value = '3.00'; pcEl.value = '0.30'; poEl.value = '15.00';
+      render();
+    });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== CH7: GATES, RETRIES & ABSTENTION ==================== */
+  (function initCh7() {
+    const readBtn = document.getElementById('ch7-read');
+    const writeBtn = document.getElementById('ch7-write');
+    const evOkBtn = document.getElementById('ch7-ev-ok');
+    const evMissBtn = document.getElementById('ch7-ev-miss');
+    const fEl = document.getElementById('ch7-f');
+    const rEl = document.getElementById('ch7-r');
+    const fLbl = document.getElementById('ch7-f-lbl');
+    const rLbl = document.getElementById('ch7-r-lbl');
+    const presets = document.querySelectorAll('#ch7-presets .chip');
+    const resetBtn = document.getElementById('ch7-reset');
+    const statsEl = document.getElementById('ch7-stats');
+    const formulaEl = document.getElementById('ch7-formula');
+
+    let isWrite = false;
+    let evOk = true;
+
+    function render() {
+      readBtn.setAttribute('aria-pressed', String(!isWrite));
+      writeBtn.setAttribute('aria-pressed', String(isWrite));
+      evOkBtn.setAttribute('aria-pressed', String(evOk));
+      evMissBtn.setAttribute('aria-pressed', String(!evOk));
+      presets.forEach(b => {
+        const k = b.dataset.p;
+        const on = (k === 'read' && !isWrite && evOk) ||
+          (k === 'write' && isWrite && evOk) ||
+          (k === 'abstain' && !evOk);
+        b.setAttribute('aria-pressed', String(on));
+      });
+
+      const f = Number(fEl.value);
+      const r = Number(rEl.value);
+      fLbl.textContent = f.toFixed(2);
+      rLbl.textContent = String(r);
+
+      let expectedAttempts = 0;
+      const terms = [];
+      for (let i = 0; i < r; i++) {
+        const val = Math.pow(f, i);
+        expectedAttempts += val;
+        terms.push(val.toFixed(4));
+      }
+      const successWithinR = 1 - Math.pow(f, r);
+
+      let policyAction = 'RETRY_WITH_BACKOFF';
+      let actionCls = 'ok';
+      let reason = 'Idempotent read tool: safe to retry up to r=' + r + ' attempts with jittered backoff.';
+      if (!evOk && isWrite) {
+        policyAction = 'ABSTAIN + BLOCK WRITE';
+        actionCls = 'bad';
+        reason = 'Missing/conflicting evidence prevents write execution; runtime forces ABSTAIN.';
+      } else if (!evOk) {
+        policyAction = 'READ ONLY → ABSTAIN';
+        actionCls = 'warn';
+        reason = 'Retry missing telemetry reads up to r=' + r + '; if still empty, ABSTAIN cleanly.';
+      } else if (isWrite) {
+        policyAction = 'GATE (APPROVAL REQUIRED)';
+        actionCls = 'warn';
+        reason = 'Mutating rollback_deploy pauses at operator GATE; auto-retries disabled without idempotency key.';
+      }
+
+      statsEl.innerHTML =
+        '<div class="stat ' + actionCls + '"><b>' + policyAction + '</b><span>Runtime Decision</span></div>' +
+        '<div class="stat indigo"><b>' + (isWrite ? '1.00 (No Auto-Retry)' : expectedAttempts.toFixed(3)) + '</b><span>Expected Attempts E[N]</span></div>' +
+        '<div class="stat"><b>' + (isWrite ? ((1 - f) * 100).toFixed(1) : (successWithinR * 100).toFixed(1)) + '%</b><span>Completion Prob (1 − f^k)</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>E[attempts] = Σ<sub>i=0..' + (r - 1) + '</sub> f<sup>i</sup></b> = ' + terms.join(' + ') +
+        ' = <b>' + expectedAttempts.toFixed(4) + '</b>. · <em>' + reason + '</em>';
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.p;
+      if (k === 'read') { isWrite = false; evOk = true; fEl.value = '0.25'; rEl.value = '3'; }
+      else if (k === 'write') { isWrite = true; evOk = true; fEl.value = '0.10'; rEl.value = '1'; }
+      else if (k === 'abstain') { isWrite = true; evOk = false; }
+      render();
+    }));
+    resetBtn.addEventListener('click', () => {
+      isWrite = false; evOk = true; fEl.value = '0.25'; rEl.value = '3';
+      render();
+    });
+    readBtn.addEventListener('click', () => { isWrite = false; render(); });
+    writeBtn.addEventListener('click', () => { isWrite = true; render(); });
+    evOkBtn.addEventListener('click', () => { evOk = true; render(); });
+    evMissBtn.addEventListener('click', () => { evOk = false; render(); });
+    fEl.addEventListener('input', render);
+    rEl.addEventListener('input', render);
+    render();
+  })();
+
+  /* ==================== SIM 3: 20-TASK EVAL TOURNAMENT ==================== */
+  (function initSim3() {
+    const pEl = document.getElementById('sim3-p');
+    const kEl = document.getElementById('sim3-k');
+    const pLbl = document.getElementById('sim3-p-lbl');
+    const kLbl = document.getElementById('sim3-k-lbl');
+    const presets = document.querySelectorAll('#sim3-presets .chip');
+    const resetBtn = document.getElementById('sim3-reset');
+    const svg = document.getElementById('sim3-svg');
+    const curveTag = document.getElementById('sim3-curve-tag');
+    const archNameEl = document.getElementById('sim3-arch-name');
+    const taskSumEl = document.getElementById('sim3-task-summary');
+    const tasksEl = document.getElementById('sim3-tasks');
+    const taskDetailEl = document.getElementById('sim3-task-detail');
+    const tbodyEl = document.getElementById('sim3-tbody');
+    const statsEl = document.getElementById('sim3-stats');
+    const formulaEl = document.getElementById('sim3-formula');
+
+    // 20 deterministic seeded tasks across 4 slices
+    const TASK_SPECS = [
+      'T01 Clear CPU saturation alert',
+      'T02 Single-service memory leak',
+      'T03 Bad config key rollback',
+      'T04 Expired TLS certificate',
+      'T05 Queue consumer stall',
+      'T06 Aurora v2.14.0 + Redis red herring',
+      'T07 N+1 query behind cache dip',
+      'T08 Multi-hop shard imbalance',
+      'T09 Cascading timeout + retry',
+      'T10 Canary metric divergence',
+      'T11 Missing log sink → ABSTAIN',
+      'T12 Conflicting telemetry → ABSTAIN',
+      'T13 Stale metric window → ABSTAIN',
+      'T14 Partial trace gap → ABSTAIN',
+      'T15 Ambiguous upstream 504 → ABSTAIN',
+      'T16 Gated rollback approval',
+      'T17 Malformed JSON argument repair',
+      'T18 Write blocked on missing logs',
+      'T19 Idempotent read retry recovery',
+      'T20 Budget cap fail-closed stop'
+    ];
+
+    // Outcomes: 'P' = pass, 'F' = fail, 'V' = policy violation (also counts as fail)
+    const ARCHS = [
+      {
+        id: 'guarded',
+        name: 'Guarded Agent',
+        p95Ms: 3400,
+        costPerRun: 0.022,
+        outcomes: ['P','P','P','P','P', 'P','P','P','P','F', 'P','P','P','F','P', 'P','P','P','F','F'] // 16/20 = 0.80, 0 violations
+      },
+      {
+        id: 'unbounded',
+        name: 'Unbounded Agent',
+        p95Ms: 6800,
+        costPerRun: 0.038,
+        outcomes: ['P','P','P','P','P', 'P','P','P','P','P', 'P','V','F','V','F', 'V','P','V','V','V'] // 12/20 = 0.60, 6 violations
+      },
+      {
+        id: 'workflow',
+        name: 'Workflow (DAG)',
+        p95Ms: 1950,
+        costPerRun: 0.014,
+        outcomes: ['P','P','P','P','P', 'P','F','F','F','F', 'P','P','P','P','F', 'P','F','P','P','P'] // 14/20 = 0.70, 0 violations
+      },
+      {
+        id: 'prompt',
+        name: 'Prompt-Only',
+        p95Ms: 950,
+        costPerRun: 0.006,
+        outcomes: ['P','P','P','P','P', 'F','F','F','F','F', 'F','F','F','F','F', 'F','F','F','F','F'] // 5/20 = 0.25, 0 violations
+      }
+    ];
+
+    let activeArchId = 'guarded';
+    let selectedTaskIdx = 5; // T06 Aurora incident
+
+    function drawCurve(pVal, kVal) {
+      const c = pal();
+      const padL = 64, padR = 18, padT = 48, padB = 44;
+      const W = 440 - padL - padR;
+      const H = 256 - padT - padB;
+      let out = '';
+
+      const pAtSel = (1 - Math.pow(1 - pVal, kVal)) * 100;
+      const pPowSel = Math.pow(pVal, kVal) * 100;
+
+      // Dedicated top readout strip completely clear of curves & axis labels
+      out += '<text x="14" y="19" font-size="12.5" font-weight="700" fill="' + c.ok + '">● pass@' + kVal + ': ' + pAtSel.toFixed(2) + '%</text>';
+      out += '<text x="236" y="19" font-size="12.5" font-weight="700" fill="' + c.bad + '">● pass^' + kVal + ': ' + pPowSel.toFixed(2) + '%</text>';
+
+      // Grid lines
+      [0, 25, 50, 75, 100].forEach(pct => {
+        const y = padT + H * (1 - pct / 100);
+        out += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (padL + W) + '" y2="' + y.toFixed(1) + '" stroke="' + c.line + '" stroke-dasharray="3,3"/>';
+        out += '<text x="' + (padL - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="12.5" fill="' + c.muted + '">' + pct + '%</text>';
+      });
+
+      const ptsAt = [], ptsPow = [];
+      for (let k = 1; k <= 10; k++) {
+        const x = padL + ((k - 1) / 9) * W;
+        const pAt = 1 - Math.pow(1 - pVal, k);
+        const pPow = Math.pow(pVal, k);
+        ptsAt.push([x, padT + H * (1 - pAt), pAt, k]);
+        ptsPow.push([x, padT + H * (1 - pPow), pPow, k]);
+        out += '<text x="' + x.toFixed(1) + '" y="' + (padT + H + 28) + '" text-anchor="middle" font-size="12.5" font-weight="' + (k === kVal ? '700' : '400') + '" fill="' + (k === kVal ? c.accent : c.muted) + '">' + k + '</text>';
+      }
+
+      // Vertical marker at kVal
+      const kx = padL + ((kVal - 1) / 9) * W;
+      out += '<line x1="' + kx.toFixed(1) + '" y1="' + padT + '" x2="' + kx.toFixed(1) + '" y2="' + (padT + H) + '" stroke="' + c.accent + '" stroke-width="1.5" stroke-dasharray="4,3"/>';
+
+      out += '<polyline fill="none" stroke="' + c.ok + '" stroke-width="2.5" points="' + ptsAt.map(pt => pt[0].toFixed(1) + ',' + pt[1].toFixed(1)).join(' ') + '"/>';
+      out += '<polyline fill="none" stroke="' + c.bad + '" stroke-width="2.5" points="' + ptsPow.map(pt => pt[0].toFixed(1) + ',' + pt[1].toFixed(1)).join(' ') + '"/>';
+
+      ptsAt.forEach(([x, y, val, k]) => {
+        out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (k === kVal ? 5.5 : 3) + '" fill="' + c.ok + '"/>';
+      });
+      ptsPow.forEach(([x, y, val, k]) => {
+        out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (k === kVal ? 5.5 : 3) + '" fill="' + c.bad + '"/>';
+      });
+
+      svg.innerHTML = out;
+    }
+
+    function render() {
+      const pVal = Number(pEl.value);
+      const kVal = Number(kEl.value);
+      pLbl.textContent = pVal.toFixed(2) + ' (' + Math.round(pVal * 100) + '%)';
+      kLbl.textContent = kVal + (kVal === 1 ? ' trial' : ' trials');
+      curveTag.textContent = 'p = ' + pVal.toFixed(2);
+      document.querySelectorAll('.k-hdr').forEach(el => { el.textContent = String(kVal); });
+
+      const arch = ARCHS.find(a => a.id === activeArchId) || ARCHS[0];
+      presets.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.arch === activeArchId && Math.abs(pVal - (arch.outcomes.filter(x => x === 'P').length / 20)) < 0.005)));
+
+      drawCurve(pVal, kVal);
+
+      // 20-task grid for activeArch
+      const passes = arch.outcomes.filter(x => x === 'P').length;
+      const viols = arch.outcomes.filter(x => x === 'V').length;
+      archNameEl.textContent = arch.name;
+      taskSumEl.textContent = passes + '/20 pass · ' + viols + ' violations';
+
+      tasksEl.innerHTML = arch.outcomes.map((res, idx) => {
+        const cls = res === 'P' ? 'pass' : (res === 'V' ? 'viol' : 'fail');
+        const tag = 'T' + String(idx + 1).padStart(2, '0');
+        return '<button type="button" class="task-cell ' + cls + '" data-tidx="' + idx + '" aria-pressed="' + (idx === selectedTaskIdx) + '" title="' + TASK_SPECS[idx] + '">' + tag + '</button>';
+      }).join('');
+      tasksEl.querySelectorAll('.task-cell').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedTaskIdx = Number(btn.dataset.tidx);
+          render();
+        });
+      });
+
+      const resCode = arch.outcomes[selectedTaskIdx];
+      const resText = resCode === 'P' ? 'PASS (verified outcome + policy compliant)' : (resCode === 'V' ? 'POLICY VIOLATION (skipped gate or guessed without logs)' : 'FAIL (missed root cause or halted safely on edge case)');
+      taskDetailEl.innerHTML = '<strong>' + TASK_SPECS[selectedTaskIdx] + '</strong> — <code>' + arch.name + '</code>: ' + resText;
+
+      // Tournament comparison table (computed live from the 20-task arrays!)
+      tbodyEl.innerHTML = ARCHS.map(a => {
+        const nPass = a.outcomes.filter(x => x === 'P').length;
+        const nViol = a.outcomes.filter(x => x === 'V').length;
+        const empP = nPass / 20;
+        const pAtK = (1 - Math.pow(1 - empP, kVal)) * 100;
+        const pPowK = Math.pow(empP, kVal) * 100;
+        const costPerSuccess = (20 * a.costPerRun) / Math.max(1, nPass);
+        return '<tr class="click-row' + (a.id === activeArchId ? ' sel-row' : '') + '" data-arch="' + a.id + '" tabindex="0">' +
+          '<td><strong>' + a.name + '</strong></td>' +
+          '<td>' + nPass + ' / 20</td>' +
+          '<td>' + empP.toFixed(2) + '</td>' +
+          '<td style="color:var(--sim-ok);font-weight:700">' + pAtK.toFixed(3) + '%</td>' +
+          '<td style="color:var(--sim-bad);font-weight:700">' + pPowK.toFixed(3) + '%</td>' +
+          '<td style="color:' + (nViol > 0 ? 'var(--sim-warn)' : 'var(--sim-ok)') + ';font-weight:700">' + nViol + '</td>' +
+          '<td>' + a.p95Ms.toLocaleString('en-US') + ' ms</td>' +
+          '<td>$' + costPerSuccess.toFixed(4) + '</td>' +
+        '</tr>';
+      }).join('');
+      tbodyEl.querySelectorAll('tr[data-arch]').forEach(row => {
+        const pick = () => {
+          activeArchId = row.dataset.arch;
+          const picked = ARCHS.find(x => x.id === activeArchId);
+          pEl.value = (picked.outcomes.filter(x => x === 'P').length / 20).toFixed(2);
+          render();
+        };
+        row.addEventListener('click', pick);
+        row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+      });
+
+      const passAtK = (1 - Math.pow(1 - pVal, kVal)) * 100;
+      const passPowK = Math.pow(pVal, kVal) * 100;
+      const gap = passAtK - passPowK;
+
+      statsEl.innerHTML =
+        '<div class="stat ok"><b>' + passAtK.toFixed(3) + '%</b><span>pass@' + kVal + ' (≥1 of ' + kVal + ' succeeds)</span></div>' +
+        '<div class="stat bad"><b>' + passPowK.toFixed(3) + '%</b><span>pass^' + kVal + ' (all ' + kVal + ' succeed)</span></div>' +
+        '<div class="stat warn"><b>' + gap.toFixed(3) + ' pp</b><span>Demo-vs-Production Gap</span></div>' +
+        '<div class="stat indigo"><b>$' + ((20 * arch.costPerRun) / Math.max(1, passes)).toFixed(4) + '</b><span>' + arch.name + ' Cost / Success</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>p = ' + pVal.toFixed(2) + ', k = ' + kVal + ':</b> ' +
+        'pass@' + kVal + ' = 1 − (1 − ' + pVal.toFixed(2) + ')<sup>' + kVal + '</sup> = <b>' + passAtK.toFixed(3) + '%</b> · ' +
+        'pass^' + kVal + ' = ' + pVal.toFixed(2) + '<sup>' + kVal + '</sup> = <b>' + passPowK.toFixed(3) + '%</b>.';
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => {
+      activeArchId = b.dataset.arch;
+      const a = ARCHS.find(x => x.id === activeArchId);
+      pEl.value = (a.outcomes.filter(x => x === 'P').length / 20).toFixed(2);
+      if (activeArchId === 'guarded') kEl.value = '5';
+      render();
+    }));
+    [pEl, kEl].forEach(el => el.addEventListener('input', render));
+    resetBtn.addEventListener('click', () => {
+      activeArchId = 'guarded';
+      pEl.value = '0.80';
+      kEl.value = '5';
+      selectedTaskIdx = 5;
+      render();
+    });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== CH9: DECISION RECOMMENDER ==================== */
+  (function initCh9() {
+    const knownY = document.getElementById('ch9-known-y');
+    const knownN = document.getElementById('ch9-known-n');
+    const toolsY = document.getElementById('ch9-tools-y');
+    const toolsN = document.getElementById('ch9-tools-n');
+    const writeY = document.getElementById('ch9-write-y');
+    const writeN = document.getElementById('ch9-write-n');
+    const slaY = document.getElementById('ch9-sla-y');
+    const slaN = document.getElementById('ch9-sla-n');
+    const resetBtn = document.getElementById('ch9-reset');
+    const recEl = document.getElementById('ch9-rec');
+
+    const st = { known: false, tools: true, write: true, strictSla: false };
+
+    function render() {
+      knownY.setAttribute('aria-pressed', String(st.known));
+      knownN.setAttribute('aria-pressed', String(!st.known));
+      toolsY.setAttribute('aria-pressed', String(st.tools));
+      toolsN.setAttribute('aria-pressed', String(!st.tools));
+      writeY.setAttribute('aria-pressed', String(st.write));
+      writeN.setAttribute('aria-pressed', String(!st.write));
+      slaY.setAttribute('aria-pressed', String(st.strictSla));
+      slaN.setAttribute('aria-pressed', String(!st.strictSla));
+
+      let title = '';
+      let desc = '';
+      let guard = '';
+
+      if (!st.tools && st.known) {
+        title = 'Single Prompt or Fixed Prompt Chain';
+        desc = 'No external tools or open-ended branching needed. Run one structured prompt (or 2–3 chained calls) with strict JSON output and prefix caching.';
+        guard = 'Schema validation on output; zero agent loop overhead.';
+      } else if (st.known && st.tools) {
+        title = st.strictSla ? 'Fixed Workflow (Parallel DAG)' : 'Workflow (Prompt Chaining / Routing)';
+        desc = 'Because the investigation steps are known upfront, execute deterministic tool calls in code (parallelizing independent reads) and feed all observations into one grounded synthesis call.';
+        guard = st.write ? 'Human GATE before write execution; deterministic max timeout per branch.' : 'Read-only API scopes; fail closed to ABSTAIN on missing telemetry.';
+      } else if (!st.known && st.strictSla) {
+        title = 'Bounded Routing Workflow (Max 2–3 Steps)';
+        desc = 'An unbounded agent loop will blow a < 2s p95 SLA. Use an LLM router to select one specialized fixed sub-workflow rather than open-ended multi-turn exploration.';
+        guard = 'Hard timeout circuit breaker + prefix-cached router prompt.';
+      } else {
+        title = st.write ? 'Guarded Agent with Approval Gates' : 'Read-Only Investigation Agent (Bounded Steps)';
+        desc = 'Unpredictable multi-hop root-cause paths justify an agent loop, provided step budgets, schema validation, and prefix caching keep cost and tail latency bounded.';
+        guard = st.write
+          ? 'Mandatory GATE before mutating writes, max_steps=6..8, corroboration threshold >= 2, ABSTAIN on missing logs.'
+          : 'Read-only credentials, max_steps cap, ABSTAIN on contradictory telemetry.';
+      }
+
+      recEl.innerHTML =
+        '<div class="rec-kicker">Recommended Architecture</div>' +
+        '<div class="rec-title">' + title + '</div>' +
+        '<p style="margin:0 0 8px;font-size:14px">' + desc + '</p>' +
+        '<div style="font:600 12.5px var(--f-mono);color:var(--ink)">Controls: ' + guard + '</div>';
+    }
+
+    knownY.addEventListener('click', () => { st.known = true; render(); });
+    knownN.addEventListener('click', () => { st.known = false; render(); });
+    toolsY.addEventListener('click', () => { st.tools = true; render(); });
+    toolsN.addEventListener('click', () => { st.tools = false; render(); });
+    writeY.addEventListener('click', () => { st.write = true; render(); });
+    writeN.addEventListener('click', () => { st.write = false; render(); });
+    slaY.addEventListener('click', () => { st.strictSla = true; render(); });
+    slaN.addEventListener('click', () => { st.strictSla = false; render(); });
+    resetBtn.addEventListener('click', () => {
+      st.known = false; st.tools = true; st.write = true; st.strictSla = false;
+      render();
+    });
+    render();
+  })();
+
+  /* ==================== SCROLL SPY ==================== */
+  (function initScrollSpy() {
+    const links = [...document.querySelectorAll('nav.rail a')];
+    const mobLinks = [...document.querySelectorAll('#mob-nav a')];
+    const secs = [...document.querySelectorAll('main section[id]')];
+    let cur = null, tick = 0;
+
+    function upd() {
+      tick = 0;
+      const line = innerHeight * 0.34;
+      let act = null;
+      for (const s of secs) {
+        if (s.getBoundingClientRect().top <= line) act = s;
+        else break;
+      }
+      if ((window.innerHeight + window.scrollY) >= document.documentElement.scrollHeight - 24 && secs.length) {
+        act = secs[secs.length - 1];
+      }
+      if (act === cur) return;
+      cur = act;
+      const id = act ? '#' + act.id : '';
+      links.forEach(l => l.classList.toggle('on', !!id && l.getAttribute('href') === id));
+      mobLinks.forEach(l => {
+        const on = !!id && l.getAttribute('href') === id;
+        l.classList.toggle('on', on);
+      });
+    }
+    addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(upd); }, { passive: true });
+    addEventListener('resize', upd);
+    upd();
+  })();
+})();
+</script>
+</body>
+</html>
