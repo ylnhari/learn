@@ -70,6 +70,8 @@
     }
   }
 
+  window.__ui = { q, num, pct, esc, metrics, flow };
+
   /* ---------- fixtures ---------- */
   const HOLD = [
     { n: 'Slice A (Core)', w: 0.40, price: 160, eps: 10.0 },

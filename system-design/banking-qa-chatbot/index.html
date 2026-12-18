@@ -25,21 +25,24 @@
     <li><a href="#problem"><b>01</b>Problem &amp; NFRs</a></li>
     <li><a href="#architecture"><b>02</b>Architecture</a></li>
     <li><a href="#structured-qa"><b>03</b>Structured questions</a></li>
-    <li><a href="#data-split"><b>04</b>Structured vs. RAG</a></li>
+    <li><a href="#hr-qa"><b>04</b>HR counts</a></li>
+    <li><a href="#expert-routing"><b>05</b>Who to contact</a></li>
+    <li><a href="#data-split"><b>06</b>Structured vs. RAG</a></li>
     <li class="grp">GOVERNANCE &amp; SKILLS</li>
-    <li><a href="#terminology"><b>05</b>Terminology &amp; KG</a></li>
-    <li><a href="#metric-catalog"><b>06</b>Metric catalog</a></li>
-    <li><a href="#skills"><b>07</b>Skills &amp; disclosure</a></li>
-    <li><a href="#method-skills"><b>08</b>Procedure skills</a></li>
-    <li><a href="#tools"><b>09</b>8 tool kinds</a></li>
+    <li><a href="#terminology"><b>07</b>Terminology &amp; KG</a></li>
+    <li><a href="#metric-catalog"><b>08</b>Metric catalog</a></li>
+    <li><a href="#skills"><b>09</b>Skills &amp; disclosure</a></li>
+    <li><a href="#method-skills"><b>10</b>Procedure skills</a></li>
+    <li><a href="#write-path"><b>11</b>Writes &amp; MERGE</a></li>
+    <li><a href="#tools"><b>12</b>8 tool kinds</a></li>
     <li class="grp">STATE &amp; TRUST</li>
-    <li><a href="#context"><b>10</b>Context budgets</a></li>
-    <li><a href="#checkpointing"><b>11</b>6 checkpoints</a></li>
-    <li><a href="#access-guardrails"><b>12</b>Access &amp; guardrails</a></li>
-    <li><a href="#evals"><b>13</b>Eval &amp; observability</a></li>
+    <li><a href="#context"><b>13</b>Context budgets</a></li>
+    <li><a href="#checkpointing"><b>14</b>6 checkpoints</a></li>
+    <li><a href="#access-guardrails"><b>15</b>Access &amp; guardrails</a></li>
+    <li><a href="#evals"><b>16</b>Eval &amp; observability</a></li>
     <li class="grp">TRACE &amp; CHEAT SHEET</li>
-    <li><a href="#worked-example"><b>14</b>Worked P/E trace</a></li>
-    <li><a href="#interview"><b>15</b>First 5m cheat sheet</a></li>
+    <li><a href="#worked-example"><b>17</b>Worked P/E trace</a></li>
+    <li><a href="#interview"><b>18</b>First 5m cheat sheet</a></li>
     <li><a href="#sources"><b>REF</b>Sources &amp; glossary</a></li>
   </ol>
 </nav>
@@ -76,7 +79,7 @@
   </div>
 
   <div class="meta">
-    <span>15 sections</span>
+    <span>18 sections</span>
     <span>5 core interactives</span>
     <span>5 mini-labs</span>
     <span>Functional architecture</span>
@@ -87,11 +90,11 @@
 <noscript>
   <div class="case-card">
     <b>JavaScript is turned off.</b>
-    <p class="case-desc">All 15 functional sections, the NFR table, structured vs. RAG rules, <code>pe_ratio = price / eps_ttm</code> weighted harmonic mean proof (<code>18.18x</code> vs. naive <code>55.00x</code>), 8 tool kinds, 6 context slots, 6 checkpoint types, the 9-step Fund Y vs. benchmark trace, and the 10-bullet cheat sheet remain readable below. Interactive simulators require JavaScript.</p>
+    <p class="case-desc">All 18 functional sections, the NFR table, structured vs. RAG rules, <code>pe_ratio = price / eps_ttm</code> weighted harmonic mean proof (<code>18.18x</code> vs. naive <code>55.00x</code>), 8 tool kinds, 6 context slots, 6 checkpoint types, the 9-step Fund Y vs. benchmark trace, and the 10-bullet cheat sheet remain readable below. Interactive simulators require JavaScript.</p>
   </div>
 </noscript>
 
-<!-- SECTION 01: PROBLEM AND REQUIREMENTS -->
+<!-- SECTION: PROBLEM AND REQUIREMENTS -->
 <section id="problem">
   <div class="sh"><span class="n">01</span><h2>Problem &amp; requirements</h2></div>
   <p class="cap"><b>Interview prompt:</b> “Design an internal Q&amp;A chatbot for a bank. Employees across Asset Management, Product, Risk, Finance, Markets, and Credit Risk ask questions over all bank data—metrics, tables, and internal documents.”</p>
@@ -171,10 +174,10 @@
   <div class="mini" data-mini="ambiguity"></div>
 </section>
 
-<!-- SECTION 02: ARCHITECTURE -->
+<!-- SECTION: ARCHITECTURE -->
 <section id="architecture">
   <div class="sh"><span class="n">02</span><h2>Architecture</h2></div>
-  <p class="cap">Request flow runs left-to-right from <b>Gateway</b> → <b>Router / Orchestrator</b> → <b>Division Agents with Skills</b> → <b>Typed Tool Layer</b> → <b>Governed Data Layer</b>. <b>Governance wraps all</b> stages, and verified caller <b>identity travels all the way to the data layer</b>.</p>
+  <p class="cap">Gateway, router, division agents with skills, typed tools, governed data.</p>
 
   <div class="arch-pillars">
     <div><span>1. Gateway</span><b>SSO + Identity + Input Guardrails</b></div>
@@ -208,10 +211,10 @@
   </div>
 </section>
 
-<!-- SECTION 03: STRUCTURED QUESTIONS END TO END -->
+<!-- SECTION: STRUCTURED QUESTIONS END TO END -->
 <section id="structured-qa">
   <div class="sh"><span class="n">03</span><h2>Structured questions, end to end</h2></div>
-  <p class="cap">Most bank data is structured, so most questions are numbers with conditions: a threshold, a percentage, a market scenario. Pick a question and step through how every term becomes governed SQL.</p>
+  <p class="cap">Most questions are numbers with conditions. Pick one and step through how its terms become governed SQL.</p>
 
   <div class="lab" id="sq-lab">
     <div class="lab-head">
@@ -237,10 +240,65 @@
   </div>
 </section>
 
-<!-- SECTION 04: STRUCTURED VS UNSTRUCTURED -->
+<!-- SECTION: HR AGGREGATE QUERY -->
+<section id="hr-qa">
+  <div class="sh"><span class="n">04</span><h2>Sensitive structured data: HR counts</h2></div>
+  <p class="cap">Salary is structured and sensitive. The agent answers counts, never individuals, and only for entitled callers.</p>
+  <div class="lab" id="hr-lab">
+    <div class="lab-head"><span class="badge t-computed">Interactive</span><b>“How many in my firm earn more than X at level Y?”</b>
+      <div class="preset-group">
+        <button id="hr-prev" type="button">◀ Prev</button>
+        <button id="hr-next" type="button">Next ▶</button>
+        <button id="hr-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="ev-toolbar">
+      <div class="ev-pick"><span class="ev-lbl">1. Caller</span><div class="seg" id="hr-caller-seg" role="group" aria-label="Select the caller"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">2. Level</span><div class="seg" id="hr-lvl-seg" role="group" aria-label="Select the grade level"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">3. Step</span><div class="seg" id="hr-step-seg" role="group" aria-label="Select a pipeline step"></div></div>
+    </div>
+    <div class="ms-ctl"><label>Salary threshold <b id="hr-x-v">$120k</b><input id="hr-x" type="range" min="50" max="250" step="5" value="120" aria-label="Salary threshold in thousands"></label></div>
+    <div class="svgbox"><svg id="hr-svg" class="fsvg" role="img" aria-label="HR count pipeline: resolve, aggregate view, SQL, access gate, execute, answer"></svg></div>
+    <div class="trace-split">
+      <div class="trace-panel" id="hr-detail" aria-live="polite"></div>
+      <div class="trace-panel" id="hr-answer" aria-live="polite"></div>
+    </div>
+    <div id="hr-stats" class="metric-grid" aria-live="polite"></div>
+    <div class="failure"><b>Failure → decision.</b> A flexible query tool can leak one salary by stacking filters. Expose counts only, mask counts below 5, and gate on entitlement first.</div>
+  </div>
+</section>
+
+<!-- SECTION: EXPERT ROUTING -->
+<section id="expert-routing">
+  <div class="sh"><span class="n">05</span><h2>Whom should I contact? Directory routing</h2></div>
+  <p class="cap">A people question is still a structured query: coverage, role, branch, availability. Policy documents add the barriers.</p>
+  <div class="lab" id="ex-lab">
+    <div class="lab-head"><span class="badge t-computed">Interactive</span><b>“I want to invest in country Z. Whom should I contact?”</b>
+      <div class="preset-group">
+        <button id="ex-prev" type="button">◀ Prev</button>
+        <button id="ex-next" type="button">Next ▶</button>
+        <button id="ex-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="ev-toolbar">
+      <div class="ev-pick"><span class="ev-lbl">1. Country</span><div class="seg" id="ex-c-seg" role="group" aria-label="Select the country"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">2. Caller</span><div class="seg" id="ex-d-seg" role="group" aria-label="Select the caller role"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">3. Step</span><div class="seg" id="ex-step-seg" role="group" aria-label="Select a pipeline step"></div></div>
+    </div>
+    <div class="svgbox"><svg id="ex-svg" class="fsvg" role="img" aria-label="Directory routing: resolve, directory query, rank, policy check, answer"></svg></div>
+    <div class="trace-split">
+      <div class="trace-panel" id="ex-detail" aria-live="polite"></div>
+      <div class="trace-panel" id="ex-answer" aria-live="polite"></div>
+    </div>
+    <div id="ex-stats" class="metric-grid" aria-live="polite"></div>
+    <div class="failure"><b>Failure → decision.</b> A model that recalls a name sends the client to someone who left or who is barred. Return only directory rows, with reasons.</div>
+  </div>
+</section>
+
+<!-- SECTION: STRUCTURED VS UNSTRUCTURED -->
 <section id="data-split">
-  <div class="sh"><span class="n">04</span><h2>Structured vs. unstructured data</h2></div>
-  <p class="cap">Split workloads strictly by data shape: <b>number or filterable fact = query</b>; <b>explanation or rule = retrieve</b>. Never embed and RAG over warehouse table rows.</p>
+  <div class="sh"><span class="n">06</span><h2>Structured vs. unstructured data</h2></div>
+  <p class="cap">A number or filterable fact is a query. An explanation or rule is retrieval.</p>
 
   <div class="split-rule-grid">
     <article class="rule-card good-card">
@@ -315,10 +373,10 @@
   </div>
 </section>
 
-<!-- SECTION 04: TERMINOLOGY -->
+<!-- SECTION: TERMINOLOGY -->
 <section id="terminology">
-  <div class="sh"><span class="n">05</span><h2>Terminology, glossary &amp; knowledge graph</h2></div>
-  <p class="cap">Bankers use inconsistent phrasing and division-specific jargon. Run <code>resolve_terms</code> <b>FIRST</b> before planning queries, keep only the <b>top 20–50 terms</b> in the system prompt, and route failed matches to <b>steward-approved</b>, versioned synonym updates.</p>
+  <div class="sh"><span class="n">07</span><h2>Terminology, glossary &amp; knowledge graph</h2></div>
+  <p class="cap">Resolve terms first, before any plan or query.</p>
 
   <div class="data-grid">
     <article>
@@ -375,10 +433,10 @@
   </div>
 </section>
 
-<!-- SECTION 05: METRIC CATALOG -->
+<!-- SECTION: METRIC CATALOG -->
 <section id="metric-catalog">
-  <div class="sh"><span class="n">06</span><h2>Metric catalog</h2></div>
-  <p class="cap">The LLM never invents or remembers financial formulas. It calls the governed <a class="gl" href="#g-methodology-catalog">metric catalog</a> to fetch exact definitions, variants, aggregation rules, and version metadata.</p>
+  <div class="sh"><span class="n">08</span><h2>Metric catalog</h2></div>
+  <p class="cap">The model never remembers a formula. It fetches the governed definition.</p>
 
   <div class="lab sysdiag">
     <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Metric catalog: how one definition reaches every answer</b></div>
@@ -433,10 +491,10 @@
   </div>
 </section>
 
-<!-- SECTION 06: SKILLS -->
+<!-- SECTION: SKILLS -->
 <section id="skills">
-  <div class="sh"><span class="n">07</span><h2>Skills &amp; progressive disclosure</h2></div>
-  <p class="cap">Skills package domain expertise without bloating turn-0 context. Expose only lightweight headers filtered by division first; load full instructions on match and references only at the execution step.</p>
+  <div class="sh"><span class="n">09</span><h2>Skills &amp; progressive disclosure</h2></div>
+  <p class="cap">Show lightweight headers first. Load full instructions only on a match.</p>
 
   <div class="lab sysdiag">
     <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Skill registry: what is exposed to the model, and when</b></div>
@@ -510,9 +568,9 @@
   </div>
 </section>
 
-<!-- SECTION 08: METHODOLOGY SKILLS -->
+<!-- SECTION: METHODOLOGY SKILLS -->
 <section id="method-skills">
-  <div class="sh"><span class="n">08</span><h2>Domain procedures as skills</h2></div>
+  <div class="sh"><span class="n">10</span><h2>Domain procedures as skills</h2></div>
   <p class="cap">Some questions need a bank methodology, not one query. A skill packages the procedure: its steps, the tools and metrics each step calls, the checkpoints, and the result.</p>
 
   <div class="lab" id="ms-lab">
@@ -539,11 +597,55 @@
     <div id="ms-stats" class="metric-grid" aria-live="polite"></div>
     <div class="failure"><b>Failure → decision.</b> Without a skill, the model improvises the stress method and every run differs. The skill fixes the order, tools and checkpoints; the sandbox does the arithmetic.</div>
   </div>
+
+  <div class="lab sysdiag" id="pd-lab">
+    <div class="lab-head"><span class="badge t-computed">Interactive</span><b>Where does the know-how live? Find, load, run</b>
+      <div class="preset-group"><button id="pd-reset" type="button">Reset</button></div>
+    </div>
+    <div class="ev-toolbar"><div class="ev-pick"><span class="ev-lbl">View</span><div class="seg" id="pd-tab-seg" role="group" aria-label="Select a view"></div></div></div>
+    <div class="ms-ctl" id="pd-ctl"></div>
+    <div class="svgbox"><svg id="pd-svg" class="fsvg" role="img" aria-label="Procedure discovery: find, load and run a procedure"></svg></div>
+    <div id="pd-body"></div>
+    <div id="pd-stats" class="metric-grid" aria-live="polite"></div>
+  </div>
 </section>
 
-<!-- SECTION 07: KINDS OF TOOLS (8) -->
+<!-- SECTION: WRITE PATH -->
+<section id="write-path">
+  <div class="sh"><span class="n">11</span><h2>When the answer is a write: SQL MERGE</h2></div>
+  <p class="cap">Reads go through governed queries. Writes go through a typed tool, a diff, a second person and a transaction. The model never gets free-form SQL.</p>
+  <div class="lab" id="wp-lab">
+    <div class="lab-head"><span class="badge t-computed">Interactive</span><b>propose_upsert → dry run → approve → execute</b>
+      <div class="preset-group">
+        <button id="wp-prev" type="button">◀ Prev</button>
+        <button id="wp-next" type="button">Next ▶</button>
+        <button id="wp-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="ev-toolbar">
+      <div class="ev-pick"><span class="ev-lbl">1. Step</span><div class="seg" id="wp-step-seg" role="group" aria-label="Select a step"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">2. Checker</span><div class="seg" id="wp-chk-seg" role="group" aria-label="Select the checker"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">3. Fault</span><div class="seg" id="wp-fault-seg" role="group" aria-label="Inject a fault"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">4. Run</span><div class="seg" id="wp-retry-seg" role="group" aria-label="First run or retry"></div></div>
+    </div>
+    <div class="ms-ctl"><label>Rows in the change <b id="wp-n-v">30 rows</b><input id="wp-n" type="range" min="10" max="80" step="5" value="30" aria-label="Rows in the change"></label></div>
+    <div class="svgbox"><svg id="wp-svg" class="fsvg" role="img" aria-label="Write path: agent, tool server, dry run, checker, transaction, warehouse"></svg></div>
+    <div class="trace-split">
+      <div class="trace-panel" id="wp-detail" aria-live="polite"></div>
+      <div class="trace-panel" id="wp-answer" aria-live="polite"></div>
+    </div>
+    <div id="wp-stats" class="metric-grid" aria-live="polite"></div>
+    <div class="trace-split">
+      <div class="trace-panel"><h4>Three designs</h4><table class="mini-tbl"><tr><th>Direct SQL write</th><td>✖ no limit on what runs</td></tr><tr><th>Typed tool, server builds MERGE</th><td>✔ recommended</td></tr><tr><th>Model writes SQL, validated</th><td>⚠ fallback only</td></tr></table></div>
+      <div class="trace-panel"><h4>If the model must write SQL</h4><ul class="chk"><li>✔ Parse it (sqlglot)</li><li>✔ Allow only MERGE on listed tables</li><li>✔ Require a match condition</li><li>✔ Block DELETE and DDL</li><li>✔ Run on staging first</li></ul></div>
+    </div>
+    <div class="failure"><b>One-liner.</b> Reads through governed queries; writes through a typed tool with dry run, human approval and an audit trail; never free-form SQL.</div>
+  </div>
+</section>
+
+<!-- SECTION: KINDS OF TOOLS (8) -->
 <section id="tools">
-  <div class="sh"><span class="n">09</span><h2>Kinds of tools (8)</h2></div>
+  <div class="sh"><span class="n">12</span><h2>Kinds of tools (8)</h2></div>
   <p class="cap">Every capability in the chatbot maps to one of <b>eight governed tool families</b>. All contracts share four invariants below.</p>
 
   <div class="lab sysdiag">
@@ -570,10 +672,10 @@
   </div>
 </section>
 
-<!-- SECTION 08: CONTEXT MANAGEMENT -->
+<!-- SECTION: CONTEXT MANAGEMENT -->
 <section id="context">
-  <div class="sh"><span class="n">10</span><h2>Context management</h2></div>
-  <p class="cap">Long sessions fail from context rot and numeric mutation unless context is partitioned into <b>six typed memory regions</b> with explicit <b>per-slot token budgets</b> and bounded <b>compression techniques</b>.</p>
+  <div class="sh"><span class="n">13</span><h2>Context management</h2></div>
+  <p class="cap">Split context into six typed regions, each with its own budget.</p>
 
   <div class="six-types-grid" aria-label="Six context memory types and per-slot budgets">
     <article><span>Slot 1 · 8k (Cached)</span><b>System / Static</b><small>Core rules, top 20–50 terms, Tier-1 skill headers (prompt-cached)</small></article>
@@ -597,10 +699,10 @@
   </div>
 </section>
 
-<!-- SECTION 09: CHECKPOINTING -->
+<!-- SECTION: CHECKPOINTING -->
 <section id="checkpointing">
-  <div class="sh"><span class="n">11</span><h2>Checkpointing (6 types)</h2></div>
-  <p class="cap">Persist execution state across <b>six checkpoint granularities</b> so crashes never re-run costly SQL and regulators can replay any past answer. All checkpoints are <b>encrypted</b>, inherit the <b>same caller entitlements</b>, and follow compliance <b>retention</b> policies.</p>
+  <div class="sh"><span class="n">14</span><h2>Checkpointing (6 types)</h2></div>
+  <p class="cap">Save state at six granularities so a crash never re-runs costly SQL and any answer can be replayed.</p>
 
   <div class="lab sysdiag">
     <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Checkpoint storage: where state lives and how it is protected</b></div>
@@ -644,10 +746,10 @@
   </div>
 </section>
 
-<!-- SECTION 10: ACCESS CONTROL AND GUARDRAILS -->
+<!-- SECTION: ACCESS CONTROL AND GUARDRAILS -->
 <section id="access-guardrails">
-  <div class="sh"><span class="n">12</span><h2>Access control &amp; guardrails</h2></div>
-  <p class="cap">Security and numeric integrity are enforced deterministically outside the LLM. Every turn passes ingress guardrails, data-layer entitlement checks, and a strict post-generation numeric verifier.</p>
+  <div class="sh"><span class="n">15</span><h2>Access control &amp; guardrails</h2></div>
+  <p class="cap">Security and number integrity are enforced in code, outside the model.</p>
 
   <div class="lab sysdiag">
     <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Access control and guardrails: the order of checks around every call</b></div>
@@ -682,10 +784,10 @@
   <div class="mini" data-mini="tradeoff-probe"></div>
 </section>
 
-<!-- SECTION 11: EVAL AND OBSERVABILITY -->
+<!-- SECTION: EVAL AND OBSERVABILITY -->
 <section id="evals">
-  <div class="sh"><span class="n">13</span><h2>Eval &amp; observability</h2></div>
-  <p class="cap">Measure every pipeline layer offline before release, monitor live traces and alerts in production, and feed failed resolutions into the glossary and golden set <b>only behind an eval gate</b>.</p>
+  <div class="sh"><span class="n">16</span><h2>Eval &amp; observability</h2></div>
+  <p class="cap">Measure each layer offline, monitor live traces, and feed failures back.</p>
 
   <div class="eval-layer-grid" aria-label="Six offline evaluation layers">
     <article><span>Layer 1</span><b>Term Resolution</b><small>Alias + division-sense accuracy &amp; low-confidence calibration</small></article>
@@ -707,10 +809,10 @@
   <div class="mini" data-mini="eval-gate"></div>
 </section>
 
-<!-- SECTION 12: WORKED EXAMPLE -->
+<!-- SECTION: WORKED EXAMPLE -->
 <section id="worked-example">
-  <div class="sh"><span class="n">14</span><h2>Worked example: “What’s the P by E of fund Y vs benchmark?”</h2></div>
-  <p class="cap">Step through all <b>9 execution steps</b> in exact order for an <b>Asset Management PM</b>—then switch caller to a <b>Product user</b> to watch the pre-query denial path block holdings while offering benchmark-only or escalation.</p>
+  <div class="sh"><span class="n">17</span><h2>Worked example: “What’s the P by E of fund Y vs benchmark?”</h2></div>
+  <p class="cap">Step through the nine steps for an Asset Management PM, then switch the caller to see the pre-query denial.</p>
 
   <div class="lab" id="trace-lab">
     <div class="lab-head">
@@ -748,9 +850,9 @@
   </div>
 </section>
 
-<!-- SECTION 13: INTERVIEW CHEAT SHEET -->
+<!-- SECTION: INTERVIEW CHEAT SHEET -->
 <section id="interview">
-  <div class="sh"><span class="n">15</span><h2>Interview cheat sheet: first 5 minutes</h2></div>
+  <div class="sh"><span class="n">18</span><h2>Interview cheat sheet: first 5 minutes</h2></div>
   <div class="thought"><b>Hari’s interview framing.</b> Anchor the first 5 minutes on these 10 functional pillars before touching infrastructure boxes—show how ontology, the metric catalog, progressive skills, identity-to-data ACLs, and tool-only math close every banking failure mode.</div>
 
   <div class="cheat-sheet" aria-label="First 5 minutes 10-bullet interview cheat sheet">
@@ -803,6 +905,9 @@
     <li><a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic · Building Effective Agents</a> — orchestrator-worker routing, tool boundaries, and composable agent patterns.</li>
     <li><a href="https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills">Anthropic · Agent Skills &amp; Progressive Disclosure</a> — loading skill metadata first and full instructions/references on demand.</li>
     <li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic · Effective Context Engineering for AI Agents</a> — context as a finite budget; compaction, just-in-time retrieval, structured note-taking and sub-agent isolation.</li>
+    <li><a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Anthropic · Writing Effective Tools for Agents</a> — namespaced tools, token-efficient responses with pagination and truncation, and actionable error messages.</li>
+    <li><a href="https://platform.openai.com/docs/guides/function-calling">OpenAI · Function calling</a> — typed tool schemas; the application runs the function, the model only proposes the call.</li>
+    <li><a href="https://github.com/tobymao/sqlglot">sqlglot</a> — SQL parser used to allow-list statement types and tables before any model-written SQL runs.</li>
     <li><a href="https://www.anthropic.com/engineering/multi-agent-research-system">Anthropic · How We Built Our Multi-Agent Research System</a> — orchestrator-worker design, parallel sub-agents, and saving state outside the context window.</li>
     <li><a href="https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf">OpenAI · A Practical Guide to Building Agents</a> — agent design foundations, tool categories, orchestration patterns and layered guardrails.</li>
     <li><a href="https://openai.github.io/openai-agents-python/guardrails/">OpenAI Agents SDK · Guardrails</a> — input and output checks that run alongside agents and tools.</li>
@@ -844,6 +949,7 @@
 
 <script src="../assets/kit.js"></script>
 <script src="./extra.js"></script>
+<script src="./extra2.js"></script>
 <script src="./page.js"></script>
 </body>
 </html>
