@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Context Management, Visualized</title>
+<meta name="description" content="Interactive guide to how AI agents manage finite context windows: context types, token budgets, sliding windows, compaction, tool offloading, JIT loading, sub-agent isolation, prompt caching order, memory tiers, and context rot.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="./style.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+
+<nav class="mob-nav" id="mob-nav" aria-label="Chapter quick jump">
+  <a href="#budget-anatomy">01 Types</a>
+  <a href="#token-budget-lab">02 Budget Lab</a>
+  <a href="#context-rot">03 Context Rot</a>
+  <a href="#techniques-matrix">04 Techniques</a>
+  <a href="#long-convo-sim">05 Recall Quiz</a>
+  <a href="#subagent-isolation">06 Sub-Agents</a>
+  <a href="#cache-hit-sim">07 Caching</a>
+  <a href="#memory-tiers">08 Memory Tiers</a>
+  <a href="#policy-chooser">09 Playbook</a>
+  <a href="#x-glossary">Glossary</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li class="grp">PART I · BUDGET &amp; ROT</li>
+    <li><a href="#budget-anatomy"><b>01</b>Context as a finite budget</a></li>
+    <li><a href="#token-budget-lab"><b>02</b>Token budget visualizer (Sim)</a></li>
+    <li><a href="#context-rot"><b>03</b>Context rot &amp; middle loss</a></li>
+    <li class="grp">PART II · COMPACT &amp; ISOLATE</li>
+    <li><a href="#techniques-matrix"><b>04</b>Window, compact, offload, JIT</a></li>
+    <li><a href="#long-convo-sim"><b>05</b>12-turn recall simulator (Sim)</a></li>
+    <li><a href="#subagent-isolation"><b>06</b>Sub-agent context isolation</a></li>
+    <li class="grp">PART III · CACHE &amp; MEMORY</li>
+    <li><a href="#cache-hit-sim"><b>07</b>Prompt caching order (Sim)</a></li>
+    <li><a href="#memory-tiers"><b>08</b>Memory tiers &amp; decay (Sim)</a></li>
+    <li><a href="#policy-chooser"><b>09</b>Context strategy playbook</a></li>
+    <li class="grp">REFERENCE</li>
+    <li><a href="#x-glossary"><b>X1</b>Glossary</a></li>
+    <li><a href="#sources"><b>Ref</b>Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <span class="eyebrow">Agents &amp; AI Engineering · Visual Explainer</span>
+  <h1>Agent Context Management, Visualized</h1>
+  <p class="hook">A model advertises a 200k-token context window, yet an agent forgets a negative constraint from turn 3, blows past its latency budget on raw tool dumps, and busts its prompt cache on every call. Why does filling the window break reasoning long before the hard token limit?</p>
+  <p class="dek">Treat the context window like working RAM, not an archive. Explore all six context types, test eviction and compaction policies on a live token budget, quiz a 12-turn session, inspect prefix cache boundaries, and trace promotion across working, episodic, and semantic memory.</p>
+
+  <div class="hero-meta" aria-label="Guide metadata">
+    <span class="meta-chip">9 chapters · 4 live labs</span>
+    <span class="meta-chip">6 context types · 10 techniques</span>
+    <span class="meta-chip">Deterministic · Zero fake LLM calls</span>
+  </div>
+
+  <div class="case-card" aria-label="Running scenario: Workspace #AWR-408">
+    <div class="case-head">
+      <span class="case-title">Running Scenario · Engineering Workspace #AWR-408 (Multi-Turn Session)</span>
+      <span class="truth-badge t-illustrative">Illustrative scenario</span>
+    </div>
+    <div class="case-grid">
+      <div class="case-kv"><span>Working Budget</span><b>32,000 tok (incl. reserve)</b></div>
+      <div class="case-kv"><span>Planted Facts</span><b class="ok">6 constraints &amp; IDs</b></div>
+      <div class="case-kv"><span>Raw Tool Risk</span><b class="bad">+14,200 tok log dump</b></div>
+      <div class="case-kv"><span>Cache Break-Even</span><b class="warn">≥ 2 turns on prefix</b></div>
+    </div>
+  </div>
+
+  <details class="read-guide">
+    <summary>How to read this page: action chips &amp; truth badges</summary>
+    <div class="guide-body">
+      <div class="state-row">
+        <strong style="color:var(--ink)">Action chips:</strong>
+        <span class="st-chip st-KEEP">KEEP / EXACT</span>
+        <span class="st-chip st-COMPACT">COMPACT / LOSSY</span>
+        <span class="st-chip st-OFFLOAD">OFFLOAD / JIT</span>
+        <span class="st-chip st-WARN">ROT RISK / DRIFT</span>
+        <span class="st-chip st-EVICT">EVICT / LOST</span>
+      </div>
+      <div class="truth-row">
+        <span><span class="truth-badge t-computed">Computed</span> Exact formula run in JS</span>
+        <span><span class="truth-badge t-derived">Derived</span> Deterministic scripted policy</span>
+        <span><span class="truth-badge t-illustrative">Illustrative</span> Synthetic token &amp; price fixtures</span>
+        <span><span class="truth-badge t-source">Source-specific</span> Grounded in cited docs/papers</span>
+      </div>
+    </div>
+  </details>
+
+  <noscript>
+    <div class="noscript-box">
+      <strong>JavaScript is disabled.</strong> The four interactive labs (Token Budget Visualizer, 12-Turn Recall Simulator, Cache-Hit Simulator, and Memory Tier Flow) require JavaScript to compute live figures and step traces. Chapter prose, formulas, glossary, and primary sources remain readable below.
+    </div>
+  </noscript>
+</header>
+
+<div class="part"><span>PART I · BUDGET &amp; ROT</span><h3>Why context is finite working memory</h3></div>
+
+<!-- ===================== 01 CONTEXT AS A BUDGET & 6 TYPES ===================== -->
+<section id="budget-anatomy">
+  <div class="sh"><span class="n">01</span><h2>Context window as a budget: the 6 context types</h2></div>
+  <p class="prose">Every model call sends a single flat token sequence, yet six distinct kinds of information compete inside that array. <a class="gl" href="#g-context-eng">Context engineering</a> manages this array like CPU memory: static rules stay pinned at the front for caching, durable user knowledge stays external until needed, and bulky intermediate results stay outside the main window unless directly actionable.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Between <strong>System &amp; Tool Schemas</strong>, <strong>Tool Results</strong>, and <strong>Long-Term Memory</strong>, which type grows fastest during an unguarded debugging loop—and which one must never be evicted?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">6-Slot Context Stack Inspector (Click or Tab any slot)</span>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-illustrative">Illustrative anatomy</span>
+        <button type="button" class="btn" id="ch1-reset">Reset</button>
+      </div>
+    </div>
+    <div class="sim-split">
+      <div class="svg-wrap">
+        <svg id="ch1-svg" viewBox="0 0 420 356" role="img" aria-label="Six context types stacked inside a single context window budget"></svg>
+      </div>
+      <div class="pane" id="ch1-inspector">
+        <div class="pane-head"><span id="ch1-slot-title">5 · Tool Results</span><span id="ch1-slot-chip" class="st-chip st-OFFLOAD">OFFLOADABLE</span></div>
+        <p id="ch1-slot-desc" style="margin:0 0 10px;font-size:13.5px;line-height:1.5"></p>
+        <div class="stats" id="ch1-slot-kv" style="margin-top:0;margin-bottom:10px"></div>
+        <pre class="json-box" id="ch1-slot-json"></pre>
+      </div>
+    </div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Treating All Context as One Blob</strong>
+      Appending every retrieved doc, user note, and raw JSON output into an undifferentiated chat transcript lets one noisy <code>14k</code>-token tool response push out early constraints or blow the output reserve.
+      <span class="decision"><b>Engineering Decision</b> Separate context into typed slots with explicit order, cacheability rules, and per-slot eviction policies.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 02 INTERACTIVE (A): TOKEN BUDGET VISUALIZER ===================== -->
+<section id="token-budget-lab">
+  <div class="sh"><span class="n">02</span><h2>Token budget visualizer &amp; overflow behavior</h2></div>
+  <p class="prose">Usable input space equals total window minus reserved output tokens: <code>B<sub>in</sub> = W − R<sub>out</sub></code>. When total raw demand <code>Σ s<sub>i</sub></code> exceeds <code>B<sub>in</sub></code>, your runtime must either fail, truncate blindly, compact history, offload raw tool payloads to handles, or enforce <a class="gl" href="#g-per-slot">per-slot budgets</a>.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Load the <strong>Tool-Dump Blowup (41.2k)</strong> preset on a <code>32,000</code>-token window. Which technique recovers the largest token headroom without discarding the user's original goal?
+  </div>
+
+  <div class="fig" id="sim1-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Interactive Lab A · Live Token Budget &amp; Eviction Stack</span>
+        <div class="chips" id="sim1-presets" role="group" aria-label="Budget scenario presets">
+          <button type="button" class="chip" data-p="balanced" aria-pressed="true">Healthy Balanced</button>
+          <button type="button" class="chip" data-p="tool_dump" aria-pressed="false">Tool-Dump Blowup</button>
+          <button type="button" class="chip" data-p="rag_flood" aria-pressed="false">RAG Flood</button>
+          <button type="button" class="chip" data-p="long_chat" aria-pressed="false">Long Session</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Exact slot arithmetic</span>
+        <span class="truth-badge t-illustrative">Illustrative ratios</span>
+        <button type="button" class="btn" id="sim1-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">Context Window W: <strong id="sim1-w-lbl">32,000 tok</strong>
+        <select id="sim1-w">
+          <option value="16000">16,000 tok (Tight Edge)</option>
+          <option value="32000" selected>32,000 tok (Working Budget)</option>
+          <option value="64000">64,000 tok (Mid Window)</option>
+          <option value="128000">128,000 tok (Large Window)</option>
+        </select>
+      </label>
+      <label class="ctl">Output Reserve R_out: <strong id="sim1-rout-lbl">4,000 tok</strong>
+        <input type="range" id="sim1-rout" min="1000" max="8000" step="500" value="4000">
+      </label>
+      <label class="ctl">Overflow / Management Technique: <strong id="sim1-tech-lbl">Per-Slot Caps</strong>
+        <select id="sim1-tech">
+          <option value="none">None (Raw Unmanaged)</option>
+          <option value="truncate">Hard Truncation (Head/Tail Cut)</option>
+          <option value="sliding">Rolling / Sliding Window</option>
+          <option value="compaction">Compaction / Summarisation</option>
+          <option value="offload">Tool-Result Offloading (Handles)</option>
+          <option value="perslot" selected>Per-Slot Caps + Offload</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">System &amp; Tools: <strong id="sim1-s0-lbl">2,400 tok</strong>
+        <input type="range" id="sim1-s0" min="800" max="8000" step="200" value="2400">
+      </label>
+      <label class="ctl">Long-Term Memory: <strong id="sim1-s1-lbl">1,200 tok</strong>
+        <input type="range" id="sim1-s1" min="0" max="6000" step="200" value="1200">
+      </label>
+      <label class="ctl">Retrieved Docs (RAG): <strong id="sim1-s2-lbl">5,600 tok</strong>
+        <input type="range" id="sim1-s2" min="0" max="20000" step="400" value="5600">
+      </label>
+      <label class="ctl">Session History: <strong id="sim1-s3-lbl">7,200 tok</strong>
+        <input type="range" id="sim1-s3" min="0" max="24000" step="400" value="7200">
+      </label>
+      <label class="ctl">Tool Results: <strong id="sim1-s4-lbl">4,800 tok</strong>
+        <input type="range" id="sim1-s4" min="0" max="24000" step="400" value="4800">
+      </label>
+      <label class="ctl">Scratchpad / Working: <strong id="sim1-s5-lbl">1,600 tok</strong>
+        <input type="range" id="sim1-s5" min="400" max="6000" step="200" value="1600">
+      </label>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim1-svg" viewBox="0 0 520 208" role="img" aria-label="Horizontal stacked budget bar comparing raw demand, effective tokens after management, evicted tokens, and output reserve"></svg>
+    </div>
+
+    <div class="slot-status-grid" id="sim1-slots"></div>
+    <div class="stats" id="sim1-stats"></div>
+    <div class="formula" id="sim1-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Uncapped Tool or Retrieval Overflow</strong>
+      Without per-slot caps or handle offloading, a single verbose stack trace or 20-chunk RAG dump consumes the entire input budget, silently evicting earlier instructions or leaving zero room for generation.
+      <span class="decision"><b>Engineering Decision</b> Enforce hard per-slot budgets and offload large tool payloads to external file handles before they enter <code>messages[]</code>.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 03 CONTEXT ROT & LOST IN THE MIDDLE ===================== -->
+<section id="context-rot">
+  <div class="sh"><span class="n">03</span><h2>Context rot &amp; the lost-in-the-middle caveat</h2></div>
+  <p class="prose">Having a 128k or 1M token window does <strong>not</strong> mean every position inside that window receives equal attention. In <em>Lost in the Middle</em> (Liu et al., 2023), multi-document QA accuracy follows a <strong>U-shaped curve</strong>: models recall facts placed near the very beginning (primacy) or very end (recency) reliably, while accuracy drops sharply when key evidence is buried in the middle.</p>
+  <p class="prose-muted">Empirical evaluations of <a class="gl" href="#g-context-rot">context rot</a> (Chroma; Anthropic) show the same operational lesson: as total input tokens and irrelevant distractors grow, retrieval precision and instruction adherence degrade well before the context limit is reached. Keeping the active prompt lean is an accuracy optimization, not just a cost optimization.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Move the critical constraint from <strong>Start (Prefix)</strong> to <strong>Middle (Buried)</strong> while adding heavy raw-log distractors. Why does accuracy drop even though the token count still fits inside the window?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Position &amp; Signal-to-Noise Curve (Illustrative Model)</span>
+        <div class="seg" role="group" aria-label="Target fact position">
+          <button type="button" class="btn" id="ch3-pos-start" aria-pressed="false">Start (Prefix)</button>
+          <button type="button" class="btn" id="ch3-pos-mid" aria-pressed="true">Middle (Buried)</button>
+          <button type="button" class="btn" id="ch3-pos-end" aria-pressed="false">End (Recency)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-illustrative">Illustrative · Grounded in Liu et al. 2023 &amp; Chroma</span>
+        <button type="button" class="btn" id="ch3-reset">Reset</button>
+      </div>
+    </div>
+    <div class="deck">
+      <label class="ctl">Distractor / Noise Load: <strong id="ch3-noise-lbl">Heavy Raw Logs (68k tok)</strong>
+        <input type="range" id="ch3-noise" min="0" max="2" step="1" value="2">
+      </label>
+    </div>
+    <div class="svg-wrap">
+      <svg id="ch3-svg" viewBox="0 0 520 226" role="img" aria-label="Illustrative U-shaped attention recall curve showing primacy at start, dip in the middle, and recency at end"></svg>
+    </div>
+    <div class="stats" id="ch3-stats"></div>
+    <div class="callout-note">
+      <strong>Honest Caveat · No Universal Numbers</strong>
+      Exact recall percentages vary by model family, reasoning budget, and distractor similarity. The curve above is strictly illustrative of the documented U-shaped primacy/recency effect (Liu et al., arXiv:2307.03172) and context-rot trend (Chroma); always measure on your own needle-in-context evals.
+    </div>
+  </div>
+</section>
+
+<div class="part"><span>PART II · COMPACT &amp; ISOLATE</span><h3>Eviction, lossy compression, JIT handles, and sub-agents</h3></div>
+
+<!-- ===================== 04 TECHNIQUES MATRIX ===================== -->
+<section id="techniques-matrix">
+  <div class="sh"><span class="n">04</span><h2>Core context-management techniques compared</h2></div>
+  <p class="prose">Production agents rarely rely on one mechanism. Instead they combine deterministic pruning (<a class="gl" href="#g-sliding-window">sliding windows</a>, <a class="gl" href="#g-tool-offload">tool-result trimming &amp; offloading</a>), semantic compression (<a class="gl" href="#g-compaction">compaction</a>), demand-driven loading (<a class="gl" href="#g-jit">just-in-time retrieval</a>), and structural separation (<a class="gl" href="#g-subagent-iso">sub-agent isolation</a>).</p>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Technique Inspector · Mechanics, Lossiness &amp; Payload Diff</span>
+        <div class="chips" id="ch4-chips" role="group" aria-label="Select context management technique">
+          <button type="button" class="chip" data-t="sliding" aria-pressed="false">Rolling / Sliding Window</button>
+          <button type="button" class="chip" data-t="truncation" aria-pressed="false">Hard Truncation</button>
+          <button type="button" class="chip" data-t="compaction" aria-pressed="true">Compaction / Summary</button>
+          <button type="button" class="chip" data-t="offload" aria-pressed="false">Tool Trim &amp; Offload</button>
+          <button type="button" class="chip" data-t="jit" aria-pressed="false">JIT / Progressive Load</button>
+          <button type="button" class="chip" data-t="isolation" aria-pressed="false">Sub-Agent Isolation</button>
+          <button type="button" class="chip" data-t="perslot" aria-pressed="false">Per-Slot Budgets</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-source">Source-specific · Anthropic &amp; OpenAI docs</span>
+        <button type="button" class="btn" id="ch4-reset">Reset</button>
+      </div>
+    </div>
+
+    <div id="ch4-summary" class="rec-box" style="margin-top:0"></div>
+
+    <div class="two-col">
+      <div class="pane">
+        <div class="pane-head"><span>Before (Raw Context Input)</span><span class="st-chip st-WARN" id="ch4-before-badge">RAW BLOAT</span></div>
+        <pre class="json-box" id="ch4-before"></pre>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>After Applying Technique</span><span class="st-chip st-COMPACT" id="ch4-after-badge">COMPACTED</span></div>
+        <pre class="json-box" id="ch4-after"></pre>
+      </div>
+    </div>
+
+    <div class="stats" id="ch4-stats"></div>
+    <div class="callout-bad" id="ch4-risk"></div>
+  </div>
+</section>
+
+<!-- ===================== 05 INTERACTIVE (B): LONG CONVERSATION SIMULATOR ===================== -->
+<section id="long-convo-sim">
+  <div class="sh"><span class="n">05</span><h2>Long conversation simulator &amp; fact recall quiz</h2></div>
+  <p class="prose">To see how strategies fail in practice, replay a <strong>fixed, deterministic 12-turn engineering session</strong> containing six planted facts: an early deployment constraint, a commit hash, numeric retry bounds, a negative safety rule, a file line path, and a post-fix metric. Watch what each strategy preserves or silently loses.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Advance to <strong>Turn 12</strong> under <strong>Compaction / Summarisation</strong> versus <strong>Sliding Window (Last 4 Turns)</strong>. Which strategy loses the negative constraint from Turn 6, and which one blurs exact commit hashes or line numbers?
+  </div>
+
+  <div class="fig" id="sim2-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Interactive Lab B · 12-Turn Scripted Session &amp; Fact Recall Quiz</span>
+        <div class="seg" role="group" aria-label="Conversation management strategy">
+          <button type="button" class="btn" id="sim2-strat-sliding" aria-pressed="false">Sliding Window (Last 4)</button>
+          <button type="button" class="btn" id="sim2-strat-compact" aria-pressed="true">Compaction (Every 5)</button>
+          <button type="button" class="btn" id="sim2-strat-jit" aria-pressed="false">JIT + Offloaded Notes</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-derived">Derived · Scripted 12-turn trace</span>
+        <span class="truth-badge t-illustrative">Illustrative tokens</span>
+        <button type="button" class="btn" id="sim2-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">Current Turn: <strong id="sim2-turn-lbl">Turn 12 / 12</strong>
+        <input type="range" id="sim2-turn" min="1" max="12" step="1" value="12">
+      </label>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Step Controls</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn" id="sim2-t1">Turn 1</button>
+          <button type="button" class="btn" id="sim2-next">Turn +1</button>
+          <button type="button" class="btn primary" id="sim2-end">Run to 12</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim2-svg" viewBox="0 0 520 218" role="img" aria-label="Active prompt token count across 12 conversation turns comparing sliding window, compaction, and JIT handles"></svg>
+    </div>
+
+    <div class="sim-split">
+      <div class="pane">
+        <div class="pane-head"><span>Active Context Window at <span id="sim2-win-turn">Turn 12</span></span><span id="sim2-win-badge" class="st-chip st-COMPACT">COMPACTED</span></div>
+        <div class="trace-list" id="sim2-window-list" role="list"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>6-Fact Deterministic Recall Quiz</span><span id="sim2-quiz-score" class="st-chip st-WARN">4.5 / 6</span></div>
+        <div class="quiz-grid" id="sim2-quiz"></div>
+      </div>
+    </div>
+
+    <div class="stats" id="sim2-stats"></div>
+    <div class="formula" id="sim2-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Lossy Compaction Drift</strong>
+      Summarisation shrinks token growth, yet repeated compression rounds can round off exact IDs (<code>a8f3c19</code> → “recent batch commit”) or drop negative constraints unless pinned outside the summary or stored in verifiable external notes.
+      <span class="decision"><b>Engineering Decision</b> Pair lightweight compaction or tool clearing with structured external note files / handles so exact hashes, paths, and constraints can be re-loaded JIT without loss.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 06 SUB-AGENT CONTEXT ISOLATION ===================== -->
+<section id="subagent-isolation">
+  <div class="sh"><span class="n">06</span><h2>Sub-agent context isolation &amp; progressive disclosure</h2></div>
+  <p class="prose">Exploration is noisy: finding one bug across a monorepo might inspect 30 grep results and 6 files totaling <code>26,000</code> tokens. If the primary coordinator performs all file reads in its own prompt, 95% of those tokens become dead weight for every later turn. <a class="gl" href="#g-subagent-iso">Sub-agent isolation</a> runs search inside a clean worker context and returns only a verified summary plus file handles.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Toggle from <strong>Monolithic Single Context</strong> to <strong>Isolated Sub-Agents + Progressive Disclosure</strong>. How many dead exploration tokens disappear from the coordinator's subsequent turns?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Coordinator vs. Isolated Worker Context</span>
+        <div class="seg" role="group" aria-label="Sub-agent isolation mode">
+          <button type="button" class="btn" id="ch6-mono" aria-pressed="false">Monolithic Single Context</button>
+          <button type="button" class="btn" id="ch6-iso" aria-pressed="true">Sub-Agent Isolation (JIT)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-illustrative">Illustrative trace</span>
+        <button type="button" class="btn" id="ch6-reset">Reset</button>
+      </div>
+    </div>
+    <div class="svg-wrap">
+      <svg id="ch6-svg" viewBox="0 0 520 218" role="img" aria-label="Diagram comparing monolithic single context against coordinator delegating noisy reads to isolated sub-agent workers"></svg>
+    </div>
+    <div class="stats" id="ch6-stats"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Sub-Agent Telephone Game</strong>
+      Returning an ungrounded prose summary without file paths or line anchors forces the coordinator either to trust a vague paraphrase or re-read the files anyway.
+      <span class="decision"><b>Engineering Decision</b> Require sub-agents to return compact structured findings paired with exact handles (<code>path:line</code>) so the coordinator can verify JIT if needed.</span>
+    </div>
+  </div>
+</section>
+
+<div class="part"><span>PART III · CACHE &amp; MEMORY</span><h3>Prefix caching order, memory tiers, and strategy selection</h3></div>
+
+<!-- ===================== 07 INTERACTIVE (C): CACHE-HIT SIMULATOR ===================== -->
+<section id="cache-hit-sim">
+  <div class="sh"><span class="n">07</span><h2>Prompt caching ordering simulator</h2></div>
+  <p class="prose">Both Anthropic and OpenAI <a class="gl" href="#g-prefix-cache">prompt caching</a> match strictly from <strong>byte 0</strong> onward. One volatile token (a timestamp, trace ID, or unpinned retrieval snippet) placed early in the prompt invalidates every token after it. Official mechanics also differ: OpenAI activates automatically above <code>1,024</code> tokens in <code>128</code>-token increments with no write surcharge, whereas Anthropic uses up to <code>4</code> <code>cache_control</code> breakpoints (<code>512</code> or <code>1,024+</code> min tokens depending on model) with explicit <code>5m</code> (<code>1.25×</code> write) or <code>1h</code> (<code>2.0×</code> write) TTLs and <code>0.1×</code> reads.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Place the <code>60</code>-token volatile block <strong>Before Long-Term Memory</strong> vs. <strong>At End of Prompt</strong> over an <code>8</code>-turn session. What happens to cached-token share and total session cost?
+  </div>
+
+  <div class="fig" id="sim3-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Interactive Lab C · Prefix Ordering &amp; Cache-Hit Economics</span>
+        <div class="chips" id="sim3-presets" role="group" aria-label="Volatile placement presets">
+          <button type="button" class="chip" data-slot="0" aria-pressed="false">Byte 0 (0% Hit)</button>
+          <button type="button" class="chip" data-slot="2" aria-pressed="false">After Memory (38.1% Hit)</button>
+          <button type="button" class="chip" data-slot="3" aria-pressed="true">After Pinned Docs (75.3% Hit)</button>
+          <button type="button" class="chip" data-slot="4" aria-pressed="false">End of Prompt (99.0% Hit)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Multi-turn arithmetic</span>
+        <span class="truth-badge t-illustrative">Illustrative rates</span>
+        <button type="button" class="btn" id="sim3-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">Volatile Block Slot: <strong id="sim3-slot-lbl">After Pinned Docs (4,450 tok cached)</strong>
+        <input type="range" id="sim3-slot" min="0" max="4" step="1" value="3">
+      </label>
+      <label class="ctl">Provider Cache Model: <strong id="sim3-prov-lbl">Anthropic 5m TTL</strong>
+        <select id="sim3-prov">
+          <option value="anthropic_5m" selected>Anthropic-style (5m TTL · 1.25× write / 0.1× read)</option>
+          <option value="anthropic_1h">Anthropic-style (1h TTL · 2.0× write / 0.1× read)</option>
+          <option value="openai_auto">OpenAI-style (auto, ≥1,024 · 1.0× write · 0.25× read, illustrative rate)</option>
+        </select>
+      </label>
+      <label class="ctl">Session Turns N: <strong id="sim3-turns-lbl">8 turns</strong>
+        <input type="range" id="sim3-turns" min="1" max="12" step="1" value="8">
+      </label>
+      <label class="ctl">Base Input Price Pᵤ ($/1M tok · Illustrative):
+        <input type="number" id="sim3-pu" min="0.25" max="30" step="0.25" value="3.00">
+      </label>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim3-svg" viewBox="0 0 520 206" role="img" aria-label="Prompt prefix layout showing System+Tools, Memory, Docs, History, and Volatile metadata block"></svg>
+    </div>
+
+    <div class="stats" id="sim3-stats"></div>
+    <div class="formula" id="sim3-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Dynamic System Prompts &amp; Unstable Tool Ordering</strong>
+      Injecting the current timestamp into the system prompt, shuffling tool definitions between turns, or falling below the provider's minimum cache threshold (<code>512</code>–<code>1,024</code> tokens) prevents KV prefix reuse across the entire session.
+      <span class="decision"><b>Engineering Decision</b> Sort tools canonically, pin static instructions and shared docs first, and append volatile timestamps and live queries strictly at the end.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 08 INTERACTIVE (D): MEMORY TIER FLOW ===================== -->
+<section id="memory-tiers">
+  <div class="sh"><span class="n">08</span><h2>Memory tiers: working, episodic, and semantic flow</h2></div>
+  <p class="prose">Long-lived agents split memory across three tiers with distinct lifetimes and governance: <a class="gl" href="#g-working-mem">working memory</a> (inside the active context window), <a class="gl" href="#g-episodic-mem">episodic memory</a> (timestamped session logs and past runs), and <a class="gl" href="#g-semantic-mem">semantic / long-term memory</a> (distilled user preferences and verified facts). Without explicit write, read, and forgetting rules, long-term memory quickly turns into permanent context pollution.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Compare <strong>Write-All + Always-Inject</strong> against <strong>Importance-Gated + JIT + Overwrite/Decay</strong> across 6 events including a preference change and a 30-day inactivity tick. Which policy keeps stale rules out of the prompt?
+  </div>
+
+  <div class="fig" id="sim4-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Interactive Lab D · Memory Tier Promotion, Retrieval &amp; Forgetting</span>
+        <div class="chips" id="sim4-presets" role="group" aria-label="Memory policy presets">
+          <button type="button" class="chip" data-p="noisy" aria-pressed="false">Naive (Write-All · Always-Inject)</button>
+          <button type="button" class="chip" data-p="gated" aria-pressed="true">Production (Gated · JIT · Decay)</button>
+          <button type="button" class="chip" data-p="dream" aria-pressed="false">Post-Session Distillation</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-derived">Derived · Deterministic state trace</span>
+        <button type="button" class="btn" id="sim4-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">Write Policy: <strong id="sim4-write-lbl">Importance-Gated</strong>
+        <select id="sim4-write">
+          <option value="all">Write-All (Persist Every Turn)</option>
+          <option value="gated" selected>Importance-Gated (Salience ≥ 0.7)</option>
+          <option value="distill">Background Distillation (Post-Session)</option>
+        </select>
+      </label>
+      <label class="ctl">Read Policy: <strong id="sim4-read-lbl">JIT Query Top-K</strong>
+        <select id="sim4-read">
+          <option value="always">Always-Inject All Semantic Items</option>
+          <option value="jit" selected>JIT Query-Triggered Top-K</option>
+        </select>
+      </label>
+      <label class="ctl">Conflict &amp; Forgetting Rule: <strong id="sim4-decay-lbl">Overwrite + TTL Decay</strong>
+        <select id="sim4-decay">
+          <option value="append">Append-Only (Never Forget)</option>
+          <option value="overwrite" selected>Overwrite Contradictions + 30d TTL</option>
+        </select>
+      </label>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Event Timeline (<span id="sim4-ev-count">6 / 6</span>)</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn" id="sim4-ev1">Event 1</button>
+          <button type="button" class="btn" id="sim4-next">Step +1</button>
+          <button type="button" class="btn primary" id="sim4-all">Run All 6</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim4-svg" viewBox="0 0 520 176" role="img" aria-label="Three-tier memory flow diagram: Working Memory, Episodic Log Store, and Semantic Long-Term Store"></svg>
+    </div>
+
+    <div class="tier-cols" id="sim4-cols"></div>
+    <div class="stats" id="sim4-stats"></div>
+    <div class="formula" id="sim4-log"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Append-Only Memory Contradictions</strong>
+      If a user switches from TypeScript to Python 3.12 in Week 2 and your store appends instead of superseding conflicting facts, both rules get injected—producing erratic tool calls and wasted tokens.
+      <span class="decision"><b>Engineering Decision</b> Gate promotion on durability, retrieve semantic memories JIT rather than unconditionally, and expire or overwrite superseded facts.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 09 STRATEGY PLAYBOOK ===================== -->
+<section id="policy-chooser">
+  <div class="sh"><span class="n">09</span><h2>Context strategy playbook</h2></div>
+  <p class="prose">Choose the lightest context architecture that keeps the high-signal tokens clean. Most single-turn tasks need only a cache-ordered prompt; long sessions need handle offloading plus compaction or sub-agent isolation.</p>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Context Architecture Recommender</span>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-derived">Derived · Engineering rules</span>
+        <button type="button" class="btn" id="ch9-reset">Reset</button>
+      </div>
+    </div>
+    <div class="deck">
+      <label class="ctl">Workload Horizon: <strong id="ch9-horizon-lbl">Long Multi-Turn (10+ steps)</strong>
+        <select id="ch9-horizon">
+          <option value="short">Short Q&amp;A (1–3 turns)</option>
+          <option value="long" selected>Long Multi-Turn (10+ steps)</option>
+          <option value="explore">Broad Codebase / Research Explore</option>
+        </select>
+      </label>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Bulky Tool Payloads (&gt;2k tok)?</span>
+        <div class="seg" role="group" aria-label="Bulky tool payloads">
+          <button type="button" class="btn" id="ch9-bulk-y" aria-pressed="true">Yes (Logs / Files)</button>
+          <button type="button" class="btn" id="ch9-bulk-n" aria-pressed="false">No (Small JSON)</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Cross-Session User Memory?</span>
+        <div class="seg" role="group" aria-label="Cross-session user memory">
+          <button type="button" class="btn" id="ch9-mem-y" aria-pressed="true">Yes</button>
+          <button type="button" class="btn" id="ch9-mem-n" aria-pressed="false">No (Stateless)</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Exact IDs / Constraints Critical?</span>
+        <div class="seg" role="group" aria-label="Exact IDs critical">
+          <button type="button" class="btn" id="ch9-exact-y" aria-pressed="true">Yes (Hashes / Policies)</button>
+          <button type="button" class="btn" id="ch9-exact-n" aria-pressed="false">No (Gist Only)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="rec-box" id="ch9-rec"></div>
+  </div>
+
+  <div class="go-deeper" aria-label="Go deeper across Learn">
+    <div class="go-deeper-head">Go Deeper Across Learn</div>
+    <div class="go-deeper-grid">
+      <a class="go-card" href="../agentic-ai-visualized/"><b>Agentic AI, Visualized →</b><span>State machines, strict JSON schemas, approval gates, and pass@k vs. pass^k evals.</span></a>
+      <a class="go-card" href="../rag-visualized/"><b>RAG, Visualized →</b><span>How retrieval slots fetch, score (BM25 + HNSW + RRF), and rerank external documents.</span></a>
+      <a class="go-card" href="../llm-serving-visualized/"><b>Real-Time LLM Serving →</b><span>KV-aware prefix routing and prefill/decode mechanics behind prompt caching.</span></a>
+      <a class="go-card" href="../../notebooks/vllm-memory/"><b>vLLM GPU Memory →</b><span>How PagedAttention maps shared prompt prefixes onto physical VRAM blocks.</span></a>
+      <a class="go-card" href="../kv-cache/"><b>KV Cache, Visualized →</b><span>Token-by-token key/value memory growth across transformer layers and heads.</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== GLOSSARY ===================== -->
+<section id="x-glossary">
+  <div class="sh"><span class="n">X1</span><h2>Glossary</h2></div>
+  <p class="prose-muted">Jump directly from any underlined term in the chapters above to its concise definition.</p>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-context-eng"><dt>Context Engineering</dt><dd>Curating and maintaining the smallest high-signal token set inside the context window across every agent turn.</dd></div>
+    <div class="gl-i" id="g-context-rot"><dt>Context Rot</dt><dd>Empirical degradation in LLM recall and reasoning accuracy as input length and distracting tokens increase—well before the hard token limit.</dd></div>
+    <div class="gl-i" id="g-sliding-window"><dt>Rolling / Sliding Window</dt><dd>Keeping the system prefix plus only the latest <em>K</em> turns or tokens, evicting older turns first-in, first-out.</dd></div>
+    <div class="gl-i" id="g-compaction"><dt>Compaction</dt><dd>Condensing older conversation turns and tool steps into a dense summary or opaque state item to free window budget while keeping continuity.</dd></div>
+    <div class="gl-i" id="g-tool-offload"><dt>Tool-Result Offloading</dt><dd>Writing oversized tool outputs to external files or artifact stores and placing only a compact handle + preview in <code>messages[]</code>.</dd></div>
+    <div class="gl-i" id="g-jit"><dt>Just-In-Time (JIT) Loading</dt><dd>Progressive disclosure: keeping lightweight indexes or file handles in prompt and loading full contents only at the step they are needed.</dd></div>
+    <div class="gl-i" id="g-per-slot"><dt>Per-Slot Budget</dt><dd>Assigning explicit token ceilings to System, Memory, Retrieved Docs, History, Tool Results, and Scratchpad so one noisy source cannot starve others.</dd></div>
+    <div class="gl-i" id="g-subagent-iso"><dt>Sub-Agent Context Isolation</dt><dd>Delegating noisy search or exploration to a separate sub-agent context window and returning only a verified summary + handles to the coordinator.</dd></div>
+    <div class="gl-i" id="g-prefix-cache"><dt>Prompt Prefix Caching</dt><dd>Reusing computed KV cache states across calls whose tokens match identically from byte 0 past the provider's minimum length threshold.</dd></div>
+    <div class="gl-i" id="g-working-mem"><dt>Working Memory</dt><dd>Transient scratchpad, active plan, and current-turn observations held inside the active context window.</dd></div>
+    <div class="gl-i" id="g-episodic-mem"><dt>Episodic Memory</dt><dd>External timestamped log of past sessions, tool actions, and outcomes queried selectively by recency or task similarity.</dd></div>
+    <div class="gl-i" id="g-semantic-mem"><dt>Semantic / Long-Term Memory</dt><dd>Distilled user preferences, invariants, and domain facts persisted across sessions with write gates, contradiction overwrite, and TTL decay.</dd></div>
+  </dl>
+</section>
+
+<!-- ===================== SOURCES ===================== -->
+<section id="sources">
+  <div class="sh"><span class="n">Ref</span><h2>Primary Sources</h2></div>
+  <ul class="sources-list">
+    <li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"><strong>Anthropic · Effective context engineering for AI agents</strong></a>Attention budget, context rot, compaction, tool-result clearing, structured note-taking, just-in-time retrieval and sub-agent isolation.</li>
+    <li><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching"><strong>Anthropic · Prompt caching</strong></a>Up to 4 <code>cache_control</code> breakpoints, model-dependent minimum prefix (512 to 1,024+ tokens), 5-minute (1.25× write) and 1-hour (2× write) lifetimes, 0.1× read price.</li>
+    <li><a href="https://platform.openai.com/docs/guides/prompt-caching"><strong>OpenAI · Prompt caching</strong></a>Automatic prefix caching, a minimum cacheable length (1,024 tokens for recent models), <code>cached_tokens</code> and <code>cache_write_tokens</code> in usage, in-memory versus 24-hour retention. Rates vary by model.</li>
+    <li><a href="https://platform.openai.com/docs/guides/compaction"><strong>OpenAI · Compaction</strong></a>Server-side compaction through <code>context_management</code> with <code>compact_threshold</code>, plus standalone compaction.</li>
+    <li><a href="https://arxiv.org/abs/2307.03172"><strong>Liu et al. (2023) · Lost in the Middle</strong></a>Accuracy is highest when relevant facts sit at the start or end of a long context and drops in the middle.</li>
+    <li><a href="https://research.trychroma.com/context-rot"><strong>Chroma Research · Context Rot</strong></a>How growing input length and distractors degrade retrieval and reasoning inside supported context limits.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>

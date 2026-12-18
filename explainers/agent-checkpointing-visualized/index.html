@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Checkpointing, Visualized</title>
+<meta name="description" content="Interactive guide to AI agent checkpointing and persistence: all 8 checkpoint types (turn, thread, superstep, tool-call, HITL interrupt, durable execution, audit snapshot, branch fork), 6 storage backends, crash/idempotency timelines, time-travel replay, and compaction math.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="style.css">
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+
+<nav class="mob-nav" id="mob-nav" aria-label="Chapter quick jump">
+  <a href="#why-checkpoint">01 State</a>
+  <a href="#checkpoint-types">02 8 Types</a>
+  <a href="#crash-timeline">03 Crash Sim</a>
+  <a href="#hitl-interrupt">04 HITL</a>
+  <a href="#storage-systems">05 Storage</a>
+  <a href="#serialization-lifecycle">06 Growth</a>
+  <a href="#time-travel-replay">07 Replay</a>
+  <a href="#frameworks">08 Frameworks</a>
+  <a href="#x-glossary">Glossary</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li class="grp">PART I · CHECKPOINT MODEL</li>
+    <li><a href="#why-checkpoint"><b>01</b>Stateless LLMs vs. stateful runs</a></li>
+    <li><a href="#checkpoint-types"><b>02</b>The 8 checkpoint types</a></li>
+    <li class="grp">PART II · RECOVERY &amp; HITL</li>
+    <li><a href="#crash-timeline"><b>03</b>Crash &amp; double-send timeline (Sim)</a></li>
+    <li><a href="#hitl-interrupt"><b>04</b>HITL pause, edit &amp; resume (Sim)</a></li>
+    <li class="grp">PART III · STORAGE &amp; REPLAY</li>
+    <li><a href="#storage-systems"><b>05</b>Storage backends &amp; chooser (Sim)</a></li>
+    <li><a href="#serialization-lifecycle"><b>06</b>Snapshots, deltas &amp; PII</a></li>
+    <li><a href="#time-travel-replay"><b>07</b>Audit replay &amp; branch fork (Sim)</a></li>
+    <li><a href="#frameworks"><b>08</b>LangGraph &amp; Temporal mapping</a></li>
+    <li class="grp">REFERENCE</li>
+    <li><a href="#x-glossary"><b>X1</b>Glossary</a></li>
+    <li><a href="#sources"><b>Ref</b>Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <span class="eyebrow">Agents &amp; Production ML · Visual Explainer</span>
+  <h1>Agent Checkpointing, Visualized</h1>
+  <p class="hook">A multi-step support agent restarts mid-workflow after reading an order and dispatching a replacement—or pauses 14 hours for human sign-off. Without the right checkpoint boundary and idempotency key, crash recovery either wipes the conversation or ships two replacements.</p>
+  <p class="dek">Explore all eight checkpoint granularities, six storage engines, crash-and-replay timelines, human-in-the-loop interrupts, audit forks, and snapshot-vs-delta compaction—through deterministic, browser-computed simulations.</p>
+
+  <div class="hero-meta" aria-label="Guide metadata">
+    <span class="meta-chip">8 checkpoint types</span>
+    <span class="meta-chip">6 storage backends</span>
+    <span class="meta-chip">4 interactive labs</span>
+    <span class="meta-chip">Deterministic browser math</span>
+  </div>
+
+  <div class="case-card" aria-label="Running example: Atlas Order Ops">
+    <div class="case-head">
+      <span class="case-title">Running Example · Atlas Order Ops (Synthetic Run #RUN-4819)</span>
+      <span class="truth-badge t-illustrative">Illustrative scenario</span>
+    </div>
+    <div class="case-grid">
+      <div class="case-kv"><span>Thread Scope</span><b>thread_id: ord-4819</b></div>
+      <div class="case-kv"><span>Workflow Steps</span><b>2 Reads · 1 HITL · 2 Writes</b></div>
+      <div class="case-kv"><span>Hazard Tool</span><b class="warn">dispatch_replacement</b></div>
+      <div class="case-kv"><span>Crash Risk</span><b class="bad">Double-ship on blind retry</b></div>
+    </div>
+  </div>
+
+  <details class="read-guide">
+    <summary>How to read this page: status chips &amp; truth badges</summary>
+    <div class="guide-body">
+      <div class="state-row">
+        <strong style="color:var(--ink)">Checkpoint states:</strong>
+        <span class="st-chip st-SAVED">CHECKPOINTED</span>
+        <span class="st-chip st-REPLAY">REPLAY / SKIP</span>
+        <span class="st-chip st-PAUSE">HITL INTERRUPT</span>
+        <span class="st-chip st-CRASH">CRASH / HAZARD</span>
+        <span class="st-chip st-FORK">FORKED BRANCH</span>
+      </div>
+      <div class="truth-row">
+        <span><span class="truth-badge t-computed">Computed</span> Exact browser arithmetic</span>
+        <span><span class="truth-badge t-derived">Derived</span> Deterministic runtime trace</span>
+        <span><span class="truth-badge t-illustrative">Illustrative</span> Synthetic ops numbers &amp; workloads</span>
+        <span><span class="truth-badge t-source">Source-specific</span> Grounded in LangGraph &amp; Temporal docs</span>
+      </div>
+    </div>
+  </details>
+
+  <noscript>
+    <div class="noscript-box">
+      <strong>JavaScript is disabled.</strong> The crash recovery simulator, HITL interrupt workbench, storage recommender, and time-travel fork debugger require JavaScript to update live diagrams. The chapter prose, glossary, and primary sources remain readable below.
+    </div>
+  </noscript>
+</header>
+
+<div class="part"><span>PART I · CHECKPOINT MODEL</span><h3>Why agents lose state and the eight boundaries that save it</h3></div>
+
+<!-- ===================== 01 STATELESS LLMS VS STATEFUL RUNS ===================== -->
+<section id="why-checkpoint">
+  <div class="sh"><span class="n">01</span><h2>Stateless LLMs vs. stateful agent runs</h2></div>
+  <p class="prose">An LLM holds zero memory between API calls: every step of an agent loop exists only in the caller's process RAM unless the runtime writes a <a class="gl" href="#g-checkpoint">checkpoint</a> to durable storage. When a container recycles mid-run, an uncheckpointed agent loses both its <code>messages[]</code> history and any record of which external writes already fired.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Your worker restarts right after <code>dispatch_replacement</code> succeeds over HTTP, before the final message reaches the user. Between an ephemeral loop and a checkpointed runtime, which one knows the order was already dispatched?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Worker Restart Boundary Inspector</span>
+        <div class="seg" role="group" aria-label="Compare ephemeral loop vs checkpointed runtime">
+          <button type="button" class="btn" id="ch1-btn-ephemeral" aria-pressed="true">Ephemeral RAM Loop</button>
+          <button type="button" class="btn" id="ch1-btn-durable" aria-pressed="false">Checkpointed + Idempotent</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-illustrative">Illustrative trace</span>
+        <button type="button" class="btn" id="ch1-reset">Reset</button>
+      </div>
+    </div>
+    <div id="ch1-stage"></div>
+    <div class="stats" id="ch1-stats"></div>
+    <div class="formula" id="ch1-formula"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Process-Restart Amnesia</strong>
+      Keeping agent state only in Python or Node process memory ties workflow survival to pod uptime—so rolling deploys, OOM kills, or multi-hour human waits either drop the task or cause blind re-execution of side effects.
+      <span class="decision"><b>Engineering Decision</b> Externalize state transitions out of worker RAM into a durable checkpointer keyed by <code>thread_id</code> and step sequence.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 02 THE 8 CHECKPOINT TYPES ===================== -->
+<section id="checkpoint-types">
+  <div class="sh"><span class="n">02</span><h2>The 8 checkpoint types, compared</h2></div>
+  <p class="prose">Checkpointing is not one mechanism. Saving after every user turn supports multi-day chat, whereas surviving mid-turn crashes requires <a class="gl" href="#g-superstep">superstep</a> or tool-call checkpoints, and regulated workflows demand immutable audit snapshots plus branch forks. Select any type below to inspect what it saves, when it writes, and what fails without it.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    You already persist a checkpoint after every completed user turn. If a 6-step tool loop crashes at step 5, how much work inside the active turn does a turn-level checkpoint recover?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">8-Type Checkpoint Explorer (Click any card)</span>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-derived">Taxonomy · 8 granularities</span>
+        <button type="button" class="btn" id="ch2-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="ckpt-grid" id="ch2-cards" role="group" aria-label="Eight checkpoint types"></div>
+
+    <div class="sim-split">
+      <div class="pane">
+        <div class="pane-head">
+          <span id="ch2-sel-title">1 · Turn-Level Checkpoint</span>
+          <span id="ch2-sel-badge" class="st-chip st-SAVED">PER TURN</span>
+        </div>
+        <div class="kv-table" id="ch2-kv"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-head">
+          <span>Saved Payload Envelope</span>
+          <span class="truth-badge t-illustrative">Illustrative schema</span>
+        </div>
+        <pre class="json-box" id="ch2-json"></pre>
+      </div>
+    </div>
+
+    <div class="tblwrap">
+      <table class="sum" aria-label="Comparison of all 8 agent checkpoint types">
+        <thead>
+          <tr>
+            <th>Checkpoint Type</th>
+            <th>When Written</th>
+            <th>Granularity</th>
+            <th>Resume Semantics</th>
+            <th>Write Cost</th>
+            <th>Protects Against</th>
+          </tr>
+        </thead>
+        <tbody id="ch2-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="part"><span>PART II · RECOVERY &amp; HITL</span><h3>Crash timelines, side-effect safety, and human interrupts</h3></div>
+
+<!-- ===================== 03 SIMULATION 1: CRASH RECOVERY & DOUBLE-SEND TIMELINE ===================== -->
+<section id="crash-timeline">
+  <div class="sh"><span class="n">03</span><h2>Crash recovery &amp; side-effect double-send lab</h2></div>
+  <p class="prose">The subtlest bug in agent recovery happens around external writes: if a worker calls <code>dispatch_replacement</code>, the warehouse API succeeds, and the worker crashes <em>before</em> writing its own checkpoint, restarting from the previous checkpoint re-invokes the tool. Pairing fine-grained checkpoints with an <a class="gl" href="#g-idempotency-key">idempotency key</a> closes that gap.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Set Granularity = <strong>Step / Superstep</strong>, Crash = <strong>Step 4 Mid-Write (After API, Before Ack)</strong>, and toggle Idempotency Key from <strong>Disabled</strong> to <strong>Enabled</strong>. What changes in how many times the warehouse ships?
+  </div>
+
+  <div class="fig" id="sim1-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Simulation 1 · Crash &amp; Idempotency Timeline</span>
+        <div class="chips" id="sim1-presets" role="group" aria-label="Crash simulation presets">
+          <button type="button" class="chip" data-p="none" aria-pressed="false">No Checkpoints (Full Loss)</button>
+          <button type="button" class="chip" data-p="turn" aria-pressed="false">Turn-Only + Step 5 Crash</button>
+          <button type="button" class="chip" data-p="midwrite_hazard" aria-pressed="true">Step + Mid-Write Crash (Double-Send)</button>
+          <button type="button" class="chip" data-p="idempotent" aria-pressed="false">Tool-Call + Idempotency Key</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-derived">Derived · Deterministic recovery</span>
+        <button type="button" class="btn" id="sim1-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">Checkpoint Granularity: <strong id="sim1-gran-lbl">Step / Superstep</strong>
+        <select id="sim1-gran">
+          <option value="none">None (RAM Only)</option>
+          <option value="turn">Turn-Level (End of Turn)</option>
+          <option value="step" selected>Step / Superstep Barrier</option>
+          <option value="tool">Tool-Call + Result Journal</option>
+        </select>
+      </label>
+      <label class="ctl">Inject Crash At: <strong id="sim1-crash-lbl">Step 4 Mid-Write</strong>
+        <select id="sim1-crash">
+          <option value="step2">After Step 2 (Read Order)</option>
+          <option value="step3">After Step 3 (Plan)</option>
+          <option value="step4_mid" selected>Step 4 Mid-Write (After API, Pre-Ack)</option>
+          <option value="step5">After Step 5 (Notify Customer)</option>
+        </select>
+      </label>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Idempotency Key on Side Effects</span>
+        <div class="seg" role="group" aria-label="Idempotency key toggle">
+          <button type="button" class="btn" id="sim1-idem-off" aria-pressed="true">Disabled (Naive Retry)</button>
+          <button type="button" class="btn" id="sim1-idem-on" aria-pressed="false">Enabled (Keyed Dedup)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim1-svg" viewBox="0 0 540 236" role="img" aria-label="6-step agent run timeline showing checkpoint boundaries, crash point, skipped steps, re-executed steps, and side-effect duplication"></svg>
+    </div>
+
+    <div class="sim-split">
+      <div class="pane">
+        <div class="pane-head"><span>Recovery Step Breakdown</span><span id="sim1-outcome-chip" class="st-chip st-CRASH">DOUBLE-SEND</span></div>
+        <div class="trace-list" id="sim1-steps"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>Selected Step &amp; Recovery Envelope</span><span class="truth-badge t-illustrative">Illustrative</span></div>
+        <pre class="json-box" id="sim1-json"></pre>
+      </div>
+    </div>
+
+    <div class="stats" id="sim1-stats"></div>
+    <div class="formula" id="sim1-formula"></div>
+
+    <div class="callout-bad" id="sim1-callout">
+      <strong>Failure Mode · At-Least-Once Write Duplication</strong>
+      Even with superstep checkpoints, a crash between an external API returning <code>200 OK</code> and the local checkpoint commit leaves the write unrecorded—causing recovery to re-fire <code>dispatch_replacement</code>.
+      <span class="decision"><b>Engineering Decision</b> Pair tool-call or step checkpoints with a deterministic <code>idempotency_key = hash(thread_id, step_id, tool_name)</code> enforced by the downstream write API.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 04 SIMULATION 2: HITL PAUSE / APPROVE / EDIT / RESUME ===================== -->
+<section id="hitl-interrupt">
+  <div class="sh"><span class="n">04</span><h2>Human-in-the-loop interrupt: pause, edit &amp; resume</h2></div>
+  <p class="prose">Long-running approvals cannot hold an open HTTP thread or keep model weights waiting in RAM. An <a class="gl" href="#g-hitl-interrupt">HITL interrupt</a> serializes the graph state and pending tool payload into persistent storage, tears down the worker cleanly, and resumes hours later—after an operator approves, edits parameters, or rejects the action.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    While the agent is paused at <code>ckpt_03_paused</code>, click <strong>Simulate Worker Restart (14h)</strong>, switch shipping from <code>overnight</code> to <code>standard</code>, and press <strong>Resume Run</strong>. Does the agent start over from step 1, or resume directly at <code>dispatch_replacement</code> with the edited channel?
+  </div>
+
+  <div class="fig" id="sim2-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Simulation 2 · HITL Interrupt Workbench</span>
+        <span class="truth-badge t-source">Pattern · LangGraph interrupt() / resume</span>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-derived">Derived state</span>
+        <button type="button" class="btn" id="sim2-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim2-svg" viewBox="0 0 540 164" role="img" aria-label="HITL interrupt lifecycle diagram: Read Order, Check Inventory, Interrupt Checkpoint, Operator Review, Resume or Abstain"></svg>
+    </div>
+
+    <div class="sim-split">
+      <div class="pane">
+        <div class="pane-head">
+          <span>Operator Review Console</span>
+          <span id="sim2-status-chip" class="st-chip st-PAUSE">INTERRUPTED</span>
+        </div>
+
+        <div style="font-size:13px;color:var(--ink);margin-bottom:8px" id="sim2-worker-banner">
+          Worker PID <code>#4102</code> paused at <code>ckpt_03_paused</code>. Pending call: <code>dispatch_replacement</code>.
+        </div>
+
+        <div class="hitl-editor" aria-label="Edit pending tool arguments">
+          <label class="ctl">Shipping Tier (Editable before resume):
+            <select id="sim2-shipping">
+              <option value="overnight" selected>overnight ($38.00)</option>
+              <option value="standard">standard ($9.50)</option>
+              <option value="pickup">warehouse_pickup ($0.00)</option>
+            </select>
+          </label>
+          <label class="ctl">Replacement Quantity:
+            <select id="sim2-qty">
+              <option value="1" selected>1 unit</option>
+              <option value="2">2 units</option>
+            </select>
+          </label>
+          <label class="ctl">Operator Reviewer Note:
+            <input type="text" id="sim2-note" value="Verified damaged sensor photo; approved standard tier.">
+          </label>
+        </div>
+
+        <div class="hitl-actions">
+          <button type="button" class="btn warn-btn" id="sim2-restart">Simulate Worker Restart (14h)</button>
+          <button type="button" class="btn primary" id="sim2-approve">Approve &amp; Resume</button>
+          <button type="button" class="btn" id="sim2-edit-resume">Edit Args &amp; Resume</button>
+          <button type="button" class="btn bad-btn" id="sim2-reject">Reject (Abort Write)</button>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-head">
+          <span>Persisted Checkpoint &amp; Resume Payload</span>
+          <span id="sim2-pid-badge" class="trace-meta">PID #4102 · DB Synced</span>
+        </div>
+        <pre class="json-box" id="sim2-json"></pre>
+      </div>
+    </div>
+
+    <div class="stats" id="sim2-stats"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Ephemeral Approval Queues</strong>
+      Holding approval promises in worker memory fails the moment an auto-scaler scales down the pod or a deploy rolls out during a 2-hour human review window.
+      <span class="decision"><b>Engineering Decision</b> Persist the paused state, pending tool arguments, and expected schema version in durable storage; record the reviewer's identity and argument diff inside the resume checkpoint.</span>
+    </div>
+  </div>
+</section>
+
+<div class="part"><span>PART III · STORAGE, COMPACTION &amp; AUDIT REPLAY</span><h3>Choosing the store, bounding growth, and replaying history</h3></div>
+
+<!-- ===================== 05 SIMULATION 3: STORAGE BACKENDS & WORKLOAD CHOOSER ===================== -->
+<section id="storage-systems">
+  <div class="sh"><span class="n">05</span><h2>Storage systems &amp; workload chooser</h2></div>
+  <p class="prose">Checkpoint semantics live or die on the storage engine underneath. In-process dictionaries vanish on crash, SQLite serializes writes on one node, Redis trades long retention and rich SQL audit for sub-millisecond reads, Postgres handles transactional multi-worker state, object stores hold large artifacts cheaply, and append-only event logs power deterministic replay.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Raise <strong>Payload Size</strong> to <code>1,024 KB</code> and set <strong>Audit Need = Strict Compliance (SQL + Immutable)</strong> at <code>120 req/s</code>. Why do pure Redis and pure SQLite drop in rank?
+  </div>
+
+  <div class="fig" id="sim3-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Simulation 3 · Storage Backend Chooser &amp; Trade-Off Matrix</span>
+        <div class="chips" id="sim3-presets" role="group" aria-label="Storage workload presets">
+          <button type="button" class="chip" data-p="dev" aria-pressed="false">Local Dev / Tests</button>
+          <button type="button" class="chip" data-p="chat" aria-pressed="false">High-QPS Ephemeral Chat</button>
+          <button type="button" class="chip" data-p="prod" aria-pressed="true">Production Multi-Worker</button>
+          <button type="button" class="chip" data-p="audit" aria-pressed="false">Regulated Audit + Large State</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Transparent rubric</span>
+        <span class="truth-badge t-illustrative">Illustrative weights</span>
+        <button type="button" class="btn" id="sim3-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">Throughput: <strong id="sim3-rps-lbl">45 req/s</strong>
+        <input type="range" id="sim3-rps" min="5" max="500" step="5" value="45">
+      </label>
+      <label class="ctl">Checkpoint Payload: <strong id="sim3-kb-lbl">48 KB</strong>
+        <input type="range" id="sim3-kb" min="4" max="2048" step="4" value="48">
+      </label>
+      <label class="ctl">Retention Window: <strong id="sim3-ret-lbl">90 days</strong>
+        <input type="range" id="sim3-ret" min="1" max="2555" step="1" value="90">
+      </label>
+      <label class="ctl">Audit &amp; Query Need:
+        <select id="sim3-audit">
+          <option value="none">None (Session only)</option>
+          <option value="basic">Basic Thread Resume</option>
+          <option value="strict" selected>Strict Compliance (SQL + Immutable)</option>
+        </select>
+      </label>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Worker Topology</span>
+        <div class="seg" role="group" aria-label="Deployment topology">
+          <button type="button" class="btn" id="sim3-topo-single" aria-pressed="false">Single Node</button>
+          <button type="button" class="btn" id="sim3-topo-multi" aria-pressed="true">Multi-Worker</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sim-split">
+      <div>
+        <div class="rec-box" id="sim3-rec"></div>
+        <div class="formula" id="sim3-formula" style="margin-top:10px"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>Store Fit Ranking (0–100, Click row to inspect)</span><span class="truth-badge t-computed">Live Score</span></div>
+        <div class="score-bars" id="sim3-bars"></div>
+      </div>
+    </div>
+
+    <div class="tblwrap">
+      <table class="sum" aria-label="Comparison of 6 checkpoint storage systems across 8 operational dimensions">
+        <thead>
+          <tr>
+            <th>Store</th>
+            <th>Durability</th>
+            <th>Write / Read Latency</th>
+            <th>Multi-Worker Concurrency</th>
+            <th>Practical Size Limit</th>
+            <th>TTL &amp; Retention</th>
+            <th>Encryption &amp; Isolation</th>
+            <th>Audit Queryability</th>
+          </tr>
+        </thead>
+        <tbody id="sim3-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 06 SERIALIZATION, GROWTH, COMPACTION & PII ===================== -->
+<section id="serialization-lifecycle">
+  <div class="sh"><span class="n">06</span><h2>Serialization, quadratic growth, compaction &amp; PII</h2></div>
+  <p class="prose">Checkpointing full serialized state on every step mirrors the prompt-bloat trap: if each step appends <code>Δ</code> KB to <code>messages[]</code>, step <em>s</em> writes <code>B₀ + (s−1)·Δ</code> KB, so total checkpoint bytes across <em>S</em> steps grow quadratically (<code>O(S²)</code>). Switching to <a class="gl" href="#g-event-sourcing">append-only event deltas</a> with periodic snapshots every <em>K</em> steps keeps storage linear (<code>O(S)</code>), while <a class="gl" href="#g-compaction">compaction</a> and <a class="gl" href="#g-crypto-shredding">crypto-shredding</a> handle retention and PII.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    With base state <code>12 KB</code>, <code>6 KB</code> added per step, and <code>20</code> steps per run, how much data does storing full snapshots every step write per 1,000 runs—compared to deltas + snapshots every 5 steps?
+  </div>
+
+  <div class="fig" id="ch6-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Checkpoint Growth &amp; Compaction Calculator</span>
+        <div class="chips" id="ch6-presets" role="group" aria-label="Serialization strategy presets">
+          <button type="button" class="chip" data-mode="full" aria-pressed="true">Full Snapshot / Step (O(S²))</button>
+          <button type="button" class="chip" data-mode="delta" aria-pressed="false">Event Deltas + Snapshot / K</button>
+          <button type="button" class="chip" data-mode="compacted" aria-pressed="false">Compacted (Milestones + Audit)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Exact byte math</span>
+        <button type="button" class="btn" id="ch6-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">Steps per Run S: <strong id="ch6-s-lbl">20 steps</strong>
+        <input type="range" id="ch6-s" min="4" max="30" step="1" value="20">
+      </label>
+      <label class="ctl">Base State B₀: <strong id="ch6-b0-lbl">12 KB</strong>
+        <input type="range" id="ch6-b0" min="4" max="64" step="4" value="12">
+      </label>
+      <label class="ctl">State Growth / Step Δ: <strong id="ch6-d-lbl">6 KB</strong>
+        <input type="range" id="ch6-d" min="1" max="24" step="1" value="6">
+      </label>
+      <label class="ctl">Snapshot Interval K (Delta Mode): <strong id="ch6-k-lbl">Every 5 steps</strong>
+        <input type="range" id="ch6-k" min="2" max="10" step="1" value="5">
+      </label>
+      <label class="ctl">Retention &amp; PII Policy:
+        <select id="ch6-pii">
+          <option value="ttl30">30-Day TTL Purge (Hard Delete)</option>
+          <option value="shred" selected>7-Yr Audit + Per-User KMS Crypto-Shred</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="ch6-svg" viewBox="0 0 540 236" role="img" aria-label="Comparison chart of cumulative checkpoint storage per run across Full Snapshot, Delta plus Snapshot, and Compacted policies"></svg>
+    </div>
+
+    <div class="stats" id="ch6-stats"></div>
+    <div class="formula" id="ch6-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Unbounded Snapshot Bloat &amp; Unredactable PII</strong>
+      Writing full 500 KB JSON blobs on every tool step exhausts database IOPS and makes GDPR deletion impossible if raw customer PII lives inside immutable WORM logs.
+      <span class="decision"><b>Engineering Decision</b> Persist compact deltas plus periodic snapshots, compact intermediate supersteps once a turn completes, and store PII behind encrypted references or per-subject keys so crypto-shredding erases PII without breaking audit hash chains.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 07 SIMULATION 4: IMMUTABLE AUDIT REPLAY & BRANCH FORK ===================== -->
+<section id="time-travel-replay">
+  <div class="sh"><span class="n">07</span><h2>Immutable audit replay &amp; branch forking (time travel)</h2></div>
+  <p class="prose">Because each checkpoint is an immutable parent-linked node (<code>parent_checkpoint_id</code>), you can inspect any historical state, run deterministic <a class="gl" href="#g-replay">audit replay</a> offline using recorded tool results (zero live side effects), or <strong>fork</strong> a counterfactual branch from an earlier checkpoint to test a different policy or tool outcome without mutating the original audit trail.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Click <code>ckpt_02</code>, switch Caller Entitlement to <strong>Revoked / Cross-Tenant</strong>, and try to Replay or Fork. Why must the runtime enforce ACLs <em>before</em> hydrating a checkpoint?
+  </div>
+
+  <div class="fig" id="sim4-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Simulation 4 · Audit Snapshot, Replay &amp; Fork DAG</span>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-derived">Derived · Immutable DAG</span>
+        <button type="button" class="btn" id="sim4-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Caller Entitlement Check</span>
+        <div class="seg" role="group" aria-label="Caller entitlement verification">
+          <button type="button" class="btn" id="sim4-auth-ok" aria-pressed="true">Authorized (tenant:atlas-ops)</button>
+          <button type="button" class="btn" id="sim4-auth-deny" aria-pressed="false">Cross-Tenant / Revoked</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Time-Travel Actions (from selected node)</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn primary" id="sim4-btn-replay">Run Audit Replay (0 Live Calls)</button>
+          <button type="button" class="btn" id="sim4-btn-fork">Fork Branch (Out-of-Stock Policy)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim4-svg" viewBox="0 0 540 220" role="img" aria-label="Immutable checkpoint DAG showing main trunk ckpt_01 through ckpt_05 and optional forked branch ckpt_03_b through ckpt_04_b"></svg>
+    </div>
+
+    <div class="sim-split">
+      <div class="pane">
+        <div class="pane-head">
+          <span id="sim4-node-title">Audit Snapshot · ckpt_03</span>
+          <span id="sim4-node-badge" class="st-chip st-SAVED">VERIFIED</span>
+        </div>
+        <pre class="json-box" id="sim4-json"></pre>
+      </div>
+      <div class="pane">
+        <div class="pane-head">
+          <span>Replay / Branch Diff Output</span>
+          <span id="sim4-diff-badge" class="st-chip st-REPLAY">INSPECT</span>
+        </div>
+        <pre class="json-box" id="sim4-diff"></pre>
+      </div>
+    </div>
+
+    <div class="stats" id="sim4-stats"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Resuming Stale or Unscoped Checkpoints</strong>
+      Allowing any caller with a guessed <code>thread_id</code> to resume a saved thread leaks cross-tenant state—and replaying historical tool calls against live APIs instead of frozen observations mutates production during an audit.
+      <span class="decision"><b>Engineering Decision</b> Bind <code>tenant_id</code>, <code>actor_id</code>, and prompt/schema hashes into every audit snapshot; verify entitlements before loading state, and feed recorded observations during replay.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 08 FRAMEWORK MAPPING: LANGGRAPH & TEMPORAL ===================== -->
+<section id="frameworks">
+  <div class="sh"><span class="n">08</span><h2>How real frameworks implement this: LangGraph &amp; Temporal</h2></div>
+  <p class="prose">Production agent stacks combine two complementary patterns: graph-level state checkpointers like <strong>LangGraph</strong> (saving channel snapshots per super-step under a <code>thread_id</code>) and durable execution engines like <strong>Temporal</strong> (replaying deterministic workflow code over an immutable Event History while isolating side effects into retryable Activities).</p>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Framework Concept Mapper</span>
+        <div class="seg" role="group" aria-label="Filter framework view">
+          <button type="button" class="btn" id="ch8-both" aria-pressed="true">Side-by-Side Comparison</button>
+          <button type="button" class="btn" id="ch8-lg" aria-pressed="false">LangGraph Focus</button>
+          <button type="button" class="btn" id="ch8-temp" aria-pressed="false">Temporal Focus</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-source">Source-specific · Official docs</span>
+        <button type="button" class="btn" id="ch8-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="tblwrap">
+      <table class="sum" aria-label="Mapping checkpoint concepts to LangGraph and Temporal">
+        <thead>
+          <tr>
+            <th>Capability / Concept</th>
+            <th class="col-lg">LangGraph Persistence</th>
+            <th class="col-temp">Temporal Durable Execution</th>
+          </tr>
+        </thead>
+        <tbody id="ch8-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="go-deeper" aria-label="Go deeper across Learn">
+    <div class="go-deeper-head">Go Deeper Across Learn</div>
+    <div class="go-deeper-grid">
+      <a class="go-card" href="../agentic-ai-visualized/"><b>Agentic AI, Visualized →</b><span>State machines, strict JSON schemas, context budgets, approval gates, and pass^k evals.</span></a>
+      <a class="go-card" href="../../system-design/investigation-agent/"><b>Design an Investigation Agent →</b><span>W3C PROV-DM evidence provenance, fixture replay, and fail-closed abstention.</span></a>
+      <a class="go-card" href="../streaming-features-visualized/"><b>Streaming Features, Visualized →</b><span>Event logs, idempotent replay, deduplication, and point-in-time joins.</span></a>
+      <a class="go-card" href="../rag-visualized/"><b>RAG, Visualized →</b><span>Hybrid retrieval, chunking, and citations for evidence-grounded tool calls.</span></a>
+      <a class="go-card" href="../rules-of-ml-visualized/"><b>Rules of ML, Visualized →</b><span>Production monitoring, silent failures, and offline/online parity discipline.</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== GLOSSARY ===================== -->
+<section id="x-glossary">
+  <div class="sh"><span class="n">X1</span><h2>Glossary</h2></div>
+  <p class="prose-muted">Click any dotted term in the chapters above to jump directly to its definition.</p>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-checkpoint"><dt>Checkpoint</dt><dd>A durable snapshot or event-log marker capturing an agent run's state, pending next nodes, and metadata so execution can pause, resume, or replay outside process RAM.</dd></div>
+    <div class="gl-i" id="g-thread-id"><dt>thread_id</dt><dd>A stable identifier scoping a conversation or task timeline in a checkpointer so repeated invocations load and append to the same stateful run.</dd></div>
+    <div class="gl-i" id="g-superstep"><dt>Superstep</dt><dd>One synchronized graph execution cycle (used in Pregel/LangGraph) where all ready nodes execute and commit channel updates to a checkpoint together.</dd></div>
+    <div class="gl-i" id="g-idempotency-key"><dt>Idempotency Key</dt><dd>A deterministic token derived from run and step identity (e.g., <code>hash(thread_id, step_id, tool)</code>) so downstream write APIs execute a retried call at most once.</dd></div>
+    <div class="gl-i" id="g-hitl-interrupt"><dt>HITL Interrupt</dt><dd>A durable execution pause before or inside an action that saves state, waits hours or days for human approval/edits, and resumes cleanly on a new worker.</dd></div>
+    <div class="gl-i" id="g-durable-execution"><dt>Durable Execution</dt><dd>An execution model (such as Temporal Workflows) guaranteeing long-running code completes across process crashes, network partitions, and deploys via persisted history and replay.</dd></div>
+    <div class="gl-i" id="g-event-sourcing"><dt>Event Sourcing</dt><dd>Storing every state transition as an immutable append-only log of events rather than overwriting rows in place, optionally paired with periodic snapshots.</dd></div>
+    <div class="gl-i" id="g-replay"><dt>Deterministic Replay</dt><dd>Re-running workflow logic from a checkpoint or event history by feeding back recorded tool/activity results instead of re-executing external side effects.</dd></div>
+    <div class="gl-i" id="g-compaction"><dt>Checkpoint Compaction</dt><dd>Pruning intermediate per-step snapshots after a turn completes while retaining the latest state and milestone/audit checkpoints to bound storage growth.</dd></div>
+    <div class="gl-i" id="g-crypto-shredding"><dt>Crypto-Shredding</dt><dd>Encrypting sensitive PII fields with per-subject KMS keys so deleting the key renders PII unrecoverable without rewriting immutable audit logs.</dd></div>
+  </dl>
+</section>
+
+<!-- ===================== SOURCES ===================== -->
+<section id="sources">
+  <div class="sh"><span class="n">Ref</span><h2>Primary Sources</h2></div>
+  <ul class="sources-list">
+    <li><a href="https://docs.langchain.com/oss/python/langgraph/persistence"><strong>LangGraph · Persistence</strong></a>Checkpointers (<code>InMemorySaver</code>, <code>SqliteSaver</code>, <code>PostgresSaver</code>), <code>thread_id</code> scoping, state snapshots with a <code>checkpoint_id</code>, and <code>interrupt</code> for human pauses.</li>
+    <li><a href="https://docs.langchain.com/oss/python/langgraph/use-time-travel"><strong>LangGraph · Time travel</strong></a>Replay from a checkpoint and fork a new branch with <code>get_state_history()</code> and <code>update_state()</code>.</li>
+    <li><a href="https://docs.temporal.io/workflow-execution/event"><strong>Temporal · Event History</strong></a>Append-only event history, deterministic replay of a workflow after a crash, and side effects isolated in retryable Activities.</li>
+    <li><a href="https://www.anthropic.com/engineering/building-effective-agents"><strong>Anthropic · Building Effective Agents</strong></a>Human checkpoints and stopping conditions for agent loops that act on external systems.</li>
+    <li><a href="https://openai.github.io/openai-agents-python/sessions/"><strong>OpenAI Agents SDK · Sessions</strong></a>Session objects that persist conversation items between runs.</li>
+    <li><a href="https://martinfowler.com/eaaDev/EventSourcing.html"><strong>Martin Fowler · Event Sourcing</strong></a>Append-only event log with snapshots to bound replay cost.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
