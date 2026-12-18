@@ -280,12 +280,13 @@ svg .big{font-size:14px;font-weight:700}
   <a href="#cuda-graphs">07 Graphs</a>
   <a href="#cpu-gpu">08 Timeline</a>
   <a href="#shapes">09 Buckets</a>
-  <a href="#memory">10 VRAM</a>
-  <a href="#modes">11 Strategy</a>
-  <a href="#cold-start">12 Readiness</a>
-  <a href="#multi-worker">13 Workers</a>
-  <a href="#other-speedups">14 Batch/SDPA</a>
-  <a href="#tradeoffs">15 Deploy</a>
+  <a href="#shape-codegen">10 Shape→code</a>
+  <a href="#memory">11 VRAM</a>
+  <a href="#modes">12 Strategy</a>
+  <a href="#cold-start">13 Readiness</a>
+  <a href="#multi-worker">14 Workers</a>
+  <a href="#other-speedups">15 Batch/SDPA</a>
+  <a href="#tradeoffs">16 Deploy</a>
   <a href="#x-glossary">Glossary</a>
   <a href="#sources">Sources</a>
 </nav>
@@ -305,13 +306,14 @@ svg .big{font-size:14px;font-weight:700}
     <li><a href="#cpu-gpu"><b>08</b>Where the time goes</a></li>
     <li class="grp">PART III · SHAPES &amp; MEMORY</li>
     <li><a href="#shapes"><b>09</b>Dynamic shapes &amp; buckets</a></li>
-    <li><a href="#memory"><b>10</b>Where GPU memory goes</a></li>
+    <li><a href="#shape-codegen"><b>10</b>Why shape changes the machine code</a></li>
+    <li><a href="#memory"><b>11</b>Where GPU memory goes</a></li>
     <li class="grp">PART IV · PRODUCTION SERVING</li>
-    <li><a href="#modes"><b>11</b>Choosing a strategy</a></li>
-    <li><a href="#cold-start"><b>12</b>Cold start &amp; readiness</a></li>
-    <li><a href="#multi-worker"><b>13</b>One GPU, many workers</a></li>
-    <li><a href="#other-speedups"><b>14</b>Batching, precision &amp; SDPA</a></li>
-    <li><a href="#tradeoffs"><b>15</b>What should I deploy?</a></li>
+    <li><a href="#modes"><b>12</b>Choosing a strategy</a></li>
+    <li><a href="#cold-start"><b>13</b>Cold start &amp; readiness</a></li>
+    <li><a href="#multi-worker"><b>14</b>One GPU, many workers</a></li>
+    <li><a href="#other-speedups"><b>15</b>Batching, precision &amp; SDPA</a></li>
+    <li><a href="#tradeoffs"><b>16</b>What should I deploy?</a></li>
     <li class="grp">REFERENCE</li>
     <li><a href="#x-glossary"><b>X1</b>Glossary</a></li>
     <li><a href="#sources"><b>Ref</b>Sources</a></li>
@@ -327,7 +329,7 @@ svg .big{font-size:14px;font-weight:700}
   <div class="hero-meta" aria-label="Running example metadata">
     <span class="meta-chip">MiniLM-L6-v2 · 6 layers · h=384</span>
     <span class="meta-chip">NVIDIA L4 · 24 GB GDDR6 · 58 SMs</span>
-    <span class="meta-chip">Online inference · 15 chapters</span>
+    <span class="meta-chip">Online inference · 16 chapters</span>
   </div>
 
   <div class="hero-cta-row">
@@ -656,9 +658,40 @@ svg .big{font-size:14px;font-weight:700}
   </div>
 </section>
 
-<!-- ===================== 10 WHERE GPU MEMORY GOES ===================== -->
+<!-- ===================== 10 WHY SHAPE CHANGES THE MACHINE CODE ===================== -->
+<section id="shape-codegen">
+  <div class="sh"><span class="n">10</span><h2>Why shape changes the machine code</h2></div>
+  <p class="cap">A GPU kernel is not one generic algorithm. Tile size, loops, masks and the number of compiled graphs all depend on what the compiler knows about <code>B</code>, <code>L</code> and <code>D</code> at compile time. Move the sliders and watch the choices change.</p>
+  <div class="fig">
+    <div class="fig-head"><span class="fig-title">Static vs symbolic compile · FFN up-projection (B·L, D) × (D, 4D)</span><span class="fig-prov">Illustrative model, not a benchmark</span></div>
+    <div class="controls"><span class="fig-prov">GPU</span><div class="seg" id="sg-gpu"></div><span class="fig-prov">Compile</span><div class="seg" id="sg-mode"></div></div>
+    <div class="controls"><span class="fig-prov">B</span><div class="seg" id="sg-b"></div><span class="fig-prov">L</span><div class="seg" id="sg-l"></div><span class="fig-prov">D</span><div class="seg" id="sg-d"></div></div>
+    <div class="svgbox"><svg id="sg-svg" viewBox="0 0 400 220" role="img" aria-label="Roofline: where this layer sits between memory-bound and compute-bound"></svg></div>
+    <div class="stats" id="sg-stats"></div>
+    <div class="tblwrap"><table class="sum" id="sg-tbl"></table></div>
+    <pre class="codebox" id="sg-code"></pre>
+    <div class="note">Tile choice here applies to Triton templates (<code>max-autotune</code>). By default Inductor calls cuBLAS for matmuls, and cuBLAS picks its kernel at run time from the real shape. What static vs symbolic always changes: masks, loops, strides, reductions and graph count.</div>
+  </div>
+  <div class="fig">
+    <div class="fig-head"><span class="fig-title">Reductions and branches</span><span class="fig-prov">Thresholds read from Inductor source</span></div>
+    <div class="tblwrap"><table class="sum"><thead><tr><th>Reduction</th><th>Length</th><th>Kernel</th><th>Why</th></tr></thead><tbody id="sg-red"></tbody></table></div>
+    <div class="controls" style="margin-top:10px"><span class="fig-prov">Model code</span><div class="seg" id="sg-br"></div></div>
+    <div class="mini-grid" id="sg-graphs"></div>
+    <div class="mini-grid" id="sg-const"></div>
+    <div class="note">A shape condition such as <code>L &gt; 512</code> is resolved by a <strong>guard</strong>, not a graph break: Dynamo follows one side and recompiles for the other. A <em>data-dependent</em> condition (a tensor value) is what graph-breaks. Two symbolic ranges, such as 64..512 and 640..2048, are the same idea: one compiled graph per side of a threshold.</div>
+  </div>
+  <div class="fig">
+    <div class="fig-head"><span class="fig-title">See it yourself</span><span class="fig-prov">Documented</span></div>
+    <pre class="codebox">TORCH_LOGS="output_code,recompiles,graph_breaks" python serve.py
+torch.compile(model, dynamic=False)          # one graph per shape, up to recompile_limit (8)
+torch._dynamo.mark_dynamic(x, 1, min=64, max=512)   # L symbolic, bounded
+torch._dynamo.decorators.mark_unbacked(x, 1)  # value never used for specialization</pre>
+  </div>
+</section>
+
+<!-- ===================== 11 WHERE GPU MEMORY GOES ===================== -->
 <section id="memory">
-  <div class="sh"><span class="n">10</span><h2>Where GPU memory goes</h2></div>
+  <div class="sh"><span class="n">11</span><h2>Where GPU memory goes</h2></div>
   <p class="cap">For a 22.7M-parameter model on a 24 GB L4, weights are tiny — so CUDA context, compiler workspace, and <strong>graph pools</strong> dominate. A single shared pool only stays near the max-bucket floor when graphs execute strictly sequentially with <em>no</em> live overlapping tensors.</p>
   <p class="cap">In practice, <strong>measured memory</strong> often sits above the ideal floor due to lifetime &amp; concurrency limits: live output tensors kept across steps, concurrent streams, CUDAGraph Trees branch liveness across graph breaks, and allocator block rounding.</p>
   <div class="formula" id="mem-arith">
@@ -685,7 +718,7 @@ svg .big{font-size:14px;font-weight:700}
 
 <!-- ===================== 11 CHOOSING A STRATEGY ===================== -->
 <section id="modes">
-  <div class="sh"><span class="n">11</span><h2>Choosing a compilation strategy</h2></div>
+  <div class="sh"><span class="n">12</span><h2>Choosing a compilation strategy</h2></div>
   <p class="cap">Click or press Enter/Space on any row to inspect its code recipe and trade-offs. Note the qualifiers: <code>reduce-overhead</code> skips graphs when dynamic/unsupported ops appear, and <code>max-autotune</code> increases cold-start time substantially for kernel benchmarking that only pays off on long-lived cached pods.</p>
   <div class="fig">
     <div class="fig-head">
@@ -708,7 +741,7 @@ svg .big{font-size:14px;font-weight:700}
 
 <!-- ===================== 12 COLD START & READINESS ===================== -->
 <section id="cold-start">
-  <div class="sh"><span class="n">12</span><h2>Cold start, caching and readiness</h2></div>
+  <div class="sh"><span class="n">13</span><h2>Cold start, caching and readiness</h2></div>
   <p class="cap">Persistent caches (<code>TORCHINDUCTOR_CACHE_DIR</code>, <code>TRITON_CACHE_DIR</code>, <code>TORCHINDUCTOR_FX_GRAPH_CACHE=1</code>, Mega-Cache, or CI-built <a class="gl" href="#g-aoti">AOTInductor</a> <code>.pt2</code>) skip kernel compilation on pod restart — yet <strong>captured CUDA Graphs cannot be saved across processes</strong> because virtual addresses belong to one process.</p>
   <p class="cap">A safe readiness sequence runs <strong>6 steps before returning <code>/ready = 200 OK</code></strong>: (1) load weights, (2) load compatible cache, (3) warm all 20 buckets largest-first, (4) capture eligible CUDA Graphs, (5) verify numerical correctness &amp; completion, and (6) mark ready.</p>
   <div class="fig">
@@ -743,7 +776,7 @@ svg .big{font-size:14px;font-weight:700}
 
 <!-- ===================== 13 ONE GPU, MANY WORKERS ===================== -->
 <section id="multi-worker">
-  <div class="sh"><span class="n">13</span><h2>One GPU, many workers (Time-Slicing, CUDA MPS &amp; MIG)</h2></div>
+  <div class="sh"><span class="n">14</span><h2>One GPU, many workers (Time-Slicing, CUDA MPS &amp; MIG)</h2></div>
   <p class="cap">MiniLM weights are <code>43.3 MiB</code> FP16 and an L4 has <code>24 GB</code> — so why not pack 8 worker processes onto one GPU? Each process pays its own CUDA context, weights, workspace, buffers, and graph pools: <code>M_total = M_shared + Σᵢ (context + weights + workspace + graph_pools + buffers)</code>.</p>
   <p class="cap">Hardware sharing differs sharply across modes: <strong><a class="gl" href="#g-timeslice">Time-Slicing</a></strong> runs one worker's kernels at a time with context-switch jitter; <strong><a class="gl" href="#g-mps">CUDA MPS</a></strong> schedules multiple workers concurrently across SMs (on Volta and newer GPUs including L4/A100/H100, each MPS client retains its own virtual address space and direct GPU submission — so each still captures its own CUDA graphs); <strong><a class="gl" href="#g-mig">MIG</a></strong> hardware-partitions SMs and memory controllers on A100/H100 (and is <strong>not supported on L4 or T4</strong>); and <strong>single-process dynamic batching</strong> avoids duplicating contexts and pools altogether.</p>
   <div class="fig">
@@ -775,7 +808,7 @@ svg .big{font-size:14px;font-weight:700}
 
 <!-- ===================== 14 BATCHING, PRECISION & ATTENTION ===================== -->
 <section id="other-speedups">
-  <div class="sh"><span class="n">14</span><h2>Batching, precision and attention</h2></div>
+  <div class="sh"><span class="n">15</span><h2>Batching, precision and attention</h2></div>
   <p class="cap">Three orthogonal wins stack alongside compilation: (1) <strong>length-sorted batching</strong> avoids padding a 14-token query up to a 480-token document in the same batch; (2) <strong>FP16/BF16</strong> halves weights (<code>86.6 → 43.3 MiB</code>) and unlocks Tensor Cores (or TF32 via <code>set_float32_matmul_precision("high")</code> for FP32); and (3) <strong>SDPA</strong> (<code>F.scaled_dot_product_attention</code>) can dispatch to FlashAttention-2 or Memory-Efficient Attention in SRAM — though SDPA does <em>not</em> guarantee FlashAttention on all dtypes, shapes, or GPUs.</p>
   <p class="cap">Unfused attention materializes an explicit <code>[B, H, S, S]</code> score matrix in GPU memory: for <code>B=4, H=12, S=480</code> in FP32, that is <code>4 × 12 × 480² × 4 B = 42.19 MiB</code> (rising to <code>48.00 MiB</code> if padded to <code>S=512</code>).</p>
   <div class="fig">
@@ -796,7 +829,7 @@ svg .big{font-size:14px;font-weight:700}
 
 <!-- ===================== 15 WHAT SHOULD I DEPLOY? ===================== -->
 <section id="tradeoffs">
-  <div class="sh"><span class="n">15</span><h2>What should I deploy?</h2></div>
+  <div class="sh"><span class="n">16</span><h2>What should I deploy?</h2></div>
   <p class="cap">Don't guess with synthetic scores — start from your profiler measurements and operational constraints. Select your workload profile below for an evidence-based configuration, then verify it with the three profiling tools.</p>
   <div class="fig">
     <div class="fig-head">
@@ -862,6 +895,7 @@ svg .big{font-size:14px;font-weight:700}
     <div class="gl-i" id="g-aot"><dt>AOTAutograd</dt><dd>Decomposes ops into PrimTorch primitives and generates clean forward/backward graphs.</dd></div>
     <div class="gl-i" id="g-inductor"><dt>TorchInductor</dt><dd>Default compiler backend that fuses loops and generates Triton (GPU) or C++/OpenMP code.</dd></div>
     <div class="gl-i" id="g-triton"><dt>Triton</dt><dd>Python-like GPU language and compiler used by Inductor for fused CUDA kernels.</dd></div>
+    <div class="gl-i" id="g-guard"><dt>Guard</dt><dd>A runtime check Dynamo installs for each assumption it made while tracing, such as <code>s0 &lt;= 512</code>. If a call violates it, the graph is recompiled.</dd></div>
     <div class="gl-i" id="g-symint"><dt>SymInt</dt><dd>Symbolic integer representing a varying tensor dimension inside one compiled kernel.</dd></div>
     <div class="gl-i" id="g-cudagraph"><dt>CUDA graph</dt><dd>Recorded DAG of GPU kernels and fixed pointers replayed in one CPU launch.</dd></div>
     <div class="gl-i" id="g-pool"><dt>graph-private pool</dt><dd>Isolated GPU memory pool for captured graphs, shareable sequentially via <code>graph_pool_handle()</code>.</dd></div>
@@ -894,6 +928,14 @@ svg .big{font-size:14px;font-weight:700}
     <li><a href="https://docs.nvidia.com/nsight-systems/" rel="noopener">NVIDIA Docs: Nsight Systems Profiler</a></li>
     <li><a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/main/config.json" rel="noopener">HuggingFace: all-MiniLM-L6-v2 config.json &amp; sentence_bert_config.json</a></li>
     <li><a href="https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html" rel="noopener">ONNX Runtime Docs: CUDA &amp; TensorRT Execution Providers</a></li>
+    <li><a href="https://raw.githubusercontent.com/pytorch/pytorch/main/torch/_inductor/choices.py" rel="noopener">PyTorch source: Inductor <code>should_use_persistent_reduction</code> (thresholds 1,024 / 64; bounds check)</a></li>
+    <li><a href="https://raw.githubusercontent.com/pytorch/pytorch/main/torch/_dynamo/config.py" rel="noopener">PyTorch source: Dynamo config (<code>recompile_limit = 8</code>)</a></li>
+    <li><a href="https://developer.nvidia.com/blog/nvidia-ampere-architecture-in-depth/" rel="noopener">NVIDIA: Ampere architecture in depth (A100: 108 SMs)</a></li>
+    <li><a href="https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/" rel="noopener">NVIDIA: Hopper architecture in depth (H100 SXM: 132 SMs)</a></li>
+    <li><a href="https://developer.nvidia.com/blog/nvidia-turing-architecture-in-depth/" rel="noopener">NVIDIA: Turing architecture in depth</a></li>
+    <li><a href="https://www.nvidia.com/en-us/data-center/tesla-t4/" rel="noopener">NVIDIA: T4 (65 FP16 TFLOPS, 320+ GB/s)</a></li>
+    <li><a href="https://www.nvidia.com/en-us/data-center/a100/" rel="noopener">NVIDIA: A100 80GB SXM (312 dense FP16 TFLOPS, 2,039 GB/s)</a></li>
+    <li><a href="https://www.nvidia.com/en-us/data-center/h100/" rel="noopener">NVIDIA: H100 SXM (FP16 Tensor Core 1,979 TFLOPS with sparsity, so 989 dense; 3.35 TB/s)</a></li>
   </ul>
 </section>
 
@@ -3060,5 +3102,6 @@ addEventListener('resize', syncSticky); syncSticky();
 
 })();
 </script>
+<script src="shape-codegen.js"></script>
 </body>
 </html>
