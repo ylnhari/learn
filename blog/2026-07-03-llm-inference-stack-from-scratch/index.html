@@ -48,6 +48,9 @@ sample: 'to be or not to be that is the question. to be'</code></pre>
 <h2>Step 2 — The KV-cache: from O(n²) to O(n)</h2>
 
 <p>Naive autoregressive generation is wasteful. To produce token <em>t</em>, the model recomputes attention over the entire prefix — including the keys and values for tokens it already processed on every previous step. Those never change. Generating <em>n</em> tokens costs O(n²) when it should cost O(n).</p>
+<aside class="technical-note" aria-label="Technical note">
+<p><strong>Technical note (added 18 December 2026).</strong> The O(n²) to O(n) figure counts the work that grows with the number of tokens processed, namely the per-layer key, value and MLP computation: recomputing the prefix at every step makes it quadratic in total, and caching makes it linear. Attention itself does not become O(1) per token. Each new query still attends over all t cached keys and values, so per-token attention falls from O(t²) to O(t), and a full decode of n tokens falls from O(n³) to O(n²) for dense causal attention.</p>
+</aside>
 
 <p>The fix is the KV-cache: store each layer's keys and values, and on each step compute Q, K, and V for <em>only</em> the new token, attending against the cache. A subtle bonus falls out — you never build a causal mask, because the cache only ever holds the past.</p>
 

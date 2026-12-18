@@ -155,6 +155,9 @@
 <h2>7. Guessing ahead</h2>
 
 <p>Decode is slow because each token waits for the one before it. <strong>Speculative decoding</strong> gets around that. A small, fast <em>draft</em> model guesses the next few tokens. The big model then checks all the guesses in a single pass, which costs about the same as producing one token, because the weights are read once either way. It keeps the guesses up to the first wrong one, and adds its own token at that point:</p>
+<aside class="technical-note" aria-label="Technical note">
+<p><strong>Technical note (added 18 December 2026).</strong> Speculative decoding does not change what the big model produces. Under greedy decoding (temperature 0) the output is identical to running the big model alone. Under stochastic sampling, a rejection-sampling step accepts or corrects each guess so that the output follows the big model’s distribution exactly; an individual sampled sequence need not match the one a plain run would draw with the same random seed.</p>
+</aside>
 
 <img src="images/14-speculative-decoding.jpg" alt="After the prompt 'I saw a dog ride', the draft model guesses 'in the bus'. The verifier agrees with 'in the' and replaces 'bus' with 'car', so one pass of the big model produces three tokens.">
 

@@ -191,6 +191,9 @@
 <img src="images/10-pass-at-k.jpg" alt="pass@k versus pass^k for a 75% per-try success rate. pass@k, the chance that at least one of k tries succeeds, climbs to 98% at k equals 3. pass^k, the chance that all k tries succeed, falls to 42% at k equals 3 and keeps falling.">
 
 <p>The single most useful idea in it is the difference between two metrics. <strong>pass@k</strong> is the chance that at least one of k tries succeeds. <strong>pass^k</strong> is the chance that all k succeed. At 75% per try, three tries give at least one success 98% of the time, but all three succeed only about 42% of the time. A coding assistant whose user can retry lives on pass@k. A customer-facing agent that must get it right every time lives on pass^k. Measure the one your product actually needs.</p>
+<aside class="technical-note" aria-label="Technical note">
+<p><strong>Technical note (added 18 December 2026).</strong> The 98% and 42% figures assume each try succeeds independently with the same 75% probability, which gives 1 − 0.25³ and 0.75³. Real agent attempts are often correlated, because the same hard task, tool failure or ambiguous instruction trips repeated tries, and errors across the steps of one run can compound or share a cause. Correlation makes pass@k climb more slowly and pass^k fall more slowly than the independent figures, so measure both on your own tasks rather than computing them from a single per-try rate.</p>
+</aside>
 
 <p>The guide's roadmap is refreshingly small:</p>
 <ul>
