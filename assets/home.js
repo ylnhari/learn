@@ -835,17 +835,17 @@
       id: 'transformers',
       label: 'Transformers & LLMs',
       steps: [
-        { path: 'explainers/attention-transformer/', tag: '01 · Start here' },
-        { path: 'explainers/rope/', tag: '02 · Positions' },
+        { path: 'notebooks/attention-transformer/', tag: '01 · Start here' },
+        { path: 'notebooks/rope/', tag: '02 · Positions' },
         { path: '3d/transformer/', tag: '03 · 3D model' },
-        { path: 'explainers/nanogpt-from-scratch/', tag: '04 · Train in NumPy' }
+        { path: 'notebooks/nanogpt-from-scratch/', tag: '04 · Train in NumPy' }
       ]
     },
     {
       id: 'inference',
       label: 'Inference & vLLM',
       steps: [
-        { path: 'explainers/kv-cache/', tag: '01 · Start here' },
+        { path: 'notebooks/kv-cache/', tag: '01 · Start here' },
         { path: 'explainers/llm-inference-visualized/', tag: '02 · Core mechanics' },
         { path: 'explainers/vllm-memory/visual/', tag: '03 · Paged memory' },
         { path: 'explainers/torch-compile-cuda-graphs/', tag: '04 · Compile & graphs' },
@@ -925,7 +925,7 @@
     if (!ctx) {
       canvas.hidden = true;
       fallbackEl.hidden = false;
-      fallbackEl.textContent = allItems.length + ' resources indexed across explainers, 3D, tools, and writing.';
+      fallbackEl.textContent = allItems.length + ' resources indexed across explainers, notebooks, 3D, system design, tools, writing, and interview prep.';
       return null;
     }
 
@@ -1236,7 +1236,7 @@
         tip.classList.remove('is-pinned');
         return;
       }
-      tipMeta.textContent = clusters[node.clusterId].label;
+      tipMeta.textContent = clusters[node.clusterId].label + ' · ' + (FORMAT_LABELS[node.item._section] || node.item.kind || '');
       tipTitle.textContent = node.item.title;
       tipOpen.href = node.item.path;
       if (node.item.external) {
@@ -1860,6 +1860,7 @@
 
   const FORMAT_LABELS = {
     explainers: 'Explainer',
+    notebooks: 'Notebook',
     '3d': '3D',
     systemDesign: 'System Design',
     tools: 'Tool',
@@ -2636,6 +2637,7 @@
 
     const SECTION_ID_BY_KEY = {
       explainers: 'explainers',
+      notebooks: 'notebooks',
       '3d': '3d',
       systemDesign: 'system-design',
       tools: 'tools',
@@ -2738,6 +2740,7 @@
       });
     };
 
+    appendFeatured('grid-notebooks', cat.notebooks, 'notebooks', false);
     appendFeatured('grid-3d', cat['3d'], '3d', true);
     appendFeatured('grid-system-design', cat.systemDesign, 'systemDesign', true);
     appendFeatured('grid-tools', cat.tools, 'tools', true);
@@ -2753,7 +2756,7 @@
 
     appendFeatured('grid-interview', cat.interview, 'interview', false);
 
-    const knownKeys = new Set(['topics', '_upcoming', 'explainers', '3d', 'systemDesign', 'tools', 'blog', 'interview']);
+    const knownKeys = new Set(['topics', '_upcoming', 'explainers', 'notebooks', '3d', 'systemDesign', 'tools', 'blog', 'interview']);
     const extraWrap = document.getElementById('extra-sections');
     Object.keys(cat).forEach(key => {
       if (knownKeys.has(key) || !Array.isArray(cat[key]) || !cat[key].length) return;
@@ -2777,12 +2780,35 @@
 
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setTxt('hero-total-label', allItems.length + ' Interactive Guides & Tools');
+    setTxt('count-notebooks', (cat.notebooks || []).length);
     setTxt('count-explainers', (cat.explainers || []).length);
     setTxt('count-3d', (cat['3d'] || []).length);
     setTxt('count-system-design', (cat.systemDesign || []).length);
     setTxt('count-tools', (cat.tools || []).length);
     setTxt('count-blog', (cat.blog || []).length);
     setTxt('count-interview', (cat.interview || []).length);
+
+    const SECTION_LABELS = {
+      explainers: 'Explainers',
+      notebooks: 'Notebooks',
+      '3d': '3D',
+      systemDesign: 'System design',
+      tools: 'Tools',
+      blog: 'Blog',
+      interview: 'Interview'
+    };
+
+    const formatLegend = document.getElementById('kmap-formats');
+    if (formatLegend) {
+      Object.keys(SECTION_ID_BY_KEY).forEach(key => {
+        const count = (cat[key] || []).length;
+        if (!count) return;
+        const link = document.createElement('a');
+        link.href = '#' + SECTION_ID_BY_KEY[key];
+        link.textContent = (SECTION_LABELS[key] || FORMAT_LABELS[key]) + ' · ' + count;
+        formatLegend.appendChild(link);
+      });
+    }
 
     buildSidebarSkeleton(cat);
     kmapController = createKnowledgeMap(allItems, cat.topics || [], {
@@ -2844,7 +2870,8 @@
       meta.className = 'deep-meta';
       const pg = document.createElement('span');
       pg.className = 'deep-page';
-      pg.textContent = pageTitleMap[e.path] || e.path;
+      const format = itemByPath[e.path] ? FORMAT_LABELS[itemByPath[e.path]._section] : '';
+      pg.textContent = (format ? format + ' · ' : '') + (pageTitleMap[e.path] || e.path);
       meta.appendChild(pg);
       if (e.num) {
         const num = document.createElement('span');
@@ -2897,6 +2924,7 @@
     const matchingSet = new Set();
     const secCounts = {
       explainers: 0,
+      notebooks: 0,
       '3d': 0,
       'system-design': 0,
       tools: 0,

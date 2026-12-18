@@ -1,0 +1,2287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streaming Features &amp; Feature Stores, Visualized</title>
+<meta name="description" content="Interactive guide to streaming ML features and feature stores: event vs. processing vs. availability time, tumbling/sliding/session windows, 3-partition watermarks, point-in-time joins, and online/offline consistency replay.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<style>
+:root{
+  --bg:#f6f5f9; --surface:#ffffff; --surface-2:#efedf5; --ink:#1c1a2b; --muted:#585470; --line:#e2dfeb;
+  --accent:#6a4fd0; --accent-soft:#ece6ff; --on-accent:#ffffff; --on-fill:#1c1a2b;
+  --sim-indigo:#6a4fd0; --sim-ok:#0b6b52; --sim-warn:#9a4204; --sim-bad:#be123c; --sim-cyan:#0369a1;
+  --sim-idle:#d9d6e3;
+  --f-display:var(--site-f-display, "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif);
+  --f-body:var(--site-f-body, "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+  --f-mono:var(--site-f-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12111a; --surface:#1b1a26; --surface-2:#24222f; --ink:#ece9f6; --muted:#a19db6; --line:#2f2c3d;
+    --accent:#b7a3ff; --accent-soft:#2c2647; --on-accent:#1c1a2b; --on-fill:#1c1a2b;
+    --sim-indigo:#b7a3ff; --sim-ok:#34d399; --sim-warn:#fbbf24; --sim-bad:#fb7185; --sim-cyan:#38bdf8;
+    --sim-idle:#3a3749;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12111a; --surface:#1b1a26; --surface-2:#24222f; --ink:#ece9f6; --muted:#a19db6; --line:#2f2c3d;
+  --accent:#b7a3ff; --accent-soft:#2c2647; --on-accent:#1c1a2b; --on-fill:#1c1a2b;
+  --sim-indigo:#b7a3ff; --sim-ok:#34d399; --sim-warn:#fbbf24; --sim-bad:#fb7185; --sim-cyan:#38bdf8;
+  --sim-idle:#3a3749;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 var(--f-body)}
+a{color:var(--accent)}
+code{font-family:var(--f-mono);font-size:.86em;background:var(--surface-2);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
+pre.json-box{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font:12px/1.55 var(--f-mono);overflow-x:auto;max-width:100%;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Mobile horizontal quick-jump */
+.mob-nav{display:none;position:sticky;top:var(--site-bar-h, 44px);z-index:200;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:7px 14px;gap:6px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.mob-nav::-webkit-scrollbar{display:none}
+.mob-nav a{flex-shrink:0;font:600 11.5px var(--f-mono);padding:4px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);text-decoration:none;white-space:nowrap}
+.mob-nav a.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+/* Page grid */
+.wrap{max-width:1380px;margin:0 auto;padding:0 24px 64px;display:grid;grid-template-columns:224px minmax(0,1120px);gap:36px}
+.wrap>*{min-width:0}
+nav.rail{position:sticky;top:calc(var(--site-bar-h, 44px) + 16px);align-self:start;font-size:13px;margin-top:28px;max-height:calc(100vh - var(--site-bar-h, 44px) - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
+nav.rail ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+nav.rail li.grp{font:700 10.5px var(--f-mono);color:var(--muted);letter-spacing:.11em;padding:12px 8px 3px}
+nav.rail a{display:flex;gap:7px;padding:4.5px 8px;border-radius:7px;text-decoration:none;color:var(--muted);line-height:1.35}
+nav.rail a b{font:600 11.5px var(--f-mono);color:var(--accent);min-width:22px}
+nav.rail a:hover,nav.rail a.on{background:var(--surface);color:var(--ink)}
+
+@media (max-width:1179px){
+  .wrap{grid-template-columns:minmax(0,1fr);padding:0 16px 52px}
+  nav.rail{display:none}
+  .mob-nav{display:flex}
+}
+@media (max-width:600px){
+  .wrap{padding:0 12px 44px}
+}
+
+/* Hero */
+main>header.top{padding:26px 0 12px}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;font:700 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);margin-bottom:10px}
+h1{font:800 clamp(28px,4.4vw,46px)/1.06 var(--f-display);margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
+.hook{font:600 clamp(16px,2vw,19.5px)/1.4 var(--f-display);color:var(--ink);margin:0 0 10px;max-width:66ch}
+.dek{color:var(--muted);max-width:66ch;margin:0}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.meta-chip{display:inline-flex;align-items:center;gap:6px;font:600 11.5px var(--f-mono);padding:4px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+
+/* Persistent Running Example Header Card */
+.case-card{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--sim-indigo);border-radius:14px;padding:14px 16px;max-width:78ch}
+.case-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.case-title{font:700 12px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.case-question{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);font:600 14.5px/1.45 var(--f-display);color:var(--ink)}
+.case-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:700px){.case-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.case-kv{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+.case-kv span{display:block;font:600 10.5px var(--f-mono);color:var(--muted);text-transform:uppercase}
+.case-kv b{display:block;font:700 13px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink);margin-top:2px}
+.case-kv b.bad{color:var(--sim-bad)} .case-kv b.warn{color:var(--sim-warn)} .case-kv b.ok{color:var(--sim-ok)}
+
+/* Reading guide */
+details.read-guide{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-width:78ch}
+details.read-guide summary{cursor:pointer;font:600 12.5px var(--f-mono);color:var(--ink);list-style:none;display:flex;align-items:center;gap:8px}
+details.read-guide summary::-webkit-details-marker{display:none}
+details.read-guide summary::before{content:'▸';color:var(--accent)}
+details.read-guide[open] summary::before{content:'▾'}
+.guide-body{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:10px}
+.state-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:500 12px var(--f-body);color:var(--muted)}
+.truth-row{display:flex;flex-wrap:wrap;gap:8px 14px;font:500 12px var(--f-body);color:var(--muted)}
+
+/* State & Truth badges */
+.st-chip{display:inline-flex;align-items:center;gap:4px;font:700 10.5px var(--f-mono);letter-spacing:.04em;padding:2px 7px;border-radius:6px;border:1px solid transparent;white-space:nowrap}
+.st-ON_TIME{background:color-mix(in srgb,var(--sim-ok) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-ok) 42%,transparent);color:var(--sim-ok)}
+.st-LATE_UPDATE{background:color-mix(in srgb,var(--sim-warn) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-warn) 42%,transparent);color:var(--sim-warn)}
+.st-SIDE_OUTPUT{background:color-mix(in srgb,var(--sim-bad) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-bad) 42%,transparent);color:var(--sim-bad)}
+.st-DUPLICATE{background:color-mix(in srgb,var(--sim-indigo) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-indigo) 40%,transparent);color:var(--sim-indigo)}
+.st-PARTITION{background:color-mix(in srgb,var(--sim-cyan) 14%,var(--surface));border-color:color-mix(in srgb,var(--sim-cyan) 40%,transparent);color:var(--sim-cyan)}
+.st-IDLE{background:var(--surface-2);border-color:var(--line);color:var(--muted)}
+
+.truth-badge{display:inline-flex;align-items:center;gap:5px;font:700 10.5px var(--f-mono);letter-spacing:.03em;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink)}
+.truth-badge.t-computed{border-color:color-mix(in srgb,var(--sim-ok) 45%,transparent);color:var(--sim-ok)}
+.truth-badge.t-derived{border-color:color-mix(in srgb,var(--sim-indigo) 45%,transparent);color:var(--sim-indigo)}
+.truth-badge.t-illustrative{border-color:color-mix(in srgb,var(--sim-warn) 45%,transparent);color:var(--sim-warn)}
+.truth-badge.t-source{border-color:color-mix(in srgb,var(--sim-cyan) 45%,transparent);color:var(--sim-cyan)}
+
+/* Sections & Distill rhythm */
+.part{margin-top:34px;padding-top:18px;border-top:2px solid var(--ink)}
+.part span{font:700 11px var(--f-mono);color:var(--accent);letter-spacing:.12em}
+.part h3{font:800 24px/1.15 var(--f-display);margin:2px 0 0;letter-spacing:-.01em}
+
+section{padding:26px 0 8px;scroll-margin-top:calc(var(--site-bar-h, 44px) + 52px)}
+@media (min-width:1180px){section{scroll-margin-top:calc(var(--site-bar-h, 44px) + 16px)}}
+.sh{margin-bottom:8px}
+.sh .n{display:block;font:700 12px var(--f-mono);color:var(--accent);margin-bottom:3px}
+h2{font:700 clamp(22px,2.5vw,27px)/1.18 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.prose{max-width:66ch;margin:8px 0 0;color:var(--ink)}
+.prose-muted{max-width:66ch;margin:8px 0 0;color:var(--muted)}
+.prose strong,.prose-muted strong{color:var(--ink)}
+
+/* Prediction prompt */
+.predict-box{margin-top:12px;max-width:66ch;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:11px;padding:9px 13px;font-size:14.5px;line-height:1.5}
+.predict-box b{font:700 11px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent);display:block;margin-bottom:2px}
+
+/* Interactive Stage Card */
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px;min-width:0}
+@media (max-width:520px){.fig{padding:12px}}
+.fig-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.fig-strip-left{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.fig-strip-right{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fig-title{font:700 11.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip,.btn{font:500 12.5px var(--f-body);padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;line-height:1.25}
+.chip{font:600 11.5px var(--f-mono);border-radius:999px;padding:4px 10px}
+.chip:hover,.btn:hover:not(:disabled){border-color:var(--accent)}
+.chip[aria-pressed="true"],.btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.btn.warn-on[aria-pressed="true"]{background:var(--sim-bad);color:#ffffff;border-color:var(--sim-bad)}
+.btn.ok-on[aria-pressed="true"]{background:var(--sim-ok);color:#ffffff;border-color:var(--sim-ok)}
+:root[data-theme="dark"] .btn.warn-on[aria-pressed="true"],
+:root[data-theme="dark"] .btn.ok-on[aria-pressed="true"]{color:#1c1a2b}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .btn.warn-on[aria-pressed="true"],
+  :root:not([data-theme="light"]) .btn.ok-on[aria-pressed="true"]{color:#1c1a2b}
+}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+@media (max-width:700px){.chip,.btn{min-height:34px}}
+
+/* Responsive Control Deck */
+.deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px 14px;margin-bottom:12px;align-items:end}
+label.ctl{display:grid;gap:4px;font:500 12px var(--f-body);color:var(--muted);min-width:0}
+label.ctl strong{color:var(--ink);font:700 12.5px var(--f-mono);font-variant-numeric:tabular-nums}
+select,input[type=number],input[type=range]{font:500 13px var(--f-mono);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0;max-width:100%;width:100%}
+input[type=range]{padding:0;accent-color:var(--accent);height:28px;border:none;background:transparent}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--surface-2);padding:3px;border-radius:9px;border:1px solid var(--line);max-width:100%}
+.seg .btn{border-color:transparent;background:transparent;padding:4px 9px;font-size:12px}
+.seg .btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+
+/* Stats & Formula Bar */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
+.stat{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.stat b{display:block;font:700 15.5px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.stat span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+.stat.ok b{color:var(--sim-ok)} .stat.bad b{color:var(--sim-bad)} .stat.warn b{color:var(--sim-warn)} .stat.indigo b{color:var(--sim-indigo)}
+
+.formula{font:500 12.5px/1.6 var(--f-mono);font-variant-numeric:tabular-nums;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:12px;overflow-wrap:anywhere}
+.formula b{color:var(--accent)}
+
+.assert-bar{margin-top:10px;padding:8px 12px;border-radius:10px;font:600 12.5px/1.45 var(--f-mono);border:1px solid var(--line);background:var(--surface-2);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.assert-bar.pass{border-color:color-mix(in srgb,var(--sim-ok) 45%,transparent);background:color-mix(in srgb,var(--sim-ok) 9%,var(--surface));color:var(--sim-ok)}
+.assert-bar.fail{border-color:color-mix(in srgb,var(--sim-bad) 45%,transparent);background:color-mix(in srgb,var(--sim-bad) 9%,var(--surface));color:var(--sim-bad)}
+
+/* Failure-Mode & Engineering-Decision Callout */
+.callout-bad{margin-top:12px;background:color-mix(in srgb,var(--sim-bad) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--sim-bad) 45%,transparent);border-left:4px solid var(--sim-bad);border-radius:10px;padding:10px 13px;font-size:14px;line-height:1.55}
+.callout-bad strong{color:var(--sim-bad);font-family:var(--f-mono);font-size:12px;letter-spacing:.03em;text-transform:uppercase;display:block;margin-bottom:3px}
+.callout-bad .decision{display:block;margin-top:6px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--sim-bad) 22%,transparent);color:var(--ink)}
+.callout-bad .decision b{color:var(--sim-ok);font-family:var(--f-mono);font-size:12px;text-transform:uppercase}
+
+/* SVG container */
+.svg-wrap{width:100%;overflow:hidden}
+.svg-wrap svg{width:100%;height:auto;display:block}
+svg text{font-family:var(--f-mono);fill:var(--ink);font-variant-ligatures:none}
+svg .focus-node{cursor:pointer}
+svg .focus-node:focus-visible rect,
+svg .focus-node:focus-visible circle{stroke:var(--accent);stroke-width:2.5}
+
+/* Split inspector layout inside simulations */
+.sim-split{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-top:10px;align-items:start}
+@media (max-width:860px){.sim-split{grid-template-columns:1fr;gap:14px}}
+.pane{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:12px;min-width:0}
+.pane-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font:700 11.5px var(--f-mono);color:var(--muted);text-transform:uppercase}
+
+/* Trace / Event list rows */
+.trace-list{display:grid;gap:6px;max-height:280px;overflow-y:auto;padding:2px}
+@media (max-width:860px){.trace-list{max-height:none;overflow-y:visible}}
+.trace-row{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;text-align:left;width:100%;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:500 12.5px var(--f-body)}
+.trace-row:hover{border-color:var(--accent)}
+.trace-row[aria-current="step"],.trace-row[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.trace-meta{font:600 11px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Tables */
+.tblwrap{overflow-x:auto;max-width:100%;margin-top:10px}
+table.sum{width:100%;min-width:540px;border-collapse:collapse;font-size:13px}
+table.sum th{font:700 11px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+table.sum td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}
+table.sum tr.sel-row{background:var(--accent-soft)}
+table.sum tr.leak-row{background:color-mix(in srgb,var(--sim-bad) 10%,var(--surface))}
+table.sum tr.ok-row{background:color-mix(in srgb,var(--sim-ok) 8%,var(--surface))}
+table.sum tr.click-row{cursor:pointer}
+table.sum tr.click-row:hover{background:var(--surface-2)}
+
+/* Toggle grid for faults */
+.toggle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-bottom:12px}
+.fault-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;font:600 12px var(--f-mono)}
+.fault-btn:hover{border-color:var(--accent)}
+.fault-btn[aria-pressed="true"]{border-color:var(--sim-bad);background:color-mix(in srgb,var(--sim-bad) 12%,var(--surface));color:var(--sim-bad)}
+.fault-btn.replay[aria-pressed="true"]{border-color:var(--sim-ok);background:color-mix(in srgb,var(--sim-ok) 14%,var(--surface));color:var(--sim-ok)}
+
+/* Dual cards */
+.two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:720px){.two-col{grid-template-columns:1fr}}
+
+/* Glossary & Sources */
+.gl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px 18px;margin:14px 0 0}
+.gl-i{padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line);scroll-margin-top:calc(var(--site-bar-h, 44px) + 56px)}
+.gl-i:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.gl-i dt{font:700 13px var(--f-mono);margin-bottom:3px;color:var(--ink)}
+.gl-i dd{margin:0;color:var(--muted);font-size:13.5px;line-height:1.5}
+a.gl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--accent)}
+.sources-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;font:400 13.5px/1.5 var(--f-body)}
+.sources-list li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.sources-list strong{font-family:var(--f-mono);font-size:12.5px;color:var(--accent);display:block;margin-bottom:2px}
+
+.go-deeper{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.go-deeper-head{font:700 11.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.go-deeper-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.go-card{display:block;text-decoration:none;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--ink)}
+.go-card:hover{border-color:var(--accent)}
+.go-card b{display:block;font:700 13px var(--f-display);color:var(--accent);margin-bottom:2px}
+.go-card span{display:block;font-size:12.5px;color:var(--muted);line-height:1.4}
+
+.noscript-box{margin:16px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--sim-warn);background:color-mix(in srgb,var(--sim-warn) 10%,var(--surface));font-size:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<nav class="mob-nav" id="mob-nav" aria-label="Chapter quick jump">
+  <a href="#batch-staleness">01 Staleness</a>
+  <a href="#three-timestamps">02 Three Clocks</a>
+  <a href="#event-vs-proc">03 Time Skew</a>
+  <a href="#windows">04 Windows</a>
+  <a href="#watermarks">05 Watermarks</a>
+  <a href="#stateful-agg">06 Replay</a>
+  <a href="#online-offline">07 Dual Store</a>
+  <a href="#pit-joins">08 PIT Joins</a>
+  <a href="#backfills-freshness">09 Recovery</a>
+  <a href="#x-glossary">Glossary</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li class="grp">PART I · TIME &amp; STREAMS</li>
+    <li><a href="#batch-staleness"><b>01</b>Why batch goes stale</a></li>
+    <li><a href="#three-timestamps"><b>02</b>Events, entities &amp; clocks</a></li>
+    <li><a href="#event-vs-proc"><b>03</b>Event vs. processing time</a></li>
+    <li class="grp">PART II · WINDOWS &amp; STATE</li>
+    <li><a href="#windows"><b>04</b>Tumbling, sliding &amp; session</a></li>
+    <li><a href="#watermarks"><b>05</b>Watermarks &amp; lateness (Sim)</a></li>
+    <li><a href="#stateful-agg"><b>06</b>Stateful agg &amp; duplicates</a></li>
+    <li class="grp">PART III · STORES &amp; SKEW</li>
+    <li><a href="#online-offline"><b>07</b>Online KV vs. offline store</a></li>
+    <li><a href="#pit-joins"><b>08</b>Point-in-time joins (Sim)</a></li>
+    <li><a href="#backfills-freshness"><b>09</b>Backfills &amp; parity (Sim)</a></li>
+    <li class="grp">REFERENCE</li>
+    <li><a href="#x-glossary"><b>X1</b>Glossary</a></li>
+    <li><a href="#sources"><b>Ref</b>Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <span class="eyebrow">Production ML &amp; Streaming · Visual Explainer</span>
+  <h1>Streaming Features &amp; Feature Stores, Visualized</h1>
+  <p class="hook">A model scores a surge prediction at 10:05. Two minutes later, at 10:07, a tap event arrives saying something happened back at 10:02. Should that event enter the 10:05 training row—and how do you compute real-time counts without leaking the future?</p>
+  <p class="dek">Trace Harbor Transit's 3-partition rider-demand stream from raw card taps to watermarks, keyed window state, point-in-time training tables, and idempotent online/offline reconciliation. Every slider drives live deterministic arithmetic in your browser.</p>
+
+  <div class="hero-meta" aria-label="Guide metadata">
+    <span class="meta-chip">9 chapters · 3 core simulations</span>
+    <span class="meta-chip">Deterministic 30-event fixture</span>
+    <span class="meta-chip">Zero unavailable feature leaks</span>
+  </div>
+
+  <div class="case-card" aria-label="Running example: Harbor Transit">
+    <div class="case-head">
+      <span class="case-title">Running Example · Harbor Transit Card-Velocity Stream (Partitions P0, P1, P2)</span>
+      <span class="truth-badge t-illustrative">Illustrative synthetic stream</span>
+    </div>
+    <p class="case-question">Pinned Question: Prediction at 10:05. An event arrives at 10:07 saying something happened at 10:02. Does it belong in the 10:05 training row?</p>
+    <div class="case-grid">
+      <div class="case-kv"><span>Prediction Time t<sub>pred</sub></span><b>10:05:00</b></div>
+      <div class="case-kv"><span>Delayed Tap t<sub>event</sub></span><b class="warn">10:02:00 (STN-PIER)</b></div>
+      <div class="case-kv"><span>Materialized t<sub>avail</sub></span><b class="bad">10:07:00 (+5m lag)</b></div>
+      <div class="case-kv"><span>PIT Answer at 10:05</span><b class="ok">NO · Was Not Available</b></div>
+    </div>
+  </div>
+
+  <details class="read-guide">
+    <summary>How to read this page: routing badges &amp; truth labels</summary>
+    <div class="guide-body">
+      <div class="state-row">
+        <strong style="color:var(--ink)">Event routing:</strong>
+        <span class="st-chip st-ON_TIME">ON_TIME</span>
+        <span class="st-chip st-LATE_UPDATE">LATE_UPDATE</span>
+        <span class="st-chip st-SIDE_OUTPUT">SIDE_OUTPUT</span>
+        <span class="st-chip st-DUPLICATE">DUPLICATE</span>
+        <span class="st-chip st-PARTITION">ACTIVE P0–P2</span>
+      </div>
+      <div class="truth-row">
+        <span><span class="truth-badge t-computed">Computed</span> Live browser math &amp; invariants</span>
+        <span><span class="truth-badge t-derived">Derived</span> Deterministic trace from controls</span>
+        <span><span class="truth-badge t-illustrative">Illustrative</span> Synthetic Harbor Transit values</span>
+        <span><span class="truth-badge t-source">Source-specific</span> Grounded in Dataflow/Beam/Flink/Feast</span>
+      </div>
+    </div>
+  </details>
+
+  <noscript>
+    <div class="noscript-box">
+      <strong>JavaScript is disabled.</strong> The interactive 3-Partition Event-Time River, Historical Feature Time Machine, Online/Offline Consistency Dashboard, and chapter mini-labs require JavaScript to compute live timelines and invariants. All chapter explanations, formulas, glossary entries, and primary sources remain readable below.
+    </div>
+  </noscript>
+</header>
+
+<div class="part"><span>PART I · TIME &amp; STREAMS</span><h3>Why batch goes stale and why three clocks govern every event</h3></div>
+
+<!-- ===================== 01 WHY BATCH GOES STALE ===================== -->
+<section id="batch-staleness">
+  <div class="sh"><span class="n">01</span><h2>Why batch pipelines go stale between runs</h2></div>
+  <p class="prose">Harbor Transit's ferry-dispatch model predicts whether <code>STN-PIER</code> needs extra turnstiles over the next 10 minutes. An hourly batch feature job wakes up at <code>10:00</code>, scans Parquet logs for <code>18 minutes</code>, and writes <code>tap_count_5m</code> at <code>10:18</code>. If a ferry unloads a sudden crowd at <code>10:05</code>, the model keeps reading the <code>09:00</code>-era snapshot until the next batch lands.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    With an hourly batch schedule at <code>:00</code> and an <code>18-minute</code> job runtime, what is the worst-case feature age just before the <code>10:18</code> export finishes?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Batch vs. Stream Freshness Mini-Lab</span>
+        <div class="seg" role="group" aria-label="Pipeline cadence">
+          <button type="button" class="btn" id="ch1-hourly" aria-pressed="true">Hourly Batch (:00)</button>
+          <button type="button" class="btn" id="ch1-micro" aria-pressed="false">Micro-Batch (5m)</button>
+          <button type="button" class="btn" id="ch1-stream" aria-pressed="false">Streaming (2s)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Feature age at t_pred</span>
+        <button type="button" class="btn" id="ch1-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl"><span>Prediction Time t<sub>pred</sub>: <strong id="ch1-tpred-lbl">10:16</strong></span>
+        <input type="range" id="ch1-tpred" min="0" max="75" step="1" value="16">
+      </label>
+      <label class="ctl"><span>Batch Build Duration: <strong id="ch1-dur-lbl">18 min</strong></span>
+        <input type="range" id="ch1-dur" min="5" max="30" step="1" value="18">
+      </label>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="ch1-svg" viewBox="0 0 500 208" role="img" aria-label="Harbor Transit surge signal vs stale batch step function and streaming curve"></svg>
+    </div>
+    <div class="stats" id="ch1-stats"></div>
+    <div class="formula" id="ch1-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Batch-Only Blind Spot</strong>
+      At <code>10:16</code>, the <code>10:00</code> batch job is still running, so the model reads features frozen from <code>09:00</code> (<code>76 minutes</code> old) while actual <code>STN-PIER</code> demand has already tripled.
+      <span class="decision"><b>Engineering Decision</b> Use streaming feature pipelines for fast-moving behavioral counts (1–60 min windows) and reserve batch pipelines for slow attributes like monthly rider averages.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 02 EVENTS, ENTITIES & THREE CLOCKS ===================== -->
+<section id="three-timestamps">
+  <div class="sh"><span class="n">02</span><h2>Events, entities, and the three timestamps</h2></div>
+  <p class="prose">Every streaming feature update describes an <strong>entity</strong> (<code>station_id = STN-PIER</code> or <code>card_id</code>), a payload value, and three distinct timestamps: <a class="gl" href="#g-event-time"><code>t_event</code></a> (when the rider tapped the gate), <a class="gl" href="#g-proc-time"><code>t_arrival</code></a> (when the stream processor read it from Kafka), and <a class="gl" href="#g-avail-time"><code>t_available</code></a> (when the aggregated feature materialized in the store and became readable by a model).</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    In our Harbor Transit hook, a tap occurs at <code>10:02</code>, reaches Kafka at <code>10:06:40</code> after a ferry-tunnel reconnect, and lands in the store at <code>10:07:00</code>. If you only store <code>t_event</code>, what mistake do you make when building a training row for <code>10:05</code>?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Three-Clock Event Tuple Inspector (Click a record)</span>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-illustrative">Illustrative Harbor Transit records</span>
+        <button type="button" class="btn" id="ch2-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="sim-split">
+      <div class="pane">
+        <div class="pane-head"><span>Synthetic Event Stream</span><span>4 Record Archetypes</span></div>
+        <div class="trace-list" id="ch2-list"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>Selected Record Schema &amp; Clocks</span><span id="ch2-badge" class="st-chip st-LATE_UPDATE">TUNNEL LAG</span></div>
+        <pre class="json-box" id="ch2-json"></pre>
+      </div>
+    </div>
+
+    <div class="stats" id="ch2-stats"></div>
+    <div class="formula" id="ch2-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Single-Timestamp Schema</strong>
+      Storing only <code>t_event</code> erases ingestion and materialization delay. Offline training assumes the <code>10:02</code> tap was known at <code>10:05</code>, even though online serving could not read it until <code>10:07</code>.
+      <span class="decision"><b>Engineering Decision</b> Persist both <code>t_event</code> and <code>t_available</code> (plus deterministic <code>event_id</code>) on every feature log row from day one.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 03 EVENT TIME VS PROCESSING TIME ===================== -->
+<section id="event-vs-proc">
+  <div class="sh"><span class="n">03</span><h2>Event time vs. processing time</h2></div>
+  <p class="prose">In Akidau et al.'s <em>Dataflow Model</em>, <a class="gl" href="#g-event-time">event time</a> is an immutable property of the real-world action, whereas <a class="gl" href="#g-proc-time">processing time</a> shifts with network stalls, consumer restarts, and queue backpressure. Grouping streaming features by processing time turns a temporary connectivity blip into distorted feature spikes.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Suppose <code>35</code> taps actually happen inside <code>[10:00, 10:05)</code>, but a 3-minute ferry-gateway stall delays <code>20</code> of them until <code>10:06</code>. What happens to the <code>[10:05, 10:10)</code> count if you bucket by processing time?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Event-Time vs. Processing-Time Skew Plane</span>
+        <div class="seg" role="group" aria-label="Time domain for bucketing">
+          <button type="button" class="btn" id="ch3-proc" aria-pressed="true">Bucket by Processing Time</button>
+          <button type="button" class="btn" id="ch3-event" aria-pressed="false">Bucket by Event Time</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Exact 5m bucket sums</span>
+        <button type="button" class="btn" id="ch3-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl">Gateway Stall Delay: <strong id="ch3-delay-lbl">4.0 min</strong>
+        <input type="range" id="ch3-delay" min="0" max="6" step="0.5" value="4">
+      </label>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="ch3-svg" viewBox="0 0 500 236" role="img" aria-label="Event time vs processing time diagonal skew plot showing delayed Harbor Transit taps"></svg>
+    </div>
+    <div class="stats" id="ch3-stats"></div>
+    <div class="formula" id="ch3-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Phantom Dip &amp; Phantom Spike</strong>
+      Processing-time bucketing undercounts <code>[10:00, 10:05)</code> during the outage and double-spikes <code>[10:05, 10:10)</code> when the backlog drains—teaching the model fake demand surges whenever Wi-Fi reconnects.
+      <span class="decision"><b>Engineering Decision</b> Always assign window buckets by <code>t_event</code>, and use watermarks to coordinate when those event-time buckets emit.</span>
+    </div>
+  </div>
+</section>
+
+<div class="part"><span>PART II · WINDOWS, WATERMARKS &amp; STATE</span><h3>How unbounded streams close buckets, handle late data, and bound memory</h3></div>
+
+<!-- ===================== 04 TUMBLING, SLIDING & SESSION WINDOWS ===================== -->
+<section id="windows">
+  <div class="sh"><span class="n">04</span><h2>Tumbling, sliding, and session windows</h2></div>
+  <p class="prose">To compute rolling features like <code>tap_count_5m</code> over an infinite stream, events are grouped into finite time intervals: non-overlapping <a class="gl" href="#g-tumbling-window">tumbling windows</a>, overlapping <a class="gl" href="#g-sliding-window">sliding (hopping) windows</a>, or activity-driven <a class="gl" href="#g-session-window">session windows</a> that close only after an entity goes quiet for gap <em>G</em>.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    If you track a <code>6-minute</code> sliding window that advances every <code>2 minutes</code>, how many concurrent window buckets does a single Harbor Transit card tap update in state?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Window Geometry Explorer (STN-PIER taps)</span>
+        <div class="seg" role="group" aria-label="Window type">
+          <button type="button" class="btn" id="ch4-tumble" aria-pressed="false">Tumbling</button>
+          <button type="button" class="btn" id="ch4-slide" aria-pressed="true">Sliding</button>
+          <button type="button" class="btn" id="ch4-session" aria-pressed="false">Session</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Exact pane assignment</span>
+        <button type="button" class="btn" id="ch4-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl" id="ch4-w-wrap">Window Width W: <strong id="ch4-w-lbl">6 min</strong>
+        <input type="range" id="ch4-w" min="2" max="8" step="2" value="6">
+      </label>
+      <label class="ctl" id="ch4-s-wrap">Slide Step S: <strong id="ch4-s-lbl">2 min</strong>
+        <input type="range" id="ch4-s" min="1" max="4" step="1" value="2">
+      </label>
+      <label class="ctl" id="ch4-g-wrap">Session Inactivity Gap G: <strong id="ch4-g-lbl">2.0 min</strong>
+        <input type="range" id="ch4-g" min="1" max="5" step="0.5" value="2">
+      </label>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="ch4-svg" viewBox="0 0 500 232" role="img" aria-label="Window intervals mapped across 10:00 to 10:12 Harbor Transit events"></svg>
+    </div>
+    <div class="stats" id="ch4-stats"></div>
+    <div class="formula" id="ch4-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Sliding Fan-Out &amp; Session Merging Cost</strong>
+      Choosing a wide sliding window with a tiny slide (e.g., <code>60m / 10s = 360×</code> panes per event) explodes state writes and rocksDB compaction; meanwhile, session windows require merging adjacent key ranges when out-of-order taps bridge two gaps.
+      <span class="decision"><b>Engineering Decision</b> Pre-aggregate into fine tumbling panes (e.g., <code>1m</code>) and combine panes on read for sliding features whenever possible.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 05 WATERMARKS & ALLOWED LATENESS (SIMULATION 1) ===================== -->
+<section id="watermarks">
+  <div class="sh"><span class="n">05</span><h2>Watermarks, allowed lateness, and retractions</h2></div>
+  <p class="prose">Because events arrive out of order across parallel Kafka partitions, a processor cannot wait forever before emitting a window. A <a class="gl" href="#g-watermark">watermark</a> <em>W</em> estimates progress in event time: for each active partition <em>p</em>, bounded out-of-orderness tracks <code>W<sub>p</sub> = max(t<sub>event,p</sub>) − Δ</code>, and the operator watermark advances only as fast as the slowest active partition: <code>W = min<sub>p</sub> W<sub>p</sub></code>.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Partition <code>P0</code> and <code>P1</code> have reached <code>10:10</code>, while Partition <code>P2</code> is paused at <code>10:02:30</code> with watermark lag <code>Δ = 1.5 min</code>. Where does the global watermark <code>W</code> sit—and does window <code>[10:00, 10:05)</code> emit on time?
+  </div>
+
+  <div class="fig" id="sim1-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Simulation 1 · 3-Partition Event-Time River (30 Events)</span>
+        <div class="chips" id="sim1-presets" role="group" aria-label="Watermark simulation presets">
+          <button type="button" class="chip" data-p="happy" aria-pressed="true">Happy Path (Active P0–P2)</button>
+          <button type="button" class="chip" data-p="stall" aria-pressed="false">Failure Mode (Pause P2)</button>
+          <button type="button" class="chip" data-p="lateness" aria-pressed="false">Edge Case (Lateness = 0)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-derived">Derived · 30-event Flink/Beam trace</span>
+        <button type="button" class="btn" id="sim1-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl"><span>Watermark Lag Δ (Jitter): <strong id="sim1-jitter-lbl">1.5 min</strong></span>
+        <input type="range" id="sim1-jitter" min="0" max="5" step="0.5" value="1.5">
+      </label>
+      <label class="ctl"><span>Duplicate Rate: <strong id="sim1-dup-lbl">10%</strong></span>
+        <input type="range" id="sim1-dup" min="0" max="30" step="10" value="10">
+      </label>
+      <label class="ctl"><span>Allowed Lateness L: <strong id="sim1-late-lbl">2.0 min</strong></span>
+        <input type="range" id="sim1-late" min="0" max="5" step="0.5" value="2">
+      </label>
+      <label class="ctl"><span>Window Type: <strong id="sim1-win-lbl">Tumbling 5m</strong></span>
+        <select id="sim1-win">
+          <option value="tumbling">Tumbling (5m buckets)</option>
+          <option value="sliding">Sliding (5m / 2.5m)</option>
+          <option value="session">Session (42s gap)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="deck" style="align-items:center">
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Partition P2 Health</span>
+        <button type="button" class="btn warn-on" id="sim1-pause-p2" aria-pressed="false">Pause Partition P2 (Idle/Stalled)</button>
+      </div>
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Stream Replay</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn" id="sim1-rewind">Step 0</button>
+          <button type="button" class="btn" id="sim1-step">Step +1</button>
+          <button type="button" class="btn" id="sim1-play" aria-pressed="false">Play</button>
+          <button type="button" class="btn primary" id="sim1-run">Run All</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim1-svg" viewBox="0 0 500 264" role="img" aria-label="Three Kafka partitions P0, P1, P2 showing 30 Harbor Transit events, per-partition watermarks, and global watermark W"></svg>
+    </div>
+
+    <div class="sim-split">
+      <div class="pane">
+        <div class="pane-head"><span>Window Emissions &amp; Late Retractions</span><span id="sim1-progress">30 / 30 arrived</span></div>
+        <div class="trace-list" id="sim1-emissions"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>Inspected Event / Side-Output Log</span><span id="sim1-sel-badge" class="st-chip st-LATE_UPDATE">E14 · LATE</span></div>
+        <pre class="json-box" id="sim1-detail"></pre>
+      </div>
+    </div>
+
+    <div class="stats" id="sim1-stats"></div>
+    <div class="formula" id="sim1-formula"></div>
+
+    <div class="callout-bad" id="sim1-callout">
+      <strong>Failure Mode · Stalled Partition Pins Global Watermark</strong>
+      When Partition <code>P2</code> stalls at <code>10:02:30</code> (or carries zero traffic without an idle-source timeout), <code>W<sub>P2</sub></code> freezes at <code>10:01:00</code> (with <code>Δ = 1.5m</code>). Global <code>W = min(W<sub>P0</sub>, W<sub>P1</sub>, W<sub>P2</sub>)</code> never crosses <code>10:05:00</code>—so zero windows emit while open state accumulates unboundedly. Meanwhile, setting <code>Allowed Lateness = 0</code> drops the <code>10:02</code> tunnel event arriving at <code>10:07</code> to <code>SIDE_OUTPUT</code>.
+      <span class="decision"><b>Engineering Decision</b> Configure per-partition idle-source timeouts (e.g., Flink <code>withIdleness</code>) and pick bounded <code>Δ</code> + <a class="gl" href="#g-allowed-lateness">allowed lateness</a> <code>L</code> from your p99 arrival-lag distribution.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 06 STATEFUL AGGREGATION, DUPLICATES & REPLAY ===================== -->
+<section id="stateful-agg">
+  <div class="sh"><span class="n">06</span><h2>Stateful aggregation, duplicates, and replay</h2></div>
+  <p class="prose">Kafka and mobile gateways typically guarantee <strong>at-least-once</strong> delivery: when a producer retries after a network timeout, the same <code>event_id</code> arrives twice. Summing blindly into keyed RocksDB state turns <code>+18</code> taps into <code>+36</code>. Deduplicating by <code>event_id</code> (or replaying deterministically from immutable offsets) keeps state exact.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Out of <code>8</code> logical Harbor Transit arrivals, <code>2</code> are network retry duplicates with identical <code>event_id</code>s. What happens to <code>tap_count_5m</code> for <code>STN-PIER</code> if you turn off event-ID deduplication?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Keyed State &amp; Deduplication Ledger</span>
+        <div class="seg" role="group" aria-label="Deduplication mode">
+          <button type="button" class="btn" id="ch6-naive" aria-pressed="true">Naive Sum (No Dedup)</button>
+          <button type="button" class="btn" id="ch6-dedup" aria-pressed="false">Event-ID Dedup + Replay</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Per-station keyed state</span>
+        <button type="button" class="btn" id="ch6-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="tblwrap">
+      <table class="sum" aria-label="Keyed state deduplication table">
+        <thead>
+          <tr><th>Station Key</th><th>Raw Arrivals</th><th>Unique event_id</th><th>Duplicate Retries</th><th>Stored tap_count_5m</th><th>Ground Truth</th><th>State Drift</th></tr>
+        </thead>
+        <tbody id="ch6-tbody"></tbody>
+      </table>
+    </div>
+    <div class="stats" id="ch6-stats"></div>
+    <div class="formula" id="ch6-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Unbounded Dedup Sets vs. Double Counting</strong>
+      Skipping deduplication inflates counts on every Kafka rebalance or retry; keeping an infinite <code>seen_ids</code> set without window TTL exhausts state RAM.
+      <span class="decision"><b>Engineering Decision</b> Scope deduplication sets to <code>window.end + allowed_lateness</code> TTL (or Bloom filter + exact store check) and make downstream sinks idempotent on <code>(entity, window_end)</code>.</span>
+    </div>
+  </div>
+</section>
+
+<div class="part"><span>PART III · STORES, SKEW &amp; PRODUCTION RECOVERY</span><h3>Serving low-latency KV lookups while keeping historical training leakage at zero</h3></div>
+
+<!-- ===================== 07 ONLINE KV VS OFFLINE COLUMNAR STORE ===================== -->
+<section id="online-offline">
+  <div class="sh"><span class="n">07</span><h2>Online KV store vs. offline columnar store</h2></div>
+  <p class="prose">A feature store splits storage because inference and training have opposite access patterns. The <strong>online store</strong> (Redis, DynamoDB, Cassandra) holds only the <em>latest</em> materialized feature vector per entity key for sub-10 ms point lookups. The <strong>offline store</strong> (Parquet/Iceberg warehouse) appends every historical snapshot with <code>(t_event, t_available)</code> so training can reconstruct the past.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Scrub current time <code>t<sub>now</sub></code> from <code>10:03</code> to <code>10:08</code>. How many rows exist per station in the Online KV Store versus the Offline Columnar Store?
+  </div>
+
+  <div class="fig">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Dual-Store Timeline Inspector</span>
+        <div class="chips" id="ch7-presets" role="group" aria-label="Time scrubber presets">
+          <button type="button" class="chip" data-t="3" aria-pressed="false">10:03 (Before tunnel lag)</button>
+          <button type="button" class="chip" data-t="5" aria-pressed="true">10:05 (Prediction time)</button>
+          <button type="button" class="chip" data-t="8" aria-pressed="false">10:08 (10:02 tap overwrote KV)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-derived">Derived · Feast dual-store model</span>
+        <button type="button" class="btn" id="ch7-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <label class="ctl"><span>Current Clock t<sub>now</sub>: <strong id="ch7-t-lbl">10:05</strong></span>
+        <input type="range" id="ch7-t" min="1" max="10" step="1" value="5">
+      </label>
+    </div>
+
+    <div class="two-col">
+      <div class="pane">
+        <div class="pane-head"><span>Online KV Store (Latest Only · &lt;5 ms)</span><span id="ch7-kv-count">3 keys</span></div>
+        <div id="ch7-online"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>Offline Columnar Store (Append-Only Log)</span><span id="ch7-off-count">0 rows</span></div>
+        <div id="ch7-offline" style="max-height:220px;overflow-y:auto"></div>
+      </div>
+    </div>
+
+    <div class="stats" id="ch7-stats"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Training from the Online Store</strong>
+      Once the <code>10:07</code> arrival overwrites <code>STN-PIER</code> in Redis, the <code>10:05</code> value is gone forever from the online store. Snapshotting Redis nightly for training labels leaks end-of-day state back onto morning predictions.
+      <span class="decision"><b>Engineering Decision</b> Serve live inference from the Online KV store, log or append every write to the Offline store with timestamps, and train strictly via point-in-time joins (or logged serving features).</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 08 POINT-IN-TIME JOINS & LEAKAGE (SIMULATION 2) ===================== -->
+<section id="pit-joins">
+  <div class="sh"><span class="n">08</span><h2>Point-in-time joins and training–serving skew</h2></div>
+  <p class="prose">Now return to our opening question: <em>Prediction at 10:05; event arrives at 10:07 saying something happened at 10:02.</em> Plotting updates on a 2D plane—<code>t_event</code> on X, <code>t_available</code> on Y, with crosshairs at <code>t<sub>pred</sub> = 10:05</code>—exposes why filtering by <code>t_event &le; t<sub>pred</sub></code> alone still leaks future information. (See <a href="../rules-of-ml-visualized/#skew">Rules of ML, Visualized</a> for the 1D entity cursor and Rules 29–37.)</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    At <code>t<sub>pred</sub> = 10:05</code>, update <code>U3</code> has <code>t<sub>event</sub> = 10:02</code> and <code>t<sub>available</sub> = 10:07</code> (<code>val = 42</code>). Which join strategy picks <code>U3</code> (leaking future arrival), and which picks <code>U2</code> (<code>val = 18</code>, zero leaks)?
+  </div>
+
+  <div class="fig" id="sim2-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Simulation 2 · Historical Feature Time Machine (2D Plane)</span>
+        <div class="chips" id="sim2-presets" role="group" aria-label="PIT join presets">
+          <button type="button" class="chip" data-mode="latest" aria-pressed="false">Latest Today (Massive Leak)</button>
+          <button type="button" class="chip" data-mode="event_only" aria-pressed="true">Hook: Event-Time Only (10:02 Leak)</button>
+          <button type="button" class="chip" data-mode="avail_aware" aria-pressed="false">Availability-Aware (Zero Leaks)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · Leak invariant check</span>
+        <button type="button" class="btn" id="sim2-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="deck">
+      <div class="ctl">
+        <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Join Strategy</span>
+        <div class="seg" role="group" aria-label="Join mode">
+          <button type="button" class="btn" id="sim2-m-latest" aria-pressed="false">Latest Today</button>
+          <button type="button" class="btn" id="sim2-m-event" aria-pressed="true">Event-Time Only</button>
+          <button type="button" class="btn ok-on" id="sim2-m-avail" aria-pressed="false">Availability-Aware</button>
+        </div>
+      </div>
+      <label class="ctl"><span>Prediction Time t<sub>pred</sub>: <strong id="sim2-tpred-lbl">10:05</strong></span>
+        <input type="range" id="sim2-tpred" min="1" max="11" step="1" value="5">
+      </label>
+    </div>
+
+    <div class="sim-split">
+      <div class="pane">
+        <div class="pane-head"><span>2D Feature Plane (X = t_event, Y = t_available)</span><span id="sim2-picked-tag">Picked: U3 (42)</span></div>
+        <div class="svg-wrap">
+          <svg id="sim2-svg" viewBox="0 0 420 330" role="img" aria-label="2D grid of t_event versus t_available with crosshairs at t_pred highlighting causal vs leaked quadrants"></svg>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>4-Row Training Table Builder (STN-PIER)</span><span id="sim2-tbl-badge" class="st-chip st-SIDE_OUTPUT">LEAKS FOUND</span></div>
+        <div class="tblwrap" style="margin-top:0">
+          <table class="sum" style="min-width:340px" aria-label="Point-in-time training table output">
+            <thead>
+              <tr><th>Row t<sub>pred</sub></th><th>Joined Update</th><th>Value</th><th>t<sub>avail</sub> &le; t<sub>pred</sub>?</th></tr>
+            </thead>
+            <tbody id="sim2-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="assert-bar fail" id="sim2-assert"></div>
+    <div class="stats" id="sim2-stats"></div>
+    <div class="formula" id="sim2-formula"></div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Event-Time-Only Backfill Leak</strong>
+      Filtering solely on <code>t_event &le; t_pred</code> looks time-safe in SQL, yet silently pulls any late-arriving event or post-hoc backfill (<code>t_event = 10:02</code>, <code>t_available = 10:07</code>) that did not exist in the online store when the live model scored at <code>10:05</code>—inflating offline AUC while failing in production.
+      <span class="decision"><b>Engineering Decision</b> Enforce <a class="gl" href="#g-pit-join">availability-aware PIT joins</a> (<code>t_event &le; t_pred AND t_available &le; t_pred</code>) or log exact serving-time feature vectors directly at inference time.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 09 BACKFILLS, FRESHNESS & RECOVERY (SIMULATION 3) ===================== -->
+<section id="backfills-freshness">
+  <div class="sh"><span class="n">09</span><h2>Backfills, freshness, and idempotent recovery</h2></div>
+  <p class="prose">Even with correct <a class="gl" href="#g-pit-join">point-in-time joins</a>, production <a class="gl" href="#g-train-serve-skew">training–serving skew</a> creeps in through duplicate deliveries, stalled materialization sinks, silent schema drift, and un-idempotent backfills. The cure is an immutable event log paired with <a class="gl" href="#g-idempotent-replay">idempotent event-log replay</a> that rebuilds both stores deterministically.</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Toggle on <strong>Duplicate Delivery</strong> and <strong>Schema Drift</strong>. Watch Mismatch Rate and Freshness jump—then enable <strong>Idempotent Event-Log Replay</strong>. What does the mismatch rate converge to?
+  </div>
+
+  <div class="fig" id="sim3-card">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Simulation 3 · Online / Offline Consistency Dashboard</span>
+        <div class="chips" id="sim3-presets" role="group" aria-label="Consistency presets">
+          <button type="button" class="chip" data-p="healthy" aria-pressed="false">Healthy Parity (0%)</button>
+          <button type="button" class="chip" data-p="crisis" aria-pressed="true">Fault Crisis (4 Skew Sources)</button>
+          <button type="button" class="chip" data-p="reconcile" aria-pressed="false">Reconciled via Replay (0%)</button>
+        </div>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-computed">Computed · 12-entity parity check</span>
+        <button type="button" class="btn" id="sim3-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="toggle-grid" role="group" aria-label="Inject production faults and recovery">
+      <button type="button" class="fault-btn" id="sim3-f-dup" aria-pressed="true"><span>1. Duplicate Delivery</span><span>ON</span></button>
+      <button type="button" class="fault-btn" id="sim3-f-stale" aria-pressed="true"><span>2. Stale Materialization</span><span>ON</span></button>
+      <button type="button" class="fault-btn" id="sim3-f-schema" aria-pressed="true"><span>3. Schema Drift (Type Error → 0)</span><span>ON</span></button>
+      <button type="button" class="fault-btn" id="sim3-f-backfill" aria-pressed="true"><span>4. Un-idempotent Backfill</span><span>ON</span></button>
+      <button type="button" class="fault-btn replay" id="sim3-replay" aria-pressed="false"><span>Idempotent Event-Log Replay</span><span>OFF</span></button>
+    </div>
+
+    <div class="svg-wrap">
+      <svg id="sim3-svg" viewBox="0 0 500 220" role="img" aria-label="Online KV vs Offline PIT feature parity comparison across 12 Harbor Transit entities"></svg>
+    </div>
+
+    <div class="stats" id="sim3-stats"></div>
+    <div class="formula" id="sim3-formula"></div>
+
+    <div class="tblwrap">
+      <table class="sum" aria-label="12-entity online vs offline parity table">
+        <thead>
+          <tr><th>Entity</th><th>True Event Log</th><th>Online KV Store</th><th>Offline PIT Store</th><th>Abs Drift</th><th>Parity Status</th></tr>
+        </thead>
+        <tbody id="sim3-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Destructive In-Place Backfills</strong>
+      Mutating an online KV counter with raw backfill deltas (<code>+=</code> instead of idempotent set) or changing field units without schema versioning silently breaks serving parity—causing models to evaluate on corrupted inputs with zero HTTP 500s.
+      <span class="decision"><b>Engineering Decision</b> Treat the immutable Kafka event log as the single source of truth: monitor freshness <code>t<sub>now</sub> − t<sub>feature</sub></code> and online/offline mismatch rate continuously, and recover via deterministic, idempotent replay.</span>
+    </div>
+  </div>
+
+  <div class="go-deeper" aria-label="Go deeper across Learn">
+    <div class="go-deeper-head">Go Deeper Across Learn</div>
+    <div class="go-deeper-grid">
+      <a class="go-card" href="../rules-of-ml-visualized/#skew"><b>Rules of ML, Visualized (#skew) →</b><span>1D entity PIT availability cursor, Rule 29 feature logging, and Rule 37 skew audits.</span></a>
+      <a class="go-card" href="../classical-ml/validation/"><b>Validation &amp; Splits →</b><span>Time-based holdouts and eliminating leakage before training tabular models.</span></a>
+      <a class="go-card" href="../classical-ml/forecasting/"><b>Time-Series Forecasting →</b><span>Rolling-origin backtests, lag features, and causality in sequential data.</span></a>
+      <a class="go-card" href="../load-testing-visualized/"><b>Load Testing, Visualized →</b><span>How consumer lag, queueing, and tail latency build up during traffic bursts.</span></a>
+      <a class="go-card" href="../../system-design/image-recommendation/"><b>Image Recommendation System →</b><span>Serving online/offline feature stores inside a multi-stage real-time ranker.</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== GLOSSARY ===================== -->
+<section id="x-glossary">
+  <div class="sh"><span class="n">X1</span><h2>Glossary</h2></div>
+  <p class="prose-muted">Hover, focus, or tap any dotted term in the chapters above for an inline preview, or jump here for full definitions.</p>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-event-time"><dt>Event Time (t_event)</dt><dd>The timestamp embedded when an event actually occurred at its source (e.g., card tap at the transit gate), independent of network or pipeline delays.</dd></div>
+    <div class="gl-i" id="g-proc-time"><dt>Processing Time (t_proc / t_arrival)</dt><dd>The wall-clock time on the stream-processing machine when an operator receives and processes an event.</dd></div>
+    <div class="gl-i" id="g-avail-time"><dt>Availability Time (t_available)</dt><dd>The timestamp when an aggregated feature value finishes materializing into the feature store and becomes readable to live inference.</dd></div>
+    <div class="gl-i" id="g-watermark"><dt>Watermark (W)</dt><dd>A monotonic event-time clock estimate (typically <code>min<sub>p</sub>(max(t<sub>event,p</sub>) − Δ)</code> across active partitions) declaring no earlier events are expected.</dd></div>
+    <div class="gl-i" id="g-allowed-lateness"><dt>Allowed Lateness (L)</dt><dd>Extra event-time grace period past window end during which late arrivals still update retained window state and emit retractions/updates.</dd></div>
+    <div class="gl-i" id="g-tumbling-window"><dt>Tumbling Window</dt><dd>Fixed-width, non-overlapping event-time intervals (e.g., <code>[10:00, 10:05)</code>, <code>[10:05, 10:10)</code>) where every event maps to exactly one bucket.</dd></div>
+    <div class="gl-i" id="g-sliding-window"><dt>Sliding (Hopping) Window</dt><dd>Fixed-width intervals of size <em>W</em> advancing by slide step <em>S &lt; W</em>, assigning each event to <code>ceil(W / S)</code> overlapping buckets.</dd></div>
+    <div class="gl-i" id="g-session-window"><dt>Session Window</dt><dd>Dynamic per-entity windows grouping bursts of activity separated by an inactivity gap of at least <em>G</em>.</dd></div>
+    <div class="gl-i" id="g-pit-join"><dt>Point-in-Time (PIT) Join</dt><dd>Historical feature lookup selecting the latest snapshot satisfying both <code>t_event &le; t_pred</code> and <code>t_available &le; t_pred</code> so training never sees future arrivals.</dd></div>
+    <div class="gl-i" id="g-train-serve-skew"><dt>Training–Serving Skew</dt><dd>Discrepancy between feature distributions or logic seen during offline training versus live online inference.</dd></div>
+    <div class="gl-i" id="g-idempotent-replay"><dt>Idempotent Replay</dt><dd>Recomputing online and offline stores from an immutable event log with deterministic state and <code>event_id</code> deduplication so repeated runs produce identical outputs.</dd></div>
+  </dl>
+</section>
+
+<!-- ===================== SOURCES ===================== -->
+<section id="sources">
+  <div class="sh"><span class="n">Ref</span><h2>Primary Sources</h2></div>
+  <ul class="sources-list">
+    <li><strong>Akidau et al. — The Dataflow Model (VLDB 2015)</strong>Canonical separation of event time vs. processing time, watermarks, windowing, triggers, and accumulation/retraction modes.</li>
+    <li><strong>Apache Beam — Programming Guide (Windowing, Watermarks &amp; Triggers)</strong>Bounded-out-of-orderness watermarks, allowed lateness, late data side outputs, and tumbling/sliding/session semantics.</li>
+    <li><strong>Apache Flink — Event Time &amp; Watermarks Documentation</strong>Per-partition watermark generation, minimum watermark propagation across subtasks, and idle-source watermark timeouts.</li>
+    <li><strong>Apache Kafka — Design &amp; Delivery Semantics Documentation</strong>Partitioned immutable commit logs, consumer offset replay, and at-least-once vs. idempotent/transactional delivery.</li>
+    <li><strong>Feast — Point-in-Time Joins &amp; Feature Store Architecture</strong>Online KV vs. offline columnar store split, <code>event_timestamp</code> + <code>created_timestamp</code> availability-aware PIT joins, and materialization.</li>
+    <li><strong>Martin Zinkevich — Rules of Machine Learning (Google, Rules 29–37)</strong>Logging serving-time features (Rule 29), eliminating training–serving skew, time splits, and parity validation.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const cssVar = (name, fb) => (getComputedStyle(document.documentElement).getPropertyValue(name) || fb).trim() || fb;
+  const pal = () => ({
+    bg: cssVar('--bg', '#f6f5f9'),
+    surface: cssVar('--surface', '#ffffff'),
+    surface2: cssVar('--surface-2', '#efedf5'),
+    ink: cssVar('--ink', '#1c1a2b'),
+    muted: cssVar('--muted', '#585470'),
+    line: cssVar('--line', '#e2dfeb'),
+    accent: cssVar('--accent', '#6a4fd0'),
+    indigo: cssVar('--sim-indigo', '#6a4fd0'),
+    ok: cssVar('--sim-ok', '#0b6b52'),
+    warn: cssVar('--sim-warn', '#9a4204'),
+    bad: cssVar('--sim-bad', '#be123c'),
+    cyan: cssVar('--sim-cyan', '#0369a1'),
+    idle: cssVar('--sim-idle', '#d9d6e3')
+  });
+
+  // Format second or minute offset from 10:00 using exact integer seconds
+  function fmtClockSec(secFrom10) {
+    const totalSec = Math.round(600 * 60 + secFrom10);
+    const hh = Math.floor(totalSec / 3600);
+    const rem = totalSec - hh * 3600;
+    const mm = Math.floor(rem / 60);
+    const ss = rem % 60;
+    const base = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    return ss ? base + ':' + String(ss).padStart(2, '0') : base;
+  }
+  function fmtClock(minFrom10) {
+    return fmtClockSec(Math.round(minFrom10 * 60));
+  }
+
+  /* ==================== CH1: BATCH STALENESS MINI-LAB ==================== */
+  (function initCh1() {
+    const bHourly = document.getElementById('ch1-hourly');
+    const bMicro = document.getElementById('ch1-micro');
+    const bStream = document.getElementById('ch1-stream');
+    const tpredEl = document.getElementById('ch1-tpred');
+    const durEl = document.getElementById('ch1-dur');
+    const tpredLbl = document.getElementById('ch1-tpred-lbl');
+    const durLbl = document.getElementById('ch1-dur-lbl');
+    const resetBtn = document.getElementById('ch1-reset');
+    const svg = document.getElementById('ch1-svg');
+    const statsEl = document.getElementById('ch1-stats');
+    const formulaEl = document.getElementById('ch1-formula');
+
+    let mode = 'hourly';
+
+    // Synthetic true Harbor Transit tap_count_5m from 09:55 (-5) to 11:15 (+75): ferry surge peaks at 10:05..10:25
+    function trueDemand(m) {
+      const base = 18 + 3 * Math.sin(m * 0.08);
+      const surge = 44 * Math.exp(-Math.pow((m - 14) / 8.5, 2));
+      return Math.round(base + surge);
+    }
+
+    function featureSnapshot(m, modeVal, batchDur) {
+      const mSec = Math.round(m * 60);
+      if (modeVal === 'stream') {
+        const lagSec = 2;
+        return { val: trueDemand(Math.max(0, (mSec - lagSec) / 60)), availSec: mSec, ageSec: lagSec };
+      }
+      if (modeVal === 'micro') {
+        const stepSec = 300;
+        const jobLagSec = Math.min(120, batchDur * 6);
+        const kSec = Math.floor((mSec - jobLagSec) / stepSec) * stepSec;
+        return { val: trueDemand(kSec / 60), availSec: kSec + jobLagSec, ageSec: Math.max(0, mSec - kSec) };
+      }
+      // hourly batch runs at 09:00 (-3600s), 10:00 (0s), 11:00 (+3600s)
+      const runsSec = [-3600, 0, 3600];
+      const durSec = batchDur * 60;
+      let latestCutoffSec = -3600;
+      let latestAvailSec = -3600 + durSec;
+      for (let i = 0; i < runsSec.length; i++) {
+        if (runsSec[i] + durSec <= mSec) {
+          latestCutoffSec = runsSec[i];
+          latestAvailSec = runsSec[i] + durSec;
+        }
+      }
+      return { val: trueDemand(latestCutoffSec / 60), availSec: latestAvailSec, ageSec: mSec - latestCutoffSec };
+    }
+
+    function render() {
+      bHourly.setAttribute('aria-pressed', String(mode === 'hourly'));
+      bMicro.setAttribute('aria-pressed', String(mode === 'micro'));
+      bStream.setAttribute('aria-pressed', String(mode === 'stream'));
+      const tPred = Number(tpredEl.value);
+      const batchDur = Number(durEl.value);
+      durEl.disabled = mode !== 'hourly';
+      tpredLbl.textContent = fmtClock(tPred);
+      durLbl.textContent = batchDur + ' min';
+
+      const p = pal();
+      const padL = 50, padR = 30, padT = 32, padB = 34;
+      const W = 500 - padL - padR;
+      const H = 208 - padT - padB;
+      const maxY = 70;
+      const xOf = m => padL + (m / 75) * W;
+      const yOf = v => padT + H * (1 - Math.min(maxY, Math.max(0, v)) / maxY);
+
+      let out = '';
+      // Legend row at y=16
+      out += '<line x1="50" y1="14" x2="72" y2="14" stroke="' + p.cyan + '" stroke-width="2.5"/><text x="78" y="18" font-size="13" fill="' + p.ink + '">True demand</text>';
+      out += '<line x1="205" y1="14" x2="227" y2="14" stroke="' + p.bad + '" stroke-width="2.5" stroke-dasharray="5,3"/><text x="233" y="18" font-size="13" fill="' + p.ink + '">Served feature</text>';
+
+      [20, 40, 60].forEach(yv => {
+        const y = yOf(yv);
+        out += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (padL + W) + '" y2="' + y.toFixed(1) + '" stroke="' + p.line + '" stroke-dasharray="3,3"/>';
+        out += '<text x="' + (padL - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="13" fill="' + p.muted + '">' + yv + '</text>';
+      });
+
+      [0, 15, 30, 45, 60, 75].forEach(mv => {
+        const x = xOf(mv);
+        out += '<text x="' + x.toFixed(1) + '" y="' + (padT + H + 22) + '" text-anchor="middle" font-size="13" fill="' + p.muted + '">' + fmtClock(mv) + '</text>';
+      });
+
+      const truePts = [], featPts = [];
+      for (let m = 0; m <= 75; m++) {
+        truePts.push(xOf(m).toFixed(1) + ',' + yOf(trueDemand(m)).toFixed(1));
+        featPts.push(xOf(m).toFixed(1) + ',' + yOf(featureSnapshot(m, mode, batchDur).val).toFixed(1));
+      }
+      out += '<polyline fill="none" stroke="' + p.cyan + '" stroke-width="2.5" points="' + truePts.join(' ') + '"/>';
+      out += '<polyline fill="none" stroke="' + (mode === 'stream' ? p.ok : p.bad) + '" stroke-width="2.5" stroke-dasharray="5,3" points="' + featPts.join(' ') + '"/>';
+
+      const curX = xOf(tPred);
+      const curTrue = trueDemand(tPred);
+      const curFeat = featureSnapshot(tPred, mode, batchDur);
+      out += '<line x1="' + curX.toFixed(1) + '" y1="' + padT + '" x2="' + curX.toFixed(1) + '" y2="' + (padT + H) + '" stroke="' + p.accent + '" stroke-width="2"/>';
+      out += '<circle cx="' + curX.toFixed(1) + '" cy="' + yOf(curTrue).toFixed(1) + '" r="4.5" fill="' + p.cyan + '"/>';
+      out += '<circle cx="' + curX.toFixed(1) + '" cy="' + yOf(curFeat.val).toFixed(1) + '" r="4.5" fill="' + (mode === 'stream' ? p.ok : p.bad) + '"/>';
+
+      svg.innerHTML = out;
+
+      const absErr = Math.abs(curTrue - curFeat.val);
+      const ageMin = curFeat.ageSec / 60;
+      const ageStr = curFeat.ageSec < 60 ? curFeat.ageSec + ' sec' : Math.round(ageMin) + ' min';
+      const ageCls = curFeat.ageSec > 900 ? 'bad' : (curFeat.ageSec > 120 ? 'warn' : 'ok');
+
+      statsEl.innerHTML =
+        '<div class="stat ' + ageCls + '"><b>' + ageStr + '</b><span>Feature Age at ' + fmtClock(tPred) + '</span></div>' +
+        '<div class="stat"><b>' + curTrue + ' taps</b><span>True 5m Demand</span></div>' +
+        '<div class="stat ' + (absErr > 10 ? 'bad' : (absErr > 3 ? 'warn' : 'ok')) + '"><b>' + curFeat.val + ' taps</b><span>Served Feature Value</span></div>' +
+        '<div class="stat"><b>' + absErr + ' taps</b><span>Absolute Staleness Error</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>Freshness = t<sub>pred</sub> − t<sub>cutoff</sub>:</b> t<sub>pred</sub> = <code>' + fmtClock(tPred) + '</code>, ' +
+        'latest materialized snapshot from <code>' + fmtClockSec(Math.round(tPred * 60) - curFeat.ageSec) + '</code> → ' +
+        'age = <b>' + ageStr + '</b> · error = |' + curTrue + ' − ' + curFeat.val + '| = <b>' + absErr + '</b>.';
+    }
+
+    bHourly.addEventListener('click', () => { mode = 'hourly'; render(); });
+    bMicro.addEventListener('click', () => { mode = 'micro'; render(); });
+    bStream.addEventListener('click', () => { mode = 'stream'; render(); });
+    tpredEl.addEventListener('input', render);
+    durEl.addEventListener('input', render);
+    resetBtn.addEventListener('click', () => {
+      mode = 'hourly'; tpredEl.value = '16'; durEl.value = '18';
+      render();
+    });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== CH2: THREE-CLOCK EVENT INSPECTOR ==================== */
+  (function initCh2() {
+    const listEl = document.getElementById('ch2-list');
+    const jsonEl = document.getElementById('ch2-json');
+    const badgeEl = document.getElementById('ch2-badge');
+    const statsEl = document.getElementById('ch2-stats');
+    const formulaEl = document.getElementById('ch2-formula');
+    const resetBtn = document.getElementById('ch2-reset');
+
+    const RECORDS = [
+      {
+        id: 'E09',
+        tag: 'ON_TIME',
+        badgeCls: 'st-ON_TIME',
+        title: 'Normal Online Gate Tap',
+        sub: 'STN-NORTH · t_event 10:01:40',
+        entity: 'STN-NORTH',
+        value: 24,
+        tEventSec: 100,
+        tArrivalSec: 102,
+        tAvailSec: 105,
+        note: 'Fast path: network delivery 2s, store materialization 3s.'
+      },
+      {
+        id: 'E14',
+        tag: 'LATE_UPDATE',
+        badgeCls: 'st-LATE_UPDATE',
+        title: 'Hook Fixture · Tunnel Reconnect Tap',
+        sub: 'STN-PIER · t_event 10:02:00 → t_avail 10:07:00',
+        entity: 'STN-PIER',
+        value: 42,
+        tEventSec: 120,
+        tArrivalSec: 400,
+        tAvailSec: 420,
+        note: 'Occurred at 10:02 before t_pred=10:05, but only materialized at 10:07.'
+      },
+      {
+        id: 'E19',
+        tag: 'DUPLICATE',
+        badgeCls: 'st-DUPLICATE',
+        title: 'Producer Retry Duplicate',
+        sub: 'STN-DOCK · duplicate event_id',
+        entity: 'STN-DOCK',
+        value: 19,
+        tEventSec: 240,
+        tArrivalSec: 270,
+        tAvailSec: 273,
+        note: 'Same event_id delivered twice after Kafka ACK timeout; requires state dedup.'
+      },
+      {
+        id: 'E28',
+        tag: 'SIDE_OUTPUT',
+        badgeCls: 'st-SIDE_OUTPUT',
+        title: 'Overnight Batch Backfill',
+        sub: 'STN-PIER · t_event 10:03:00 → t_avail +3h',
+        entity: 'STN-PIER',
+        value: 31,
+        tEventSec: 180,
+        tArrivalSec: 10800,
+        tAvailSec: 11100,
+        note: 'Corrected offline record materialized 3 hours later; never existed at 10:05 serving.'
+      }
+    ];
+
+    let selId = 'E14';
+
+    function render() {
+      const r = RECORDS.find(x => x.id === selId) || RECORDS[1];
+      listEl.innerHTML = RECORDS.map(rec =>
+        '<button type="button" class="trace-row" data-id="' + rec.id + '" aria-pressed="' + (rec.id === r.id) + '">' +
+          '<span class="st-chip ' + rec.badgeCls + '">' + rec.tag + '</span>' +
+          '<span><strong>' + rec.id + ' · ' + rec.title + '</strong><br><small style="color:var(--muted)">' + rec.sub + '</small></span>' +
+          '<span class="trace-meta">val=' + rec.value + '</span>' +
+        '</button>'
+      ).join('');
+      listEl.querySelectorAll('.trace-row').forEach(b => {
+        b.addEventListener('click', () => { selId = b.dataset.id; render(); });
+      });
+
+      badgeEl.textContent = r.id + ' · ' + r.tag;
+      badgeEl.className = 'st-chip ' + r.badgeCls;
+      jsonEl.textContent = JSON.stringify({
+        event_id: r.id,
+        entity_key: { station_id: r.entity },
+        feature: { tap_count_5m: r.value },
+        t_event: fmtClockSec(r.tEventSec),
+        t_arrival: fmtClockSec(r.tArrivalSec),
+        t_available: fmtClockSec(r.tAvailSec),
+        note: r.note
+      }, null, 2);
+
+      const ingLagSec = r.tArrivalSec - r.tEventSec;
+      const matLagSec = r.tAvailSec - r.tArrivalSec;
+      const totLagSec = ingLagSec + matLagSec;
+      const visibleAt1005 = r.tAvailSec <= 300;
+
+      statsEl.innerHTML =
+        '<div class="stat"><b>' + ingLagSec + ' s</b><span>Ingestion Lag (t_arrival − t_event)</span></div>' +
+        '<div class="stat"><b>' + matLagSec + ' s</b><span>Materialization Lag (t_avail − t_arrival)</span></div>' +
+        '<div class="stat ' + (totLagSec > 60 ? 'warn' : 'ok') + '"><b>' + totLagSec + ' s</b><span>Total Visibility Delay</span></div>' +
+        '<div class="stat ' + (visibleAt1005 ? 'ok' : 'bad') + '"><b>' + (visibleAt1005 ? 'YES' : 'NO (Future)') + '</b><span>Readable at 10:05?</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>Three-Clock Split:</b> t<sub>avail</sub> (' + fmtClockSec(r.tAvailSec) + ') = t<sub>event</sub> (' + fmtClockSec(r.tEventSec) +
+        ') + ingest_lag (' + ingLagSec + 's) + sink_lag (' + matLagSec + 's). At t<sub>pred</sub>=10:05, available = <b>' + visibleAt1005 + '</b>.';
+    }
+
+    resetBtn.addEventListener('click', () => { selId = 'E14'; render(); });
+    render();
+  })();
+
+  /* ==================== CH3: EVENT VS PROCESSING TIME MINI-LAB ==================== */
+  (function initCh3() {
+    const bProc = document.getElementById('ch3-proc');
+    const bEvent = document.getElementById('ch3-event');
+    const delayEl = document.getElementById('ch3-delay');
+    const delayLbl = document.getElementById('ch3-delay-lbl');
+    const resetBtn = document.getElementById('ch3-reset');
+    const svg = document.getElementById('ch3-svg');
+    const statsEl = document.getElementById('ch3-stats');
+    const formulaEl = document.getElementById('ch3-formula');
+
+    let bucketBy = 'proc';
+    const BASE_EVENTS = [
+      { id: 'T1', teSec: 48,  baseLagSec: 12, delayed: false, val: 5,  dx: 9,  dy: 4,  anchor: 'start' },
+      { id: 'T2', teSec: 90,  baseLagSec: 12, delayed: false, val: 6,  dx: 9,  dy: 4,  anchor: 'start' },
+      { id: 'T3', teSec: 120, baseLagSec: 60, delayed: true,  val: 12, dx: -9, dy: 4,  anchor: 'end' },
+      { id: 'T4', teSec: 168, baseLagSec: 48, delayed: true,  val: 8,  dx: 0,  dy: 18, anchor: 'middle' },
+      { id: 'T5', teSec: 204, baseLagSec: 30, delayed: true,  val: 4,  dx: 9,  dy: 4,  anchor: 'start' },
+      { id: 'T6', teSec: 330, baseLagSec: 12, delayed: false, val: 7,  dx: 9,  dy: 4,  anchor: 'start' },
+      { id: 'T7', teSec: 408, baseLagSec: 12, delayed: false, val: 6,  dx: 9,  dy: 4,  anchor: 'start' },
+      { id: 'T8', teSec: 492, baseLagSec: 18, delayed: false, val: 5,  dx: 9,  dy: 4,  anchor: 'start' }
+    ];
+
+    function render() {
+      bProc.setAttribute('aria-pressed', String(bucketBy === 'proc'));
+      bEvent.setAttribute('aria-pressed', String(bucketBy === 'event'));
+      const stall = Number(delayEl.value);
+      const stallSec = Math.round(stall * 60);
+      delayLbl.textContent = stall.toFixed(1) + ' min';
+
+      const p = pal();
+      const padL = 62, padR = 28, padT = 38, padB = 38;
+      const W = 500 - padL - padR;
+      const H = 246 - padT - padB;
+      svg.setAttribute('viewBox', '0 0 500 246');
+      const maxSec = 600;
+      const xOf = sec => padL + (sec / maxSec) * W;
+      const yOf = sec => padT + H * (1 - Math.min(maxSec, sec) / maxSec);
+
+      let out = '';
+      // Shaded bucket bands depending on mode
+      if (bucketBy === 'event') {
+        out += '<rect x="' + xOf(0).toFixed(1) + '" y="' + padT + '" width="' + (xOf(300) - xOf(0)).toFixed(1) + '" height="' + H + '" fill="' + p.ok + '" fill-opacity="0.08"/>';
+        out += '<rect x="' + xOf(300).toFixed(1) + '" y="' + padT + '" width="' + (xOf(600) - xOf(300)).toFixed(1) + '" height="' + H + '" fill="' + p.cyan + '" fill-opacity="0.08"/>';
+      } else {
+        out += '<rect x="' + padL + '" y="' + yOf(300).toFixed(1) + '" width="' + W + '" height="' + (yOf(0) - yOf(300)).toFixed(1) + '" fill="' + p.ok + '" fill-opacity="0.08"/>';
+        out += '<rect x="' + padL + '" y="' + yOf(600).toFixed(1) + '" width="' + W + '" height="' + (yOf(300) - yOf(600)).toFixed(1) + '" fill="' + p.bad + '" fill-opacity="0.08"/>';
+      }
+
+      // Ideal diagonal t_proc = t_event (label placed in empty bottom-right quadrant)
+      out += '<line x1="' + xOf(0).toFixed(1) + '" y1="' + yOf(0).toFixed(1) + '" x2="' + xOf(600).toFixed(1) + '" y2="' + yOf(600).toFixed(1) + '" stroke="' + p.muted + '" stroke-width="1.5" stroke-dasharray="4,3"/>';
+      out += '<text x="' + (xOf(588)).toFixed(1) + '" y="' + (yOf(72)).toFixed(1) + '" font-size="13" fill="' + p.muted + '" text-anchor="end">--- ideal t_proc = t_event</text>';
+
+      // 10:05 bucket boundary lines
+      out += '<line x1="' + xOf(300).toFixed(1) + '" y1="' + padT + '" x2="' + xOf(300).toFixed(1) + '" y2="' + (padT + H) + '" stroke="' + p.line + '" stroke-width="1.5"/>';
+      out += '<line x1="' + padL + '" y1="' + yOf(300).toFixed(1) + '" x2="' + (padL + W) + '" y2="' + yOf(300).toFixed(1) + '" stroke="' + p.line + '" stroke-width="1.5"/>';
+
+      // Axes ticks (skip repeating 10:00 on Y so origin labels stay well clear)
+      [0, 300, 600].forEach(sec => {
+        out += '<text x="' + xOf(sec).toFixed(1) + '" y="' + (padT + H + 22) + '" text-anchor="middle" font-size="13" fill="' + p.muted + '">' + fmtClockSec(sec) + '</text>';
+        if (sec > 0) {
+          out += '<text x="' + (padL - 8) + '" y="' + (yOf(sec) + 4).toFixed(1) + '" text-anchor="end" font-size="13" fill="' + p.muted + '">' + fmtClockSec(sec) + '</text>';
+        }
+      });
+      out += '<text x="' + (padL + W / 2) + '" y="16" text-anchor="middle" font-size="13" font-weight="700" fill="' + p.ink + '">X: Event Time (t_event) vs. Y: Processing Time (t_proc)</text>';
+
+      let b1 = 0, b2 = 0, misbucketed = 0;
+      BASE_EVENTS.forEach(ev => {
+        const tpSec = Math.min(588, ev.teSec + ev.baseLagSec + (ev.delayed ? stallSec : 0));
+        const keyTimeSec = bucketBy === 'event' ? ev.teSec : tpSec;
+        const inFirst = keyTimeSec < 300;
+        if (inFirst) b1 += ev.val;
+        else b2 += ev.val;
+        const crossed = ev.teSec < 300 && tpSec >= 300;
+        if (bucketBy === 'proc' && crossed) misbucketed += ev.val;
+
+        const cx = xOf(ev.teSec), cy = yOf(tpSec);
+        const col = crossed ? (bucketBy === 'proc' ? p.bad : p.warn) : p.ok;
+        out += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="6" fill="' + col + '" stroke="' + p.surface + '" stroke-width="1.5"/>';
+        out += '<text x="' + (cx + ev.dx).toFixed(1) + '" y="' + (cy + ev.dy).toFixed(1) + '" text-anchor="' + ev.anchor + '" font-size="13" font-weight="700" fill="' + col + '">' + ev.id + '</text>';
+      });
+      svg.innerHTML = out;
+
+      statsEl.innerHTML =
+        '<div class="stat ' + (b1 < 35 ? 'bad' : 'ok') + '"><b>' + b1 + ' taps</b><span>[10:00, 10:05) Window Sum</span></div>' +
+        '<div class="stat ' + (b2 > 18 ? 'bad' : 'ok') + '"><b>' + b2 + ' taps</b><span>[10:05, 10:10) Window Sum</span></div>' +
+        '<div class="stat ' + (misbucketed > 0 ? 'bad' : 'ok') + '"><b>' + misbucketed + ' taps</b><span>Misbucketed Across 10:05</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>Truth check:</b> True <code>[10:00, 10:05)</code> event-time sum = <b>35</b>; true <code>[10:05, 10:10)</code> sum = <b>18</b>. ' +
+        'Bucketing by <code>' + (bucketBy === 'proc' ? 't_proc' : 't_event') + '</code> assigns <b>' + b1 + '</b> and <b>' + b2 + '</b>.';
+    }
+
+    bProc.addEventListener('click', () => { bucketBy = 'proc'; render(); });
+    bEvent.addEventListener('click', () => { bucketBy = 'event'; render(); });
+    delayEl.addEventListener('input', render);
+    resetBtn.addEventListener('click', () => { bucketBy = 'proc'; delayEl.value = '4'; render(); });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== CH4: WINDOW GEOMETRY EXPLORER ==================== */
+  (function initCh4() {
+    const bTumble = document.getElementById('ch4-tumble');
+    const bSlide = document.getElementById('ch4-slide');
+    const bSession = document.getElementById('ch4-session');
+    const wEl = document.getElementById('ch4-w');
+    const sEl = document.getElementById('ch4-s');
+    const gEl = document.getElementById('ch4-g');
+    const wLbl = document.getElementById('ch4-w-lbl');
+    const sLbl = document.getElementById('ch4-s-lbl');
+    const gLbl = document.getElementById('ch4-g-lbl');
+    const wWrap = document.getElementById('ch4-w-wrap');
+    const sWrap = document.getElementById('ch4-s-wrap');
+    const gWrap = document.getElementById('ch4-g-wrap');
+    const resetBtn = document.getElementById('ch4-reset');
+    const svg = document.getElementById('ch4-svg');
+    const statsEl = document.getElementById('ch4-stats');
+    const formulaEl = document.getElementById('ch4-formula');
+
+    let wMode = 'slide';
+    const TAPS = [
+      { id: 'A', tSec: 48,  v: 4 },
+      { id: 'B', tSec: 120, v: 8 },
+      { id: 'C', tSec: 186, v: 6 },
+      { id: 'D', tSec: 384, v: 5 },
+      { id: 'E', tSec: 450, v: 7 },
+      { id: 'F', tSec: 636, v: 9 }
+    ];
+
+    function render() {
+      bTumble.setAttribute('aria-pressed', String(wMode === 'tumble'));
+      bSlide.setAttribute('aria-pressed', String(wMode === 'slide'));
+      bSession.setAttribute('aria-pressed', String(wMode === 'session'));
+
+      let W = Number(wEl.value);
+      let S = Math.min(W, Number(sEl.value));
+      if (S !== Number(sEl.value)) sEl.value = String(S);
+      const G = Number(gEl.value);
+      const WSec = W * 60;
+      const SSec = S * 60;
+      const GSec = Math.round(G * 60);
+
+      wLbl.textContent = W + ' min';
+      sLbl.textContent = S + ' min';
+      gLbl.textContent = G.toFixed(1) + ' min';
+      wWrap.style.opacity = wMode === 'session' ? '0.45' : '1';
+      wEl.disabled = wMode === 'session';
+      sWrap.style.opacity = wMode === 'slide' ? '1' : '0.45';
+      sEl.disabled = wMode !== 'slide';
+      gWrap.style.opacity = wMode === 'session' ? '1' : '0.45';
+      gEl.disabled = wMode !== 'session';
+
+      const windows = [];
+      if (wMode === 'tumble') {
+        for (let startSec = 0; startSec < 720; startSec += WSec) {
+          const endSec = startSec + WSec;
+          const hits = TAPS.filter(x => x.tSec >= startSec && x.tSec < endSec);
+          windows.push({ startSec, endSec, sum: hits.reduce((a, b) => a + b.v, 0), count: hits.length });
+        }
+      } else if (wMode === 'slide') {
+        for (let startSec = 0; startSec <= 720 - WSec; startSec += SSec) {
+          const endSec = startSec + WSec;
+          const hits = TAPS.filter(x => x.tSec >= startSec && x.tSec < endSec);
+          windows.push({ startSec, endSec, sum: hits.reduce((a, b) => a + b.v, 0), count: hits.length });
+        }
+      } else {
+        let cur = null;
+        TAPS.forEach(tap => {
+          if (!cur || tap.tSec - cur.lastTSec > GSec) {
+            if (cur) windows.push({ startSec: cur.startSec, endSec: cur.lastTSec + GSec, sum: cur.sum, count: cur.count });
+            cur = { startSec: tap.tSec, lastTSec: tap.tSec, sum: tap.v, count: 1 };
+          } else {
+            cur.lastTSec = tap.tSec;
+            cur.sum += tap.v;
+            cur.count++;
+          }
+        });
+        if (cur) windows.push({ startSec: cur.startSec, endSec: cur.lastTSec + GSec, sum: cur.sum, count: cur.count });
+      }
+
+      const p = pal();
+      const padL = 24, padR = 20, maxSec = 750;
+      const plotW = 500 - padL - padR;
+      const xOf = sec => padL + (sec / maxSec) * plotW;
+
+      let out = '';
+      // Event track at top y=34
+      out += '<line x1="' + padL + '" y1="36" x2="' + (padL + plotW) + '" y2="36" stroke="' + p.line + '" stroke-width="2"/>';
+      TAPS.forEach(tap => {
+        const cx = xOf(tap.tSec);
+        out += '<circle cx="' + cx.toFixed(1) + '" cy="36" r="5.5" fill="' + p.indigo + '"/>';
+        out += '<text x="' + cx.toFixed(1) + '" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="' + p.ink + '">' + tap.id + '(' + tap.v + ')</text>';
+      });
+
+      const rowH = 24;
+      const rowGap = 7;
+      const yStart = 60;
+      windows.forEach((win, i) => {
+        const y = yStart + i * (rowH + rowGap);
+        const x1 = xOf(win.startSec);
+        const x2 = xOf(Math.min(maxSec, win.endSec));
+        const bw = Math.max(24, x2 - x1);
+        const col = win.count > 0 ? p.ok : p.muted;
+        out += '<rect x="' + x1.toFixed(1) + '" y="' + y + '" width="' + bw.toFixed(1) + '" height="' + rowH + '" rx="6" fill="' + col + '" fill-opacity="0.14" stroke="' + col + '" stroke-width="1.5"/>';
+        const label = '[' + fmtClockSec(win.startSec) + ',' + fmtClockSec(win.endSec) + ') sum=' + win.sum;
+        let tx, tAnchor;
+        if (bw >= 175) {
+          tx = x1 + 8;
+          tAnchor = 'start';
+        } else if (x1 + bw < 290) {
+          tx = x1 + bw + 6;
+          tAnchor = 'start';
+        } else {
+          tx = x1 - 6;
+          tAnchor = 'end';
+        }
+        out += '<text x="' + tx.toFixed(1) + '" y="' + (y + 17) + '" text-anchor="' + tAnchor + '" font-size="13" font-weight="600" fill="' + p.ink + '">' + label + '</text>';
+      });
+
+      const axisY = yStart + windows.length * (rowH + rowGap) + 4;
+      out += '<line x1="' + padL + '" y1="' + axisY + '" x2="' + (padL + plotW) + '" y2="' + axisY + '" stroke="' + p.line + '" stroke-width="1"/>';
+      [0, 180, 360, 540, 720].forEach(sec => {
+        out += '<text x="' + xOf(sec).toFixed(1) + '" y="' + (axisY + 20) + '" text-anchor="middle" font-size="13" fill="' + p.muted + '">' + fmtClockSec(sec) + '</text>';
+      });
+      svg.setAttribute('viewBox', '0 0 500 ' + (axisY + 32));
+      svg.innerHTML = out;
+
+      const fanout = wMode === 'tumble' ? 1 : (wMode === 'slide' ? Math.ceil(W / S) : 1);
+      const totalTapSum = TAPS.reduce((a, b) => a + b.v, 0);
+      const totalPaneSum = windows.reduce((a, b) => a + b.sum, 0);
+
+      statsEl.innerHTML =
+        '<div class="stat indigo"><b>' + windows.length + '</b><span>Active Windows</span></div>' +
+        '<div class="stat ' + (fanout > 2 ? 'warn' : 'ok') + '"><b>' + fanout + '×</b><span>Panes Updated / Tap</span></div>' +
+        '<div class="stat"><b>' + totalTapSum + '</b><span>Unique Raw Tap Sum</span></div>' +
+        '<div class="stat"><b>' + totalPaneSum + '</b><span>Sum Across Emitted Panes</span></div>';
+
+      if (wMode === 'slide') {
+        formulaEl.innerHTML = '<b>Fan-Out:</b> ceil(W / S) = ceil(' + W + ' / ' + S + ') = <b>' + fanout + ' panes/event</b> · total_state_updates = 6 × ' + fanout + ' ≈ <b>' + (6 * fanout) + '</b>.';
+      } else if (wMode === 'session') {
+        formulaEl.innerHTML = '<b>Session Rule:</b> Merge consecutive taps if Δt &le; G (' + G.toFixed(1) + ' min) → <b>' + windows.length + ' sessions</b>.';
+      } else {
+        formulaEl.innerHTML = '<b>Tumbling Rule:</b> Disjoint buckets of width W=' + W + 'm → <b>1 pane/event</b>, emitted sum = unique sum (<b>' + totalTapSum + '</b>).';
+      }
+    }
+
+    bTumble.addEventListener('click', () => { wMode = 'tumble'; render(); });
+    bSlide.addEventListener('click', () => { wMode = 'slide'; render(); });
+    bSession.addEventListener('click', () => { wMode = 'session'; render(); });
+    [wEl, sEl, gEl].forEach(el => el.addEventListener('input', render));
+    resetBtn.addEventListener('click', () => {
+      wMode = 'slide'; wEl.value = '6'; sEl.value = '2'; gEl.value = '2';
+      render();
+    });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== SIM 1: 3-PARTITION EVENT-TIME RIVER ==================== */
+  (function initSim1() {
+    const presets = document.querySelectorAll('#sim1-presets .chip');
+    const jitterEl = document.getElementById('sim1-jitter');
+    const dupEl = document.getElementById('sim1-dup');
+    const lateEl = document.getElementById('sim1-late');
+    const winEl = document.getElementById('sim1-win');
+    const jitterLbl = document.getElementById('sim1-jitter-lbl');
+    const dupLbl = document.getElementById('sim1-dup-lbl');
+    const lateLbl = document.getElementById('sim1-late-lbl');
+    const winLbl = document.getElementById('sim1-win-lbl');
+    const pauseP2Btn = document.getElementById('sim1-pause-p2');
+    const rewindBtn = document.getElementById('sim1-rewind');
+    const stepBtn = document.getElementById('sim1-step');
+    const playBtn = document.getElementById('sim1-play');
+    const runBtn = document.getElementById('sim1-run');
+    const resetBtn = document.getElementById('sim1-reset');
+    const svg = document.getElementById('sim1-svg');
+    const emissionsEl = document.getElementById('sim1-emissions');
+    const progressEl = document.getElementById('sim1-progress');
+    const selBadge = document.getElementById('sim1-sel-badge');
+    const detailEl = document.getElementById('sim1-detail');
+    const statsEl = document.getElementById('sim1-stats');
+    const formulaEl = document.getElementById('sim1-formula');
+
+    // 30 deterministic Harbor Transit events across P0, P1, P2 (exact integer seconds from 10:00:00)
+    const BASE_30 = [
+      { id:'E01', p:0, ent:'STN-NORTH', v:6,  teSec:30,  lagSec:9 },
+      { id:'E02', p:1, ent:'STN-PIER',  v:5,  teSec:48,  lagSec:9 },
+      { id:'E03', p:2, ent:'STN-DOCK',  v:7,  teSec:60,  lagSec:9 },
+      { id:'E04', p:0, ent:'STN-NORTH', v:8,  teSec:84,  lagSec:12 },
+      { id:'E05', p:1, ent:'STN-PIER',  v:9,  teSec:108, lagSec:9 },
+      { id:'E06', p:2, ent:'STN-DOCK',  v:6,  teSec:132, lagSec:12 },
+      { id:'E07', p:0, ent:'STN-NORTH', v:5,  teSec:150, lagSec:12 },
+      { id:'E08', p:2, ent:'STN-DOCK',  v:8,  teSec:150, lagSec:15 }, // Last P2 before pause at 10:02:30
+      { id:'E09', p:0, ent:'STN-NORTH', v:7,  teSec:192, lagSec:12 },
+      { id:'E10', p:1, ent:'STN-PIER',  v:6,  teSec:210, lagSec:12 },
+      { id:'E11', p:2, ent:'STN-DOCK',  v:9,  teSec:228, lagSec:12 },
+      { id:'E12', p:0, ent:'STN-NORTH', v:4,  teSec:252, lagSec:12 },
+      { id:'E13', p:1, ent:'STN-PIER',  v:8,  teSec:282, lagSec:12 },
+      { id:'E15', p:0, ent:'STN-NORTH', v:10, teSec:318, lagSec:9 },
+      { id: 'E16', p:2, ent:'STN-DOCK',  v:7,  teSec:336, lagSec:9 },
+      { id: 'E17', p:1, ent:'STN-PIER',  v:11, teSec:360, lagSec:9 },
+      { id: 'E18', p:0, ent:'STN-NORTH', v:6,  teSec:402, lagSec:9 },
+      { id: 'E19', p:1, ent:'STN-PIER',  v:8,  teSec:405, lagSec:9 },
+      { id: 'E20', p:2, ent:'STN-DOCK',  v:9,  teSec:408, lagSec:9 },
+      { id: 'E14', p:1, ent:'STN-PIER',  v:42, teSec:120, lagSec:300, isHook:true }, // Arrives at 10:07:00 after W passes 10:05!
+      { id: 'E21', p:0, ent:'STN-NORTH', v:7,  teSec:456, lagSec:12 },
+      { id: 'E22', p:2, ent:'STN-DOCK',  v:5,  teSec:486, lagSec:12 },
+      { id: 'E23', p:0, ent:'STN-NORTH', v:12, teSec:510, lagSec:12 },
+      { id: 'E24', p:1, ent:'STN-PIER',  v:8,  teSec:534, lagSec:12 },
+      { id: 'E25', p:2, ent:'STN-DOCK',  v:6,  teSec:552, lagSec:12 },
+      { id: 'E26', p:0, ent:'STN-NORTH', v:10, teSec:576, lagSec:12 },
+      { id: 'E27', p:1, ent:'STN-PIER',  v:9,  teSec:606, lagSec:12 },
+      { id: 'E28', p:2, ent:'STN-DOCK',  v:7,  teSec:624, lagSec:12 },
+      { id: 'E29', p:0, ent:'STN-NORTH', v:11, teSec:648, lagSec:12 },
+      { id: 'E30', p:1, ent:'STN-PIER',  v:8,  teSec:672, lagSec:12 }
+    ];
+
+    let cfg = { jitter: 1.5, dupPct: 10, late: 2.0, winType: 'tumbling', pauseP2: false, preset: 'happy' };
+    let cursor = 33;
+    let selectedEvId = 'E14';
+    let timer = null;
+
+    function computeWatermarksSec(maxSeenSec, deltaSec) {
+      const wpSec = maxSeenSec.map(m => (m === -Infinity ? -deltaSec : m - deltaSec));
+      const wSec = Math.min(wpSec[0], wpSec[1], wpSec[2]);
+      return { wpSec, wSec };
+    }
+
+    function stopTimer() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      playBtn.setAttribute('aria-pressed', 'false');
+      playBtn.textContent = 'Play';
+    }
+
+    function simulate() {
+      const deltaSec = Math.round(cfg.jitter * 60);
+      const lateSec = Math.round(cfg.late * 60);
+      const PAUSE_CUTOFF_SEC = 150; // 10:02:30
+      const dupCount = Math.round((cfg.dupPct / 100) * 10); // 0, 1, 2, or 3 deterministic duplicates
+      const dupIds = new Set(['E05', 'E13', 'E20'].slice(0, dupCount));
+
+      // Build ordered arrival list (30 base + up to 3 injected duplicates) in exact integer seconds
+      const arrivals = BASE_30.map((e, idx) => ({
+        ...e,
+        seq: idx,
+        taSec: e.isHook
+          ? (e.teSec + e.lagSec)
+          : (e.teSec + e.lagSec + (idx % 3 === 0 ? Math.round(Math.max(0, deltaSec - 90) * 0.2) : 0)),
+        isDup: false
+      }));
+
+      // Insert deterministic duplicate arrivals right after original (+9s)
+      arrivals.sort((a, b) => a.taSec - b.taSec);
+      const stream = [];
+      arrivals.forEach(ev => {
+        stream.push(ev);
+        if (dupIds.has(ev.id)) {
+          stream.push({ ...ev, isDup: true, taSec: ev.taSec + 9, id: ev.id });
+        }
+      });
+
+      const activeStream = stream.slice(0, Math.min(cursor, stream.length));
+      const maxSeenSec = [-Infinity, -Infinity, -Infinity];
+      const seenIds = new Set();
+
+      // Define windows by type in exact integer seconds
+      let winDefs = [];
+      if (cfg.winType === 'tumbling') {
+        winDefs = [
+          { id: 'W1 [10:00, 10:05)', startSec: 0,   endSec: 300 },
+          { id: 'W2 [10:05, 10:10)', startSec: 300, endSec: 600 },
+          { id: 'W3 [10:10, 10:15)', startSec: 600, endSec: 900 }
+        ];
+      } else if (cfg.winType === 'sliding') {
+        winDefs = [
+          { id: 'S1 [10:00, 10:05)',       startSec: 0,   endSec: 300 },
+          { id: 'S2 [10:02:30, 10:07:30)', startSec: 150, endSec: 450 },
+          { id: 'S3 [10:05, 10:10)',       startSec: 300, endSec: 600 },
+          { id: 'S4 [10:07:30, 10:12:30)', startSec: 450, endSec: 750 }
+        ];
+      } else {
+        const SESSION_GAP_SEC = 42; // exact 42s inactivity gap
+        const uniqueArrived = [];
+        const tmpSeen = new Set();
+        activeStream.forEach(ev => {
+          const pausedSkip = cfg.pauseP2 && ev.p === 2 && ev.teSec > PAUSE_CUTOFF_SEC;
+          if (pausedSkip || ev.isDup || tmpSeen.has(ev.id)) return;
+          tmpSeen.add(ev.id);
+          uniqueArrived.push(ev);
+        });
+        uniqueArrived.sort((a, b) => a.teSec - b.teSec);
+        if (!uniqueArrived.length) {
+          winDefs = [{ id: 'Sess-1 (waiting)', startSec: 0, endSec: SESSION_GAP_SEC }];
+        } else {
+          let cur = { startSec: uniqueArrived[0].teSec, maxTeSec: uniqueArrived[0].teSec };
+          let sIdx = 1;
+          for (let i = 1; i < uniqueArrived.length; i++) {
+            const ev = uniqueArrived[i];
+            if (ev.teSec - cur.maxTeSec <= SESSION_GAP_SEC) {
+              cur.maxTeSec = Math.max(cur.maxTeSec, ev.teSec);
+            } else {
+              const endSec = cur.maxTeSec + SESSION_GAP_SEC;
+              winDefs.push({ id: 'Sess-' + sIdx + ' [' + fmtClockSec(cur.startSec) + ', ' + fmtClockSec(endSec) + ')', startSec: cur.startSec, endSec });
+              sIdx++;
+              cur = { startSec: ev.teSec, maxTeSec: ev.teSec };
+            }
+          }
+          const endSec = cur.maxTeSec + SESSION_GAP_SEC;
+          winDefs.push({ id: 'Sess-' + sIdx + ' [' + fmtClockSec(cur.startSec) + ', ' + fmtClockSec(endSec) + ')', startSec: cur.startSec, endSec });
+        }
+      }
+
+      const winState = winDefs.map(w => ({ ...w, onTimeSum: 0, lateSum: 0, emitted: false, retractions: 0, dropped: 0 }));
+      const processed = [];
+
+      activeStream.forEach(ev => {
+        const pausedSkip = cfg.pauseP2 && ev.p === 2 && ev.teSec > PAUSE_CUTOFF_SEC;
+        if (pausedSkip) {
+          processed.push({ ...ev, status: 'PAUSED', W_afterSec: null });
+          return;
+        }
+        if (ev.teSec > maxSeenSec[ev.p]) maxSeenSec[ev.p] = ev.teSec;
+        const { wpSec: WpSec, wSec: WSec } = computeWatermarksSec(maxSeenSec, deltaSec);
+
+        let status = 'ON_TIME';
+        if (ev.isDup || seenIds.has(ev.id)) {
+          status = 'DUPLICATE';
+        } else {
+          seenIds.add(ev.id);
+          const matched = winState.filter(w => ev.teSec >= w.startSec && ev.teSec < w.endSec);
+          matched.forEach(w => {
+            if (WSec < w.endSec) {
+              w.onTimeSum += ev.v;
+            } else if (WSec <= w.endSec + lateSec) {
+              w.lateSum += ev.v;
+              w.retractions++;
+              status = 'LATE_UPDATE';
+            } else {
+              w.dropped++;
+              status = 'SIDE_OUTPUT';
+            }
+          });
+        }
+        winState.forEach(w => { if (WSec >= w.endSec) w.emitted = true; });
+        processed.push({ ...ev, status, W_afterSec: WSec, Wp_afterSec: WpSec.slice() });
+      });
+
+      const { wpSec: WpFinalSec, wSec: WFinalSec } = computeWatermarksSec(maxSeenSec, deltaSec);
+
+      return { streamLen: stream.length, processed, winState, WpFinalSec, WFinalSec, maxSeenSec };
+    }
+
+    function render() {
+      jitterLbl.textContent = cfg.jitter.toFixed(1) + ' min';
+      dupLbl.textContent = cfg.dupPct + '%';
+      lateLbl.textContent = cfg.late.toFixed(1) + ' min';
+      winLbl.textContent = winEl.options[winEl.selectedIndex].text.split(' (')[0];
+      pauseP2Btn.setAttribute('aria-pressed', String(cfg.pauseP2));
+      pauseP2Btn.textContent = cfg.pauseP2 ? 'Partition P2 PAUSED (at 10:02:30)' : 'Pause Partition P2 (Idle/Stalled)';
+      presets.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === cfg.preset)));
+
+      const sim = simulate();
+      stepBtn.disabled = cursor >= sim.streamLen;
+      progressEl.textContent = sim.processed.length + ' / ' + sim.streamLen + ' arrived';
+
+      const p = pal();
+      const padL = 44, padR = 30, padT = 36, padB = 34;
+      const plotW = 500 - padL - padR;
+      const laneH = 54, laneGap = 12;
+      const maxSec = 720;
+      const xOf = sec => padL + (Math.min(maxSec, Math.max(0, sec)) / maxSec) * plotW;
+
+      let out = '';
+      // Top legend
+      out += '<circle cx="46" cy="14" r="5" fill="' + p.ok + '"/><text x="56" y="18" font-size="13" fill="' + p.ink + '">On-Time</text>';
+      out += '<circle cx="140" cy="14" r="5" fill="' + p.warn + '"/><text x="150" y="18" font-size="13" fill="' + p.ink + '">Late</text>';
+      out += '<circle cx="206" cy="14" r="5" fill="' + p.bad + '"/><text x="216" y="18" font-size="13" fill="' + p.ink + '">Side-Out</text>';
+      out += '<circle cx="304" cy="14" r="5" fill="' + p.indigo + '"/><text x="314" y="18" font-size="13" fill="' + p.ink + '">Dup</text>';
+      out += '<line x1="366" y1="14" x2="386" y2="14" stroke="' + p.cyan + '" stroke-width="2.5" stroke-dasharray="4,2"/><text x="392" y="18" font-size="13" font-weight="700" fill="' + p.cyan + '">W</text>';
+
+      [0, 1, 2].forEach(pi => {
+        const y = padT + pi * (laneH + laneGap);
+        const isStalled = cfg.pauseP2 && pi === 2;
+        out += '<rect x="' + padL + '" y="' + y + '" width="' + plotW + '" height="' + laneH + '" rx="8" fill="' + p.surface2 + '" stroke="' + (isStalled ? p.bad : p.line) + '" stroke-width="' + (isStalled ? 2 : 1.2) + '"/>';
+        out += '<text x="10" y="' + (y + 32) + '" font-size="13.5" font-weight="700" fill="' + (isStalled ? p.bad : p.ink) + '">P' + pi + '</text>';
+        // Per-partition watermark tick
+        const wpX = xOf(sim.WpFinalSec[pi]);
+        out += '<line x1="' + wpX.toFixed(1) + '" y1="' + (y + 4) + '" x2="' + wpX.toFixed(1) + '" y2="' + (y + laneH - 4) + '" stroke="' + (isStalled ? p.bad : p.muted) + '" stroke-width="1.8" stroke-dasharray="2,2"/>';
+      });
+
+      // Global Watermark line across all 3 lanes
+      const wX = xOf(sim.WFinalSec);
+      out += '<line x1="' + wX.toFixed(1) + '" y1="' + (padT - 4) + '" x2="' + wX.toFixed(1) + '" y2="' + (padT + 3 * laneH + 2 * laneGap + 4) + '" stroke="' + p.cyan + '" stroke-width="2.5" stroke-dasharray="5,3"/>';
+
+      // Events as clickable circles on their partition lane at X = t_event
+      sim.processed.forEach(ev => {
+        if (ev.status === 'PAUSED') return;
+        const yBase = padT + ev.p * (laneH + laneGap) + laneH / 2 + (ev.isHook ? -10 : (ev.isDup ? 12 : 0));
+        const cx = xOf(ev.teSec);
+        const col = ev.status === 'ON_TIME' ? p.ok : (ev.status === 'LATE_UPDATE' ? p.warn : (ev.status === 'SIDE_OUTPUT' ? p.bad : p.indigo));
+        const isSel = ev.id === selectedEvId && !ev.isDup;
+        out += '<g class="focus-node" tabindex="0" role="button" data-ev="' + ev.id + '" aria-label="Event ' + ev.id + ' ' + ev.status + '">' +
+          '<circle cx="' + cx.toFixed(1) + '" cy="' + yBase.toFixed(1) + '" r="' + (isSel ? 8.5 : 6) + '" fill="' + col + '" stroke="' + (isSel ? p.ink : p.surface) + '" stroke-width="' + (isSel ? 2.2 : 1.3) + '"/>' +
+        '</g>';
+        if (ev.isHook) {
+          out += '<text x="' + (cx + 11).toFixed(1) + '" y="' + (yBase + 4).toFixed(1) + '" font-size="13" font-weight="700" fill="' + col + '">E14</text>';
+        }
+      });
+
+      [0, 180, 360, 540, 720].forEach(sec => {
+        out += '<text x="' + xOf(sec).toFixed(1) + '" y="252" text-anchor="middle" font-size="13" fill="' + p.muted + '">' + fmtClockSec(sec) + '</text>';
+      });
+
+      svg.innerHTML = out;
+      svg.querySelectorAll('[data-ev]').forEach(el => {
+        const pick = () => { selectedEvId = el.getAttribute('data-ev'); render(); };
+        el.addEventListener('click', pick);
+        el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+      });
+
+      // Emissions list
+      emissionsEl.innerHTML = sim.winState.map(w => {
+        const total = w.onTimeSum + w.lateSum;
+        const badgeCls = w.emitted ? (w.retractions > 0 ? 'st-LATE_UPDATE' : 'st-ON_TIME') : 'st-IDLE';
+        const badgeTxt = w.emitted ? (w.retractions > 0 ? 'EMITTED + ' + w.retractions + ' LATE' : 'EMITTED') : 'OPEN (W < end)';
+        return '<div class="trace-row" style="cursor:default">' +
+          '<span class="st-chip ' + badgeCls + '">' + badgeTxt + '</span>' +
+          '<span><strong>' + w.id + '</strong><br><small style="color:var(--muted)">on-time=' + w.onTimeSum + ', late_add=+' + w.lateSum + ', dropped=' + w.dropped + '</small></span>' +
+          '<span class="trace-meta">sum=' + total + '</span>' +
+        '</div>';
+      }).join('');
+
+      // Selected event detail
+      const selEv = sim.processed.find(x => x.id === selectedEvId && !x.isDup) || sim.processed.find(x => !x.isDup) || sim.processed[0];
+      if (selEv) {
+        const clsMap = { ON_TIME: 'st-ON_TIME', LATE_UPDATE: 'st-LATE_UPDATE', SIDE_OUTPUT: 'st-SIDE_OUTPUT', DUPLICATE: 'st-DUPLICATE', PAUSED: 'st-SIDE_OUTPUT' };
+        selBadge.className = 'st-chip ' + (clsMap[selEv.status] || 'st-IDLE');
+        selBadge.textContent = selEv.id + ' · ' + selEv.status;
+        detailEl.textContent = JSON.stringify({
+          id: selEv.id,
+          partition: 'P' + selEv.p,
+          entity: selEv.ent,
+          value: selEv.v,
+          t_event: fmtClockSec(selEv.teSec),
+          t_arrival: fmtClockSec(selEv.taSec),
+          watermark_at_arrival: selEv.W_afterSec === null ? 'PAUSED' : fmtClockSec(selEv.W_afterSec),
+          routing: selEv.status
+        }, null, 2);
+      }
+
+      const onTimeCnt = sim.processed.filter(x => x.status === 'ON_TIME').length;
+      const lateCnt = sim.processed.filter(x => x.status === 'LATE_UPDATE').length;
+      const sideCnt = sim.processed.filter(x => x.status === 'SIDE_OUTPUT').length;
+      const dupCnt = sim.processed.filter(x => x.status === 'DUPLICATE').length;
+
+      statsEl.innerHTML =
+        '<div class="stat ' + (cfg.pauseP2 ? 'bad' : 'indigo') + '"><b>' + fmtClockSec(sim.WFinalSec) + '</b><span>Global Watermark W</span></div>' +
+        '<div class="stat ok"><b>' + onTimeCnt + '</b><span>On-Time Events</span></div>' +
+        '<div class="stat warn"><b>' + lateCnt + '</b><span>Late Updates (Retract+Accum)</span></div>' +
+        '<div class="stat ' + (sideCnt > 0 ? 'bad' : 'ok') + '"><b>' + sideCnt + ' / ' + dupCnt + '</b><span>Side-Output / Deduped</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>W = min(W<sub>P0</sub>, W<sub>P1</sub>, W<sub>P2</sub>):</b> ' +
+        'min(<code>' + fmtClockSec(sim.WpFinalSec[0]) + '</code>, <code>' + fmtClockSec(sim.WpFinalSec[1]) + '</code>, <code>' + fmtClockSec(sim.WpFinalSec[2]) + '</code>) = ' +
+        '<b>' + fmtClockSec(sim.WFinalSec) + '</b> (Δ = ' + cfg.jitter.toFixed(1) + 'm, L = ' + cfg.late.toFixed(1) + 'm).';
+    }
+
+    function syncInputs() {
+      jitterEl.value = String(cfg.jitter);
+      dupEl.value = String(cfg.dupPct);
+      lateEl.value = String(cfg.late);
+      winEl.value = cfg.winType;
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => {
+      stopTimer();
+      const k = b.dataset.p;
+      cfg.preset = k;
+      if (k === 'happy') { cfg.jitter = 1.5; cfg.dupPct = 10; cfg.late = 2.0; cfg.pauseP2 = false; cfg.winType = 'tumbling'; }
+      else if (k === 'stall') { cfg.jitter = 1.5; cfg.dupPct = 10; cfg.late = 2.0; cfg.pauseP2 = true; cfg.winType = 'tumbling'; }
+      else if (k === 'lateness') { cfg.jitter = 1.5; cfg.dupPct = 10; cfg.late = 0.0; cfg.pauseP2 = false; cfg.winType = 'tumbling'; }
+      cursor = 33;
+      syncInputs();
+      render();
+    }));
+
+    jitterEl.addEventListener('input', () => { cfg.jitter = Number(jitterEl.value); cfg.preset = ''; render(); });
+    dupEl.addEventListener('input', () => { cfg.dupPct = Number(dupEl.value); cfg.preset = ''; render(); });
+    lateEl.addEventListener('input', () => { cfg.late = Number(lateEl.value); cfg.preset = ''; render(); });
+    winEl.addEventListener('change', () => { cfg.winType = winEl.value; cfg.preset = ''; render(); });
+    pauseP2Btn.addEventListener('click', () => { cfg.pauseP2 = !cfg.pauseP2; cfg.preset = ''; render(); });
+
+    rewindBtn.addEventListener('click', () => { stopTimer(); cursor = 0; render(); });
+    stepBtn.addEventListener('click', () => {
+      stopTimer();
+      const sim = simulate();
+      if (cursor < sim.streamLen) { cursor++; render(); }
+    });
+    runBtn.addEventListener('click', () => { stopTimer(); cursor = 33; render(); });
+    playBtn.addEventListener('click', () => {
+      if (timer) { stopTimer(); return; }
+      const sim = simulate();
+      if (cursor >= sim.streamLen) cursor = 0;
+      playBtn.setAttribute('aria-pressed', 'true');
+      playBtn.textContent = 'Pause';
+      timer = setInterval(() => {
+        const curSim = simulate();
+        if (cursor >= curSim.streamLen) { stopTimer(); return; }
+        cursor++;
+        render();
+      }, 240);
+    });
+    resetBtn.addEventListener('click', () => {
+      stopTimer();
+      cfg = { jitter: 1.5, dupPct: 10, late: 2.0, winType: 'tumbling', pauseP2: false, preset: 'happy' };
+      cursor = 33;
+      selectedEvId = 'E14';
+      syncInputs();
+      render();
+    });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== CH6: STATEFUL AGG & DEDUP MINI-LAB ==================== */
+  (function initCh6() {
+    const bNaive = document.getElementById('ch6-naive');
+    const bDedup = document.getElementById('ch6-dedup');
+    const resetBtn = document.getElementById('ch6-reset');
+    const tbody = document.getElementById('ch6-tbody');
+    const statsEl = document.getElementById('ch6-stats');
+    const formulaEl = document.getElementById('ch6-formula');
+
+    let dedup = false;
+    const ROWS = [
+      { key: 'STN-PIER',  raw: 8, unique: 6, truthSum: 76, dupBonus: 24 },
+      { key: 'STN-NORTH', raw: 7, unique: 6, truthSum: 48, dupBonus: 9 },
+      { key: 'STN-DOCK',  raw: 5, unique: 5, truthSum: 36, dupBonus: 0 }
+    ];
+
+    function render() {
+      bNaive.setAttribute('aria-pressed', String(!dedup));
+      bDedup.setAttribute('aria-pressed', String(dedup));
+
+      let totalStored = 0, totalTruth = 0, totalDups = 0;
+      tbody.innerHTML = ROWS.map(r => {
+        const stored = dedup ? r.truthSum : (r.truthSum + r.dupBonus);
+        const drift = stored - r.truthSum;
+        const dups = r.raw - r.unique;
+        totalStored += stored;
+        totalTruth += r.truthSum;
+        totalDups += dups;
+        return '<tr class="' + (drift > 0 ? 'leak-row' : 'ok-row') + '">' +
+          '<td><strong>' + r.key + '</strong></td>' +
+          '<td>' + r.raw + '</td>' +
+          '<td>' + r.unique + '</td>' +
+          '<td>' + dups + '</td>' +
+          '<td><strong>' + stored + '</strong></td>' +
+          '<td>' + r.truthSum + '</td>' +
+          '<td style="font-weight:700;color:' + (drift > 0 ? 'var(--sim-bad)' : 'var(--sim-ok)') + '">' + (drift > 0 ? '+' + drift : '0') + '</td>' +
+        '</tr>';
+      }).join('');
+
+      const pctInflate = ((totalStored - totalTruth) / totalTruth) * 100;
+      statsEl.innerHTML =
+        '<div class="stat ' + (pctInflate > 0 ? 'bad' : 'ok') + '"><b>' + totalStored + ' / ' + totalTruth + '</b><span>Stored vs. Ground Truth</span></div>' +
+        '<div class="stat ' + (pctInflate > 0 ? 'bad' : 'ok') + '"><b>+' + pctInflate.toFixed(1) + '%</b><span>Inflation from ' + totalDups + ' Retries</span></div>' +
+        '<div class="stat indigo"><b>' + (dedup ? '0' : totalDups) + '</b><span>Uncaught Duplicate Writes</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>State Rule:</b> <code>' + (dedup ? 'if (!seen.has(id)) { seen.add(id, ttl); acc += v; }' : 'acc += v  // blindly sums retries') + '</code> → error = <b>' + (totalStored - totalTruth) + ' taps</b>.';
+    }
+
+    bNaive.addEventListener('click', () => { dedup = false; render(); });
+    bDedup.addEventListener('click', () => { dedup = true; render(); });
+    resetBtn.addEventListener('click', () => { dedup = false; render(); });
+    render();
+  })();
+
+  /* ==================== CH7: ONLINE KV VS OFFLINE COLUMNAR STORE ==================== */
+  (function initCh7() {
+    const presets = document.querySelectorAll('#ch7-presets .chip');
+    const tEl = document.getElementById('ch7-t');
+    const tLbl = document.getElementById('ch7-t-lbl');
+    const resetBtn = document.getElementById('ch7-reset');
+    const kvCountEl = document.getElementById('ch7-kv-count');
+    const offCountEl = document.getElementById('ch7-off-count');
+    const onlineEl = document.getElementById('ch7-online');
+    const offlineEl = document.getElementById('ch7-offline');
+    const statsEl = document.getElementById('ch7-stats');
+
+    const LOG = [
+      { key: 'STN-PIER',  teSec: 0,   taSec: 60,  val: 14 },
+      { key: 'STN-NORTH', teSec: 60,  taSec: 120, val: 21 },
+      { key: 'STN-PIER',  teSec: 60,  taSec: 180, val: 18 },
+      { key: 'STN-DOCK',  teSec: 120, taSec: 180, val: 16 },
+      { key: 'STN-NORTH', teSec: 240, taSec: 300, val: 27 },
+      { key: 'STN-DOCK',  teSec: 300, taSec: 360, val: 22 },
+      { key: 'STN-PIER',  teSec: 120, taSec: 420, val: 42 }, // Late tunnel tap overwrites KV at 10:07!
+      { key: 'STN-PIER',  teSec: 480, taSec: 540, val: 38 }
+    ];
+
+    function render() {
+      const tNow = Number(tEl.value);
+      const tNowSec = tNow * 60;
+      tLbl.textContent = fmtClockSec(tNowSec);
+      presets.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.t) === tNow)));
+
+      const visible = LOG.filter(r => r.taSec <= tNowSec);
+      const kv = {};
+      visible.forEach(r => { kv[r.key] = r; });
+      const keys = Object.keys(kv);
+
+      kvCountEl.textContent = keys.length + ' active keys';
+      offCountEl.textContent = visible.length + ' immutable rows';
+
+      onlineEl.innerHTML = keys.length ? keys.map(k => {
+        const r = kv[k];
+        return '<div class="trace-row" style="cursor:default;margin-bottom:6px">' +
+          '<span class="st-chip st-PARTITION">' + r.key + '</span>' +
+          '<span><strong>val = ' + r.val + '</strong><br><small style="color:var(--muted)">t_event ' + fmtClockSec(r.teSec) + ' · t_avail ' + fmtClockSec(r.taSec) + '</small></span>' +
+          '<span class="trace-meta">1 row/key</span>' +
+        '</div>';
+      }).join('') : '<div style="font-size:13px;color:var(--muted)">No rows materialized yet.</div>';
+
+      offlineEl.innerHTML = visible.length ? visible.slice().reverse().map(r =>
+        '<div class="trace-row" style="cursor:default;margin-bottom:6px">' +
+          '<span class="st-chip st-ON_TIME">' + r.key + '</span>' +
+          '<span><strong>val = ' + r.val + '</strong> · t_event ' + fmtClockSec(r.teSec) + '</span>' +
+          '<span class="trace-meta">avail ' + fmtClockSec(r.taSec) + '</span>' +
+        '</div>'
+      ).join('') : '<div style="font-size:13px;color:var(--muted)">No rows appended yet.</div>';
+
+      const pierKv = kv['STN-PIER'];
+      const pierHistory = visible.filter(r => r.key === 'STN-PIER').length;
+      statsEl.innerHTML =
+        '<div class="stat"><b>' + keys.length + '</b><span>Rows in Online KV Store</span></div>' +
+        '<div class="stat indigo"><b>' + visible.length + '</b><span>Rows in Offline Columnar Log</span></div>' +
+        '<div class="stat ' + (pierKv && pierKv.val === 42 ? 'warn' : 'ok') + '"><b>' + (pierKv ? pierKv.val : '—') + '</b><span>STN-PIER Online Value (' + pierHistory + ' saved offline)</span></div>';
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => { tEl.value = b.dataset.t; render(); }));
+    tEl.addEventListener('input', render);
+    resetBtn.addEventListener('click', () => { tEl.value = '5'; render(); });
+    render();
+  })();
+
+  /* ==================== SIM 2: HISTORICAL FEATURE TIME MACHINE ==================== */
+  (function initSim2() {
+    const presets = document.querySelectorAll('#sim2-presets .chip');
+    const mLatest = document.getElementById('sim2-m-latest');
+    const mEvent = document.getElementById('sim2-m-event');
+    const mAvail = document.getElementById('sim2-m-avail');
+    const tpredEl = document.getElementById('sim2-tpred');
+    const tpredLbl = document.getElementById('sim2-tpred-lbl');
+    const resetBtn = document.getElementById('sim2-reset');
+    const svg = document.getElementById('sim2-svg');
+    const pickedTag = document.getElementById('sim2-picked-tag');
+    const tblBadge = document.getElementById('sim2-tbl-badge');
+    const tbody = document.getElementById('sim2-tbody');
+    const assertBar = document.getElementById('sim2-assert');
+    const statsEl = document.getElementById('sim2-stats');
+    const formulaEl = document.getElementById('sim2-formula');
+
+    // 8 Harbor Transit feature updates for STN-PIER in exact integer seconds
+    const UPDATES = [
+      { id: 'U1', teSec: 0,   taSec: 60,  val: 14, dx: 10,  dy: -6, anchor: 'start' },
+      { id: 'U2', teSec: 60,  taSec: 180, val: 18, dx: 10,  dy: 4,  anchor: 'start' },
+      { id: 'U3', teSec: 120, taSec: 420, val: 42, dx: 10,  dy: 4,  anchor: 'start', isHook: true }, // 10:02 event, materialized at 10:07!
+      { id: 'U4', teSec: 360, taSec: 390, val: 29, dx: 10,  dy: 10, anchor: 'start' },
+      { id: 'U5', teSec: 420, taSec: 480, val: 33, dx: -10, dy: 4,  anchor: 'end' },
+      { id: 'U6', teSec: 480, taSec: 540, val: 36, dx: 10,  dy: 4,  anchor: 'start' },
+      { id: 'U7', teSec: 540, taSec: 600, val: 38, dx: -10, dy: 4,  anchor: 'end' },
+      { id: 'U8', teSec: 600, taSec: 660, val: 51, dx: -10, dy: 4,  anchor: 'end' }
+    ];
+
+    const TRAIN_ROWS_SEC = [120, 240, 300, 480]; // 10:02, 10:04, 10:05, 10:08
+    let joinMode = 'event_only';
+
+    function runJoin(tPredSec, modeVal) {
+      let pool = [];
+      if (modeVal === 'latest') {
+        pool = UPDATES.slice();
+      } else if (modeVal === 'event_only') {
+        pool = UPDATES.filter(u => u.teSec <= tPredSec);
+      } else {
+        pool = UPDATES.filter(u => u.teSec <= tPredSec && u.taSec <= tPredSec);
+      }
+      // Latest by (t_event, t_available) in eligible pool
+      pool.sort((a, b) => (b.teSec - a.teSec) || (b.taSec - a.taSec));
+      const picked = pool[0] || null;
+      const unavailableInPool = pool.filter(u => u.teSec > tPredSec || u.taSec > tPredSec);
+      const pickedLeaked = picked ? (picked.teSec > tPredSec || picked.taSec > tPredSec) : false;
+      return { picked, pool, unavailableInPool, pickedLeaked };
+    }
+
+    function render() {
+      mLatest.setAttribute('aria-pressed', String(joinMode === 'latest'));
+      mEvent.setAttribute('aria-pressed', String(joinMode === 'event_only'));
+      mAvail.setAttribute('aria-pressed', String(joinMode === 'avail_aware'));
+      presets.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === joinMode)));
+
+      const tPred = Number(tpredEl.value);
+      const tPredSec = tPred * 60;
+      tpredLbl.textContent = fmtClockSec(tPredSec);
+
+      const res = runJoin(tPredSec, joinMode);
+      const p = pal();
+      const padL = 58, padR = 26, padT = 44, padB = 38;
+      const W = 420 - padL - padR;
+      const H = 330 - padT - padB;
+      const maxSec = 720;
+      const xOf = sec => padL + (sec / maxSec) * W;
+      const yOf = sec => padT + H * (1 - sec / maxSec);
+
+      const cx = xOf(tPredSec), cy = yOf(tPredSec);
+      let out = '';
+
+      // Dedicated top legend strip (never overlaps data points at any t_pred)
+      out += '<rect x="58" y="8" width="11" height="11" rx="2" fill="' + p.ok + '" fill-opacity="0.35" stroke="' + p.ok + '"/><text x="74" y="18" font-size="13" font-weight="700" fill="' + p.ok + '">CAUSAL</text>';
+      out += '<rect x="148" y="8" width="11" height="11" rx="2" fill="' + p.warn + '" fill-opacity="0.35" stroke="' + p.warn + '"/><text x="164" y="18" font-size="13" font-weight="700" fill="' + p.warn + '">LATE LEAK</text>';
+      out += '<rect x="264" y="8" width="11" height="11" rx="2" fill="' + p.bad + '" fill-opacity="0.35" stroke="' + p.bad + '"/><text x="280" y="18" font-size="13" font-weight="700" fill="' + p.bad + '">FUTURE</text>';
+
+      // Quadrant shading
+      out += '<rect x="' + padL + '" y="' + cy.toFixed(1) + '" width="' + (cx - padL).toFixed(1) + '" height="' + (yOf(0) - cy).toFixed(1) + '" fill="' + p.ok + '" fill-opacity="0.09"/>';
+      out += '<rect x="' + padL + '" y="' + padT + '" width="' + (cx - padL).toFixed(1) + '" height="' + (cy - padT).toFixed(1) + '" fill="' + p.warn + '" fill-opacity="0.10"/>';
+      out += '<rect x="' + cx.toFixed(1) + '" y="' + padT + '" width="' + (padL + W - cx).toFixed(1) + '" height="' + H + '" fill="' + p.bad + '" fill-opacity="0.08"/>';
+
+      // Crosshairs at t_pred
+      out += '<line x1="' + cx.toFixed(1) + '" y1="' + padT + '" x2="' + cx.toFixed(1) + '" y2="' + (padT + H) + '" stroke="' + p.accent + '" stroke-width="2" stroke-dasharray="5,3"/>';
+      out += '<line x1="' + padL + '" y1="' + cy.toFixed(1) + '" x2="' + (padL + W) + '" y2="' + cy.toFixed(1) + '" stroke="' + p.accent + '" stroke-width="2" stroke-dasharray="5,3"/>';
+
+      [0, 300, 600].forEach(sec => {
+        out += '<text x="' + xOf(sec).toFixed(1) + '" y="' + (padT + H + 22) + '" text-anchor="middle" font-size="13" fill="' + p.muted + '">' + fmtClockSec(sec) + '</text>';
+        if (sec > 0) {
+          out += '<text x="' + (padL - 8) + '" y="' + (yOf(sec) + 4).toFixed(1) + '" text-anchor="end" font-size="13" fill="' + p.muted + '">' + fmtClockSec(sec) + '</text>';
+        }
+      });
+
+      // Points
+      UPDATES.forEach(u => {
+        const px = xOf(u.teSec), py = yOf(u.taSec);
+        const isPicked = res.picked && res.picked.id === u.id;
+        const inPool = res.pool.some(x => x.id === u.id);
+        const isCausal = u.teSec <= tPredSec && u.taSec <= tPredSec;
+        const col = isCausal ? p.ok : (u.teSec <= tPredSec ? p.warn : p.bad);
+
+        if (isPicked) {
+          out += '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="12" fill="none" stroke="' + p.accent + '" stroke-width="2.5"/>';
+        }
+        out += '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="6.5" fill="' + col + '" fill-opacity="' + (inPool ? 1 : 0.35) + '" stroke="' + p.surface + '" stroke-width="1.5"/>';
+        out += '<text x="' + (px + u.dx).toFixed(1) + '" y="' + (py + u.dy).toFixed(1) + '" text-anchor="' + u.anchor + '" font-size="13" font-weight="700" fill="' + (isPicked ? p.ink : col) + '">' + u.id + '(' + u.val + ')</text>';
+      });
+      svg.innerHTML = out;
+
+      pickedTag.textContent = res.picked ? ('Picked: ' + res.picked.id + ' (val=' + res.picked.val + ')') : 'Picked: NULL';
+
+      // Evaluate 4-row training table assertion
+      let tableLeakRows = 0;
+      let totalUnavailableMatched = 0;
+      tbody.innerHTML = TRAIN_ROWS_SEC.map(trSec => {
+        const r = runJoin(trSec, joinMode);
+        const leaked = r.pickedLeaked;
+        if (leaked) tableLeakRows++;
+        totalUnavailableMatched += r.unavailableInPool.length;
+        const rowCls = leaked ? 'leak-row' : 'ok-row';
+        return '<tr class="' + rowCls + '">' +
+          '<td><strong>' + fmtClockSec(trSec) + '</strong></td>' +
+          '<td>' + (r.picked ? r.picked.id + ' (' + fmtClockSec(r.picked.teSec) + '→' + fmtClockSec(r.picked.taSec) + ')' : 'NULL') + '</td>' +
+          '<td><strong>' + (r.picked ? r.picked.val : '—') + '</strong></td>' +
+          '<td style="font-weight:700;color:' + (leaked ? 'var(--sim-bad)' : 'var(--sim-ok)') + '">' + (leaked ? 'NO (LEAK)' : 'YES (SAFE)') + '</td>' +
+        '</tr>';
+      }).join('');
+
+      const zeroLeaks = tableLeakRows === 0 && totalUnavailableMatched === 0;
+      tblBadge.className = 'st-chip ' + (zeroLeaks ? 'st-ON_TIME' : 'st-SIDE_OUTPUT');
+      tblBadge.textContent = zeroLeaks ? '0 LEAKS' : (tableLeakRows + '/4 ROWS LEAKED');
+
+      assertBar.className = 'assert-bar ' + (zeroLeaks ? 'pass' : 'fail');
+      assertBar.innerHTML = zeroLeaks
+        ? '<span>INVARIANT PASS: 0 unavailable events entered the final training table.</span><span>t_event &le; t_pred AND t_available &le; t_pred</span>'
+        : '<span>INVARIANT FAIL: ' + tableLeakRows + ' of 4 training rows pulled unavailable future data (' + totalUnavailableMatched + ' unavailable updates in scan window).</span><span>LEAK DETECTED</span>';
+
+      statsEl.innerHTML =
+        '<div class="stat ' + (res.pickedLeaked ? 'bad' : 'ok') + '"><b>' + (res.picked ? res.picked.id + ' · ' + res.picked.val : 'NULL') + '</b><span>Joined Feature at ' + fmtClockSec(tPredSec) + '</span></div>' +
+        '<div class="stat ' + (res.unavailableInPool.length > 0 ? 'bad' : 'ok') + '"><b>' + res.unavailableInPool.length + '</b><span>Unavailable Rows Visible at ' + fmtClockSec(tPredSec) + '</span></div>' +
+        '<div class="stat ' + (tableLeakRows > 0 ? 'bad' : 'ok') + '"><b>' + tableLeakRows + ' / 4</b><span>Training Table Rows Leaked</span></div>';
+
+      const predTxt = joinMode === 'latest'
+        ? 'SELECT latest(val) FROM offline  /* ignores t_event & t_available */'
+        : (joinMode === 'event_only'
+          ? 'WHERE t_event <= ' + fmtClockSec(tPredSec) + '  /* misses t_available check! */'
+          : 'WHERE t_event <= ' + fmtClockSec(tPredSec) + ' AND t_available <= ' + fmtClockSec(tPredSec));
+      formulaEl.innerHTML = '<b>Join Predicate:</b> <code>' + predTxt + '</code>';
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => { joinMode = b.dataset.mode; tpredEl.value = '5'; render(); }));
+    mLatest.addEventListener('click', () => { joinMode = 'latest'; render(); });
+    mEvent.addEventListener('click', () => { joinMode = 'event_only'; render(); });
+    mAvail.addEventListener('click', () => { joinMode = 'avail_aware'; render(); });
+    tpredEl.addEventListener('input', render);
+    resetBtn.addEventListener('click', () => { joinMode = 'event_only'; tpredEl.value = '5'; render(); });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== SIM 3: ONLINE / OFFLINE CONSISTENCY DASHBOARD ==================== */
+  (function initSim3() {
+    const presets = document.querySelectorAll('#sim3-presets .chip');
+    const bDup = document.getElementById('sim3-f-dup');
+    const bStale = document.getElementById('sim3-f-stale');
+    const bSchema = document.getElementById('sim3-f-schema');
+    const bBackfill = document.getElementById('sim3-f-backfill');
+    const bReplay = document.getElementById('sim3-replay');
+    const resetBtn = document.getElementById('sim3-reset');
+    const svg = document.getElementById('sim3-svg');
+    const statsEl = document.getElementById('sim3-stats');
+    const formulaEl = document.getElementById('sim3-formula');
+    const tbody = document.getElementById('sim3-tbody');
+
+    const ENTITIES = [
+      { id: 'STN-01', name: 'PIER',  truth: 42 },
+      { id: 'STN-02', name: 'NORTH', truth: 28 },
+      { id: 'STN-03', name: 'DOCK',  truth: 34 },
+      { id: 'STN-04', name: 'FERRY', truth: 51 },
+      { id: 'STN-05', name: 'BAY',   truth: 22 },
+      { id: 'STN-06', name: 'QUAY',  truth: 39 },
+      { id: 'STN-07', name: 'COVE',  truth: 31 },
+      { id: 'STN-08', name: 'PORT',  truth: 46 },
+      { id: 'STN-09', name: 'SLIP',  truth: 27 },
+      { id: 'STN-10', name: 'JETTY', truth: 36 },
+      { id: 'STN-11', name: 'LOCK',  truth: 25 },
+      { id: 'STN-12', name: 'WHARF', truth: 44 }
+    ];
+
+    let faults = { dup: true, stale: true, schema: true, backfill: true, replay: false, preset: 'crisis' };
+
+    function computeRows() {
+      const activeFaults = [faults.dup, faults.stale, faults.schema, faults.backfill].filter(Boolean).length;
+      const tNowSec = 300; // reference t_now offset
+      let featureLagSec = 4;
+      if (!faults.replay && faults.stale) featureLagSec += 840; // 14 min sink lag
+      if (!faults.replay && faults.backfill) featureLagSec += 120;
+
+      const rows = ENTITIES.map((e, i) => {
+        let online = e.truth;
+        let offline = e.truth;
+        const reasons = [];
+
+        if (!faults.replay) {
+          if (faults.dup && (i % 3 === 0)) {
+            online += Math.round(e.truth * 0.25) + 3;
+            reasons.push('dup');
+          }
+          if (faults.stale && (i % 2 === 1)) {
+            online = Math.max(4, online - (6 + (i % 4) * 3));
+            reasons.push('stale');
+          }
+          if (faults.schema && (i % 4 === 2)) {
+            online = 0; // schema parse fallback to 0
+            reasons.push('schema');
+          }
+          if (faults.backfill && i >= 8) {
+            offline += 15; // un-idempotent backfill double-added delta
+            reasons.push('backfill');
+          }
+        }
+        const drift = Math.abs(online - offline);
+        return { ...e, online, offline, drift, match: drift === 0, reasons };
+      });
+
+      const mismatches = rows.filter(r => !r.match).length;
+      const mismatchPct = (mismatches / rows.length) * 100;
+      const maxDrift = rows.reduce((m, r) => Math.max(m, r.drift), 0);
+      return { rows, mismatches, mismatchPct, maxDrift, featureLagSec, activeFaults };
+    }
+
+    function setFaultBtn(btn, on, label) {
+      btn.setAttribute('aria-pressed', String(on));
+      btn.innerHTML = '<span>' + label + '</span><span>' + (on ? 'ON' : 'OFF') + '</span>';
+    }
+
+    function render() {
+      setFaultBtn(bDup, faults.dup, '1. Duplicate Delivery');
+      setFaultBtn(bStale, faults.stale, '2. Stale Materialization');
+      setFaultBtn(bSchema, faults.schema, '3. Schema Drift (Type Error → 0)');
+      setFaultBtn(bBackfill, faults.backfill, '4. Un-idempotent Backfill');
+      setFaultBtn(bReplay, faults.replay, 'Idempotent Event-Log Replay');
+      presets.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === faults.preset)));
+
+      const sim = computeRows();
+      const p = pal();
+      const padL = 42, padR = 16, padT = 32, padB = 34;
+      const W = 500 - padL - padR;
+      const H = 220 - padT - padB;
+      const maxV = 75;
+      const yOf = v => padT + H * (1 - Math.min(maxV, v) / maxV);
+      const grpW = W / sim.rows.length;
+
+      let out = '';
+      out += '<rect x="42" y="8" width="12" height="12" rx="2" fill="' + p.indigo + '"/><text x="60" y="19" font-size="13" fill="' + p.ink + '">Online KV</text>';
+      out += '<rect x="160" y="8" width="12" height="12" rx="2" fill="' + p.cyan + '"/><text x="178" y="19" font-size="13" fill="' + p.ink + '">Offline PIT</text>';
+      out += '<rect x="296" y="8" width="12" height="12" rx="2" fill="' + p.bad + '"/><text x="314" y="19" font-size="13" fill="' + p.ink + '">Mismatch</text>';
+
+      [25, 50, 75].forEach(yv => {
+        const y = yOf(yv);
+        out += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (padL + W) + '" y2="' + y.toFixed(1) + '" stroke="' + p.line + '" stroke-dasharray="3,3"/>';
+        out += '<text x="' + (padL - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="13" fill="' + p.muted + '">' + yv + '</text>';
+      });
+
+      sim.rows.forEach((r, i) => {
+        const gx = padL + i * grpW + 4;
+        const bw = Math.max(8, (grpW - 10) / 2);
+        const yOn = yOf(r.online);
+        const yOff = yOf(r.offline);
+        const onCol = r.match ? p.indigo : p.bad;
+        out += '<rect x="' + gx.toFixed(1) + '" y="' + yOn.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (padT + H - yOn).toFixed(1) + '" rx="2" fill="' + onCol + '"/>';
+        out += '<rect x="' + (gx + bw + 2).toFixed(1) + '" y="' + yOff.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (padT + H - yOff).toFixed(1) + '" rx="2" fill="' + p.cyan + '"/>';
+        if (i % 2 === 0) {
+          out += '<text x="' + (gx + bw).toFixed(1) + '" y="' + (padT + H + 22) + '" text-anchor="middle" font-size="13" fill="' + (r.match ? p.muted : p.bad) + '">' + (i + 1) + '</text>';
+        }
+      });
+      svg.innerHTML = out;
+
+      const freshStr = sim.featureLagSec >= 60 ? (sim.featureLagSec / 60).toFixed(1) + ' min' : sim.featureLagSec + ' sec';
+      statsEl.innerHTML =
+        '<div class="stat ' + (sim.featureLagSec > 30 ? 'bad' : 'ok') + '"><b>' + freshStr + '</b><span>Freshness (t_now − t_feature)</span></div>' +
+        '<div class="stat ' + (sim.mismatches > 0 ? 'bad' : 'ok') + '"><b>' + sim.mismatchPct.toFixed(1) + '%</b><span>Mismatch Rate (' + sim.mismatches + ' / 12)</span></div>' +
+        '<div class="stat ' + (sim.maxDrift > 0 ? 'warn' : 'ok') + '"><b>' + sim.maxDrift + ' taps</b><span>Max Online/Offline Drift</span></div>' +
+        '<div class="stat indigo"><b>' + (faults.replay ? 'RECONCILED' : sim.activeFaults + ' ACTIVE') + '</b><span>Pipeline Fault State</span></div>';
+
+      formulaEl.innerHTML =
+        '<b>Consistency Check:</b> Mismatch Rate = mismatched_entities / total_entities = ' + sim.mismatches + ' / 12 = <b>' + sim.mismatchPct.toFixed(1) + '%</b> · ' +
+        'Freshness = t<sub>now</sub> − t<sub>feature</sub> = <b>' + freshStr + '</b>' + (faults.replay ? ' (Idempotent Event-Log Replay active).' : '.');
+
+      tbody.innerHTML = sim.rows.map(r =>
+        '<tr class="' + (r.match ? 'ok-row' : 'leak-row') + '">' +
+          '<td><strong>' + r.id + ' · ' + r.name + '</strong></td>' +
+          '<td>' + r.truth + '</td>' +
+          '<td><strong>' + r.online + '</strong></td>' +
+          '<td><strong>' + r.offline + '</strong></td>' +
+          '<td style="font-weight:700;color:' + (r.match ? 'var(--sim-ok)' : 'var(--sim-bad)') + '">' + (r.drift === 0 ? '0' : '±' + r.drift) + '</td>' +
+          '<td>' + (r.match ? 'PARITY OK' : 'SKEW (' + r.reasons.join('+') + ')') + '</td>' +
+        '</tr>'
+      ).join('');
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.p;
+      faults.preset = k;
+      if (k === 'healthy') { faults.dup = false; faults.stale = false; faults.schema = false; faults.backfill = false; faults.replay = false; }
+      else if (k === 'crisis') { faults.dup = true; faults.stale = true; faults.schema = true; faults.backfill = true; faults.replay = false; }
+      else if (k === 'reconcile') { faults.dup = true; faults.stale = true; faults.schema = true; faults.backfill = true; faults.replay = true; }
+      render();
+    }));
+    bDup.addEventListener('click', () => { faults.dup = !faults.dup; faults.preset = ''; render(); });
+    bStale.addEventListener('click', () => { faults.stale = !faults.stale; faults.preset = ''; render(); });
+    bSchema.addEventListener('click', () => { faults.schema = !faults.schema; faults.preset = ''; render(); });
+    bBackfill.addEventListener('click', () => { faults.backfill = !faults.backfill; faults.preset = ''; render(); });
+    bReplay.addEventListener('click', () => { faults.replay = !faults.replay; faults.preset = ''; render(); });
+    resetBtn.addEventListener('click', () => {
+      faults = { dup: true, stale: true, schema: true, backfill: true, replay: false, preset: 'crisis' };
+      render();
+    });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== SCROLL SPY ==================== */
+  (function initScrollSpy() {
+    const links = [...document.querySelectorAll('nav.rail a')];
+    const mobLinks = [...document.querySelectorAll('#mob-nav a')];
+    const secs = [...document.querySelectorAll('main section[id]')];
+    let cur = null, tick = 0;
+
+    function upd() {
+      tick = 0;
+      const line = innerHeight * 0.34;
+      let act = null;
+      for (const s of secs) {
+        if (s.getBoundingClientRect().top <= line) act = s;
+        else break;
+      }
+      if ((window.innerHeight + window.scrollY) >= document.documentElement.scrollHeight - 24 && secs.length) {
+        act = secs[secs.length - 1];
+      }
+      if (act === cur) return;
+      cur = act;
+      const id = act ? '#' + act.id : '';
+      links.forEach(l => l.classList.toggle('on', !!id && l.getAttribute('href') === id));
+      mobLinks.forEach(l => {
+        const on = !!id && l.getAttribute('href') === id;
+        l.classList.toggle('on', on);
+      });
+    }
+    addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(upd); }, { passive: true });
+    addEventListener('resize', upd);
+    upd();
+  })();
+})();
+</script>
+</body>
+</html>

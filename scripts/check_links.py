@@ -24,8 +24,8 @@ SKIP_DIRS = {
     "_templates",
 }
 
-CONTENT_SECTIONS = ("explainers", "3d", "system-design", "tools", "blog")
-CATALOG_SECTIONS = ("explainers", "3d", "systemDesign", "tools", "blog", "interview")
+CONTENT_SECTIONS = ("explainers", "notebooks", "3d", "system-design", "tools", "blog")
+CATALOG_SECTIONS = ("explainers", "notebooks", "3d", "systemDesign", "tools", "blog", "interview")
 
 # Hash fragments handled dynamically in client-side JS rather than static id="..." targets.
 JS_HASH_ROUTES: dict[str, tuple[re.Pattern[str], ...]] = {
@@ -42,6 +42,7 @@ class LinkCollector(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.ids: set[str] = set()
         self.refs: list[tuple[int, str, str, bool]] = []
+        self.redirect: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self._record(tag, attrs)
@@ -61,6 +62,11 @@ class LinkCollector(HTMLParser):
                 self.ids.add(name)
 
         line = self.getpos()[0]
+        if tag == "meta" and (attr_map.get("http-equiv") or "").lower() == "refresh":
+            match = re.search(r";\s*url\s*=\s*(.+)$", attr_map.get("content") or "", re.I)
+            if match:
+                self.redirect = match[1].strip().strip("\"'")
+                self.refs.append((line, "refresh", self.redirect, False))
         is_js_route = "data-js-route" in attr_map
         if tag in ("a", "area", "link") and attr_map.get("href") is not None:
             self.refs.append((line, "href", attr_map["href"] or "", is_js_route))
@@ -123,6 +129,30 @@ def is_js_hash_route(target_html: Path, frag: str) -> bool:
     return any(pat.match(frag) or pat.match(unquote(frag)) for pat in patterns)
 
 
+def follow_redirects(
+    target: Path, fragment: str, cache: dict[Path, LinkCollector]
+) -> tuple[Path, str, str | None]:
+    """Resolve local refresh stubs, retaining incoming bookmark fragments."""
+    seen: set[Path] = set()
+    while target.suffix.lower() in (".html", ".htm"):
+        target = target.resolve()
+        if target in seen:
+            return target, fragment, "redirect cycle"
+        seen.add(target)
+        redirect = parse_html(target, cache).redirect
+        if not redirect:
+            break
+        parsed = urlsplit(redirect)
+        if parsed.scheme or parsed.netloc:
+            return target, fragment, "cannot validate external redirect target"
+        next_target, err = resolve_local_target(target.parent, parsed.path)
+        if err or next_target is None:
+            return target, fragment, err
+        fragment = fragment or parsed.fragment
+        target = next_target
+    return target, fragment, None
+
+
 def check_html_links(html_files: list[Path], cache: dict[Path, LinkCollector]) -> list[str]:
     """Verify every relative href, src, and local #anchor in all HTML files."""
     errors: list[str] = []
@@ -149,8 +179,13 @@ def check_html_links(html_files: list[Path], cache: dict[Path, LinkCollector]) -
                     errors.append(f"{rel_src}:{line}: {attr}={raw_url!r} -> {err}")
                     continue
 
-            if parsed.fragment and target_file is not None and target_file.suffix.lower() in (".html", ".htm"):
-                frag = parsed.fragment
+            if target_file is not None and target_file.suffix.lower() in (".html", ".htm"):
+                target_file, frag, err = follow_redirects(target_file, parsed.fragment, cache)
+                if err:
+                    errors.append(f"{rel_src}:{line}: {attr}={raw_url!r} -> {err}")
+                    continue
+                if not frag:
+                    continue
                 if frag.lower() == "top" or is_js_route or is_js_hash_route(target_file, frag):
                     continue
                 target_ids = parse_html(target_file, cache).ids
@@ -214,6 +249,8 @@ def check_catalog() -> tuple[list[str], set[Path]]:
                 continue
 
             target_key = target_file.relative_to(ROOT).as_posix()
+            if parse_html(target_file, {}).redirect:
+                errors.append(f"catalog.json {loc} points to a redirect stub: {raw_path!r}")
             if parsed.fragment:
                 target_key = f"{target_key}#{parsed.fragment}"
             if target_key in seen_targets:
@@ -242,8 +279,8 @@ def check_folder_coverage(covered_dirs: set[Path]) -> list[str]:
             parts = rel.parts
             if any(part in SKIP_DIRS or part.startswith(".") or part == "assets" for part in parts):
                 continue
-            # Section-level redirect stubs (e.g. explainers/index.html) are not catalog items.
-            if len(parts) == 2:
+            # Section and moved-page redirect stubs are aliases, not catalog items.
+            if len(parts) == 2 or parse_html(index_file, {}).redirect:
                 continue
 
             page_dir = index_file.parent.resolve()
@@ -281,8 +318,14 @@ def check_search_index(cache: dict[Path, LinkCollector]) -> list[str]:
         if err or target_file is None:
             errors.append(f"search-index.json[{i}] path={raw_path!r} -> {err}")
             continue
-        if parsed.fragment and target_file.suffix.lower() in (".html", ".htm"):
-            frag = parsed.fragment
+        if target_file.suffix.lower() in (".html", ".htm"):
+            frag = str(item.get("id") or parsed.fragment or "")
+            target_file, frag, err = follow_redirects(target_file, frag, cache)
+            if err:
+                errors.append(f"search-index.json[{i}] path={raw_path!r} -> {err}")
+                continue
+            if not frag or is_js_hash_route(target_file, frag):
+                continue
             target_ids = parse_html(target_file, cache).ids
             if frag not in target_ids and unquote(frag) not in target_ids:
                 rel_tgt = target_file.relative_to(ROOT).as_posix()

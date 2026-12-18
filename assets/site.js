@@ -124,6 +124,7 @@
 
   function currentSection() {
     var path = (location.pathname || '').replace(/\\/g, '/');
+    if (/\/notebooks\//.test(path)) return 'notebooks';
     if (/\/explainers\//.test(path)) return 'explainers';
     if (/\/3d\//.test(path)) return '3d';
     if (/\/system-design\//.test(path)) return 'system-design';
@@ -140,6 +141,7 @@
     var isHome = (ROOT === '' && !sec) || document.body.classList.contains('home');
     var sections = [
       ['explainers', 'Explainers'],
+      ['notebooks', 'Notebooks'],
       ['3d', '3D'],
       ['system-design', 'System design'],
       ['tools', 'Tools'],
@@ -841,6 +843,7 @@
       .then(function (catalog) {
         var groups = [
           ['explainers', 'Explainer'],
+          ['notebooks', 'Notebook'],
           ['3d', '3D'],
           ['systemDesign', 'System design'],
           ['tools', 'Tool'],

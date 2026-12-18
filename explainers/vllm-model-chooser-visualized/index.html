@@ -308,7 +308,7 @@ footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:
 <section id="kv">
   <div class="sh"><span class="n">04</span><h2>The key/value (KV) cache per token</h2></div>
   <ul class="cap">
-    <li>To avoid recomputing earlier words every time a new word is generated, each token saves a <b>key</b> and a <b>value</b> vector in every layer (<a href="../llm-inference-visualized/#kv">LLM Inference</a>, <a href="../kv-cache/">KV Cache notebook</a>).</li>
+    <li>To avoid recomputing earlier words every time a new word is generated, each token saves a <b>key</b> and a <b>value</b> vector in every layer (<a href="../llm-inference-visualized/#kv">LLM Inference</a>, <a href="../../notebooks/kv-cache/">KV Cache notebook</a>).</li>
     <li>For standard attention: <b>bytes per token = 2 (K and V) × layers × KV heads × head size × bytes per value</b>.</li>
     <li>Worked in 16-bit floating point (FP16, 2 bytes): <code>Llama-3.1-8B-Instruct</code> has 32 layers and 8 KV heads of 128 numbers, so <code>2 × 32 × 8 × 128 × 2 = 131,072 bytes</code> (≈ 0.13 MB) per token. <code>Llama-3.3-70B-Instruct</code> has 80 layers, giving <code>327,680 bytes</code> (≈ 0.33 MB) per token.</li>
     <li>Sharing KV heads across query heads — grouped-query attention (<a class="gl" href="#g-gqa">GQA</a>) — cuts cache size by the ratio of query heads to KV heads (4× for Llama-3.1-8B: 32 query heads share 8 KV heads) vs full multi-head attention (MHA). Multi-head latent attention (<a class="gl" href="#g-mla">MLA</a>) compresses K and V further into one vector per layer: <code>DeepSeek-V3.2</code> caches <code>61 layers × 576 values × 2 bytes = 70,272 bytes</code> per token, smaller than an 8B model despite 671B total weights.</li>

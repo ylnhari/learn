@@ -10,12 +10,13 @@ This repository is the static GitHub Pages portal **Learn** (`https://ylnhari.gi
 
 ## Folder Map
 
-- `index.html` — The only home page (`#explainers`, `#3d`, `#system-design`, `#tools`, `#blog`, `#interview`).
+- `index.html` — The only home page (`#explainers`, `#notebooks`, `#3d`, `#system-design`, `#tools`, `#blog`, `#interview`).
 - `catalog.json` — Single data catalog rendered by `index.html` and used by search.
 - `search-index.json` — Deep section and glossary index queried by the home search box.
 - `assets/site.css`, `assets/site.js` — Shared design tokens, sticky top bar, reading-page footer, and unified light/dark theme toggle.
 - `assets/style.css` — Typography and article layout for blog posts (aligned to shared tokens).
-- `explainers/` — Notebooks, visual explainers, and the `classical-ml/` 13-lesson series.
+- `explainers/` — Visual explainers and the `classical-ml/` 13-lesson series.
+- `notebooks/` — Nine notebook exports, listed in the catalog `notebooks` array. Old explainer URLs redirect here; `explainers/vllm-memory/visual/` stays in Explainers.
 - `3d/` — Interactive Three.js 3D walkthroughs.
 - `system-design/` — Interactive system design guides (`image-recommendation/`, shared `assets/`, `_template/`).
 - `tools/` — Interactive tools (`vllm-model-chooser/`).
@@ -23,13 +24,13 @@ This repository is the static GitHub Pages portal **Learn** (`https://ylnhari.gi
 - `interview/` — Built public Interview Prep course (`index.html`, `course.html`, `robots.txt`, `sitemap.xml`) generated from the sibling `interview-prep` repository. Do not hand-edit files here.
 - `scripts/check_links.py` — Stdlib-only checker for relative links, `#anchors`, and `catalog.json` coverage.
 
-Section `index.html` files (`explainers/`, `3d/`, `system-design/`, `blog/`, `tools/`) are redirect stubs only — do not create section home pages.
+Section `index.html` files (`explainers/`, `notebooks/`, `3d/`, `system-design/`, `blog/`, `tools/`) are redirect stubs only — do not create section home pages.
 
 ## How to Add a Page
 
-1. Create a folder under the right section (for example `explainers/<slug>/index.html`, `system-design/<slug>/index.html`, or `blog/YYYY-MM-DD-<slug>/index.html`).
+1. Create a folder under the right section (for example `notebooks/<slug>/index.html`, `explainers/<slug>/index.html`, `system-design/<slug>/index.html`, or `blog/YYYY-MM-DD-<slug>/index.html`).
 2. Include `assets/site.css` and `assets/site.js` in `<head>` using a relative path (for example `../../assets/site.css` and `../../assets/site.js`; also include `../../assets/style.css` for blog posts).
-3. Add one matching entry to `catalog.json` (and update `search-index.json` if deep section indexing is desired).
+3. Add one matching entry to the appropriate format array in `catalog.json` (`notebooks` for notebook exports; `explainers` for visual guides). Notebooks is a format, never a sidebar topic. Preserve existing `topics[]` and `subtopics[]` assignments (and update `search-index.json` if deep section indexing is desired).
 4. Run `python scripts/check_links.py` and confirm exit code `0`.
 
 ## Design & Engineering Rules
@@ -47,6 +48,7 @@ Section `index.html` files (`explainers/`, `3d/`, `system-design/`, `blog/`, `to
 ## Writing guides
 
 - Blog posts: `docs/blog-workflow.md` and `docs/blog-standards.md`.
+- Notebooks: `docs/notebooks.md`.
 - System design pages: `docs/system-design-guide.md`.
 - vLLM Model Chooser: `tools/vllm-model-chooser/AGENTS.md` (run `npm test` there after data or logic changes).
 - Model Bench pages were removed on 2026-12-16 until they cover current models; restore them from git history then.
