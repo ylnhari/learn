@@ -869,7 +869,8 @@
         { path: 'explainers/number-formats-visualized/', tag: '01 · Start here' },
         { path: '3d/matmul-cube-3d/', tag: '02 · 3D tiling' },
         { path: 'explainers/gpu-stack-visualized/', tag: '03 · Silicon stack' },
-        { path: 'explainers/load-testing-visualized/', tag: '04 · Tail latency' }
+        { path: '3d/gpu-collectives/', tag: '04 · Collectives in 3D' },
+        { path: 'explainers/load-testing-visualized/', tag: '05 · Tail latency' }
       ]
     },
     {

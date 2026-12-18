@@ -1,0 +1,2326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU Collectives in 3D</title>
+<meta name="description" content="Interactive 3D and first-principles guide to GPU collectives: ReduceScatter, AllGather, Ring and Tree AllReduce, NVLink/NVSwitch vs. InfiniBand/GPUDirect RDMA, DDP vs. FSDP, TP/PP/CP/EP timelines, and scaling efficiency.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<script src="collectives-math.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<style>
+:root{
+  --bg:#f6f5f9; --surface:#ffffff; --surface-2:#efedf5; --ink:#1c1a2b; --muted:#55516d; --line:#e2dfeb;
+  --accent:#5b3fc4; --accent-soft:#ece6ff; --on-accent:#ffffff;
+  --sim-indigo:#5b3fc4; --sim-ok:#0a6b50; --sim-warn:#964004; --sim-bad:#b81038; --sim-cyan:#036496;
+  --stage-bg0:#f6f5f9; --stage-bg1:#e5e2f0;
+  --card-glass:rgba(255,255,255,.88);
+  --f-display:var(--site-f-display, "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif);
+  --f-body:var(--site-f-body, "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+  --f-mono:var(--site-f-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12111a; --surface:#1b1a26; --surface-2:#24222f; --ink:#ece9f6; --muted:#a6a2bc; --line:#2f2c3d;
+    --accent:#b7a3ff; --accent-soft:#2c2647; --on-accent:#1c1a2b;
+    --sim-indigo:#b7a3ff; --sim-ok:#34d399; --sim-warn:#fbbf24; --sim-bad:#fb7185; --sim-cyan:#38bdf8;
+    --stage-bg0:#181624; --stage-bg1:#0d0c14;
+    --card-glass:rgba(27,26,38,.88);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12111a; --surface:#1b1a26; --surface-2:#24222f; --ink:#ece9f6; --muted:#a6a2bc; --line:#2f2c3d;
+  --accent:#b7a3ff; --accent-soft:#2c2647; --on-accent:#1c1a2b;
+  --sim-indigo:#b7a3ff; --sim-ok:#34d399; --sim-warn:#fbbf24; --sim-bad:#fb7185; --sim-cyan:#38bdf8;
+  --stage-bg0:#181624; --stage-bg1:#0d0c14;
+  --card-glass:rgba(27,26,38,.88);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 var(--f-body);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-underline-offset:3px}
+code{font-family:var(--f-mono);font-size:.86em;background:var(--surface-2);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- 3D HERO STAGE ---------- */
+.stage{
+  position:relative;
+  height:calc(100vh - var(--site-bar-h, 44px));
+  height:calc(100dvh - var(--site-bar-h, 44px));
+  min-height:460px;
+  overflow:hidden;
+  background:radial-gradient(115% 88% at 55% 40%, var(--stage-bg0) 0%, var(--stage-bg1) 100%);
+  border-bottom:1px solid var(--line);
+}
+.stage-top{
+  position:absolute;inset:0 0 auto 0;z-index:6;
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;
+  padding:12px 18px;pointer-events:none;
+}
+.stage-top>*{pointer-events:auto}
+.stage-brand{font:700 12.5px var(--f-mono);color:var(--muted);text-decoration:none;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.stage-brand:hover{border-color:var(--accent);color:var(--accent)}
+.stage-title{font:700 14px var(--f-display);color:var(--ink);letter-spacing:-.01em}
+.stage-sp{flex:1}
+.seg-pill{display:inline-flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg-pill button{font:600 12px var(--f-mono);color:var(--muted);background:transparent;border:none;border-radius:999px;padding:4px 11px;cursor:pointer}
+.seg-pill button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.btn-jump{font:600 12px var(--f-mono);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;text-decoration:none;white-space:nowrap}
+.btn-jump:hover{border-color:var(--accent);color:var(--accent)}
+
+.canvaswrap{position:absolute;inset:0}
+#c3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+#c3d:active{cursor:grabbing}
+.svg-stage-wrap{position:absolute;inset:54px 14px 48px 14px;display:flex;align-items:center;justify-content:center;pointer-events:auto}
+.svg-stage-wrap svg{width:100%;height:100%;max-height:100%;max-width:760px}
+@media (min-width:961px){
+  .svg-stage-wrap{left:470px;right:18px;top:56px;bottom:48px}
+}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;white-space:nowrap;font:600 11.5px var(--f-mono);padding:2px 7px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink);visibility:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.lb.pkt-lb{color:var(--sim-warn);border-color:color-mix(in srgb,var(--sim-warn) 45%,var(--line))}
+.lb.pkt-lb.sel{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.tip{position:absolute;left:0;top:0;z-index:8;pointer-events:none;max-width:280px;font:500 11.5px/1.4 var(--f-mono);background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 9px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.hint{position:absolute;right:18px;bottom:18px;z-index:3;font:500 11.5px var(--f-mono);color:var(--muted);background:var(--card-glass);border:1px solid var(--line);border-radius:999px;padding:5px 11px;backdrop-filter:blur(8px)}
+
+.hud-card{
+  position:absolute;left:18px;bottom:18px;z-index:5;
+  width:min(440px, calc(100% - 36px));
+  max-height:calc(100% - 88px);
+  overflow-y:auto;
+  background:var(--card-glass);
+  backdrop-filter:blur(14px) saturate(1.3);
+  -webkit-backdrop-filter:blur(14px) saturate(1.3);
+  border:1px solid var(--line);
+  border-radius:16px;
+  padding:14px 16px;
+  box-shadow:0 12px 36px rgba(10,12,26,.16);
+}
+.hud-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.hud-kicker{font:700 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.hud-title{font:700 17px/1.2 var(--f-display);margin:0 0 6px;color:var(--ink)}
+.hud-sub{font:500 13px/1.45 var(--f-body);color:var(--muted);margin:0 0 8px}
+.hud-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.hud-ctl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.hud-kv{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:5px 8px}
+.hud-kv span{display:block;font:600 10px var(--f-mono);color:var(--muted);text-transform:uppercase}
+.hud-kv b{display:block;font:700 13px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+.hud-inspector{
+  margin-top:9px;padding:9px 11px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--line);border-left:3.5px solid var(--accent);
+  font:500 12.5px/1.45 var(--f-body);
+}
+.hud-inspector .ins-head{font:700 11.5px var(--f-mono);color:var(--accent);margin-bottom:3px}
+.shard-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.shard-pill{font:600 11px var(--f-mono);padding:3px 7px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer}
+.shard-pill[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+@media (max-width:960px){
+  .stage{display:flex;flex-direction:column;height:calc(100dvh - var(--site-bar-h, 44px));min-height:540px}
+  .stage-top{position:relative;inset:auto;padding:8px 10px;gap:5px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface) 75%,transparent)}
+  .stage-title{display:none}
+  .seg-pill button,.btn-jump,.stage-brand{font-size:11px;padding:3px 8px}
+  .canvaswrap{position:relative;flex:1 1 0;min-height:200px}
+  .svg-stage-wrap{inset:6px 6px 6px 6px}
+  .hud-card{position:relative;left:auto;bottom:auto;width:auto;max-height:52%;margin:0 10px 10px;border-radius:14px;padding:11px 13px}
+  .hint{display:none}
+  .hud-ctl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ---------- DISTILL ARTICLE LAYOUT ---------- */
+.mob-nav{display:none;position:sticky;top:var(--site-bar-h, 44px);z-index:200;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:7px 14px;gap:6px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.mob-nav::-webkit-scrollbar{display:none}
+.mob-nav a{flex-shrink:0;font:600 11.5px var(--f-mono);padding:4px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);text-decoration:none;white-space:nowrap}
+.mob-nav a.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+.wrap{max-width:1380px;margin:0 auto;padding:0 24px 64px;display:grid;grid-template-columns:220px minmax(0,1120px);gap:36px}
+.wrap>*{min-width:0}
+nav.rail{position:sticky;top:calc(var(--site-bar-h, 44px) + 16px);align-self:start;font-size:13px;margin-top:28px;max-height:calc(100vh - var(--site-bar-h, 44px) - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
+nav.rail ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+nav.rail li.grp{font:700 10.5px var(--f-mono);color:var(--muted);letter-spacing:.11em;padding:12px 8px 3px}
+nav.rail a{display:flex;gap:7px;padding:4.5px 8px;border-radius:7px;text-decoration:none;color:var(--muted);line-height:1.35}
+nav.rail a b{font:600 11.5px var(--f-mono);color:var(--accent);min-width:22px}
+nav.rail a:hover,nav.rail a.on{background:var(--surface);color:var(--ink)}
+
+@media (max-width:1179px){
+  .wrap{grid-template-columns:minmax(0,1fr);padding:0 16px 52px}
+  nav.rail{display:none}
+  .mob-nav{display:flex}
+}
+@media (max-width:600px){.wrap{padding:0 12px 44px}}
+
+header.page-hero{padding:28px 0 12px}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;font:700 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);margin-bottom:10px}
+h1{font:800 clamp(28px,4.4vw,46px)/1.06 var(--f-display);margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
+.hook{font:600 clamp(16px,2vw,19.5px)/1.4 var(--f-display);color:var(--ink);margin:0 0 10px;max-width:66ch}
+.dek{color:var(--muted);max-width:66ch;margin:0}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.meta-chip{display:inline-flex;align-items:center;gap:6px;font:600 11.5px var(--f-mono);padding:4px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+
+.case-card{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--sim-indigo);border-radius:14px;padding:14px 16px;max-width:74ch}
+.case-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.case-title{font:700 12px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.case-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:700px){.case-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.case-kv{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+.case-kv span{display:block;font:600 10.5px var(--f-mono);color:var(--muted);text-transform:uppercase}
+.case-kv b{display:block;font:700 13px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink);margin-top:2px}
+.case-kv b.bad{color:var(--sim-bad)} .case-kv b.warn{color:var(--sim-warn)}
+
+.part{margin-top:34px;padding-top:18px;border-top:2px solid var(--ink)}
+.part span{font:700 11px var(--f-mono);color:var(--accent);letter-spacing:.12em}
+.part h3{font:800 24px/1.15 var(--f-display);margin:2px 0 0;letter-spacing:-.01em}
+
+main section{padding:26px 0 8px;scroll-margin-top:calc(var(--site-bar-h, 44px) + 52px)}
+@media (min-width:1180px){main section{scroll-margin-top:calc(var(--site-bar-h, 44px) + 16px)}}
+.sh{margin-bottom:8px}
+.sh .n{display:block;font:700 12px var(--f-mono);color:var(--accent);margin-bottom:3px}
+h2{font:700 clamp(22px,2.5vw,27px)/1.18 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.prose{max-width:66ch;margin:8px 0 0;color:var(--ink)}
+.prose-muted{max-width:66ch;margin:8px 0 0;color:var(--muted)}
+
+.predict-box{margin-top:12px;max-width:66ch;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:11px;padding:9px 13px;font-size:14.5px;line-height:1.5}
+.predict-box b{font:700 11px var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent);display:block;margin-bottom:2px}
+
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px;min-width:0}
+@media (max-width:520px){.fig{padding:12px}}
+.fig-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.fig-strip-left{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.fig-strip-right{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fig-title{font:700 11.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+.truth-badge{display:inline-flex;align-items:center;gap:5px;font:700 10.5px var(--f-mono);letter-spacing:.03em;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink)}
+.truth-badge.t-computed{border-color:color-mix(in srgb,var(--sim-ok) 45%,transparent);color:var(--sim-ok)}
+.truth-badge.t-derived{border-color:color-mix(in srgb,var(--sim-indigo) 45%,transparent);color:var(--sim-indigo)}
+.truth-badge.t-illustrative{border-color:color-mix(in srgb,var(--sim-warn) 45%,transparent);color:var(--sim-warn)}
+.truth-badge.t-source{border-color:color-mix(in srgb,var(--sim-cyan) 45%,transparent);color:var(--sim-cyan)}
+
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip,.btn{font:500 12.5px var(--f-body);padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;line-height:1.25}
+.chip{font:600 11.5px var(--f-mono);border-radius:999px;padding:4px 10px}
+.chip:hover,.btn:hover:not(:disabled){border-color:var(--accent)}
+.chip[aria-pressed="true"],.btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.btn:disabled{color:var(--muted);background:var(--surface);border-style:dashed;cursor:not-allowed}
+@media (max-width:700px){.chip,.btn{min-height:34px}}
+
+.deck{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px 14px;margin-bottom:12px;align-items:end}
+label.ctl{display:grid;gap:4px;font:500 12px var(--f-body);color:var(--muted);min-width:0}
+label.ctl strong{color:var(--ink);font:700 12.5px var(--f-mono);font-variant-numeric:tabular-nums}
+select,input[type=range]{font:500 13px var(--f-mono);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0;max-width:100%;width:100%}
+input[type=range]{padding:0;accent-color:var(--accent);height:28px;border:none;background:transparent}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--surface-2);padding:3px;border-radius:9px;border:1px solid var(--line)}
+.seg .btn{border-color:transparent;background:transparent;padding:4px 9px;font-size:12px}
+.seg .btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
+.stat{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.stat b{display:block;font:700 15.5px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.stat span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+.stat.ok b{color:var(--sim-ok)} .stat.bad b{color:var(--sim-bad)} .stat.warn b{color:var(--sim-warn)} .stat.indigo b{color:var(--sim-indigo)}
+
+.formula{font:500 12.5px/1.6 var(--f-mono);font-variant-numeric:tabular-nums;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:12px;overflow-wrap:anywhere}
+.formula b{color:var(--accent)}
+
+.callout-bad{margin-top:12px;background:color-mix(in srgb,var(--sim-bad) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--sim-bad) 45%,transparent);border-left:4px solid var(--sim-bad);border-radius:10px;padding:10px 13px;font-size:14px;line-height:1.55}
+.callout-bad strong{color:var(--sim-bad);font-family:var(--f-mono);font-size:12px;letter-spacing:.03em;text-transform:uppercase;display:block;margin-bottom:3px}
+.callout-bad .decision{display:block;margin-top:6px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--sim-bad) 22%,transparent);color:var(--ink)}
+.callout-bad .decision b{color:var(--sim-ok);font-family:var(--f-mono);font-size:12px;text-transform:uppercase}
+
+.svg-wrap{width:100%;overflow:hidden}
+.svg-wrap svg{width:100%;height:auto;display:block}
+.svg-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.svg-scroll svg{display:block;height:auto}
+svg text{font-family:var(--f-mono);font-variant-ligatures:none}
+svg text:not([fill]){fill:var(--ink)}
+svg .svg-lbl{fill:var(--muted)}
+svg .focus-node{cursor:pointer}
+svg .focus-node:focus-visible rect, svg .focus-node:focus-visible circle{stroke:var(--accent);stroke-width:3}
+
+.tblwrap{overflow-x:auto;max-width:100%;margin-top:10px}
+table.sum{width:100%;min-width:520px;border-collapse:collapse;font-size:12.5px}
+table.sum th{font:700 11px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+table.sum td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle;font-variant-numeric:tabular-nums}
+.cell-btn{font:600 11.5px var(--f-mono);padding:3px 6px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;min-width:46px;text-align:center}
+.cell-btn.st-partial{border-color:color-mix(in srgb,var(--sim-warn) 55%,transparent);background:color-mix(in srgb,var(--sim-warn) 14%,var(--surface))}
+.cell-btn.st-reduced{border-color:color-mix(in srgb,var(--sim-cyan) 55%,transparent);background:color-mix(in srgb,var(--sim-cyan) 14%,var(--surface))}
+.cell-btn.st-final{border-color:color-mix(in srgb,var(--sim-ok) 55%,transparent);background:color-mix(in srgb,var(--sim-ok) 14%,var(--surface))}
+.cell-btn.st-empty{opacity:.45;border-style:dashed}
+.cell-btn[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
+
+.gl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px 18px;margin:14px 0 0}
+.gl-i{padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line);scroll-margin-top:calc(var(--site-bar-h, 44px) + 56px)}
+.gl-i:target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.gl-i dt{font:700 13px var(--f-mono);margin-bottom:3px;color:var(--ink)}
+.gl-i dd{margin:0;color:var(--muted);font-size:13.5px;line-height:1.5}
+a.gl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--accent)}
+
+.sources-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;font:400 13.5px/1.5 var(--f-body)}
+.sources-list li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.sources-list strong{font-family:var(--f-mono);font-size:12.5px;color:var(--accent);display:block;margin-bottom:2px}
+
+.go-deeper{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.go-deeper-head{font:700 11.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.go-deeper-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.go-card{display:block;text-decoration:none;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--ink)}
+.go-card:hover{border-color:var(--accent)}
+.go-card b{display:block;font:700 13px var(--f-display);color:var(--accent);margin-bottom:2px}
+.go-card span{display:block;font-size:12.5px;color:var(--muted);line-height:1.4}
+
+footer.page-footer{margin-top:32px;padding-top:18px;border-top:1px solid var(--line);font:500 13px var(--f-body);color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px}
+.noscript-box{margin:16px auto;max-width:74ch;padding:12px 14px;border-radius:12px;border:1px solid var(--sim-warn);background:color-mix(in srgb,var(--sim-warn) 10%,var(--surface));font-size:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<noscript>
+  <div class="noscript-box">
+    <strong>JavaScript is off:</strong> The interactive 3D collectives stage and live chapter labs require JavaScript. You can still read all 9 chapters, exact Ring/Tree equations, interconnect specs, and the glossary below.
+  </div>
+</noscript>
+
+<!-- ===================== 3D HERO STAGE ===================== -->
+<div class="stage" id="stage" aria-label="Interactive 3D GPU Collectives Stage">
+  <div class="stage-top">
+    <a class="stage-brand" href="../../#3d">3D</a>
+    <span class="stage-title">GPU Collectives in 3D</span>
+    <span class="stage-sp"></span>
+    <div class="seg-pill" role="group" aria-label="Stage view">
+      <button type="button" id="v-3d" aria-pressed="true">3D</button>
+      <button type="button" id="v-2d" aria-pressed="false">2D SVG</button>
+    </div>
+    <div class="seg-pill" role="group" aria-label="3D scene mode">
+      <button type="button" id="sc-col" aria-pressed="true">Collectives</button>
+      <button type="button" id="sc-topo" aria-pressed="false">Topology</button>
+    </div>
+    <a class="btn-jump" href="#why-wait">9 Chapters &amp; Labs ↓</a>
+  </div>
+
+  <div class="canvaswrap" id="canvaswrap">
+    <canvas id="c3d" tabindex="0" role="img" aria-label="Interactive 3D view of GPU collective communication and multi-node interconnects"></canvas>
+    <div class="labels" id="labels"></div>
+    <div class="svg-stage-wrap" id="svg-stage-wrap" hidden>
+      <svg id="svg-stage" viewBox="0 0 520 340" role="img" aria-label="2D fallback view of GPU collective shards and interconnect topology"></svg>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="hint" id="hint">Drag to orbit · scroll to zoom · click any moving shard to pause &amp; inspect</div>
+  </div>
+
+  <div class="hud-card" id="hud-card" aria-live="polite">
+    <div id="hud-col-pane">
+      <div class="hud-head">
+        <span class="hud-kicker" id="hud-kicker">Round 0 of 14 · Init</span>
+        <span class="truth-badge t-computed" id="hud-verify-badge">Computed · Ready</span>
+      </div>
+      <h2 class="hud-title" id="hud-title">Ring AllReduce across 8 GPUs</h2>
+      <p class="hud-sub" id="hud-sub">Step forward or press Play, then click any in-flight shard packet to pause and inspect its exact math.</p>
+
+      <div class="hud-row">
+        <div class="seg" role="group" aria-label="GPU count N">
+          <button type="button" class="btn hud-n" data-n="2" aria-pressed="false">2 GPUs</button>
+          <button type="button" class="btn hud-n" data-n="4" aria-pressed="false">4 GPUs</button>
+          <button type="button" class="btn hud-n" data-n="8" aria-pressed="true">8 GPUs</button>
+          <button type="button" class="btn hud-n" data-n="16" aria-pressed="false">16 GPUs</button>
+        </div>
+        <div class="seg" role="group" aria-label="Algorithm">
+          <button type="button" class="btn hud-algo" data-algo="Ring" aria-pressed="true">Ring</button>
+          <button type="button" class="btn hud-algo" data-algo="Tree" aria-pressed="false">Tree</button>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <div class="seg" role="group" aria-label="Collective operation">
+          <button type="button" class="btn hud-coll" data-coll="AllReduce" aria-pressed="true">AllReduce</button>
+          <button type="button" class="btn hud-coll" data-coll="ReduceScatter" aria-pressed="false">ReduceScatter</button>
+          <button type="button" class="btn hud-coll" data-coll="AllGather" aria-pressed="false">AllGather</button>
+        </div>
+      </div>
+
+      <div class="hud-ctl-grid">
+        <div class="hud-kv"><span>Bytes / Rank</span><b id="hud-bytes">1.750 S</b></div>
+        <div class="hud-kv"><span>Sequential Hops</span><b id="hud-hops">14</b></div>
+        <div class="hud-kv"><span>Reference Check</span><b id="hud-check">Exact (0 err)</b></div>
+      </div>
+
+      <div class="hud-row">
+        <button type="button" class="btn" id="hud-prev">◀ Back</button>
+        <button type="button" class="btn primary" id="hud-play" aria-pressed="false">▶ Play</button>
+        <button type="button" class="btn" id="hud-next">Next ▶</button>
+        <button type="button" class="btn" id="hud-reset">Reset</button>
+      </div>
+
+      <div class="hud-inspector" id="hud-inspector">
+        <div class="ins-head" id="ins-head">Shard Inspector (Click any moving shard)</div>
+        <div id="ins-body">Advance to Round 1 to launch in-flight shards across the ring or tree, then click any packet in the scene or pick one below.</div>
+        <div class="shard-pills" id="hud-shard-pills" role="group" aria-label="Active in-flight shards"></div>
+      </div>
+    </div>
+
+    <div id="hud-topo-pane" hidden>
+      <div class="hud-head">
+        <span class="hud-kicker">Semantic-Zoom Hardware View</span>
+        <span class="truth-badge t-derived">Derived · α-β Model</span>
+      </div>
+      <h2 class="hud-title" id="hud-topo-title">8-GPU NVSwitch Node</h2>
+      <p class="hud-sub" id="hud-topo-sub">Pulsing rose highlights whichever link caps throughput or latency.</p>
+      <div class="hud-row">
+        <div class="seg" role="group" aria-label="Hardware zoom level">
+          <button type="button" class="btn topo-zoom-btn" data-zoom="die" aria-pressed="false">GPU Die</button>
+          <button type="button" class="btn topo-zoom-btn" data-zoom="node" aria-pressed="true">NVSwitch Node</button>
+          <button type="button" class="btn topo-zoom-btn" data-zoom="cluster" aria-pressed="false">Dual-Node IB</button>
+        </div>
+      </div>
+      <div class="hud-ctl-grid">
+        <div class="hud-kv"><span>Active Bottleneck</span><b id="hud-topo-bn">NVSwitch</b></div>
+        <div class="hud-kv"><span>Ring Time</span><b id="hud-topo-ring">0.00 ms</b></div>
+        <div class="hud-kv"><span>Tree Time</span><b id="hud-topo-tree">0.00 ms</b></div>
+      </div>
+      <div class="hud-inspector" id="hud-topo-note">Switch to Collectives above or adjust full interconnect sliders in Chapter 06 below.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MOBILE CHAPTER PILLS ===================== -->
+<nav class="mob-nav" id="mob-nav" aria-label="Chapters">
+  <a href="#why-wait">01 Why Wait</a>
+  <a href="#primitives">02 Primitives</a>
+  <a href="#decomposition">03 Decompose</a>
+  <a href="#ring-trace">04 Ring Trace</a>
+  <a href="#tree-dbt">05 Tree/DBT</a>
+  <a href="#interconnects">06 Interconnects</a>
+  <a href="#ddp-fsdp">07 DDP/FSDP</a>
+  <a href="#parallel-timeline">08 Timelines</a>
+  <a href="#scaling-wall">09 Scaling</a>
+  <a href="#x-glossary">Glossary</a>
+</nav>
+
+<div class="wrap">
+  <nav class="rail" aria-label="Chapter navigation">
+    <ol>
+      <li class="grp">COLLECTIVES CORE</li>
+      <li><a href="#why-wait"><b>01</b> Why 8 GPUs Wait</a></li>
+      <li><a href="#primitives"><b>02</b> Seven Primitives</a></li>
+      <li><a href="#decomposition"><b>03</b> ReduceScatter + AllGather</a></li>
+      <li class="grp">ALGORITHMS</li>
+      <li><a href="#ring-trace"><b>04</b> Numeric Shard Stepper</a></li>
+      <li><a href="#tree-dbt"><b>05</b> Tree &amp; Double Binary Tree</a></li>
+      <li class="grp">HARDWARE &amp; PARALLELISM</li>
+      <li><a href="#interconnects"><b>06</b> NVLink, NVSwitch &amp; RDMA</a></li>
+      <li><a href="#ddp-fsdp"><b>07</b> DDP vs. FSDP / ZeRO-3</a></li>
+      <li><a href="#parallel-timeline"><b>08</b> TP, PP, CP &amp; EP Timelines</a></li>
+      <li><a href="#scaling-wall"><b>09</b> α vs. B Scaling Wall</a></li>
+      <li class="grp">REFERENCE</li>
+      <li><a href="#x-glossary"><b>X1</b> Glossary</a></li>
+      <li><a href="#sources"><b>Ref</b> Primary Sources</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="page-hero">
+      <span class="eyebrow">3D · Distributed Systems &amp; Collectives</span>
+      <h1>GPU Collectives in 3D</h1>
+      <p class="hook">8 GPUs finish computing gradients at the exact same millisecond—then stall. What actually moves across the wires between them, and why can adding more GPUs make training <em>slower</em>?</p>
+      <p class="dek">Every multi-GPU training step lives or dies on <a class="gl" href="#g-allreduce">AllReduce</a>, <a class="gl" href="#g-reducescatter">ReduceScatter</a>, <a class="gl" href="#g-allgather">AllGather</a>, and point-to-point transfers. Below, trace exact gradient shards by hand, inspect hardware bottlenecks across NVSwitch and InfiniBand, and time six parallelism strategies.</p>
+      <div class="hero-meta">
+        <span class="meta-chip">9 Chapters</span>
+        <span class="meta-chip">3 Interactive Labs + 3D Stage</span>
+        <span class="meta-chip">Exact Arithmetic Verification</span>
+      </div>
+
+      <div class="case-card" aria-label="Running example cluster">
+        <div class="case-head">
+          <span class="case-title">Running Example · Synthetic 8-GPU Cluster Sync</span>
+          <span class="truth-badge t-illustrative">Illustrative Hardware Spec</span>
+        </div>
+        <div class="case-grid">
+          <div class="case-kv"><span>Intra-Node Link</span><b>900 GB/s NVLink</b></div>
+          <div class="case-kv"><span>Inter-Node NIC</span><b class="warn">50 GB/s IB/RoCE</b></div>
+          <div class="case-kv"><span>Rank-0 Hub (8 GPUs)</span><b class="bad">14× S Traffic</b></div>
+          <div class="case-kv"><span>Ring AllReduce</span><b>1.75× S / Rank</b></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================== PART I ===================== -->
+    <div class="part"><span>PART I</span><h3>The Sync Problem &amp; Seven Primitives</h3></div>
+
+    <!-- CHAPTER 01 -->
+    <section id="why-wait">
+      <div class="sh"><span class="n">01</span><h2>8 GPUs finish gradients — why they wait</h2></div>
+      <p class="prose">In <a class="gl" href="#g-ddp">Distributed Data Parallel (DDP)</a> training, each GPU processes a different micro-slice of the batch and computes its own local gradient tensor <code>g<sub>r</sub></code> of size <em>S</em>. Before <code>optimizer.step()</code> can update weights identically on every GPU, every rank must hold the exact global sum (or mean) of all <em>N</em> gradients.</p>
+      <p class="prose">Sending every GPU's gradient to Rank 0 and broadcasting the result back creates a central traffic bottleneck: Rank 0 receives <code>(N − 1)S</code> bytes and sends <code>(N − 1)S</code> bytes while every other link sits idle.</p>
+
+      <div class="predict-box">
+        <b>Prediction prompt</b>
+        For <code>N = 8</code> GPUs with a <code>1.0 GB</code> gradient tensor, if you switch from a Rank-0 Hub to a symmetric Ring, by what factor does the traffic on the busiest GPU shrink?
+      </div>
+
+      <div class="fig">
+        <div class="fig-strip">
+          <div class="fig-strip-left">
+            <span class="fig-title">Lab 01 · Why Ranks Stall</span>
+            <div class="chips">
+              <button type="button" class="chip ch1-preset" data-mode="ring" aria-pressed="true">Happy Path · Symmetric Ring</button>
+              <button type="button" class="chip ch1-preset" data-mode="hub" aria-pressed="false">Failure · Rank-0 Hub</button>
+              <button type="button" class="chip ch1-preset" data-mode="nosync" aria-pressed="false">Failure · Skip Sync</button>
+            </div>
+          </div>
+          <div class="fig-strip-right">
+            <span class="truth-badge t-derived">Derived · Link Traffic</span>
+            <button type="button" class="btn" id="ch1-reset">Reset</button>
+          </div>
+        </div>
+
+        <div class="deck">
+          <label class="ctl">
+            <span>GPUs (<em>N</em>): <strong id="ch1-n-val">8</strong></span>
+            <input type="range" id="ch1-n" min="2" max="16" step="2" value="8">
+          </label>
+          <label class="ctl">
+            <span>Gradient Size (<em>S</em>): <strong id="ch1-s-val">1.0 GB</strong></span>
+            <input type="range" id="ch1-s" min="0.2" max="4.0" step="0.2" value="1.0">
+          </label>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="ch1-svg" viewBox="0 0 520 185" role="img" aria-label="Comparison of Rank-0 hub bottleneck vs symmetric Ring AllReduce traffic"></svg>
+        </div>
+        <div class="stats" id="ch1-stats"></div>
+        <div class="formula" id="ch1-formula"></div>
+
+        <div class="callout-bad">
+          <strong>Failure Mode · Hub Bottleneck or Diverged Replicas</strong>
+          Skipping AllReduce leaves each GPU training on different weights; funneling gradients through Rank 0 forces <code>2(N − 1)S</code> bytes through one GPU's NIC/NVLink while <code>N − 1</code> links idle.
+          <span class="decision"><b>Engineering Decision</b> Always use symmetric collectives so every GPU sends and receives <code>&lt; 2S</code> bytes regardless of <em>N</em>.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 02 -->
+    <section id="primitives">
+      <div class="sh"><span class="n">02</span><h2>Reduce, Broadcast, Scatter, Gather, AllGather, ReduceScatter, AllReduce</h2></div>
+      <p class="prose">NCCL and MPI organize collective communication into seven core patterns across <em>N</em> ranks. Four are rooted (one rank is special); three are symmetric (every rank ends with an identical role or identical full tensor).</p>
+
+      <div class="predict-box">
+        <b>Prediction prompt</b>
+        Which symmetric collective shrinks each rank's output tensor to <code>1/N</code> of its input size while still summing across all ranks?
+      </div>
+
+      <div class="fig">
+        <div class="fig-strip">
+          <div class="fig-strip-left">
+            <span class="fig-title">Lab 02 · Seven Collective Primitives (N = 4)</span>
+          </div>
+          <div class="fig-strip-right">
+            <span class="truth-badge t-computed">Computed · Exact Buffer State</span>
+            <button type="button" class="btn" id="ch2-reset">Reset</button>
+          </div>
+        </div>
+
+        <div class="chips" role="group" aria-label="Collective primitive selector" style="margin-bottom:12px">
+          <button type="button" class="chip ch2-op" data-op="Reduce" aria-pressed="false">Reduce</button>
+          <button type="button" class="chip ch2-op" data-op="Broadcast" aria-pressed="false">Broadcast</button>
+          <button type="button" class="chip ch2-op" data-op="Scatter" aria-pressed="false">Scatter</button>
+          <button type="button" class="chip ch2-op" data-op="Gather" aria-pressed="false">Gather</button>
+          <button type="button" class="chip ch2-op" data-op="AllGather" aria-pressed="false">AllGather</button>
+          <button type="button" class="chip ch2-op" data-op="ReduceScatter" aria-pressed="false">ReduceScatter</button>
+          <button type="button" class="chip ch2-op" data-op="AllReduce" aria-pressed="true">AllReduce</button>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="ch2-svg" viewBox="0 0 520 220" role="img" aria-label="Before and after tensor shards across 4 GPU ranks for the selected collective"></svg>
+        </div>
+        <div class="stats" id="ch2-stats"></div>
+        <div class="formula" id="ch2-formula"></div>
+
+        <div class="callout-bad">
+          <strong>Failure Mode · Confusing AllGather with AllReduce</strong>
+          Running <code>AllGather</code> instead of <code>AllReduce</code> concatenates <em>N</em> copies into an <code>N·S</code> buffer instead of summing elements—immediately overflowing HBM or using wrong tensor shapes.
+          <span class="decision"><b>Engineering Decision</b> Use <code>AllReduce</code> for DDP gradients, <code>ReduceScatter + AllGather</code> separately when weights or activations stay sharded (FSDP / Sequence Parallelism).</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 03 -->
+    <section id="decomposition">
+      <div class="sh"><span class="n">03</span><h2>AllReduce = ReduceScatter + AllGather</h2></div>
+      <p class="prose">The fundamental trick in modern GPU collectives is splitting a gradient vector of size <em>S</em> into <em>N</em> equal shards of size <code>S/N</code>. Instead of sending the whole tensor to one root, NCCL splits <code>AllReduce</code> into two balanced phases:</p>
+      <p class="prose">First, <a class="gl" href="#g-reducescatter">ReduceScatter</a> accumulates each shard across the ring until Rank <em>r</em> owns the complete sum of shard <code>s<sub>r</sub></code>. Second, <a class="gl" href="#g-allgather">AllGather</a> circulates those finished shards around the ring so every rank receives the remaining <code>N − 1</code> shards.</p>
+
+      <div class="predict-box">
+        <b>Prediction prompt</b>
+        If ReduceScatter takes <code>(N − 1)/N · S</code> bytes per rank, why does adding AllGather double the byte count instead of multiplying by <em>N</em>?
+      </div>
+
+      <div class="fig">
+        <div class="fig-strip">
+          <div class="fig-strip-left">
+            <span class="fig-title">Lab 03 · Two-Phase Decomposition</span>
+            <div class="chips">
+              <button type="button" class="chip ch3-phase" data-ph="0" aria-pressed="false">0 · Local Input</button>
+              <button type="button" class="chip ch3-phase" data-ph="1" aria-pressed="false">1 · After ReduceScatter</button>
+              <button type="button" class="chip ch3-phase" data-ph="2" aria-pressed="true">2 · After AllGather</button>
+            </div>
+          </div>
+          <div class="fig-strip-right">
+            <span class="truth-badge t-derived">Derived · Phase Bytes</span>
+            <button type="button" class="btn" id="ch3-reset">Reset</button>
+          </div>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="ch3-svg" viewBox="0 0 520 205" role="img" aria-label="Two-phase ReduceScatter then AllGather shard ownership across 4 GPUs"></svg>
+        </div>
+        <div class="stats" id="ch3-stats"></div>
+        <div class="formula" id="ch3-formula"></div>
+
+        <div class="callout-bad">
+          <strong>Failure Mode · Forgetting Why FSDP Exists</strong>
+          DDP runs ReduceScatter and AllGather back-to-back on every step, replicating weights on every GPU. Holding full weights between steps wastes VRAM when you only need a parameter shard during forward and backward compute.
+          <span class="decision"><b>Engineering Decision</b> Decouple the two halves: run <code>AllGather</code> right before layer compute, discard unowned shards, and run <code>ReduceScatter</code> on gradients (ZeRO-3 / FSDP).</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PART II ===================== -->
+    <div class="part"><span>PART II</span><h3>Ring &amp; Tree Algorithms</h3></div>
+
+    <!-- CHAPTER 04 (SIMULATION 1) -->
+    <section id="ring-trace">
+      <div class="sh"><span class="n">04</span><h2>Numeric shard stepper: Ring vs. Tree trace</h2></div>
+      <p class="prose">In <a class="gl" href="#g-ring-allreduce">Ring AllReduce</a>, each of the <em>N</em> GPUs sends shard <code>(r − 1 − t) mod N</code> clockwise to <code>(r + 1) mod N</code> on ReduceScatter step <code>t</code>. After <code>N − 1</code> rounds, Rank <em>r</em> holds the complete sum of shard <code>r</code>. Another <code>N − 1</code> AllGather rounds copy every finished shard around the ring.</p>
+      <p class="prose">This stepper shares live state with the 3D Stage above. Click any rank-by-shard cell or active shard pill to pause and audit the exact incoming value, destination accumulator before and after addition, and final verification against the elementwise reference sum.</p>
+
+      <div class="predict-box">
+        <b>Prediction prompt</b>
+        For <code>N = 8</code> GPUs running Ring AllReduce, how many sequential communication rounds occur, and what fraction of the tensor does each GPU send in total?
+      </div>
+
+      <div class="fig">
+        <div class="fig-strip">
+          <div class="fig-strip-left">
+            <span class="fig-title">Simulation 01 · Numeric Shard Stepper</span>
+            <div class="chips">
+              <button type="button" class="chip sim1-preset" data-preset="happy" aria-pressed="false">Happy Path · 8-GPU Ring</button>
+              <button type="button" class="chip sim1-preset" data-preset="fail" aria-pressed="false">Failure · 16-GPU Alpha</button>
+              <button type="button" class="chip sim1-preset" data-preset="edge" aria-pressed="false">Edge · 2-GPU Minimal</button>
+            </div>
+          </div>
+          <div class="fig-strip-right">
+            <span class="truth-badge t-computed" id="sim1-truth">Computed · 0.0000 Error</span>
+            <button type="button" class="btn" id="sim1-reset">Reset</button>
+          </div>
+        </div>
+
+        <div class="deck">
+          <label class="ctl">
+            <span>Ranks (<em>N</em>): <strong id="sim1-n-lbl">8</strong></span>
+            <select id="sim1-n">
+              <option value="2">2 GPUs</option>
+              <option value="4">4 GPUs</option>
+              <option value="8" selected>8 GPUs</option>
+              <option value="16">16 GPUs</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>Collective: <strong id="sim1-coll-lbl">AllReduce</strong></span>
+            <select id="sim1-coll">
+              <option value="AllReduce" selected>AllReduce</option>
+              <option value="ReduceScatter">ReduceScatter</option>
+              <option value="AllGather">AllGather</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>Algorithm: <strong id="sim1-algo-lbl">Ring</strong></span>
+            <select id="sim1-algo">
+              <option value="Ring" selected>Ring</option>
+              <option value="Tree">Tree (Binomial)</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>Payload <em>S</em> (MB): <strong id="sim1-s-lbl">256 MB</strong></span>
+            <input type="range" id="sim1-s" min="1" max="1024" step="1" value="256">
+          </label>
+          <label class="ctl">
+            <span>Latency <em>α</em> (µs): <strong id="sim1-a-lbl">1.5 µs</strong></span>
+            <input type="range" id="sim1-a" min="0.5" max="20" step="0.5" value="1.5">
+          </label>
+          <label class="ctl">
+            <span>Bandwidth <em>B</em> (GB/s): <strong id="sim1-b-lbl">900 GB/s</strong></span>
+            <input type="range" id="sim1-b" min="25" max="900" step="25" value="900">
+          </label>
+        </div>
+
+        <div class="hud-row" style="margin-bottom:10px">
+          <button type="button" class="btn" id="sim1-prev">◀ Prev Round</button>
+          <button type="button" class="btn primary" id="sim1-play" aria-pressed="false">▶ Play</button>
+          <button type="button" class="btn" id="sim1-next">Next Round ▶</button>
+          <span style="font:600 12px var(--f-mono);color:var(--muted)" id="sim1-round-lbl">Round 0 / 14 · Init</span>
+        </div>
+
+        <div class="hud-inspector" id="sim1-inspector" style="margin-bottom:10px">
+          <div class="ins-head" id="sim1-ins-head">Active Round Inspector</div>
+          <div id="sim1-ins-body">Click Next Round (or pick any shard transfer chip below) to audit exact numeric arithmetic.</div>
+          <div class="shard-pills" id="sim1-pills"></div>
+        </div>
+
+        <div class="tblwrap" id="sim1-matrix-wrap"></div>
+
+        <div class="stats" id="sim1-stats"></div>
+        <div class="formula" id="sim1-formula"></div>
+
+        <div class="callout-bad">
+          <strong>Failure Mode · Ring Latency Explosion at Small Messages / Large N</strong>
+          Ring AllReduce executes <code>2(N − 1)</code> sequential handshakes. At <code>N = 16</code> with tiny <code>64 KB</code> messages and <code>α = 8 µs</code>, <code>30 × 8 µs = 240 µs</code> of latency dwarfs the <code>2.4 µs</code> wire transfer time.
+          <span class="decision"><b>Engineering Decision</b> Use Ring for bandwidth-bound large tensors (<code>&gt; 1–16 MB</code> depending on <em>N</em>), and switch to Tree collectives for small latency-bound payloads.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 05 -->
+    <section id="tree-dbt">
+      <div class="sh"><span class="n">05</span><h2>Tree &amp; Double-Binary-Tree collectives</h2></div>
+      <p class="prose">A binary tree reduces latency from <code>2(N − 1)α</code> to <code>2 log<sub>2</sub>(N) · α</code>—cutting 16-GPU handshakes from 30 down to 8, and 1,024-GPU handshakes from 2,046 down to 20. Naive single trees underutilize leaf bandwidth because leaves send once and wait.</p>
+      <p class="prose">NVIDIA NCCL 2.4+ introduced <a class="gl" href="#g-dbt">Double Binary Trees</a>: two edge-disjoint complementary trees carry half the payload each, so every rank acts as an internal relay in one tree and a leaf in the other, achieving both <code>O(log N)</code> latency and near-full bidirectional bandwidth.</p>
+
+      <div class="predict-box">
+        <b>Prediction prompt</b>
+        As <em>N</em> grows from <code>8</code> to <code>64</code> GPUs on a <code>50 GB/s</code> network with <code>α = 8 µs</code>, does the Ring-vs-Tree crossover message size <em>S<sup>*</sup></em> shift smaller or larger?
+      </div>
+
+      <div class="fig">
+        <div class="fig-strip">
+          <div class="fig-strip-left">
+            <span class="fig-title">Lab 05 · Ring vs. Double-Binary-Tree Crossover</span>
+          </div>
+          <div class="fig-strip-right">
+            <span class="truth-badge t-derived">Derived · Hockney α-β Model</span>
+            <button type="button" class="btn" id="ch5-reset">Reset</button>
+          </div>
+        </div>
+
+        <div class="deck">
+          <label class="ctl">
+            <span>Cluster Size (<em>N</em>): <strong id="ch5-n-lbl">16</strong></span>
+            <select id="ch5-n">
+              <option value="4">4 GPUs</option>
+              <option value="8">8 GPUs</option>
+              <option value="16" selected>16 GPUs</option>
+              <option value="64">64 GPUs</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>Hop Latency (<em>α</em>): <strong id="ch5-a-lbl">8.0 µs</strong></span>
+            <input type="range" id="ch5-a" min="1" max="20" step="0.5" value="8.0">
+          </label>
+          <label class="ctl">
+            <span>Link Bandwidth (<em>B</em>): <strong id="ch5-b-lbl">50 GB/s</strong></span>
+            <input type="range" id="ch5-b" min="25" max="900" step="25" value="50">
+          </label>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="ch5-svg" viewBox="0 0 520 225" role="img" aria-label="Log-scale time vs message size curves comparing Ring and Double Binary Tree"></svg>
+        </div>
+        <div class="stats" id="ch5-stats"></div>
+        <div class="formula" id="ch5-formula"></div>
+
+        <div class="callout-bad">
+          <strong>Failure Mode · Forcing Ring on Small AllReduces at Scale</strong>
+          At <code>N = 64</code> across <code>50 GB/s</code> links with <code>α = 8 µs</code>, Ring pays <code>126 × 8 µs = 1.008 ms</code> per small collective while Double Binary Tree pays <code>12 × 8 µs = 0.096 ms</code> (over 10× lower latency overhead).
+          <span class="decision"><b>Engineering Decision</b> Let NCCL auto-select Tree for small/medium payloads or large rank counts, and reserve Ring for large contiguous buffers.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PART III ===================== -->
+    <div class="part"><span>PART III</span><h3>Hardware Fabrics, Parallelism &amp; Scaling</h3></div>
+
+    <!-- CHAPTER 06 (SIMULATION 2) -->
+    <section id="interconnects">
+      <div class="sh"><span class="n">06</span><h2>NVLink, NVSwitch, PCIe, InfiniBand &amp; GPUDirect RDMA</h2></div>
+      <p class="prose">Physical interconnects have distinct roles—never treat <a class="gl" href="#g-nvlink">NVLink</a> and <a class="gl" href="#g-nvswitch">NVSwitch</a> as competing protocols, or <a class="gl" href="#g-infiniband">InfiniBand</a> as synonymous with <a class="gl" href="#g-rdma">GPUDirect RDMA</a>. Inside an 8-GPU server, NVSwitch is the non-blocking crossbar switch fabric routing each GPU's NVLink lanes (900 GB/s aggregate per Hopper-class GPU).</p>
+      <p class="prose">Across servers, InfiniBand or RoCEv2 network fabrics connect 400 Gb/s NICs (50 GB/s unidirectional). GPUDirect RDMA is the zero-copy PCIe/data-path capability letting the NIC read and write GPU HBM directly without bouncing tensors through host CPU DRAM.</p>
+
+      <div class="predict-box">
+        <b>Prediction prompt</b>
+        What happens to step time if you stretch 8-way Tensor Parallelism across two servers over a <code>50 GB/s</code> NIC instead of keeping it inside an 8-GPU NVSwitch node?
+      </div>
+
+      <div class="fig">
+        <div class="fig-strip">
+          <div class="fig-strip-left">
+            <span class="fig-title">Simulation 02 · Semantic-Zoom Multi-Node Topology</span>
+            <div class="chips">
+              <button type="button" class="chip sim2-preset" data-preset="happy" aria-pressed="true">Happy · Intra-Node TP</button>
+              <button type="button" class="chip sim2-preset" data-preset="fail64k" aria-pressed="false">Failure · 64 KB Ring</button>
+              <button type="button" class="chip sim2-preset" data-preset="failtp" aria-pressed="false">Failure · Cross-Node TP</button>
+              <button type="button" class="chip sim2-preset" data-preset="bounce" aria-pressed="false">Edge · RDMA Off</button>
+            </div>
+          </div>
+          <div class="fig-strip-right">
+            <span class="truth-badge t-illustrative">Illustrative · 900 vs 50 GB/s</span>
+            <button type="button" class="btn" id="sim2-to-3d">View in 3D Stage ↑</button>
+            <button type="button" class="btn" id="sim2-reset">Reset</button>
+          </div>
+        </div>
+
+        <div class="deck">
+          <label class="ctl">
+            <span>Zoom Level: <strong id="sim2-zoom-lbl">NVSwitch Node</strong></span>
+            <select id="sim2-zoom">
+              <option value="die">GPU Die (SM / HBM / SERDES)</option>
+              <option value="node" selected>8-GPU NVSwitch Node (900 GB/s)</option>
+              <option value="cluster">Dual-Node 16-GPU IB Cluster (50 GB/s)</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>Scope: <strong id="sim2-scope-lbl">Intra-node (8 GPUs)</strong></span>
+            <select id="sim2-scope">
+              <option value="intra-node" selected>Intra-node (8 GPUs · 900 GB/s)</option>
+              <option value="cross-node">Cross-node (16 GPUs · 50 GB/s NIC)</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>Workload: <strong id="sim2-work-lbl">TP (160 ops/step)</strong></span>
+            <select id="sim2-work">
+              <option value="AllReduce">Single AllReduce</option>
+              <option value="TP" selected>Tensor Parallel (160 ops/step)</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>Algorithm: <strong id="sim2-algo-lbl">Ring</strong></span>
+            <select id="sim2-algo">
+              <option value="Ring" selected>Ring</option>
+              <option value="Tree">Tree</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>Message Size: <strong id="sim2-msg-lbl">16 MB</strong></span>
+            <select id="sim2-msg">
+              <option value="64000">64 KB</option>
+              <option value="1000000">1 MB</option>
+              <option value="16000000" selected>16 MB</option>
+              <option value="256000000">256 MB</option>
+              <option value="2000000000">2 GB</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>GPUDirect RDMA: <strong id="sim2-rdma-lbl">Enabled</strong></span>
+            <select id="sim2-rdma">
+              <option value="on" selected>Enabled (Zero-Copy NIC↔HBM)</option>
+              <option value="off">Disabled (CPU DRAM Bounce)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="sim2-svg" viewBox="0 0 520 225" role="img" aria-label="Semantic zoom topology showing NVSwitch, NIC, and pulsing bottleneck link"></svg>
+        </div>
+        <div class="stats" id="sim2-stats"></div>
+        <div class="formula" id="sim2-formula"></div>
+
+        <div class="callout-bad" id="sim2-callout">
+          <strong>Failure Mode · 18× Interconnect Cliff Across Node Boundaries</strong>
+          <span id="sim2-warn-txt">Cross-node Tensor Parallelism forces 160 synchronous AllReduces per forward pass across a 50 GB/s NIC instead of 900 GB/s NVSwitch, turning compute-bound layers network-bound.</span>
+          <span class="decision"><b>Engineering Decision</b> Keep TP strictly within an NVLink/NVSwitch domain (≤ 8 GPUs); use PP or DP across InfiniBand/RoCEv2 with GPUDirect RDMA enabled.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 07 -->
+    <section id="ddp-fsdp">
+      <div class="sh"><span class="n">07</span><h2>DDP vs. FSDP / ZeRO-3: memory vs. collective bytes</h2></div>
+      <p class="prose">In mixed-precision AdamW training, each parameter costs <code>16 bytes</code> of state: 2 B BF16 weights, 2 B BF16 gradients, plus 12 B FP32 master weights, momentum, and variance. <a class="gl" href="#g-ddp">DDP</a> replicates all 16 bytes on every GPU. <a class="gl" href="#g-fsdp">ZeRO / FSDP</a> progressively shards optimizer states (ZeRO-1), gradients (ZeRO-2), and weights (ZeRO-3 / FSDP).</p>
+
+      <div class="predict-box">
+        <b>Prediction prompt</b>
+        Does ZeRO-2 (sharding optimizer + gradients) send more collective bytes per step than DDP, or the exact same <code>2((N − 1)/N)Ψ</code>?
+      </div>
+
+      <div class="fig">
+        <div class="fig-strip">
+          <div class="fig-strip-left">
+            <span class="fig-title">Lab 07 · Mixed-Precision State Memory &amp; Comm Volume</span>
+          </div>
+          <div class="fig-strip-right">
+            <span class="truth-badge t-derived">Derived · ZeRO Paper Math</span>
+            <button type="button" class="btn" id="ch7-reset">Reset</button>
+          </div>
+        </div>
+
+        <div class="deck">
+          <label class="ctl">
+            <span>Strategy: <strong id="ch7-strat-lbl">FSDP / ZeRO-3</strong></span>
+            <select id="ch7-strat">
+              <option value="DDP">DDP (Replicate all)</option>
+              <option value="ZeRO-1">ZeRO-1 (Shard Optimizer)</option>
+              <option value="ZeRO-2">ZeRO-2 (Shard Opt + Grads)</option>
+              <option value="FSDP" selected>FSDP / ZeRO-3 (Shard Opt + Grads + Weights)</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>Model Params (Ψ): <strong id="ch7-p-lbl">70B</strong></span>
+            <select id="ch7-p">
+              <option value="7">7B Params</option>
+              <option value="70" selected>70B Params</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>Data-Parallel GPUs (<em>N</em>): <strong id="ch7-n-lbl">16</strong></span>
+            <input type="range" id="ch7-n" min="2" max="64" step="2" value="16">
+          </label>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="ch7-svg" viewBox="0 0 520 195" role="img" aria-label="Per-GPU state memory breakdown and collective volume across DDP and ZeRO stages"></svg>
+        </div>
+        <div class="stats" id="ch7-stats"></div>
+        <div class="formula" id="ch7-formula"></div>
+
+        <div class="callout-bad">
+          <strong>Failure Mode · Disabling FSDP Prefetching</strong>
+          FSDP / ZeRO-3 adds an extra <code>AllGather</code> of weights in forward and backward (<code>1.5×</code> DDP collective bytes). If backward prefetching is turned off, every layer stalls waiting on weights before computing.
+          <span class="decision"><b>Engineering Decision</b> Use ZeRO-2 when weights fit easily (zero extra bytes vs. DDP); use FSDP / ZeRO-3 with prefetching enabled when weights exceed single-GPU HBM.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 08 (SIMULATION 3) -->
+    <section id="parallel-timeline">
+      <div class="sh"><span class="n">08</span><h2>TP, PP, CP, EP &amp; the parallelism communication timeline</h2></div>
+      <p class="prose">Each parallelism dimension triggers a different collective pattern. <a class="gl" href="#g-tp">Tensor Parallelism (TP)</a> places blocking AllReduces inside every transformer layer; <a class="gl" href="#g-pp">Pipeline Parallelism (PP)</a> moves activations at stage boundaries while incurring a GPipe bubble <code>(p − 1)/(m + p − 1)</code>; Context Parallelism (CP) streams K/V blocks in a ring; <a class="gl" href="#g-ep">Expert Parallelism (EP)</a> runs All-to-All token dispatch and combine.</p>
+
+      <div class="predict-box">
+        <b>Prediction prompt</b>
+        For <code>p = 4</code> pipeline stages, how many microbatches <em>m</em> are needed to keep the GPipe bubble below <code>20%</code>?
+      </div>
+
+      <div class="fig">
+        <div class="fig-strip">
+          <div class="fig-strip-left">
+            <span class="fig-title">Simulation 03 · Parallelism Comm Timeline</span>
+            <div class="chips">
+              <button type="button" class="chip sim3-preset" data-preset="pp-happy" aria-pressed="false">Happy · PP m=16</button>
+              <button type="button" class="chip sim3-preset" data-preset="pp-bubble" aria-pressed="true">Failure · PP Bubble (m=4)</button>
+              <button type="button" class="chip sim3-preset" data-preset="ep-skew" aria-pressed="false">Failure · EP Straggler</button>
+              <button type="button" class="chip sim3-preset" data-preset="tp-bad" aria-pressed="false">Failure · Cross-Node TP</button>
+            </div>
+          </div>
+          <div class="fig-strip-right">
+            <span class="truth-badge t-derived" id="sim3-truth">Derived · GPipe (p−1)/(m+p−1)</span>
+            <button type="button" class="btn" id="sim3-reset">Reset</button>
+          </div>
+        </div>
+
+        <div class="deck">
+          <label class="ctl">
+            <span>Strategy: <strong id="sim3-mode-lbl">PP</strong></span>
+            <select id="sim3-mode">
+              <option value="DDP">DDP (Bucketed AllReduce)</option>
+              <option value="FSDP">FSDP / ZeRO-3 (AG + RS)</option>
+              <option value="TP">TP (Intra-Layer AllReduce)</option>
+              <option value="PP" selected>PP (GPipe Bubble)</option>
+              <option value="CP">CP (Ring Attention P2P)</option>
+              <option value="EP">EP (MoE All-to-All)</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>PP Stages (<em>p</em>): <strong id="sim3-p-lbl">4</strong></span>
+            <input type="range" id="sim3-p" min="2" max="8" step="1" value="4">
+          </label>
+          <label class="ctl">
+            <span>Microbatches (<em>m</em>): <strong id="sim3-m-lbl">4</strong></span>
+            <input type="range" id="sim3-m" min="2" max="32" step="1" value="4">
+          </label>
+          <label class="ctl">
+            <span>Overlap % (DDP/FSDP): <strong id="sim3-ov-lbl">75%</strong></span>
+            <input type="range" id="sim3-ov" min="0" max="95" step="5" value="75">
+          </label>
+          <label class="ctl">
+            <span>EP Skew Factor: <strong id="sim3-sk-lbl">2.4×</strong></span>
+            <input type="range" id="sim3-sk" min="1.0" max="3.0" step="0.2" value="2.4">
+          </label>
+          <label class="ctl">
+            <span>Cross-Node Link (TP/CP): <strong id="sim3-cn-lbl">Off</strong></span>
+            <select id="sim3-cn">
+              <option value="off" selected>Intra-Node NVSwitch</option>
+              <option value="on">Cross-Node NIC (50 GB/s)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="sim3-svg" viewBox="0 0 520 215" role="img" aria-label="Compute vs collective communication timeline for selected parallelism strategy"></svg>
+        </div>
+        <div class="stats" id="sim3-stats"></div>
+        <div class="formula" id="sim3-formula"></div>
+
+        <div class="callout-bad">
+          <strong>Failure Mode · Pipeline Bubble &amp; MoE Stragglers</strong>
+          With <code>p = 4</code> and only <code>m = 4</code> microbatches, <code>3 / 7 = 42.86%</code> of GPU time sits idle in pipeline startup/drain bubbles. Similarly, a 2.4× hot MoE expert stalls all ranks before the Combine All-to-All can proceed.
+          <span class="decision"><b>Engineering Decision</b> Keep <code>m ≥ 4p</code> (and use 1F1B to bound activation memory), cap MoE capacity/load balance, and hide DDP/FSDP collectives behind compute.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 09 -->
+    <section id="scaling-wall">
+      <div class="sh"><span class="n">09</span><h2>Overlap, scaling efficiency, and when adding GPUs slows training</h2></div>
+      <p class="prose">Under strong scaling (fixed global batch size), doubling GPUs halves local compute <code>T<sub>comp</sub> ≈ T<sub>1</sub> / N</code>. Meanwhile, crossing from 8 GPUs (900 GB/s NVSwitch) to 16 GPUs (50 GB/s inter-node NIC) drops collective bandwidth by <code>18×</code> and multiplies <code>α</code> latency—so exposed communication can exceed the compute saved.</p>
+
+      <div class="predict-box">
+        <b>Prediction prompt</b>
+        If <code>1-GPU compute = 120 ms</code> and gradient sync is <code>1.2 GB</code>, does going from <code>8 GPUs</code> to <code>16 GPUs</code> speed up or slow down each training step?
+      </div>
+
+      <div class="fig">
+        <div class="fig-strip">
+          <div class="fig-strip-left">
+            <span class="fig-title">Lab 09 · Scaling Wall Calculator (N = 1..64)</span>
+          </div>
+          <div class="fig-strip-right">
+            <span class="truth-badge t-derived">Derived · Strong Scaling</span>
+            <button type="button" class="btn" id="ch9-reset">Reset</button>
+          </div>
+        </div>
+
+        <div class="deck">
+          <label class="ctl">
+            <span>Selected <em>N</em>: <strong id="ch9-n-lbl">16 GPUs</strong></span>
+            <select id="ch9-n">
+              <option value="2">2 GPUs</option>
+              <option value="4">4 GPUs</option>
+              <option value="8">8 GPUs (NVSwitch)</option>
+              <option value="16" selected>16 GPUs (2 Nodes)</option>
+              <option value="32">32 GPUs (4 Nodes)</option>
+              <option value="64">64 GPUs (8 Nodes)</option>
+            </select>
+          </label>
+          <label class="ctl">
+            <span>1-GPU Compute: <strong id="ch9-c-lbl">120 ms</strong></span>
+            <input type="range" id="ch9-c" min="40" max="400" step="20" value="120">
+          </label>
+          <label class="ctl">
+            <span>Gradient Size: <strong id="ch9-g-lbl">1200 MB</strong></span>
+            <input type="range" id="ch9-g" min="200" max="3200" step="100" value="1200">
+          </label>
+          <label class="ctl">
+            <span>Overlap %: <strong id="ch9-ov-lbl">60%</strong></span>
+            <input type="range" id="ch9-ov" min="0" max="90" step="5" value="60">
+          </label>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="ch9-svg" viewBox="0 0 520 215" role="img" aria-label="Step time and scaling efficiency across 2 to 64 GPUs showing node boundary cliff"></svg>
+        </div>
+        <div class="stats" id="ch9-stats"></div>
+        <div class="formula" id="ch9-formula"></div>
+
+        <div class="callout-bad">
+          <strong>Failure Mode · Negative Scaling Across Node Boundaries</strong>
+          When global batch size stays fixed, adding a second node cuts per-GPU compute below the exposed <code>50 GB/s</code> inter-node gradient sync time—causing step time to jump upward and throughput per GPU to collapse.
+          <span class="decision"><b>Engineering Decision</b> Scale global batch size (weak scaling) or use gradient accumulation to raise arithmetic intensity before crossing slow node interconnects.</span>
+        </div>
+      </div>
+
+      <div class="go-deeper" aria-label="Go deeper across Learn">
+        <div class="go-deeper-head">Go Deeper Across Learn</div>
+        <div class="go-deeper-grid">
+          <a class="go-card" href="../../explainers/gpu-stack-visualized/#allreduce"><b>GPU Stack: AllReduce &amp; Racks →</b><span>HBM coalescing, gradient bucketing Gantt, and single-chip matmul roofline.</span></a>
+          <a class="go-card" href="../../explainers/llm-training-visualized/#parallel"><b>LLM Training, Visualized →</b><span>64-GPU DP × TP × PP × CP allocator, Slurm/Kubernetes orchestration, and checkpoints.</span></a>
+          <a class="go-card" href="../../explainers/llm-serving-visualized/#parallel"><b>Real-Time LLM Serving →</b><span>How TP, PP, and EP collectives change TTFT and ITL in live inference pools.</span></a>
+          <a class="go-card" href="../../explainers/llm-inference-visualized/#parallel"><b>LLM Inference, Visualized →</b><span>Tensor diagrams for DP, PP, TP, and Sequence Parallelism during serving.</span></a>
+          <a class="go-card" href="../matmul-cube-3d/"><b>The Matmul Cube in 3D →</b><span>Zoom inside a single GPU SM to watch tiled matrix multiply and register reuse.</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== GLOSSARY ===================== -->
+    <section id="x-glossary">
+      <div class="sh"><span class="n">X1</span><h2>Glossary</h2></div>
+      <p class="prose-muted">Hover or tap any dotted term in the text above for an inline definition, or jump here for reference.</p>
+      <dl class="gl-list">
+        <div class="gl-i" id="g-allreduce"><dt>AllReduce</dt><dd>Symmetric collective where every GPU starts with a local buffer of size <em>S</em> and ends with the elementwise reduction (sum/mean/max) across all <em>N</em> ranks.</dd></div>
+        <div class="gl-i" id="g-reducescatter"><dt>ReduceScatter</dt><dd>Collective that reduces <em>N</em> shards elementwise across ranks and leaves each rank <em>r</em> owning only its assigned <code>1/N</code> shard of size <code>S/N</code>.</dd></div>
+        <div class="gl-i" id="g-allgather"><dt>AllGather</dt><dd>Collective where each rank starts with a unique <code>S/N</code> shard and ends holding the full concatenated <em>S</em> tensor from all ranks.</dd></div>
+        <div class="gl-i" id="g-ring-allreduce"><dt>Ring AllReduce</dt><dd>Bandwidth-optimal algorithm executing ReduceScatter + AllGather in <code>2(N − 1)</code> hops around a logical ring, moving <code>2((N − 1)/N)S</code> bytes per rank.</dd></div>
+        <div class="gl-i" id="g-dbt"><dt>Double Binary Tree</dt><dd>NCCL algorithm pairing two edge-disjoint complementary binary trees to achieve <code>O(log N)</code> latency and full bidirectional link bandwidth.</dd></div>
+        <div class="gl-i" id="g-nvlink"><dt>NVLink</dt><dd>High-speed point-to-point GPU interconnect protocol (e.g., 900 GB/s total bidirectional bandwidth per H100 SXM GPU across 18 links).</dd></div>
+        <div class="gl-i" id="g-nvswitch"><dt>NVSwitch</dt><dd>Non-blocking switch fabric inside an 8-GPU baseboard connecting all GPUs over NVLink with full bisection bandwidth; routes NVLink rather than competing with it.</dd></div>
+        <div class="gl-i" id="g-infiniband"><dt>InfiniBand / RoCEv2</dt><dd>High-speed cluster network fabrics bridging multiple GPU servers across top-of-rack or spine switches (e.g., 400 Gb/s = 50 GB/s per port).</dd></div>
+        <div class="gl-i" id="g-rdma"><dt>GPUDirect RDMA</dt><dd>Zero-copy capability letting network interface cards transfer tensors directly to/from GPU HBM over PCIe without staging through host CPU memory.</dd></div>
+        <div class="gl-i" id="g-ddp"><dt>DDP (Distributed Data Parallel)</dt><dd>Training strategy replicating full model state on every GPU and synchronizing bucketed backward gradients via AllReduce.</dd></div>
+        <div class="gl-i" id="g-fsdp"><dt>FSDP / ZeRO-3</dt><dd>Fully Sharded Data Parallel: shards parameters, gradients, and optimizer states across ranks, issuing AllGather before compute and ReduceScatter on gradients.</dd></div>
+        <div class="gl-i" id="g-tp"><dt>Tensor Parallelism (TP)</dt><dd>Splits weight matrices within each layer across GPUs; requires two blocking AllReduces per layer in forward and backward passes.</dd></div>
+        <div class="gl-i" id="g-pp"><dt>Pipeline Parallelism (PP)</dt><dd>Partitions layers across <em>p</em> stages and streams <em>m</em> microbatches via P2P Send/Recv, incurring GPipe bubble fraction <code>(p − 1)/(m + p − 1)</code>.</dd></div>
+        <div class="gl-i" id="g-ep"><dt>Expert Parallelism (EP)</dt><dd>Places Mixture-of-Experts sub-networks on different GPUs and routes tokens via synchronous All-to-All dispatch and combine collectives.</dd></div>
+      </dl>
+    </section>
+
+    <!-- ===================== SOURCES ===================== -->
+    <section id="sources">
+      <div class="sh"><span class="n">Ref</span><h2>Primary Sources</h2></div>
+      <ul class="sources-list">
+        <li><strong>NVIDIA NCCL Documentation &amp; Double Binary Trees (nccl-tests)</strong>Ring and Double-Binary-Tree collective algorithms, bus bandwidth (<code>busbw = algbw × 2(N−1)/N</code>), and latency-bandwidth crossover behavior.</li>
+        <li><strong>NVIDIA GPUDirect RDMA Documentation</strong>Zero-copy PCIe data path between InfiniBand/RoCE NICs and GPU HBM, avoiding host CPU DRAM bounce buffers.</li>
+        <li><strong>Rajbhandari et al. — ZeRO: Memory Optimizations Toward Training Trillion Parameter Models (arXiv:1910.02054)</strong>Mixed-precision 16 B/param state math and ZeRO-1/2/3 collective communication volume derivations (<code>2×</code> vs. <code>3×</code> gradient bytes).</li>
+        <li><strong>Shoeybi et al. — Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism (arXiv:1909.08053)</strong>Intra-layer Tensor Parallelism AllReduce placement and intra-node NVLink placement rules.</li>
+        <li><strong>Huang et al. — GPipe: Efficient Training of Giant Neural Networks using Pipeline Parallelism (arXiv:1811.06965)</strong>Pipeline stage partitioning and the <code>(p − 1)/(m + p − 1)</code> pipeline bubble fraction formula.</li>
+        <li><strong>PyTorch Distributed — DDP &amp; FSDP2 Documentation</strong>Gradient bucketing overlap mechanics and composable per-parameter sharding with AllGather prefetching and ReduceScatter.</li>
+      </ul>
+    </section>
+
+    <footer class="page-footer">
+      <span><a href="../../">Learn Portal</a> · <a href="../../#3d">All 3D Explainers</a></span>
+      <span>Built with deterministic in-browser math · Theme-synchronized</span>
+    </footer>
+  </main>
+</div>
+
+<script type="module">
+/* ==================== UNIFIED CONTROLLER ==================== */
+(function () {
+  'use strict';
+
+  const M = window.CollectivesMath;
+  const $ = id => document.getElementById(id);
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+  function getColors() {
+    return {
+      bg: cssVar('--bg'),
+      surface: cssVar('--surface'),
+      surface2: cssVar('--surface-2'),
+      ink: cssVar('--ink'),
+      muted: cssVar('--muted'),
+      line: cssVar('--line'),
+      accent: cssVar('--accent'),
+      accentSoft: cssVar('--accent-soft'),
+      onAccent: cssVar('--on-accent'),
+      indigo: cssVar('--sim-indigo'),
+      ok: cssVar('--sim-ok'),
+      warn: cssVar('--sim-warn'),
+      bad: cssVar('--sim-bad'),
+      cyan: cssVar('--sim-cyan')
+    };
+  }
+  function fmtBytes(b) {
+    if (b >= 1e9) return (b / 1e9).toFixed(2) + ' GB';
+    if (b >= 1e6) return (b / 1e6).toFixed(1) + ' MB';
+    if (b >= 1e3) return (b / 1e3).toFixed(0) + ' KB';
+    return b.toFixed(0) + ' B';
+  }
+  function fmtNum(v) {
+    if (v === null || v === undefined) return '—';
+    return (v >= 0 ? '+' : '') + v.toFixed(1);
+  }
+
+  /* ==================== SHARED COLLECTIVE STEPPER STATE (3D + SIM 1) ==================== */
+  const sim1 = {
+    N: 8,
+    collective: 'AllReduce',
+    algorithm: 'Ring',
+    S_MB: 256,
+    alpha_us: 1.5,
+    B_GBs: 900,
+    round: 0,
+    selectedTransferId: null,
+    playing: false,
+    playTimer: null,
+    animU: 0.52,
+    trace: null
+  };
+
+  const stageState = {
+    view: '3d', // '3d' | '2d'
+    sceneMode: 'collectives', // 'collectives' | 'topology'
+    webglOk: true,
+    world: null
+  };
+
+  /* ==================== SIM 2 STATE (TOPOLOGY) ==================== */
+  const sim2 = {
+    zoom: 'node',
+    scope: 'intra-node',
+    workload: 'TP',
+    algo: 'Ring',
+    msgBytes: 16000000,
+    rdma: true,
+    result: null
+  };
+
+  /* ==================== 2D SVG FALLBACK STAGE RENDERER ==================== */
+  function render2DStage() {
+    const svg = $('svg-stage');
+    const c = getColors();
+    if (stageState.sceneMode === 'topology') {
+      renderTopoSvgInto(svg, 520, 225, sim2.zoom, sim2.result, c, true);
+      return;
+    }
+
+    const tr = sim1.trace;
+    const N = tr.N;
+    const step = tr.steps[sim1.round];
+    const isRing16 = tr.algorithm === 'Ring' && N >= 16;
+    const isTree16 = tr.algorithm === 'Tree' && N >= 16;
+    const W = isRing16 ? 640 : isTree16 ? 640 : 560;
+    const H = isRing16 ? 460 : isTree16 ? 420 : 360;
+    const cx = W / 2, cy = H / 2;
+    let out = '';
+
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const nodes = [];
+    if (tr.algorithm === 'Ring') {
+      const rx = isRing16 ? 282 : 192;
+      const ry = isRing16 ? 198 : 122;
+      for (let i = 0; i < N; i++) {
+        const ang = (i / N) * Math.PI * 2 - Math.PI / 2;
+        nodes.push({ x: cx + Math.cos(ang) * rx, y: cy + Math.sin(ang) * ry, ang });
+      }
+      out += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${c.line}" stroke-width="2" stroke-dasharray="5 5"/>`;
+    } else if (isTree16) {
+      // Facing two rows of 8 GPUs (G0..G7 top, G8..G15 bottom) with a wide open center arena
+      for (let i = 0; i < N; i++) {
+        const row = i < 8 ? 0 : 1;
+        const col = i % 8;
+        nodes[i] = { x: 54 + col * 76, y: row === 0 ? 46 : 374, row };
+      }
+      const h = Math.round(Math.log2(N));
+      for (let d = 0; d < h; d++) {
+        const stride = 1 << d, grp = stride << 1;
+        for (let p = 0; p < N; p += grp) {
+          const a = nodes[p], b = nodes[p + stride];
+          if (a.row === b.row) {
+            const mx = (a.x + b.x) / 2;
+            const cyArc = a.row === 0 ? a.y + 42 + d * 24 : a.y - 42 - d * 24;
+            out += `<path d="M${a.x.toFixed(1)},${a.y.toFixed(1)} Q${mx.toFixed(1)},${cyArc.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}" fill="none" stroke="${c.line}" stroke-width="1.5" opacity="0.65"/>`;
+          } else {
+            out += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${c.line}" stroke-width="1.5" opacity="0.65"/>`;
+          }
+        }
+      }
+    } else {
+      // N = 2, 4, 8 Tree: single bottom baseline with non-crossing upward bracket arcs
+      for (let i = 0; i < N; i++) {
+        const x = 60 + i * (440 / (N - 1));
+        nodes[i] = { x, y: 306 };
+      }
+      const h = Math.round(Math.log2(N));
+      for (let d = 0; d < h; d++) {
+        const stride = 1 << d, grp = stride << 1;
+        for (let p = 0; p < N; p += grp) {
+          const a = nodes[p], b = nodes[p + stride];
+          const mx = (a.x + b.x) / 2;
+          const cyArc = Math.max(24, 240 - d * 75);
+          out += `<path d="M${a.x.toFixed(1)},${a.y.toFixed(1)} Q${mx.toFixed(1)},${cyArc.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}" fill="none" stroke="${c.line}" stroke-width="1.5" opacity="0.65"/>`;
+        }
+      }
+    }
+
+    // GPU nodes first, then packets on top so packets are never occluded and spacing is clean
+    const gw = (isRing16 || isTree16) ? 48 : N === 8 ? 54 : 68;
+    const gh = (isRing16 || isTree16) ? 30 : 36;
+    for (let r = 0; r < N; r++) {
+      const p = nodes[r];
+      const ownedSt = step.states[r][r];
+      const strokeCol = ownedSt === 'final' ? c.ok : (ownedSt === 'reduced' ? c.cyan : c.line);
+      out += `<rect x="${(p.x - gw / 2).toFixed(1)}" y="${(p.y - gh / 2).toFixed(1)}" width="${gw}" height="${gh}" rx="8" fill="${c.surface}" stroke="${strokeCol}" stroke-width="2"/>`;
+      out += `<text x="${p.x.toFixed(1)}" y="${(p.y - 1).toFixed(1)}" text-anchor="middle" font-size="${(isRing16 || isTree16) ? '15' : '13.5'}" font-weight="700" fill="${c.ink}">${N >= 16 ? 'G' + r : 'GPU ' + r}</text>`;
+      const bw = (gw - 10) / N;
+      for (let k = 0; k < N; k++) {
+        const st = step.states[r][k];
+        const fc = st === 'final' ? c.ok : st === 'reduced' ? c.cyan : st === 'partial' ? c.warn : st === 'empty' ? c.line : c.indigo;
+        out += `<rect x="${(p.x - (gw - 10) / 2 + k * bw).toFixed(1)}" y="${(p.y + 6).toFixed(1)}" width="${Math.max(1.4, bw - 0.8).toFixed(1)}" height="5" rx="1" fill="${fc}"/>`;
+      }
+    }
+
+    // Active edge lines & clickable packets
+    let transfersToDraw = step.transfers;
+    if (tr.algorithm === 'Tree') {
+      const byEdge = new Map();
+      step.transfers.forEach(tf => {
+        const ek = tf.fromRank + '->' + tf.toRank;
+        if (!byEdge.has(ek)) byEdge.set(ek, []);
+        byEdge.get(ek).push(tf);
+      });
+      transfersToDraw = [];
+      byEdge.forEach(list => {
+        transfersToDraw.push(list.find(x => x.id === sim1.selectedTransferId) || list[0]);
+      });
+    }
+    transfersToDraw.forEach(tf => {
+      const a = nodes[tf.fromRank], b = nodes[tf.toRank];
+      const u = sim1.animU;
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      let ctrlX = mx, ctrlY = my;
+      let px, py;
+      if (tr.algorithm === 'Ring') {
+        if (isRing16) {
+          // Place packets on two well-separated inner ellipses (0.74 & 0.41) clear of outer G0..G15 and each other
+          const midAng = ((tf.fromRank + 0.5) / N) * Math.PI * 2 - Math.PI / 2;
+          const radScale = tf.fromRank % 2 === 0 ? 0.80 : 0.50;
+          px = cx + Math.cos(midAng) * 282 * radScale;
+          py = cy + Math.sin(midAng) * 198 * radScale;
+          ctrlX = px + (px - mx) * 0.25;
+          ctrlY = py + (py - my) * 0.25;
+        } else {
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const len = Math.hypot(dx, dy) || 1;
+          if (N === 2) {
+            ctrlX = mx + (-dy / len) * 180;
+            ctrlY = my + (dx / len) * 180;
+          } else {
+            ctrlX = mx + (cx - mx) * 0.34;
+            ctrlY = my + (cy - my) * 0.34;
+          }
+          px = (1 - u) * (1 - u) * a.x + 2 * (1 - u) * u * ctrlX + u * u * b.x;
+          py = (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * ctrlY + u * u * b.y;
+        }
+      } else if (isTree16) {
+        const diff = Math.abs(tf.fromRank - tf.toRank);
+        const dLvl = Math.round(Math.log2(Math.max(1, diff)));
+        if (a.row === b.row) {
+          ctrlY = a.row === 0 ? a.y + 165 + dLvl * 26 : a.y - 165 - dLvl * 26;
+        } else {
+          ctrlX = mx + 60;
+          ctrlY = my;
+        }
+        px = (1 - u) * (1 - u) * a.x + 2 * (1 - u) * u * ctrlX + u * u * b.x;
+        py = (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * ctrlY + u * u * b.y;
+      } else {
+        const diff = Math.abs(tf.fromRank - tf.toRank);
+        const dLvl = Math.round(Math.log2(Math.max(1, diff)));
+        ctrlY = Math.max(18, 120 - dLvl * 52);
+        px = (1 - u) * (1 - u) * a.x + 2 * (1 - u) * u * ctrlX + u * u * b.x;
+        py = (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * ctrlY + u * u * b.y;
+      }
+      const isSel = tf.id === sim1.selectedTransferId;
+      const col = isSel ? c.accent : (tf.op === 'add' ? c.warn : c.ok);
+      out += `<path d="M${a.x.toFixed(1)},${a.y.toFixed(1)} Q${ctrlX.toFixed(1)},${ctrlY.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}" fill="none" stroke="${col}" stroke-width="2" opacity="0.55"/>`;
+      out += `<g class="focus-node stage-pkt" data-tfid="${tf.id}" tabindex="0" role="button" aria-label="Shard s${tf.shardIdx} from GPU ${tf.fromRank} to GPU ${tf.toRank}, value ${fmtNum(tf.value)}">`;
+      const pktText = (N >= 16 ? '' : 's') + tf.shardIdx + ':' + fmtNum(tf.value);
+      const pktFs = (isRing16 || isTree16) ? 14.5 : 13.5;
+      const pw = Math.max(66, Math.ceil(pktText.length * (pktFs * 0.63) + 14));
+      out += `<rect x="${(px - pw / 2).toFixed(1)}" y="${(py - 11).toFixed(1)}" width="${pw}" height="22" rx="7" fill="${col}" stroke="${c.surface}" stroke-width="1.5"/>`;
+      out += `<text x="${px.toFixed(1)}" y="${(py + 4).toFixed(1)}" text-anchor="middle" font-size="${pktFs}" font-weight="700" fill="${c.onAccent}">${pktText}</text>`;
+      out += `</g>`;
+    });
+
+    svg.innerHTML = out;
+    svg.querySelectorAll('.stage-pkt').forEach(el => {
+      const pick = () => selectTransferById(el.dataset.tfid, true);
+      el.addEventListener('click', pick);
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+      });
+    });
+  }
+
+  function syncStageVisibility() {
+    const show2D = !stageState.webglOk || stageState.view === '2d';
+    $('c3d').hidden = show2D;
+    $('labels').hidden = show2D;
+    $('svg-stage-wrap').hidden = !show2D;
+    $('v-3d').setAttribute('aria-pressed', String(!show2D));
+    $('v-3d').disabled = !stageState.webglOk;
+    $('v-2d').setAttribute('aria-pressed', String(show2D));
+    $('sc-col').setAttribute('aria-pressed', String(stageState.sceneMode === 'collectives'));
+    $('sc-topo').setAttribute('aria-pressed', String(stageState.sceneMode === 'topology'));
+    $('hud-col-pane').hidden = stageState.sceneMode !== 'collectives';
+    $('hud-topo-pane').hidden = stageState.sceneMode !== 'topology';
+    $('hint').textContent = show2D
+      ? (stageState.sceneMode === 'collectives'
+          ? '2D SVG view · click or press Enter on any moving shard to pause & inspect'
+          : '2D SVG topology view · pulsing rose marks the active bottleneck')
+      : 'Drag to orbit · scroll to zoom · Arrow keys rotate · +/- zoom · click any moving shard to inspect';
+    if (show2D) render2DStage();
+  }
+
+  function stopPlay() {
+    sim1.playing = false;
+    if (sim1.playTimer) {
+      clearInterval(sim1.playTimer);
+      sim1.playTimer = null;
+    }
+    $('hud-play').setAttribute('aria-pressed', 'false');
+    $('hud-play').textContent = '▶ Play';
+    $('sim1-play').setAttribute('aria-pressed', 'false');
+    $('sim1-play').textContent = '▶ Play';
+  }
+
+  function togglePlay() {
+    if (sim1.playing) {
+      stopPlay();
+      return;
+    }
+    if (sim1.round >= sim1.trace.totalRounds) {
+      sim1.round = 0;
+      syncAllStepperUI(false);
+    }
+    sim1.playing = true;
+    $('hud-play').setAttribute('aria-pressed', 'true');
+    $('hud-play').textContent = '❚❚ Pause';
+    $('sim1-play').setAttribute('aria-pressed', 'true');
+    $('sim1-play').textContent = '❚❚ Pause';
+    sim1.playTimer = setInterval(() => {
+      if (sim1.round >= sim1.trace.totalRounds) {
+        stopPlay();
+        return;
+      }
+      sim1.round++;
+      sim1.selectedTransferId = null;
+      syncAllStepperUI(false);
+    }, 1150);
+  }
+
+  function selectTransferById(tfId, pausePlayback) {
+    if (pausePlayback) stopPlay();
+    const step = sim1.trace.steps[sim1.round];
+    const found = step.transfers.find(x => x.id === tfId) || null;
+    sim1.selectedTransferId = found ? found.id : null;
+    syncAllStepperUI(false);
+  }
+
+  function renderTransferInspector(targetHead, targetBody, targetPills) {
+    const step = sim1.trace.steps[sim1.round];
+    if (!step.transfers.length) {
+      targetHead.textContent = 'Round 0 · Initial Local Buffers (No transfers yet)';
+      targetBody.textContent = 'Press Next Round or Play to send the first gradient shards across GPUs, then click any moving shard to inspect its arithmetic.';
+      targetPills.innerHTML = '';
+      return;
+    }
+    const sel = step.transfers.find(x => x.id === sim1.selectedTransferId) || step.transfers[0];
+    if (!sim1.selectedTransferId) sim1.selectedTransferId = sel.id;
+    targetHead.textContent = `Shard s${sel.shardIdx} · GPU ${sel.fromRank} → GPU ${sel.toRank} (${sel.phase})`;
+    const opStr = sel.op === 'add'
+      ? `Dest GPU ${sel.toRank} buffer: ${fmtNum(sel.beforeDest)} + ${fmtNum(sel.value)} = <b>${fmtNum(sel.afterDest)}</b>`
+      : `Dest GPU ${sel.toRank} overwrites slot s${sel.shardIdx} with finalized <b>${fmtNum(sel.afterDest)}</b>`;
+    targetBody.innerHTML = `${opStr}<br><span style="color:var(--muted)">${sel.reason}</span>`;
+
+    const shown = step.transfers.slice(0, 12);
+    targetPills.innerHTML = shown.map(tf =>
+      `<button type="button" class="shard-pill" data-tfid="${tf.id}" aria-pressed="${tf.id === sel.id}">s${tf.shardIdx}: ${tf.fromRank}→${tf.toRank} (${fmtNum(tf.value)})</button>`
+    ).join('') + (step.transfers.length > 12 ? `<span style="font:500 11px var(--f-mono);color:var(--muted);padding:3px 4px">+${step.transfers.length - 12} more</span>` : '');
+
+    targetPills.querySelectorAll('.shard-pill').forEach(btn => {
+      btn.addEventListener('click', () => selectTransferById(btn.dataset.tfid, true));
+    });
+  }
+
+  function syncAllStepperUI(shouldFly) {
+    sim1.trace = M.buildCollectiveTrace({ N: sim1.N, collective: sim1.collective, algorithm: sim1.algorithm });
+    if (sim1.round > sim1.trace.totalRounds) sim1.round = sim1.trace.totalRounds;
+    const tr = sim1.trace;
+    const step = tr.steps[sim1.round];
+    const S_bytes = sim1.S_MB * 1e6;
+    const cost = M.collectiveCostModel({
+      N: sim1.N,
+      S_bytes,
+      alpha_us: sim1.alpha_us,
+      B_GBs: sim1.B_GBs,
+      collective: sim1.collective,
+      algorithm: sim1.algorithm
+    });
+
+    // Sync HUD controls & preset pressed states
+    const SIM1_PRESETS = {
+      happy: { N: 8, collective: 'AllReduce', algorithm: 'Ring', S_MB: 256, alpha_us: 1.5, B_GBs: 900, round: 1 },
+      fail:  { N: 16, collective: 'AllReduce', algorithm: 'Ring', S_MB: 1, alpha_us: 8.0, B_GBs: 50, round: 1 },
+      edge:  { N: 2, collective: 'AllReduce', algorithm: 'Ring', S_MB: 64, alpha_us: 1.5, B_GBs: 900, round: 1 }
+    };
+    document.querySelectorAll('.sim1-preset').forEach(b => {
+      const pr = SIM1_PRESETS[b.dataset.preset];
+      const match = !!pr && Object.keys(pr).every(k => sim1[k] === pr[k]);
+      b.setAttribute('aria-pressed', String(match));
+    });
+    document.querySelectorAll('.hud-n').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.n) === sim1.N)));
+    document.querySelectorAll('.hud-algo').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.algo === sim1.algorithm)));
+    document.querySelectorAll('.hud-coll').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.coll === sim1.collective)));
+
+    $('hud-kicker').textContent = `Round ${sim1.round} of ${tr.totalRounds} · ${step.phase}`;
+    $('hud-title').textContent = `${sim1.algorithm} ${sim1.collective} across ${sim1.N} GPUs`;
+    $('hud-sub').textContent = step.label;
+    const factor = sim1.algorithm === 'Ring'
+      ? (sim1.collective === 'AllReduce' ? 2 * ((sim1.N - 1) / sim1.N) : (sim1.N - 1) / sim1.N)
+      : (sim1.collective === 'AllReduce' ? 2 : 1);
+    $('hud-bytes').textContent = factor.toFixed(3) + ' S';
+    $('hud-hops').textContent = String(tr.totalRounds);
+    $('hud-check').textContent = tr.verified ? 'Exact (0 err)' : 'Mismatch';
+    $('hud-verify-badge').textContent = tr.verified ? 'Computed · Verified Sum' : 'Error';
+    $('hud-prev').disabled = sim1.round === 0;
+    $('hud-next').disabled = sim1.round >= tr.totalRounds;
+
+    renderTransferInspector($('ins-head'), $('ins-body'), $('hud-shard-pills'));
+
+    // Sync Sim 1 controls & matrix
+    $('sim1-n').value = String(sim1.N);
+    $('sim1-n-lbl').textContent = String(sim1.N);
+    $('sim1-coll').value = sim1.collective;
+    $('sim1-coll-lbl').textContent = sim1.collective;
+    $('sim1-algo').value = sim1.algorithm;
+    $('sim1-algo-lbl').textContent = sim1.algorithm;
+    $('sim1-s').value = String(sim1.S_MB);
+    $('sim1-s-lbl').textContent = sim1.S_MB + ' MB';
+    $('sim1-a').value = String(sim1.alpha_us);
+    $('sim1-a-lbl').textContent = sim1.alpha_us.toFixed(1) + ' µs';
+    $('sim1-b').value = String(sim1.B_GBs);
+    $('sim1-b-lbl').textContent = sim1.B_GBs + ' GB/s';
+    $('sim1-round-lbl').textContent = `Round ${sim1.round} / ${tr.totalRounds} · ${step.phase}`;
+    $('sim1-prev').disabled = sim1.round === 0;
+    $('sim1-next').disabled = sim1.round >= tr.totalRounds;
+    $('sim1-truth').textContent = `Computed · Max Err = ${tr.maxErr.toFixed(4)}`;
+
+    renderTransferInspector($('sim1-ins-head'), $('sim1-ins-body'), $('sim1-pills'));
+
+    // Rank x Shard Matrix
+    let tbl = '<table class="sum" aria-label="Rank by shard numeric buffer matrix"><thead><tr><th>Rank</th>';
+    for (let k = 0; k < sim1.N; k++) tbl += `<th>s${k}</th>`;
+    tbl += '</tr></thead><tbody>';
+    const selTf = step.transfers.find(x => x.id === sim1.selectedTransferId);
+    for (let r = 0; r < sim1.N; r++) {
+      tbl += `<tr><td><strong>GPU ${r}</strong></td>`;
+      for (let k = 0; k < sim1.N; k++) {
+        const val = step.buffers[r][k];
+        const st = step.states[r][k];
+        const matchingTf = step.transfers.find(x => x.toRank === r && x.shardIdx === k);
+        const isSel = selTf && selTf.toRank === r && selTf.shardIdx === k;
+        if (matchingTf) {
+          tbl += `<td><button type="button" class="cell-btn st-${st}" data-tfid="${matchingTf.id}" aria-pressed="${isSel}" title="Click to inspect transfer into GPU ${r} shard s${k}">${fmtNum(val)}</button></td>`;
+        } else {
+          tbl += `<td><span class="cell-btn st-${st}" style="display:inline-block;cursor:default">${fmtNum(val)}</span></td>`;
+        }
+      }
+      tbl += '</tr>';
+    }
+    tbl += `<tr style="background:var(--accent-soft)"><td><strong>Ref Σ</strong></td>`;
+    for (let k = 0; k < sim1.N; k++) {
+      const refVal = sim1.collective === 'AllGather' ? tr.initRaw[k][k] : tr.refSum[k];
+      tbl += `<td><strong style="font-family:var(--f-mono);font-size:12px">${fmtNum(refVal)}</strong></td>`;
+    }
+    tbl += '</tr></tbody></table>';
+    $('sim1-matrix-wrap').innerHTML = tbl;
+    $('sim1-matrix-wrap').querySelectorAll('button.cell-btn').forEach(btn => {
+      btn.addEventListener('click', () => selectTransferById(btn.dataset.tfid, true));
+    });
+
+    const bytesPerRank = sim1.algorithm === 'Ring' ? cost.ringBytesPerRank : cost.treeBytesPerRank;
+    const alphaMs = sim1.algorithm === 'Ring' ? cost.ringAlphaMs : cost.treeAlphaMs;
+    const bwMs = sim1.algorithm === 'Ring' ? cost.ringBwMs : cost.treeBwMs;
+    const bwExpr = sim1.algorithm === 'Ring'
+      ? (sim1.collective === 'AllReduce' ? '2((N−1)/N)·S/B' : '((N−1)/N)·S/B')
+      : (sim1.collective === 'AllReduce' ? '2·S/B' : 'S/B');
+    $('sim1-stats').innerHTML =
+      `<div class="stat indigo"><b>${fmtBytes(bytesPerRank)}</b><span>Bytes Sent / Rank</span></div>` +
+      `<div class="stat"><b>${(alphaMs * 1000).toFixed(1)} µs</b><span>α Latency Term</span></div>` +
+      `<div class="stat"><b>${(bwMs * 1000).toFixed(1)} µs</b><span>Bandwidth Term (${bwExpr})</span></div>` +
+      `<div class="stat ok"><b>${cost.activeMs.toFixed(4)} ms</b><span>Total Collective Time</span></div>`;
+
+    if (sim1.algorithm === 'Ring') {
+      const mult = sim1.collective === 'AllReduce' ? '2' : '';
+      const f = sim1.collective === 'AllReduce' ? 2 * (sim1.N - 1) : (sim1.N - 1);
+      $('sim1-formula').innerHTML =
+        `<b>T<sub>ring</sub> = ${f}·α + ${mult}((${sim1.N}−1)/${sim1.N})·(S/B)</b> = ` +
+        `${f}×${sim1.alpha_us.toFixed(1)}µs + ${fmtBytes(bytesPerRank)} / ${sim1.B_GBs} GB/s = <b>${cost.ringTotalMs.toFixed(4)} ms</b> ` +
+        `(busbw = <b>${cost.busbw_GBs.toFixed(1)} GB/s</b>, all ${sim1.N} ranks verified err = <b>${tr.maxErr}</b>).`;
+    } else {
+      $('sim1-formula').innerHTML =
+        `<b>T<sub>tree</sub> = 2·log<sub>2</sub>(${sim1.N})·α + ${sim1.collective === 'AllReduce' ? '2' : '1'}·(S/B)</b> = ` +
+        `${cost.treeRounds}×${sim1.alpha_us.toFixed(1)}µs + ${fmtBytes(bytesPerRank)} / ${sim1.B_GBs} GB/s = <b>${cost.treeTotalMs.toFixed(4)} ms</b> ` +
+        `(vs. Ring <b>${cost.ringTotalMs.toFixed(4)} ms</b>; all ${sim1.N} ranks verified err = <b>${tr.maxErr}</b>).`;
+    }
+
+    if (stageState.world && stageState.sceneMode === 'collectives') {
+      stageState.world.update({
+        sceneMode: 'collectives',
+        trace: tr,
+        round: sim1.round,
+        animU: sim1.animU,
+        selectedTransferId: sim1.selectedTransferId
+      }, shouldFly);
+    }
+    if (!stageState.webglOk || stageState.view === '2d') {
+      render2DStage();
+    }
+  }
+
+  /* ==================== CHAPTER 01 LAB ==================== */
+  (function initCh1() {
+    let mode = 'ring';
+    const nEl = $('ch1-n'), sEl = $('ch1-s');
+    const presets = document.querySelectorAll('.ch1-preset');
+
+    function render() {
+      const N = Number(nEl.value);
+      const S_GB = Number(sEl.value);
+      $('ch1-n-lbl') && ($('ch1-n-lbl').textContent = String(N));
+      $('ch1-n-val').textContent = String(N);
+      $('ch1-s-val').textContent = S_GB.toFixed(1) + ' GB';
+      presets.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+
+      const c = getColors();
+      const ringPerRank = 2 * ((N - 1) / N) * S_GB;
+      const hubRoot = 2 * (N - 1) * S_GB;
+      const hubLeaf = 2 * S_GB;
+
+      const svg = $('ch1-svg');
+      const maxBar = Math.max(hubRoot, 4);
+      const bw = x => Math.max(4, Math.min(188, (x / maxBar) * 188));
+      let out = `<text x="14" y="24" font-size="13.5" font-weight="700" fill="${c.ink}">Traffic / GPU: 1 sync (S = ${S_GB.toFixed(1)} GB, N = ${N})</text>`;
+
+      const rows = mode === 'nosync'
+        ? [
+            { lbl: 'Traffic / GPU', val: 0, txt: '0.00 GB (Diverged!)', col: c.bad },
+            { lbl: 'Ring Reference', val: ringPerRank, txt: ringPerRank.toFixed(2) + ' GB / GPU', col: c.ok }
+          ]
+        : [
+            { lbl: 'Rank-0 Hub (R0)', val: hubRoot, txt: hubRoot.toFixed(2) + ' GB (Rank 0!)', col: mode === 'hub' ? c.bad : c.muted },
+            { lbl: 'Rank-0 Hub (Leaf)', val: hubLeaf, txt: hubLeaf.toFixed(2) + ' GB', col: c.muted },
+            { lbl: 'Symmetric Ring', val: ringPerRank, txt: ringPerRank.toFixed(2) + ' GB / GPU', col: mode === 'ring' ? c.ok : c.indigo }
+          ];
+
+      rows.forEach((r, idx) => {
+        const y = 46 + idx * 44;
+        out += `<text x="14" y="${y + 16}" font-size="13.5" font-weight="600" fill="${c.ink}">${r.lbl}</text>`;
+        out += `<rect x="165" y="${y}" width="${bw(r.val).toFixed(1)}" height="22" rx="6" fill="${r.col}" opacity="0.88"/>`;
+        out += `<text x="${(172 + bw(r.val)).toFixed(1)}" y="${y + 16}" font-size="13.5" font-weight="700" fill="${c.ink}">${r.txt}</text>`;
+      });
+      svg.innerHTML = out;
+
+      $('ch1-stats').innerHTML =
+        `<div class="stat ${mode === 'hub' ? 'bad' : ''}"><b>${hubRoot.toFixed(2)} GB</b><span>Rank-0 Hub Peak Load</span></div>` +
+        `<div class="stat ok"><b>${ringPerRank.toFixed(2)} GB</b><span>Ring Load / GPU</span></div>` +
+        `<div class="stat indigo"><b>${(hubRoot / ringPerRank).toFixed(2)}×</b><span>Hub Bottleneck Factor</span></div>`;
+
+      $('ch1-formula').innerHTML = mode === 'nosync'
+        ? `<b>Skipped Sync:</b> 0 bytes moved, but each GPU updates weights from a different batch shard → replicas diverge after step 1.`
+        : `<b>Hub Peak:</b> 2(N − 1)S = 2×${N - 1}×${S_GB.toFixed(1)} = <b>${hubRoot.toFixed(2)} GB</b> · <b>Ring/GPU:</b> 2((N − 1)/N)S = <b>${ringPerRank.toFixed(2)} GB</b> (<b>${N}×</b> less peak load on Rank 0).`;
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; render(); }));
+    [nEl, sEl].forEach(el => el.addEventListener('input', render));
+    $('ch1-reset').addEventListener('click', () => { mode = 'ring'; nEl.value = '8'; sEl.value = '1.0'; render(); });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== CHAPTER 02 LAB (7 PRIMITIVES) ==================== */
+  (function initCh2() {
+    let op = 'AllReduce';
+    const ops = {
+      Reduce: {
+        role: 'Rooted (Root = GPU 0)',
+        bytes: 'Root receives (N−1)S; others send S',
+        inRows: [['a0','a1','a2','a3'], ['b0','b1','b2','b3'], ['c0','c1','c2','c3'], ['d0','d1','d2','d3']],
+        outRows: [['Σ0','Σ1','Σ2','Σ3'], ['—','—','—','—'], ['—','—','—','—'], ['—','—','—','—']],
+        desc: 'Sums elements across all ranks onto root GPU 0 only.'
+      },
+      Broadcast: {
+        role: 'Rooted (Root = GPU 0)',
+        bytes: 'Root sends S; every GPU holds S',
+        inRows: [['w0','w1','w2','w3'], ['—','—','—','—'], ['—','—','—','—'], ['—','—','—','—']],
+        outRows: [['w0','w1','w2','w3'], ['w0','w1','w2','w3'], ['w0','w1','w2','w3'], ['w0','w1','w2','w3']],
+        desc: 'Copies root GPU 0’s tensor identically to all N ranks.'
+      },
+      Scatter: {
+        role: 'Rooted (Root = GPU 0)',
+        bytes: 'Root sends (N−1)/N · S total',
+        inRows: [['s0','s1','s2','s3'], ['—','—','—','—'], ['—','—','—','—'], ['—','—','—','—']],
+        outRows: [['s0','—','—','—'], ['—','s1','—','—'], ['—','—','s2','—'], ['—','—','—','s3']],
+        desc: 'Splits root buffer into N chunks and sends chunk r to rank r.'
+      },
+      Gather: {
+        role: 'Rooted (Root = GPU 0)',
+        bytes: 'Each non-root sends S/N to Root',
+        inRows: [['s0','—','—','—'], ['—','s1','—','—'], ['—','—','s2','—'], ['—','—','—','s3']],
+        outRows: [['s0','s1','s2','s3'], ['—','—','—','—'], ['—','—','—','—'], ['—','—','—','—']],
+        desc: 'Assembles N distinct rank chunks onto root GPU 0.'
+      },
+      AllGather: {
+        role: 'Symmetric (All Ranks)',
+        bytes: '((N−1)/N) · S per rank',
+        inRows: [['s0','—','—','—'], ['—','s1','—','—'], ['—','—','s2','—'], ['—','—','—','s3']],
+        outRows: [['s0','s1','s2','s3'], ['s0','s1','s2','s3'], ['s0','s1','s2','s3'], ['s0','s1','s2','s3']],
+        desc: 'Every rank starts with 1/N of the tensor and ends with all N chunks concatenated.'
+      },
+      ReduceScatter: {
+        role: 'Symmetric (All Ranks)',
+        bytes: '((N−1)/N) · S per rank',
+        inRows: [['a0','a1','a2','a3'], ['b0','b1','b2','b3'], ['c0','c1','c2','c3'], ['d0','d1','d2','d3']],
+        outRows: [['Σ0','—','—','—'], ['—','Σ1','—','—'], ['—','—','Σ2','—'], ['—','—','—','Σ3']],
+        desc: 'Elementwise reduces all N buffers and leaves rank r owning only reduced shard r.'
+      },
+      AllReduce: {
+        role: 'Symmetric (All Ranks)',
+        bytes: '2((N−1)/N) · S per rank',
+        inRows: [['a0','a1','a2','a3'], ['b0','b1','b2','b3'], ['c0','c1','c2','c3'], ['d0','d1','d2','d3']],
+        outRows: [['Σ0','Σ1','Σ2','Σ3'], ['Σ0','Σ1','Σ2','Σ3'], ['Σ0','Σ1','Σ2','Σ3'], ['Σ0','Σ1','Σ2','Σ3']],
+        desc: 'Reduces all ranks and distributes the complete sum to every rank (= ReduceScatter + AllGather).'
+      }
+    };
+
+    const btns = document.querySelectorAll('.ch2-op');
+    function render() {
+      btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.op === op)));
+      const info = ops[op];
+      const c = getColors();
+      const svg = $('ch2-svg');
+      let out = `<text x="14" y="22" font-size="13.5" font-weight="700" fill="${c.ink}">Before (Input)</text>`;
+      out += `<text x="328" y="22" font-size="13.5" font-weight="700" fill="${c.ink}">After ${op}</text>`;
+      out += `<text x="262" y="122" text-anchor="middle" font-size="22" font-weight="700" fill="${c.accent}">→</text>`;
+
+      for (let r = 0; r < 4; r++) {
+        const y = 40 + r * 44;
+        out += `<text x="14" y="${y + 21}" font-size="13.5" font-weight="700" fill="${c.muted}">R${r}</text>`;
+        out += `<text x="296" y="${y + 21}" font-size="13.5" font-weight="700" fill="${c.muted}">R${r}</text>`;
+        for (let k = 0; k < 4; k++) {
+          const iv = info.inRows[r][k];
+          const ov = info.outRows[r][k];
+          const ix = 44 + k * 48, ox = 328 + k * 46;
+          out += `<rect x="${ix}" y="${y}" width="42" height="30" rx="6" fill="${iv === '—' ? c.surface2 : c.accentSoft}" stroke="${c.line}"/>`;
+          out += `<text x="${ix + 21}" y="${y + 20}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${iv === '—' ? c.muted : c.ink}">${iv}</text>`;
+
+          const isSum = ov.startsWith('Σ');
+          const fillO = ov === '—' ? c.surface2 : isSum ? c.ok : c.cyan;
+          const opO = ov === '—' ? '1' : '0.18';
+          const txtO = ov === '—' ? c.muted : c.ink;
+          out += `<rect x="${ox}" y="${y}" width="40" height="30" rx="6" fill="${fillO}" fill-opacity="${opO}" stroke="${ov === '—' ? c.line : fillO}"/>`;
+          out += `<text x="${ox + 20}" y="${y + 20}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${txtO}">${ov}</text>`;
+        }
+      }
+      svg.innerHTML = out;
+
+      $('ch2-stats').innerHTML =
+        `<div class="stat indigo"><b>${op}</b><span>Collective Name</span></div>` +
+        `<div class="stat"><b>${info.role}</b><span>Rank Symmetry</span></div>` +
+        `<div class="stat ok"><b>${info.bytes}</b><span>Ring Traffic</span></div>`;
+      $('ch2-formula').innerHTML = `<b>${op}:</b> ${info.desc}`;
+    }
+
+    btns.forEach(b => b.addEventListener('click', () => { op = b.dataset.op; render(); }));
+    $('ch2-reset').addEventListener('click', () => { op = 'AllReduce'; render(); });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== CHAPTER 03 LAB (DECOMPOSITION) ==================== */
+  (function initCh3() {
+    let phase = 2;
+    const btns = document.querySelectorAll('.ch3-phase');
+    function render() {
+      btns.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.ph) === phase)));
+      const c = getColors();
+      const svg = $('ch3-svg');
+      const labels = ['0 · Initial local gradients (each rank holds 4 shards)', '1 · After ReduceScatter (each rank r owns complete Σr)', '2 · After AllGather (all ranks hold complete [Σ0, Σ1, Σ2, Σ3])'];
+      let out = `<text x="14" y="24" font-size="13.5" font-weight="700" fill="${c.ink}">${labels[phase]}</text>`;
+
+      for (let r = 0; r < 4; r++) {
+        const y = 44 + r * 38;
+        out += `<text x="14" y="${y + 19}" font-size="13.5" font-weight="700" fill="${c.muted}">GPU ${r}</text>`;
+        for (let k = 0; k < 4; k++) {
+          const x = 82 + k * 106;
+          let txt = `g${r}[${k}]`, fill = c.surface2, stroke = c.line, fg = c.ink;
+          if (phase === 1) {
+            if (k === r) { txt = `Σ${k} (own)`; fill = c.cyan; stroke = c.cyan; }
+            else { txt = 'partial'; fg = c.muted; }
+          } else if (phase === 2) {
+            txt = `Σ${k} final`; fill = c.ok; stroke = c.ok;
+          }
+          out += `<rect x="${x}" y="${y}" width="98" height="28" rx="7" fill="${fill}" fill-opacity="${phase === 0 || (phase === 1 && k !== r) ? '1' : '0.18'}" stroke="${stroke}" stroke-width="1.5"/>`;
+          out += `<text x="${x + 49}" y="${y + 19}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${fg}">${txt}</text>`;
+        }
+      }
+      svg.innerHTML = out;
+
+      const bytes = phase === 0 ? '0 S' : phase === 1 ? '0.75 S (ReduceScatter)' : '1.50 S (0.75 S + 0.75 S)';
+      $('ch3-stats').innerHTML =
+        `<div class="stat"><b>${phase === 0 ? 'Local' : phase === 1 ? 'Phase 1' : 'Phase 1 + 2'}</b><span>Active Stage</span></div>` +
+        `<div class="stat ok"><b>${bytes}</b><span>Sent / Rank (N=4)</span></div>` +
+        `<div class="stat indigo"><b>1/N = 25%</b><span>Owned Shard Ratio</span></div>`;
+      $('ch3-formula').innerHTML = `<b>AllReduce(S)</b> = ReduceScatter(S → S/N) + AllGather(S/N → S) = <b>((N−1)/N)S + ((N−1)/N)S = 2((N−1)/N)S</b>.`;
+    }
+    btns.forEach(b => b.addEventListener('click', () => { phase = Number(b.dataset.ph); render(); }));
+    $('ch3-reset').addEventListener('click', () => { phase = 2; render(); });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== CHAPTER 05 LAB (CROSSOVER) ==================== */
+  (function initCh5() {
+    const nEl = $('ch5-n'), aEl = $('ch5-a'), bEl = $('ch5-b');
+    function render() {
+      const N = Number(nEl.value);
+      const alpha = Number(aEl.value);
+      const B = Number(bEl.value);
+      $('ch5-n-lbl').textContent = String(N);
+      $('ch5-a-lbl').textContent = alpha.toFixed(1) + ' µs';
+      $('ch5-b-lbl').textContent = B + ' GB/s';
+
+      const c = getColors();
+      const sizes = [1e3, 4e3, 16e3, 64e3, 256e3, 1e6, 4e6, 16e6, 64e6, 256e6, 1e9];
+      const lbls = ['1K', '4K', '16K', '64K', '256K', '1M', '4M', '16M', '64M', '256M', '1G'];
+      const rPts = sizes.map(s => M.collectiveCostModel({ N, S_bytes: s, alpha_us: alpha, B_GBs: B, collective: 'AllReduce', algorithm: 'Ring' }).ringTotalMs);
+      const tPts = sizes.map(s => M.collectiveCostModel({ N, S_bytes: s, alpha_us: alpha, B_GBs: B, collective: 'AllReduce', algorithm: 'Tree' }).treeTotalMs);
+
+      const minLog = Math.log10(Math.min(...rPts, ...tPts) * 0.7);
+      const maxLog = Math.log10(Math.max(...rPts, ...tPts) * 1.3);
+      const xOf = i => 70 + (i / (sizes.length - 1)) * 425;
+      const yOf = ms => 182 - ((Math.log10(ms) - minLog) / Math.max(0.1, maxLog - minLog)) * 124;
+
+      // Exact algebraic crossover where T_ring == T_tree:
+      // 2(N-1)alpha + 2((N-1)/N)(S/B) == 2*log2(N)*alpha + 2(S/B) => S* = N * (N - 1 - log2(N)) * alpha * B
+      const h = Math.log2(N);
+      const sCrossBytes = N * Math.max(0, N - 1 - h) * (alpha * 1e-6) * (B * 1e9);
+
+      let out = `<text x="14" y="20" font-size="14" font-weight="700" fill="${c.ink}">AllReduce Latency vs. Payload (Log-Log, N = ${N})</text>`;
+      out += `<rect x="290" y="38" width="14" height="5" fill="${c.warn}"/><text x="310" y="46" font-size="13.5" font-weight="700" fill="${c.ink}">Ring</text>`;
+      out += `<rect x="370" y="38" width="14" height="5" fill="${c.ok}"/><text x="390" y="46" font-size="13.5" font-weight="700" fill="${c.ink}">Double Tree</text>`;
+      out += `<line x1="70" y1="182" x2="498" y2="182" stroke="${c.line}" stroke-width="1.5"/>`;
+      out += `<line x1="70" y1="58" x2="70" y2="182" stroke="${c.line}" stroke-width="1.5"/>`;
+
+      const pathRing = rPts.map((v, i) => (i === 0 ? 'M' : 'L') + xOf(i).toFixed(1) + ',' + yOf(v).toFixed(1)).join(' ');
+      const pathTree = tPts.map((v, i) => (i === 0 ? 'M' : 'L') + xOf(i).toFixed(1) + ',' + yOf(v).toFixed(1)).join(' ');
+      out += `<path d="${pathRing}" fill="none" stroke="${c.warn}" stroke-width="3"/>`;
+      out += `<path d="${pathTree}" fill="none" stroke="${c.ok}" stroke-width="3"/>`;
+
+      lbls.forEach((lb, i) => {
+        if (i % 2 === 0) {
+          out += `<text x="${xOf(i).toFixed(1)}" y="204" text-anchor="middle" font-size="13.5" fill="${c.muted}">${lb}</text>`;
+        }
+      });
+
+      // Y axis labels
+      out += `<text x="64" y="64" text-anchor="end" font-size="13.5" fill="${c.muted}">${Math.max(...rPts, ...tPts).toFixed(1)}ms</text>`;
+      out += `<text x="64" y="180" text-anchor="end" font-size="13.5" fill="${c.muted}">${(Math.min(...rPts, ...tPts) * 1000).toFixed(0)}µs</text>`;
+      $('ch5-svg').innerHTML = out;
+
+      const r64 = M.collectiveCostModel({ N, S_bytes: 64e3, alpha_us: alpha, B_GBs: B, collective: 'AllReduce', algorithm: 'Ring' }).ringTotalMs;
+      const t64 = M.collectiveCostModel({ N, S_bytes: 64e3, alpha_us: alpha, B_GBs: B, collective: 'AllReduce', algorithm: 'Tree' }).treeTotalMs;
+      $('ch5-stats').innerHTML =
+        `<div class="stat ok"><b>${fmtBytes(sCrossBytes)}</b><span>Ring / DBT Crossover S*</span></div>` +
+        `<div class="stat warn"><b>${(r64 * 1000).toFixed(1)} µs</b><span>Ring at 64 KB</span></div>` +
+        `<div class="stat indigo"><b>${(t64 * 1000).toFixed(1)} µs</b><span>DBT at 64 KB (${(r64 / t64).toFixed(1)}× faster)</span></div>`;
+      $('ch5-formula').innerHTML = `<b>Crossover S<sup>*</sup>:</b> N(N − 1 − log<sub>2</sub>N)·α·B = ${N}×(${N - 1} − ${h.toFixed(1)})×${alpha.toFixed(1)}µs×${B} GB/s = <b>${fmtBytes(sCrossBytes)}</b>. Below S<sup>*</sup>, Double Binary Tree wins.`;
+    }
+    [nEl, aEl, bEl].forEach(el => el.addEventListener('change', render));
+    [aEl, bEl].forEach(el => el.addEventListener('input', render));
+    $('ch5-reset').addEventListener('click', () => { nEl.value = '16'; aEl.value = '8.0'; bEl.value = '50'; render(); });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== SHARED TOPOLOGY SVG RENDERER (CH 06 + 3D FALLBACK) ==================== */
+  function renderTopoSvgInto(svg, W, H, zoom, res, c, isStage) {
+    if (!res) return;
+    const bn = res.bottleneck;
+    const pulse = (id) => id === bn ? c.bad : c.cyan;
+    let out = '';
+
+    if (zoom === 'die') {
+      out += `<text x="16" y="24" font-size="14" font-weight="700" fill="${c.ink}">GPU Die Architecture (Intra-Chip)</text>`;
+      out += `<rect x="60" y="42" width="400" height="154" rx="14" fill="${c.surface2}" stroke="${c.line}" stroke-width="2"/>`;
+      out += `<rect x="74" y="58" width="60" height="120" rx="6" fill="${c.ok}" fill-opacity="0.22" stroke="${c.ok}"/>`;
+      out += `<text x="104" y="123" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">HBM3e</text>`;
+      out += `<rect x="386" y="58" width="60" height="120" rx="6" fill="${c.ok}" fill-opacity="0.22" stroke="${c.ok}"/>`;
+      out += `<text x="416" y="123" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">HBM3e</text>`;
+      out += `<rect x="148" y="56" width="224" height="58" rx="8" fill="${c.indigo}" fill-opacity="0.18" stroke="${c.indigo}"/>`;
+      out += `<text x="260" y="90" text-anchor="middle" font-size="14" font-weight="700" fill="${c.ink}">SM Tensor Cores</text>`;
+      out += `<rect x="148" y="122" width="224" height="28" rx="6" fill="${c.cyan}" fill-opacity="0.2" stroke="${c.cyan}"/>`;
+      out += `<text x="260" y="141" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">L2 Cache</text>`;
+      out += `<rect x="148" y="158" width="224" height="26" rx="6" fill="${c.warn}" fill-opacity="0.24" stroke="${c.warn}"/>`;
+      out += `<text x="260" y="176" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">NVLink SERDES (900 GB/s)</text>`;
+    } else if (zoom === 'node') {
+      out += `<text x="16" y="24" font-size="14" font-weight="700" fill="${c.ink}">8-GPU HGX / NVSwitch Baseboard (900 GB/s NVLink)</text>`;
+      const swCol = bn === 'nvswitch' || bn === 'alpha-latency' ? c.bad : c.cyan;
+      out += `<rect x="180" y="94" width="160" height="36" rx="9" fill="${swCol}" fill-opacity="0.22" stroke="${swCol}" stroke-width="2.5"/>`;
+      out += `<text x="260" y="117" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">NVSwitch Fabric</text>`;
+      for (let i = 0; i < 8; i++) {
+        const row = i < 4 ? 0 : 1;
+        const col = i % 4;
+        const gx = 46 + col * 124;
+        const gy = row === 0 ? 44 : 158;
+        out += `<line x1="${gx + 36}" y1="${row === 0 ? gy + 30 : gy}" x2="260" y2="${row === 0 ? 94 : 130}" stroke="${swCol}" stroke-width="2.2"/>`;
+        out += `<rect x="${gx}" y="${gy}" width="72" height="30" rx="7" fill="${c.surface}" stroke="${c.line}" stroke-width="1.5"/>`;
+        out += `<text x="${gx + 36}" y="${gy + 20}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">GPU ${i}</text>`;
+      }
+    } else {
+      out += `<text x="16" y="24" font-size="14" font-weight="700" fill="${c.ink}">Dual-Node 16-GPU Cluster (NVSwitch + InfiniBand/RDMA)</text>`;
+      const nicBad = bn === 'nic' || bn === 'pcie-bounce' || bn === 'alpha-latency';
+      const nicCol = nicBad ? c.bad : c.warn;
+      [0, 1].forEach(ni => {
+        const nx = 14 + ni * 276;
+        out += `<rect x="${nx}" y="42" width="216" height="108" rx="11" fill="${c.surface2}" stroke="${c.line}" stroke-width="1.5"/>`;
+        out += `<text x="${nx + 108}" y="62" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">Node ${ni} · 8× NVSwitch</text>`;
+        out += `<rect x="${nx + 28}" y="74" width="160" height="26" rx="6" fill="${c.cyan}" fill-opacity="0.2" stroke="${c.cyan}"/>`;
+        out += `<text x="${nx + 108}" y="92" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">900 GB/s NVLink</text>`;
+        out += `<rect x="${nx + 28}" y="112" width="160" height="28" rx="6" fill="${nicCol}" fill-opacity="0.24" stroke="${nicCol}" stroke-width="${nicBad ? 2.5 : 1.5}"/>`;
+        out += `<text x="${nx + 108}" y="131" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">NIC ${ni}: ${res.effectiveNicB.toFixed(0)} GB/s</text>`;
+      });
+      // Spine bridge
+      out += `<line x1="122" y1="140" x2="260" y2="176" stroke="${nicCol}" stroke-width="${nicBad ? 4 : 2.5}"/>`;
+      out += `<line x1="398" y1="140" x2="260" y2="176" stroke="${nicCol}" stroke-width="${nicBad ? 4 : 2.5}"/>`;
+      out += `<rect x="100" y="172" width="320" height="34" rx="8" fill="${nicCol}" fill-opacity="0.22" stroke="${nicCol}" stroke-width="2"/>`;
+      out += `<text x="260" y="194" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">${res.rdma ? 'InfiniBand Spine (GPUDirect RDMA)' : 'Host CPU DRAM Bounce (No RDMA!)'}</text>`;
+    }
+    svg.setAttribute('viewBox', '0 0 520 225');
+    svg.innerHTML = out;
+  }
+
+  /* ==================== CHAPTER 06 LAB (SIMULATION 2) ==================== */
+  (function initCh6() {
+    const zoomEl = $('sim2-zoom'), scopeEl = $('sim2-scope'), workEl = $('sim2-work'),
+          algoEl = $('sim2-algo'), msgEl = $('sim2-msg'), rdmaEl = $('sim2-rdma');
+    const presets = document.querySelectorAll('.sim2-preset');
+
+    function syncSim2() {
+      sim2.zoom = zoomEl.value;
+      sim2.scope = scopeEl.value;
+      sim2.workload = workEl.value;
+      sim2.algo = algoEl.value;
+      sim2.msgBytes = Number(msgEl.value);
+      sim2.rdma = rdmaEl.value === 'on';
+      sim2.result = M.evaluateTopology(sim2);
+      const r = sim2.result;
+
+      $('sim2-zoom-lbl').textContent = sim2.zoom === 'die' ? 'GPU Die' : sim2.zoom === 'node' ? 'NVSwitch Node' : 'Dual-Node IB';
+      $('sim2-scope-lbl').textContent = sim2.scope === 'intra-node' ? 'Intra-node (8 GPUs)' : 'Cross-node (16 GPUs)';
+      $('sim2-work-lbl').textContent = sim2.workload === 'TP' ? 'TP (160 ops/step)' : 'Single AllReduce';
+      $('sim2-algo-lbl').textContent = sim2.algo;
+      $('sim2-msg-lbl').textContent = fmtBytes(sim2.msgBytes);
+      $('sim2-rdma-lbl').textContent = sim2.rdma ? 'Enabled' : 'CPU Bounce';
+
+      const c = getColors();
+      renderTopoSvgInto($('sim2-svg'), 520, 225, sim2.zoom, r, c, false);
+
+      $('sim2-stats').innerHTML =
+        `<div class="stat bad"><b>${r.bottleneckLabel.split('(')[0].trim()}</b><span>Bottleneck Link</span></div>` +
+        `<div class="stat"><b>${r.ringMs.toFixed(3)} ms</b><span>Ring Time / Op</span></div>` +
+        `<div class="stat ok"><b>${r.treeMs.toFixed(3)} ms</b><span>Tree Time / Op</span></div>` +
+        `<div class="stat warn"><b>${r.totalStepCommMs.toFixed(2)} ms</b><span>Total Step Comm (${r.numOps} ops)</span></div>`;
+
+      $('sim2-formula').innerHTML =
+        `<b>Scope:</b> N=${r.N}, B_eff=${r.effectiveB.toFixed(1)} GB/s, α_eff=${r.effectiveAlpha.toFixed(1)} µs · ` +
+        `<b>Active (${r.algo}):</b> ${r.activeOpMs.toFixed(4)} ms/op (${r.alphaSharePct.toFixed(1)}% α-latency share).`;
+      $('sim2-warn-txt').textContent = r.warning || 'Intra-node NVSwitch (900 GB/s) handles bandwidth-bound collectives cleanly without saturating inter-node links.';
+
+      // Sync 3D stage HUD topo pane too
+      $('hud-topo-title').textContent = sim2.zoom === 'die' ? 'GPU Die Silicon' : sim2.zoom === 'node' ? '8-GPU NVSwitch Node' : 'Dual-Node 16-GPU IB Cluster';
+      $('hud-topo-bn').textContent = r.bottleneck === 'nic' ? '50 GB/s NIC' : r.bottleneck === 'pcie-bounce' ? 'CPU Bounce' : r.bottleneck === 'alpha-latency' ? 'α Latency' : 'NVSwitch';
+      $('hud-topo-ring').textContent = r.ringMs.toFixed(3) + ' ms';
+      $('hud-topo-tree').textContent = r.treeMs.toFixed(3) + ' ms';
+      $('hud-topo-note').textContent = r.warning || r.bottleneckLabel;
+
+      document.querySelectorAll('.topo-zoom-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.zoom === sim2.zoom)));
+      if (stageState.world && stageState.sceneMode === 'topology') {
+        stageState.world.update({ sceneMode: 'topology', topoZoom: sim2.zoom, topoResult: r }, false);
+      }
+      if (stageState.sceneMode === 'topology' && (!stageState.webglOk || stageState.view === '2d')) {
+        render2DStage();
+      }
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => {
+      presets.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      const p = b.dataset.preset;
+      if (p === 'happy') {
+        zoomEl.value = 'node'; scopeEl.value = 'intra-node'; workEl.value = 'TP'; algoEl.value = 'Ring'; msgEl.value = '16000000'; rdmaEl.value = 'on';
+      } else if (p === 'fail64k') {
+        zoomEl.value = 'cluster'; scopeEl.value = 'cross-node'; workEl.value = 'AllReduce'; algoEl.value = 'Ring'; msgEl.value = '64000'; rdmaEl.value = 'on';
+      } else if (p === 'failtp') {
+        zoomEl.value = 'cluster'; scopeEl.value = 'cross-node'; workEl.value = 'TP'; algoEl.value = 'Ring'; msgEl.value = '16000000'; rdmaEl.value = 'on';
+      } else {
+        zoomEl.value = 'cluster'; scopeEl.value = 'cross-node'; workEl.value = 'AllReduce'; algoEl.value = 'Ring'; msgEl.value = '256000000'; rdmaEl.value = 'off';
+      }
+      syncSim2();
+    }));
+
+    [zoomEl, scopeEl, workEl, algoEl, msgEl, rdmaEl].forEach(el => el.addEventListener('change', () => {
+      presets.forEach(x => x.setAttribute('aria-pressed', 'false'));
+      syncSim2();
+    }));
+    $('sim2-reset').addEventListener('click', () => {
+      presets.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.preset === 'happy')));
+      zoomEl.value = 'node'; scopeEl.value = 'intra-node'; workEl.value = 'TP'; algoEl.value = 'Ring'; msgEl.value = '16000000'; rdmaEl.value = 'on';
+      syncSim2();
+    });
+    $('sim2-to-3d').addEventListener('click', () => {
+      stageState.sceneMode = 'topology';
+      syncStageVisibility();
+      syncSim2();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    document.querySelectorAll('.topo-zoom-btn').forEach(b => b.addEventListener('click', () => {
+      presets.forEach(x => x.setAttribute('aria-pressed', 'false'));
+      zoomEl.value = b.dataset.zoom;
+      if (b.dataset.zoom === 'cluster') scopeEl.value = 'cross-node';
+      else scopeEl.value = 'intra-node';
+      syncSim2();
+    }));
+    window.addEventListener('learn:theme', syncSim2);
+    syncSim2();
+  })();
+
+  /* ==================== CHAPTER 07 LAB (DDP vs FSDP) ==================== */
+  (function initCh7() {
+    const stratEl = $('ch7-strat'), pEl = $('ch7-p'), nEl = $('ch7-n');
+    function render() {
+      const strat = stratEl.value;
+      const P_B = Number(pEl.value); // billions
+      const N = Number(nEl.value);
+      $('ch7-strat-lbl').textContent = strat;
+      $('ch7-p-lbl').textContent = P_B + 'B';
+      $('ch7-n-lbl').textContent = String(N);
+
+      const wGB = strat === 'FSDP' ? (2 * P_B) / N : 2 * P_B;
+      const gGB = (strat === 'ZeRO-2' || strat === 'FSDP') ? (2 * P_B) / N : 2 * P_B;
+      const optGB = strat === 'DDP' ? 12 * P_B : (12 * P_B) / N;
+      const totalGB = wGB + gGB + optGB;
+      const commFactor = strat === 'FSDP' ? 3 * ((N - 1) / N) : 2 * ((N - 1) / N);
+      const commGB = commFactor * (2 * P_B);
+
+      const c = getColors();
+      const maxMem = Math.max(16 * P_B, totalGB);
+      const barW = x => Math.max(2, (x / maxMem) * 340);
+      const svg = $('ch7-svg');
+      let out = `<text x="14" y="24" font-size="13.5" font-weight="700" fill="${c.ink}">Per-GPU State Memory (${P_B}B BF16 + FP32 AdamW, N = ${N})</text>`;
+
+      const items = [
+        { lbl: 'DDP Baseline', w: 2 * P_B, g: 2 * P_B, o: 12 * P_B, y: 46 },
+        { lbl: strat + ' Active', w: wGB, g: gGB, o: optGB, y: 118 }
+      ];
+      svg.setAttribute('viewBox', '0 0 520 205');
+      items.forEach(it => {
+        const tot = it.w + it.g + it.o;
+        const ww = barW(it.w), gw = barW(it.g), ow = barW(it.o);
+        out += `<text x="14" y="${it.y + 19}" font-size="13.5" font-weight="700" fill="${c.ink}">${it.lbl}</text>`;
+        out += `<rect x="140" y="${it.y}" width="${ww.toFixed(1)}" height="26" rx="4" fill="${c.indigo}" opacity="0.88"/>`;
+        out += `<rect x="${(140 + ww).toFixed(1)}" y="${it.y}" width="${gw.toFixed(1)}" height="26" rx="4" fill="${c.warn}" opacity="0.88"/>`;
+        out += `<rect x="${(140 + ww + gw).toFixed(1)}" y="${it.y}" width="${ow.toFixed(1)}" height="26" rx="4" fill="${c.cyan}" opacity="0.88"/>`;
+        out += `<text x="14" y="${it.y + 46}" font-size="13.5" font-weight="700" fill="${c.ink}">Total: ${tot.toFixed(2)} GB/GPU (W ${it.w.toFixed(2)} + G ${it.g.toFixed(2)} + Opt ${it.o.toFixed(2)})</text>`;
+      });
+      svg.innerHTML = out;
+
+      $('ch7-stats').innerHTML =
+        `<div class="stat ok"><b>${totalGB.toFixed(1)} GB</b><span>State Memory / GPU</span></div>` +
+        `<div class="stat indigo"><b>${((16 * P_B) / totalGB).toFixed(1)}×</b><span>Memory Reduction vs DDP</span></div>` +
+        `<div class="stat warn"><b>${commGB.toFixed(1)} GB</b><span>Collective Volume / GPU (${(commFactor / (2 * (N - 1) / N)).toFixed(1)}× DDP)</span></div>`;
+      $('ch7-formula').innerHTML =
+        `<b>Memory/GPU:</b> W=${wGB.toFixed(2)} + G=${gGB.toFixed(2)} + Opt=${optGB.toFixed(2)} = <b>${totalGB.toFixed(2)} GB</b> · ` +
+        `<b>Collective bytes/GPU:</b> ${strat === 'FSDP' ? '3((N−1)/N)M' : '2((N−1)/N)M'} = <b>${commGB.toFixed(1)} GB</b>.`;
+    }
+    [stratEl, pEl, nEl].forEach(el => el.addEventListener('change', render));
+    nEl.addEventListener('input', render);
+    $('ch7-reset').addEventListener('click', () => { stratEl.value = 'FSDP'; pEl.value = '70'; nEl.value = '16'; render(); });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== CHAPTER 08 LAB (SIMULATION 3) ==================== */
+  (function initCh8() {
+    const modeEl = $('sim3-mode'), pEl = $('sim3-p'), mEl = $('sim3-m'),
+          ovEl = $('sim3-ov'), skEl = $('sim3-sk'), cnEl = $('sim3-cn');
+    const presets = document.querySelectorAll('.sim3-preset');
+
+    function render() {
+      const mode = modeEl.value;
+      const p = Number(pEl.value), m = Number(mEl.value);
+      const ov = Number(ovEl.value), sk = Number(skEl.value);
+      const cn = cnEl.value === 'on';
+
+      $('sim3-mode-lbl').textContent = mode;
+      $('sim3-p-lbl').textContent = String(p);
+      $('sim3-m-lbl').textContent = String(m);
+      $('sim3-ov-lbl').textContent = ov + '%';
+      $('sim3-sk-lbl').textContent = sk.toFixed(1) + '×';
+      $('sim3-cn-lbl').textContent = cn ? 'NIC 50 GB/s' : 'NVSwitch';
+
+      const truthEl = $('sim3-truth');
+      if (mode === 'PP') {
+        truthEl.className = 'truth-badge t-derived';
+        truthEl.textContent = 'Derived · GPipe (p−1)/(m+p−1)';
+      } else {
+        truthEl.className = 'truth-badge t-illustrative';
+        truthEl.textContent = 'Illustrative · Synthetic Durations';
+      }
+
+      const tl = M.buildParallelTimeline({ mode, p, m, overlapPct: ov, epSkew: sk, crossNode: cn });
+      const c = getColors();
+      const svg = $('sim3-svg');
+      const scaleX = 342 / Math.max(1, tl.totalTime);
+      const rowH = 26;
+      const rowPitch = 34;
+      const svgH = Math.max(145, 42 + tl.rows.length * rowPitch + 6);
+      svg.setAttribute('viewBox', `0 0 520 ${svgH}`);
+
+      let out = `<text x="14" y="22" font-size="14" font-weight="700" fill="${c.ink}">${mode} Execution Timeline (Total = ${tl.totalTime.toFixed(1)} ms)</text>`;
+      tl.rows.forEach((rw, idx) => {
+        const y = 42 + idx * rowPitch;
+        out += `<text x="14" y="${y + rowH * 0.68}" font-size="13.5" font-weight="700" fill="${c.ink}">${rw.label}</text>`;
+        rw.segs.forEach(sg => {
+          const sx = 162 + sg.x * scaleX;
+          const sw = Math.max(3, sg.w * scaleX);
+          const col = sg.kind === 'comp' ? c.indigo : sg.kind === 'comm' ? c.cyan : sg.kind === 'warn' ? c.warn : sg.kind === 'bad' ? c.bad : c.line;
+          const op = sg.kind === 'bubble' ? '0.4' : '0.88';
+          out += `<rect x="${sx.toFixed(1)}" y="${y}" width="${sw.toFixed(1)}" height="${rowH}" rx="4" fill="${col}" fill-opacity="${op}" stroke="${c.surface}" stroke-width="1"><title>${sg.text}</title></rect>`;
+          const minNeeded = sg.text.length * 8.6 + 10;
+          if (sw >= minNeeded) {
+            out += `<text x="${(sx + sw / 2).toFixed(1)}" y="${(y + rowH * 0.68).toFixed(1)}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${sg.kind === 'bubble' ? c.ink : c.onAccent}">${sg.text}</text>`;
+          }
+        });
+      });
+      svg.innerHTML = out;
+
+      $('sim3-stats').innerHTML =
+        `<div class="stat"><b>${tl.totalTime.toFixed(1)} ms</b><span>Step Duration</span></div>` +
+        `<div class="stat bad"><b>${tl.exposedCommMs.toFixed(1)} ms</b><span>Exposed Comm / Idle</span></div>` +
+        `<div class="stat ${mode === 'PP' && tl.bubbleFrac > 0.25 ? 'bad' : 'ok'}"><b>${mode === 'PP' ? (tl.bubbleFrac * 100).toFixed(2) + '%' : ((tl.exposedCommMs / tl.totalTime) * 100).toFixed(1) + '%'}</b><span>${mode === 'PP' ? 'GPipe Bubble (p−1)/(m+p−1)' : 'Exposed Overhead %'}</span></div>`;
+      $('sim3-formula').innerHTML = `<b>${mode}:</b> ${tl.formulaText}. ${tl.summary}`;
+    }
+
+    presets.forEach(b => b.addEventListener('click', () => {
+      presets.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      const pr = b.dataset.preset;
+      if (pr === 'pp-happy') { modeEl.value = 'PP'; pEl.value = '4'; mEl.value = '16'; cnEl.value = 'off'; }
+      else if (pr === 'pp-bubble') { modeEl.value = 'PP'; pEl.value = '4'; mEl.value = '4'; cnEl.value = 'off'; }
+      else if (pr === 'ep-skew') { modeEl.value = 'EP'; skEl.value = '2.6'; cnEl.value = 'off'; }
+      else { modeEl.value = 'TP'; cnEl.value = 'on'; }
+      render();
+    }));
+
+    [modeEl, pEl, mEl, ovEl, skEl, cnEl].forEach(el => {
+      el.addEventListener('change', () => { presets.forEach(x => x.setAttribute('aria-pressed', 'false')); render(); });
+      el.addEventListener('input', () => { presets.forEach(x => x.setAttribute('aria-pressed', 'false')); render(); });
+    });
+    $('sim3-reset').addEventListener('click', () => {
+      presets.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.preset === 'pp-bubble')));
+      modeEl.value = 'PP'; pEl.value = '4'; mEl.value = '4'; ovEl.value = '75'; skEl.value = '2.4'; cnEl.value = 'off';
+      render();
+    });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== CHAPTER 09 LAB (SCALING WALL) ==================== */
+  (function initCh9() {
+    const nEl = $('ch9-n'), cEl = $('ch9-c'), gEl = $('ch9-g'), ovEl = $('ch9-ov');
+    function render() {
+      const N = Number(nEl.value);
+      const singleComp = Number(cEl.value);
+      const gradMB = Number(gEl.value);
+      const ov = Number(ovEl.value);
+      $('ch9-n-lbl').textContent = N + ' GPUs';
+      $('ch9-c-lbl').textContent = singleComp + ' ms';
+      $('ch9-g-lbl').textContent = gradMB + ' MB';
+      $('ch9-ov-lbl').textContent = ov + '%';
+
+      const counts = [2, 4, 8, 16, 32, 64];
+      const pts = counts.map(n => M.scalingEfficiency({ N: n, singleGpuCompMs: singleComp, gradMB, overlapPct: ov }));
+      const sel = pts.find(x => x.N === N);
+
+      const c = getColors();
+      const maxMs = Math.max(...pts.map(x => x.stepMs), 10);
+      const svg = $('ch9-svg');
+      let out = `<text x="14" y="22" font-size="13.5" font-weight="700" fill="${c.ink}">Step Time (ms) &amp; Scaling Efficiency across Node Boundary</text>`;
+
+      pts.forEach((pt, idx) => {
+        const bx = 30 + idx * 78;
+        const compH = Math.max(3, (pt.compMs / maxMs) * 125);
+        const commH = Math.max(0, (pt.exposedCommMs / maxMs) * 125);
+        const yBase = 170;
+        const isSel = pt.N === N;
+        if (isSel) {
+          out += `<rect x="${bx - 6}" y="36" width="60" height="156" rx="8" fill="${c.accentSoft}" stroke="${c.accent}" stroke-width="1.5"/>`;
+        }
+        out += `<rect x="${bx}" y="${(yBase - compH).toFixed(1)}" width="48" height="${compH.toFixed(1)}" rx="3" fill="${c.indigo}" opacity="0.9"/>`;
+        if (commH > 0.5) {
+          out += `<rect x="${bx}" y="${(yBase - compH - commH).toFixed(1)}" width="48" height="${commH.toFixed(1)}" rx="3" fill="${pt.crossNode ? c.bad : c.warn}" opacity="0.9"/>`;
+        }
+        out += `<text x="${bx + 24}" y="${Math.max(48, yBase - compH - commH - 6).toFixed(1)}" text-anchor="middle" font-size="13.5" font-weight="700" fill="${c.ink}">${pt.stepMs.toFixed(0)}ms</text>`;
+        out += `<text x="${bx + 24}" y="188" text-anchor="middle" font-size="13.5" font-weight="700" fill="${pt.crossNode ? c.bad : c.ink}">${pt.N} GPU</text>`;
+      });
+      svg.innerHTML = out;
+
+      const p8 = pts.find(x => x.N === 8);
+      const p16 = pts.find(x => x.N === 16);
+      $('ch9-stats').innerHTML =
+        `<div class="stat"><b>${sel.stepMs.toFixed(1)} ms</b><span>Step Time (${N} GPUs)</span></div>` +
+        `<div class="stat ${sel.efficiencyPct < 60 ? 'bad' : 'ok'}"><b>${sel.efficiencyPct.toFixed(1)}%</b><span>Scaling Efficiency η</span></div>` +
+        `<div class="stat indigo"><b>${sel.speedup.toFixed(2)}×</b><span>Speedup vs 1 GPU</span></div>` +
+        `<div class="stat ${p16.stepMs > p8.stepMs ? 'bad' : 'ok'}"><b>${p8.stepMs.toFixed(1)} → ${p16.stepMs.toFixed(1)} ms</b><span>8 → 16 GPU Node Cliff</span></div>`;
+      $('ch9-formula').innerHTML =
+        `<b>${N} GPUs (${sel.crossNode ? '50 GB/s NIC' : '900 GB/s NVSwitch'}):</b> ` +
+        `T<sub>comp</sub> = ${sel.compMs.toFixed(1)} ms, Exposed Comm = <b>${sel.exposedCommMs.toFixed(1)} ms</b> (raw ${sel.rawCommMs.toFixed(1)} ms @ ${ov}% overlap) → ` +
+        `η = ${sel.compMs.toFixed(1)} / ${sel.stepMs.toFixed(1)} = <b>${sel.efficiencyPct.toFixed(1)}%</b>.`;
+    }
+    [nEl, cEl, gEl, ovEl].forEach(el => { el.addEventListener('change', render); el.addEventListener('input', render); });
+    $('ch9-reset').addEventListener('click', () => { nEl.value = '16'; cEl.value = '120'; gEl.value = '1200'; ovEl.value = '60'; render(); });
+    window.addEventListener('learn:theme', render);
+    render();
+  })();
+
+  /* ==================== STAGE + SIM 1 EVENT BINDINGS ==================== */
+  function clearSim1Presets() {
+    document.querySelectorAll('.sim1-preset').forEach(x => x.setAttribute('aria-pressed', 'false'));
+  }
+
+  document.querySelectorAll('.hud-n').forEach(b => b.addEventListener('click', () => {
+    stopPlay(); clearSim1Presets(); sim1.N = Number(b.dataset.n); sim1.round = 0; sim1.selectedTransferId = null; syncAllStepperUI(true);
+  }));
+  document.querySelectorAll('.hud-algo').forEach(b => b.addEventListener('click', () => {
+    stopPlay(); clearSim1Presets(); sim1.algorithm = b.dataset.algo; sim1.round = 0; sim1.selectedTransferId = null; syncAllStepperUI(true);
+  }));
+  document.querySelectorAll('.hud-coll').forEach(b => b.addEventListener('click', () => {
+    stopPlay(); clearSim1Presets(); sim1.collective = b.dataset.coll; sim1.round = 0; sim1.selectedTransferId = null; syncAllStepperUI(true);
+  }));
+
+  function stepPrev() { stopPlay(); clearSim1Presets(); if (sim1.round > 0) { sim1.round--; sim1.selectedTransferId = null; syncAllStepperUI(false); } }
+  function stepNext() { stopPlay(); clearSim1Presets(); if (sim1.round < sim1.trace.totalRounds) { sim1.round++; sim1.selectedTransferId = null; syncAllStepperUI(false); } }
+  function resetSim1() {
+    stopPlay();
+    sim1.N = 8; sim1.collective = 'AllReduce'; sim1.algorithm = 'Ring';
+    sim1.S_MB = 256; sim1.alpha_us = 1.5; sim1.B_GBs = 900;
+    sim1.round = 0; sim1.selectedTransferId = null;
+    clearSim1Presets();
+    syncAllStepperUI(true);
+  }
+
+  $('hud-prev').addEventListener('click', stepPrev);
+  $('hud-next').addEventListener('click', stepNext);
+  $('hud-play').addEventListener('click', togglePlay);
+  $('hud-reset').addEventListener('click', resetSim1);
+  $('sim1-prev').addEventListener('click', stepPrev);
+  $('sim1-next').addEventListener('click', stepNext);
+  $('sim1-play').addEventListener('click', togglePlay);
+  $('sim1-reset').addEventListener('click', resetSim1);
+
+  $('sim1-n').addEventListener('change', e => { stopPlay(); clearSim1Presets(); sim1.N = Number(e.target.value); sim1.round = 0; sim1.selectedTransferId = null; syncAllStepperUI(true); });
+  $('sim1-coll').addEventListener('change', e => { stopPlay(); clearSim1Presets(); sim1.collective = e.target.value; sim1.round = 0; sim1.selectedTransferId = null; syncAllStepperUI(true); });
+  $('sim1-algo').addEventListener('change', e => { stopPlay(); clearSim1Presets(); sim1.algorithm = e.target.value; sim1.round = 0; sim1.selectedTransferId = null; syncAllStepperUI(true); });
+  $('sim1-s').addEventListener('input', e => { clearSim1Presets(); sim1.S_MB = Number(e.target.value); syncAllStepperUI(false); });
+  $('sim1-a').addEventListener('input', e => { clearSim1Presets(); sim1.alpha_us = Number(e.target.value); syncAllStepperUI(false); });
+  $('sim1-b').addEventListener('input', e => { clearSim1Presets(); sim1.B_GBs = Number(e.target.value); syncAllStepperUI(false); });
+
+  document.querySelectorAll('.sim1-preset').forEach(b => b.addEventListener('click', () => {
+    stopPlay();
+    document.querySelectorAll('.sim1-preset').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const p = b.dataset.preset;
+    if (p === 'happy') { sim1.N = 8; sim1.collective = 'AllReduce'; sim1.algorithm = 'Ring'; sim1.S_MB = 256; sim1.alpha_us = 1.5; sim1.B_GBs = 900; sim1.round = 1; }
+    else if (p === 'fail') { sim1.N = 16; sim1.collective = 'AllReduce'; sim1.algorithm = 'Ring'; sim1.S_MB = 1; sim1.alpha_us = 8.0; sim1.B_GBs = 50; sim1.round = 1; }
+    else { sim1.N = 2; sim1.collective = 'AllReduce'; sim1.algorithm = 'Ring'; sim1.S_MB = 64; sim1.alpha_us = 1.5; sim1.B_GBs = 900; sim1.round = 1; }
+    sim1.selectedTransferId = null;
+    syncAllStepperUI(true);
+  }));
+
+  $('v-3d').addEventListener('click', () => { if (stageState.webglOk) { stageState.view = '3d'; syncStageVisibility(); } });
+  $('v-2d').addEventListener('click', () => { stageState.view = '2d'; syncStageVisibility(); });
+  $('sc-col').addEventListener('click', () => {
+    stageState.sceneMode = 'collectives';
+    syncStageVisibility();
+    if (stageState.world) stageState.world.update({ sceneMode: 'collectives', trace: sim1.trace, round: sim1.round, animU: sim1.animU, selectedTransferId: sim1.selectedTransferId }, true);
+  });
+  $('sc-topo').addEventListener('click', () => {
+    stageState.sceneMode = 'topology';
+    syncStageVisibility();
+    if (stageState.world) stageState.world.update({ sceneMode: 'topology', topoZoom: sim2.zoom, topoResult: sim2.result }, true);
+  });
+
+  // Space-key guard ignoring focused buttons/inputs/links
+  document.addEventListener('keydown', e => {
+    const tgt = e.target instanceof Element ? e.target : null;
+    if (tgt && tgt.closest('input,select,textarea,[contenteditable]')) return;
+    if (e.key === ' ') {
+      if (tgt && tgt.closest('button,a,summary,[role="button"],[role="link"],[role="tab"]')) return;
+      e.preventDefault();
+      togglePlay();
+    }
+  });
+
+  /* ==================== SCROLL SPY ==================== */
+  (function initScrollSpy() {
+    const links = [...document.querySelectorAll('nav.rail a')];
+    const mobLinks = [...document.querySelectorAll('#mob-nav a')];
+    const secs = [...document.querySelectorAll('main section[id]')];
+    let cur = null, tick = 0;
+    function upd() {
+      tick = 0;
+      const line = innerHeight * 0.34;
+      let act = null;
+      for (const s of secs) {
+        if (s.getBoundingClientRect().top <= line) act = s;
+        else break;
+      }
+      if ((window.innerHeight + window.scrollY) >= document.documentElement.scrollHeight - 24 && secs.length) {
+        act = secs[secs.length - 1];
+      }
+      if (act === cur) return;
+      cur = act;
+      const id = act ? '#' + act.id : '';
+      links.forEach(l => l.classList.toggle('on', !!id && l.getAttribute('href') === id));
+      mobLinks.forEach(l => l.classList.toggle('on', !!id && l.getAttribute('href') === id));
+    }
+    addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(upd); }, { passive: true });
+    addEventListener('resize', upd);
+    upd();
+  })();
+
+  /* ==================== INIT DATA + 3D MODULE (WITH GRACEFUL 2D FALLBACK) ==================== */
+  syncAllStepperUI(false);
+  syncStageVisibility();
+
+  window.addEventListener('learn:theme', () => {
+    if (stageState.world) stageState.world.retheme();
+    if (!stageState.webglOk || stageState.view === '2d') render2DStage();
+  });
+
+  (async function boot3D() {
+    try {
+      const probe = document.createElement('canvas');
+      if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) throw new Error('WebGL off');
+      const mod = await Promise.race([
+        import('./scene3d.js'),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('3D load timeout')), 6500))
+      ]);
+      stageState.world = mod.initCollectives3D({
+        canvas: $('c3d'),
+        labelsLayer: $('labels'),
+        tooltipEl: $('tip'),
+        onSelectTransfer: tf => selectTransferById(tf.id, true)
+      });
+      stageState.webglOk = true;
+      syncStageVisibility();
+      stageState.world.update({
+        sceneMode: stageState.sceneMode,
+        trace: sim1.trace,
+        round: sim1.round,
+        animU: sim1.animU,
+        selectedTransferId: sim1.selectedTransferId,
+        topoZoom: sim2.zoom,
+        topoResult: sim2.result
+      }, true);
+    } catch (err) {
+      stageState.webglOk = false;
+      stageState.view = '2d';
+      syncStageVisibility();
+    }
+  })();
+
+  window.__gpuCollectives = {
+    getState: () => ({ sim1, sim2, stageState }),
+    selectTransferById
+  };
+})();
+</script>
+</body>
+</html>
