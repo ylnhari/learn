@@ -24,20 +24,22 @@
     <li class="grp">FRAME &amp; ROUTE</li>
     <li><a href="#problem"><b>01</b>Problem &amp; NFRs</a></li>
     <li><a href="#architecture"><b>02</b>Architecture</a></li>
-    <li><a href="#data-split"><b>03</b>Structured vs. RAG</a></li>
+    <li><a href="#structured-qa"><b>03</b>Structured questions</a></li>
+    <li><a href="#data-split"><b>04</b>Structured vs. RAG</a></li>
     <li class="grp">GOVERNANCE &amp; SKILLS</li>
-    <li><a href="#terminology"><b>04</b>Terminology &amp; KG</a></li>
-    <li><a href="#metric-catalog"><b>05</b>Metric catalog</a></li>
-    <li><a href="#skills"><b>06</b>Skills &amp; disclosure</a></li>
-    <li><a href="#tools"><b>07</b>8 tool kinds</a></li>
+    <li><a href="#terminology"><b>05</b>Terminology &amp; KG</a></li>
+    <li><a href="#metric-catalog"><b>06</b>Metric catalog</a></li>
+    <li><a href="#skills"><b>07</b>Skills &amp; disclosure</a></li>
+    <li><a href="#method-skills"><b>08</b>Procedure skills</a></li>
+    <li><a href="#tools"><b>09</b>8 tool kinds</a></li>
     <li class="grp">STATE &amp; TRUST</li>
-    <li><a href="#context"><b>08</b>Context budgets</a></li>
-    <li><a href="#checkpointing"><b>09</b>6 checkpoints</a></li>
-    <li><a href="#access-guardrails"><b>10</b>Access &amp; guardrails</a></li>
-    <li><a href="#evals"><b>11</b>Eval &amp; observability</a></li>
+    <li><a href="#context"><b>10</b>Context budgets</a></li>
+    <li><a href="#checkpointing"><b>11</b>6 checkpoints</a></li>
+    <li><a href="#access-guardrails"><b>12</b>Access &amp; guardrails</a></li>
+    <li><a href="#evals"><b>13</b>Eval &amp; observability</a></li>
     <li class="grp">TRACE &amp; CHEAT SHEET</li>
-    <li><a href="#worked-example"><b>12</b>Worked P/E trace</a></li>
-    <li><a href="#interview"><b>13</b>First 5m cheat sheet</a></li>
+    <li><a href="#worked-example"><b>14</b>Worked P/E trace</a></li>
+    <li><a href="#interview"><b>15</b>First 5m cheat sheet</a></li>
     <li><a href="#sources"><b>REF</b>Sources &amp; glossary</a></li>
   </ol>
 </nav>
@@ -74,7 +76,7 @@
   </div>
 
   <div class="meta">
-    <span>13 sections</span>
+    <span>15 sections</span>
     <span>5 core interactives</span>
     <span>5 mini-labs</span>
     <span>Functional architecture</span>
@@ -85,7 +87,7 @@
 <noscript>
   <div class="case-card">
     <b>JavaScript is turned off.</b>
-    <p class="case-desc">All 13 functional sections, the NFR table, structured vs. RAG rules, <code>pe_ratio = price / eps_ttm</code> weighted harmonic mean proof (<code>18.18x</code> vs. naive <code>55.00x</code>), 8 tool kinds, 6 context slots, 6 checkpoint types, the 9-step Fund Y vs. benchmark trace, and the 10-bullet cheat sheet remain readable below. Interactive simulators require JavaScript.</p>
+    <p class="case-desc">All 15 functional sections, the NFR table, structured vs. RAG rules, <code>pe_ratio = price / eps_ttm</code> weighted harmonic mean proof (<code>18.18x</code> vs. naive <code>55.00x</code>), 8 tool kinds, 6 context slots, 6 checkpoint types, the 9-step Fund Y vs. benchmark trace, and the 10-bullet cheat sheet remain readable below. Interactive simulators require JavaScript.</p>
   </div>
 </noscript>
 
@@ -199,11 +201,45 @@
 
     <div class="failure"><b>Failure → decision.</b> Stopping identity checks at the gateway lets prompt injection leak across divisions inside shared tools. Propagate the caller’s OIDC/JWT identity through the orchestrator, skills, and tools straight into warehouse RLS and RAG ACL pre-filters.</div>
   </div>
+
+  <div class="lab sysdiag">
+    <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Router and orchestrator: how a question reaches the right skill</b></div>
+    <div class="svgbox"><svg id="route-svg" class="fsvg" role="img" aria-label="Router and orchestrator: how a question reaches the right skill"></svg></div>
+  </div>
 </section>
 
-<!-- SECTION 03: STRUCTURED VS UNSTRUCTURED -->
+<!-- SECTION 03: STRUCTURED QUESTIONS END TO END -->
+<section id="structured-qa">
+  <div class="sh"><span class="n">03</span><h2>Structured questions, end to end</h2></div>
+  <p class="cap">Most bank data is structured, so most questions are numbers with conditions: a threshold, a percentage, a market scenario. Pick a question and step through how every term becomes governed SQL.</p>
+
+  <div class="lab" id="sq-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Interactive</span>
+      <b>Question → resolved terms → semantic layer → governed SQL → answer</b>
+      <div class="preset-group">
+        <button id="sq-prev" type="button">◀ Prev</button>
+        <button id="sq-next" type="button">Next ▶</button>
+        <button id="sq-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="ev-toolbar">
+      <div class="ev-pick"><span class="ev-lbl">1. Question</span><div class="seg" id="sq-q-seg" role="group" aria-label="Select a structured question"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">2. Pipeline step</span><div class="seg" id="sq-step-seg" role="group" aria-label="Select a pipeline step"></div></div>
+    </div>
+    <div class="svgbox"><svg id="sq-svg" class="fsvg" role="img" aria-label="Structured question pipeline: resolve terms, semantic plan, governed SQL, validate, execute, answer"></svg></div>
+    <div class="trace-split">
+      <div class="trace-panel" id="sq-detail" aria-live="polite"></div>
+      <div class="trace-panel" id="sq-answer" aria-live="polite"></div>
+    </div>
+    <div id="sq-stats" class="metric-grid" aria-live="polite"></div>
+    <div class="failure"><b>Failure → decision.</b> Letting the model write SQL straight from “critical market conditions” invents a scenario. Resolve it to a versioned scenario in the catalog first, or ask.</div>
+  </div>
+</section>
+
+<!-- SECTION 04: STRUCTURED VS UNSTRUCTURED -->
 <section id="data-split">
-  <div class="sh"><span class="n">03</span><h2>Structured vs. unstructured data</h2></div>
+  <div class="sh"><span class="n">04</span><h2>Structured vs. unstructured data</h2></div>
   <p class="cap">Split workloads strictly by data shape: <b>number or filterable fact = query</b>; <b>explanation or rule = retrieve</b>. Never embed and RAG over warehouse table rows.</p>
 
   <div class="split-rule-grid">
@@ -281,7 +317,7 @@
 
 <!-- SECTION 04: TERMINOLOGY -->
 <section id="terminology">
-  <div class="sh"><span class="n">04</span><h2>Terminology, glossary &amp; knowledge graph</h2></div>
+  <div class="sh"><span class="n">05</span><h2>Terminology, glossary &amp; knowledge graph</h2></div>
   <p class="cap">Bankers use inconsistent phrasing and division-specific jargon. Run <code>resolve_terms</code> <b>FIRST</b> before planning queries, keep only the <b>top 20–50 terms</b> in the system prompt, and route failed matches to <b>steward-approved</b>, versioned synonym updates.</p>
 
   <div class="data-grid">
@@ -341,8 +377,14 @@
 
 <!-- SECTION 05: METRIC CATALOG -->
 <section id="metric-catalog">
-  <div class="sh"><span class="n">05</span><h2>Metric catalog</h2></div>
+  <div class="sh"><span class="n">06</span><h2>Metric catalog</h2></div>
   <p class="cap">The LLM never invents or remembers financial formulas. It calls the governed <a class="gl" href="#g-methodology-catalog">metric catalog</a> to fetch exact definitions, variants, aggregation rules, and version metadata.</p>
+
+  <div class="lab sysdiag">
+    <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Metric catalog: how one definition reaches every answer</b></div>
+    <div class="svgbox"><svg id="metric-svg" class="fsvg" role="img" aria-label="Metric catalog: how one definition reaches every answer"></svg></div>
+  </div>
+
 
   <div class="catalog-card" style="margin-top:16px">
     <div class="lab-head" style="margin-bottom:10px">
@@ -393,8 +435,14 @@
 
 <!-- SECTION 06: SKILLS -->
 <section id="skills">
-  <div class="sh"><span class="n">06</span><h2>Skills &amp; progressive disclosure</h2></div>
+  <div class="sh"><span class="n">07</span><h2>Skills &amp; progressive disclosure</h2></div>
   <p class="cap">Skills package domain expertise without bloating turn-0 context. Expose only lightweight headers filtered by division first; load full instructions on match and references only at the execution step.</p>
+
+  <div class="lab sysdiag">
+    <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Skill registry: what is exposed to the model, and when</b></div>
+    <div class="svgbox"><svg id="skillreg-svg" class="fsvg" role="img" aria-label="Skill registry: what is exposed to the model, and when"></svg></div>
+  </div>
+
 
   <div class="two-col-grid">
     <article class="schema-card">
@@ -462,10 +510,47 @@
   </div>
 </section>
 
+<!-- SECTION 08: METHODOLOGY SKILLS -->
+<section id="method-skills">
+  <div class="sh"><span class="n">08</span><h2>Domain procedures as skills</h2></div>
+  <p class="cap">Some questions need a bank methodology, not one query. A skill packages the procedure: its steps, the tools and metrics each step calls, the checkpoints, and the result.</p>
+
+  <div class="lab" id="ms-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Interactive</span>
+      <b>Skill procedure trace</b>
+      <div class="preset-group">
+        <button id="ms-prev" type="button">◀ Prev</button>
+        <button id="ms-next" type="button">Next ▶</button>
+        <button id="ms-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="ev-toolbar">
+      <div class="ev-pick"><span class="ev-lbl">1. Skill</span><div class="seg" id="ms-sk-seg" role="group" aria-label="Select a domain skill"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">2. Procedure step</span><div class="seg" id="ms-step-seg" role="group" aria-label="Select a procedure step"></div></div>
+    </div>
+    <div class="ms-ctl" id="ms-ctl"></div>
+    <div class="svgbox"><svg id="ms-svg" class="fsvg" role="img" aria-label="Skill system: router, skill loader, typed tools, sandbox, checkpoint, answer"></svg></div>
+    <div class="ms-cards" id="ms-cards"></div>
+    <div class="trace-split">
+      <div class="trace-panel" id="ms-detail" aria-live="polite"></div>
+      <div class="trace-panel" id="ms-result" aria-live="polite"></div>
+    </div>
+    <div id="ms-stats" class="metric-grid" aria-live="polite"></div>
+    <div class="failure"><b>Failure → decision.</b> Without a skill, the model improvises the stress method and every run differs. The skill fixes the order, tools and checkpoints; the sandbox does the arithmetic.</div>
+  </div>
+</section>
+
 <!-- SECTION 07: KINDS OF TOOLS (8) -->
 <section id="tools">
-  <div class="sh"><span class="n">07</span><h2>Kinds of tools (8)</h2></div>
+  <div class="sh"><span class="n">09</span><h2>Kinds of tools (8)</h2></div>
   <p class="cap">Every capability in the chatbot maps to one of <b>eight governed tool families</b>. All contracts share four invariants below.</p>
+
+  <div class="lab sysdiag">
+    <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Tool layer: how an agent call reaches governed data</b></div>
+    <div class="svgbox"><svg id="toolsys-svg" class="fsvg" role="img" aria-label="Tool layer: how an agent call reaches governed data"></svg></div>
+  </div>
+
 
   <div class="four-invariants">
     <div><span>Rule 1</span><b>Typed inputs</b><small>Strict JSON Schema + enums</small></div>
@@ -487,7 +572,7 @@
 
 <!-- SECTION 08: CONTEXT MANAGEMENT -->
 <section id="context">
-  <div class="sh"><span class="n">08</span><h2>Context management</h2></div>
+  <div class="sh"><span class="n">10</span><h2>Context management</h2></div>
   <p class="cap">Long sessions fail from context rot and numeric mutation unless context is partitioned into <b>six typed memory regions</b> with explicit <b>per-slot token budgets</b> and bounded <b>compression techniques</b>.</p>
 
   <div class="six-types-grid" aria-label="Six context memory types and per-slot budgets">
@@ -514,8 +599,14 @@
 
 <!-- SECTION 09: CHECKPOINTING -->
 <section id="checkpointing">
-  <div class="sh"><span class="n">09</span><h2>Checkpointing (6 types)</h2></div>
+  <div class="sh"><span class="n">11</span><h2>Checkpointing (6 types)</h2></div>
   <p class="cap">Persist execution state across <b>six checkpoint granularities</b> so crashes never re-run costly SQL and regulators can replay any past answer. All checkpoints are <b>encrypted</b>, inherit the <b>same caller entitlements</b>, and follow compliance <b>retention</b> policies.</p>
+
+  <div class="lab sysdiag">
+    <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Checkpoint storage: where state lives and how it is protected</b></div>
+    <div class="svgbox"><svg id="ckptstore-svg" class="fsvg" role="img" aria-label="Checkpoint storage: where state lives and how it is protected"></svg></div>
+  </div>
+
 
   <div class="ckpt-meta-strip">
     <div><span>Confidentiality</span><b>AES-256 / KMS Encrypted</b></div>
@@ -555,8 +646,14 @@
 
 <!-- SECTION 10: ACCESS CONTROL AND GUARDRAILS -->
 <section id="access-guardrails">
-  <div class="sh"><span class="n">10</span><h2>Access control &amp; guardrails</h2></div>
+  <div class="sh"><span class="n">12</span><h2>Access control &amp; guardrails</h2></div>
   <p class="cap">Security and numeric integrity are enforced deterministically outside the LLM. Every turn passes ingress guardrails, data-layer entitlement checks, and a strict post-generation numeric verifier.</p>
+
+  <div class="lab sysdiag">
+    <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Access control and guardrails: the order of checks around every call</b></div>
+    <div class="svgbox"><svg id="acc-svg" class="fsvg" role="img" aria-label="Access control and guardrails: the order of checks around every call"></svg></div>
+  </div>
+
 
   <div class="data-grid">
     <article>
@@ -587,7 +684,7 @@
 
 <!-- SECTION 11: EVAL AND OBSERVABILITY -->
 <section id="evals">
-  <div class="sh"><span class="n">11</span><h2>Eval &amp; observability</h2></div>
+  <div class="sh"><span class="n">13</span><h2>Eval &amp; observability</h2></div>
   <p class="cap">Measure every pipeline layer offline before release, monitor live traces and alerts in production, and feed failed resolutions into the glossary and golden set <b>only behind an eval gate</b>.</p>
 
   <div class="eval-layer-grid" aria-label="Six offline evaluation layers">
@@ -612,7 +709,7 @@
 
 <!-- SECTION 12: WORKED EXAMPLE -->
 <section id="worked-example">
-  <div class="sh"><span class="n">12</span><h2>Worked example: “What’s the P by E of fund Y vs benchmark?”</h2></div>
+  <div class="sh"><span class="n">14</span><h2>Worked example: “What’s the P by E of fund Y vs benchmark?”</h2></div>
   <p class="cap">Step through all <b>9 execution steps</b> in exact order for an <b>Asset Management PM</b>—then switch caller to a <b>Product user</b> to watch the pre-query denial path block holdings while offering benchmark-only or escalation.</p>
 
   <div class="lab" id="trace-lab">
@@ -653,7 +750,7 @@
 
 <!-- SECTION 13: INTERVIEW CHEAT SHEET -->
 <section id="interview">
-  <div class="sh"><span class="n">13</span><h2>Interview cheat sheet: first 5 minutes</h2></div>
+  <div class="sh"><span class="n">15</span><h2>Interview cheat sheet: first 5 minutes</h2></div>
   <div class="thought"><b>Hari’s interview framing.</b> Anchor the first 5 minutes on these 10 functional pillars before touching infrastructure boxes—show how ontology, the metric catalog, progressive skills, identity-to-data ACLs, and tool-only math close every banking failure mode.</div>
 
   <div class="cheat-sheet" aria-label="First 5 minutes 10-bullet interview cheat sheet">
@@ -746,6 +843,7 @@
 <footer class="site-foot">Part of <a href="../../#system-design">System Design</a>. All Meridian Bank divisions, funds, and metric values are original synthetic fixtures.</footer>
 
 <script src="../assets/kit.js"></script>
+<script src="./extra.js"></script>
 <script src="./page.js"></script>
 </body>
 </html>
