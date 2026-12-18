@@ -892,10 +892,11 @@
       steps: [
         { path: 'explainers/agentic-ai-visualized/', tag: '01 · Start here' },
         { path: 'explainers/agent-context-management-visualized/', tag: '02 · Context management' },
-        { path: 'explainers/agent-checkpointing-visualized/', tag: '03 · Checkpointing & replay' },
-        { path: 'system-design/investigation-agent/', tag: '04 · Investigation agent' },
-        { path: 'system-design/banking-qa-chatbot/', tag: '05 · Enterprise banking Q&A' },
-        { path: 'blog/2026-11-17-agentic-system-design/', tag: '06 · Design patterns' }
+        { path: 'explainers/agent-tools-skills-visualized/', tag: '03 · Tools & skills' },
+        { path: 'explainers/agent-checkpointing-visualized/', tag: '04 · Checkpointing & replay' },
+        { path: 'system-design/investigation-agent/', tag: '05 · Investigation agent' },
+        { path: 'system-design/banking-qa-chatbot/', tag: '06 · Enterprise banking Q&A' },
+        { path: 'blog/2026-11-17-agentic-system-design/', tag: '07 · Design patterns' }
       ]
     },
     {
