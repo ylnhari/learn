@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Online Experiments, Visualized</title>
+<meta name="description" content="Variant B shows +5% clicks. Ship it? Run randomized A/B tests, power and sample size, the peeking trap, CUPED variance reduction, sample ratio mismatch and a launch scorecard on seeded data.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#offline">Skip to experiments</a>
+<div class="layout">
+<nav class="rail" id="rail" aria-label="Chapters">
+  <a href="#offline" class="on">01 · Offline is not online</a>
+  <a href="#unit">02 · Pick the unit</a>
+  <a href="#assign">03 · Randomize cleanly</a>
+  <a href="#effect">04 · Effect and noise</a>
+  <a href="#power">05 · Size the test</a>
+  <a href="#peek">06 · The peeking trap</a>
+  <a href="#cuped">07 · Shrink the noise</a>
+  <a href="#launch">08 · Trust, then ship</a>
+  <a href="#longterm">09 · Interference and time</a>
+  <a href="#glossary">Glossary</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<main>
+<header>
+  <span class="eyebrow">Practice lab / evidence for a launch decision</span>
+  <h1>Online Experiments,<br>Visualized</h1>
+  <p class="lede">Variant B has +5% clicks. Ship it?</p>
+  <p class="muted">What if only 200 users saw it, revenue fell, or you stopped the moment p dipped under 0.05? Each question below has a simulator that answers it on data you can re-run.</p>
+
+  <div class="hero-art">
+    <div class="hero-card"><span class="badge t-illustrative">Illustrative · small sample</span><strong>200 users, +5% clicks</strong><p>Chapter 04 shows how wide the interval is.</p></div>
+    <div class="hero-card"><span class="badge t-illustrative">Illustrative · stopped early</span><strong>“p &lt; 0.05, ship!”</strong><p>Chapter 06 shows how often that is a false alarm.</p></div>
+  </div>
+
+  <div class="flow" aria-label="Evidence ladder">
+    <span>Offline metric</span><b aria-hidden="true">→</b>
+    <span>Randomized test</span><b aria-hidden="true">→</b>
+    <span>Check trust</span><b aria-hidden="true">→</b>
+    <span>Ship decision</span>
+  </div>
+
+  <p><span class="badge t-illustrative">Seeded simulations · every number is computed live in your browser</span></p>
+  <details>
+    <summary>How to read the evidence</summary>
+    <p><span class="badge t-computed">Computed</span> simulated or calculated in your browser from a seed. <span class="badge t-derived">Derived</span> a formula from the sources. <span class="badge t-illustrative">Illustrative</span> an assumed scenario, not a real experiment.</p>
+    <p>Intervals are 95% Wald intervals for a difference. The two-proportion z-test is the large-sample approximation; the page flags runs with fewer than 10 events per cell, where that approximation is weak.</p>
+  </details>
+
+  <noscript>
+    <div class="failure">
+      <strong>JavaScript is needed for the simulations.</strong>
+      <p>Hand check: with a 5% baseline conversion, detecting a 10% relative lift at α = 0.05 and 80% power needs about 31,234 users per arm.</p>
+    </div>
+  </noscript>
+</header>
+
+<section class="chapter" id="offline">
+  <span class="num">01 / Evidence</span>
+  <h2>An offline win is a hypothesis.</h2>
+  <p class="prediction"><b>Predict:</b> A ranking model gains 2% offline NDCG. How much of that should you expect in online clicks?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-illustrative">Illustrative contrast</span></div>
+    <div class="two2">
+      <div class="card"><h3>Offline</h3><p>Fixed logged data, a proxy metric (NDCG, AUC), no users reacting.</p><div class="pipe"><div><b>fast</b><span>minutes</span></div><div><b>cheap</b><span>no traffic</span></div><div><b>biased</b><span>logs reflect the old model</span></div></div></div>
+      <div class="card"><h3>Online</h3><p>Live users, the real metric (clicks, revenue, retention), feedback loops included.</p><div class="pipe"><div><b>slow</b><span>days to weeks</span></div><div><b>costly</b><span>real traffic</span></div><div><b>causal</b><span>if randomized</span></div></div></div>
+    </div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> The offline proxy improves while the live metric is flat or worse, because the logs were produced by the model you are replacing.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Use offline metrics to choose what deserves traffic, and online randomized tests to decide what ships.</div>
+</section>
+
+<section class="chapter" id="unit">
+  <span class="num">02 / Unit of analysis</span>
+  <h2>Analyze at the unit you randomized.</h2>
+  <p class="prediction"><b>Predict:</b> Users are randomized, but you test across page views. With 20 views per user, how often does an A/A test fire a false alarm?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-computed">Computed · 600 seeded A/A tests, 200 users per arm, 5% base rate</span><span class="badge t-derived">design effect = 1 + (m − 1)·ρ</span></div>
+    <div class="ctl-row"><span class="ctl-name">Views per user m</span><div class="presets" id="ou-m"></div></div>
+    <div class="ctl-row"><span class="ctl-name">User similarity ρ</span><div class="presets" id="ou-icc"></div></div>
+    <div id="ou-bars" class="hbars" aria-live="polite"></div>
+    <div class="stats" id="ou-stats"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Views from one user are not independent, so a test on views treats 200 users as thousands and under-states the noise.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Choose the metric’s denominator first, randomize on that unit, and compute the interval at that unit (or use the delta method).</div>
+</section>
+
+<section class="chapter" id="assign">
+  <span class="num">03 / Randomization</span>
+  <h2>Hash users into buckets, with a fresh salt.</h2>
+  <p class="prediction"><b>Predict:</b> Two experiments both split users 50/50. If they reuse a salt, what share of users is in treatment for both?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-computed">Computed · 20,000 users hashed with FNV-1a plus a finalizer</span></div>
+    <div class="ctl-row"><span class="ctl-name">Experiment B uses</span><div class="presets" id="as-salt"></div></div>
+    <div class="two2">
+      <div id="as-table" class="tblwrap"></div>
+      <div id="as-bars" class="hbars" aria-live="polite"></div>
+    </div>
+    <div id="as-note" class="readout" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Reusing a salt makes two experiments share the same groups, so their effects are confounded and carry over.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Assign with hash(salt, unit id), salt per experiment, and log the assignment, so any user’s arm can be recomputed.</div>
+</section>
+
+<section class="chapter" id="effect">
+  <span class="num">04 / Effect and noise</span>
+  <h2>A lift is a number with an interval.</h2>
+  <p class="prediction"><b>Predict:</b> The true lift is +5%. With 2,000 users per arm, what range of observed lifts will you see across repeats?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-computed">Computed · seeded randomized A/B</span><span class="badge t-derived">SE = √(p<sub>A</sub>(1−p<sub>A</sub>)/n<sub>A</sub> + p<sub>B</sub>(1−p<sub>B</sub>)/n<sub>B</sub>)</span></div>
+    <div class="ctl-row"><span class="ctl-name">Baseline rate</span><div class="presets" id="ef-p0"></div></div>
+    <div class="ctl-row"><span class="ctl-name">True relative lift</span><div class="presets" id="ef-lift"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Users per arm</span><div class="presets" id="ef-n"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Run</span><div class="presets" id="ef-seed"></div></div>
+    <svg id="ef-ci" viewBox="0 0 400 120" role="img" aria-label="Interval for the absolute difference in conversion"></svg>
+    <div class="stats" id="ef-stats"></div>
+    <div id="ef-note" class="readout" aria-live="polite"></div>
+    <svg id="ef-hist" viewBox="0 0 400 190" role="img" aria-label="Distribution of observed relative lift over 300 repeats"></svg>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> With few users, the observed lift swings from negative to large positive even when the true lift is fixed.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Report the interval next to the point estimate, and decide on the interval, not on which arm happens to be ahead.</div>
+</section>
+
+<section class="chapter" id="power">
+  <span class="num">05 / Power</span>
+  <h2>Decide the sample size before you start.</h2>
+  <p class="prediction"><b>Predict:</b> Halving the lift you want to detect: does the required sample size double?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-derived">n = (z<sub>α/2</sub>√(2p̄(1−p̄)) + z<sub>β</sub>√(p₀(1−p₀)+p₁(1−p₁)))² / (p₁−p₀)²</span><span class="badge t-computed">Empirical power from 400 simulations</span></div>
+    <div class="ctl-row"><span class="ctl-name">Baseline rate</span><div class="presets" id="pw-p0"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Smallest lift to detect</span><div class="presets" id="pw-mde"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Power</span><div class="presets" id="pw-pw"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Traffic per day (both arms)</span><div class="presets" id="pw-tr"></div></div>
+    <svg id="pw-svg" viewBox="0 0 400 220" role="img" aria-label="Power against users per arm"></svg>
+    <div class="stats" id="pw-stats"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> An underpowered test usually ends “no significant difference”, which is not evidence of no effect.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Write down the smallest effect worth shipping, compute the sample size for it, and fix the run length in advance.</div>
+</section>
+
+<section class="chapter" id="peek">
+  <span class="num">06 / Stopping rules</span>
+  <h2>Looking early breaks the 5%.</h2>
+  <p class="prediction"><b>Predict:</b> With no real effect and 20 looks, how often does “stop at the first p &lt; 0.05” declare a winner?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-computed">Computed · 1,000 seeded tests, 2,000 users per arm, metric σ = 1</span><span class="badge t-source">Always-valid p: mSPRT (Johari et al.)</span></div>
+    <div class="ctl-row"><span class="ctl-name">True effect</span><div class="presets" id="pk-world"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Number of looks</span><div class="presets" id="pk-looks"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Example test</span><div class="presets" id="pk-trace"></div></div>
+    <div id="pk-bars" class="hbars" aria-live="polite"></div>
+    <svg id="pk-svg" viewBox="0 0 400 220" role="img" aria-label="Fixed-horizon and always-valid p-value over the looks of one test"></svg>
+    <div id="pk-note" class="readout" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Each extra look is another chance for noise to cross the line, so the false-positive rate climbs far above the planned 5%.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Either fix the horizon and look once, or use a method built for continuous monitoring and accept its lower power.</div>
+</section>
+
+<section class="chapter" id="cuped">
+  <span class="num">07 / Variance reduction</span>
+  <h2>Subtract what you could have predicted.</h2>
+  <p class="prediction"><b>Predict:</b> If a pre-experiment metric correlates 0.6 with the outcome, how much narrower is the interval?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-derived">Y<sub>adj</sub> = Y − θ(X − X̄),  θ = Cov(Y,X)/Var(X)</span><span class="badge t-computed">Computed · 4,000 users, true lift +1</span></div>
+    <div class="ctl-row"><span class="ctl-name">Correlation ρ(X, Y)</span><div class="presets" id="cu-rho"></div></div>
+    <svg id="cu-sc" viewBox="0 0 400 230" role="img" aria-label="Pre-experiment metric against outcome with the fitted line"></svg>
+    <svg id="cu-ci" viewBox="0 0 400 110" role="img" aria-label="Interval for the lift before and after CUPED adjustment"></svg>
+    <div class="stats" id="cu-stats"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> A covariate measured after assignment can be changed by the treatment, so adjusting for it biases the estimate.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Use the same metric from before the experiment, which cannot be affected by the treatment. Variance falls by a factor of 1 − ρ².</div>
+</section>
+
+<section class="chapter" id="launch">
+  <span class="num">08 / Trust and decide</span>
+  <h2>Check trust before you read the lift.</h2>
+  <p class="prediction"><b>Predict:</b> The primary metric is up and significant. What else can still block the launch?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-illustrative">Four illustrative scenarios</span><span class="badge t-computed">Computed from their counts</span></div>
+    <div class="ctl-row"><span class="ctl-name">Scenario</span><div class="presets" id="ln-sc"></div></div>
+    <div class="cards3" id="ln-cards"></div>
+    <div id="ln-decision" class="verdict" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> A sample ratio mismatch means the groups are not what you randomized; every metric downstream is suspect, however good it looks.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Fixed order: sample ratio first, then guardrails, then the primary metric. The SRM alarm level used here, p &lt; 0.001, is a common convention, not a law.</div>
+</section>
+
+<section class="chapter" id="longterm">
+  <span class="num">09 / Beyond the window</span>
+  <h2>Short tests miss interference and decay.</h2>
+  <p class="prediction"><b>Predict:</b> A new ranking excites users for a week. What does a 7-day read say about month three?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-illustrative">Illustrative decay model</span><span class="badge t-derived">lift(t) = L∞ + (L₀ − L∞)·e<sup>−t/τ</sup></span></div>
+    <div class="ctl-row"><span class="ctl-name">Share that is novelty</span><div class="presets" id="lt-nov"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Novelty half-life</span><div class="presets" id="lt-tau"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Read at day</span><div class="presets" id="lt-read"></div></div>
+    <svg id="lt-svg" viewBox="0 0 400 220" role="img" aria-label="Daily lift over 56 days with the average at the read day and the long-run level"></svg>
+    <div class="stats" id="lt-stats"></div>
+    <div class="two2">
+      <div class="card"><h3>Ranking interference</h3><p>Treated and control share one item pool, inventory or auction. One arm’s gain can be the other arm’s loss.</p></div>
+      <div class="card"><h3>What to do</h3><p>Interleave results for ranking comparisons, switch whole markets on and off over time, or randomize by cluster, and hold back a small long-term control.</p></div>
+    </div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> The A/B delta measures the effect while both arms coexist, which is not the effect of shipping to everyone.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Extend the test past the novelty window for behaviour-changing launches, and verify with a holdback after launch.</div>
+</section>
+
+<section class="chapter" id="glossary">
+  <h2>A compact glossary</h2>
+  <dl class="glossary">
+    <div><dt>Randomization unit</dt><dd>What gets assigned to an arm: user, session, request, cluster.</dd></div>
+    <div><dt>Confidence interval</dt><dd>Range of effects consistent with the data; a 95% interval from this procedure covers the true effect in 95% of repeats.</dd></div>
+    <div><dt>Power / MDE</dt><dd>Chance of detecting a true effect of a given size / the smallest effect the test is designed to detect.</dd></div>
+    <div><dt>Peeking</dt><dd>Checking results repeatedly and stopping when significant; inflates false positives.</dd></div>
+    <div><dt>Always-valid p-value</dt><dd>A p-value that stays valid however often, and whenever, you look.</dd></div>
+    <div><dt>CUPED</dt><dd>Controlled-experiment Using Pre-Experiment Data: subtract a pre-period prediction to shrink variance.</dd></div>
+    <div><dt>SRM</dt><dd>Sample ratio mismatch: observed arm sizes differ from the planned split by more than chance.</dd></div>
+    <div><dt>Guardrail</dt><dd>A metric that must not get worse, such as latency, even if the primary metric improves.</dd></div>
+  </dl>
+</section>
+
+<section class="chapter" id="sources">
+  <h2>Sources</h2>
+  <p class="muted">Formulas and claims were checked against these.</p>
+  <ul class="sources-list">
+    <li><a href="https://experimentguide.com/" rel="noopener">Kohavi, Tang, Xu: Trustworthy Online Controlled Experiments (Cambridge University Press, 2020)</a></li>
+    <li><a href="https://www.exp-platform.com/Documents/2013-02-CUPED-ImprovingSensitivityOfControlledExperiments.pdf" rel="noopener">Deng, Xu, Kohavi, Walker: Improving the sensitivity of online controlled experiments by utilizing pre-experiment data (CUPED, WSDM 2013)</a></li>
+    <li><a href="https://arxiv.org/abs/1512.04922" rel="noopener">Johari, Pekelis, Walsh: Always valid inference: continuous monitoring of A/B tests (arXiv:1512.04922)</a></li>
+    <li><a href="https://www.exp-platform.com/Documents/2019_KDDFabijanGupchupFuptaOmhoverVermeerDmitriev.pdf" rel="noopener">Fabijan et al.: Diagnosing sample ratio mismatch in online controlled experiments (KDD 2019)</a></li>
+    <li><a href="https://www.statsmodels.org/stable/generated/statsmodels.stats.proportion.proportions_ztest.html" rel="noopener">statsmodels: proportions_ztest</a></li>
+    <li><a href="https://www.statsmodels.org/stable/generated/statsmodels.stats.power.NormalIndPower.html" rel="noopener">statsmodels: NormalIndPower (sample size and power for two independent samples)</a></li>
+  </ul>
+</section>
+</main>
+</div>
+</body>
+</html>

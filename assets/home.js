@@ -897,6 +897,16 @@
         { path: 'system-design/banking-qa-chatbot/', tag: '05 · Enterprise banking Q&A' },
         { path: 'blog/2026-11-17-agentic-system-design/', tag: '06 · Design patterns' }
       ]
+    },
+    {
+      id: 'prod-ml',
+      label: 'Operate Production ML',
+      steps: [
+        { path: 'explainers/rules-of-ml-visualized/', tag: '01 · Start here' },
+        { path: 'explainers/streaming-features-visualized/', tag: '02 · Fresh features' },
+        { path: 'explainers/online-experiments-visualized/', tag: '03 · Online experiments' },
+        { path: 'explainers/load-testing-visualized/', tag: '04 · Tail latency' }
+      ]
     }
   ];
 
@@ -2034,7 +2044,7 @@
     numbers: 'gpu',
     'retrieval-ranking': 'rag',
     agents: 'agents',
-    'prod-ml': 'rag',
+    'prod-ml': 'prod-ml',
     classical: 'classical',
     'benchmarks-guides': 'inference'
   };
