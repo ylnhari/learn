@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design an Evidence-Grounded Investigation Agent · System Design</title>
+<meta name="description" content="Practice system design for an evidence-grounded telemetry investigation agent: dual-flow replay architecture, interactive W3C PROV-DM evidence graph with abstention gates, and retry/budget reliability modeling.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<link rel="stylesheet" href="../assets/ds.css">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<a class="skip" href="#problem">Skip to the design</a>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li><a href="../../#system-design"><b>←</b>All designs</a></li>
+    <li class="grp">FRAME IT</li>
+    <li><a href="#problem"><b>01</b>The question</a></li>
+    <li><a href="#requirements"><b>02</b>Requirements</a></li>
+    <li><a href="#estimates"><b>03</b>Back of the envelope</a></li>
+    <li class="grp">DESIGN IT</li>
+    <li><a href="#api"><b>04</b>API &amp; tool contract</a></li>
+    <li><a href="#data"><b>05</b>Data &amp; provenance</a></li>
+    <li><a href="#architecture"><b>06</b>Dual-flow architecture</a></li>
+    <li><a href="#deep-dive"><b>07</b>Deep dive · Evidence graph</a></li>
+    <li class="grp">STRESS IT</li>
+    <li><a href="#scaling"><b>08</b>Scaling &amp; retry budgets</a></li>
+    <li><a href="#failures"><b>09</b>Failure modes</a></li>
+    <li><a href="#tradeoffs"><b>10</b>Trade-offs</a></li>
+    <li class="grp">INTERVIEW</li>
+    <li><a href="#interview"><b>11</b>45-min plan</a></li>
+    <li><a href="#sources"><b>12</b>Sources &amp; glossary</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <p class="eyebrow">SYSTEM DESIGN · PRACTICE</p>
+  <h1>3 concurrent changes,<br>1 telemetry spike:<br>explain or abstain?</h1>
+  <p class="dek">Design an evidence-grounded investigation agent for a fictional observatory telemetry pipeline. When a schema bump, DNS flap, and batch backfill land in the same three minutes, the hardest design problem is not generating fluent text—it is separating correlation from causal proof and failing closed when key logs are missing.</p>
+
+  <div class="case-card">
+    <div class="case-head">
+      <span class="case-title">Running Scenario · Kepler Sky Observatory (kepler-ingest)</span>
+      <span class="badge t-illustrative">Illustrative</span>
+    </div>
+    <p class="case-desc">At <code>14:03 UTC</code>, <code>kepler-ingest</code> p95 latency jumps from <code>48 ms</code> to <code>620 ms</code> while three changes land across the stack. The agent must inspect read-only telemetry, trace claim provenance, and either emit a grounded report or abstain.</p>
+    <div class="case-grid">
+      <div class="case-kv"><span>14:01 UTC · Change 1</span><b>us-west-2 DNS flap</b></div>
+      <div class="case-kv"><span>14:02 UTC · Change 2</span><b>Deploy v3.18.0 schema</b></div>
+      <div class="case-kv"><span>14:03 UTC · Change 3</span><b>Backfill job (32 workers)</b></div>
+      <div class="case-kv"><span>Safety Policy</span><b>Read-only + Abstain</b></div>
+    </div>
+    <div class="hero-flow" aria-label="Evidence-grounded agent pipeline">
+      <div><b>Alert</b><span>trigger</span></div>
+      <span aria-hidden="true">→</span>
+      <div><b>Tools</b><span>read-only</span></div>
+      <span aria-hidden="true">→</span>
+      <div><b>Ledger</b><span>PROV-DM</span></div>
+      <span aria-hidden="true">→</span>
+      <div><b>Gate</b><span>support rate</span></div>
+      <span aria-hidden="true">→</span>
+      <div><b>Report / Abstain</b><span>fail-closed</span></div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <span>12 sections</span>
+    <span>3 core simulations</span>
+    <span>8 mini-labs</span>
+    <span>Deterministic seeded math</span>
+    <span>Practice · Hard · 45 min</span>
+  </div>
+</header>
+
+<noscript>
+  <div class="case-card">
+    <b>JavaScript is turned off.</b>
+    <p class="case-desc">The 12-section design specification, equations, sources, and glossary remain readable below. Interactive calculators and simulations require JavaScript. Worked reference: at per-call failure rate f = 0.20 and max attempts r = 3, E[attempts] = 1 + 0.20 + 0.04 = 1.24; when required corroborating claims drop below the Support Rate gate (or a required telemetry shard returns TELEMETRY_GAP), the agent must abstain and escalate rather than guess causality from timing correlation.</p>
+  </div>
+</noscript>
+
+<section id="problem">
+  <div class="sh"><span class="n">01</span><h2>The question, and what to clarify first</h2></div>
+  <p class="cap"><b>Practice question:</b> “Design an AI investigation agent for Kepler Sky Observatory’s telemetry ingestion pipeline. When latency spikes while multiple deploys or jobs overlap, how do you guarantee every root-cause claim is backed by verified evidence—and make the system abstain instead of hallucinating when logs are incomplete?”</p>
+  <ul class="cap">
+    <li><b>Clarifying question — can the agent mutate production?</b> <b>Assumption:</b> strictly read-only during triage. It proposes a remediation summary for an on-call engineer; writes, rollbacks, and job kills require separate human approval gates.</li>
+    <li><b>Clarifying question — what counts as “grounded”?</b> <b>Assumption:</b> every root-cause claim must link to immutable tool observations via <a class="gl" href="#g-prov-dm">provenance</a> IDs, satisfy a minimum <a class="gl" href="#g-support-rate">support rate</a>, and see zero missing critical telemetry windows.</li>
+    <li><b>Clarifying question — what is the latency SLA?</b> <b>Assumption:</b> <span class="badge t-illustrative">Illustrative</span> bounded triage budget of ≤ 45 s wall-clock and a strict token cap per investigation before deterministic escalation.</li>
+    <li><b>Out of scope:</b> autonomous production mutations, incident paging routing logic, and LLM pretraining. All scenarios and numbers are original synthetic fixtures with zero employer data.</li>
+  </ul>
+  <div class="mini" data-mini="correlation"></div>
+</section>
+
+<section id="requirements">
+  <div class="sh"><span class="n">02</span><h2>Requirements</h2></div>
+  <div class="req">
+    <div>
+      <h4>Functional</h4>
+      <p>Ingest alert triggers, persist resumable investigation state, execute schema-validated read-only telemetry tools (metrics, OpenTelemetry traces, deploy diffs, audit logs), maintain a hypothesis ledger, verify claim citations at an <a class="gl" href="#g-abstention">abstention</a> gate, and support deterministic offline <a class="gl" href="#g-fixture-replay">fixture replay</a>.</p>
+    </div>
+    <div>
+      <h4>Non-functional</h4>
+      <p><span class="badge t-illustrative">Illustrative</span> 95% of complete investigations finish within 45 s; zero unverified write side-effects; fail-closed abstention when <a class="gl" href="#g-support-rate">support rate</a> &lt; 100% of required causal claims or telemetry returns gaps; 100% auditability of tool inputs/outputs and prompt versions.</p>
+    </div>
+    <div>
+      <h4>Scale (live from section 03)</h4>
+      <p id="scale-summary"></p>
+      <p class="small">Raw bundle bytes exclude replication factor (typically 3×), search indexes, and object-store metadata.</p>
+    </div>
+  </div>
+  <div class="mini" data-mini="gate-policy"></div>
+</section>
+
+<section id="estimates">
+  <div class="sh"><span class="n">03</span><h2>Back of the envelope</h2></div>
+  <ul class="cap">
+    <li>Every derived capacity figure in section 02 and section 08 updates live from these inputs.</li>
+    <li>Notice what drives cost and reliability: <b>peak investigations/s × steps × fan-out</b> sets read load on your telemetry stores (before retry amplification), while <b>steps × prompt tokens</b> dominates LLM input cost unless <a class="gl" href="#g-prefix-cache">prefix caching</a> keeps the static system and tool definitions warm.</li>
+  </ul>
+  <p class="predict">Predict: if reasoning steps per incident double from 6 to 12, which system bottleneck scales linearly and which external store absorbs twice the QPS?</p>
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-derived">Derived</span>
+      <b>Investigation capacity &amp; audit estimator</b>
+      <button id="est-reset" type="button">Reset</button>
+    </div>
+    <p class="small">Inputs are illustrative fleet-wide alert volumes (e.g., automated triage across observatory edge collectors and pipeline jobs). Tool-call QPS here assumes 1 attempt per call before section 08 retry amplification.</p>
+    <div id="est"></div>
+    <div class="svgbox"><svg id="est-svg" role="img" aria-label="Estimated investigation agent quantities on a log scale"></svg></div>
+    <div class="failure"><b>Failure → decision.</b> Sizing telemetry backends for average alert volume fails during correlated outages when dozens of monitors fire at once. Provision read-only query replicas and per-investigation tool budgets for peak burst QPS, and isolate agent queries from customer-facing dashboards.</div>
+  </div>
+</section>
+
+<section id="api">
+  <div class="sh"><span class="n">04</span><h2>API &amp; read-only tool contract</h2></div>
+  <p class="cap">The control plane separates investigation lifecycle RPCs from <a class="gl" href="#g-read-only-tool">read-only tool</a> envelopes. Crucially, every tool must return explicit <code>telemetry_status</code> metadata—never an empty array <code>[]</code> that disguises a dropped log shard as “zero errors found.”</p>
+  <div class="api-grid">
+    <article>
+      <h3>Control-Plane RPCs</h3>
+      <pre class="api">POST /v1/investigations
+Req: { "alert_id": "al_1403", "service": "kepler-ingest",
+       "window": ["13:55Z", "14:08Z"], "idempotency_key": "al_1403_v1" }
+202: { "investigation_id": "inv_88c2", "status": "RUNNING" }
+
+GET  /v1/investigations/{id}
+200: { "verdict": "GROUNDED | ABSTAIN", "hypothesis": "H3",
+       "support_rate": 1.0, "claims": [{ "id": "C3", "evidence": ["E6","E7"] }] }
+
+POST /v1/investigations/{id}/replay
+Req: { "fixture_id": "fx_kepler_1403", "candidate_prompt_sha": "a91f..." }
+200: { "citation_pass": true, "verdict_match": true, "regressions": 0 }</pre>
+    </article>
+    <article>
+      <span class="badge t-illustrative">Illustrative</span>
+      <h3>MCP / Tool Envelope (Read-Only Sandbox)</h3>
+      <pre class="api">Tool: scan_logs(service, window, filter, max_rows=200)
+Annotations: { "readOnlyHint": true, "timeout_ms": 2500 }
+
+200 OK (Healthy):
+{ "evidence_id": "E6", "sha256": "9c4e...",
+  "telemetry_status": "COMPLETE", "rows": [...] }
+
+200 OK (Degraded Shard — Explicit Gap):
+{ "evidence_id": "E6", "telemetry_status": "TELEMETRY_GAP",
+  "missing_shards": ["us-west-2b"], "coverage_pct": 42, "rows": [] }</pre>
+      <p class="small">Strict JSON Schema (<code>additionalProperties: false</code>) rejects malformed arguments before reaching telemetry backends; explicit <code>TELEMETRY_GAP</code> blocks false negative inferences.</p>
+    </article>
+  </div>
+  <div class="mini" data-mini="gap-contract"></div>
+</section>
+
+<section id="data">
+  <div class="sh"><span class="n">05</span><h2>Data model &amp; W3C PROV-DM provenance</h2></div>
+  <p class="cap">Every claim in the final report must trace back through <a class="gl" href="#g-prov-dm">W3C PROV-DM</a> relations: an <b>Entity</b> (immutable evidence snapshot) <code>wasGeneratedBy</code> an <b>Activity</b> (a specific tool invocation with exact arguments and timestamp), preventing post-hoc citation fabrication.</p>
+  <div class="data-grid">
+    <article>
+      <span class="badge t-source">DURABLE STATE</span>
+      <h3>Investigation State Store</h3>
+      <p><b>Key:</b> <code>(investigation_id, step_seq)</code> in transactional SQL. Stores loop state, remaining token/time budget, and idempotency keys so worker crashes resume from the last checkpoint without duplicating tool calls.</p>
+    </article>
+    <article>
+      <span class="badge t-source">W3C PROV-DM</span>
+      <h3>Hypothesis &amp; Evidence Ledger</h3>
+      <p><b>Tables:</b> <code>evidence_entities(evidence_id, sha256, tool_call_id, telemetry_status)</code> and <code>claim_edges(claim_id, hypothesis_id, evidence_id, relation)</code>. Only <code>evidence_id</code>s minted by the runtime may appear in citations.</p>
+    </article>
+    <article>
+      <span class="badge t-source">READ-ONLY PLANES</span>
+      <h3>OTel Traces, Metrics &amp; Audit Logs</h3>
+      <p><b>Keys:</b> <a class="gl" href="#g-otel-span"><code>trace_id / span_id</code></a>, series labels, and time-partitioned log indexes. Queried via bounded read-only replicas with hard row caps and mandatory coverage metadata.</p>
+    </article>
+    <article>
+      <span class="badge t-source">IMMUTABLE BLOB</span>
+      <h3>Replay Fixture Archive</h3>
+      <p><b>Key:</b> <code>(fixture_id, bundle_sha256)</code>. Captures frozen tool inputs/outputs and ground-truth labels so every prompt or model upgrade runs offline regression before production rollout.</p>
+    </article>
+  </div>
+  <div class="mini" data-mini="prov-lineage"></div>
+</section>
+
+<section id="architecture">
+  <div class="sh"><span class="n">06</span><h2>Dual-flow architecture: live triage &amp; offline replay</h2></div>
+  <p class="cap">The runtime never lets the LLM call arbitrary endpoints or emit unverified prose straight to PagerDuty. Step through all three flows below, and <b>click (or select) any node box</b> to inspect its I/O schema, timeout, and fallback behavior.</p>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-illustrative">Illustrative</span>
+      <b>Dual-flow investigation &amp; regression architecture (click any node to inspect)</b>
+      <button id="arch-reset" type="button">Reset</button>
+    </div>
+    <div class="controls" id="arch-ctl"></div>
+    <div class="svgbox"><svg id="arch-svg" role="img" aria-label="Dual-flow architecture diagram for live investigation and offline fixture replay"></svg></div>
+    <div class="note" id="arch-note"></div>
+
+    <div class="node-inspector" id="node-inspector">
+      <div class="node-pills" id="node-pills" role="group" aria-label="Inspect architecture component"></div>
+      <div class="node-detail" id="node-detail" aria-live="polite"></div>
+    </div>
+
+    <div class="failure"><b>Failure → decision.</b> An agent validated only on live production incidents silently regresses whenever prompts or tool schemas change. Record frozen telemetry bundles into an immutable Fixture Store so Flow B replays every edge case deterministically through a Citation Grader before deployment.</div>
+  </div>
+</section>
+
+<section id="deep-dive">
+  <div class="sh"><span class="n">07</span><h2>Deep dive: interactive evidence graph &amp; abstention gate</h2></div>
+  <p class="cap">Three changes landed within two minutes of the <code>14:03 UTC</code> spike. Temporal correlation alone matches all three! Wire evidence cards (<code>E1–E8</code>) to hypotheses (<code>H1–H3</code>) below and observe how the deterministic gate separates <a class="gl" href="#g-correlation-trap">correlation</a> from causal proof.</p>
+
+  <p class="predict">Predict: if the batch backfill audit log (<code>E6</code>) and DB lock snapshot (<code>E7</code>) go missing, should the agent still blame Backfill Contention based on the DB pool saturation metric (<code>E5</code>)?</p>
+
+  <div class="lab" id="ev-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Computed</span>
+      <b>Interactive Evidence Graph (3 hypotheses × 8 evidence cards)</b>
+      <div class="preset-group">
+        <button type="button" data-ev-preset="happy">Happy path (H3 grounded)</button>
+        <button type="button" data-ev-preset="missing">Failure mode: Missing key log</button>
+        <button type="button" data-ev-preset="corr">Edge case: Correlation trap (H1)</button>
+        <button type="button" data-ev-reset="1">Reset</button>
+      </div>
+    </div>
+
+    <div class="ev-toolbar">
+      <div class="ev-pick">
+        <span class="ev-lbl">1. Active Hypothesis</span>
+        <div class="seg" id="hyp-seg" role="group" aria-label="Select candidate hypothesis"></div>
+      </div>
+      <div class="ev-pick">
+        <span class="ev-lbl">2. Selected Evidence Card</span>
+        <div class="seg" id="card-seg" role="group" aria-label="Select evidence card"></div>
+      </div>
+      <div class="ev-pick">
+        <span class="ev-lbl">3. Wire Edge for Selected Pair</span>
+        <div class="seg" id="rel-seg" role="group" aria-label="Set edge relation"></div>
+      </div>
+    </div>
+
+    <div class="ev-split">
+      <div class="svgbox"><svg id="ev-svg" role="img" aria-label="Bipartite evidence graph connecting 3 hypotheses to 8 evidence cards"></svg></div>
+      <div class="ev-inspector">
+        <div class="ev-card-detail" id="ev-card-detail"></div>
+        <div class="ev-claims-box" id="ev-claims-box"></div>
+      </div>
+    </div>
+
+    <div id="ev-stats" class="metric-grid" aria-live="polite"></div>
+    <div id="ev-formula" class="formula"></div>
+    <div class="failure" id="ev-decision"></div>
+  </div>
+</section>
+
+<section id="scaling">
+  <div class="sh"><span class="n">08</span><h2>Scaling &amp; retry/budget reliability simulator</h2></div>
+  <p class="cap">At 10× and 100× incident bursts, naive retries create self-inflicted DoS on telemetry backends. The expected attempts per logical tool call is <code>E[attempts] = Σ<sub>i=0..r−1</sub> f<sup>i</sup></code>, multiplying read QPS, latency, and token consumption simultaneously.</p>
+
+  <p class="predict">Predict: when per-call failure rate <code>f</code> climbs to <code>0.45</code> with <code>r = 5</code> max attempts, does retrying rescue more investigations or push them past the 45 s SLA timeout?</p>
+
+  <div class="lab" id="budget-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Computed</span>
+      <b>Budget, Retry &amp; Abstention Reliability Simulator (200 seeded incidents)</b>
+      <div class="preset-group">
+        <button type="button" data-b-preset="healthy">Happy path</button>
+        <button type="button" data-b-preset="storm">Failure mode: Retry storm</button>
+        <button type="button" data-b-preset="tight">Edge case: Tight token budget</button>
+        <button type="button" data-b-reset="1">Reset</button>
+      </div>
+    </div>
+
+    <div class="control-grid" id="budget-controls"></div>
+    <div id="budget-stats" class="metric-grid" aria-live="polite"></div>
+    <div id="budget-formula" class="formula"></div>
+    <div class="svgbox"><svg id="budget-svg" role="img" aria-label="Expected attempts amplification curve and 200-incident outcome breakdown"></svg></div>
+    <details>
+      <summary>Read the exact deterministic cohort &amp; cost model (seed 4213, N = 200 incidents)</summary>
+      <p>For each of 200 seeded incidents (<code>mulberry32(4213)</code>), the simulator executes <code>K</code> logical tool calls (3 critical corroborating reads + <code>K − 3</code> context reads). Each call retries up to <code>r</code> total attempts with per-attempt failure rate <code>f</code>, latency <code>1.8 s + jitter</code> on the initial call (<code>attempt = 0</code>) plus <code>1.2 s × 2<sup>attempt−1</sup></code> backoff on retries (<code>attempt ≥ 1</code>), and stops early if total latency exceeds the 45 s wall-clock SLA or tokens exceed the configured <b>Token Budget</b> (<code>2,400</code> base prompt + <code>900</code> input observation tokens per completed call + <code>350</code> base output tokens + <code>70</code> output tokens per completed call). Cost/investigation uses illustrative token rates (<code>$3.00/M</code> uncached input, <code>$0.30/M</code> cached prefix input, <code>$15.00/M</code> output).</p>
+    </details>
+    <div class="failure" id="budget-decision"></div>
+  </div>
+
+  <div class="tcard">
+    <div class="pick">
+      <span class="badge t-illustrative">Illustrative</span>
+      <b>At 10×: read-replica isolation &amp; bounded retries</b>
+      Route agent queries to dedicated telemetry read replicas with per-caller rate limits and retry budgets (≤ 20% extra retry load).
+      <small>Prefix-cache static system prompts and JSON tool schemas at byte 0 so multi-turn steps stay cheap.</small>
+    </div>
+    <div>
+      <span class="badge t-illustrative">Illustrative</span>
+      <b>At 100×: alert deduplication &amp; fingerprint coalescing</b>
+      Coalesce correlated alerts from the same deploy window or service shard before launching duplicate agent runs.
+      <small>One investigation per incident cluster beats 50 redundant agents hammering the same log store.</small>
+    </div>
+    <div>
+      <span class="badge t-illustrative">Illustrative</span>
+      <b>Circuit-break flaky telemetry dependencies</b>
+      When a backend’s error rate crosses 35%, trip a 60 s circuit breaker and emit <code>TELEMETRY_GAP</code> immediately.
+      <small>Failing fast triggers clean abstention in 2 s instead of hanging every worker for 45 s.</small>
+    </div>
+  </div>
+</section>
+
+<section id="failures">
+  <div class="sh"><span class="n">09</span><h2>Failure modes</h2></div>
+  <div class="data-grid">
+    <article>
+      <h3>Log or trace shard offline</h3>
+      <p>Tool returns explicit <code>TELEMETRY_GAP</code> with affected window/shard. Gate refuses to treat empty results as “healthy” and forces <b>Abstain &amp; Escalate</b> with partial findings.</p>
+    </article>
+    <article>
+      <span class="badge t-illustrative">Illustrative</span>
+      <h3>LLM provider 429 / malformed JSON</h3>
+      <p>Strict JSON Schema rejects invalid tool arguments before execution; bounded backoff retries model formatting up to 2 times, then exits cleanly to deterministic runbook links.</p>
+    </article>
+    <article>
+      <h3>Untrusted log prompt injection</h3>
+      <p>Telemetry strings are tagged as untrusted data inside delimited JSON envelopes, and the tool sandbox enforces <code>readOnlyHint: true</code> so injected text can never invoke mutations.</p>
+    </article>
+    <article>
+      <span class="badge t-illustrative">Illustrative</span>
+      <h3>Token or wall-clock exhaustion</h3>
+      <p>Hard step, token, and 45 s deadline counters live in the deterministic runtime—not the LLM’s prompt—terminating loops cleanly and surfacing collected evidence.</p>
+    </article>
+  </div>
+  <div class="mini" data-mini="failure-drill"></div>
+</section>
+
+<section id="tradeoffs">
+  <div class="sh"><span class="n">10</span><h2>Trade-offs &amp; architecture choices</h2></div>
+  <div class="tcard">
+    <div class="pick">
+      <b>Bounded Agent + Deterministic Citation Gate</b>
+      Flexible hypothesis branching within strict step/token caps, verified by code before output.
+      <small>Handles overlapping faults without surrendering provenance or cost predictability.</small>
+    </div>
+    <div>
+      <b>Fixed Workflow DAG</b>
+      Predefined sequence of metric → trace → log queries with zero dynamic branching.
+      <small>Cheaper and lower variance (<a class="gl" href="#g-pass-to-k">pass^k</a> friendly), but brittle on novel failure topologies.</small>
+    </div>
+    <div>
+      <b>Fail-Closed Abstention (&lt; 100% causal gate)</b>
+      Refuses to name a root cause when required claims lack corroboration or logs have gaps.
+      <small>Trades lower auto-resolution rate for near-zero false blame during noisy incidents.</small>
+    </div>
+    <div>
+      <b>Read-Only Triage + Human Approval</b>
+      Agent surfaces grounded evidence and rollback command; human clicks approve.
+      <small>Prevents autonomous feedback loops from rolling back healthy deploys on bad logs.</small>
+    </div>
+  </div>
+  <div class="mini" data-mini="arch-tradeoff"></div>
+</section>
+
+<section id="interview">
+  <div class="sh"><span class="n">11</span><h2>How to run this in a 45-minute interview</h2></div>
+  <div class="thought"><b>Practice draft · personal notes pending.</b> No personal interview history or employer incidents are included here. Practice framing focuses on keeping the deterministic runtime harness clearly separated from the probabilistic model loop.</div>
+  <p class="cap"><span class="badge t-illustrative">Illustrative</span> Spend the bulk of your 45 minutes on the provenance data model, the abstention gate, and retry/budget math—not generic “put an LLM in front of logs” diagrams.</p>
+  <div class="svgbox"><svg id="pace-svg" role="img" aria-label="45-minute interview pacing timeline"></svg></div>
+  <div class="mini" data-mini="pacing"></div>
+  <div class="qa">
+    <details>
+      <summary>Follow-up: Why not just ask the LLM to “only cite facts you saw” in the system prompt?</summary>
+      <p>Prompt instructions are soft preferences, not invariants. Only a deterministic runtime ledger that mints immutable <code>evidence_id</code>s per tool call (section 05) and rejects unlinked claims at a code gate (section 07) guarantees provenance and prevents hallucinated citations.</p>
+    </details>
+    <details>
+      <summary>Follow-up: How do you prevent an empty log query from misleading the agent into clearing a suspect change?</summary>
+      <p>Enforce an explicit <code>telemetry_status</code> contract (<code>COMPLETE</code> vs. <code>TELEMETRY_GAP</code>, section 04). An uncollected or unreachable shard returns gap metadata so the abstention gate blocks clearance claims rather than treating missing data as zero errors.</p>
+    </details>
+    <details>
+      <summary>Follow-up: Why track both pass@k and pass^k in offline replay (Flow B)?</summary>
+      <p><code>pass@k</code> measures whether the agent can solve an incident at least once in <code>k</code> tries, while <code>pass^k</code> measures whether it behaves reliably and respects abstention rules on every single run—essential for production on-call trust (see <a href="../../explainers/agentic-ai-visualized/">Agentic AI, Visualized</a>).</p>
+    </details>
+    <details>
+      <summary>Follow-up: When should you ship a fixed workflow instead of this bounded agent?</summary>
+      <p>When incidents follow a predictable 3-step runbook (e.g., check health endpoint → check recent deploy → check pod OOMs). Fixed workflows avoid dynamic branching overhead and achieve higher consistency until fault paths diverge (section 10).</p>
+    </details>
+  </div>
+</section>
+
+<section id="sources">
+  <div class="sh"><span class="n">12</span><h2>Sources and glossary</h2></div>
+  <p class="cap">All Kepler Sky Observatory scenarios, telemetry cards, and unit pricing figures are illustrative synthetic fixtures; computed outputs derive from deterministic browser math, never production benchmarks. These primary specifications and papers ground the architecture.</p>
+  <ul class="cap sources">
+    <li><a href="https://sre.google/sre-book/effective-troubleshooting/">Google SRE Book · Effective Troubleshooting</a> — hypothesis-driven triage, separating mitigation from root-cause debugging, and avoiding correlation fallacies.</li>
+    <li><a href="https://opentelemetry.io/docs/specs/otel/">OpenTelemetry Specification</a> — trace/span context propagation, resource attributes, and telemetry collection semantics.</li>
+    <li><a href="https://www.w3.org/TR/prov-dm/">W3C PROV-DM · The PROV Data Model</a> — formal Entity, Activity, and Derivation provenance graph for verifiable claim lineage.</li>
+    <li><a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic · Building Effective Agents</a> — workflows vs. autonomous agents, tool-interface design, and deterministic stopping guardrails.</li>
+    <li><a href="https://arxiv.org/abs/2406.12045">Yao et al. · τ-bench (arXiv:2406.12045)</a> — evaluating tool-using agents on policy compliance and multi-trial reliability (<code>pass^k</code>).</li>
+    <li><a href="https://modelcontextprotocol.io/specification/2025-03-26">Model Context Protocol (MCP) Specification</a> — standardizing read-only tool annotations and structured JSON-RPC tool boundaries.</li>
+  </ul>
+
+  <div class="mini" data-mini="reliability"></div>
+
+  <dl class="gl-list">
+    <div class="gl-i" id="g-prov-dm"><dt>Provenance (W3C PROV-DM)</dt><dd>Structured lineage linking each claimed fact (Entity) back to the exact tool execution (Activity) and immutable snapshot that produced it.</dd></div>
+    <div class="gl-i" id="g-otel-span"><dt>OTel Span</dt><dd>A timed operation within an OpenTelemetry distributed trace carrying <code>trace_id</code>, <code>span_id</code>, parent linkage, and structured attributes.</dd></div>
+    <div class="gl-i" id="g-abstention"><dt>Abstention</dt><dd>Failing closed without guessing a root cause when corroborating claims fall short or critical telemetry returns a gap.</dd></div>
+    <div class="gl-i" id="g-support-rate"><dt>Support Rate</dt><dd>Fraction of required causal claims backed by valid supporting evidence: <code>supported_claims ÷ claims_requiring_support</code>.</dd></div>
+    <div class="gl-i" id="g-correlation-trap"><dt>Correlation Trap</dt><dd>Mistaking temporal overlap (change X landed near spike Y) for causal proof without ruling out competing hypotheses or inspecting lock ownership.</dd></div>
+    <div class="gl-i" id="g-retry-amp"><dt>Retry Amplification</dt><dd>Multiplicative surge in backend QPS caused by automatic retries during partial outages: <code>E[attempts] = Σ<sub>i=0..r−1</sub> f<sup>i</sup></code>.</dd></div>
+    <div class="gl-i" id="g-prefix-cache"><dt>Prefix Caching</dt><dd>Reusing KV-cache states for static leading prompt prefixes (system rules + tool schemas) so multi-turn agent loops avoid paying full input cost every step.</dd></div>
+    <div class="gl-i" id="g-fixture-replay"><dt>Fixture Replay</dt><dd>Re-running an agent against frozen, deterministic tool responses offline to catch citation or verdict regressions before deploy.</dd></div>
+    <div class="gl-i" id="g-read-only-tool"><dt>Read-Only Tool</dt><dd>A sandboxed tool carrying <code>readOnlyHint: true</code> and strict schema validation so investigation steps cannot mutate production state.</dd></div>
+    <div class="gl-i" id="g-pass-to-k"><dt>pass^k</dt><dd>Probability that all <code>k</code> independent trials succeed consecutively (<code>p<sup>k</sup></code>), measuring production consistency rather than lucky retries.</dd></div>
+  </dl>
+
+  <aside class="go-deeper" aria-label="Go deeper across Learn">
+    <div class="go-deeper-head">Go Deeper Across Learn</div>
+    <div class="go-deeper-grid">
+      <a class="go-card" href="../../explainers/agentic-ai-visualized/"><b>Agentic AI, Visualized →</b><span>State machines, strict JSON tool schemas, prefix caching, and pass@k vs. pass^k evals.</span></a>
+      <a class="go-card" href="../../blog/2026-11-17-agentic-system-design/"><b>Agentic System Design →</b><span>Every agent orchestration pattern, safety boundary, and eval strategy compared.</span></a>
+      <a class="go-card" href="../../explainers/load-testing-visualized/"><b>Load Testing &amp; Reliability →</b><span>Queueing, saturation cliffs, retry amplification, and p99 tail latency mechanics.</span></a>
+      <a class="go-card" href="../../explainers/rag-visualized/"><b>RAG, Visualized →</b><span>Retrieval quality, oracle attribution, and grounding claims in retrieved evidence.</span></a>
+      <a class="go-card" href="../real-time-ranking/"><b>Real-Time Ranking Design →</b><span>Sibling 12-section system design with 2,000-trace tail simulation and policy trade-offs.</span></a>
+    </div>
+  </aside>
+</section>
+</main>
+</div>
+
+<footer class="site-foot">Part of <a href="../../#system-design">System Design</a>. All Kepler Sky Observatory scenarios and telemetry values are original synthetic fixtures.</footer>
+
+<script src="../assets/kit.js"></script>
+<script src="./page.js"></script>
+</body>
+</html>

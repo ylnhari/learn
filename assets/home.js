@@ -883,6 +883,15 @@
         { path: 'explainers/rules-of-ml-visualized/', tag: '05 · Production ML' },
         { path: 'blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html', tag: '06 · Frontier plot' }
       ]
+    },
+    {
+      id: 'agents',
+      label: 'Build Reliable AI Agents',
+      steps: [
+        { path: 'explainers/agentic-ai-visualized/', tag: '01 · Start here' },
+        { path: 'system-design/investigation-agent/', tag: '02 · Investigation agent' },
+        { path: 'blog/2026-11-17-agentic-system-design/', tag: '03 · Design patterns' }
+      ]
     }
   ];
 
