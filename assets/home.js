@@ -890,7 +890,8 @@
       steps: [
         { path: 'explainers/agentic-ai-visualized/', tag: '01 · Start here' },
         { path: 'system-design/investigation-agent/', tag: '02 · Investigation agent' },
-        { path: 'blog/2026-11-17-agentic-system-design/', tag: '03 · Design patterns' }
+        { path: 'system-design/banking-qa-chatbot/', tag: '03 · Enterprise banking Q&A' },
+        { path: 'blog/2026-11-17-agentic-system-design/', tag: '04 · Design patterns' }
       ]
     }
   ];
