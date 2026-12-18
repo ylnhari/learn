@@ -878,11 +878,12 @@
       label: 'Search & Recommendation Systems',
       steps: [
         { path: 'explainers/rag-visualized/', tag: '01 · Start here' },
-        { path: 'explainers/hybrid-search-visualized/', tag: '02 · Hybrid search' },
-        { path: 'system-design/real-time-ranking/', tag: '03 · Real-time ranking' },
-        { path: 'system-design/image-recommendation/', tag: '04 · Visual recs' },
-        { path: 'explainers/rules-of-ml-visualized/', tag: '05 · Production ML' },
-        { path: 'blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html', tag: '06 · Frontier plot' }
+        { path: 'explainers/vector-indexes-visualized/', tag: '02 · Vector indexes' },
+        { path: 'explainers/hybrid-search-visualized/', tag: '03 · Hybrid search' },
+        { path: 'system-design/real-time-ranking/', tag: '04 · Real-time ranking' },
+        { path: 'system-design/image-recommendation/', tag: '05 · Visual recs' },
+        { path: 'explainers/rules-of-ml-visualized/', tag: '06 · Production ML' },
+        { path: 'blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html', tag: '07 · Frontier plot' }
       ]
     },
     {
