@@ -2,22 +2,92 @@
 (function (root) {
   'use strict';
 
-  /* Tool taxonomy: Data / Action / Orchestration follows OpenAI's practical guide to agents. */
+  /* Tool taxonomy: Data / Action / Orchestration follows OpenAI's practical guide to agents.
+     These eight single-call tools are Data (6) and Action (2); Orchestration (agents as tools) is in Ch 06. */
   const KINDS = [
     { id: 'lookup', name: 'Lookup', group: 'Data', sig: 'get_account_summary(account_ref)', returns: 'A small, named record', risk: 'read', fail: 'Returns a raw row with internal IDs, so the model quotes the wrong field.', guard: 'Return names and labels first; IDs only on request.' },
     { id: 'schema', name: 'Schema discovery', group: 'Data', sig: 'describe_table(name)', returns: 'Columns, types, meanings', risk: 'read', fail: 'Dumps the whole catalogue, so context is spent before the question starts.', guard: 'One table per call, with a short meaning for each column.' },
     { id: 'query', name: 'Query / compute', group: 'Data', sig: 'run_metric(metric, filters)', returns: 'A number or a small table', risk: 'read', fail: 'Free-form SQL lets the model invent joins and miss row limits.', guard: 'Typed arguments over a governed definition; a row cap.' },
     { id: 'retrieval', name: 'Retrieval', group: 'Data', sig: 'search_docs(query, k)', returns: 'Ranked passages with source ids', risk: 'read', fail: 'Returns long chunks with no source, so nothing can be cited.', guard: 'Return k short passages with a source id each.' },
     { id: 'sandbox', name: 'Code sandbox', group: 'Action', sig: 'run_python(code)', returns: 'stdout, files, errors', risk: 'write', fail: 'Runs with network or file access it does not need.', guard: 'Isolated runtime, no secrets, time and memory limits.' },
-    { id: 'entitle', name: 'Entitlement check', group: 'Action', sig: 'can_access(user, resource)', returns: 'allow / deny and why', risk: 'read', fail: 'Left optional, so the model skips it.', guard: 'Enforce in the tool layer, not in the prompt.' },
+    { id: 'entitle', name: 'Entitlement check', group: 'Data', sig: 'can_access(user, resource)', returns: 'allow / deny and why', risk: 'read', fail: 'Left optional, so the model skips it.', guard: 'Enforce in the tool layer, not in the prompt.' },
     { id: 'cite', name: 'Citation', group: 'Data', sig: 'get_source(doc_id, span)', returns: 'The exact text and its location', risk: 'read', fail: 'The answer cites a document that never said it.', guard: 'Resolve citations from ids the retrieval tool returned.' },
     { id: 'handoff', name: 'Human handoff', group: 'Action', sig: 'escalate(case, reason)', returns: 'A ticket id', risk: 'write', fail: 'Escalates with no context, so the person starts from zero.', guard: 'Attach the question, evidence and what was tried.' }
   ];
 
-  /* Chapter 2: how much context a tool response uses. Token sizes are assumptions. */
+  /* Chapter 1: typed inputs example following OpenAI strict function-calling JSON Schema rules. */
+  const STRICT_TOOL_SCHEMA = {
+    name: 'search_contacts',
+    strict: true,
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Name or email fragment' },
+        detail: { type: 'string', enum: ['concise', 'detailed'] },
+        limit: { type: 'integer', description: 'Maximum contacts to return' },
+        team: { type: ['string', 'null'], enum: ['support', 'sales', 'ops', null] }
+      },
+      required: ['query', 'detail', 'limit', 'team'],
+      additionalProperties: false
+    }
+  };
+
+  const TOOL_INPUT_PRESETS = {
+    valid: { query: 'Ada', detail: 'concise', limit: 5, team: 'support' },
+    bad_enum: { query: 'Ada', detail: 'everything', limit: 5, team: null },
+    missing: { query: 'Ada', detail: 'concise', limit: 5 },
+    extra: { query: 'Ada', detail: 'concise', limit: 5, team: null, include_raw_ids: true }
+  };
+
+  function validateToolInput(input) {
+    const errors = [];
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      return { valid: false, errors: ['Input must be a JSON object.'] };
+    }
+    const schema = STRICT_TOOL_SCHEMA.parameters;
+    const props = schema.properties;
+    const allowedKeys = Object.keys(props);
+    for (const k of schema.required) {
+      if (!Object.prototype.hasOwnProperty.call(input, k)) {
+        errors.push(`Missing required field "${k}".`);
+      }
+    }
+    if (schema.additionalProperties === false) {
+      for (const k of Object.keys(input)) {
+        if (!allowedKeys.includes(k)) {
+          errors.push(`Unexpected field "${k}" (additionalProperties is false).`);
+        }
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(input, 'query')) {
+      if (typeof input.query !== 'string' || !input.query.trim()) {
+        errors.push('"query" must be a non-empty string.');
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(input, 'detail')) {
+      if (!props.detail.enum.includes(input.detail)) {
+        errors.push(`"detail" must be one of ${props.detail.enum.map(v => JSON.stringify(v)).join(', ')}.`);
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(input, 'limit')) {
+      if (typeof input.limit !== 'number' || !Number.isInteger(input.limit)) {
+        errors.push('"limit" must be an integer.');
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(input, 'team')) {
+      if (!props.team.enum.includes(input.team)) {
+        errors.push(`"team" must be one of ${props.team.enum.map(v => JSON.stringify(v)).join(', ')}.`);
+      }
+    }
+    return { valid: errors.length === 0, errors };
+  }
+
+  /* Chapter 2: how much context a tool response uses. Token sizes and budget are assumptions. */
   const TOK = { concise: 25, detailed: 70, hint: 40 };
+  const DEFAULT_K = 5;
+  const BUDGET_TOK = 100000;
   function responseTokens(design, n, k) {
-    k = k || 5;
+    k = k || DEFAULT_K;
     if (design === 'list_all') return n * TOK.detailed;
     if (design === 'search_detailed') return Math.min(n, k) * TOK.detailed + TOK.hint;
     return Math.min(n, k) * TOK.concise + TOK.hint; // search_concise
@@ -48,8 +118,10 @@
   }
 
   /* Chapter 4: a write tool whose response is lost, so the agent retries. */
+  const WRITE_START = 1000;
+  const WRITE_AMOUNT = 200;
   function writeRun(mode, failure) {
-    const amount = 200, start = 1000, ledger = [];
+    const amount = WRITE_AMOUNT, start = WRITE_START, ledger = [];
     const attempts = failure === 'lost' ? 2 : 1;
     let balance = start, seen = {};
     if (mode === 'approve') {
@@ -67,12 +139,13 @@
   }
 
   /* Chapter 5: context cost of skills. Token sizes are assumptions. */
+  const SKILL_META_TOK = 100;
+  const SKILL_EXTRA_TOK = 2000;
   function skillCost(n, bodyTok, extraRead, metaTok) {
-    metaTok = metaTok || 100;
-    const extraTok = 2000;
+    metaTok = metaTok || SKILL_META_TOK;
     const eager = n * (bodyTok + metaTok);
     const idle = n * metaTok;
-    const triggered = idle + bodyTok + extraRead * extraTok;
+    const triggered = idle + bodyTok + extraRead * SKILL_EXTRA_TOK;
     return { eager, idle, triggered, saved: 1 - triggered / eager };
   }
 
@@ -87,22 +160,51 @@
     return out;
   }
   const MECH = {
-    function: { name: 'Function tool', what: 'A typed call the model requests; your code runs it.', cost: 'Its schema sits in context on every turn.', src: 'OpenAI Agents SDK, Anthropic tool writing' },
+    function: { name: 'Function tool', what: 'A typed call the model requests; your code runs it.', cost: 'Its schema sits in context on every turn.', src: 'OpenAI function calling guide; Anthropic writing effective tools' },
     mcp: { name: 'MCP server', what: 'A standard connection from an AI application to an outside system.', cost: 'Every tool it exposes adds schema tokens, and each server is a trust boundary.', src: 'Model Context Protocol docs' },
     skill: { name: 'Skill', what: 'A folder of instructions, scripts and resources; only the name and description are always loaded.', cost: 'Small when idle; the body is read when triggered.', src: 'Anthropic Agent Skills' },
-    subagent: { name: 'Sub-agent as a tool', what: 'An agent the orchestrator calls like a tool; the orchestrator keeps control, unlike a handoff.', cost: 'Extra model calls, and only a summary comes back.', src: 'OpenAI Agents SDK, Anthropic' },
+    subagent: { name: 'Sub-agent as a tool', what: 'An agent the orchestrator calls like a tool; the orchestrator keeps control, unlike a handoff.', cost: 'Extra model calls, and only a summary comes back.', src: 'OpenAI Agents SDK (as_tool) & practical guide; Anthropic (orchestrator-workers)' },
     prompt: { name: 'Prompt only', what: 'Instructions in the system prompt.', cost: 'Always in context.', src: 'Anthropic, building effective agents' }
   };
 
-  /* Chapter 7: which tools an agent sees. Schema size is an assumption. */
+  /* Chapter 7: which tools an agent sees. Schema size, search-tool overhead and role shares are assumptions. */
   const ROLE_SHARE = { support: 0.25, analyst: 0.4, admin: 1 };
   const SCHEMA_TOK = 150;
+  const SEARCH_TOOL_TOK = 120;
+  const DEFERRED_LOAD_K = 5;
   function visibleTokens(total, role, mode) {
     if (mode === 'all') return total * SCHEMA_TOK;
     if (mode === 'entitled') return Math.round(total * ROLE_SHARE[role]) * SCHEMA_TOK;
-    return Math.min(5, Math.round(total * ROLE_SHARE[role])) * SCHEMA_TOK + 120; // deferred: a few loaded on demand + a search tool
+    return Math.min(DEFERRED_LOAD_K, Math.round(total * ROLE_SHARE[role])) * SCHEMA_TOK + SEARCH_TOOL_TOK;
   }
 
-  const api = { KINDS, TOK, CAP, responseTokens, capped, errorQuality, BAD_CALLS, composeError, writeRun, skillCost, chooseMechanism, MECH, ROLE_SHARE, SCHEMA_TOK, visibleTokens };
+  const api = {
+    KINDS,
+    STRICT_TOOL_SCHEMA,
+    TOOL_INPUT_PRESETS,
+    validateToolInput,
+    TOK,
+    DEFAULT_K,
+    BUDGET_TOK,
+    CAP,
+    responseTokens,
+    capped,
+    errorQuality,
+    BAD_CALLS,
+    composeError,
+    WRITE_START,
+    WRITE_AMOUNT,
+    writeRun,
+    SKILL_META_TOK,
+    SKILL_EXTRA_TOK,
+    skillCost,
+    chooseMechanism,
+    MECH,
+    ROLE_SHARE,
+    SCHEMA_TOK,
+    SEARCH_TOOL_TOK,
+    DEFERRED_LOAD_K,
+    visibleTokens
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ToolsEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

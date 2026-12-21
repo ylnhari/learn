@@ -161,15 +161,15 @@
       const p = pal();
       let out = '';
       SLOTS.forEach((s, i) => {
-        const y = 8 + i * 57;
+        const y = 8 + i * 64;
         const active = s.id === selected;
         const c = p[s.colorKey] || p.indigo;
         out += '<g class="focus-node" tabindex="0" role="button" data-slot="' + s.id + '" aria-pressed="' + active + '" aria-label="' + s.num + '. ' + s.name + '">' +
-          '<rect x="10" y="' + y + '" width="400" height="49" rx="9" fill="' + (active ? p.surface : p.surface2) + '" stroke="' + (active ? c : p.line) + '" stroke-width="' + (active ? 2.5 : 1.3) + '"/>' +
-          '<rect x="10" y="' + y + '" width="7" height="49" rx="3.5" fill="' + c + '"/>' +
-          '<text x="26" y="' + (y + 20) + '" font-size="13.5" font-weight="700" fill="' + p.ink + '">' + s.num + ' · ' + s.name + '</text>' +
-          '<text x="26" y="' + (y + 39) + '" font-size="12.5" fill="' + p.muted + '">' + s.sub + '</text>' +
-          '<text x="398" y="' + (y + 20) + '" text-anchor="end" font-size="12" font-weight="700" fill="' + c + '">' + s.badge + '</text>' +
+          '<rect x="10" y="' + y + '" width="400" height="54" rx="9" fill="' + (active ? p.surface : p.surface2) + '" stroke="' + (active ? c : p.line) + '" stroke-width="' + (active ? 2.5 : 1.3) + '"/>' +
+          '<rect x="10" y="' + y + '" width="7" height="54" rx="3.5" fill="' + c + '"/>' +
+          '<text x="26" y="' + (y + 21) + '" font-size="12.5" font-weight="700" fill="' + p.ink + '">' + s.num + ' · ' + s.name + '</text>' +
+          '<text x="26" y="' + (y + 43) + '" font-size="11.5" fill="' + p.muted + '">' + s.sub + '</text>' +
+          '<text x="398" y="' + (y + 21) + '" text-anchor="end" font-size="11" font-weight="700" fill="' + c + '">' + s.badge + '</text>' +
         '</g>';
       });
       svg.innerHTML = out;
@@ -230,7 +230,7 @@
     ];
 
     const PRESETS = {
-      balanced: { w: '32000', rout: '4000', tech: 'perslot', vals: [2400, 1200, 5600, 7200, 4800, 1600] },
+      balanced: { w: '32000', rout: '4000', tech: 'perslot', vals: [2400, 1200, 5600, 7200, 3600, 1600] },
       tool_dump: { w: '32000', rout: '4000', tech: 'offload', vals: [2400, 1200, 4800, 12000, 19200, 1600] },
       rag_flood: { w: '32000', rout: '4000', tech: 'perslot', vals: [2400, 2400, 18400, 8800, 5600, 1600] },
       long_chat: { w: '32000', rout: '4000', tech: 'compaction', vals: [2400, 1600, 4000, 22400, 7200, 1600] }
@@ -631,7 +631,7 @@
         badge: ['LOSSY SUMMARY', 'st-COMPACT'],
         before: 'Turn 2: commit a8f3c19 touched batch.py\nTurn 4: retry=3, timeout=1500ms\nTurn 6: Do NOT restart auth-db\n(Total: 19,400 tok)',
         after: '[Compacted Summary · 1,100 tok]\n"Investigated batch.py commit; configured retries; avoid restarting auth-db."\n(Notice: exact hash a8f3c19 & 1500ms dropped!)',
-        stats: [['~4x–8x compression', 'Space Gain'], ['Moderate (IDs drift)', 'Loss Risk'], ['Re-anchors prefix', 'Cache Impact']],
+        stats: [['~4x–8x (illustrative)', 'Space Gain'], ['Moderate (IDs drift)', 'Loss Risk'], ['Re-anchors prefix', 'Cache Impact']],
         riskTitle: 'Failure Mode · Detail Drift Across Repeated Compactions',
         riskBody: 'Summarizing a summary gradually erases commit hashes, line numbers, and numeric thresholds.',
         decision: 'Pass an explicit schema of "must-preserve exact fields" or offload exact facts to structured external notes.'
@@ -643,7 +643,7 @@
         badge: ['HANDLE POINTER', 'st-OFFLOAD'],
         before: 'read_file("logs/run_408.json") -> 14,200 tokens of stack frames and timestamps inside messages[]',
         after: '{\n  "handle": "artifact://logs/run_408.json",\n  "lines": 920,\n  "summary": "184x TimeoutError; top frame config/pool.yaml:42"\n}  // 64 tokens',
-        stats: [['95%+ on logs', 'Token Savings'], ['Low (Re-readable)', 'Loss Risk'], ['High (Prefix stays clean)', 'Cache Impact']],
+        stats: [['95%+ logs (illustrative)', 'Token Savings'], ['Low (Re-readable)', 'Loss Risk'], ['High (Prefix stays clean)', 'Cache Impact']],
         riskTitle: 'Failure Mode · Unbounded Raw Payloads Polluting Every Later Turn',
         riskBody: 'Leaving one 14k-token tool output in messages[] forces every subsequent turn to re-pay and re-attend over dead log lines.',
         decision: 'Cap inline tool responses (e.g., <= 1k tok) and write full outputs to addressable handles.'
@@ -667,7 +667,7 @@
         badge: ['ISOLATED WORKER', 'st-KEEP'],
         before: 'Main coordinator runs 11 grep/read turns: 28,000 dead exploration tokens accumulate in main window.',
         after: 'Worker runs 28,000 tok search in disposable context -> returns 340-tok verified finding + path:line handles.',
-        stats: [['~90% cleaner main', 'Coordinator Gain'], ['Low with handles', 'Loss Risk'], ['Isolated caches', 'Cache Impact']],
+        stats: [['~90% cleaner (illustrative)', 'Coordinator Gain'], ['Low with handles', 'Loss Risk'], ['Isolated caches', 'Cache Impact']],
         riskTitle: 'Failure Mode · Unverified Summary Handoff',
         riskBody: 'If a sub-agent returns vague claims without file/line handles, the coordinator cannot spot hallucinations.',
         decision: 'Enforce structured handoff schemas with exact file paths, line numbers, and command outputs.'
@@ -751,7 +751,7 @@
       { id: 'f3', turn: 4, q: 'Exact retry & timeout bounds?', exact: 'retry=3, timeout=1500ms', drift: 'bounded retries (ms lost)' },
       { id: 'f4', turn: 6, q: 'Forbidden action (negative rule)?', exact: 'Do NOT restart auth-db', drift: 'Avoid touching auth service' },
       { id: 'f5', turn: 8, q: 'Config file path & line?', exact: 'config/pool.yaml:42 (max_conns=64)', drift: 'pool config file (line lost)' },
-      { id: 'f6', turn: 10, q: 'Canary p95 improvement?', exact: '410ms -> 48ms', drift: '410ms -> 48ms' }
+      { id: 'f6', turn: 10, q: 'Canary p95 improvement?', exact: '410ms -> 48ms', drift: 'latency improved ~8x (exact ms lost)' }
     ];
 
     const BASE_SYS = 2200;
@@ -829,16 +829,16 @@
 
       // Draw SVG trajectory
       const p = pal();
-      const padL = 56, padR = 16, padT = 36, padB = 40;
+      const padL = 56, padR = 16, padT = 44, padB = 40;
       const W = 520 - padL - padR;
-      const H = 218 - padT - padB;
+      const H = 226 - padT - padB;
       const maxY = 14000;
       let out = '';
 
-      out += '<text x="14" y="20" font-size="13" font-weight="700" fill="' + p.warn + '">● Sliding</text>';
-      out += '<text x="122" y="20" font-size="13" font-weight="700" fill="' + p.indigo + '">● Compaction</text>';
-      out += '<text x="262" y="20" font-size="13" font-weight="700" fill="' + p.ok + '">● JIT+Notes</text>';
-      out += '<text x="392" y="20" font-size="13" font-weight="600" fill="' + p.bad + '">-- 10k Cap</text>';
+      out += '<text x="56" y="18" font-size="13" font-weight="700" fill="' + p.warn + '">● Sliding</text>';
+      out += '<text x="150" y="18" font-size="13" font-weight="700" fill="' + p.indigo + '">● Compaction</text>';
+      out += '<text x="276" y="18" font-size="13" font-weight="700" fill="' + p.ok + '">● JIT+Notes</text>';
+      out += '<text x="394" y="18" font-size="13" font-weight="600" fill="' + p.bad + '">-- 10k Cap</text>';
 
       [0, 5000, 10000, 14000].forEach(v => {
         const y = padT + H * (1 - v / maxY);
@@ -895,7 +895,17 @@
         winBadgeEl.textContent = compCount > 0 ? 'COMPACTED' : 'PRE-COMPACT';
         winBadgeEl.className = 'st-chip st-COMPACT';
       } else {
-        rows.push({ badge: 'NOTES', chip: 'st-OFFLOAD', title: 'Structured Notes (Pinned facts + handles)', meta: fmt(curPoint.active - BASE_SYS - Math.min(TURNS[turn - 1].delta, 1100)) + ' tok' });
+        if (turn > 2) {
+          let notesTok = 0;
+          for (let i = 1; i < turn - 1; i++) {
+            notesTok += TURNS[i - 1].factId ? 140 : 90;
+          }
+          rows.push({ badge: 'NOTES', chip: 'st-OFFLOAD', title: 'Structured Notes (Turns 1..' + (turn - 2) + ' offloaded)', meta: fmt(notesTok) + ' tok' });
+        }
+        if (turn > 1) {
+          const prev = TURNS[turn - 2];
+          rows.push({ badge: 'RECENT', chip: 'st-KEEP', title: prev.title + ' (JIT slice)', meta: fmt(Math.min(prev.delta, 1100)) + ' tok' });
+        }
         rows.push({ badge: 'ACTIVE', chip: 'st-KEEP', title: TURNS[turn - 1].title + ' (JIT slice)', meta: fmt(Math.min(TURNS[turn - 1].delta, 1100)) + ' tok' });
         winBadgeEl.textContent = 'JIT + HANDLES';
         winBadgeEl.className = 'st-chip st-OFFLOAD';
@@ -957,6 +967,19 @@
     const statsEl = document.getElementById('ch6-stats');
     let isolated = true;
 
+    const GOAL_TOK = 2400;
+    const ACTIVE_TOK = 2800;
+    const WORKER_A_TOK = 14000;
+    const WORKER_B_TOK = 12000;
+    const DEAD_TOK = WORKER_A_TOK + WORKER_B_TOK;
+    const FIND_A_TOK = 190;
+    const FIND_B_TOK = 190;
+    const HANDOFF_TOK = FIND_A_TOK + FIND_B_TOK;
+    const MONO_TOTAL = GOAL_TOK + ACTIVE_TOK + DEAD_TOK;
+    const MONO_SNR = ((GOAL_TOK + ACTIVE_TOK) / MONO_TOTAL) * 100;
+    const ISO_TOTAL = GOAL_TOK + ACTIVE_TOK + HANDOFF_TOK;
+    const ISO_CUT_PCT = Math.round(((MONO_TOTAL - ISO_TOTAL) / MONO_TOTAL) * 100);
+
     function render() {
       btnMono.setAttribute('aria-pressed', String(!isolated));
       btnIso.setAttribute('aria-pressed', String(isolated));
@@ -964,47 +987,48 @@
       let out = '';
 
       if (!isolated) {
-        out += '<rect x="14" y="18" width="492" height="176" rx="12" fill="' + p.surface2 + '" stroke="' + p.bad + '" stroke-width="2"/>';
-        out += '<text x="28" y="44" font-size="14" font-weight="700" fill="' + p.bad + '">Monolithic Coordinator Window (31,400 tok)</text>';
-        out += '<rect x="28" y="58" width="90" height="54" rx="6" fill="' + p.indigo + '" fill-opacity="0.22" stroke="' + p.indigo + '"/><text x="73" y="89" text-anchor="middle" font-size="13" font-weight="700" fill="' + p.ink + '">Goal 2.4k</text>';
-        out += '<rect x="124" y="58" width="314" height="54" rx="6" fill="' + p.bad + '" fill-opacity="0.20" stroke="' + p.bad + '"/><text x="281" y="82" text-anchor="middle" font-size="13.5" font-weight="700" fill="' + p.bad + '">Dead Search Traces (26,200 tok)</text><text x="281" y="101" text-anchor="middle" font-size="13" fill="' + p.muted + '">30 grep outputs + 6 full files</text>';
-        out += '<rect x="444" y="58" width="48" height="54" rx="6" fill="' + p.ok + '" fill-opacity="0.22" stroke="' + p.ok + '"/><text x="468" y="89" text-anchor="middle" font-size="13" font-weight="700" fill="' + p.ink + '">2.8k</text>';
-        out += '<text x="28" y="144" font-size="13" fill="' + p.ink + '">Every later turn re-sends and re-attends over 26,200 dead tokens.</text>';
-        out += '<text x="28" y="170" font-size="13" font-weight="700" fill="' + p.bad + '">Signal-to-Noise Ratio: 16.5% · Middle Rot Risk: HIGH</text>';
+        out += '<rect x="14" y="16" width="492" height="196" rx="12" fill="' + p.surface2 + '" stroke="' + p.bad + '" stroke-width="2"/>';
+        out += '<text x="28" y="44" font-size="13.5" font-weight="700" fill="' + p.bad + '">Monolithic Coordinator Window (' + fmt(MONO_TOTAL) + ' tok)</text>';
+        out += '<rect x="28" y="58" width="90" height="64" rx="6" fill="' + p.indigo + '" fill-opacity="0.22" stroke="' + p.indigo + '"/><text x="73" y="95" text-anchor="middle" font-size="13" font-weight="700" fill="' + p.ink + '">Goal 2.4k</text>';
+        out += '<rect x="124" y="58" width="314" height="64" rx="6" fill="' + p.bad + '" fill-opacity="0.20" stroke="' + p.bad + '"/><text x="281" y="83" text-anchor="middle" font-size="13" font-weight="700" fill="' + p.bad + '">Dead Search Traces (' + fmt(DEAD_TOK) + ' tok)</text><text x="281" y="109" text-anchor="middle" font-size="13" fill="' + p.muted + '">30 grep outputs + 6 full files</text>';
+        out += '<rect x="444" y="58" width="48" height="64" rx="6" fill="' + p.ok + '" fill-opacity="0.22" stroke="' + p.ok + '"/><text x="468" y="95" text-anchor="middle" font-size="13" font-weight="700" fill="' + p.ink + '">2.8k</text>';
+        out += '<text x="28" y="156" font-size="13" fill="' + p.ink + '">Every turn re-sends ' + fmt(DEAD_TOK) + ' dead tokens.</text>';
+        out += '<text x="28" y="186" font-size="13" font-weight="700" fill="' + p.bad + '">Useful Signal Ratio: ' + MONO_SNR.toFixed(1) + '% · Rot Risk: HIGH</text>';
       } else {
-        out += '<rect x="14" y="16" width="218" height="180" rx="12" fill="' + p.surface2 + '" stroke="' + p.ok + '" stroke-width="2"/>';
-        out += '<text x="26" y="42" font-size="13.5" font-weight="700" fill="' + p.ok + '">Coordinator (5,580 tok)</text>';
-        out += '<text x="26" y="68" font-size="13" fill="' + p.ink + '">Goal + Plan: 2,400</text>';
-        out += '<text x="26" y="92" font-size="13" fill="' + p.ink + '">Finding A: 190 tok</text>';
-        out += '<text x="26" y="116" font-size="13" fill="' + p.ink + '">Finding B: 190 tok</text>';
-        out += '<text x="26" y="142" font-size="13" fill="' + p.muted + '">+ file:line handles</text>';
-        out += '<text x="26" y="176" font-size="13" font-weight="700" fill="' + p.ok + '">Clean Signal: 93%</text>';
+        out += '<rect x="12" y="14" width="224" height="200" rx="12" fill="' + p.surface2 + '" stroke="' + p.ok + '" stroke-width="2"/>';
+        out += '<text x="24" y="40" font-size="13" font-weight="700" fill="' + p.ok + '">Coordinator (' + fmt(ISO_TOTAL) + ' tok)</text>';
+        out += '<text x="24" y="68" font-size="13" fill="' + p.ink + '">Goal + Plan: ' + fmt(GOAL_TOK) + '</text>';
+        out += '<text x="24" y="92" font-size="13" fill="' + p.ink + '">Active Code: ' + fmt(ACTIVE_TOK) + '</text>';
+        out += '<text x="24" y="116" font-size="13" fill="' + p.ink + '">Finding A: ' + fmt(FIND_A_TOK) + ' tok</text>';
+        out += '<text x="24" y="140" font-size="13" fill="' + p.ink + '">Finding B: ' + fmt(FIND_B_TOK) + ' tok</text>';
+        out += '<text x="24" y="164" font-size="13" fill="' + p.muted + '">+ path:line handles</text>';
+        out += '<text x="24" y="196" font-size="13" font-weight="700" fill="' + p.ok + '">Dead Tokens: 0 (0%)</text>';
 
-        out += '<rect x="276" y="16" width="230" height="82" rx="10" fill="' + p.surface2 + '" stroke="' + p.cyan + '" stroke-width="1.6"/>';
-        out += '<text x="288" y="42" font-size="13.5" font-weight="700" fill="' + p.cyan + '">Worker A (Disposable)</text>';
-        out += '<text x="288" y="64" font-size="13" fill="' + p.muted + '">14k tok search -> discarded</text>';
-        out += '<text x="288" y="84" font-size="13" font-weight="700" fill="' + p.ok + '">Returns 190 tok + handle</text>';
+        out += '<rect x="266" y="14" width="242" height="94" rx="10" fill="' + p.surface2 + '" stroke="' + p.cyan + '" stroke-width="1.6"/>';
+        out += '<text x="278" y="40" font-size="13" font-weight="700" fill="' + p.cyan + '">Worker A (Disposable)</text>';
+        out += '<text x="278" y="66" font-size="13" fill="' + p.muted + '">14k tok search → discarded</text>';
+        out += '<text x="278" y="92" font-size="13" font-weight="700" fill="' + p.ok + '">Returns ' + FIND_A_TOK + ' tok + handle</text>';
 
-        out += '<rect x="276" y="114" width="230" height="82" rx="10" fill="' + p.surface2 + '" stroke="' + p.indigo + '" stroke-width="1.6"/>';
-        out += '<text x="288" y="140" font-size="13.5" font-weight="700" fill="' + p.indigo + '">Worker B (Disposable)</text>';
-        out += '<text x="288" y="162" font-size="13" fill="' + p.muted + '">12k tok logs -> discarded</text>';
-        out += '<text x="288" y="182" font-size="13" font-weight="700" fill="' + p.ok + '">Returns 190 tok + handle</text>';
+        out += '<rect x="266" y="120" width="242" height="94" rx="10" fill="' + p.surface2 + '" stroke="' + p.indigo + '" stroke-width="1.6"/>';
+        out += '<text x="278" y="146" font-size="13" font-weight="700" fill="' + p.indigo + '">Worker B (Disposable)</text>';
+        out += '<text x="278" y="172" font-size="13" fill="' + p.muted + '">12k tok logs → discarded</text>';
+        out += '<text x="278" y="198" font-size="13" font-weight="700" fill="' + p.ok + '">Returns ' + FIND_B_TOK + ' tok + handle</text>';
 
-        out += '<line x1="276" y1="57" x2="234" y2="85" stroke="' + p.ok + '" stroke-width="2"/>';
-        out += '<line x1="276" y1="155" x2="234" y2="115" stroke="' + p.ok + '" stroke-width="2"/>';
+        out += '<line x1="266" y1="61" x2="236" y2="112" stroke="' + p.ok + '" stroke-width="2"/>';
+        out += '<line x1="266" y1="167" x2="236" y2="136" stroke="' + p.ok + '" stroke-width="2"/>';
       }
       svg.innerHTML = out;
 
       if (!isolated) {
         statsEl.innerHTML =
-          '<div class="stat bad"><b>31,400 tok</b><span>Coordinator Prompt Size</span></div>' +
-          '<div class="stat bad"><b>26,200 tok</b><span>Dead Search Weight Retained</span></div>' +
-          '<div class="stat warn"><b>16.5%</b><span>Useful Signal Ratio</span></div>';
+          '<div class="stat bad"><b>' + fmt(MONO_TOTAL) + ' tok</b><span>Coordinator Prompt Size</span></div>' +
+          '<div class="stat bad"><b>' + fmt(DEAD_TOK) + ' tok</b><span>Dead Search Weight Retained</span></div>' +
+          '<div class="stat warn"><b>' + MONO_SNR.toFixed(1) + '%</b><span>Useful Signal Ratio</span></div>';
       } else {
         statsEl.innerHTML =
-          '<div class="stat ok"><b>5,580 tok</b><span>Coordinator Prompt Size (−82%)</span></div>' +
+          '<div class="stat ok"><b>' + fmt(ISO_TOTAL) + ' tok</b><span>Coordinator Prompt Size (−' + ISO_CUT_PCT + '%)</span></div>' +
           '<div class="stat ok"><b>0 tok</b><span>Dead Search Weight Retained</span></div>' +
-          '<div class="stat indigo"><b>380 tok</b><span>Verified Handoffs + Handles</span></div>';
+          '<div class="stat indigo"><b>' + fmt(HANDOFF_TOK) + ' tok</b><span>Verified Handoffs + Handles</span></div>';
       }
     }
 
@@ -1040,9 +1064,10 @@
     const TOTAL_IN = BLOCKS.reduce((s, b) => s + b.tokens, 0) + VOL_TOK; // 5,910
 
     const PROVIDERS = {
-      anthropic_5m: { name: 'Anthropic 5m TTL', minTok: 1024, step: 1, writeMult: 1.25, readMult: 0.10 },
-      anthropic_1h: { name: 'Anthropic 1h TTL', minTok: 1024, step: 1, writeMult: 2.00, readMult: 0.10 },
-      openai_auto: { name: 'OpenAI auto ≥1,024 (illustrative 0.25× read)', minTok: 1024, step: 1, writeMult: 1.00, readMult: 0.25 }
+      anthropic_5m: { name: 'Anthropic 5m TTL', minTok: 1024, step: 1, writeMult: 1.25, readMult: 0.10, note: 'Standard 0.1× read (0.05× Opus/Sonnet 5.5; 0.025× Fable/Mythos 5.1/5.2).' },
+      anthropic_1h: { name: 'Anthropic 1h TTL', minTok: 1024, step: 1, writeMult: 2.00, readMult: 0.10, note: '2.0× write rate breaks even at ≥3 turns (0.1× standard read).' },
+      openai_gpt56: { name: 'OpenAI GPT-5.6+ 30m TTL', minTok: 1024, step: 1, writeMult: 1.25, readMult: 0.10, note: '12h Responses TTL uses 2.5× write; 0.05× read on GPT-6.3/6.2/6.1 models.' },
+      openai_auto: { name: 'OpenAI earlier auto (128-tok step)', minTok: 1024, step: 128, writeMult: 1.00, readMult: 0.25, note: 'No write surcharge, rounds down to 128 tok (0.25× read is illustrative).' }
     };
 
     const SLOT_DESCS = [
@@ -1133,12 +1158,15 @@
         '<div class="stat indigo"><b>$' + sessionCost.toFixed(4) + '</b><span>' + turns + '-Turn Session Cost</span></div>' +
         '<div class="stat ' + (savePct > 0 ? 'ok' : (savePct < 0 ? 'bad' : 'warn')) + '"><b>' + savePct.toFixed(1) + '%</b><span>Net Savings vs Uncached</span></div>';
 
+      const breakEven = prov.writeMult > 1 ? Math.ceil((prov.writeMult - prov.readMult) / (1 - prov.readMult)) : 2;
       formulaEl.innerHTML =
         '<b>Turn 1 (Write):</b> $' + turn1Cost.toFixed(5) + ' · ' +
         '<b>Turns 2..' + turns + ' (Read):</b> ' + Math.max(0, turns - 1) + ' × $' + laterTurnCost.toFixed(5) +
         ' · <b>Uncached Baseline:</b> $' + noCacheCost.toFixed(5) +
         ' → <b>Net Savings: ' + savePct.toFixed(1) + '%</b>' +
-        (prov.writeMult > 1 && turns === 1 && cachedTok > 0 ? ' (Note: 1-turn write surcharge breaks even at ≥2 turns!)' : '.');
+        ' · <b>Break-even:</b> ≥' + breakEven + ' turns' +
+        (savePct < 0 && cachedTok > 0 ? ' <span style="color:var(--sim-bad)">(Below break-even: write rate exceeds savings!)</span>' : '') +
+        ' <span style="color:var(--muted)">— ' + prov.note + '</span>';
     }
 
     presets.forEach(b => b.addEventListener('click', () => { slotEl.value = b.dataset.slot; render(); }));
@@ -1188,19 +1216,64 @@
     let stepCount = 6;
 
     function runSimulation(nEvents, writePol, readPol, decayPol) {
-      let working = ['Active task: Review PR #419 (Python API)'];
+      const curDay = EVENTS[Math.max(0, nEvents - 1)].day;
+      const activeTask = curDay <= 1
+        ? 'Active task (Day 1): Initialize workspace & lint config'
+        : (curDay <= 5
+          ? 'Active task (Day ' + curDay + '): Debug station-db incident #408'
+          : (curDay <= 12
+            ? 'Active task (Day 12): Migrate repo to Python 3.12 + uv'
+            : 'Active task (Day 45): Review PR #419 (Python API)'));
+      let working = [activeTask];
       const episodic = [];
       let semantic = [];
+      let pendingBatch = [];
+      let distillPasses = 0;
       let lastAction = '';
+
+      const flushDistillBatch = (triggerLabel, isLastEvent) => {
+        if (!pendingBatch.length) return 0;
+        distillPasses++;
+        let promoted = 0;
+        pendingBatch.forEach(item => {
+          if (item.salience >= 0.85) {
+            if (decayPol === 'overwrite' && item.key) {
+              semantic = semantic.filter(s => s.key !== item.key);
+            }
+            semantic.push({
+              key: item.key,
+              text: '[Distilled] ' + item.text,
+              day: item.day,
+              pinned: item.kind === 'pref',
+              distilled: true,
+              stale: false,
+              isNew: isLastEvent
+            });
+            promoted++;
+          }
+        });
+        pendingBatch = [];
+        episodic.forEach(e => { e.queued = false; });
+        return promoted;
+      };
 
       for (let i = 0; i < nEvents; i++) {
         const ev = EVENTS[i];
+        const prevSessionDay = i > 0 ? EVENTS[i - 1].day : ev.day;
+        const isNewSession = writePol === 'distill' && i > 0 && (ev.day - prevSessionDay) >= 3;
+
+        if (writePol === 'distill' && isNewSession && pendingBatch.length) {
+          const prom = flushDistillBatch('session close', i === nEvents - 1);
+          lastAction = 'Post-session distillation pass #' + distillPasses + ' consolidated ' + prom + ' durable rule(s) from prior session.';
+        }
+
         if (ev.kind === 'tick') {
           if (decayPol === 'overwrite') {
             const before = semantic.length;
             semantic = semantic.filter(item => (ev.day - item.day) <= 30 || item.pinned);
             const dropped = before - semantic.length;
-            lastAction = 'Day 45 TTL sweep expired ' + dropped + ' stale semantic item(s) older than 30d.';
+            lastAction = (writePol === 'distill' && distillPasses > 0 ? 'Pass #' + distillPasses + ' distilled pending session & ' : '') +
+              'Day 45 TTL sweep expired ' + dropped + ' stale semantic item(s) older than 30d.';
           } else {
             semantic.forEach(item => { if (ev.day - item.day > 30) item.stale = true; });
             lastAction = 'Day 45 tick: Append-Only retained old items without expiration (stale drift risk).';
@@ -1209,12 +1282,20 @@
         }
 
         // Episodic always records concise event trace
-        episodic.push({ text: ev.ep, day: ev.day, isNew: i === nEvents - 1 });
+        const epEntry = { text: ev.ep, day: ev.day, isNew: i === nEvents - 1, queued: writePol === 'distill' };
+        episodic.push(epEntry);
 
-        const shouldPromote = writePol === 'all' ||
-          (writePol === 'gated' && ev.salience >= 0.7) ||
-          (writePol === 'distill' && ev.salience >= 0.85);
+        if (writePol === 'distill') {
+          // Mark previously flushed episodic items as no longer queued
+          if (isNewSession) {
+            episodic.forEach((e, idx) => { if (idx < episodic.length - 1) e.queued = false; });
+          }
+          pendingBatch.push(ev);
+          lastAction = 'Buffered "' + ev.text + '" in session queue (' + pendingBatch.length + ' pending post-session distillation).';
+          continue;
+        }
 
+        const shouldPromote = writePol === 'all' || (writePol === 'gated' && ev.salience >= 0.7);
         if (shouldPromote) {
           if (decayPol === 'overwrite' && ev.key) {
             semantic = semantic.filter(item => item.key !== ev.key);
@@ -1224,10 +1305,11 @@
             text: ev.text,
             day: ev.day,
             pinned: ev.kind === 'pref',
+            distilled: false,
             stale: false,
             isNew: i === nEvents - 1
           });
-          lastAction = (writePol === 'distill' ? 'Background distillation promoted' : 'Promoted') + ' "' + ev.text + '" to Semantic store.';
+          lastAction = 'Promoted "' + ev.text + '" to Semantic store.';
         } else {
           lastAction = 'Filtered out low-salience noise ("' + ev.text + '") from Semantic store; kept in Episodic log only.';
         }
@@ -1243,7 +1325,7 @@
       const hasConflict = semantic.some(s => s.text.includes('TypeScript')) && semantic.some(s => s.text.includes('Python'));
       const staleCount = semantic.filter(s => s.stale).length;
 
-      return { working, episodic, semantic, injectedCount: injected.length, noiseCount, hasConflict, staleCount, lastAction };
+      return { working, episodic, semantic, pendingCount: pendingBatch.length, distillPasses, injectedCount: injected.length, noiseCount, hasConflict, staleCount, lastAction };
     }
 
     function render() {
@@ -1290,18 +1372,18 @@
         '<div class="tier-col"><div class="tier-col-head"><span>Working Memory</span><span class="st-chip st-KEEP">' + sim.working.length + '</span></div>' +
           sim.working.map(w => '<div class="mem-pill">' + w + '</div>').join('') +
         '</div>' +
-        '<div class="tier-col"><div class="tier-col-head"><span>Episodic Log</span><span class="st-chip st-OFFLOAD">' + sim.episodic.length + '</span></div>' +
-          sim.episodic.map(e => '<div class="mem-pill' + (e.isNew ? ' is-new' : '') + '">' + e.text + '<div class="mem-pill-meta"><span>Day ' + e.day + '</span><span>External</span></div></div>').join('') +
+        '<div class="tier-col"><div class="tier-col-head"><span>Episodic Log</span><span class="st-chip st-OFFLOAD">' + sim.episodic.length + (sim.pendingCount ? ' · ' + sim.pendingCount + ' queued' : '') + '</span></div>' +
+          sim.episodic.map(e => '<div class="mem-pill' + (e.isNew ? ' is-new' : '') + '">' + e.text + '<div class="mem-pill-meta"><span>Day ' + e.day + '</span><span>' + (e.queued ? 'Queued (End)' : 'External') + '</span></div></div>').join('') +
         '</div>' +
         '<div class="tier-col"><div class="tier-col-head"><span>Semantic Store</span><span class="st-chip ' + (sim.hasConflict ? 'st-EVICT' : 'st-KEEP') + '">' + sim.semantic.length + '</span></div>' +
-          (sim.semantic.length ? sim.semantic.map(s => '<div class="mem-pill' + (s.isNew ? ' is-new' : '') + (s.stale ? ' is-stale' : '') + '">' + s.text + '<div class="mem-pill-meta"><span>Day ' + s.day + '</span><span>' + (s.stale ? 'STALE' : (s.pinned ? 'Pinned' : 'TTL 30d')) + '</span></div></div>').join('') : '<div class="mem-pill">Empty</div>') +
+          (sim.semantic.length ? sim.semantic.map(s => '<div class="mem-pill' + (s.isNew ? ' is-new' : '') + (s.stale ? ' is-stale' : '') + '">' + s.text + '<div class="mem-pill-meta"><span>Day ' + s.day + '</span><span>' + (s.stale ? 'STALE' : (s.distilled ? 'Batch Distilled' : (s.pinned ? 'Pinned' : 'TTL 30d'))) + '</span></div></div>').join('') : '<div class="mem-pill">' + (sim.pendingCount ? 'Empty (waiting for session close)' : 'Empty') + '</div>') +
         '</div>';
 
       statsEl.innerHTML =
         '<div class="stat ' + (sim.injectedCount <= 2 ? 'ok' : 'warn') + '"><b>' + sim.injectedCount + ' items</b><span>Injected into Active Prompt</span></div>' +
         '<div class="stat ' + (sim.noiseCount > 0 ? 'bad' : 'ok') + '"><b>' + sim.noiseCount + '</b><span>Noisy Debug Items Promoted</span></div>' +
         '<div class="stat ' + (sim.hasConflict ? 'bad' : 'ok') + '"><b>' + (sim.hasConflict ? 'CONFLICT (TS + Py)' : 'Consistent') + '</b><span>Preference Integrity</span></div>' +
-        '<div class="stat ' + (sim.staleCount > 0 ? 'warn' : 'ok') + '"><b>' + sim.staleCount + '</b><span>Expired / Stale Items Retained</span></div>';
+        '<div class="stat ' + (sim.staleCount > 0 ? 'warn' : 'ok') + '"><b>' + (writePol === 'distill' ? sim.pendingCount + ' queued / ' + sim.distillPasses + ' runs' : sim.staleCount) + '</b><span>' + (writePol === 'distill' ? 'Batch Queue / Distill Runs' : 'Expired / Stale Items Retained') + '</span></div>';
 
       logEl.innerHTML = '<b>Latest Transition (Event ' + stepCount + '):</b> ' + sim.lastAction;
     }
@@ -1363,16 +1445,16 @@
       } else if (st.horizon === 'explore') {
         title = 'Sub-Agent Isolation + Progressive Disclosure (JIT)';
         desc = 'Keep bulky search traces out of the coordinator. Spawn disposable workers to inspect files and return compact structured summaries with exact file:line handles.';
-        stack.push('Coordinator stays <25% window; Workers discard noisy grep traces');
+        stack.push('Coordinator stays <25% window (illustrative); Workers discard noisy grep traces');
       } else {
         title = st.exact ? 'Tool Offloading + Structured Notes + Selective Compaction' : 'Tool-Result Clearing + Rolling Compaction';
         desc = st.exact
           ? 'Long sessions with exact IDs/constraints cannot rely on pure lossy summarisation. Offload raw outputs to handles, pin exact constraints outside summaries, and compact older dialogue.'
-          : 'Clear stale tool results after synthesis and run periodic compaction when active tokens cross ~70% of usable input budget.';
-        stack.push('Per-slot caps + Compaction trigger at 70% B_in');
+          : 'Clear stale tool results after synthesis and run periodic compaction when active tokens cross ~70% (illustrative) of usable input budget.';
+        stack.push('Per-slot caps + Compaction trigger at 70% B_in (illustrative)');
       }
 
-      if (st.bulk) stack.push('Offload tool payloads > 1,000 tok to artifact handles');
+      if (st.bulk) stack.push('Offload tool payloads > 1,000 tok (illustrative) to artifact handles');
       if (st.mem) stack.push('3-tier memory: Importance-gated semantic store + JIT read + 30d TTL');
       else stack.push('Stateless working memory only (no cross-session drift)');
 

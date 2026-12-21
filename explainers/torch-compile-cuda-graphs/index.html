@@ -202,6 +202,33 @@ table.sum tr.click-row:hover{background:var(--surface-2)}
 .card-box ul{margin:0;padding-left:18px}
 .card-box li{margin:3px 0}
 
+/* Chapter 10 layout helpers */
+.sg-ctl{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
+.sg-ctl>.fig-prov{white-space:nowrap}
+.sg-codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:1080px){.sg-codes{grid-template-columns:1fr}}
+.sg-code-pane{min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);overflow:hidden}
+.sg-code-pane.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.sg-code-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line);font:700 11px var(--f-mono);color:var(--muted)}
+.sg-code-pane.active .sg-code-head{color:var(--accent);background:var(--accent-soft)}
+.sg-code-pane pre.codebox{margin:0;border:0;border-radius:0;font-size:11.5px;line-height:1.5;padding:9px 10px}
+.sg-predict{margin-top:10px;background:var(--surface-2);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:9px 12px;font-size:13.5px}
+.sg-predict summary{cursor:pointer;font:700 12px var(--f-mono);color:var(--accent);margin-top:4px;display:inline-block}
+.sg-predict p{margin:4px 0 0;color:var(--ink)}
+.sg-fuse{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:720px){.sg-fuse{grid-template-columns:1fr}}
+.sg-fuse-card{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 11px;min-width:0}
+.sg-fuse-card h4{margin:0 0 6px;font:700 11.5px var(--f-mono);color:var(--ink);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sg-fuse-flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font:600 11px var(--f-mono)}
+.sg-pill{padding:3px 7px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.sg-pill.hbm{background:color-mix(in srgb,var(--bad) 14%,var(--surface));border-color:color-mix(in srgb,var(--bad) 50%,transparent);color:var(--ink)}
+.sg-pill.ok{background:var(--g3-soft);border-color:var(--ok);color:var(--ink)}
+.sg-pill.acc{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.sg-arr{color:var(--muted)}
+.sg-fuse-card small{display:block;margin-top:6px;font-size:12px;color:var(--muted);line-height:1.45}
+.sg-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:10px}
+.sg-kv .mini-card code{font-size:11.5px}
+
 /* Multi-worker SM grid */
 .sm-grid-wrap{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-top:8px}
 .sm-grid-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font:600 11.5px var(--f-mono);color:var(--muted);margin-bottom:8px}
@@ -334,7 +361,7 @@ svg .big{font-size:14px;font-weight:700}
 
   <div class="hero-cta-row">
     <a class="cta-btn" href="#why-gpus-wait">Start at 01: Why GPUs wait ↓</a>
-    <a class="cta-link" href="#tradeoffs">Skip to 15: Deployment decision tree →</a>
+    <a class="cta-link" href="#tradeoffs">Skip to 16: Deployment decision tree →</a>
   </div>
 
   <details class="read-guide">
@@ -661,32 +688,129 @@ svg .big{font-size:14px;font-weight:700}
 <!-- ===================== 10 WHY SHAPE CHANGES THE MACHINE CODE ===================== -->
 <section id="shape-codegen">
   <div class="sh"><span class="n">10</span><h2>Why shape changes the machine code</h2></div>
-  <p class="cap">A GPU kernel is not one generic algorithm. Tile size, loops, masks and the number of compiled graphs all depend on what the compiler knows about <code>B</code>, <code>L</code> and <code>D</code> at compile time. Move the sliders and watch the choices change.</p>
+  <p class="cap">A GPU kernel is not one generic algorithm. Tile size, pipelining, loops, masks, strides and graph count all depend on what the compiler knows about <code>B</code>, <code>L</code> and <code>D</code> at compile time. Toggle the presets and watch the choices change.</p>
+
+  <div class="sg-predict">
+    <strong>Predict first:</strong> At <code>B=1, L=8, D=768</code> on an H100 (132 SMs), does a big <code>128×128</code> tile beat a small <code>16×64</code> tile with split-K?
+    <details>
+      <summary>Reveal answer</summary>
+      <p>No. With only <code>M=8</code> rows, <code>128×128</code> creates just <code>1 × 24 = 24</code> blocks — leaving 108 of 132 SMs idle (18% busy). Smaller tiles plus split-K multiply the block count so more SMs stay active.</p>
+    </details>
+  </div>
+
   <div class="fig">
     <div class="fig-head"><span class="fig-title">Static vs symbolic compile · FFN up-projection (B·L, D) × (D, 4D)</span><span class="fig-prov">Illustrative model, not a benchmark</span></div>
-    <div class="controls"><span class="fig-prov">GPU</span><div class="seg" id="sg-gpu"></div><span class="fig-prov">Compile</span><div class="seg" id="sg-mode"></div></div>
-    <div class="controls"><span class="fig-prov">B</span><div class="seg" id="sg-b"></div><span class="fig-prov">L</span><div class="seg" id="sg-l"></div><span class="fig-prov">D</span><div class="seg" id="sg-d"></div></div>
+    <div class="controls">
+      <div class="sg-ctl"><span class="fig-prov">GPU</span><div class="seg" id="sg-gpu" role="group" aria-label="GPU preset"></div></div>
+      <div class="sg-ctl"><span class="fig-prov">Compile</span><div class="seg" id="sg-mode" role="group" aria-label="Compile mode"></div></div>
+    </div>
+    <div class="controls">
+      <div class="sg-ctl"><span class="fig-prov">B</span><div class="seg" id="sg-b" role="group" aria-label="Batch size B"></div></div>
+      <div class="sg-ctl"><span class="fig-prov">L</span><div class="seg" id="sg-l" role="group" aria-label="Sequence length L"></div></div>
+      <div class="sg-ctl"><span class="fig-prov">D</span><div class="seg" id="sg-d" role="group" aria-label="Hidden dimension D"></div></div>
+    </div>
     <div class="svgbox"><svg id="sg-svg" viewBox="0 0 400 220" role="img" aria-label="Roofline: where this layer sits between memory-bound and compute-bound"></svg></div>
     <div class="stats" id="sg-stats"></div>
     <div class="tblwrap"><table class="sum" id="sg-tbl"></table></div>
-    <pre class="codebox" id="sg-code"></pre>
-    <div class="note">Tile choice here applies to Triton templates (<code>max-autotune</code>). By default Inductor calls cuBLAS for matmuls, and cuBLAS picks its kernel at run time from the real shape. What static vs symbolic always changes: masks, loops, strides, reductions and graph count.</div>
+    <div class="sg-codes" id="sg-codes">
+      <div class="sg-code-pane" id="sg-pane-static">
+        <div class="sg-code-head"><span>Static (dynamic=False)</span><span id="sg-tag-static"></span></div>
+        <pre class="codebox" id="sg-code-static"></pre>
+      </div>
+      <div class="sg-code-pane" id="sg-pane-sym">
+        <div class="sg-code-head"><span>Symbolic (dynamic=True)</span><span id="sg-tag-sym"></span></div>
+        <pre class="codebox" id="sg-code-sym"></pre>
+      </div>
+    </div>
+    <div class="note" id="sg-lab-note"></div>
   </div>
+
   <div class="fig">
-    <div class="fig-head"><span class="fig-title">Reductions and branches</span><span class="fig-prov">Thresholds read from Inductor source</span></div>
+    <div class="fig-head"><span class="fig-title">Fusion, reductions, guards &amp; graph breaks</span><span class="fig-prov">Thresholds read from Inductor source; fusion diagram illustrative</span></div>
+
+    <div class="sg-fuse" id="sg-fuse">
+      <div class="sg-fuse-card">
+        <h4><span>Unfused: RMSNorm + bias + RoPE</span><span>3 kernels · 3 HBM trips</span></h4>
+        <div class="sg-fuse-flow">
+          <span class="sg-pill">x</span><span class="sg-arr">→</span>
+          <span class="sg-pill acc">RMSNorm</span><span class="sg-arr">→</span>
+          <span class="sg-pill hbm">HBM buf</span><span class="sg-arr">→</span>
+          <span class="sg-pill acc">+bias</span><span class="sg-arr">→</span>
+          <span class="sg-pill hbm">HBM buf</span><span class="sg-arr">→</span>
+          <span class="sg-pill acc">RoPE</span><span class="sg-arr">→</span>
+          <span class="sg-pill">out</span>
+        </div>
+        <small id="sg-fuse-unfused"></small>
+      </div>
+      <div class="sg-fuse-card">
+        <h4><span>Fused (Inductor / Triton)</span><span>1 kernel · 1 HBM trip</span></h4>
+        <div class="sg-fuse-flow">
+          <span class="sg-pill">x</span><span class="sg-arr">→</span>
+          <span class="sg-pill ok">RMSNorm+bias+RoPE (regs)</span><span class="sg-arr">→</span>
+          <span class="sg-pill">out</span>
+        </div>
+        <small id="sg-fuse-fused"></small>
+      </div>
+    </div>
+
     <div class="tblwrap"><table class="sum"><thead><tr><th>Reduction</th><th>Length</th><th>Kernel</th><th>Why</th></tr></thead><tbody id="sg-red"></tbody></table></div>
-    <div class="controls" style="margin-top:10px"><span class="fig-prov">Model code</span><div class="seg" id="sg-br"></div></div>
+    <div class="note" id="sg-red-note"></div>
+
+    <div class="controls" style="margin-top:12px">
+      <div class="sg-ctl"><span class="fig-prov">Model code</span><div class="seg" id="sg-br" role="group" aria-label="Model branch condition"></div></div>
+    </div>
     <div class="mini-grid" id="sg-graphs"></div>
-    <div class="mini-grid" id="sg-const"></div>
-    <div class="note">A shape condition such as <code>L &gt; 512</code> is resolved by a <strong>guard</strong>, not a graph break: Dynamo follows one side and recompiles for the other. A <em>data-dependent</em> condition (a tensor value) is what graph-breaks. Two symbolic ranges, such as 64..512 and 640..2048, are the same idea: one compiled graph per side of a threshold.</div>
+    <div class="sg-kv" id="sg-const"></div>
+    <div class="note" id="sg-br-note"></div>
   </div>
+
   <div class="fig">
     <div class="fig-head"><span class="fig-title">See it yourself</span><span class="fig-prov">Documented</span></div>
-    <pre class="codebox">TORCH_LOGS="output_code,recompiles,graph_breaks" python serve.py
-torch.compile(model, dynamic=False)          # one graph per shape, up to recompile_limit (8)
-torch._dynamo.mark_dynamic(x, 1, min=64, max=512)   # L symbolic, bounded
-torch._dynamo.decorators.mark_unbacked(x, 1)  # value never used for specialization</pre>
+    <pre class="codebox">TORCH_LOGS="output_code,recompiles,graph_breaks" \
+  python serve.py
+
+# Static: one graph per shape (recompile_limit = 8)
+torch.compile(model, dynamic=False)
+
+# Symbolic L with known bounds (lets reduction checks pass)
+torch._dynamo.mark_dynamic(x, 1, min=64, max=512)
+
+# Never specialize on dim 1 (unbacked SymInt)
+torch._dynamo.decorators.mark_unbacked(x, 1)</pre>
+    <div class="two-col">
+      <div class="card-box bad-box">
+        <h4>Failure modes / traps</h4>
+        <ul>
+          <li><strong>Unbounded shape churn:</strong> passing many unique <code>L</code> values statically hits <code>recompile_limit = 8</code> and falls back to eager.</li>
+          <li><strong>Graph breaks kill fusion &amp; capture:</strong> data-dependent branches or tensor-value-derived <code>reshape(B, L // 2, ...)</code> split the graph, blocking operator fusion and CUDA Graph capture across the break.</li>
+          <li><strong>Forcing huge persistent reductions:</strong> rows exceeding register/SMEM budget cause register spills and slow reloads instead of a fast single pass.</li>
+        </ul>
+      </div>
+      <div class="card-box ok-box">
+        <h4>Decision rule</h4>
+        <ul>
+          <li><strong>Latency-critical serving:</strong> bound shapes into buckets or use <code>mark_dynamic(x, 1, min=64, max=512)</code> so reductions and sliding-window ranges stay predictable.</li>
+          <li><strong>Autotune selectively:</strong> try <code>max-autotune</code> only when profiling shows GEMMs dominate; default Inductor calls cuBLAS, which picks tiles at runtime.</li>
+          <li><strong>Verify on real hardware:</strong> inspect emitted Triton kernels, guards, and breaks with <code>TORCH_LOGS</code> and time with CUDA Events.</li>
+        </ul>
+      </div>
+    </div>
   </div>
+
+  <noscript>
+    <div class="note">JavaScript is disabled. The interactive roofline, tile table, and side-by-side pseudo-code require JS. Summary of GPU presets (published dense FP16 Tensor Core figures; L4 242 and H100 1,979 are halved from sparsity quotes):</div>
+    <div class="tblwrap">
+      <table class="sum" aria-label="GPU preset specifications">
+        <thead><tr><th>GPU</th><th>Architecture</th><th>SMs</th><th>SMEM / SM</th><th>BW (GB/s)</th><th>Dense FP16 TFLOPS</th></tr></thead>
+        <tbody>
+          <tr><td class="k">T4</td><td>Turing (2nd-gen TC)</td><td>40</td><td>64 KB</td><td>320</td><td>65.0</td></tr>
+          <tr><td class="k">L4</td><td>Ada (4th-gen TC)</td><td>58</td><td>100 KB</td><td>300</td><td>121.0</td></tr>
+          <tr><td class="k">A100</td><td>Ampere (3rd-gen TC)</td><td>108</td><td>164 KB</td><td>2,039</td><td>312.0</td></tr>
+          <tr><td class="k">H100</td><td>Hopper (4th-gen TC)</td><td>132</td><td>228 KB</td><td>3,350</td><td>989.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </noscript>
 </section>
 
 <!-- ===================== 11 WHERE GPU MEMORY GOES ===================== -->
@@ -890,12 +1014,11 @@ torch._dynamo.decorators.mark_unbacked(x, 1)  # value never used for specializat
     <div class="gl-i" id="g-event"><dt>CUDA event</dt><dd>GPU-side synchronization marker (<code>record</code> / <code>wait_event</code>) ordering two streams without blocking the host CPU.</dd></div>
     <div class="gl-i" id="g-dynamo"><dt>TorchDynamo</dt><dd>Python bytecode interceptor (PEP 523) that extracts tensor ops into FX graphs and emits guards.</dd></div>
     <div class="gl-i" id="g-fx"><dt>FX graph</dt><dd>Directed acyclic graph (DAG) of tensor operations produced by Dynamo.</dd></div>
-    <div class="gl-i" id="g-guard"><dt>guard</dt><dd>Fast runtime check on shape, dtype, device, or Python scalar verifying a cached compiled graph still applies.</dd></div>
+    <div class="gl-i" id="g-guard"><dt>guard</dt><dd>Fast runtime check on shape, dtype, device, or Python scalar (such as <code>s0 &lt;= 512</code>) verifying a cached compiled graph still applies; violated guards trigger recompilation.</dd></div>
     <div class="gl-i" id="g-graphbreak"><dt>graph break</dt><dd>Point where Dynamo stops tracing (e.g. <code>.item()</code> or tokenizer) and splits around eager Python.</dd></div>
     <div class="gl-i" id="g-aot"><dt>AOTAutograd</dt><dd>Decomposes ops into PrimTorch primitives and generates clean forward/backward graphs.</dd></div>
     <div class="gl-i" id="g-inductor"><dt>TorchInductor</dt><dd>Default compiler backend that fuses loops and generates Triton (GPU) or C++/OpenMP code.</dd></div>
     <div class="gl-i" id="g-triton"><dt>Triton</dt><dd>Python-like GPU language and compiler used by Inductor for fused CUDA kernels.</dd></div>
-    <div class="gl-i" id="g-guard"><dt>Guard</dt><dd>A runtime check Dynamo installs for each assumption it made while tracing, such as <code>s0 &lt;= 512</code>. If a call violates it, the graph is recompiled.</dd></div>
     <div class="gl-i" id="g-symint"><dt>SymInt</dt><dd>Symbolic integer representing a varying tensor dimension inside one compiled kernel.</dd></div>
     <div class="gl-i" id="g-cudagraph"><dt>CUDA graph</dt><dd>Recorded DAG of GPU kernels and fixed pointers replayed in one CPU launch.</dd></div>
     <div class="gl-i" id="g-pool"><dt>graph-private pool</dt><dd>Isolated GPU memory pool for captured graphs, shareable sequentially via <code>graph_pool_handle()</code>.</dd></div>
@@ -924,15 +1047,21 @@ torch._dynamo.decorators.mark_unbacked(x, 1)  # value never used for specializat
     <li><a href="https://pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html" rel="noopener">PyTorch Docs: F.scaled_dot_product_attention (SDPA)</a></li>
     <li><a href="https://docs.nvidia.com/deploy/mps/index.html" rel="noopener">NVIDIA Docs: CUDA Multi-Process Service (MPS)</a></li>
     <li><a href="https://docs.nvidia.com/datacenter/tesla/mig-user-guide/index.html" rel="noopener">NVIDIA Docs: Multi-Instance GPU (MIG) User Guide</a></li>
-    <li><a href="https://www.nvidia.com/en-us/data-center/l4/" rel="noopener">NVIDIA: L4 Tensor Core GPU (24 GB GDDR6, 58 SMs, 300 GB/s)</a></li>
+    <li><a href="https://www.nvidia.com/en-us/data-center/l4/" rel="noopener">NVIDIA: L4 Tensor Core GPU (24 GB GDDR6, 58 SMs, 300 GB/s; 242 FP16 TFLOPS w/ sparsity → 121 dense)</a></li>
     <li><a href="https://docs.nvidia.com/nsight-systems/" rel="noopener">NVIDIA Docs: Nsight Systems Profiler</a></li>
     <li><a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/main/config.json" rel="noopener">HuggingFace: all-MiniLM-L6-v2 config.json &amp; sentence_bert_config.json</a></li>
     <li><a href="https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html" rel="noopener">ONNX Runtime Docs: CUDA &amp; TensorRT Execution Providers</a></li>
-    <li><a href="https://raw.githubusercontent.com/pytorch/pytorch/main/torch/_inductor/choices.py" rel="noopener">PyTorch source: Inductor <code>should_use_persistent_reduction</code> (thresholds 1,024 / 64; bounds check)</a></li>
+    <li><a href="https://raw.githubusercontent.com/pytorch/pytorch/main/torch/_inductor/choices.py" rel="noopener">PyTorch source: Inductor <code>should_use_persistent_reduction</code> (thresholds 1,024 INNER / 64 other; bounds check; <code>cooperative_reduction</code> &amp; <code>multi_kernel</code> ×16 multipliers)</a></li>
     <li><a href="https://raw.githubusercontent.com/pytorch/pytorch/main/torch/_dynamo/config.py" rel="noopener">PyTorch source: Dynamo config (<code>recompile_limit = 8</code>)</a></li>
+    <li><a href="https://triton-lang.org/main/python-api/generated/triton.Config.html" rel="noopener">Triton Docs: <code>triton.Config</code> (<code>num_warps</code>, <code>num_stages</code> pipelining)</a></li>
+    <li><a href="https://developer.nvidia.com/blog/even-easier-introduction-cuda/" rel="noopener">NVIDIA Developer Blog: T4 Turing specs (40 SMs, 2,560 CUDA cores)</a></li>
     <li><a href="https://developer.nvidia.com/blog/nvidia-ampere-architecture-in-depth/" rel="noopener">NVIDIA: Ampere architecture in depth (A100: 108 SMs)</a></li>
     <li><a href="https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/" rel="noopener">NVIDIA: Hopper architecture in depth (H100 SXM: 132 SMs)</a></li>
-    <li><a href="https://developer.nvidia.com/blog/nvidia-turing-architecture-in-depth/" rel="noopener">NVIDIA: Turing architecture in depth</a></li>
+    <li><a href="https://developer.nvidia.com/blog/nvidia-turing-architecture-in-depth/" rel="noopener">NVIDIA: Turing architecture in depth (overview)</a></li>
+    <li><a href="https://docs.nvidia.com/cuda/turing-tuning-guide/index.html" rel="noopener">NVIDIA CUDA Turing Tuning Guide (64 KB shared memory/SM)</a></li>
+    <li><a href="https://docs.nvidia.com/cuda/ada-tuning-guide/index.html" rel="noopener">NVIDIA CUDA Ada Tuning Guide (100 KB shared memory/SM)</a></li>
+    <li><a href="https://docs.nvidia.com/cuda/ampere-tuning-guide/index.html" rel="noopener">NVIDIA CUDA Ampere Tuning Guide (A100: 164 KB shared memory/SM)</a></li>
+    <li><a href="https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html" rel="noopener">NVIDIA CUDA Hopper Tuning Guide (H100: 228 KB shared memory/SM)</a></li>
     <li><a href="https://www.nvidia.com/en-us/data-center/tesla-t4/" rel="noopener">NVIDIA: T4 (65 FP16 TFLOPS, 320+ GB/s)</a></li>
     <li><a href="https://www.nvidia.com/en-us/data-center/a100/" rel="noopener">NVIDIA: A100 80GB SXM (312 dense FP16 TFLOPS, 2,039 GB/s)</a></li>
     <li><a href="https://www.nvidia.com/en-us/data-center/h100/" rel="noopener">NVIDIA: H100 SXM (FP16 Tensor Core 1,979 TFLOPS with sparsity, so 989 dense; 3.35 TB/s)</a></li>
@@ -2216,11 +2345,11 @@ window.addEventListener('resize', onLayoutChange);
     const st = computeState();
     draw3D(st);
     const mob = isMob();
-    const W = mob ? 352 : 760, H = mob ? 304 : 316;
+    const W = mob ? 352 : 760, H = mob ? 326 : 352;
     vb(svg, W, H); clear(svg);
 
     lbl(svg, mob ? 8 : 14, 18, mob ? `2D MAP · ${st.configured} CONF · ${st.observed} OBS · ${st.captured} CAP` : `2D BUCKET MAP · CONFIGURED ${st.configured} · OBSERVED ${st.observed} · CAPTURED ${st.captured} · UNUSED ${st.unused}`, { b: 1, fs: mob ? 10 : 10.5 });
-    const x0 = mob ? 42 : 96, y0 = 46, cw = mob ? 58 : 118, ch = mob ? 36 : 35, gap = mob ? 4 : 7;
+    const x0 = mob ? 42 : 96, y0 = 46, cw = mob ? 58 : 118, ch = mob ? 41 : 42, gap = mob ? 4 : 7;
     ALL_S.forEach((s, ci) => {
       const onS = activeS.has(s);
       T(svg, x0 + ci * (cw + gap) + cw / 2, 37, (mob ? '' : 'S=') + s, { 'text-anchor': 'middle', style: `font-weight:800;font-size:${mob ? 10.5 : 11}px;fill:${onS ? 'var(--ink)' : 'var(--muted)'}` });
@@ -2237,9 +2366,9 @@ window.addEventListener('resize', onLayoutChange);
         const stroke = !on ? 'var(--line)' : hits ? 'var(--ok)' : prewarmed ? 'var(--ok)' : 'var(--muted)';
         R(svg, x, y, cw, ch, `fill:${fill};stroke:${stroke};stroke-width:${hits ? 2 : 1};opacity:${on ? 1 : .42}`, { rx: 6 });
         if(on){
-          T(svg, x + cw / 2, y + (mob ? 15 : 15), `${b}×${s}`, { 'text-anchor': 'middle', style: `font-size:10.6px;font-weight:800;${hits ? ON : prewarmed ? 'fill:var(--ink)' : 'fill:var(--on-idle)'}` });
+          T(svg, x + cw / 2, y + 15, `${b}×${s}`, { 'text-anchor': 'middle', style: `font-size:10.6px;font-weight:800;${hits ? ON : prewarmed ? 'fill:var(--ink)' : 'fill:var(--on-idle)'}` });
           const sub = hits ? (mob ? `${hits} hit` : `${hits} hit${hits > 1 ? 's' : ''}`) : prewarmed ? (mob ? 'warm' : 'prewarmed') : (mob ? 'idle' : 'unallocated');
-          T(svg, x + cw / 2, y + (mob ? 29 : 28), sub, { 'text-anchor': 'middle', style: `font-size:${mob ? 9.6 : 10.6}px;${hits ? ON : prewarmed ? 'fill:var(--ink)' : 'fill:var(--on-idle)'}` });
+          T(svg, x + cw / 2, y + 33, sub, { 'text-anchor': 'middle', style: `font-size:${mob ? 9.6 : 10.6}px;${hits ? ON : prewarmed ? 'fill:var(--ink)' : 'fill:var(--on-idle)'}` });
         } else {
           T(svg, x + cw / 2, y + ch * 0.62, '—', { 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--muted)' });
         }
@@ -2888,8 +3017,8 @@ window.addEventListener('resize', onLayoutChange);
     const lx = mob ? 76 : 142, rw = mob ? 68 : 138, gap = mob ? 5 : 10;
     [[b1, 'Batch 1', 42], [b2, 'Batch 2', 112]].forEach(([arr, name, y]) => {
       const m = Math.max(...arr);
-      T(svg, 14, y + 20, `${name}`, { style: 'font-weight:800;font-size:11px' });
-      T(svg, 14, y + 35, `S=${m}`, { style: 'font-size:10.6px;fill:var(--muted)' });
+      T(svg, 14, y + 14, `${name}`, { style: 'font-weight:800;font-size:11px' });
+      T(svg, 14, y + 34, `S=${m}`, { style: 'font-size:10.6px;fill:var(--muted)' });
       arr.forEach((len, i) => {
         const rx = lx + i * (rw + gap), used = (len / 512) * rw, padW = (m / 512) * rw;
         R(svg, rx, y, rw, 42, 'fill:var(--surface-2);stroke:var(--line)', { rx: 5 });

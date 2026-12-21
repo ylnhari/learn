@@ -4,21 +4,28 @@
   const $ = id => document.getElementById(id);
   if (!$('sg-svg')) return;
 
-  // Published figures: dense FP16 Tensor Core TFLOPS, memory bandwidth GB/s, SM count.
-  // NVIDIA data-center pages (T4, L4, A100 80GB SXM, H100 SXM). L4 242 and H100 1,979 are quoted with sparsity, so halved to dense.
+  // Published figures: dense FP16 Tensor Core TFLOPS, memory bandwidth GB/s, SM count, max shared memory/SM (KB).
+  // L4 242 and H100 1,979 are quoted with sparsity on NVIDIA pages, so halved to dense here.
+  // SMEM/SM from NVIDIA CUDA Turing/Ada/Ampere/Hopper tuning guides.
   const GPUS = {
-    T4: { sm: 40, bw: 320, tf: 65, arch: 'Turing, 2nd-gen Tensor Cores' },
-    L4: { sm: 58, bw: 300, tf: 121, arch: 'Ada, 4th-gen Tensor Cores' },
-    A100: { sm: 108, bw: 2039, tf: 312, arch: 'Ampere, 3rd-gen Tensor Cores' },
-    H100: { sm: 132, bw: 3350, tf: 989, arch: 'Hopper, 4th-gen Tensor Cores' }
+    T4:   { sm: 40,  bw: 320,  tf: 65,  smem: 64,  arch: 'Turing, 2nd-gen TC', dtypes: 'FP16 (FP32 accum); no native BF16/FP8 TC' },
+    L4:   { sm: 58,  bw: 300,  tf: 121, smem: 100, arch: 'Ada, 4th-gen TC',    dtypes: 'FP16, BF16, FP8 (FP32 accum)' },
+    A100: { sm: 108, bw: 2039, tf: 312, smem: 164, arch: 'Ampere, 3rd-gen TC', dtypes: 'FP16, BF16 (FP32 accum); no native FP8 TC' },
+    H100: { sm: 132, bw: 3350, tf: 989, smem: 228, arch: 'Hopper, 4th-gen TC', dtypes: 'FP16, BF16, FP8 (FP32 accum)' }
   };
   const TILES = [[128, 128], [128, 64], [64, 128], [64, 64], [32, 64], [16, 64]]; // large to small
   const SYM_TILE = [64, 128];
   const BUCKET_L = [64, 256, 640, 2048];
   const THRESH = 512;
   const S = { gpu: 'T4', mode: 'static', B: 4, L: 64, D: 768, branch: 'off' };
+
+  // Consistent precision: 0 decimals (with commas) for integer counts & %; 1 decimal for rates/ratios/sizes.
   const nf = (v, d = 0) => v.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
   const pc = v => nf(100 * v, 0) + '%';
+  const fmtBytes = bytes => {
+    const mib = bytes / (1024 * 1024);
+    return mib >= 1 ? `${nf(mib, 1)} MiB` : `${nf(bytes / 1024, 1)} KiB`;
+  };
 
   function plan(M, N, sm, bm, bn, sk) {
     const tm = Math.ceil(M / bm), tn = Math.ceil(N / bn), base = tm * tn, tiles = base * sk, waves = Math.ceil(tiles / sm);
@@ -30,119 +37,312 @@
     const base = Math.ceil(M / bm) * Math.ceil(N / bn);
     return plan(M, N, sm, bm, bn, Math.min(8, Math.ceil(sm / base)));
   }
-  function seg(box, opts, init, cb) {
+
+  // Create buttons once so focus never drops on click/Enter/Space.
+  const segGroups = {};
+  function initSeg(id, opts, onPick) {
+    const box = $(id);
+    if (!box) return;
     box.innerHTML = '';
+    const btns = [];
     opts.forEach(o => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn'; b.textContent = o.l;
-      b.setAttribute('aria-pressed', String(o.v === init));
-      b.onclick = () => { [...box.children].forEach(c => c.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); cb(o.v); };
+      b.type = 'button';
+      b.className = 'btn';
+      b.textContent = o.l;
+      b.dataset.val = String(o.v);
+      b.addEventListener('click', () => onPick(o.v));
       box.appendChild(b);
+      btns.push(b);
     });
+    segGroups[id] = btns;
   }
+  function syncSeg(id, val) {
+    const btns = segGroups[id];
+    if (!btns) return;
+    const sv = String(val);
+    btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.val === sv)));
+  }
+
   const stats = (box, list) => { box.innerHTML = list.map(s => `<div class="stat ${s.c || ''}"><b>${s.v}</b><span>${s.l}</span></div>`).join(''); };
   const SVGNS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs, parent) => { const e = document.createElementNS(SVGNS, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); if (parent) parent.appendChild(e); return e; };
   const txt = (svg, x, y, s, attrs) => { const t = el('text', Object.assign({ x, y }, attrs || {}), svg); t.textContent = s; return t; };
 
+  // Exact geometry helpers for collision-free SVG label placement.
+  function segIntersectsRect(x1, y1, x2, y2, rx, ry, rw, rh) {
+    let t0 = 0, t1 = 1;
+    const dx = x2 - x1, dy = y2 - y1;
+    const checks = [[-dx, x1 - rx], [dx, rx + rw - x1], [-dy, y1 - ry], [dy, ry + rh - y1]];
+    for (const [p, q] of checks) {
+      if (p === 0) { if (q < 0) return false; }
+      else {
+        const r = q / p;
+        if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+        else { if (r < t0) return false; if (r < t1) t1 = r; }
+      }
+    }
+    return t0 <= t1;
+  }
+  function circleIntersectsRect(cx, cy, r, rx, ry, rw, rh) {
+    const nx = Math.max(rx, Math.min(cx, rx + rw));
+    const ny = Math.max(ry, Math.min(cy, ry + rh));
+    return (cx - nx) ** 2 + (cy - ny) ** 2 <= r * r;
+  }
+  function rectsOverlap(a, b, pad = 2) {
+    return !(a.x + a.width + pad < b.x || b.x + b.width + pad < a.x ||
+             a.y + a.height + pad < b.y || b.y + b.height + pad < a.y);
+  }
+  function boxInBounds(b, minX, minY, maxX, maxY) {
+    return b.x >= minX && b.y >= minY && b.x + b.width <= maxX && b.y + b.height <= maxY;
+  }
+  function segRectDist(x1, y1, x2, y2, b) {
+    const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((cx - x1) * dx + (cy - y1) * dy) / len2));
+    const px = x1 + t * dx, py = y1 + t * dy;
+    const nx = Math.max(b.x, Math.min(px, b.x + b.width));
+    const ny = Math.max(b.y, Math.min(py, b.y + b.height));
+    return Math.hypot(px - nx, py - ny);
+  }
+
   function roofline(g, ai, attain) {
     const svg = $('sg-svg'); svg.innerHTML = '';
-    const W = 400, H = 220, L = 44, R = 12, T = 14, Bm = 38;
+    const W = 400, H = 220, L = 46, R = 12, T = 20, Bm = 38;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const xMin = 0, xMax = Math.log10(8192), yMin = Math.log10(0.5), yMax = Math.log10(2000);
+    const xMin = 0, xMax = Math.log10(8192), yMin = Math.log10(0.5), yMax = Math.log10(4200);
     const X = a => L + (Math.log10(Math.max(a, 1)) - xMin) / (xMax - xMin) * (W - L - R);
     const Y = t => H - Bm - (Math.log10(Math.max(t, 0.5)) - yMin) / (yMax - yMin) * (H - Bm - T);
+
     [1, 8, 64, 512, 4096].forEach(a => {
       el('line', { x1: X(a), y1: T, x2: X(a), y2: H - Bm, style: 'stroke:var(--line);stroke-width:1' }, svg);
-      txt(svg, X(a), H - Bm + 15, nf(a), { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted);font-family:var(--f-mono)' });
+      txt(svg, X(a), H - Bm + 15, nf(a), { 'text-anchor': 'middle', style: 'font-size:10.8px;fill:var(--muted);font-family:var(--f-mono)' });
     });
     [1, 10, 100, 1000].forEach(t => {
       el('line', { x1: L, y1: Y(t), x2: W - R, y2: Y(t), style: 'stroke:var(--line);stroke-width:1' }, svg);
-      txt(svg, L - 6, Y(t) + 3, nf(t), { 'text-anchor': 'end', style: 'font-size:10.5px;fill:var(--muted);font-family:var(--f-mono)' });
+      txt(svg, L - 6, Y(t) + 3.5, nf(t), { 'text-anchor': 'end', style: 'font-size:10.8px;fill:var(--muted);font-family:var(--f-mono)' });
     });
-    txt(svg, (L + W - R) / 2, H - 6, 'Arithmetic intensity (FLOP per byte, log scale)', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted);font-family:var(--f-mono)' });
-    txt(svg, L + 4, T - 3, 'TFLOPS', { style: 'font-size:10.5px;fill:var(--muted);font-family:var(--f-mono)' });
+    txt(svg, (L + W - R) / 2, H - 6, 'Arithmetic intensity (FLOP per byte, log scale)', { 'text-anchor': 'middle', style: 'font-size:10.8px;fill:var(--muted);font-family:var(--f-mono)' });
+    txt(svg, L + 4, T - 4, 'TFLOPS', { style: 'font-size:10.8px;fill:var(--muted);font-family:var(--f-mono)' });
+
     const ridge = g.tf * 1000 / g.bw;
     const a0 = 1, a1 = 8192;
-    const pts = [[a0, a0 * g.bw / 1000], [ridge, g.tf], [a1, g.tf]].map(([a, t]) => `${X(a).toFixed(1)},${Y(t).toFixed(1)}`).join(' ');
+    const s1 = [X(a0), Y(a0 * g.bw / 1000), X(ridge), Y(g.tf)];
+    const s2 = [X(ridge), Y(g.tf), X(a1), Y(g.tf)];
+    const pts = `${s1[0].toFixed(1)},${s1[1].toFixed(1)} ${s1[2].toFixed(1)},${s1[3].toFixed(1)} ${s2[2].toFixed(1)},${s2[3].toFixed(1)}`;
+    // Subtle vertical ridge guide
+    el('line', { x1: s1[2], y1: s1[3], x2: s1[2], y2: H - Bm, style: 'stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;opacity:.45' }, svg);
     el('polyline', { points: pts, fill: 'none', style: 'stroke:var(--accent);stroke-width:2.4' }, svg);
-    txt(svg, X(ridge), Y(g.tf) - 7, 'ridge ' + nf(ridge, 0), { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:700;fill:var(--accent);font-family:var(--f-mono)' });
-    el('circle', { cx: X(ai), cy: Y(attain), r: 6, style: 'fill:var(--bad);stroke:var(--surface);stroke-width:2' }, svg);
-    const left = X(ai) > W * 0.6;
-    txt(svg, X(ai) + (left ? -10 : 10), Y(attain) + (attain > g.tf * 0.5 ? 18 : -9), 'this layer', { 'text-anchor': left ? 'end' : 'start', style: 'font-size:10.5px;font-weight:700;fill:var(--bad);font-family:var(--f-mono)' });
+
+    const dx = X(ai), dy = Y(attain);
+    const dotR = 6, dotPad = 5, linePad = 3.5;
+    const plotMinX = L + 2, plotMinY = T + 2, plotMaxX = W - R - 2, plotMaxY = H - Bm - 2;
+
+    el('circle', { cx: dx, cy: dy, r: dotR, style: 'fill:var(--bad);stroke:var(--surface);stroke-width:2' }, svg);
+
+    // Measure and place ridge label away from the dot and polyline.
+    const rText = txt(svg, s1[2], s1[3] - 9, `ridge ${nf(ridge, 1)}`, { 'text-anchor': 'middle', style: 'font-size:10.8px;font-weight:700;fill:var(--accent);font-family:var(--f-mono)' });
+    const rCands = [
+      [0, -9, 'middle'], [-10, -9, 'end'], [10, -9, 'start'],
+      [0, -21, 'middle'], [-12, -21, 'end'], [12, -21, 'start'],
+      [10, 17, 'start'], [0, 20, 'middle'], [14, 24, 'start'],
+      [-24, 28, 'end'], [0, 34, 'middle'], [14, 34, 'start'],
+      [-10, 17, 'end']
+    ];
+    let bestR = null, bestRScore = -Infinity;
+    for (const [ox, oy, anch] of rCands) {
+      rText.setAttribute('x', s1[2] + ox);
+      rText.setAttribute('y', s1[3] + oy);
+      rText.setAttribute('text-anchor', anch);
+      const b = rText.getBBox();
+      const inB = boxInBounds(b, plotMinX, plotMinY, plotMaxX, plotMaxY);
+      const hitDot = circleIntersectsRect(dx, dy, dotR + dotPad, b.x, b.y, b.width, b.height);
+      const hitL = segIntersectsRect(...s1, b.x - linePad, b.y - linePad, b.width + 2 * linePad, b.height + 2 * linePad) ||
+                   segIntersectsRect(...s2, b.x - linePad, b.y - linePad, b.width + 2 * linePad, b.height + 2 * linePad);
+      const dDot = Math.hypot(dx - Math.max(b.x, Math.min(dx, b.x + b.width)), dy - Math.max(b.y, Math.min(dy, b.y + b.height)));
+      const dLine = Math.min(segRectDist(...s1, b), segRectDist(...s2, b));
+      const score = (inB ? 1000 : 0) + (!hitDot ? 500 : 0) + (!hitL ? 500 : 0) + Math.min(dDot, 30) + Math.min(dLine, 12);
+      if (score > bestRScore) { bestRScore = score; bestR = { ox, oy, anch }; }
+    }
+    rText.setAttribute('x', s1[2] + bestR.ox);
+    rText.setAttribute('y', s1[3] + bestR.oy);
+    rText.setAttribute('text-anchor', bestR.anch);
+    const rBox = rText.getBBox();
+
+    // Measure and place "this layer" label in collision-free open space.
+    const lText = txt(svg, dx, dy - 12, 'this layer', { 'text-anchor': 'start', style: 'font-size:10.8px;font-weight:700;fill:var(--bad);font-family:var(--f-mono)' });
+    const lCands = [
+      [11, 20, 'start'], [-11, -12, 'end'], [11, -12, 'start'], [-11, 20, 'end'],
+      [0, 24, 'middle'], [0, -14, 'middle'], [14, 4, 'start'], [-14, 4, 'end'],
+      [12, 32, 'start'], [-12, 32, 'end'], [12, -24, 'start'], [-12, -24, 'end'],
+      [0, 38, 'middle'], [0, -28, 'middle'], [20, 44, 'start'], [-20, 44, 'end'],
+      [18, -34, 'start'], [-18, -34, 'end'], [0, 52, 'middle'], [26, 20, 'start'],
+      [-26, -12, 'end'], [26, -18, 'start'], [-26, 24, 'end']
+    ];
+    let bestL = null, bestLScore = -Infinity;
+    for (const [ox, oy, anch] of lCands) {
+      lText.setAttribute('x', dx + ox);
+      lText.setAttribute('y', dy + oy);
+      lText.setAttribute('text-anchor', anch);
+      const b = lText.getBBox();
+      const inB = boxInBounds(b, plotMinX, plotMinY, plotMaxX, plotMaxY);
+      const hitDot = circleIntersectsRect(dx, dy, dotR + dotPad, b.x, b.y, b.width, b.height);
+      const hitR = rectsOverlap(b, rBox, 4);
+      const hitL = segIntersectsRect(...s1, b.x - linePad, b.y - linePad, b.width + 2 * linePad, b.height + 2 * linePad) ||
+                   segIntersectsRect(...s2, b.x - linePad, b.y - linePad, b.width + 2 * linePad, b.height + 2 * linePad);
+      const dDot = Math.hypot(dx - Math.max(b.x, Math.min(dx, b.x + b.width)), dy - Math.max(b.y, Math.min(dy, b.y + b.height)));
+      const dLine = Math.min(segRectDist(...s1, b), segRectDist(...s2, b));
+      const score = (inB ? 2000 : 0) + (!hitDot ? 1000 : 0) + (!hitR ? 1000 : 0) + (!hitL ? 1000 : 0) + Math.min(dLine, 20) * 2 - Math.min(dDot, 50) * 0.25;
+      if (score > bestLScore) { bestLScore = score; bestL = { ox, oy, anch }; }
+    }
+    lText.setAttribute('x', dx + bestL.ox);
+    lText.setAttribute('y', dy + bestL.oy);
+    lText.setAttribute('text-anchor', bestL.anch);
   }
 
-  function code(kind, M, N, K, p) {
-    if (kind === 'static') {
-      const tilesN = Math.ceil(N / p.bn), mask = M % p.bm === 0 ? 'no M mask: M divides evenly' : `mask only the last tile (M=${M} not a multiple of ${p.bm})`;
-      return `# static: M=${M}, K=${K}, N=${N} are plain ints at trace time\n` +
-        `pid_m = pid // ${tilesN}      # ${tilesN} = ceil(N/${p.bn}), constant\n` +
-        `pid_n = pid %  ${tilesN}\n` +
-        `offs_m = pid_m*${p.bm} + arange(0, ${p.bm})   # ${mask}\n` +
-        `for k in range(0, ${K}, 64):      # ${Math.ceil(K / 64)} trips, known\n` +
-        `    a = load(A + offs_m*${K} + k)  # stride ${K} is a constant\n` +
-        `# grid = (${p.base}${p.sk > 1 ? ' x splitK ' + p.sk : ''},)  -> ${p.tiles} blocks`;
-    }
-    return `# symbolic: M is a runtime argument ks0 = B*L\n` +
-      `def kernel(A, W, C, ks0):\n` +
-      `    pid_m = pid // ${Math.ceil(N / SYM_TILE[1])}\n` +
-      `    offs_m = pid_m*${SYM_TILE[0]} + arange(0, ${SYM_TILE[0]})\n` +
-      `    mask_m = offs_m < ks0          # on every load and store\n` +
-      `    for k in range(0, ${K}, 64):   # K = hidden dim stays static\n` +
-      `        a = load(A + offs_m*${K} + k, mask=mask_m)\n` +
-      `# grid = cdiv(ks0, ${SYM_TILE[0]}) * ${Math.ceil(N / SYM_TILE[1])}, computed at launch`;
+  function codeStatic(M, N, K, p, stages) {
+    const tilesN = Math.ceil(N / p.bn);
+    const maskLine = M % p.bm === 0
+      ? `# M % ${p.bm} == 0 -> no M mask`
+      : `# mask last tile (M=${M} % ${p.bm} != 0)`;
+    return [
+      `# M=${nf(M)}, K=${nf(K)}, N=${nf(N)} (const ints)`,
+      `# num_stages=${stages}, unroll K (${Math.ceil(K / 64)} trips)`,
+      `pid_m = pid // ${tilesN}`,
+      `pid_n = pid % ${tilesN}`,
+      `offs_m = pid_m*${p.bm} + arange(0, ${p.bm})`,
+      maskLine,
+      `for k in range(0, ${K}, 64):`,
+      `    a = load(A + offs_m*${K} + k)`,
+      `# grid=(${nf(p.base)}${p.sk > 1 ? `*${p.sk} splitK` : ''},) -> ${nf(p.tiles)} blks`,
+      `# stride K=${K} folded at compile time`
+    ].join('\n');
+  }
+
+  function codeSym(N, K) {
+    const tilesN = Math.ceil(N / SYM_TILE[1]);
+    return [
+      `# M=ks0=B*L runtime; K=${nf(K)} static`,
+      `# num_stages=2, runtime loop/strides`,
+      `def kernel(A, W, C, ks0, sa0):`,
+      `    pid_m = pid // ${tilesN}`,
+      `    offs_m = pid_m*${SYM_TILE[0]} + arange(0, ${SYM_TILE[0]})`,
+      `    mask = offs_m < ks0  # every ld/st`,
+      `    for k in range(0, ${K}, 64):`,
+      `        a = load(A+offs_m*sa0+k, mask)`,
+      `# grid=cdiv(ks0,${SYM_TILE[0]})*${tilesN} (at launch)`,
+      `# outer stride sa0 passed at runtime`
+    ].join('\n');
   }
 
   function render() {
+    syncSeg('sg-gpu', S.gpu);
+    syncSeg('sg-mode', S.mode);
+    syncSeg('sg-b', S.B);
+    syncSeg('sg-l', S.L);
+    syncSeg('sg-d', S.D);
+    syncSeg('sg-br', S.branch);
+
     const g = GPUS[S.gpu];
     const M = S.B * S.L, K = S.D, N = 4 * S.D;
     const flops = 2 * M * K * N, bytes = 2 * (M * K + K * N + M * N);
     const ai = flops / bytes, ridge = g.tf * 1000 / g.bw;
     const attain = Math.min(g.tf, ai * g.bw / 1000);
     const bw = ai < ridge;
-    seg($('sg-gpu'), Object.keys(GPUS).map(v => ({ v, l: v })), S.gpu, v => { S.gpu = v; render(); });
-    seg($('sg-mode'), [{ v: 'static', l: 'Static (dynamic=False)' }, { v: 'symbolic', l: 'Symbolic (dynamic=True)' }], S.mode, v => { S.mode = v; render(); });
-    seg($('sg-b'), [1, 4, 16, 64].map(v => ({ v, l: String(v) })), S.B, v => { S.B = v; render(); });
-    seg($('sg-l'), [8, 64, 512, 2048].map(v => ({ v, l: String(v) })), S.L, v => { S.L = v; render(); });
-    seg($('sg-d'), [768, 2048, 4096].map(v => ({ v, l: String(v) })), S.D, v => { S.D = v; render(); });
-    seg($('sg-br'), [{ v: 'off', l: 'No branch' }, { v: 'on', l: `if L > ${THRESH}` }], S.branch, v => { S.branch = v; render(); });
+    const stages = M >= 1024 ? (g.smem >= 164 ? 4 : 3) : 2;
+    const shownStages = S.mode === 'symbolic' ? 2 : stages;
+
     roofline(g, ai, attain);
     stats($('sg-stats'), [
       { v: nf(M), l: 'M = B × L rows' },
-      { v: nf(ai, 0) + ' FLOP/B', l: `intensity (ridge ${nf(ridge, 0)})` },
+      { v: `${nf(ai, 1)} FLOP/B`, l: `intensity (ridge ${nf(ridge, 1)})` },
       { v: bw ? 'Bandwidth-bound' : 'Compute-bound', l: bw ? 'skinny: memory limits it' : 'fat: Tensor Cores limit it', c: bw ? 'tight' : 'good' },
-      { v: nf(attain, attain < 10 ? 1 : 0) + ' TFLOPS', l: `roofline cap (peak ${g.tf})` }
+      { v: `${nf(attain, 1)} TFLOPS`, l: `roofline cap (peak ${nf(g.tf, 1)})` }
     ]);
 
     const st = pickStatic(M, N, g.sm), sy = plan(M, N, g.sm, SYM_TILE[0], SYM_TILE[1], 1);
-    const row = (name, p, on, note) => `<tr class="${on ? 'sel-row' : ''}"><td class="k">${name}</td><td>${p.bm}×${p.bn}${p.sk > 1 ? ' + split-K ' + p.sk : ''}</td><td>${nf(p.tiles)}</td><td>${p.waves}</td><td>${pc(p.util)}</td><td>${pc(p.pad)}</td><td>${note}</td></tr>`;
-    $('sg-tbl').innerHTML = `<thead><tr><th>Compile mode</th><th>Tile</th><th>Blocks</th><th>Waves on ${g.sm} SMs</th><th>SM slots busy</th><th>Padded rows</th><th>Why</th></tr></thead><tbody>` +
-      row('Static', st, S.mode === 'static', 'M known: pick the largest tile that fills one wave') +
-      row('Symbolic', sy, S.mode === 'symbolic', 'M unknown: one fixed compromise tile, masked') + '</tbody>';
-    const act = S.mode === 'static' ? st : sy;
-    $('sg-code').textContent = code(S.mode, M, N, K, act);
+    const stWhy = st.sk > 1
+      ? `M known: small M, split-K=${st.sk} fills ${pc(st.util)} across ${nf(st.waves)} wave${st.waves > 1 ? 's' : ''}`
+      : st.waves === 1
+        ? `M known: largest tile fitting 1 wave (${pc(st.util)} SM slots busy)`
+        : `M known: largest tile (${nf(st.waves)} waves, ${pc(st.util)} SM slots busy)`;
+    const syWhy = `M unknown: fixed compromise tile, masked (${nf(sy.waves)} wave${sy.waves > 1 ? 's' : ''}, ${pc(sy.util)} busy)`;
+    const row = (name, p, on, note) => `<tr class="${on ? 'sel-row' : ''}"><td class="k">${name}</td><td>${p.bm}×${p.bn}${p.sk > 1 ? ' + split-K ' + p.sk : ''}</td><td>${nf(p.tiles)}</td><td>${nf(p.waves)}</td><td>${pc(p.util)}</td><td>${pc(p.pad)}</td><td>${note}</td></tr>`;
+    $('sg-tbl').innerHTML = `<thead><tr><th>Compile mode</th><th>Tile</th><th>Blocks</th><th>Waves on ${nf(g.sm)} SMs</th><th>SM slots busy</th><th>Padded rows</th><th>Why</th></tr></thead><tbody>` +
+      row('Static', st, S.mode === 'static', stWhy) +
+      row('Symbolic', sy, S.mode === 'symbolic', syWhy) + '</tbody>';
 
-    // reductions
-    const rn = (n, thr) => n <= thr;
+    // Side-by-side pseudo-code panes.
+    $('sg-code-static').textContent = codeStatic(M, N, K, st, stages);
+    $('sg-code-sym').textContent = codeSym(N, K);
+    $('sg-pane-static').classList.toggle('active', S.mode === 'static');
+    $('sg-pane-sym').classList.toggle('active', S.mode === 'symbolic');
+    $('sg-tag-static').textContent = S.mode === 'static' ? 'Selected' : 'Compare';
+    $('sg-tag-sym').textContent = S.mode === 'symbolic' ? 'Selected' : 'Compare';
+
+    // Dynamic lab note covering num_stages, SMEM, loop unrolling, runtime strides, and cuBLAS vs max-autotune.
+    $('sg-lab-note').innerHTML =
+      `<b>Current config (${S.gpu}, M=${nf(M)}, ${S.mode}):</b> ` +
+      (bw
+        ? `at ${nf(ai, 1)} FLOP/B (below ${S.gpu}'s ridge of ${nf(ridge, 1)}), this layer is memory-bandwidth bound; shallow pipelining (<code>num_stages=${shownStages}</code>) ${st.sk > 1 ? `and <b>split-K=${st.sk}</b> keep SMs fed without bloating shared memory.` : 'keeps shared-memory staging lean.'} `
+        : `at ${nf(ai, 1)} FLOP/B (above ${S.gpu}'s ridge of ${nf(ridge, 1)}), this layer is compute-bound; big Tensor Core tiles with ${shownStages > 2 ? 'deeper' : 'basic'} software pipelining (<code>num_stages=${shownStages}</code> into ${nf(g.smem)} KB SMEM/SM) hide HBM latency across loop iterations. `) +
+      (S.mode === 'static'
+        ? `Static bounds allow compile-time unrolling of the <code>K=${nf(K)}</code> loop and constant offsets. `
+        : `Symbolic <code>ks0</code> emits a runtime mask on every load/store and passes dynamic outer stride <code>sa0</code> at launch, while model constant <code>K=${nf(K)}</code> stays static. `) +
+      `Note: tile sizes illustrate Triton <code>max-autotune</code> templates; by default Inductor calls cuBLAS for matmuls, which picks kernels at runtime.`;
+
+    // Fusion buffer sizing (RMSNorm + bias + RoPE on [B, L, D] FP16 = 2 bytes/elem).
+    const actBytes = S.B * S.L * S.D * 2;
+    $('sg-fuse-unfused').innerHTML = `2 intermediate <code>[${nf(S.B)}, ${nf(S.L)}, ${nf(S.D)}]</code> FP16 buffers (${fmtBytes(actBytes)} each) written &amp; re-read → <b>${fmtBytes(6 * actBytes)}</b> total HBM traffic.`;
+    $('sg-fuse-fused').innerHTML = `0 intermediate HBM buffers; reads <code>x</code> once and writes <code>out</code> once → <b>${fmtBytes(2 * actBytes)}</b> HBM traffic (<b>3× less</b>, saves ${fmtBytes(4 * actBytes)} per call).`;
+
+    // Reductions table (Inductor choices.py).
     const ok = '<b style="color:var(--ok)">persistent</b>', lp = '<b style="color:var(--warn)">looped</b>';
-    const ln = S.L;
-    const rms = rn(S.D, 1024), sm_static = rn(ln, 1024);
-    $('sg-red').innerHTML = `<tr><td class="k">RMSNorm / LayerNorm</td><td>reduces over D = ${nf(S.D)}</td><td>${rms ? ok : lp}</td><td>D is a model constant, so it is static in both modes</td></tr>` +
-      `<tr><td class="k">Softmax over keys</td><td>reduces over L = ${nf(ln)}</td><td>${S.mode === 'static' ? (sm_static ? ok : lp) : lp}</td><td>${S.mode === 'static' ? 'static L is compared with the threshold (1,024 for inner reductions)' : 'unbounded s0 cannot be proven ≤ 1,024, so a loop is emitted'}</td></tr>` +
-      `<tr><td class="k">Softmax, symbolic with max=512</td><td>L ≤ 512 is provable</td><td>${ok}</td><td>an upper bound on the range lets the check pass</td></tr>`;
+    const rmsOk = S.D <= 1024;
+    const smStaticOk = S.L <= 1024;
+    $('sg-red').innerHTML =
+      `<tr><td class="k">RMSNorm / LayerNorm (inner)</td><td>D = ${nf(S.D)}</td><td>${rmsOk ? ok : lp}</td><td>D is a model constant; compared with INNER threshold 1,024</td></tr>` +
+      `<tr><td class="k">Softmax over keys (inner)</td><td>L = ${nf(S.L)}</td><td>${S.mode === 'static' ? (smStaticOk ? ok : lp) : lp}</td><td>${S.mode === 'static' ? `static L=${nf(S.L)} ${smStaticOk ? '≤' : '>'} 1,024 INNER threshold` : 'unbounded s0 cannot be proven ≤ 1,024, so a loop is emitted'}</td></tr>` +
+      `<tr><td class="k">Softmax, symbolic max=512</td><td>L ≤ 512</td><td>${ok}</td><td>explicit upper bound lets the ≤ 1,024 check pass</td></tr>` +
+      `<tr><td class="k">Non-inner / outer reduction</td><td>rnumel</td><td>${lp}</td><td>stricter threshold <b>64</b>; also requires equal power-of-2 bounds (unless OUTER_TINY)</td></tr>`;
 
-    // graphs & branches
+    $('sg-red-note').innerHTML =
+      `<b>Register budget &amp; Inductor multipliers:</b> Persistent reductions keep the row in registers/SMEM for a single pass. If <code>rnumel</code> exceeds the threshold (or register budget), Inductor falls back to a looped multi-pass reduction with spill/reload. In <code>choices.py</code>, <code>cooperative_reduction</code> scales the threshold by <code>32 // min(hint, 32)</code>, and <code>config.triton.multi_kernel</code> scales it by <b>×16</b> (benchmarking both).`;
+
+    // Graphs, sliding window & branches.
     const sides = new Set(BUCKET_L.map(l => (l > THRESH ? 'hi' : 'lo'))).size;
     const nStatic = Math.min(BUCKET_L.length, 8), nSym = S.branch === 'on' ? sides : 1;
     const taken = S.L > THRESH;
-    $('sg-graphs').innerHTML = `<div class="mini-card"><b>Graphs for L ∈ {${BUCKET_L.join(', ')}}</b><span>Static: <strong>${nStatic}</strong> compiled graphs (one per shape, limit 8). Symbolic: <strong>${nSym}</strong>${S.branch === 'on' ? ' (one per side of the branch)' : ''}.</span></div>` +
-      `<div class="mini-card"><b>What the branch becomes</b><span>${S.branch === 'off' ? 'No data-dependent branch in the model code.' : S.mode === 'static' ? `Resolved while tracing: L=${S.L} so <code>L &gt; ${THRESH}</code> is ${taken ? 'true' : 'false'}. The graph has no branch at all.` : `Dynamo takes the ${taken ? 'true' : 'false'} side, installs a guard on <code>s0 ${taken ? '&gt;' : '≤'} ${THRESH}</code>, and recompiles when a call falls on the other side. Data-dependent values would graph-break instead.`}</span></div>`;
+    $('sg-graphs').innerHTML =
+      `<div class="mini-card"><b>Graphs for L ∈ {${BUCKET_L.join(', ')}}</b><span>Static: <strong>${nStatic}</strong> compiled graphs (one per shape, limit 8). Symbolic: <strong>${nSym}</strong>${S.branch === 'on' ? ' (two ranges: 64..512 and 640..2048)' : ' (one graph for all L)'}.</span></div>` +
+      `<div class="mini-card"><b>What happens to the branch</b><span>${S.branch === 'off'
+        ? 'No threshold branch in model code. Tensor-value checks or unbacked <code>reshape(B, L // 2, ...)</code> still graph-break.'
+        : S.mode === 'static'
+          ? `Resolved at trace time: L=${nf(S.L)} so <code>L &gt; ${THRESH}</code> is <strong>${taken}</strong>. No branch remains in the graph (window mask applied only when needed).`
+          : `Dynamo follows the <strong>${taken}</strong> path, installs guard <code>s0 ${taken ? '&gt;' : '≤'} ${THRESH}</code>, and compiles a second graph for the other side (e.g. sliding-window ranges 64..512 vs 640..2048).`}</span></div>`;
 
-    // constants
-    const align = S.D % 8 === 0;
-    $('sg-const').innerHTML = `<div class="mini-card"><b>Hidden size D = ${nf(S.D)}</b><span>FFN width ${nf(4 * S.D)}; ${align ? 'multiple of 8 FP16 elements, so 16-byte vector loads are possible' : 'not a multiple of 8: scalar loads'}.</span></div>` +
-      `<div class="mini-card"><b>FP16 on ${S.gpu}</b><span>${g.arch}; ${g.sm} SMs, ${nf(g.bw)} GB/s, ${g.tf} dense FP16 TFLOPS.</span></div>`;
+    $('sg-br-note').innerHTML = S.branch === 'on'
+      ? `<b>Guard vs graph break:</b> A shape check like <code>if L &gt; ${THRESH}</code> (e.g. switching sliding-window attention on past the window size) creates a <strong>guard</strong> and two symbolic graphs (64..512 and 640..2048) — it does <em>not</em> graph-break. By contrast, a data-dependent branch (tensor value) or unbacked <code>reshape(B, L // 2, ...)</code> forces a <strong>graph break</strong>, which kills both fusion and CUDA Graph capture across the break.`
+      : `<b>Guards &amp; unbacked shapes:</b> With no branch active, one symbolic graph covers all 4 bucket lengths. If model code adds <code>reshape(B, L // 2, ...)</code> on a symbolic <code>L</code>, Dynamo guards on divisibility (<code>L % 2 == 0</code>) — or graph-breaks if <code>L</code> comes from a tensor value, killing fusion and CUDA Graph capture.`;
+
+    // Model parameters & hardware cards.
+    const heads = S.D / 64; // illustrative head_dim=64
+    const kvHeads = Math.max(1, heads / 4); // illustrative 4:1 GQA
+    const winLabel = S.branch === 'on' && S.L > THRESH ? `window=${THRESH} mask active` : 'full causal mask (or no window)';
+    $('sg-const').innerHTML =
+      `<div class="mini-card"><b>Hidden size D = ${nf(S.D)}</b><span>FFN width <code>${nf(4 * S.D)}</code>. Multiple of 8 FP16 elements → 16 B vector loads (unaligned D falls back to scalar loads).</span></div>` +
+      `<div class="mini-card"><b>Attention &amp; window mask</b><span>Illustrative <code>head_dim=64</code>, <code>${nf(heads)}</code> Q heads (<code>${nf(kvHeads)}</code> KV heads at 4:1 GQA) set grid <code>(B, H, q_tiles)</code>; ${winLabel}.</span></div>` +
+      `<div class="mini-card"><b>${S.gpu} hardware &amp; SMEM</b><span>${g.arch}; <strong>${nf(g.sm)}</strong> SMs, <strong>${nf(g.smem)} KB</strong> shared mem/SM, ${nf(g.bw)} GB/s, ${nf(g.tf, 1)} dense FP16 TFLOPS.</span></div>` +
+      `<div class="mini-card"><b>dtype &amp; Tensor Cores</b><span>${g.dtypes}. Lower precision shrinks weights &amp; HBM bytes, shifting the roofline ridge right.</span></div>`;
   }
+
+  initSeg('sg-gpu', Object.keys(GPUS).map(v => ({ v, l: v })), v => { S.gpu = v; render(); });
+  initSeg('sg-mode', [{ v: 'static', l: 'Static (dynamic=False)' }, { v: 'symbolic', l: 'Symbolic (dynamic=True)' }], v => { S.mode = v; render(); });
+  initSeg('sg-b', [1, 4, 16, 64].map(v => ({ v, l: String(v) })), v => { S.B = v; render(); });
+  initSeg('sg-l', [8, 64, 512, 2048].map(v => ({ v, l: String(v) })), v => { S.L = v; render(); });
+  initSeg('sg-d', [768, 2048, 4096].map(v => ({ v, l: String(v) })), v => { S.D = v; render(); });
+  initSeg('sg-br', [{ v: 'off', l: 'No branch' }, { v: 'on', l: `if L > ${THRESH}` }], v => { S.branch = v; render(); });
+
   render();
   window.addEventListener('learn:theme', render);
 })();

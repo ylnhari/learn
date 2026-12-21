@@ -194,6 +194,12 @@
         <tbody id="ch2-tbody"></tbody>
       </table>
     </div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · One-Size-Fits-All Granularity</strong>
+      Relying only on turn-level checkpoints in a multi-step tool agent loses every completed tool call on a mid-turn crash, while writing full tool-call snapshots on simple chat triples database IOPS without improving recovery.
+      <span class="decision"><b>Engineering Decision</b> Match checkpoint granularity to the costliest boundary: turn-level for chat, superstep for multi-hop reasoning, tool-call + idempotency key for external writes, and immutable audit snapshots for regulated decisions.</span>
+    </div>
   </div>
 </section>
 
@@ -230,17 +236,17 @@
       <label class="ctl">Checkpoint Granularity: <strong id="sim1-gran-lbl">Step / Superstep</strong>
         <select id="sim1-gran">
           <option value="none">None (RAM Only)</option>
-          <option value="turn">Turn-Level (End of Turn)</option>
-          <option value="step" selected>Step / Superstep Barrier</option>
-          <option value="tool">Tool-Call + Result Journal</option>
+          <option value="turn">Turn-Level (End Turn)</option>
+          <option value="step" selected>Step / Superstep</option>
+          <option value="tool">Tool-Call Journal</option>
         </select>
       </label>
       <label class="ctl">Inject Crash At: <strong id="sim1-crash-lbl">Step 4 Mid-Write</strong>
         <select id="sim1-crash">
-          <option value="step2">After Step 2 (Read Order)</option>
+          <option value="step2">After Step 2 (Read)</option>
           <option value="step3">After Step 3 (Plan)</option>
-          <option value="step4_mid" selected>Step 4 Mid-Write (After API, Pre-Ack)</option>
-          <option value="step5">After Step 5 (Notify Customer)</option>
+          <option value="step4_mid" selected>Step 4: Mid-Write</option>
+          <option value="step5">After Step 5 (Notify)</option>
         </select>
       </label>
       <div class="ctl">
@@ -301,7 +307,7 @@
     </div>
 
     <div class="svg-wrap">
-      <svg id="sim2-svg" viewBox="0 0 540 164" role="img" aria-label="HITL interrupt lifecycle diagram: Read Order, Check Inventory, Interrupt Checkpoint, Operator Review, Resume or Abstain"></svg>
+      <svg id="sim2-svg" viewBox="0 0 540 218" role="img" aria-label="HITL interrupt lifecycle diagram: Read Order, Check Inventory, Interrupt Checkpoint, Operator Review, Resume or Abstain"></svg>
     </div>
 
     <div class="sim-split">
@@ -369,7 +375,7 @@
 
   <div class="predict-box">
     <b>Prediction prompt</b>
-    Raise <strong>Payload Size</strong> to <code>1,024 KB</code> and set <strong>Audit Need = Strict Compliance (SQL + Immutable)</strong> at <code>120 req/s</code>. Why do pure Redis and pure SQLite drop in rank?
+    Raise <strong>Payload Size</strong> to <code>1,024 KB</code> and set <strong>Audit Need = Strict Compliance</strong> at <code>120 req/s</code>. Why do pure Redis and pure SQLite drop in rank?
   </div>
 
   <div class="fig" id="sim3-card">
@@ -404,7 +410,7 @@
         <select id="sim3-audit">
           <option value="none">None (Session only)</option>
           <option value="basic">Basic Thread Resume</option>
-          <option value="strict" selected>Strict Compliance (SQL + Immutable)</option>
+          <option value="strict" selected>Strict Compliance</option>
         </select>
       </label>
       <div class="ctl">
@@ -420,13 +426,29 @@
       <div>
         <div class="rec-box" id="sim3-rec"></div>
         <div class="formula" id="sim3-formula" style="margin-top:10px"></div>
+        <details class="rubric-details">
+          <summary>Transparent scoring rubric (illustrative weights)</summary>
+          <div class="rubric-body">
+            <div><strong>Memory:</strong> base 92 · −25 if &gt;512 KB · −20 if basic audit · disqualified (8) if multi-worker, &gt;1d retention, or strict audit.</div>
+            <div><strong>SQLite:</strong> base 78 · −48 if multi-worker · −25 if &gt;60 req/s · +12 if single-node + audit · −10 if &gt;1,024 KB.</div>
+            <div><strong>Postgres:</strong> base 82 · +8 if multi-worker · +10 if strict audit · −18 if &gt;512 KB · −14 if &gt;300 req/s.</div>
+            <div><strong>Redis:</strong> base 72 · +16 if &ge;150 req/s · +8 if &le;7d retention · −28 if &gt;30d · −26 if &gt;256 KB · −32 if strict audit.</div>
+            <div><strong>Object Store:</strong> base 54 · +28 if &ge;256 KB · +14 if &ge;180d retention · +8 if strict audit · −22 if &gt;200 req/s &amp; &lt;64 KB.</div>
+            <div><strong>Event Log:</strong> base 68 · +22 if strict audit · +8 if multi-worker · +8 if &ge;90d retention · −24 if no audit + single-node + &lt;20 req/s.</div>
+          </div>
+        </details>
       </div>
       <div class="pane">
         <div class="pane-head"><span>Store Fit Ranking (0–100, Click row to inspect)</span><span class="truth-badge t-computed">Live Score</span></div>
         <div class="score-bars" id="sim3-bars"></div>
+        <div class="store-detail" id="sim3-detail" aria-live="polite"></div>
       </div>
     </div>
 
+    <div class="tbl-meta">
+      <span>6 Storage Systems × 8 Operational Dimensions</span>
+      <span class="truth-badge t-illustrative">Illustrative ranges · workload-dependent</span>
+    </div>
     <div class="tblwrap">
       <table class="sum" aria-label="Comparison of 6 checkpoint storage systems across 8 operational dimensions">
         <thead>
@@ -443,6 +465,12 @@
         </thead>
         <tbody id="sim3-tbody"></tbody>
       </table>
+    </div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Mismatched Persistence Engine</strong>
+      Running multi-worker production agents on SQLite triggers write-lock contention; holding 1 MB+ state blobs in Redis exhausts RAM and risks eviction; relying on RAM-only savers drops active threads on every deploy.
+      <span class="decision"><b>Engineering Decision</b> Use a replicated ACID store (e.g., Postgres) for metadata and queryable checkpoints, offload large blobs (&gt;256 KB) to object storage, and reserve Redis strictly for short-TTL high-QPS turn state.</span>
     </div>
   </div>
 </section>
@@ -468,7 +496,7 @@
         </div>
       </div>
       <div class="fig-strip-right">
-        <span class="truth-badge t-computed">Computed · Exact byte math</span>
+        <span class="truth-badge t-computed" id="ch6-truth-badge">Computed · Exact byte math</span>
         <button type="button" class="btn" id="ch6-reset">Reset</button>
       </div>
     </div>
@@ -488,8 +516,8 @@
       </label>
       <label class="ctl">Retention &amp; PII Policy:
         <select id="ch6-pii">
-          <option value="ttl30">30-Day TTL Purge (Hard Delete)</option>
-          <option value="shred" selected>7-Yr Audit + Per-User KMS Crypto-Shred</option>
+          <option value="ttl30">30-Day TTL Purge</option>
+          <option value="shred" selected>7-Yr KMS Crypto-Shred</option>
         </select>
       </label>
     </div>
@@ -582,6 +610,11 @@
   <div class="sh"><span class="n">08</span><h2>How real frameworks implement this: LangGraph &amp; Temporal</h2></div>
   <p class="prose">Production agent stacks combine two complementary patterns: graph-level state checkpointers like <strong>LangGraph</strong> (saving channel snapshots per super-step under a <code>thread_id</code>) and durable execution engines like <strong>Temporal</strong> (replaying deterministic workflow code over an immutable Event History while isolating side effects into retryable Activities).</p>
 
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    If you move an agent from LangGraph to Temporal, what prevents a retried payment call from firing twice—the Workflow Event History alone, or idempotency keys enforced inside the Activity's downstream API?
+  </div>
+
   <div class="fig">
     <div class="fig-strip">
       <div class="fig-strip-left">
@@ -609,6 +642,12 @@
         </thead>
         <tbody id="ch8-tbody"></tbody>
       </table>
+    </div>
+
+    <div class="callout-bad">
+      <strong>Failure Mode · Non-Deterministic Replay &amp; Unprotected Activities</strong>
+      Calling wall-clock time, random UUIDs, or live external APIs directly inside Temporal workflow code breaks deterministic replay; treating LangGraph checkpointing alone as an idempotency guarantee still allows duplicate external writes on mid-step crashes.
+      <span class="decision"><b>Engineering Decision</b> Keep orchestration logic pure and deterministic, isolate every side effect in a retryable Activity or dedicated tool node, and enforce idempotency keys at the external API boundary.</span>
     </div>
   </div>
 
@@ -645,13 +684,16 @@
 <!-- ===================== SOURCES ===================== -->
 <section id="sources">
   <div class="sh"><span class="n">Ref</span><h2>Primary Sources</h2></div>
+  <p class="prose-muted">All external documentation links verified HTTP 200 (accessed 2026-12-21).</p>
   <ul class="sources-list">
-    <li><a href="https://docs.langchain.com/oss/python/langgraph/persistence"><strong>LangGraph · Persistence</strong></a>Checkpointers (<code>InMemorySaver</code>, <code>SqliteSaver</code>, <code>PostgresSaver</code>), <code>thread_id</code> scoping, state snapshots with a <code>checkpoint_id</code>, and <code>interrupt</code> for human pauses.</li>
-    <li><a href="https://docs.langchain.com/oss/python/langgraph/use-time-travel"><strong>LangGraph · Time travel</strong></a>Replay from a checkpoint and fork a new branch with <code>get_state_history()</code> and <code>update_state()</code>.</li>
-    <li><a href="https://docs.temporal.io/workflow-execution/event"><strong>Temporal · Event History</strong></a>Append-only event history, deterministic replay of a workflow after a crash, and side effects isolated in retryable Activities.</li>
-    <li><a href="https://www.anthropic.com/engineering/building-effective-agents"><strong>Anthropic · Building Effective Agents</strong></a>Human checkpoints and stopping conditions for agent loops that act on external systems.</li>
-    <li><a href="https://openai.github.io/openai-agents-python/sessions/"><strong>OpenAI Agents SDK · Sessions</strong></a>Session objects that persist conversation items between runs.</li>
-    <li><a href="https://martinfowler.com/eaaDev/EventSourcing.html"><strong>Martin Fowler · Event Sourcing</strong></a>Append-only event log with snapshots to bound replay cost.</li>
+    <li><a href="https://docs.langchain.com/oss/python/langgraph/persistence"><strong>LangGraph · Persistence</strong></a>Checkpointers (<code>InMemorySaver</code>, alias <code>MemorySaver</code>; <code>SqliteSaver</code>, <code>PostgresSaver</code>), <code>thread_id</code> scoping, state snapshots with a <code>checkpoint_id</code>, and <code>interrupt</code> for human pauses. <span class="src-date">Accessed 2026-12-21</span></li>
+    <li><a href="https://reference.langchain.com/python/langgraph/checkpoints"><strong>LangGraph · Checkpointing Reference</strong></a><code>BaseCheckpointSaver</code> interface for custom checkpointers, built-in <code>InMemorySaver</code> (<code>MemorySaver</code> alias), <code>SqliteSaver</code>, <code>PostgresSaver</code>, and <code>EncryptedSerializer</code>. <span class="src-date">Accessed 2026-12-21</span></li>
+    <li><a href="https://docs.langchain.com/oss/python/langgraph/use-time-travel"><strong>LangGraph · Time travel</strong></a>Replay from a checkpoint and fork a new branch with <code>get_state_history()</code> and <code>update_state()</code>. <span class="src-date">Accessed 2026-12-21</span></li>
+    <li><a href="https://docs.temporal.io/workflow-execution/event"><strong>Temporal · Event History</strong></a>Append-only event history, deterministic replay after a crash, Activities for side effects, and Reset (terminates the original execution and creates a new execution with the same Workflow ID and copied history up to the reset point). <span class="src-date">Accessed 2026-12-21</span></li>
+    <li><a href="https://docs.temporal.io/temporal-service/persistence"><strong>Temporal · Persistence</strong></a>Persistence store databases (Cassandra, PostgreSQL, MySQL, and SQLite for development and testing only), task storage, and append-only workflow history table. <span class="src-date">Accessed 2026-12-21</span></li>
+    <li><a href="https://www.anthropic.com/research/building-effective-agents"><strong>Anthropic · Building Effective Agents</strong></a>Human checkpoints and stopping conditions for agent loops that act on external systems. <span class="src-date">Accessed 2026-12-21</span></li>
+    <li><a href="https://openai.github.io/openai-agents-python/sessions/"><strong>OpenAI Agents SDK · Sessions</strong></a>Session objects that persist conversation items between runs. <span class="src-date">Accessed 2026-12-21</span></li>
+    <li><a href="https://martinfowler.com/eaaDev/EventSourcing.html"><strong>Martin Fowler · Event Sourcing</strong></a>Append-only event log with snapshots to bound replay cost. <span class="src-date">Accessed 2026-12-21</span></li>
   </ul>
 </section>
 

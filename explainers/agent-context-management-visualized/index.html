@@ -72,7 +72,7 @@
       <div class="case-kv"><span>Working Budget</span><b>32,000 tok (incl. reserve)</b></div>
       <div class="case-kv"><span>Planted Facts</span><b class="ok">6 constraints &amp; IDs</b></div>
       <div class="case-kv"><span>Raw Tool Risk</span><b class="bad">+14,200 tok log dump</b></div>
-      <div class="case-kv"><span>Cache Break-Even</span><b class="warn">≥ 2 turns on prefix</b></div>
+      <div class="case-kv"><span>Cache Break-Even</span><b class="warn">2 turns (5m) · 3 turns (1h)</b></div>
     </div>
   </div>
 
@@ -127,7 +127,7 @@
     </div>
     <div class="sim-split">
       <div class="svg-wrap">
-        <svg id="ch1-svg" viewBox="0 0 420 356" role="img" aria-label="Six context types stacked inside a single context window budget"></svg>
+        <svg id="ch1-svg" viewBox="0 0 420 396" role="img" aria-label="Six context types stacked inside a single context window budget"></svg>
       </div>
       <div class="pane" id="ch1-inspector">
         <div class="pane-head"><span id="ch1-slot-title">5 · Tool Results</span><span id="ch1-slot-chip" class="st-chip st-OFFLOAD">OFFLOADABLE</span></div>
@@ -209,8 +209,8 @@
       <label class="ctl">Session History: <strong id="sim1-s3-lbl">7,200 tok</strong>
         <input type="range" id="sim1-s3" min="0" max="24000" step="400" value="7200">
       </label>
-      <label class="ctl">Tool Results: <strong id="sim1-s4-lbl">4,800 tok</strong>
-        <input type="range" id="sim1-s4" min="0" max="24000" step="400" value="4800">
+      <label class="ctl">Tool Results: <strong id="sim1-s4-lbl">3,600 tok</strong>
+        <input type="range" id="sim1-s4" min="0" max="24000" step="400" value="3600">
       </label>
       <label class="ctl">Scratchpad / Working: <strong id="sim1-s5-lbl">1,600 tok</strong>
         <input type="range" id="sim1-s5" min="400" max="6000" step="200" value="1600">
@@ -272,6 +272,11 @@
       <strong>Honest Caveat · No Universal Numbers</strong>
       Exact recall percentages vary by model family, reasoning budget, and distractor similarity. The curve above is strictly illustrative of the documented U-shaped primacy/recency effect (Liu et al., arXiv:2307.03172) and context-rot trend (Chroma); always measure on your own needle-in-context evals.
     </div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Burying Critical Constraints in the Middle</strong>
+      Appending bulky retrieved chunks or raw logs after early instructions pushes key policies into the low-attention middle valley, causing missed rules well before hitting the model's hard token limit.
+      <span class="decision"><b>Engineering Decision</b> Pin durable invariants at the start prefix, restate active rules near the end (recency zone), and strip irrelevant raw log noise before calling the model.</span>
+    </div>
   </div>
 </section>
 
@@ -281,6 +286,11 @@
 <section id="techniques-matrix">
   <div class="sh"><span class="n">04</span><h2>Core context-management techniques compared</h2></div>
   <p class="prose">Production agents rarely rely on one mechanism. Instead they combine deterministic pruning (<a class="gl" href="#g-sliding-window">sliding windows</a>, <a class="gl" href="#g-tool-offload">tool-result trimming &amp; offloading</a>), semantic compression (<a class="gl" href="#g-compaction">compaction</a>), demand-driven loading (<a class="gl" href="#g-jit">just-in-time retrieval</a>), and structural separation (<a class="gl" href="#g-subagent-iso">sub-agent isolation</a>).</p>
+
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Compare <strong>Compaction / Summary</strong> against <strong>Tool Trim &amp; Offload</strong> on a debugging trace full of commit hashes and log lines. Which one is reversible if the model needs exact line-level evidence later?
+  </div>
 
   <div class="fig">
     <div class="fig-strip">
@@ -298,6 +308,7 @@
       </div>
       <div class="fig-strip-right">
         <span class="truth-badge t-source">Source-specific · Anthropic &amp; OpenAI docs</span>
+        <span class="truth-badge t-illustrative">Illustrative examples</span>
         <button type="button" class="btn" id="ch4-reset">Reset</button>
       </div>
     </div>
@@ -317,6 +328,62 @@
 
     <div class="stats" id="ch4-stats"></div>
     <div class="callout-bad" id="ch4-risk"></div>
+  </div>
+
+  <div class="fig" style="margin-top:16px">
+    <div class="fig-strip">
+      <div class="fig-strip-left">
+        <span class="fig-title">Terminology Divergences · Anthropic vs. OpenAI Docs</span>
+      </div>
+      <div class="fig-strip-right">
+        <span class="truth-badge t-source">Source-specific · Verified 2026-12-21</span>
+      </div>
+    </div>
+    <p class="prose-muted" style="margin-top:0">Both vendors solve the same finite-window constraints, but they name primitives differently and expose distinct API surfaces. Use this crosswalk when comparing architectures (<a href="#sources">see Sources</a>):</p>
+    <div class="tblwrap">
+      <table class="sum">
+        <thead>
+          <tr>
+            <th>Concept</th>
+            <th>Anthropic Naming</th>
+            <th>OpenAI Naming</th>
+            <th>Key Behavioral Split</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>History trimming &amp; compression</strong></td>
+            <td><strong>Compaction</strong> + beta <strong>Context editing</strong> (<code>clear_tool_uses_20250919</code>, <code>clear_thinking_20251015</code>)</td>
+            <td><strong>Compaction</strong> (server-side <code>context_management</code> + <code>compact_threshold</code>, or standalone endpoint)</td>
+            <td>Anthropic separates server-side compaction from selective rule-based clearing; OpenAI returns encrypted compaction items.</td>
+          </tr>
+          <tr>
+            <td><strong>Prefix caching</strong></td>
+            <td><code>cache_control</code> (automatic or up to 4 explicit breakpoints; <code>5m</code> 1.25× / <code>1h</code> 2.0× write; <code>0.1×</code>, <code>0.05×</code>, or <code>0.025×</code> read)</td>
+            <td>GPT-5.6+: explicit or implicit breakpoints (<code>30m</code> 1.25× / <code>12h</code> 2.5× write; <code>0.1×</code> or <code>0.05×</code> read). Earlier models: automatic, 128-tok rounding, no write charge.</td>
+            <td>Read/write multipliers and breakpoint reporting differ by model generation—always check the active model's table.</td>
+          </tr>
+          <tr>
+            <td><strong>Multi-agent delegation</strong></td>
+            <td><strong>Orchestrator-workers</strong> &amp; isolated <strong>subagents</strong> (research blog; Claude Agent SDK)</td>
+            <td><strong>Handoffs</strong> with optional <code>input_filter</code> (OpenAI Agents SDK)</td>
+            <td>Isolated subagents return compact summaries into the coordinator; handoffs transfer control (and filtered history) to the next agent.</td>
+          </tr>
+          <tr>
+            <td><strong>Cross-session state &amp; memory</strong></td>
+            <td><strong>Memory tool</strong> (client-side <code>/memories</code> directory) &amp; structured note-taking</td>
+            <td><strong>Sessions</strong> (<code>SQLiteSession</code>, <code>RedisSession</code>, etc.), Conversations API &amp; <code>previous_response_id</code></td>
+            <td>Anthropic delegates file CRUD to your app's memory backend; OpenAI offers both server-chained state and SDK session stores.</td>
+          </tr>
+          <tr>
+            <td><strong>Progressive disclosure</strong></td>
+            <td><strong>Agent Skills</strong> (<code>SKILL.md</code> metadata loaded first, instructions/scripts on demand) &amp; tool search</td>
+            <td>Function/tool definitions, selective <code>input_filter</code>, and dynamic context retrieval</td>
+            <td>Skills package reusable workflows in 3-tier filesystem folders loaded only when relevant to save upfront tokens.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </section>
 
@@ -362,7 +429,7 @@
     </div>
 
     <div class="svg-wrap">
-      <svg id="sim2-svg" viewBox="0 0 520 218" role="img" aria-label="Active prompt token count across 12 conversation turns comparing sliding window, compaction, and JIT handles"></svg>
+      <svg id="sim2-svg" viewBox="0 0 520 226" role="img" aria-label="Active prompt token count across 12 conversation turns comparing sliding window, compaction, and JIT handles"></svg>
     </div>
 
     <div class="sim-split">
@@ -371,7 +438,7 @@
         <div class="trace-list" id="sim2-window-list" role="list"></div>
       </div>
       <div class="pane">
-        <div class="pane-head"><span>6-Fact Deterministic Recall Quiz</span><span id="sim2-quiz-score" class="st-chip st-WARN">4.5 / 6</span></div>
+        <div class="pane-head"><span>6-Fact Deterministic Recall Quiz</span><span id="sim2-quiz-score" class="st-chip st-NEUTRAL" aria-live="polite">— / 6</span></div>
         <div class="quiz-grid" id="sim2-quiz"></div>
       </div>
     </div>
@@ -390,7 +457,7 @@
 <!-- ===================== 06 SUB-AGENT CONTEXT ISOLATION ===================== -->
 <section id="subagent-isolation">
   <div class="sh"><span class="n">06</span><h2>Sub-agent context isolation &amp; progressive disclosure</h2></div>
-  <p class="prose">Exploration is noisy: finding one bug across a monorepo might inspect 30 grep results and 6 files totaling <code>26,000</code> tokens. If the primary coordinator performs all file reads in its own prompt, 95% of those tokens become dead weight for every later turn. <a class="gl" href="#g-subagent-iso">Sub-agent isolation</a> runs search inside a clean worker context and returns only a verified summary plus file handles.</p>
+  <p class="prose">Exploration is noisy: finding one bug across a monorepo might inspect 30 grep results and 6 files totaling <code>26,000</code> tokens. In the illustrative trace below, if the primary coordinator performs all reads inside its own prompt, <code>83%</code> of those tokens become dead weight for every later turn. <a class="gl" href="#g-subagent-iso">Sub-agent isolation</a> runs search inside a clean worker context and returns only a verified summary plus file handles.</p>
 
   <div class="predict-box">
     <b>Prediction prompt</b>
@@ -412,7 +479,7 @@
       </div>
     </div>
     <div class="svg-wrap">
-      <svg id="ch6-svg" viewBox="0 0 520 218" role="img" aria-label="Diagram comparing monolithic single context against coordinator delegating noisy reads to isolated sub-agent workers"></svg>
+      <svg id="ch6-svg" viewBox="0 0 520 228" role="img" aria-label="Diagram comparing monolithic single context against coordinator delegating noisy reads to isolated sub-agent workers"></svg>
     </div>
     <div class="stats" id="ch6-stats"></div>
     <div class="callout-bad">
@@ -428,7 +495,7 @@
 <!-- ===================== 07 INTERACTIVE (C): CACHE-HIT SIMULATOR ===================== -->
 <section id="cache-hit-sim">
   <div class="sh"><span class="n">07</span><h2>Prompt caching ordering simulator</h2></div>
-  <p class="prose">Both Anthropic and OpenAI <a class="gl" href="#g-prefix-cache">prompt caching</a> match strictly from <strong>byte 0</strong> onward. One volatile token (a timestamp, trace ID, or unpinned retrieval snippet) placed early in the prompt invalidates every token after it. Official mechanics also differ: OpenAI activates automatically above <code>1,024</code> tokens in <code>128</code>-token increments with no write surcharge, whereas Anthropic uses up to <code>4</code> <code>cache_control</code> breakpoints (<code>512</code> or <code>1,024+</code> min tokens depending on model) with explicit <code>5m</code> (<code>1.25×</code> write) or <code>1h</code> (<code>2.0×</code> write) TTLs and <code>0.1×</code> reads.</p>
+  <p class="prose">Both Anthropic and OpenAI <a class="gl" href="#g-prefix-cache">prompt caching</a> match strictly from <strong>byte 0</strong> onward. One volatile token (a timestamp, trace ID, or unpinned retrieval snippet) placed early in the prompt invalidates every token after it. Official mechanics also differ by generation: <strong>Anthropic</strong> supports automatic caching or up to <code>4</code> <code>cache_control</code> breakpoints (min <code>512</code>–<code>4,096</code> tokens by model), <code>5m</code> (<code>1.25×</code> write) or <code>1h</code> (<code>2.0×</code> write) TTLs, and <code>0.1×</code> reads on most models (<code>0.05×</code> on Opus/Sonnet 5.5; <code>0.025×</code> on Fable/Mythos 5.1/5.2). On <strong>OpenAI</strong>, <strong>GPT-5.6+</strong> starts at <code>1,024</code> visible tokens with explicit or implicit breakpoints, exact eligible boundaries, <code>1.25×</code> (<code>30m</code>) or <code>2.5×</code> (<code>12h</code> Responses API) writes, and <code>0.1×</code> reads (<code>0.05×</code> on GPT-6.3/6.2/6.1 models); <strong>earlier models</strong> cache automatically with <code>128</code>-token rounding and no separate write charge.</p>
 
   <div class="predict-box">
     <b>Prediction prompt</b>
@@ -459,9 +526,10 @@
       </label>
       <label class="ctl">Provider Cache Model: <strong id="sim3-prov-lbl">Anthropic 5m TTL</strong>
         <select id="sim3-prov">
-          <option value="anthropic_5m" selected>Anthropic-style (5m TTL · 1.25× write / 0.1× read)</option>
-          <option value="anthropic_1h">Anthropic-style (1h TTL · 2.0× write / 0.1× read)</option>
-          <option value="openai_auto">OpenAI-style (auto, ≥1,024 · 1.0× write · 0.25× read, illustrative rate)</option>
+          <option value="anthropic_5m" selected>Anthropic 5m TTL (1.25× write / 0.1× read)</option>
+          <option value="anthropic_1h">Anthropic 1h TTL (2.0× write / 0.1× read)</option>
+          <option value="openai_gpt56">OpenAI GPT-5.6+ 30m TTL (1.25× write / 0.1× read)</option>
+          <option value="openai_auto">OpenAI earlier auto (128-tok step · 1.0× write / 0.25× read, illustrative)</option>
         </select>
       </label>
       <label class="ctl">Session Turns N: <strong id="sim3-turns-lbl">8 turns</strong>
@@ -564,6 +632,11 @@
   <div class="sh"><span class="n">09</span><h2>Context strategy playbook</h2></div>
   <p class="prose">Choose the lightest context architecture that keeps the high-signal tokens clean. Most single-turn tasks need only a cache-ordered prompt; long sessions need handle offloading plus compaction or sub-agent isolation.</p>
 
+  <div class="predict-box">
+    <b>Prediction prompt</b>
+    Switch <strong>Workload Horizon</strong> to <strong>Broad Codebase / Research Explore</strong> with <strong>Exact IDs</strong> turned on. Which two controls change together to keep the coordinator prompt clean without dropping file/line evidence?
+  </div>
+
   <div class="fig">
     <div class="fig-strip">
       <div class="fig-strip-left">
@@ -571,6 +644,7 @@
       </div>
       <div class="fig-strip-right">
         <span class="truth-badge t-derived">Derived · Engineering rules</span>
+        <span class="truth-badge t-illustrative">Illustrative thresholds</span>
         <button type="button" class="btn" id="ch9-reset">Reset</button>
       </div>
     </div>
@@ -606,6 +680,11 @@
     </div>
 
     <div class="rec-box" id="ch9-rec"></div>
+    <div class="callout-bad">
+      <strong>Failure Mode · Over-Engineering Short Tasks or Under-Guarding Long Runs</strong>
+      Adding multi-agent orchestration and compaction to a 2-turn Q&amp;A wastes latency and breaks simple prefix caching; conversely, running a 12-turn coding loop without handle offloading or pinned constraints guarantees drift and cache busts.
+      <span class="decision"><b>Engineering Decision</b> Start with cache-ordered prompts plus per-slot caps, then add handle offloading, compaction, or isolated sub-agents only when the workload horizon or payload size demands them.</span>
+    </div>
   </div>
 
   <div class="go-deeper" aria-label="Go deeper across Learn">
@@ -643,13 +722,27 @@
 <!-- ===================== SOURCES ===================== -->
 <section id="sources">
   <div class="sh"><span class="n">Ref</span><h2>Primary Sources</h2></div>
+  <p class="prose-muted">All links below were fetched and checked live (HTTP 200) on <strong>2026-12-21</strong>. Provider pricing, model tiers, and API flags change over time—verify against the latest vendor docs before production rollout.</p>
   <ul class="sources-list">
-    <li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents"><strong>Anthropic · Effective context engineering for AI agents</strong></a>Attention budget, context rot, compaction, tool-result clearing, structured note-taking, just-in-time retrieval and sub-agent isolation.</li>
-    <li><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching"><strong>Anthropic · Prompt caching</strong></a>Up to 4 <code>cache_control</code> breakpoints, model-dependent minimum prefix (512 to 1,024+ tokens), 5-minute (1.25× write) and 1-hour (2× write) lifetimes, 0.1× read price.</li>
-    <li><a href="https://platform.openai.com/docs/guides/prompt-caching"><strong>OpenAI · Prompt caching</strong></a>Automatic prefix caching, a minimum cacheable length (1,024 tokens for recent models), <code>cached_tokens</code> and <code>cache_write_tokens</code> in usage, in-memory versus 24-hour retention. Rates vary by model.</li>
-    <li><a href="https://platform.openai.com/docs/guides/compaction"><strong>OpenAI · Compaction</strong></a>Server-side compaction through <code>context_management</code> with <code>compact_threshold</code>, plus standalone compaction.</li>
-    <li><a href="https://arxiv.org/abs/2307.03172"><strong>Liu et al. (2023) · Lost in the Middle</strong></a>Accuracy is highest when relevant facts sit at the start or end of a long context and drops in the middle.</li>
-    <li><a href="https://research.trychroma.com/context-rot"><strong>Chroma Research · Context Rot</strong></a>How growing input length and distractors degrade retrieval and reasoning inside supported context limits.</li>
+    <li><a href="https://www.anthropic.com/research/building-effective-agents"><strong>Anthropic · Building effective AI agents</strong></a>Distinguishes workflows from agents and documents composable patterns including orchestrator-workers, routing, and evaluator-optimizer loops. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents"><strong>Anthropic · Effective context engineering for AI agents</strong></a>Attention budget, context rot, compaction, tool-result clearing, structured note-taking, just-in-time retrieval, and sub-agent isolation. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://www.anthropic.com/research/multi-agent-research-system"><strong>Anthropic · How we built our multi-agent research system</strong></a>Parallel subagents with separate context windows that compress exploration before returning key findings to the lead agent. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills"><strong>Anthropic · Equipping agents with Agent Skills</strong></a>Directory-based <code>SKILL.md</code> bundles loading metadata first and task resources dynamically on demand. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview"><strong>Anthropic · Agent Skills documentation</strong></a>Progressive disclosure across three levels (always-loaded metadata, instructions, and optional scripts/resources). <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching"><strong>Anthropic · Prompt caching</strong></a>Automatic caching or up to 4 <code>cache_control</code> breakpoints; min 512–4,096 tokens by model; 5m (1.25× write) and 1h (2× write) TTLs; reads at 0.1× (0.05× on Opus/Sonnet 5.5; 0.025× on Fable/Mythos 5.1/5.2). <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://platform.claude.com/docs/en/build-with-claude/context-windows"><strong>Anthropic · Context windows</strong></a>Model context window sizing and token accounting rules for Claude models. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://platform.claude.com/docs/en/build-with-claude/context-editing"><strong>Anthropic · Context editing</strong></a>Server-side strategies (<code>clear_tool_uses_20250919</code>, <code>clear_thinking_20251015</code>) that prune older tool results and thinking blocks before prompt submission. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool"><strong>Anthropic · Memory tool</strong></a>Client-side file-based <code>/memories</code> directory letting Claude store and retrieve persistent cross-session notes JIT. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://code.claude.com/docs/en/agent-sdk/overview"><strong>Anthropic · Claude Agent SDK overview</strong></a>Subagents, skills, hooks, tool search, MCP scaling, and file checkpointing for agent runtimes. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf"><strong>OpenAI · A practical guide to building agents (PDF)</strong></a>Guidance on agent foundations, orchestration patterns, tools, and guardrails for production deployments. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://openai.github.io/openai-agents-python/"><strong>OpenAI · Agents SDK overview</strong></a>Python framework primitives for agents, tools, handoffs, guardrails, sessions, and tracing. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://openai.github.io/openai-agents-python/sessions/"><strong>OpenAI · Agents SDK · Sessions</strong></a>Persistent session stores (<code>SQLiteSession</code>, <code>RedisSession</code>, SQLAlchemy, encrypted sessions), history merging, and memory retrieval limits. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://openai.github.io/openai-agents-python/handoffs/"><strong>OpenAI · Agents SDK · Handoffs</strong></a>Structured agent-to-agent delegation using <code>handoff()</code>, typed inputs, and <code>input_filter</code> history filtering. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://developers.openai.com/api/docs/guides/conversation-state"><strong>OpenAI · Conversation state</strong></a>Managing multi-turn context manually, with <code>previous_response_id</code> chaining, or via the Conversations API. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://developers.openai.com/api/docs/guides/prompt-caching"><strong>OpenAI · Prompt caching</strong></a>GPT-5.6+: min 1,024 visible tokens, explicit/implicit breakpoints, exact eligible boundary, 1.25× (30m) / 2.5× (12h Responses) write rates, 0.1× reads (0.05× on GPT-6.3/6.2/6.1). Earlier models: automatic, 128-token rounding, no separate write charge. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://developers.openai.com/api/docs/guides/compaction"><strong>OpenAI · Compaction</strong></a>Server-side compaction via <code>context_management</code> with <code>compact_threshold</code>, returning encrypted compaction items, plus standalone compaction. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://arxiv.org/abs/2307.03172"><strong>Liu et al. (2023) · Lost in the Middle</strong></a>Accuracy is highest when relevant facts sit at the start or end of a long context and drops in the middle. <em>Accessed 2026-12-21.</em></li>
+    <li><a href="https://www.trychroma.com/research/context-rot"><strong>Chroma Research · Context Rot</strong></a>How growing input length and distractors degrade retrieval and reasoning inside supported context limits. <em>Accessed 2026-12-21.</em></li>
   </ul>
 </section>
 

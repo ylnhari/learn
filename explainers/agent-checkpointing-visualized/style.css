@@ -341,6 +341,12 @@ h1 {
   }
 }
 
+@media (max-width: 460px) {
+  .case-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .case-kv {
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -362,7 +368,7 @@ h1 {
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   margin-top: 2px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .case-kv b.bad {
@@ -760,6 +766,12 @@ input[type="range"] {
   background: transparent;
 }
 
+select:disabled,
+input[type="text"]:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
 .seg {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1102,10 +1114,23 @@ svg .focus-node:focus-visible circle {
 }
 
 /* Tables */
+.tbl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-top: 12px;
+  font: 700 11.5px var(--f-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .tblwrap {
   overflow-x: auto;
   max-width: 100%;
-  margin-top: 10px;
+  margin-top: 6px;
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -1235,9 +1260,93 @@ table.sum tr.click-row:hover {
 }
 
 .score-fill {
+  display: block;
   height: 100%;
   border-radius: 999px;
   transition: width 0.2s ease;
+}
+
+.store-detail {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.store-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  font: 700 11.5px var(--f-mono);
+  color: var(--accent);
+}
+
+.store-detail ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  color: var(--muted);
+}
+
+.store-detail .score-math {
+  font: 500 11.5px/1.45 var(--f-mono);
+  color: var(--ink);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.rubric-details {
+  margin-top: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 11px;
+}
+
+.rubric-details summary {
+  cursor: pointer;
+  font: 600 11.5px var(--f-mono);
+  color: var(--muted);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rubric-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.rubric-details summary::before {
+  content: '▸';
+  color: var(--accent);
+}
+
+.rubric-details[open] summary::before {
+  content: '▾';
+}
+
+.rubric-body {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+  font: 500 11.5px/1.45 var(--f-mono);
+  color: var(--ink);
+}
+
+.src-date {
+  display: inline-block;
+  font: 600 11px var(--f-mono);
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 /* HITL edit controls */

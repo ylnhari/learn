@@ -344,10 +344,17 @@
       ).join('');
 
       tbodyEl.querySelectorAll('[data-row-tid]').forEach(tr => {
-        const pick = () => { selectedId = tr.dataset.rowTid; render(); };
-        tr.addEventListener('click', pick);
+        const pick = (restoreFocus) => {
+          selectedId = tr.dataset.rowTid;
+          render();
+          if (restoreFocus) {
+            const next = tbodyEl.querySelector('[data-row-tid="' + selectedId + '"]');
+            if (next) next.focus();
+          }
+        };
+        tr.addEventListener('click', () => pick(false));
         tr.addEventListener('keydown', e => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(true); }
         });
       });
     }
@@ -400,22 +407,30 @@
     let idemEnabled = false;
     let selectedStep = 4;
 
+    // Single source of truth for whether a checkpoint commits after step `st`
+    function hasCkptAfter(gran, st) {
+      if (gran === 'none') return false;
+      if (gran === 'turn') return st.id === 6;
+      if (gran === 'step') return st.id <= 6;
+      if (gran === 'tool') {
+        return st.kind === 'read' || st.kind === 'write' || st.kind === 'notify' || st.id === 6;
+      }
+      return false;
+    }
+
     function computeModel() {
       const gran = granEl.value;
       const crash = crashEl.value;
       const crashAt = CRASH_INDEX[crash];
 
-      // Determine last committed checkpoint <= crash point
-      // Note: 'step4_mid' means Step 4 external API succeeded, but worker died BEFORE Step 4 checkpoint committed!
+      // Determine last committed checkpoint strictly before crash point.
+      // 'step4_mid' means Step 4 external API succeeded, but worker died BEFORE Step 4 checkpoint committed.
+      const maxEligibleStep = crash === 'step4_mid' ? 3 : crashAt;
       let lastCkptStep = 0;
-      if (gran === 'none' || gran === 'turn') {
-        lastCkptStep = 0; // Turn checkpoint only writes at step 6
-      } else if (gran === 'step') {
-        lastCkptStep = crash === 'step4_mid' ? 3 : crashAt;
-      } else if (gran === 'tool') {
-        // Tool journal writes pre-intent + post-result; if crash is step4_mid, result wasn't acked locally,
-        // EXCEPT if idempotency key is enabled, retry dedupes! If crash is after step 5, step 5 is committed.
-        lastCkptStep = crash === 'step4_mid' ? 3 : crashAt;
+      for (const st of RUN_STEPS) {
+        if (st.id <= maxEligibleStep && hasCkptAfter(gran, st)) {
+          lastCkptStep = st.id;
+        }
       }
 
       let lostSteps = 0;
@@ -511,12 +526,12 @@
       let out = '';
       // Top status header inside SVG
       if (m.hasDupe) {
-        out += '<text x="14" y="24" font-size="14" font-weight="700" fill="' + c.bad + '">RECOVERY HAZARD: ' + m.shipCount + 'x dispatch_replacement (double-send!)</text>';
+        out += '<text x="14" y="22" font-size="14" font-weight="700" fill="' + c.bad + '">HAZARD: ' + m.shipCount + 'x dispatch_replacement (double-send!)</text>';
       } else {
-        out += '<text x="14" y="24" font-size="14" font-weight="700" fill="' + c.ok + '">SAFE RECOVERY: ' + m.shipCount + 'x shipment · ' + m.lostSteps + ' lost step(s)</text>';
+        out += '<text x="14" y="22" font-size="14" font-weight="700" fill="' + c.ok + '">SAFE: ' + m.shipCount + 'x shipment · ' + m.lostSteps + ' lost step(s)</text>';
       }
 
-      const startX = 14, gap = 8, boxW = 79, boxY = 50, boxH = 88;
+      const startX = 14, gap = 8, boxW = 79, boxY = 54, boxH = 88;
       m.stepResults.forEach((sr, idx) => {
         const x = startX + idx * (boxW + gap);
         let stroke = c.line;
@@ -544,38 +559,52 @@
           '<text x="' + (x + boxW / 2) + '" y="' + (boxY + 76) + '" text-anchor="middle" font-size="13.5" fill="' + c.muted + '">' + sr.execCount + 'x run</text>' +
         '</g>';
 
-        // Draw checkpoint marker between boxes where checkpoint commits
-        const hasCkptAfter =
-          (m.gran === 'turn' && sr.id === 6) ||
-          (m.gran === 'step' && sr.id <= 6) ||
-          (m.gran === 'tool' && (sr.kind === 'read' || sr.kind === 'write' || sr.kind === 'notify' || sr.id === 6));
-        if (hasCkptAfter && sr.id < 6) {
+        // Draw checkpoint marker between boxes where checkpoint commits (same predicate as computeModel)
+        if (hasCkptAfter(m.gran, sr) && sr.id < 6) {
           const mx = x + boxW + gap / 2;
           const committed = sr.id <= m.lastCkptStep;
-          out += '<line x1="' + mx + '" y1="42" x2="' + mx + '" y2="146" stroke="' + (committed ? c.ok : c.muted) + '" stroke-width="1.5" stroke-dasharray="3,2"/>';
-          out += '<text x="' + mx + '" y="164" text-anchor="middle" font-size="13.5" font-weight="700" fill="' + (committed ? c.ok : c.muted) + '">C</text>';
+          out += '<line x1="' + mx + '" y1="46" x2="' + mx + '" y2="149" stroke="' + (committed ? c.ok : c.muted) + '" stroke-width="1.5" stroke-dasharray="3,2"/>';
+          out += '<text x="' + mx + '" y="166" text-anchor="middle" font-size="13.5" font-weight="700" fill="' + (committed ? c.ok : c.muted) + '">C</text>';
         }
       });
 
-      // Crash indicator marker
+      // Crash indicator marker — never crosses box labels or checkpoint "C" glyphs
       const crashIdx = m.crashAt - 1;
       const crashX = m.crash === 'step4_mid'
-        ? startX + crashIdx * (boxW + gap) + boxW * 0.68
+        ? startX + crashIdx * (boxW + gap) + boxW / 2
         : startX + crashIdx * (boxW + gap) + boxW + gap / 2;
-      out += '<line x1="' + crashX.toFixed(1) + '" y1="36" x2="' + crashX.toFixed(1) + '" y2="178" stroke="' + c.bad + '" stroke-width="2.2"/>';
-      out += '<text x="' + crashX.toFixed(1) + '" y="196" text-anchor="middle" font-size="14" font-weight="700" fill="' + c.bad + '">CRASH</text>';
+      if (m.crash === 'step4_mid') {
+        // Split marker strictly above and below Step 4 box so no line crosses interior text
+        const bx = startX + crashIdx * (boxW + gap);
+        out += '<rect x="' + (bx - 2) + '" y="' + (boxY - 2) + '" width="' + (boxW + 4) + '" height="' + (boxH + 4) + '" rx="10" fill="none" stroke="' + c.bad + '" stroke-width="1.8" stroke-dasharray="5,3"/>';
+        out += '<line x1="' + crashX.toFixed(1) + '" y1="33" x2="' + crashX.toFixed(1) + '" y2="' + (boxY - 3) + '" stroke="' + c.bad + '" stroke-width="2.2"/>';
+        out += '<line x1="' + crashX.toFixed(1) + '" y1="' + (boxY + boxH + 3) + '" x2="' + crashX.toFixed(1) + '" y2="177" stroke="' + c.bad + '" stroke-width="2.2"/>';
+        out += '<text x="' + crashX.toFixed(1) + '" y="196" text-anchor="middle" font-size="14" font-weight="700" fill="' + c.bad + '">CRASH (pre-ack)</text>';
+      } else {
+        // Crash between boxes: top tick above gap and bottom pointer below "C" label row
+        out += '<line x1="' + crashX.toFixed(1) + '" y1="33" x2="' + crashX.toFixed(1) + '" y2="49" stroke="' + c.bad + '" stroke-width="2.4"/>';
+        out += '<line x1="' + crashX.toFixed(1) + '" y1="172" x2="' + crashX.toFixed(1) + '" y2="180" stroke="' + c.bad + '" stroke-width="2.4"/>';
+        out += '<text x="' + crashX.toFixed(1) + '" y="196" text-anchor="middle" font-size="14" font-weight="700" fill="' + c.bad + '">CRASH</text>';
+      }
 
-      // Legend at bottom (clear y=222)
-      out += '<text x="14" y="222" font-size="13.5" fill="' + c.ok + '">C = Checkpoint</text>';
-      out += '<text x="168" y="222" font-size="13.5" fill="' + c.cyan + '">■ Keyed Dedup</text>';
-      out += '<text x="316" y="222" font-size="13.5" fill="' + c.bad + '">■ Double-Send</text>';
+      // Legend at bottom (clear y=224)
+      out += '<text x="14" y="224" font-size="13.5" fill="' + c.ok + '">C = Checkpoint</text>';
+      out += '<text x="168" y="224" font-size="13.5" fill="' + c.cyan + '">■ Keyed Dedup</text>';
+      out += '<text x="326" y="224" font-size="13.5" fill="' + c.bad + '">■ Double-Send</text>';
 
       svg.innerHTML = out;
       svg.querySelectorAll('[data-sim1-step]').forEach(el => {
-        const pick = () => { selectedStep = Number(el.dataset.sim1Step); render(); };
-        el.addEventListener('click', pick);
+        const pick = (restoreFocus) => {
+          selectedStep = Number(el.dataset.sim1Step);
+          render();
+          if (restoreFocus) {
+            const next = svg.querySelector('[data-sim1-step="' + selectedStep + '"]');
+            if (next) next.focus();
+          }
+        };
+        el.addEventListener('click', () => pick(false));
         el.addEventListener('keydown', e => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(true); }
         });
       });
 
@@ -690,23 +719,32 @@
       restarts: 0,
       elapsedHours: 0,
       shipping: 'overnight',
-      qty: '1'
+      qty: '1',
+      committedShipping: null,
+      committedQty: null,
+      committedNote: null
     };
 
     function render() {
       const c = pal();
+      const isPaused = state.phase === 'PAUSED';
+      const effShip = isPaused ? shipEl.value : state.committedShipping;
+      const effQty = isPaused ? qtyEl.value : state.committedQty;
+      const effNote = isPaused ? noteEl.value.trim() : state.committedNote;
+
+      const boxW = 97, gap = 8, startX = 11, boxY = 66, boxH = 74;
       const nodes = [
-        { x: 14, label: '1. Read Order', sub: 'ckpt_01', st: 'done' },
-        { x: 120, label: '2. Inventory', sub: 'ckpt_02', st: 'done' },
-        { x: 226, label: '3. HITL Gate', sub: 'ckpt_03', st: state.phase === 'PAUSED' ? 'paused' : 'done' },
-        { x: 332, label: '4. Dispatch', sub: state.phase === 'REJECTED' ? 'aborted' : 'ckpt_04', st: state.phase === 'PAUSED' ? 'idle' : (state.phase === 'REJECTED' ? 'bad' : 'done') },
-        { x: 438, label: '5. Reply', sub: state.phase === 'REJECTED' ? 'abstain' : 'ckpt_05', st: state.phase === 'PAUSED' ? 'idle' : (state.phase === 'REJECTED' ? 'warn' : 'done') }
+        { x: startX + 0 * (boxW + gap), label: '1. Order', sub: 'ckpt_01', st: 'done' },
+        { x: startX + 1 * (boxW + gap), label: '2. Stock', sub: 'ckpt_02', st: 'done' },
+        { x: startX + 2 * (boxW + gap), label: '3. HITL', sub: 'ckpt_03', st: isPaused ? 'paused' : 'done' },
+        { x: startX + 3 * (boxW + gap), label: '4. Ship', sub: state.phase === 'REJECTED' ? 'aborted' : 'ckpt_04', st: isPaused ? 'idle' : (state.phase === 'REJECTED' ? 'bad' : 'done') },
+        { x: startX + 4 * (boxW + gap), label: '5. Reply', sub: state.phase === 'REJECTED' ? 'abstain' : 'ckpt_05', st: isPaused ? 'idle' : (state.phase === 'REJECTED' ? 'warn' : 'done') }
       ];
 
       let out = '';
       nodes.forEach((n, i) => {
         if (i < nodes.length - 1) {
-          out += '<line x1="' + (n.x + 88) + '" y1="74" x2="' + (nodes[i + 1].x) + '" y2="74" stroke="' + c.muted + '" stroke-width="1.8"/>';
+          out += '<line x1="' + (n.x + boxW) + '" y1="' + (boxY + boxH / 2) + '" x2="' + nodes[i + 1].x + '" y2="' + (boxY + boxH / 2) + '" stroke="' + c.muted + '" stroke-width="1.8"/>';
         }
         const stroke =
           n.st === 'done' ? c.ok :
@@ -714,58 +752,71 @@
           n.st === 'bad' ? c.bad :
           n.st === 'warn' ? c.warn : c.line;
         const fill = n.st === 'idle' ? c.surface2 : c.surface;
-        out += '<rect x="' + n.x + '" y="40" width="88" height="68" rx="9" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2"/>';
-        out += '<text x="' + (n.x + 44) + '" y="66" text-anchor="middle" font-size="13.5" font-weight="700" fill="' + c.ink + '">' + n.label + '</text>';
-        out += '<text x="' + (n.x + 44) + '" y="90" text-anchor="middle" font-size="13.5" font-weight="600" fill="' + stroke + '">' + n.sub + '</text>';
+        out += '<rect x="' + n.x + '" y="' + boxY + '" width="' + boxW + '" height="' + boxH + '" rx="9" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2"/>';
+        out += '<text x="' + (n.x + boxW / 2) + '" y="' + (boxY + 28) + '" text-anchor="middle" font-size="13.5" font-weight="700" fill="' + c.ink + '">' + n.label + '</text>';
+        out += '<text x="' + (n.x + boxW / 2) + '" y="' + (boxY + 54) + '" text-anchor="middle" font-size="13.5" font-weight="600" fill="' + stroke + '">' + n.sub + '</text>';
       });
 
-      const statusLine =
-        state.phase === 'PAUSED'
-          ? 'PAUSED at ckpt_03_paused · 0 RAM held · PID #' + state.workerPid + ' (' + state.elapsedHours + 'h wait)'
-          : state.phase === 'REJECTED'
-          ? 'RESUMED -> ABORTED: dispatch_replacement blocked; agent abstained cleanly'
-          : 'RESUMED from ckpt_03_paused on PID #' + state.workerPid + ' -> shipped (' + shipEl.value + ', qty ' + qtyEl.value + ')';
-      out += '<text x="14" y="22" font-size="14" font-weight="700" fill="' + (state.phase === 'PAUSED' ? c.warn : (state.phase === 'REJECTED' ? c.bad : c.ok)) + '">' + statusLine + '</text>';
-      out += '<text x="14" y="142" font-size="13.5" fill="' + c.muted + '">thread_id: "ord-4819" · parent_checkpoint_id: "ckpt_02" · next: ["dispatch_replacement"]</text>';
+      const hdrColor = isPaused ? c.warn : (state.phase === 'REJECTED' ? c.bad : c.ok);
+      const statusLine1 = isPaused
+        ? 'PAUSED · ckpt_03_paused · PID #' + state.workerPid + ' (' + state.elapsedHours + 'h)'
+        : state.phase === 'REJECTED'
+        ? 'ABORTED · dispatch_replacement blocked'
+        : 'RESUMED · ckpt_03_paused · PID #' + state.workerPid;
+      const statusLine2 = isPaused
+        ? '0 RAM held · waiting for operator decision'
+        : state.phase === 'REJECTED'
+        ? 'PID #' + state.workerPid + ' · agent abstained cleanly'
+        : 'shipped (' + effShip + ', qty ' + effQty + ') · args locked';
+
+      out += '<text x="12" y="22" font-size="14" font-weight="700" fill="' + hdrColor + '">' + statusLine1 + '</text>';
+      out += '<text x="12" y="48" font-size="13.5" fill="' + c.muted + '">' + statusLine2 + '</text>';
+      out += '<text x="12" y="172" font-size="13.5" fill="' + c.muted + '">thread_id: "ord-4819" · parent: "ckpt_02"</text>';
+      out += '<text x="12" y="200" font-size="13.5" fill="' + c.muted + '">next: ["dispatch_replacement"]</text>';
       svg.innerHTML = out;
 
-      if (state.phase === 'PAUSED') {
+      if (isPaused) {
         statusChip.textContent = 'INTERRUPTED';
         statusChip.className = 'st-chip st-PAUSE';
         bannerEl.innerHTML = 'Worker PID <code>#' + state.workerPid + '</code> paused at <code>ckpt_03_paused</code> (' + state.elapsedHours + 'h elapsed). Pending: <code>dispatch_replacement</code>.';
       } else if (state.phase === 'REJECTED') {
         statusChip.textContent = 'REJECTED → ABSTAIN';
         statusChip.className = 'st-chip st-CRASH';
-        bannerEl.innerHTML = 'Operator rejected write on PID <code>#' + state.workerPid + '</code>. Write skipped; audit checkpoint <code>ckpt_04_rejected</code> written.';
+        bannerEl.innerHTML = 'Operator rejected write on PID <code>#' + state.workerPid + '</code>. Write skipped; inputs locked and audit checkpoint <code>ckpt_04_rejected</code> written.';
       } else {
         statusChip.textContent = state.phase === 'RESUMED_EDITED' ? 'EDITED & RESUMED' : 'APPROVED & RESUMED';
         statusChip.className = 'st-chip st-SAVED';
-        bannerEl.innerHTML = 'Resumed directly at <code>dispatch_replacement</code> on PID <code>#' + state.workerPid + '</code> without re-running Steps 1–2.';
+        bannerEl.innerHTML = 'Resumed directly at <code>dispatch_replacement</code> on PID <code>#' + state.workerPid + '</code> without re-running Steps 1–2. Committed inputs are locked.';
       }
 
       pidBadge.textContent = 'PID #' + state.workerPid + ' · Restarts: ' + state.restarts;
 
-      const isPaused = state.phase === 'PAUSED';
+      // Lock args and action buttons once resumed or rejected so executed history cannot mutate retroactively
       approveBtn.disabled = !isPaused;
       editBtn.disabled = !isPaused;
       rejectBtn.disabled = !isPaused;
+      restartBtn.disabled = !isPaused;
+      shipEl.disabled = !isPaused;
+      qtyEl.disabled = !isPaused;
+      noteEl.disabled = !isPaused;
 
       const envelope = {
         thread_id: 'ord-4819',
-        checkpoint_id: state.phase === 'PAUSED' ? 'ckpt_03_paused' : 'ckpt_04_resumed',
-        parent_checkpoint_id: state.phase === 'PAUSED' ? 'ckpt_02' : 'ckpt_03_paused',
+        checkpoint_id: isPaused ? 'ckpt_03_paused' : (state.phase === 'REJECTED' ? 'ckpt_04_rejected' : 'ckpt_04_resumed'),
+        parent_checkpoint_id: isPaused ? 'ckpt_02' : 'ckpt_03_paused',
         worker_pid: state.workerPid,
         restarts_survived: state.restarts,
         status: state.phase,
+        immutable_after_resume: !isPaused,
         pending_or_executed_call: {
           tool: 'dispatch_replacement',
           original_args: { sku: 'SENSOR-PRO-V2', shipping: 'overnight', qty: 1 },
-          effective_args: state.phase === 'REJECTED' ? null : { sku: 'SENSOR-PRO-V2', shipping: shipEl.value, qty: Number(qtyEl.value) }
+          effective_args: state.phase === 'REJECTED' ? null : { sku: 'SENSOR-PRO-V2', shipping: effShip, qty: Number(effQty) }
         },
-        human_resume_command: state.phase === 'PAUSED' ? null : {
+        human_resume_command: isPaused ? null : {
           actor_id: 'ops_lead_07',
           decision: state.phase,
-          note: noteEl.value.trim() || '(none)'
+          note: effNote || '(none)'
         }
       };
       jsonEl.textContent = JSON.stringify(envelope, null, 2);
@@ -774,36 +825,45 @@
         '<div class="stat ' + (state.restarts > 0 ? 'ok' : 'indigo') + '"><b>' + state.restarts + '</b><span>Worker Restarts Survived</span></div>' +
         '<div class="stat warn"><b>' + state.elapsedHours + ' hrs</b><span>Human Wait Window</span></div>' +
         '<div class="stat ok"><b>0</b><span>Steps 1–2 Re-Executed</span></div>' +
-        '<div class="stat cyan"><b>' + (state.phase === 'REJECTED' ? 'BLOCKED' : shipEl.value + ' ×' + qtyEl.value) + '</b><span>Effective Action</span></div>';
+        '<div class="stat cyan"><b>' + (state.phase === 'REJECTED' ? 'BLOCKED' : effShip + ' ×' + effQty) + '</b><span>Effective Action</span></div>';
     }
 
     restartBtn.addEventListener('click', () => {
+      if (state.phase !== 'PAUSED') return;
       state.restarts += 1;
       state.workerPid += 137;
       state.elapsedHours += 14;
       render();
     });
 
-    approveBtn.addEventListener('click', () => {
-      state.phase = 'RESUMED_APPROVED';
+    function commitPhase(nextPhase) {
+      if (state.phase !== 'PAUSED') return;
+      state.phase = nextPhase;
+      state.committedShipping = shipEl.value;
+      state.committedQty = qtyEl.value;
+      state.committedNote = noteEl.value.trim();
       render();
-    });
+    }
 
-    editBtn.addEventListener('click', () => {
-      state.phase = 'RESUMED_EDITED';
-      render();
-    });
-
-    rejectBtn.addEventListener('click', () => {
-      state.phase = 'REJECTED';
-      render();
-    });
+    approveBtn.addEventListener('click', () => commitPhase('RESUMED_APPROVED'));
+    editBtn.addEventListener('click', () => commitPhase('RESUMED_EDITED'));
+    rejectBtn.addEventListener('click', () => commitPhase('REJECTED'));
 
     [shipEl, qtyEl, noteEl].forEach(el => el.addEventListener('input', render));
     [shipEl, qtyEl].forEach(el => el.addEventListener('change', render));
 
     resetBtn.addEventListener('click', () => {
-      state = { phase: 'PAUSED', workerPid: 4102, restarts: 0, elapsedHours: 0, shipping: 'overnight', qty: '1' };
+      state = {
+        phase: 'PAUSED',
+        workerPid: 4102,
+        restarts: 0,
+        elapsedHours: 0,
+        shipping: 'overnight',
+        qty: '1',
+        committedShipping: null,
+        committedQty: null,
+        committedNote: null
+      };
       shipEl.value = 'overnight';
       qtyEl.value = '1';
       noteEl.value = DEFAULT_NOTE;
@@ -830,7 +890,14 @@
     const recEl = document.getElementById('sim3-rec');
     const formulaEl = document.getElementById('sim3-formula');
     const barsEl = document.getElementById('sim3-bars');
+    const detailEl = document.getElementById('sim3-detail');
     const tbodyEl = document.getElementById('sim3-tbody');
+
+    function clampScore(s, min, max, terms) {
+      if (s > max) { terms.push('(capped ' + max + ')'); return max; }
+      if (s < min) { terms.push('(floor ' + min + ')'); return min; }
+      return s;
+    }
 
     const STORES = [
       {
@@ -845,12 +912,21 @@
         audit: 'None (no persistence)',
         evalScore(w) {
           if (w.multi || w.ret > 1 || w.audit === 'strict') {
-            return { score: 8, reasons: ['Disqualified for multi-worker or >1d retention (lost on restart).'] };
+            const why = [];
+            if (w.multi) why.push('multi-worker');
+            if (w.ret > 1) why.push('>1d retention');
+            if (w.audit === 'strict') why.push('strict audit');
+            return {
+              score: 8,
+              terms: ['disqualified → 8 (multi-worker, >1d retention, or strict audit)'],
+              reasons: ['Disqualified for ' + why.join(', ') + ' (lost on restart).']
+            };
           }
           let s = 92;
-          if (w.kb > 512) s -= 25;
-          if (w.audit === 'basic') s -= 20;
-          return { score: Math.max(10, s), reasons: ['Zero-dependency RAM speed for local dev and unit tests.'] };
+          const terms = ['base 92'];
+          if (w.kb > 512) { s -= 25; terms.push('−25 (>512 KB)'); }
+          if (w.audit === 'basic') { s -= 20; terms.push('−20 (basic audit)'); }
+          return { score: clampScore(s, 10, 99, terms), terms, reasons: ['Zero-dependency RAM speed for local dev and unit tests.'] };
         }
       },
       {
@@ -865,13 +941,14 @@
         audit: 'Full SQL (single host)',
         evalScore(w) {
           let s = 78;
+          const terms = ['base 78'];
           const r = [];
-          if (w.multi) { s -= 48; r.push('Single-node file lock blocks multi-worker writes.'); }
-          if (w.rps > 60) { s -= 25; r.push('Write lock contention above ~60 req/s.'); }
+          if (w.multi) { s -= 48; terms.push('−48 (multi-worker)'); r.push('Single-node file lock blocks multi-worker writes.'); }
+          if (w.rps > 60) { s -= 25; terms.push('−25 (>60 req/s)'); r.push('Write lock contention above ~60 req/s.'); }
           if (!w.multi && w.rps <= 60) r.push('Ideal embedded ACID store for single-node agents.');
-          if (w.audit !== 'none' && !w.multi) s += 12;
-          if (w.kb > 1024) s -= 10;
-          return { score: Math.max(5, Math.min(98, s)), reasons: r };
+          if (w.audit !== 'none' && !w.multi) { s += 12; terms.push('+12 (single + audit)'); }
+          if (w.kb > 1024) { s -= 10; terms.push('−10 (>1,024 KB)'); r.push('Large >1 MB blobs bloat the local WAL file.'); }
+          return { score: clampScore(s, 5, 98, terms), terms, reasons: r };
         }
       },
       {
@@ -880,18 +957,20 @@
         durability: 'Replicated ACID',
         latency: '2–8 ms',
         concurrency: 'High (MVCC + row locks)',
-        sizeLimit: 'Best <= 256 KB (TOAST >)',
+        sizeLimit: 'Best <= 512 KB (TOAST >)',
         ttl: 'Partition drop / pg_cron',
         security: 'KMS + Row-Level Security (RLS)',
         audit: 'Rich SQL + tenant/time queries',
         evalScore(w) {
           let s = 82;
+          const terms = ['base 82'];
           const r = [];
-          if (w.multi) { s += 8; r.push('Multi-worker MVCC + row-level tenant isolation (RLS).'); }
-          if (w.audit === 'strict') { s += 10; r.push('Transactional SQL indexing for compliance audit.'); }
-          if (w.kb > 512) { s -= 18; r.push('Large >512 KB blobs trigger TOAST bloat; offload payload to S3.'); }
-          if (w.rps > 300) { s -= 14; r.push('High write QPS needs connection pooling / partitioning.'); }
-          return { score: Math.max(10, Math.min(99, s)), reasons: r };
+          if (w.multi) { s += 8; terms.push('+8 (multi-worker)'); r.push('Multi-worker MVCC + row-level tenant isolation (RLS).'); }
+          if (w.audit === 'strict') { s += 10; terms.push('+10 (strict audit)'); r.push('Transactional SQL indexing for compliance audit.'); }
+          if (w.kb > 512) { s -= 18; terms.push('−18 (>512 KB)'); r.push('Large >512 KB blobs trigger TOAST bloat; offload payload to S3.'); }
+          if (w.rps > 300) { s -= 14; terms.push('−14 (>300 req/s)'); r.push('High write QPS needs connection pooling / partitioning.'); }
+          if (r.length === 0) r.push('Balanced ACID default when workload stays moderate.');
+          return { score: clampScore(s, 10, 99, terms), terms, reasons: r };
         }
       },
       {
@@ -906,13 +985,15 @@
         audit: 'Poor (key-value scan only)',
         evalScore(w) {
           let s = 72;
+          const terms = ['base 72'];
           const r = [];
-          if (w.rps >= 150) { s += 16; r.push('Sub-ms writes handle high-QPS turn state cleanly.'); }
-          if (w.ret <= 7) { s += 8; r.push('Native key TTL simplifies short-lived chat expiry.'); }
-          if (w.ret > 30) { s -= 28; r.push('Long retention in RAM is expensive and risks eviction.'); }
-          if (w.kb > 256) { s -= 26; r.push('Large payloads blow RAM budget and block single-thread loops.'); }
-          if (w.audit === 'strict') { s -= 32; r.push('Lacks relational audit queryability and WORM guarantees.'); }
-          return { score: Math.max(5, Math.min(98, s)), reasons: r };
+          if (w.rps >= 150) { s += 16; terms.push('+16 (≥150 req/s)'); r.push('Sub-ms writes handle high-QPS turn state cleanly.'); }
+          if (w.ret <= 7) { s += 8; terms.push('+8 (≤7d ret)'); r.push('Native key TTL simplifies short-lived chat expiry.'); }
+          if (w.ret > 30) { s -= 28; terms.push('−28 (>30d ret)'); r.push('Long retention in RAM is expensive and risks eviction.'); }
+          if (w.kb > 256) { s -= 26; terms.push('−26 (>256 KB)'); r.push('Large payloads blow RAM budget and block single-thread loops.'); }
+          if (w.audit === 'strict') { s -= 32; terms.push('−32 (strict audit)'); r.push('Lacks relational audit queryability and WORM guarantees.'); }
+          if (r.length === 0) r.push('Fast ephemeral cache; keep retention short and payloads small.');
+          return { score: clampScore(s, 5, 98, terms), terms, reasons: r };
         }
       },
       {
@@ -927,12 +1008,14 @@
         audit: 'Metadata DB + immutable blobs',
         evalScore(w) {
           let s = 54;
+          const terms = ['base 54'];
           const r = [];
-          if (w.kb >= 256) { s += 28; r.push('Cheaply stores large >256 KB state/artifacts.'); }
-          if (w.ret >= 180) { s += 14; r.push('Low cost for multi-year retention & WORM Object Lock.'); }
-          if (w.audit === 'strict') { s += 8; r.push('Immutable object versions support compliance archive.'); }
-          if (w.rps > 200 && w.kb < 64) { s -= 22; r.push('20–90 ms PUT latency hurts small high-QPS checkpoints.'); }
-          return { score: Math.max(5, Math.min(98, s)), reasons: r };
+          if (w.kb >= 256) { s += 28; terms.push('+28 (≥256 KB)'); r.push('Cheaply stores large >256 KB state/artifacts.'); }
+          if (w.ret >= 180) { s += 14; terms.push('+14 (≥180d ret)'); r.push('Low cost for multi-year retention & WORM Object Lock.'); }
+          if (w.audit === 'strict') { s += 8; terms.push('+8 (strict audit)'); r.push('Immutable object versions support compliance archive.'); }
+          if (w.rps > 200 && w.kb < 64) { s -= 22; terms.push('−22 (>200 req/s & <64 KB)'); r.push('20–90 ms PUT latency hurts small high-QPS checkpoints.'); }
+          if (r.length === 0) r.push('Pair with a metadata DB when payloads or retention grow.');
+          return { score: clampScore(s, 5, 98, terms), terms, reasons: r };
         }
       },
       {
@@ -947,12 +1030,14 @@
         audit: 'Exact deterministic replay log',
         evalScore(w) {
           let s = 68;
+          const terms = ['base 68'];
           const r = [];
-          if (w.audit === 'strict') { s += 22; r.push('Immutable event stream enables exact audit replay.'); }
-          if (w.multi) { s += 8; r.push('Partitioned log scales across multi-worker fleets.'); }
-          if (w.ret >= 90) { s += 8; r.push('Log compaction + tiered storage supports long retention.'); }
-          if (w.audit === 'none' && !w.multi && w.rps < 20) { s -= 24; r.push('Operational overhead outweighs need for simple single-node runs.'); }
-          return { score: Math.max(5, Math.min(99, s)), reasons: r };
+          if (w.audit === 'strict') { s += 22; terms.push('+22 (strict audit)'); r.push('Immutable event stream enables exact audit replay.'); }
+          if (w.multi) { s += 8; terms.push('+8 (multi-worker)'); r.push('Partitioned log scales across multi-worker fleets.'); }
+          if (w.ret >= 90) { s += 8; terms.push('+8 (≥90d ret)'); r.push('Log compaction + tiered storage supports long retention.'); }
+          if (w.audit === 'none' && !w.multi && w.rps < 20) { s -= 24; terms.push('−24 (simple single-node)'); r.push('Operational overhead outweighs need for simple single-node runs.'); }
+          if (r.length === 0) r.push('Strong fit for auditability and deterministic replay.');
+          return { score: clampScore(s, 5, 99, terms), terms, reasons: r };
         }
       }
     ];
@@ -987,12 +1072,15 @@
 
       const ranked = STORES.map(st => {
         const ev = st.evalScore(w);
-        return { ...st, score: ev.score, reasons: ev.reasons };
+        return { ...st, score: ev.score, terms: ev.terms, reasons: ev.reasons };
       }).sort((a, b) => b.score - a.score);
 
       const top = ranked[0];
-      const hybridTip = w.kb >= 256
-        ? ' Hybrid note: store metadata/pointers in ' + top.name + ' and offload >256 KB state blobs to Object Storage.'
+      const selStore = ranked.find(r => r.id === selectedStoreId) || top;
+      const hybridTip = w.kb > 512
+        ? (top.id === 'object'
+            ? ' Hybrid note: keep lightweight thread metadata and search indexes in Postgres (or another ACID DB) while storing >512 KB state blobs in Object Storage.'
+            : ' Hybrid note: store metadata/pointers in ' + top.name + ' and offload >512 KB state blobs to Object Storage.')
         : '';
 
       recEl.innerHTML =
@@ -1004,7 +1092,7 @@
       const dailyGB = (w.rps * 86400 * w.kb) / (1024 * 1024);
       formulaEl.innerHTML =
         '<b>Daily Raw Write Volume:</b> ' + w.rps + ' req/s × 86,400 s × ' + w.kb + ' KB = <b>' + dailyGB.toFixed(1) + ' GB/day</b> · ' +
-        'Rubric weights: topology lock/cluster fit, payload ceiling, retention cost, and audit queryability.';
+        '<b>Top Score Breakdown (' + top.name + '):</b> ' + top.terms.join(' ') + ' = <b>' + top.score + '</b>.';
 
       barsEl.innerHTML = ranked.map(r => {
         const col = r.score >= 80 ? 'var(--sim-ok)' : (r.score >= 55 ? 'var(--sim-cyan)' : 'var(--sim-bad)');
@@ -1014,6 +1102,11 @@
           '<span style="text-align:right">' + r.score + '</span>' +
         '</button>';
       }).join('');
+
+      detailEl.innerHTML =
+        '<div class="store-detail-head"><span>Selected: ' + selStore.name + '</span><span>' + selStore.score + ' / 100</span></div>' +
+        '<div class="score-math">' + selStore.terms.join(' ') + ' = ' + selStore.score + '</div>' +
+        '<ul>' + selStore.reasons.map(msg => '<li>' + msg + '</li>').join('') + '</ul>';
 
       barsEl.querySelectorAll('[data-store-id]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1085,6 +1178,7 @@
     const svg = document.getElementById('ch6-svg');
     const statsEl = document.getElementById('ch6-stats');
     const formulaEl = document.getElementById('ch6-formula');
+    const truthBadgeEl = document.getElementById('ch6-truth-badge');
 
     let mode = 'full';
 
@@ -1100,7 +1194,7 @@
           deltaKB += D; // delta only
         }
       }
-      // Compacted retains final snapshot + 1 milestone audit snapshot (approx 2 snapshots + deltas trimmed)
+      // Illustrative heuristic: compacted retains 1 final snapshot + ~0.35x milestone overhead + 0.5 KB/step index
       const finalSize = B0 + (S - 1) * D;
       const compactedKB = finalSize * 1.35 + S * 0.5;
       return { fullKB, deltaKB, compactedKB, maxCkptKB: finalSize };
@@ -1119,6 +1213,16 @@
       kLbl.textContent = 'Every ' + K + ' steps';
 
       presets.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+
+      if (truthBadgeEl) {
+        if (mode === 'compacted') {
+          truthBadgeEl.className = 'truth-badge t-illustrative';
+          truthBadgeEl.textContent = 'Illustrative · Heuristic estimate';
+        } else {
+          truthBadgeEl.className = 'truth-badge t-computed';
+          truthBadgeEl.textContent = 'Computed · Exact byte math';
+        }
+      }
 
       const res = calcTotals(S, B0, D, K);
       const activeKB = mode === 'full' ? res.fullKB : (mode === 'delta' ? res.deltaKB : res.compactedKB);
@@ -1171,11 +1275,15 @@
         '<div class="stat ' + (mode === 'full' ? 'bad' : 'ok') + '"><b>' + Math.round(activeKB).toLocaleString('en-US') + ' KB</b><span>Per-Run Stored Bytes</span></div>' +
         '<div class="stat indigo"><b>' + mbPer1k.toFixed(1) + ' MB</b><span>Storage / 1,000 Runs</span></div>' +
         '<div class="stat ' + (savingsPct > 0 ? 'ok' : 'warn') + '"><b>' + savingsPct.toFixed(1) + '%</b><span>Saved vs. Full O(S²)</span></div>' +
-        '<div class="stat cyan"><b>' + replayHops + ' hops</b><span>Max Replay Deltas on Read</span></div>';
+        '<div class="stat cyan"><b>' + replayHops + (replayHops === 1 ? ' hop' : ' hops') + '</b><span>Max Replay Deltas on Read</span></div>';
 
-      formulaEl.innerHTML =
-        '<b>Full Snapshot Sum:</b> Σ<sub>s=1..' + S + '</sub>(' + B0 + ' + (s−1)·' + D + ') = <b>' + Math.round(res.fullKB) + ' KB</b> (' + fullMbPer1k.toFixed(1) + ' MB / 1k runs). ' +
-        '<b>PII Policy:</b> ' + piiText;
+      const activeFormula = mode === 'full'
+        ? '<b>Full Snapshot Sum (exact):</b> Σ<sub>s=1..' + S + '</sub>(' + B0 + ' + (s−1)·' + D + ') = <b>' + Math.round(res.fullKB) + ' KB</b> (' + fullMbPer1k.toFixed(1) + ' MB / 1k runs).'
+        : mode === 'delta'
+        ? '<b>Delta + Snapshot/' + K + ' (exact):</b> full snapshot at s=1 and s mod ' + K + '=0, else Δ=' + D + ' KB → <b>' + Math.round(res.deltaKB) + ' KB</b> (vs. ' + Math.round(res.fullKB) + ' KB full).'
+        : '<b>Compacted (illustrative heuristic):</b> 1.35 × final(' + res.maxCkptKB + ' KB) + 0.5 × ' + S + ' steps = <b>' + Math.round(res.compactedKB) + ' KB</b> (approx. final snapshot + milestone/index overhead; vs. ' + Math.round(res.fullKB) + ' KB full).';
+
+      formulaEl.innerHTML = activeFormula + ' <b>PII Policy:</b> ' + piiText;
     }
 
     presets.forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; render(); }));
@@ -1209,35 +1317,76 @@
     const diffEl = document.getElementById('sim4-diff');
     const statsEl = document.getElementById('sim4-stats');
 
-    const NODES = {
-      ckpt_01: { id: 'ckpt_01', x: 52, y: 78, parent: null, label: '01 Msg', branch: 'main', hash: 'sha256:a11f...08c2', action: 'user_prompt("Sensor arrived cracked")', obs: 'tenant=atlas-ops, actor=usr_ops_29' },
-      ckpt_02: { id: 'ckpt_02', x: 158, y: 78, parent: 'ckpt_01', label: '02 Order', branch: 'main', hash: 'sha256:b34d...19a4', action: 'lookup_order("ord-4819")', obs: 'paid=$149.00, sku=SENSOR-PRO-V2' },
+    const TRUNK_ORDER = ['ckpt_01', 'ckpt_02', 'ckpt_03', 'ckpt_04', 'ckpt_05'];
+    const TRUNK_NODES = {
+      ckpt_01: { id: 'ckpt_01', x: 54, y: 78, parent: null, label: '01 Msg', branch: 'main', hash: 'sha256:a11f...08c2', action: 'user_prompt("Sensor arrived cracked")', obs: 'tenant=atlas-ops, actor=usr_ops_29' },
+      ckpt_02: { id: 'ckpt_02', x: 159, y: 78, parent: 'ckpt_01', label: '02 Order', branch: 'main', hash: 'sha256:b34d...19a4', action: 'lookup_order("ord-4819")', obs: 'paid=$149.00, sku=SENSOR-PRO-V2' },
       ckpt_03: { id: 'ckpt_03', x: 264, y: 78, parent: 'ckpt_02', label: '03 Stock', branch: 'main', hash: 'sha256:c78e...42f1', action: 'check_inventory("SENSOR-PRO-V2")', obs: 'in_stock=true (qty=14)' },
-      ckpt_04: { id: 'ckpt_04', x: 370, y: 78, parent: 'ckpt_03', label: '04 Ship', branch: 'main', hash: 'sha256:d92a...77b0', action: 'dispatch_replacement(overnight)', obs: 'tracking=TRK-99021' },
-      ckpt_05: { id: 'ckpt_05', x: 476, y: 78, parent: 'ckpt_04', label: '05 Done', branch: 'main', hash: 'sha256:e05c...51d8', action: 'notify_customer("TRK-99021")', obs: 'status=CLOSED' },
-      ckpt_03_b: { id: 'ckpt_03_b', x: 284, y: 170, parent: 'ckpt_02', label: '03b NoStock', branch: 'fork', hash: 'sha256:f14b...881a', action: 'check_inventory(override: qty=0)', obs: 'in_stock=false (qty=0)' },
-      ckpt_04_b: { id: 'ckpt_04_b', x: 416, y: 170, parent: 'ckpt_03_b', label: '04b Refund', branch: 'fork', hash: 'sha256:f99e...330c', action: 'issue_credit($149.00)', obs: 'credit_id=CR-4410 (original TRK-99021 untouched)' }
+      ckpt_04: { id: 'ckpt_04', x: 369, y: 78, parent: 'ckpt_03', label: '04 Ship', branch: 'main', hash: 'sha256:d92a...77b0', action: 'dispatch_replacement(overnight)', obs: 'tracking=TRK-99021' },
+      ckpt_05: { id: 'ckpt_05', x: 474, y: 78, parent: 'ckpt_04', label: '05 Done', branch: 'main', hash: 'sha256:e05c...51d8', action: 'notify_customer("TRK-99021")', obs: 'status=CLOSED' }
+    };
+
+    const FORK_LAYOUT = {
+      ckpt_01: { b1x: 159, b2x: 289, label1: '01b Alt', action1: 'route_policy(override: skip_auto)', obs1: 'manual_triage=true', label2: '02b Credit', action2: 'issue_credit($149.00)', obs2: 'credit_id=CR-4410' },
+      ckpt_02: { b1x: 264, b2x: 394, label1: '03b Empty', action1: 'check_inventory(override: qty=0)', obs1: 'in_stock=false (qty=0)', label2: '04b Refund', action2: 'issue_credit($149.00)', obs2: 'credit_id=CR-4410' },
+      ckpt_03: { b1x: 332, b2x: 462, label1: '04b Hold', action1: 'escalate_to_ops(reason: fraud_check)', obs1: 'hold=true (review_req)', label2: '05b Refund', action2: 'issue_credit($149.00)', obs2: 'credit_id=CR-4410' },
+      ckpt_04: { b1x: 332, b2x: 462, label1: '05b Void', action1: 'cancel_shipment("TRK-99021")', obs1: 'carrier_void=ok', label2: '06b Refund', action2: 'issue_credit($149.00)', obs2: 'credit_id=CR-4410' },
+      ckpt_05: { b1x: 332, b2x: 462, label1: '06b Reopen', action1: 'reopen_case("ord-4819")', obs1: 'status=REOPENED', label2: '07b Refund', action2: 'issue_credit($149.00)', obs2: 'credit_id=CR-4410' }
     };
 
     let selectedId = 'ckpt_03';
     let authorized = true;
-    let forked = false;
+    let forkOrigin = null; // null or 'ckpt_01'..'ckpt_05'
     let actionMode = 'inspect'; // inspect | replay | fork
+
+    function buildNodes() {
+      const map = { ...TRUNK_NODES };
+      const keys = [...TRUNK_ORDER];
+      if (forkOrigin && FORK_LAYOUT[forkOrigin]) {
+        const cfg = FORK_LAYOUT[forkOrigin];
+        map.ckpt_b1 = {
+          id: 'ckpt_b1',
+          x: cfg.b1x,
+          y: 170,
+          w: 106,
+          parent: forkOrigin,
+          label: cfg.label1,
+          branch: 'fork',
+          hash: 'sha256:f14b...881a',
+          action: cfg.action1,
+          obs: cfg.obs1
+        };
+        map.ckpt_b2 = {
+          id: 'ckpt_b2',
+          x: cfg.b2x,
+          y: 170,
+          w: 106,
+          parent: 'ckpt_b1',
+          label: cfg.label2,
+          branch: 'fork',
+          hash: 'sha256:f99e...330c',
+          action: cfg.action2,
+          obs: cfg.obs2 + ' (original trunk untouched)'
+        };
+        keys.push('ckpt_b1', 'ckpt_b2');
+      }
+      return { map, keys };
+    }
 
     function render() {
       authOkBtn.setAttribute('aria-pressed', String(authorized));
       authDenyBtn.setAttribute('aria-pressed', String(!authorized));
 
-      const visibleKeys = forked
-        ? ['ckpt_01', 'ckpt_02', 'ckpt_03', 'ckpt_04', 'ckpt_05', 'ckpt_03_b', 'ckpt_04_b']
-        : ['ckpt_01', 'ckpt_02', 'ckpt_03', 'ckpt_04', 'ckpt_05'];
-
+      const { map: NODES, keys: visibleKeys } = buildNodes();
       if (!visibleKeys.includes(selectedId)) selectedId = 'ckpt_03';
+
+      const pendingForkOrigin = TRUNK_ORDER.includes(selectedId) ? selectedId : (forkOrigin || 'ckpt_02');
+      forkBtn.textContent = 'Fork Branch from ' + pendingForkOrigin;
 
       const c = pal();
       let out = '';
       out += '<text x="14" y="24" font-size="14" font-weight="700" fill="' + (authorized ? c.ink : c.bad) + '">' +
-        (authorized ? 'Immutable Checkpoint DAG (Click any node to inspect, replay, or fork)' : 'ACL DENIED: Cross-Tenant / Revoked Caller Blocked Pre-Load') +
+        (authorized ? 'Checkpoint DAG · click node to inspect' : 'ACL DENIED · caller blocked pre-load') +
         '</text>';
 
       visibleKeys.forEach(k => {
@@ -1250,10 +1399,11 @@
 
       visibleKeys.forEach(k => {
         const n = NODES[k];
+        const rectW = n.w || 86;
         const isSel = n.id === selectedId;
         const col = n.branch === 'fork' ? c.indigo : c.ok;
         out += '<g class="focus-node" tabindex="0" role="button" data-dag-node="' + n.id + '" aria-label="' + n.id + ' ' + n.label + '">' +
-          '<rect x="' + (n.x - 42) + '" y="' + (n.y - 27) + '" width="84" height="54" rx="9" fill="' + (isSel ? c.surface : c.surface2) + '" stroke="' + (isSel ? c.accent : col) + '" stroke-width="' + (isSel ? 2.6 : 1.6) + '"/>' +
+          '<rect x="' + (n.x - rectW / 2) + '" y="' + (n.y - 27) + '" width="' + rectW + '" height="54" rx="9" fill="' + (isSel ? c.surface : c.surface2) + '" stroke="' + (isSel ? c.accent : col) + '" stroke-width="' + (isSel ? 2.6 : 1.6) + '"/>' +
           '<text x="' + n.x + '" y="' + (n.y - 6) + '" text-anchor="middle" font-size="13.5" font-weight="700" fill="' + c.ink + '">' + n.label + '</text>' +
           '<text x="' + n.x + '" y="' + (n.y + 17) + '" text-anchor="middle" font-size="13.5" fill="' + col + '">' + n.branch + '</text>' +
         '</g>';
@@ -1261,10 +1411,18 @@
 
       svg.innerHTML = out;
       svg.querySelectorAll('[data-dag-node]').forEach(el => {
-        const pick = () => { selectedId = el.dataset.dagNode; actionMode = 'inspect'; render(); };
-        el.addEventListener('click', pick);
+        const pick = (restoreFocus) => {
+          selectedId = el.dataset.dagNode;
+          actionMode = 'inspect';
+          render();
+          if (restoreFocus) {
+            const next = svg.querySelector('[data-dag-node="' + selectedId + '"]');
+            if (next) next.focus();
+          }
+        };
+        el.addEventListener('click', () => pick(false));
         el.addEventListener('keydown', e => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(true); }
         });
       });
 
@@ -1313,20 +1471,22 @@
             recomputed_hash: node.hash,
             hash_match: '100% DETERMINISTIC MATCH'
           }, null, 2);
-        } else if (forked) {
-          diffBadge.textContent = 'FORKED BRANCH';
+        } else if (forkOrigin) {
+          const originIdx = TRUNK_ORDER.indexOf(forkOrigin);
+          const remainingTrunk = TRUNK_ORDER.slice(originIdx + 1).map(id => id + ' (' + TRUNK_NODES[id].action + ')');
+          diffBadge.textContent = 'FORKED FROM ' + forkOrigin;
           diffBadge.className = 'st-chip st-FORK';
           diffEl.textContent = JSON.stringify({
-            fork_origin: 'ckpt_02',
-            original_trunk: ['ckpt_03 (in_stock=true)', 'ckpt_04 (dispatch_replacement)'],
-            forked_branch: ['ckpt_03_b (override qty=0)', 'ckpt_04_b (issue_credit $149)'],
+            fork_origin: forkOrigin,
+            original_trunk_after_origin: remainingTrunk.length ? remainingTrunk : ['(trunk closed at ' + forkOrigin + ')'],
+            forked_branch: [NODES.ckpt_b1.label + ' (' + NODES.ckpt_b1.action + ')', NODES.ckpt_b2.label + ' (' + NODES.ckpt_b2.action + ')'],
             original_trunk_mutated: false
           }, null, 2);
         } else {
           diffBadge.textContent = 'INSPECT';
           diffBadge.className = 'st-chip st-REPLAY';
           diffEl.textContent = JSON.stringify({
-            hint: 'Click "Run Audit Replay" to verify determinism with 0 live API calls, or "Fork Branch" to test an out-of-stock counterfactual from ckpt_02.'
+            hint: 'Click "Run Audit Replay" to verify determinism with 0 live API calls, or "Fork Branch from ' + pendingForkOrigin + '" to test a counterfactual from the selected node.'
           }, null, 2);
         }
       }
@@ -1334,7 +1494,7 @@
       statsEl.innerHTML =
         '<div class="stat ' + (authorized ? 'ok' : 'bad') + '"><b>' + (authorized ? 'ALLOW' : '403 DENY') + '</b><span>Entitlement Check</span></div>' +
         '<div class="stat cyan"><b>0</b><span>Live API Calls on Replay</span></div>' +
-        '<div class="stat indigo"><b>' + (forked ? '2 Branches' : '1 Trunk') + '</b><span>Immutable Lineage</span></div>' +
+        '<div class="stat indigo"><b>' + (forkOrigin ? '2 Branches' : '1 Trunk') + '</b><span>Immutable Lineage</span></div>' +
         '<div class="stat ok"><b>' + (authorized ? 'INTACT' : 'SEALED') + '</b><span>Original Audit Trail</span></div>';
     }
 
@@ -1343,8 +1503,8 @@
     replayBtn.addEventListener('click', () => { actionMode = 'replay'; render(); });
     forkBtn.addEventListener('click', () => {
       if (authorized) {
-        forked = true;
-        selectedId = 'ckpt_04_b';
+        forkOrigin = TRUNK_ORDER.includes(selectedId) ? selectedId : (forkOrigin || 'ckpt_02');
+        selectedId = 'ckpt_b2';
         actionMode = 'fork';
       } else {
         actionMode = 'fork';
@@ -1354,7 +1514,7 @@
     resetBtn.addEventListener('click', () => {
       selectedId = 'ckpt_03';
       authorized = true;
-      forked = false;
+      forkOrigin = null;
       actionMode = 'inspect';
       render();
     });
@@ -1383,8 +1543,8 @@
       },
       {
         concept: 'Storage Backends',
-        lg: 'Built-in BaseCheckpointSaver implementations: MemorySaver (RAM), SqliteSaver, PostgresSaver.',
-        temp: 'Temporal Server persistence store (Cassandra, Postgres, MySQL, SQLite for dev) + visibility index.'
+        lg: 'Built-in BaseCheckpointSaver implementations: InMemorySaver (alias: MemorySaver, RAM), SqliteSaver, PostgresSaver.',
+        temp: 'Temporal Server persistence store (Cassandra, PostgreSQL, MySQL; SQLite for dev/testing only) + visibility store.'
       },
       {
         concept: 'Side-Effect Safety',
@@ -1399,7 +1559,7 @@
       {
         concept: 'Replay & Time Travel',
         lg: 'get_state_history() + update_state() lets you inspect or fork a new branch from any checkpoint_id.',
-        temp: 'Automatic deterministic Replay re-runs Workflow code on crash, substituting recorded Activity results; History Reset forks from an event.'
+        temp: 'Automatic deterministic Replay re-runs Workflow code on crash, substituting recorded Activity results; Reset terminates the original execution and creates a new execution with the same Workflow ID and copied Event History up to the reset point.'
       }
     ];
 

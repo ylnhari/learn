@@ -49,35 +49,60 @@
     <span>Your systems</span>
   </div>
 
-  <p><span class="badge t-illustrative">Token sizes are assumptions · every other number is computed live from them</span></p>
+  <p><span class="badge t-illustrative">Token sizes, budgets and role shares are assumptions · every other number is computed live from them</span></p>
+  <button id="reset-all" type="button" class="reset">Reset all labs</button>
   <details>
     <summary>How to read the evidence</summary>
     <p><span class="badge t-source">Source</span> a claim taken from a vendor document listed at the end. <span class="badge t-computed">Computed</span> calculated in your browser from stated assumptions. <span class="badge t-illustrative">Illustrative</span> an assumed scenario, not a measurement.</p>
-    <p>Rules of thumb in chapters 06 and 07 are this page’s editorial advice, not vendor requirements. Where Anthropic and OpenAI use different names for the same idea, the page says so.</p>
+    <p>Rules of thumb in chapters 06 and 07 are this page’s editorial advice, not vendor requirements. Where Anthropic and OpenAI use different names for the same idea, Chapter 06 puts both terms side by side (function calling vs. tool use, agents as tools vs. orchestrator-workers, and each vendor’s deferred tool-search API).</p>
   </details>
 
   <noscript>
     <div class="failure">
       <strong>JavaScript is needed for the simulators.</strong>
-      <p>Summary: return a few named results instead of everything, make errors say how to fix the call, make writes idempotent, load skills on demand, and show each agent only the tools it needs.</p>
+      <p>Summary: type tool inputs with strict schemas, return a few named results instead of everything, make errors say how to fix the call, make writes idempotent, load skills on demand, and show each agent only the tools it needs.</p>
     </div>
   </noscript>
 </header>
 
 <section class="chapter" id="kinds">
-  <span class="num">01 / Taxonomy</span>
+  <span class="num">01 / Taxonomy &amp; typed inputs</span>
   <h2>Eight jobs a tool does.</h2>
   <p class="prediction"><b>Predict:</b> Of these eight, which can change something in the outside world, and which only read?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-source">Data / Action / Orchestration: OpenAI’s practical guide</span><span class="badge t-illustrative">Eight example tools</span></div>
+    <div class="labhead">
+      <div class="badges"><span class="badge t-source">Data / Action / Orchestration: OpenAI’s practical guide</span><span class="badge t-illustrative">Eight example tools · 6 Data, 2 Action</span></div>
+      <button type="button" class="btn-reset" data-reset="kinds">Reset</button>
+    </div>
+    <p class="small-note">OpenAI’s practical guide names three tool types: <b>Data</b>, <b>Action</b> and <b>Orchestration</b> (agents called as tools). These eight single-call tools cover Data (6) and Action (2); Orchestration is covered in <a href="#choose">Chapter 06</a>.</p>
     <div class="ctl-row"><span class="ctl-name">Tool</span><div class="presets" id="kd-pick"></div></div>
     <div class="two2">
       <div class="card" id="kd-card"></div>
       <div class="card" id="kd-risk"></div>
     </div>
+
+    <div class="sublab">
+      <div class="labhead">
+        <div class="badges"><span class="badge t-source">Strict mode rules: OpenAI function calling guide</span><span class="badge t-computed">Live schema validator</span></div>
+      </div>
+      <h3>Typed inputs: strict JSON Schema</h3>
+      <p class="small-note">Strict mode enforces the schema: every object sets <code>additionalProperties: false</code>, every property appears in <code>required</code>, and optional fields allow <code>null</code>. Try editing the JSON call below or pick a test case.</p>
+      <div class="ctl-row"><span class="ctl-name">Test call</span><div class="presets" id="ti-presets"></div></div>
+      <div class="two2">
+        <div class="card">
+          <h3>Schema (search_contacts)</h3>
+          <pre class="codebox" id="ti-schema"></pre>
+        </div>
+        <div class="card">
+          <label for="ti-input" class="input-lbl">Model arguments (JSON)</label>
+          <textarea id="ti-input" class="codeinput" rows="7" spellcheck="false"></textarea>
+          <div id="ti-result" class="verdict" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
   </div>
-  <div class="failure"><strong>Failure mode:</strong> Treating every tool alike. A lookup that is wrong costs a bad answer; a write that is wrong costs money or trust.</div>
-  <div class="decision"><strong>Engineering decision:</strong> Label each tool read or write, and put approval, idempotency and audit on the writes first.</div>
+  <div class="failure"><strong>Failure mode:</strong> Treating every tool alike, or accepting loose untyped arguments. A lookup that is wrong costs a bad answer; a write that is wrong costs money or trust.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Label each tool read or write, enforce strict JSON schemas with enums and required fields, and put approval, idempotency and audit on the writes first.</div>
 </section>
 
 <section class="chapter" id="size">
@@ -85,10 +110,15 @@
   <h2>Return what the next step needs, not everything.</h2>
   <p class="prediction"><b>Predict:</b> The agent searches a 10,000-contact address book for one person. How many tokens does a list-everything tool put in context?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-computed">Computed from assumed sizes: 70 tokens per detailed record, 25 per concise record</span></div>
+    <div class="labhead">
+      <div class="badges"><span class="badge t-illustrative">Assumed: 70 tok/detailed · 25 tok/concise · 40 tok hint · limit k=5 · 100,000-tok budget</span><span class="badge t-source">25,000-tok cap: Claude Code default</span></div>
+      <button type="button" class="btn-reset" data-reset="size">Reset</button>
+    </div>
     <div class="ctl-row"><span class="ctl-name">Contacts</span><div class="presets" id="sz-n"></div></div>
     <div class="ctl-row"><span class="ctl-name">Tool design</span><div class="presets" id="sz-d"></div></div>
     <div id="sz-bars" class="hbars" aria-live="polite"></div>
+    <p class="zoom-label" id="sz-zoom-lbl">Zoomed: search designs compared to each other</p>
+    <div id="sz-zoom" class="hbars" aria-live="polite"></div>
     <div class="stats" id="sz-stats"></div>
     <div id="sz-note" class="readout" aria-live="polite"></div>
   </div>
@@ -101,7 +131,10 @@
   <h2>An error is the next prompt.</h2>
   <p class="prediction"><b>Predict:</b> The agent sends a bad call. Which pieces of the error message let it fix the call on the next try?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-illustrative">Scripted examples</span></div>
+    <div class="labhead">
+      <div class="badges"><span class="badge t-illustrative">Scripted examples</span></div>
+      <button type="button" class="btn-reset" data-reset="errors">Reset</button>
+    </div>
     <div class="ctl-row"><span class="ctl-name">The bad call</span><div class="presets" id="er-call"></div></div>
     <div class="ctl-row"><span class="ctl-name">The message says</span><div class="presets multi" id="er-parts"></div></div>
     <div class="two2">
@@ -120,7 +153,10 @@
   <h2>Make a retry harmless.</h2>
   <p class="prediction"><b>Predict:</b> A transfer succeeds but the response is lost. The agent retries. What is the balance?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-illustrative">Scripted scenario: balance 1,000, transfer 200</span></div>
+    <div class="labhead">
+      <div class="badges"><span class="badge t-illustrative">Scripted scenario: balance 1,000, transfer 200</span></div>
+      <button type="button" class="btn-reset" data-reset="writes">Reset</button>
+    </div>
     <div class="ctl-row"><span class="ctl-name">Network</span><div class="presets" id="wr-fail"></div></div>
     <div class="ctl-row"><span class="ctl-name">Write tool</span><div class="presets" id="wr-mode"></div></div>
     <div class="stats" id="wr-stats"></div>
@@ -136,7 +172,10 @@
   <h2>Load the manual only when the task needs it.</h2>
   <p class="prediction"><b>Predict:</b> With 50 skills installed and none in use, how much context do they take?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-source">Three levels: name and description, then SKILL.md, then linked files</span><span class="badge t-illustrative">Assumed: 100 tokens of metadata, 2,000 tokens per extra file</span></div>
+    <div class="labhead">
+      <div class="badges"><span class="badge t-source">Three levels: name and description, then SKILL.md, then linked files</span><span class="badge t-illustrative">Assumed: 100 tok metadata · 2,000 tok per extra file</span></div>
+      <button type="button" class="btn-reset" data-reset="skills">Reset</button>
+    </div>
     <div class="ctl-row"><span class="ctl-name">Skills installed</span><div class="presets" id="sk-n"></div></div>
     <div class="ctl-row"><span class="ctl-name">Size of one SKILL.md</span><div class="presets" id="sk-b"></div></div>
     <div class="ctl-row"><span class="ctl-name">Extra files read</span><div class="presets" id="sk-x"></div></div>
@@ -152,7 +191,10 @@
   <h2>Function, MCP server, skill or sub-agent?</h2>
   <p class="prediction"><b>Predict:</b> “How we handle a chargeback dispute” is a procedure of eight steps. Which mechanism carries it?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-illustrative">Editorial rules of thumb, not vendor rules</span></div>
+    <div class="labhead">
+      <div class="badges"><span class="badge t-illustrative">Editorial rules of thumb, not vendor rules</span></div>
+      <button type="button" class="btn-reset" data-reset="choose">Reset</button>
+    </div>
     <div class="ctl-row"><span class="ctl-name">Reaches a live system?</span><div class="presets" id="ch-live"></div></div>
     <div class="ctl-row"><span class="ctl-name">Several agents or apps need it?</span><div class="presets" id="ch-shared"></div></div>
     <div class="ctl-row"><span class="ctl-name">Deterministic code?</span><div class="presets" id="ch-code"></div></div>
@@ -160,6 +202,19 @@
     <div class="ctl-row"><span class="ctl-name">Reads a lot of material?</span><div class="presets" id="ch-iso"></div></div>
     <div id="ch-out" class="cards3"></div>
     <div class="tblwrap" id="ch-table"></div>
+    <div class="naming-box">
+      <span class="badge t-source">Same idea, different vendor names</span>
+      <div class="tblwrap">
+        <table class="sum" id="naming-diff">
+          <thead><tr><th>Concept</th><th>OpenAI term</th><th>Anthropic term</th></tr></thead>
+          <tbody>
+            <tr><td>Model-requested call</td><td>Function calling (<code>parameters</code>, <code>strict: true</code>)</td><td>Tool use (<code>input_schema</code>, <code>strict</code> mode)</td></tr>
+            <tr><td>Delegating to a specialist</td><td>Agent as a tool (<code>as_tool</code>; practical guide: <em>Orchestration / Manager pattern</em>) vs. <em>handoff</em> (passes control)</td><td><em>Orchestrator-workers</em> (in Building effective agents; does not use “sub-agent” or “handoff”)</td></tr>
+            <tr><td>On-demand tool loading</td><td><code>ToolSearchTool</code> with <code>defer_loading=True</code></td><td>Tool search tool (<code>tool_search_tool_regex</code> / <code>tool_search_tool_bm25</code>) with <code>defer_loading: true</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
   <div class="failure"><strong>Failure mode:</strong> Building an MCP server for a one-off script, or a skill for something that must run the same way every time.</div>
   <div class="decision"><strong>Engineering decision:</strong> Skills carry know-how, tools carry actions, MCP carries a reusable connection, and a sub-agent carries a context you want kept apart. They combine.</div>
@@ -170,10 +225,14 @@
   <h2>Show each agent only the tools it can use.</h2>
   <p class="prediction"><b>Predict:</b> 500 tools are registered. A support agent is allowed 25% of them. What is in its context?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-computed">Computed from an assumed 150 tokens per tool schema</span><span class="badge t-source">Namespacing and deferred tool search: Anthropic, OpenAI</span></div>
+    <div class="labhead">
+      <div class="badges"><span class="badge t-illustrative">Assumed: 150 tok/schema · 120 tok search tool · 5 deferred loaded · shares: support 25%, analyst 40%, admin 100%</span><span class="badge t-source">Namespacing &amp; deferred loading: Anthropic, OpenAI</span></div>
+      <button type="button" class="btn-reset" data-reset="registry">Reset</button>
+    </div>
     <div class="ctl-row"><span class="ctl-name">Registered tools</span><div class="presets" id="rg-n"></div></div>
     <div class="ctl-row"><span class="ctl-name">Agent role</span><div class="presets" id="rg-role"></div></div>
     <div class="ctl-row"><span class="ctl-name">What the model sees</span><div class="presets" id="rg-mode"></div></div>
+    <p class="small-note">Twelve sample tools below match the role share at <code>n = 12</code> (support: 3 = 25%, analyst: 5 ≈ 40% rounded, admin: 12 = 100%).</p>
     <div class="chips" id="rg-chips" aria-label="Twelve example tools"></div>
     <div class="stats" id="rg-stats"></div>
     <div id="rg-note" class="readout" aria-live="polite"></div>
@@ -185,26 +244,29 @@
 <section class="chapter" id="glossary">
   <h2>A compact glossary</h2>
   <dl class="glossary">
-    <div><dt>Tool</dt><dd>A typed function the model can request; your code runs it and returns the result.</dd></div>
-    <div><dt>Skill</dt><dd>A folder with a SKILL.md plus optional files and scripts, loaded on demand.</dd></div>
-    <div><dt>Progressive disclosure</dt><dd>Show only a name and description first; read the body, then linked files, only when needed.</dd></div>
-    <div><dt>MCP</dt><dd>Model Context Protocol: an open standard for connecting AI applications to outside systems.</dd></div>
-    <div><dt>Agent as a tool</dt><dd>An orchestrator calls a specialist agent and keeps control. A handoff passes control instead.</dd></div>
-    <div><dt>Idempotency key</dt><dd>A token that makes a repeated write return the first result instead of writing again.</dd></div>
-    <div><dt>Namespacing</dt><dd>A shared prefix (such as <code>asana_</code>) that groups related tools and sets boundaries.</dd></div>
-    <div><dt>Tool search</dt><dd>Deferring tool definitions so the model loads only the subset it needs this turn.</dd></div>
+    <div><dt id="g-tool">Tool</dt><dd>A typed function the model can request; your code runs it and returns the result.</dd></div>
+    <div><dt id="g-skill">Skill</dt><dd>A folder with a SKILL.md plus optional files and scripts, loaded on demand.</dd></div>
+    <div><dt id="g-progressive-disclosure">Progressive disclosure</dt><dd>Show only a name and description first; read the body, then linked files, only when needed.</dd></div>
+    <div><dt id="g-mcp">MCP</dt><dd>Model Context Protocol: an open-source standard for connecting AI applications to outside systems.</dd></div>
+    <div><dt id="g-agent-as-tool">Agent as a tool</dt><dd>An orchestrator calls a specialist agent and keeps control. A handoff passes control instead.</dd></div>
+    <div><dt id="g-idempotency-key">Idempotency key</dt><dd>A token that makes a repeated write return the first result instead of writing again.</dd></div>
+    <div><dt id="g-namespacing">Namespacing</dt><dd>A shared prefix (such as <code>asana_</code>) that groups related tools and sets boundaries.</dd></div>
+    <div><dt id="g-tool-search">Tool search</dt><dd>Deferring tool definitions so the model loads only the subset it needs this turn.</dd></div>
   </dl>
 </section>
 
 <section class="chapter" id="sources">
   <h2>Sources</h2>
-  <p class="muted">Read and checked on 18 December 2026. Token sizes on this page are assumptions, not from the sources.</p>
+  <p class="muted">Original six sources checked on 18 December 2026; OpenAI function-calling and Anthropic tool-use docs added and checked on 21 December 2026. Token sizes, budgets and role shares on this page are assumptions, not from the sources.</p>
   <ul class="sources-list">
-    <li><a href="https://www.anthropic.com/engineering/writing-tools-for-agents" rel="noopener">Anthropic: Writing effective tools for agents (consolidated tools, namespacing, concise or detailed responses, 25,000-token default cap in Claude Code, helpful errors)</a></li>
-    <li><a href="https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills" rel="noopener">Anthropic: Equipping agents for the real world with Agent Skills (SKILL.md, three levels of progressive disclosure, scripts, security)</a></li>
-    <li><a href="https://www.anthropic.com/engineering/building-effective-agents" rel="noopener">Anthropic: Building effective agents (the agent-computer interface, poka-yoke tool design)</a></li>
-    <li><a href="https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf" rel="noopener">OpenAI: A practical guide to building agents (data, action and orchestration tools)</a></li>
-    <li><a href="https://openai.github.io/openai-agents-python/tools/" rel="noopener">OpenAI Agents SDK: Tools (function tools, agents as tools, hosted tool search)</a></li>
+    <li><a href="https://www.anthropic.com/research/writing-tools-for-agents" rel="noopener">Anthropic: Writing effective tools for agents (consolidated tools, namespacing, concise or detailed responses, 25,000-token default cap in Claude Code, helpful errors)</a></li>
+    <li><a href="https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills" rel="noopener">Anthropic: Equipping agents for the real world with Agent Skills (SKILL.md, three levels of progressive disclosure, scripts, security)</a></li>
+    <li><a href="https://www.anthropic.com/research/building-effective-agents" rel="noopener">Anthropic: Building effective agents (the agent-computer interface, poka-yoke tool design, orchestrator-workers)</a></li>
+    <li><a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools" rel="noopener">Anthropic: Define tools (<code>input_schema</code>, <code>strict</code> mode, best practices for tool definitions)</a></li>
+    <li><a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool" rel="noopener">Anthropic: Tool search tool (<code>defer_loading: true</code>, <code>tool_search_tool_regex</code> and <code>tool_search_tool_bm25</code>)</a></li>
+    <li><a href="https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf" rel="noopener">OpenAI: A practical guide to building agents (data, action and orchestration tools; manager pattern)</a></li>
+    <li><a href="https://developers.openai.com/api/docs/guides/function-calling" rel="noopener">OpenAI: Function calling guide (strict mode, <code>additionalProperties: false</code>, all fields <code>required</code>, <code>enum</code>)</a></li>
+    <li><a href="https://openai.github.io/openai-agents-python/tools/" rel="noopener">OpenAI Agents SDK: Tools (function tools, <code>as_tool</code>, hosted tool search with <code>ToolSearchTool</code> and <code>defer_loading=True</code>)</a></li>
     <li><a href="https://modelcontextprotocol.io/docs/getting-started/intro" rel="noopener">Model Context Protocol: What is MCP?</a></li>
   </ul>
 </section>
