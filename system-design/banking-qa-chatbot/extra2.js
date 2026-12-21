@@ -168,7 +168,7 @@
   const PD = { scale: 'Discovery by scale', recipe: 'Recipe and loop', route: 'Two-stage routing' };
   const PD_INIT = { tab: 'scale', ni: 3, proc: 'nii', step: 1, edge: 'no', skip: 'no', term: 'exposure', stage: 'filter', dom: 'Credit Risk' };
   const pd = { ...PD_INIT };
-  let pdPlayTimer = null;
+  let pdPlayTimer = null, pdPointerInCtl = false, pdTermDirty = false, pdTermBlurTimer = null;
   const NS = [20, 50, 100, 150, 300, 500, 1000, 2000];
   const PROC = {
     pe: { name: 'pe-ratio-fund', label: 'P/E ratio', short: 'P/E', aliases: 'P/E, PE, price-earnings', tools: 'query_view → compute_metric', formula: 'Σw ÷ Σ(w ÷ PE) harmonic; EPS ≤ 0 excluded', edges: 'null EPS · coverage · stale price', verify: 'denominator 0 → N/A', right: '20.89x', naive: '22.89x', why: 'a plain weighted average overstates P/E' },
@@ -182,10 +182,11 @@
   };
   const DOMAINS = ['Credit Risk', 'Market Risk', 'Treasury / ALM', 'Finance', 'Compliance', 'Wealth', 'Markets', 'Operations'];
   const DOMPICK = ['Credit Risk', 'Market Risk', 'Treasury / ALM', 'Markets', 'Wealth'];
+  const pdFocusRoots = () => [q('#pd-tab-seg'), q('#pd-ctl')].filter(Boolean);
+  const inPdFocusScope = el => !!el && pdFocusRoots().some(root => root.contains(el));
   const capturePdFocus = () => {
-    const ctl = q('#pd-ctl');
     const el = document.activeElement;
-    if (!ctl || !el || !ctl.contains(el)) return null;
+    if (!inPdFocusScope(el)) return null;
     const isText = el.tagName === 'INPUT' && el.type === 'text';
     return {
       id: el.id || null,
@@ -197,13 +198,16 @@
   };
   const restorePdFocus = st => {
     if (!st) return;
-    const ctl = q('#pd-ctl');
-    if (!ctl) return;
+    const roots = pdFocusRoots();
+    if (!roots.length) return;
     let target = st.id ? q(`#${st.id}`) : null;
     if (!target && st.key) {
-      target = [...ctl.querySelectorAll('[data-key]')].find(el => el.dataset.key === st.key) || null;
+      for (const root of roots) {
+        target = [...root.querySelectorAll('[data-key]')].find(el => el.dataset.key === st.key) || null;
+        if (target) break;
+      }
     }
-    if (!target || !ctl.contains(target) || target.disabled) return;
+    if (!target || !inPdFocusScope(target) || target.disabled) return;
     try { target.focus({ preventScroll: true }); } catch { target.focus(); }
     if (st.selStart !== null && typeof target.setSelectionRange === 'function') {
       const len = target.value.length;
@@ -212,6 +216,9 @@
       try { target.setSelectionRange(start, end, st.selDir || 'none'); } catch {}
     }
   };
+  const clearPdTermTimer = () => {
+    if (pdTermBlurTimer) { clearTimeout(pdTermBlurTimer); pdTermBlurTimer = null; }
+  };
   const pdSeg = (sel, opts, cur, cb) => {
     const el = q(sel);
     seg(el, opts, cur, cb);
@@ -219,9 +226,35 @@
   };
   const toolbar = html => {
     const oldInp = q('#pd-term-input');
-    if (oldInp) oldInp.onchange = null;
+    if (oldInp) { oldInp.oninput = null; oldInp.onchange = null; oldInp.onblur = null; oldInp.onkeydown = null; }
     q('#pd-ctl').innerHTML = html;
   };
+  const pdLabEl = q('#pd-lab');
+  if (pdLabEl) {
+    const markPointer = e => {
+      const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (btn && inPdFocusScope(btn)) pdPointerInCtl = true;
+    };
+    const clearPointer = () => {
+      if (!pdPointerInCtl) return;
+      pdPointerInCtl = false;
+      if (pdTermDirty && pd.tab === 'route') {
+        clearPdTermTimer();
+        pdTermBlurTimer = setTimeout(() => {
+          pdTermBlurTimer = null;
+          if (!pdPointerInCtl && pdTermDirty && pd.tab === 'route') {
+            pdTermDirty = false;
+            renderPd();
+          }
+        }, 0);
+      }
+    };
+    pdLabEl.addEventListener('pointerdown', markPointer, true);
+    pdLabEl.addEventListener('mousedown', markPointer, true);
+    window.addEventListener('pointerup', clearPointer, true);
+    window.addEventListener('pointercancel', clearPointer, true);
+    window.addEventListener('mouseup', clearPointer, true);
+  }
   const stopPdPlay = () => {
     if (pdPlayTimer) { clearInterval(pdPlayTimer); pdPlayTimer = null; }
   };
@@ -281,9 +314,51 @@
     pdSeg('#pd-term-seg', Object.keys(TERMS).map(v => ({ v, l: v })), pd.term, v => { pd.term = v; renderPd(); });
     pdSeg('#pd-stage-seg', [{ v: 'flat', l: 'One flat index' }, { v: 'filter', l: 'Domain, then search' }], pd.stage, v => { pd.stage = v; renderPd(); });
     pdSeg('#pd-dom-seg', DOMPICK.map(v => ({ v, l: v })), pd.dom, v => { pd.dom = v; renderPd(); });
-    const applyTerm = () => { pd.term = q('#pd-term-input').value.trim().toLowerCase() || 'exposure'; renderPd(); };
-    q('#pd-term-input').onchange = applyTerm;
-    q('#pd-term-input').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); applyTerm(); } };
+    const readTerm = () => {
+      const inp = q('#pd-term-input');
+      return inp ? (inp.value.trim().toLowerCase() || 'exposure') : pd.term;
+    };
+    const commitTerm = () => {
+      pdTermDirty = false;
+      clearPdTermTimer();
+      pd.term = readTerm();
+      renderPd();
+    };
+    const scheduleTermCommit = () => {
+      clearPdTermTimer();
+      pdTermBlurTimer = setTimeout(() => {
+        pdTermBlurTimer = null;
+        if (!pdPointerInCtl && pd.tab === 'route') {
+          pdTermDirty = false;
+          renderPd();
+        }
+      }, 0);
+    };
+    const termInp = q('#pd-term-input');
+    termInp.oninput = () => { pdTermDirty = true; };
+    termInp.onchange = () => {
+      const nextTerm = readTerm();
+      if (!pdTermDirty && nextTerm === pd.term) return;
+      pd.term = nextTerm;
+      if (pdPointerInCtl) {
+        pdTermDirty = true;
+        return;
+      }
+      pdTermDirty = false;
+      scheduleTermCommit();
+    };
+    termInp.onblur = e => {
+      if (!pdTermDirty) return;
+      pd.term = readTerm();
+      if (pdPointerInCtl) return;
+      // Moving focus to another control (keyboard Tab) or outside: defer so any in-flight click finishes.
+      if (e.relatedTarget && inPdFocusScope(e.relatedTarget)) {
+        scheduleTermCommit();
+        return;
+      }
+      scheduleTermCommit();
+    };
+    termInp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commitTerm(); } };
     const all = TERMS[pd.term] || [], flat = pd.stage === 'flat';
     const list = flat ? all : all.filter(r => r[0] === pd.dom);
     const amb = flat && all.length > 1 && all[0][0] !== all[1][0] && all[0][2] - all[1][2] < 0.05;
@@ -295,9 +370,11 @@
   }
 
   function renderPd() {
+    clearPdTermTimer();
+    pdTermDirty = false;
     const saved = capturePdFocus();
     if (pd.tab !== 'recipe') stopPdPlay();
-    seg(q('#pd-tab-seg'), Object.entries(PD).map(([v, l]) => ({ v, l })), pd.tab, v => { pd.tab = v; renderPd(); });
+    pdSeg('#pd-tab-seg', Object.entries(PD).map(([v, l]) => ({ v, l })), pd.tab, v => { pd.tab = v; renderPd(); });
     (pd.tab === 'scale' ? pdScale : pd.tab === 'recipe' ? pdRecipe : pdRoute)();
     restorePdFocus(saved);
   }

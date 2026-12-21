@@ -381,7 +381,8 @@ a.gl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;te
         <input type="range" id="ch1-tpred" min="0" max="75" step="1" value="16">
       </label>
       <label class="ctl"><span>Batch Build Duration: <strong id="ch1-dur-lbl">18 min</strong></span>
-        <input type="range" id="ch1-dur" min="5" max="30" step="1" value="18">
+        <input type="range" id="ch1-dur" min="5" max="30" step="1" value="18" aria-describedby="ch1-dur-note">
+        <span id="ch1-dur-note" hidden style="font-size:11px;color:var(--muted);line-height:1.3"></span>
       </label>
     </div>
 
@@ -946,6 +947,7 @@ a.gl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;te
     const durEl = document.getElementById('ch1-dur');
     const tpredLbl = document.getElementById('ch1-tpred-lbl');
     const durLbl = document.getElementById('ch1-dur-lbl');
+    const durNoteEl = document.getElementById('ch1-dur-note');
     const resetBtn = document.getElementById('ch1-reset');
     const svg = document.getElementById('ch1-svg');
     const statsEl = document.getElementById('ch1-stats');
@@ -968,7 +970,7 @@ a.gl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;te
       }
       if (modeVal === 'micro') {
         const stepSec = 300;
-        const jobLagSec = Math.min(120, batchDur * 6);
+        const jobLagSec = 108; // fixed lag; independent of the disabled hourly batch duration slider
         const kSec = Math.floor((mSec - jobLagSec) / stepSec) * stepSec;
         return { val: trueDemand(kSec / 60), availSec: kSec + jobLagSec, ageSec: Math.max(0, mSec - kSec) };
       }
@@ -992,9 +994,16 @@ a.gl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;te
       bStream.setAttribute('aria-pressed', String(mode === 'stream'));
       const tPred = Number(tpredEl.value);
       const batchDur = Number(durEl.value);
-      durEl.disabled = mode !== 'hourly';
+      const isHourly = mode === 'hourly';
+      durEl.disabled = !isHourly;
       tpredLbl.textContent = fmtClock(tPred);
       durLbl.textContent = batchDur + ' min';
+      durNoteEl.hidden = isHourly;
+      durNoteEl.textContent = mode === 'micro'
+        ? 'Hourly batch only — micro-batch uses a fixed 108 s lag.'
+        : mode === 'stream'
+          ? 'Hourly batch only — streaming uses a fixed 2 s lag.'
+          : '';
 
       const p = pal();
       const padL = 50, padR = 30, padT = 32, padB = 34;
