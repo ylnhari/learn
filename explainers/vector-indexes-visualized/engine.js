@@ -1,5 +1,6 @@
 /* Vector index engine: seeded data, exact search, HNSW, IVF, product quantization, IVF-PQ + rerank.
-   Teaching-scale implementations (N = 1,500, d = 16). Every number the page shows is computed here. */
+   The page deliberately uses separate fixtures: a 240 x 2D navigation set and a 1,000 x 32D
+   empirical frontier set. Every number the page shows is computed here. */
 (function (root) {
   'use strict';
   const E = {};
@@ -39,6 +40,28 @@
       Q.push(q);
     }
     return { N, d, X, label, Q, clusters };
+  };
+  E.makeData2D = function (seed, N, clusters, nq) {
+    const r = rng(seed), X = new Float32Array(N * 2), label = new Uint8Array(N);
+    const centers = [];
+    for (let c = 0; c < clusters; c++) {
+      const a = 2 * Math.PI * c / clusters, radius = c % 2 ? 5.2 : 3.6;
+      centers.push([Math.cos(a) * radius, Math.sin(a) * radius]);
+    }
+    for (let i = 0; i < N; i++) {
+      const c = Math.floor(r() * clusters), spread = 0.42 + (c % 3) * 0.08;
+      label[i] = c;
+      X[i * 2] = centers[c][0] + gauss(r) * spread;
+      X[i * 2 + 1] = centers[c][1] + gauss(r) * spread;
+    }
+    const Q = [];
+    for (let k = 0; k < nq; k++) {
+      const base = Math.floor(r() * N), q = new Float32Array(2);
+      q[0] = X[base * 2] + gauss(r) * 0.28;
+      q[1] = X[base * 2 + 1] + gauss(r) * 0.28;
+      Q.push(q);
+    }
+    return { N, d: 2, X, label, Q, clusters };
   };
 
   function dist2(X, d, i, q) {
@@ -211,6 +234,19 @@
     }
     return { m, b, k, dsub, cb, codes, N, d };
   };
+  E.trainPQArray = function (data, N, d, m, b) {
+    return E.trainPQ({ N, d, X: data }, m, b);
+  };
+  E.trainResidualPQ = function (ivf, ds, m, b) {
+    const residual = new Float32Array(ds.N * ds.d);
+    for (let i = 0; i < ds.N; i++) {
+      const c = ivf.asg[i];
+      for (let j = 0; j < ds.d; j++) residual[i * ds.d + j] = ds.X[i * ds.d + j] - ivf.cent[c * ds.d + j];
+    }
+    const p = E.trainPQArray(residual, ds.N, ds.d, m, b);
+    p.residual = true;
+    return p;
+  };
   E.adcTable = function (pq, q) {
     const { m, k, dsub, cb } = pq, T = new Float32Array(m * k);
     for (let j = 0; j < m; j++) for (let c = 0; c < k; c++) {
@@ -238,6 +274,25 @@
       rer = top.length; top.sort((a, b) => a[0] - b[0]); ids = top.slice(0, K).map(a => a[1]);
     }
     const ops = ivf.nlist * ds.d + pq.k * ds.d + scanned * pq.m + rer * ds.d;
+    return { ids, approxIds, probed, scanned, rer, ops };
+  };
+  E.searchIVFPQResidual = function (ivf, pq, ds, q, K, nprobe, R) {
+    const probed = nearestLists(ivf, ds.d, q, nprobe), cand = [], tables = new Map();
+    let scanned = 0;
+    for (const c of probed) {
+      const qr = new Float32Array(ds.d);
+      for (let j = 0; j < ds.d; j++) qr[j] = q[j] - ivf.cent[c * ds.d + j];
+      tables.set(c, E.adcTable(pq, qr));
+      for (const i of ivf.lists[c]) { cand.push([E.adc(pq, tables.get(c), i), i]); scanned++; }
+    }
+    cand.sort((a, b) => a[0] - b[0]);
+    const approxIds = cand.slice(0, K).map(a => a[1]);
+    let ids = approxIds, rer = 0;
+    if (R > 0) {
+      const top = cand.slice(0, Math.max(R, K)).map(a => [dist2(ds.X, ds.d, a[1], q), a[1]]);
+      rer = top.length; top.sort((a, b) => a[0] - b[0]); ids = top.slice(0, K).map(a => a[1]);
+    }
+    const ops = ivf.nlist * ds.d + probed.length * pq.k * ds.d + scanned * pq.m + rer * ds.d;
     return { ids, approxIds, probed, scanned, rer, ops };
   };
 

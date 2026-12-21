@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vector Indexes, Visualized</title>
-<meta name="description" content="Why exact vector search stops working at 100M vectors, and how HNSW, IVF, product quantization, IVF-PQ with exact rerank, and ScaNN trade recall for speed and memory. Run each index on a seeded dataset.">
+<meta name="description" content="Why exact vector search stops working at 100M vectors, and how HNSW, IVF, product quantization, IVF-PQ with exact rerank, and ScaNN trade recall for speed and memory. Run each index on seeded datasets.">
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,7 +36,7 @@
   <span class="eyebrow">Retrieval lab / nearest neighbours at scale</span>
   <h1>Vector Indexes,<br>Visualized</h1>
   <p class="lede">Exact search is fine on 10,000 vectors.<br>At 100 million, one query reads 300 GB.</p>
-  <p class="muted">Every index below buys speed or memory by giving up a little recall. Run each one on the same seeded dataset and see what it gives up.</p>
+  <p class="muted">Every index below buys speed or memory by giving up a little recall. Run each one on seeded datasets and see what it gives up.</p>
 
   <div class="flow" aria-label="Index families">
     <span>Exact scan</span><b aria-hidden="true">→</b>
@@ -46,8 +46,8 @@
     <span>Rerank</span>
   </div>
 
-  <p><span class="badge t-illustrative">Toy scale · 1,500 vectors · 16 dimensions · 12 clusters · 24 queries · seed 42</span></p>
-  <p class="muted">Real indexes hold millions of vectors, so absolute counts here are small. The shapes of the trade-offs, and every formula, are the real ones. This guide ends at the candidate list; <a href="../hybrid-search-visualized/">Hybrid Search</a> and <a href="../rag-visualized/">RAG</a> take it from there.</p>
+  <p><span class="badge t-illustrative" id="hero-fixture-badge">Seeded fixtures · nav 240×2D (24042) · PQ 256×8D (8008) · IVF-PQ 1,500×16D (42) · frontier 1,000×32D (32042)</span></p>
+  <p class="muted">The 240×2D fixture makes graph and cluster navigation visible; PQ uses a 256×8D fixture so all 8 coordinates stay editable; residual IVF-PQ runs on 1,500×16D; the 1,000×32D fixture supplies the empirical frontier. Real indexes hold millions of vectors, so absolute counts here are small. This guide ends at the candidate list; <a href="../hybrid-search-visualized/">Hybrid Search</a> and <a href="../rag-visualized/">RAG</a> take it from there.</p>
 
   <details>
     <summary>How to read the evidence</summary>
@@ -100,9 +100,9 @@
 <section class="chapter" id="hnsw">
   <span class="num">03 / Graph navigation</span>
   <h2>Walk the graph instead of scanning.</h2>
-  <p class="prediction"><b>Predict:</b> How many distances does HNSW compute for a query, compared with the 1,500 an exact scan needs?</p>
+  <p class="prediction"><b>Predict:</b> How many distances does HNSW compute for a query, compared with the 240 an exact scan needs?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-computed">Computed · exact vs HNSW vs IVF on one dataset</span></div>
+    <div class="labhead"><span class="badge t-computed" id="nv-badge">Computed · exact vs HNSW vs IVF · 240×2D, 12 queries</span></div>
     <div class="ctl-row"><span class="ctl-name">Method</span><div class="presets" id="nv-method"></div></div>
     <div class="ctl-row"><span class="ctl-name">Query</span><div class="presets" id="nv-q"></div></div>
     <div class="ctl-row"><span class="ctl-name">K</span><div class="presets" id="nv-k"></div></div>
@@ -111,7 +111,9 @@
     <div class="ctl-row" data-for="hnsw"><span class="ctl-name">efSearch</span><div class="presets" id="nv-ef"></div></div>
     <div class="ctl-row" data-for="ivf"><span class="ctl-name">nlist</span><div class="presets" id="nv-nlist"></div></div>
     <div class="ctl-row" data-for="ivf"><span class="ctl-name">nprobe</span><div class="presets" id="nv-nprobe"></div></div>
-    <canvas id="nv-cv" class="cv" width="900" height="520" role="img" aria-label="Two-dimensional projection of the dataset showing which points the chosen index visited"></canvas>
+    <canvas id="nv-cv" class="cv" width="900" height="520" role="application" aria-label="Interactive 2D dataset. Click or drag to move the query. Use arrow keys when focused."></canvas>
+    <div class="nav-actions"><button type="button" id="nv-step">Step queue</button><button type="button" id="nv-play">Show full walk</button></div>
+    <div id="nv-queue" class="readout" aria-live="polite">Priority queue</div>
     <div class="legend" id="nv-legend"></div>
     <div class="stats" id="nv-stats"></div>
     <div id="nv-note" class="readout" aria-live="polite"></div>
@@ -125,11 +127,12 @@
   <h2>Cluster first, then search only some clusters.</h2>
   <p class="prediction"><b>Predict:</b> Doubling nprobe doubles the work. Does it double recall?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-computed">Computed · k-means cells, mean of 24 queries, K = 10</span></div>
+    <div class="labhead"><span class="badge t-computed" id="iv-badge">Computed · k-means cells, 240×2D, mean of 12 queries, K = 10</span></div>
     <div class="ctl-row"><span class="ctl-name">nlist</span><div class="presets" id="iv-nlist"></div></div>
     <div class="ctl-row"><span class="ctl-name">nprobe</span><div class="presets" id="iv-nprobe"></div></div>
-    <canvas id="iv-cv" class="cv" width="900" height="460" role="img" aria-label="Dataset coloured by IVF cell with probed cells highlighted"></canvas>
-    <svg id="iv-chart" viewBox="0 0 400 210" role="img" aria-label="Recall at K and work against nprobe"></svg>
+    <canvas id="iv-cv" class="cv" width="900" height="460" role="img" aria-label="Dataset coloured by IVF Voronoi cell with cell boundaries, centroids, and probed cells highlighted"></canvas>
+    <div class="legend" id="iv-legend"></div>
+    <svg id="iv-chart" viewBox="0 0 400 228" role="img" aria-label="Recall at K and work against nprobe"></svg>
     <div class="stats" id="iv-stats"></div>
   </div>
   <div class="failure"><strong>Failure mode:</strong> A neighbour sitting just across a cell boundary is never scanned at low nprobe, however good the scan is.</div>
@@ -139,14 +142,17 @@
 <section class="chapter" id="pq">
   <span class="num">05 / Product quantization</span>
   <h2>Replace each vector with a few small codes.</h2>
-  <p class="prediction"><b>Predict:</b> How many bytes does one 16-dimension float vector shrink to with m = 8 codes of 8 bits?</p>
+  <p class="prediction"><b>Predict:</b> How many bytes does one 8-dimension float32 vector shrink to with m = 8 codes of 8 bits?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-computed">Computed · codebooks trained on the 1,500 vectors</span><span class="badge t-derived">d̂² = Σ ‖q<sub>j</sub> − c<sub>j,code<sub>j</sub></sub>‖²</span></div>
+    <div class="labhead"><span class="badge t-computed" id="pq-badge">Computed · codebooks trained on 256×8D vectors (12 queries)</span><span class="badge t-derived">d̂² = Σ ‖q<sub>j</sub> − c<sub>j,code<sub>j</sub></sub>‖²</span></div>
     <div class="ctl-row"><span class="ctl-name">Sub-vectors m</span><div class="presets" id="pq-m"></div></div>
     <div class="ctl-row"><span class="ctl-name">Bits per code b</span><div class="presets" id="pq-b"></div></div>
     <div class="ctl-row"><span class="ctl-name">Database vector</span><div class="presets" id="pq-v"></div></div>
-    <svg id="pq-heat" viewBox="0 0 400 190" role="img" aria-label="Lookup table of query-to-codeword distances, one row per sub-vector"></svg>
+    <div id="pq-editor" class="vector-editor" aria-label="Editable 8D query vector"></div>
+    <svg id="pq-heat" viewBox="0 0 400 136" role="img" aria-label="Lookup table of query-to-codeword distances, one row per sub-vector"></svg>
     <p class="muted">Each row is one sub-vector’s lookup table for the query: darker means a closer codeword. The red box marks the code stored for the chosen database vector.</p>
+    <div id="pq-memory" class="memory-stack" aria-live="polite"></div>
+    <div id="pq-note" class="readout pq-caveat" aria-live="polite" hidden></div>
     <div class="tblwrap"><table class="sum" id="pq-tbl"></table></div>
     <div class="stats" id="pq-stats"></div>
   </div>
@@ -159,7 +165,7 @@
   <h2>Probe, scan codes, then rerank exactly.</h2>
   <p class="prediction"><b>Predict:</b> Reranking only 40 candidates exactly: how much of the recall lost to compression comes back?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-computed">Computed · IVF 32 lists + PQ m = 8, b = 8, K = 10</span></div>
+    <div class="labhead"><span class="badge t-computed" id="ip-badge">Computed · 1,500×16D (seed 42), IVF 32 lists + residual PQ m = 8, b = 8, 24 queries, K = 10</span></div>
     <div class="ctl-row"><span class="ctl-name">nprobe</span><div class="presets" id="ip-np"></div></div>
     <div class="ctl-row"><span class="ctl-name">Rerank candidates R</span><div class="presets" id="ip-r"></div></div>
     <div id="ip-flow" class="pipe" aria-live="polite"></div>
@@ -175,7 +181,7 @@
   <h2>Quantize for the score, not the position.</h2>
   <p class="prediction"><b>Predict:</b> If the best codeword for a vector shifts when parallel error costs more, does the inner-product error for high-scoring queries fall?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-computed">Computed · 2-D, 14 random codewords, 400 queries</span><span class="badge t-derived">loss = η·‖r<sub>∥</sub>‖² + ‖r<sub>⊥</sub>‖²</span></div>
+    <div class="labhead"><span class="badge t-computed" id="sc-badge">Computed · 2-D, 1 data point, 14 seeded codewords (0 queries simulated)</span><span class="badge t-derived">loss = η·‖r<sub>∥</sub>‖² + ‖r<sub>⊥</sub>‖²</span></div>
     <div class="ctl-row"><span class="ctl-name">Parallel weight η</span><div class="presets" id="sc-eta"></div></div>
     <div class="ctl-row"><span class="ctl-name">Codebook</span><div class="presets" id="sc-new"></div></div>
     <svg id="sc-svg" viewBox="0 0 400 300" role="img" aria-label="A data point, candidate codewords, and the residual split into parallel and orthogonal parts"></svg>
@@ -192,7 +198,7 @@
   <h2>Recall, work and memory move together.</h2>
   <p class="prediction"><b>Predict:</b> Which index family reaches 0.95 recall with the least work here, and what does it cost in memory at 100M vectors?</p>
   <div class="lab">
-    <div class="labhead"><span class="badge t-computed">Computed frontier · 24 queries, K = 10</span><span class="badge t-derived">Memory per vector from library docs</span></div>
+    <div class="labhead"><span class="badge t-computed" id="fr-badge">Computed frontier · 1,000×32D fixture · 24 queries, K = 10</span><span class="badge t-source">Source-specific · memory formulas from Faiss docs</span></div>
     <svg id="fr-svg" viewBox="0 0 400 260" role="img" aria-label="Recall at 10 against work as a percentage of exact search, one curve per index"></svg>
     <div class="legend" id="fr-legend"></div>
     <div class="ctl-row"><span class="ctl-name">Vectors N</span><div class="presets" id="fr-n"></div></div>
@@ -223,7 +229,7 @@
   <ul class="sources-list">
     <li><a href="https://arxiv.org/abs/1603.09320" rel="noopener">Malkov &amp; Yashunin: Efficient and robust approximate nearest neighbor search using HNSW graphs (arXiv:1603.09320)</a></li>
     <li><a href="https://github.com/nmslib/hnswlib/blob/master/ALGO_PARAMS.md" rel="noopener">hnswlib: HNSW algorithm parameters (M, ef_construction, ef ≥ k)</a></li>
-    <li><a href="https://inria.hal.science/inria-00514462v2/document" rel="noopener">Jégou, Douze, Schmid: Product quantization for nearest neighbor search (2011)</a></li>
+    <li><a href="https://ieeexplore.ieee.org/abstract/document/5432202" rel="noopener">Jégou, Douze, Schmid: Product quantization for nearest neighbor search (IEEE Xplore abstract, 2011)</a></li>
     <li><a href="https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index" rel="noopener">Faiss wiki: Guidelines to choose an index (HNSW memory d·4 + M·2·4 bytes per vector)</a></li>
     <li><a href="https://github.com/facebookresearch/faiss/wiki/Indexing-1M-vectors" rel="noopener">Faiss wiki: Indexing 1M vectors (IVFPQ stores code + 8-byte id)</a></li>
     <li><a href="https://arxiv.org/abs/1908.10396" rel="noopener">Guo et al.: Accelerating Large-Scale Inference with Anisotropic Vector Quantization (arXiv:1908.10396)</a></li>
