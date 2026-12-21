@@ -51,29 +51,66 @@
     const user = E.USERS.find(u => u.id === state.idUser) || E.USERS[0];
     const rows = E.syntheticRows(22);
     const view = E.accessView(state.idUser, rows);
-    $('id-flow').innerHTML = `<div class="identity-node"><strong>${esc(user.name)}</strong><p>same question: “show roadmaps”</p><span class="badge t-derived">identity: ${esc(user.id)}</span></div><div class="identity-arrow" aria-hidden="true">→</div><div class="identity-node"><strong>Tool layer</strong><p>checks user, document ACL and columns</p><span class="badge t-computed">${nf(view.rows.length)} rows allowed</span></div><div class="identity-arrow" aria-hidden="true">→</div><div class="identity-node"><strong>Agent context</strong><p>${esc(view.rows.map(r => r.title).join(' · '))}</p><span class="badge t-source">not a super-user</span></div>`;
-    $('id-note').textContent = `${user.name} sees ${view.rows.length} synthetic documents. The prompt is identical for both users; the tool result differs because entitlements differ.`;
+    $('id-flow').innerHTML = `<div class="identity-node"><strong>${esc(user.name)}</strong><p>same question: “show roadmaps”</p><span class="badge t-derived">identity: ${esc(user.id)}</span></div><div class="identity-arrow" aria-hidden="true">→</div><div class="identity-node"><strong>Tool layer</strong><p>checks user, document ACL, row filter and columns</p><span class="badge t-computed">${nf(view.rows.length)} rows allowed</span></div><div class="identity-arrow" aria-hidden="true">→</div><div class="identity-node"><strong>Agent context</strong><p>${esc(view.rows.map(r => r.title).join(' · '))}</p><span class="badge t-source">not a super-user</span></div>`;
+    $('id-note').textContent = `${user.name} sees ${view.rows.length} of ${view.totalRows} synthetic documents (${view.hiddenByDoc} blocked by document ACL, ${view.hiddenByRow} blocked by row predicate). The prompt is identical for both users; the tool result differs because entitlements differ.`;
   }
 
   function renderAcl() {
     const view = E.accessView(state.aclUser, E.syntheticRows(22));
-    const fields = ['title', 'team', 'summary'];
-    const labels = { title: 'document', team: 'team', summary: 'summary' };
+    const fields = view.user.columns;
+    const labels = { title: 'document', team: 'team', region: 'region', summary: 'summary' };
     const body = view.rows.map(row => `<tr>${fields.map(f => `<td>${esc(row[f] || '')}</td>`).join('')}</tr>`).join('');
-    $('acl-table').innerHTML = `<table class="sum"><caption>Visible projection for ${esc(view.user.name)} · ${nf(view.rows.length)} of ${nf(view.rows.length + view.hiddenRows)} rows</caption><thead><tr>${fields.map(f => `<th>${labels[f]}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
-    $('acl-note').textContent = `${view.user.name}: ${view.hiddenRows} rows were removed by document/team policy. Columns hidden by column ACL: ${view.hiddenColumns.join(', ')}. Information barriers are applied before the model receives context.`;
+    $('acl-table').innerHTML = `<table class="sum"><caption>Visible projection for ${esc(view.user.name)} · ${nf(view.rows.length)} of ${nf(view.totalRows)} rows (docs: ${esc(view.user.docs.join(', '))} · regions: ${esc(view.user.allowedRegions.join(', '))} · classification: ${esc(view.user.allowedClassifications.join(', '))})</caption><thead><tr>${fields.map(f => `<th>${labels[f] || f}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
+    stats('acl-stats', [
+      { l: 'Source rows', v: nf(view.totalRows) },
+      { l: 'After doc ACL', v: nf(view.afterDocRows) },
+      { l: 'After row filter', v: nf(view.rows.length) },
+      { l: 'Columns hidden', v: nf(view.hiddenColumns.length) }
+    ]);
+    $('acl-note').textContent = `${view.user.name}: ${view.hiddenByDoc} row(s) removed by document ACL (allowed docs: ${view.user.docs.join(', ')}), then ${view.hiddenByRow} more row(s) removed by row predicate (region in ${view.user.allowedRegions.join('/')} and classification in ${view.user.allowedClassifications.join('/')}). Columns removed by column projection: ${view.hiddenColumns.join(', ')}.`;
   }
 
   function renderSuppression() {
     const result = E.suppression(state.k, state.complementary);
     $('sp-k-out').textContent = `k = ${nf(result.k)}`;
-    const headers = ['North', 'East', 'South', 'West'];
-    const body = result.display.map((row, ri) => `<tr><th>Group ${ri + 1}</th>${row.map((v, ci) => `<td class="${result.primary[ri][ci] ? 'cell-suppressed' : ''}">${esc(v)}</td>`).join('')}<td class="cell-total ${state.complementary && result.hiddenRows[ri] ? 'cell-suppressed' : ''}">${state.complementary && result.hiddenRows[ri] ? '—' : nf(E.COUNTS[ri].reduce((a, b) => a + b, 0))}</td></tr>`).join('');
-    $('sp-table').innerHTML = `<table class="sum"><caption>Cell counts · suppressed when count &lt; k</caption><thead><tr><th></th>${headers.map(h => `<th>${h}</th>`).join('')}<th>Total</th></tr></thead><tbody>${body}</tbody></table>`;
-    stats('sp-stats', [{ l: 'Primary cells hidden', v: nf(result.primary.flat().filter(Boolean).length) }, { l: 'Cells hidden total', v: nf(result.suppressed) }, { l: 'Attack', v: result.leak ? 'LEAKS' : 'blocked' }]);
-    $('sp-note').textContent = result.leak
-      ? `Difference attack: Group 1 total ${nf(E.COUNTS[0].reduce((a, b) => a + b, 0))} − visible siblings 12 − 8 − 9 = ${nf(result.target.value)}. The hidden cell is recoverable because complementary suppression is off.`
-      : 'Complementary suppression hides related totals as well as small cells, so this simple subtraction attack no longer has all of its inputs.';
+    const headers = E.COL_LABELS;
+    const body = result.display.map((row, ri) =>
+      `<tr><th>${esc(E.ROW_LABELS[ri])}</th>${row.map((v, ci) =>
+        `<td class="${result.primary[ri][ci] ? 'cell-suppressed' : ''}">${esc(v)}</td>`
+      ).join('')}<td class="cell-total ${result.rowTotalHidden[ri] ? 'cell-suppressed' : ''}">${result.rowTotalHidden[ri] ? '—' : nf(result.rowTotals[ri])}</td></tr>`
+    ).join('');
+    const footerCols = result.colTotals.map((total, ci) =>
+      `<td class="cell-col-total ${result.colTotalHidden[ci] ? 'cell-suppressed' : ''}">${result.colTotalHidden[ci] ? '—' : nf(total)}</td>`
+    ).join('');
+    $('sp-table').innerHTML = `<table class="sum"><caption>Cell counts · suppressed when count &lt; k</caption><thead><tr><th></th>${headers.map(h => `<th>${esc(h)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${body}</tbody><tfoot><tr><th>Total</th>${footerCols}<td class="cell-total cell-corner" aria-label="Grand total omitted"></td></tr></tfoot></table>`;
+    stats('sp-stats', [
+      { l: 'Primary cells hidden', v: nf(result.primaryHiddenCount) },
+      { l: 'Cells hidden total', v: nf(result.suppressed) },
+      { l: 'Recoverable cells', v: nf(result.recovered.length) },
+      { l: 'Attack', v: result.leak ? 'LEAKS' : 'blocked' }
+    ]);
+    if (result.leak) {
+      const directByCell = new Map();
+      result.directLeaks.forEach(item => {
+        const key = `${item.row},${item.col}`;
+        if (!directByCell.has(key)) directByCell.set(key, item);
+      });
+      const directText = [...directByCell.values()].map(item => `${item.label} (${item.axis}: ${item.formula})`).join('; ');
+      const chained = result.recovered.filter(item => !directByCell.has(`${item.row},${item.col}`));
+      const chainedText = chained.length
+        ? ` Chained subtraction then recovers: ${chained.map(item => `${item.label} (${item.axis}: ${item.formula})`).join('; ')}.`
+        : '';
+      const modeText = result.complementary ? 'Complementary suppression is on, yet' : 'Complementary suppression is off.';
+      $('sp-note').textContent = `${modeText} Difference attack recovers ${result.recovered.length} hidden cell(s): ${directText}.${chainedText}`;
+    } else if (result.complementary) {
+      $('sp-note').textContent = result.primaryHiddenCount === 0
+        ? `Complementary suppression is on, and no cells fall below k = ${nf(result.k)}, so nothing is suppressed.`
+        : `Complementary suppression is on: ${result.rowTotalsHiddenCount} row total(s) and ${result.colTotalsHiddenCount} column total(s) are hidden alongside the ${result.primaryHiddenCount} small cell(s), so no hidden cell can be recovered by subtracting from a visible total.`;
+    } else {
+      $('sp-note').textContent = result.primaryHiddenCount === 0
+        ? `Complementary suppression is off. No cells fall below k = ${nf(result.k)}, so nothing is hidden.`
+        : 'Complementary suppression is off. No single visible row or column total has exactly one hidden cell, so this subtraction check found no uniquely recoverable cell—though multi-cell bounds or related queries can still expose information.';
+    }
   }
 
   function renderNumbers() {

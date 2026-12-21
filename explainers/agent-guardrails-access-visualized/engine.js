@@ -43,27 +43,54 @@
   }
 
   const USERS = [
-    { id: 'alex', name: 'Alex', team: 'Northstar', columns: ['title', 'team', 'summary'], docs: ['northstar', 'shared'] },
-    { id: 'mira', name: 'Mira', team: 'Bluebird', columns: ['title', 'team', 'summary'], docs: ['bluebird', 'shared'] }
+    {
+      id: 'alex',
+      name: 'Alex',
+      team: 'Northstar',
+      columns: ['title', 'team', 'region', 'summary'],
+      docs: ['northstar', 'shared'],
+      allowedRegions: ['US', 'Global'],
+      allowedClassifications: ['internal']
+    },
+    {
+      id: 'mira',
+      name: 'Mira',
+      team: 'Bluebird',
+      columns: ['title', 'team', 'region', 'summary'],
+      docs: ['bluebird', 'shared'],
+      allowedRegions: ['EU', 'Global'],
+      allowedClassifications: ['internal']
+    }
   ];
 
   function syntheticRows(seed) {
     const r = seeded(seed || 22);
-    const northstar = ['Q4 launch brief', 'Experiment notes', 'Support themes', 'Roadmap draft'];
-    const bluebird = ['Search quality memo', 'Research protocol', 'Evaluation notes', 'Roadmap draft'];
+    const northstar = [
+      { title: 'Q4 launch brief', region: 'US', classification: 'internal' },
+      { title: 'Experiment notes', region: 'US', classification: 'restricted' },
+      { title: 'Support themes', region: 'US', classification: 'internal' },
+      { title: 'Roadmap draft', region: 'Global', classification: 'internal' }
+    ];
+    const bluebird = [
+      { title: 'Search quality memo', region: 'EU', classification: 'internal' },
+      { title: 'Research protocol', region: 'EU', classification: 'restricted' },
+      { title: 'Evaluation notes', region: 'US', classification: 'internal' },
+      { title: 'Roadmap draft', region: 'Global', classification: 'internal' }
+    ];
     const rows = [];
-    [northstar, bluebird].forEach((titles, teamIndex) => {
+    [northstar, bluebird].forEach((items, teamIndex) => {
       const team = teamIndex === 0 ? 'Northstar' : 'Bluebird';
       const slug = team.toLowerCase();
-      titles.forEach((title, i) => {
+      items.forEach((item, i) => {
         rows.push({
           id: `${slug}-${i + 1}`,
           team,
           doc: i === 3 ? 'shared' : slug,
-          title,
+          region: item.region,
+          title: item.title,
           summary: `${Math.floor(18 + r() * 70)} words · synthetic summary`,
           owner: i % 2 ? 'team lead' : 'analyst',
-          classification: i === 1 ? 'restricted' : 'internal'
+          classification: item.classification
         });
       });
     });
@@ -72,17 +99,28 @@
 
   function accessView(userId, rows) {
     const user = USERS.find(u => u.id === userId) || USERS[0];
-    const visible = rows.filter(row => user.docs.indexOf(row.doc) >= 0);
+    const afterDoc = rows.filter(row => user.docs.indexOf(row.doc) >= 0);
+    const afterRow = afterDoc.filter(
+      row =>
+        user.allowedRegions.indexOf(row.region) >= 0 &&
+        user.allowedClassifications.indexOf(row.classification) >= 0
+    );
     const fields = user.columns;
+    const allKeys = rows.length ? Object.keys(rows[0]) : [];
+    const hiddenColumns = allKeys.filter(key => fields.indexOf(key) < 0);
     return {
       user,
-      rows: visible.map(row => {
+      totalRows: rows.length,
+      afterDocRows: afterDoc.length,
+      rows: afterRow.map(row => {
         const out = {};
         fields.forEach(key => { out[key] = row[key]; });
         return out;
       }),
-      hiddenRows: rows.length - visible.length,
-      hiddenColumns: ['owner', 'classification']
+      hiddenByDoc: rows.length - afterDoc.length,
+      hiddenByRow: afterDoc.length - afterRow.length,
+      hiddenRows: rows.length - afterRow.length,
+      hiddenColumns
     };
   }
 
@@ -91,17 +129,147 @@
     [9, 1, 7, 5],
     [3, 6, 2, 10]
   ];
+  const ROW_LABELS = ['Group 1', 'Group 2', 'Group 3'];
+  const COL_LABELS = ['North', 'East', 'South', 'West'];
 
   function suppression(threshold, complementary) {
     const k = Number(threshold);
+    const comp = Boolean(complementary);
+    const nRows = COUNTS.length;
+    const nCols = COUNTS[0].length;
+    const rowTotals = COUNTS.map(row => row.reduce((a, b) => a + b, 0));
+    const colTotals = Array.from({ length: nCols }, (_, c) =>
+      COUNTS.reduce((sum, row) => sum + row[c], 0)
+    );
     const primary = COUNTS.map(row => row.map(v => v < k));
     const hiddenRows = primary.map(row => row.some(Boolean));
-    const hiddenCols = [0, 1, 2, 3].map(c => primary.some(row => row[c]));
-    const display = COUNTS.map((row, ri) => row.map((value, ci) => primary[ri][ci] ? '—' : value));
+    const hiddenCols = Array.from({ length: nCols }, (_, c) => primary.some(row => row[c]));
+    const rowTotalHidden = hiddenRows.map(h => Boolean(comp && h));
+    const colTotalHidden = hiddenCols.map(h => Boolean(comp && h));
+    const display = COUNTS.map((row, ri) =>
+      row.map((value, ci) => (primary[ri][ci] ? '—' : value))
+    );
+
+    const directLeaks = [];
+    for (let ri = 0; ri < nRows; ri++) {
+      if (rowTotalHidden[ri]) continue;
+      const missing = [];
+      for (let ci = 0; ci < nCols; ci++) if (primary[ri][ci]) missing.push(ci);
+      if (missing.length === 1) {
+        const ci = missing[0];
+        const siblings = COUNTS[ri].filter((_, idx) => idx !== ci);
+        directLeaks.push({
+          axis: 'row',
+          row: ri,
+          col: ci,
+          label: `${ROW_LABELS[ri]} ${COL_LABELS[ci]}`,
+          value: COUNTS[ri][ci],
+          total: rowTotals[ri],
+          siblings,
+          formula: `${rowTotals[ri]} − ${siblings.join(' − ')} = ${COUNTS[ri][ci]}`
+        });
+      }
+    }
+    for (let ci = 0; ci < nCols; ci++) {
+      if (colTotalHidden[ci]) continue;
+      const missing = [];
+      for (let ri = 0; ri < nRows; ri++) if (primary[ri][ci]) missing.push(ri);
+      if (missing.length === 1) {
+        const ri = missing[0];
+        const siblings = COUNTS.filter((_, idx) => idx !== ri).map(row => row[ci]);
+        directLeaks.push({
+          axis: 'col',
+          row: ri,
+          col: ci,
+          label: `${ROW_LABELS[ri]} ${COL_LABELS[ci]}`,
+          value: COUNTS[ri][ci],
+          total: colTotals[ci],
+          siblings,
+          formula: `${colTotals[ci]} − ${siblings.join(' − ')} = ${COUNTS[ri][ci]}`
+        });
+      }
+    }
+
+    const known = primary.map(row => row.map(isHidden => !isHidden));
+    const recovered = [];
+    const recoveredKeys = new Set();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let ri = 0; ri < nRows; ri++) {
+        if (rowTotalHidden[ri]) continue;
+        const missing = [];
+        for (let ci = 0; ci < nCols; ci++) if (!known[ri][ci]) missing.push(ci);
+        if (missing.length === 1) {
+          const ci = missing[0];
+          known[ri][ci] = true;
+          changed = true;
+          const key = `${ri},${ci}`;
+          if (!recoveredKeys.has(key)) {
+            recoveredKeys.add(key);
+            const siblings = COUNTS[ri].filter((_, idx) => idx !== ci);
+            recovered.push({
+              axis: 'row',
+              row: ri,
+              col: ci,
+              label: `${ROW_LABELS[ri]} ${COL_LABELS[ci]}`,
+              value: COUNTS[ri][ci],
+              formula: `${rowTotals[ri]} − ${siblings.join(' − ')} = ${COUNTS[ri][ci]}`
+            });
+          }
+        }
+      }
+      for (let ci = 0; ci < nCols; ci++) {
+        if (colTotalHidden[ci]) continue;
+        const missing = [];
+        for (let ri = 0; ri < nRows; ri++) if (!known[ri][ci]) missing.push(ri);
+        if (missing.length === 1) {
+          const ri = missing[0];
+          known[ri][ci] = true;
+          changed = true;
+          const key = `${ri},${ci}`;
+          if (!recoveredKeys.has(key)) {
+            recoveredKeys.add(key);
+            const siblings = COUNTS.filter((_, idx) => idx !== ri).map(row => row[ci]);
+            recovered.push({
+              axis: 'col',
+              row: ri,
+              col: ci,
+              label: `${ROW_LABELS[ri]} ${COL_LABELS[ci]}`,
+              value: COUNTS[ri][ci],
+              formula: `${colTotals[ci]} − ${siblings.join(' − ')} = ${COUNTS[ri][ci]}`
+            });
+          }
+        }
+      }
+    }
+
+    const leak = recovered.length > 0;
+    const primaryHiddenCount = primary.flat().filter(Boolean).length;
+    const rowTotalsHiddenCount = rowTotalHidden.filter(Boolean).length;
+    const colTotalsHiddenCount = colTotalHidden.filter(Boolean).length;
+    const suppressed = primaryHiddenCount + rowTotalsHiddenCount + colTotalsHiddenCount;
     const target = { row: 0, col: 1, value: COUNTS[0][1] };
-    const leak = primary[target.row][target.col] && !complementary;
-    const suppressed = primary.flat().filter(Boolean).length + (complementary ? hiddenRows.filter(Boolean).length + hiddenCols.filter(Boolean).length : 0);
-    return { k, display, primary, hiddenRows, hiddenCols, leak, suppressed, target };
+    return {
+      k,
+      complementary: comp,
+      display,
+      primary,
+      rowTotals,
+      colTotals,
+      hiddenRows,
+      hiddenCols,
+      rowTotalHidden,
+      colTotalHidden,
+      directLeaks,
+      recovered,
+      leak,
+      primaryHiddenCount,
+      rowTotalsHiddenCount,
+      colTotalsHiddenCount,
+      suppressed,
+      target
+    };
   }
 
   const TOOL_NUMBERS = { active: 48, queued: 7, total: 55 };
@@ -132,7 +300,7 @@
     { id: 'delete', label: 'Delete a workspace', tier: 'critical', score: 4, approval: true, effect: 'Destructive and difficult to undo' }
   ];
 
-  const api = { LAYERS, USERS, ACTIONS, COUNTS, TOOL_NUMBERS, seeded, guardrailRun, syntheticRows, accessView, suppression, numericCheck };
+  const api = { LAYERS, USERS, ACTIONS, COUNTS, ROW_LABELS, COL_LABELS, TOOL_NUMBERS, seeded, guardrailRun, syntheticRows, accessView, suppression, numericCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GuardrailsEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
