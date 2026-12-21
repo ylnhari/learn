@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Evals and Observability, Visualized</title>
+<meta name="description" content="How to know an AI agent works and keep knowing it: layered offline evals, traces and spans, golden sets with confidence intervals, graders and LLM-judge biases, CI gates with pass^k vs pass@k, and online drift monitoring.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#layers">Skip to layered evals</a>
+<div class="layout">
+<nav class="rail" id="rail" aria-label="Chapters">
+  <a href="#layers" class="on">01 · Layered evals</a>
+  <a href="#traces">02 · Trace anatomy</a>
+  <a href="#golden">03 · Golden sets</a>
+  <a href="#graders">04 · Graders &amp; bias</a>
+  <a href="#gates">05 · Eval gates</a>
+  <a href="#monitoring">06 · Drift &amp; alerts</a>
+  <a href="#chooser">07 · Risk chooser</a>
+  <a href="#glossary">Glossary</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<main>
+<header>
+  <span class="eyebrow">Agent design / evaluation &amp; observability</span>
+  <h1>Agent Evals and<br>Observability, Visualized</h1>
+  <p class="lede">Know it works before launch. Keep knowing after.</p>
+  <p class="muted">Agents fail between the prompt and the final reply—wrong tools, bad filters, flaky retries, and quiet drift. Seven interactive labs turn offline checks, traces, confidence intervals, graders, CI gates, and live alerts into things you can test.</p>
+
+  <div class="hero-art">
+    <div class="hero-card"><span class="badge t-source">Source · Swiss cheese model</span><strong>Layers catch misses</strong><p>Checking only the final answer hides broken arguments and lucky guesses. Chapter 01 injects faults across 40 runs.</p></div>
+    <div class="hero-card"><span class="badge t-source">Source · pass^k vs pass@k</span><strong>Consistency breaks fast</strong><p>An agent that passes 72% per trial hits 98% pass@3 yet drops to 37% pass^3. Chapter 05 gates noise in CI.</p></div>
+  </div>
+
+  <div class="flow" aria-label="Evaluation lifecycle">
+    <span>Offline evals</span><b aria-hidden="true">→</b>
+    <span>CI gate (pass^k)</span><b aria-hidden="true">→</b>
+    <span>Traces &amp; alerts</span><b aria-hidden="true">→</b>
+    <span>Failures → Golden set</span>
+  </div>
+
+  <p class="small-note">Companion guides cover what this page intentionally links instead of repeating: <a href="../agent-tools-skills-visualized/">tools &amp; strict schemas</a>, <a href="../agent-context-management-visualized/">context budgets &amp; caching</a>, <a href="../agent-guardrails-access-visualized/">runtime guardrails &amp; ACLs</a>, and <a href="../online-experiments-visualized/">online A/B testing</a>.</p>
+
+  <p><span class="badge t-illustrative">All runs, traces, scores and costs are synthetic assumptions · every metric is computed live in your browser</span></p>
+  <button id="reset-all" type="button" class="reset">Reset all labs</button>
+
+  <details>
+    <summary>How to read the evidence</summary>
+    <p><span class="badge t-source">Source</span> grounded in a document listed in Sources. <span class="badge t-computed">Computed</span> calculated live from the stated inputs. <span class="badge t-derived">Derived</span> an engineering rule built from the sources. <span class="badge t-illustrative">Illustrative</span> a synthetic scenario, not a real benchmark.</p>
+    <p>Where Anthropic, OpenAI, and research papers use different words for the same idea (for example, <em>transcript</em> vs <em>trace</em>, or <em>self-enhancement</em> vs <em>self-preference</em> bias), the labs show both names side by side.</p>
+  </details>
+
+  <noscript>
+    <div class="failure">
+      <strong>JavaScript is needed for the interactive labs.</strong>
+      <p>Summary: evaluate plan, tool choice, arguments, retrieval, answer and safety separately; record structured spans and redact inside the exporter; start golden sets with 20–50 real failures and size them with confidence intervals; calibrate LLM judges with human labels and watch position, length and self-preference biases; gate CI with pass^k for automated agents; monitor error rate, cost and sampled quality with multi-day windows to balance false alarms against missed drift.</p>
+    </div>
+  </noscript>
+</header>
+
+<section class="chapter" id="layers">
+  <span class="num">01 / Layered offline evals</span>
+  <h2>Why final-answer-only checks miss bugs.</h2>
+  <p class="prediction"><b>Predict:</b> When a bad filter returns empty rows and the model writes a polite refusal, does a final-answer check catch it?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="badges">
+        <span class="badge t-source">Swiss cheese model: Anthropic</span>
+        <span class="badge t-computed">Computed · 40 seeded synthetic runs</span>
+        <span class="badge t-illustrative">Synthetic fault rates</span>
+      </div>
+      <button type="button" class="btn-reset" data-reset="layers">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Presets</span><div class="presets preset-strip" id="ly-presets"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Injected fault</span><div class="presets" id="ly-fault"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Active eval layers</span><div class="presets" id="ly-checks"></div></div>
+    <div class="svg-box"><svg id="ly-svg" viewBox="0 0 640 134" role="img" aria-label="Layered evaluation pipeline showing which layers catch the injected fault"></svg><div id="ly-svg-foot" class="svg-foot" aria-live="polite"></div></div>
+    <div class="stats" id="ly-stats"></div>
+    <div id="ly-bars" class="hbars" aria-live="polite"></div>
+    <div id="ly-note" class="readout" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Grading only the final reply turns silent tool errors, wrong filters, and lucky guesses into false passes. You ship a broken agent and never see why until users hit it.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Grade inner layers deterministically—arguments against <a href="../agent-tools-skills-visualized/#kinds">strict schemas</a>, retrieval hits, and <a href="../agent-guardrails-access-visualized/#layers">safety checks</a>—so final-answer grading only carries the semantic judgment left over.</div>
+</section>
+
+<section class="chapter" id="traces">
+  <span class="num">02 / Observability &amp; redaction</span>
+  <h2>Trace anatomy: spans, roll-ups, and safe export.</h2>
+  <p class="prediction"><b>Predict:</b> If a redaction processor fails before an exporter runs, does the default pipeline stop unredacted data from leaving?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="badges">
+        <span class="badge t-source">Traces, spans &amp; redaction: OpenAI Agents SDK</span>
+        <span class="badge t-computed">Live roll-up sums</span>
+        <span class="badge t-illustrative">Synthetic timings &amp; costs</span>
+      </div>
+      <button type="button" class="btn-reset" data-reset="traces">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Presets</span><div class="presets preset-strip" id="tr-presets"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Redaction mode</span><div class="presets" id="tr-redact"></div></div>
+    <p class="small-note">Click (or focus and press Enter on) any span row in the timeline to inspect what it must record and what must be redacted before export.</p>
+    <div class="svg-box"><svg id="tr-svg" viewBox="0 0 640 240" role="img" aria-label="Interactive span waterfall tree for a synthetic agent run"></svg></div>
+    <div class="stats" id="tr-stats"></div>
+    <div class="two2" id="tr-inspector"></div>
+    <div class="card" style="margin-top:12px">
+      <h3>Exporter payload preview (<span id="tr-exp-status" class="mono"></span>)</h3>
+      <pre class="codebox" id="tr-exp-body"></pre>
+    </div>
+    <div class="naming-box">
+      <span class="badge t-source">Same concept, different vendor terms</span>
+      <div class="tblwrap">
+        <table class="sum">
+          <thead><tr><th>Concept</th><th>OpenAI Agents SDK</th><th>Anthropic / research papers</th></tr></thead>
+          <tbody>
+            <tr><td>Full record of one run</td><td><code>trace</code> (composed of nested <code>spans</code>)</td><td><em>transcript</em> (also called <em>trace</em> or <em>trajectory</em>)</td></tr>
+            <tr><td>Final system result</td><td>Tool &amp; final output spans</td><td><em>outcome</em> (Anthropic); database goal state (τ-bench)</td></tr>
+            <tr><td>Conversation grouping</td><td><code>group_id</code> (chat thread ID)</td><td><code>task</code> with multiple <code>trials</code></td></tr>
+            <tr><td>Model-based scoring</td><td>LLM-as-a-judge</td><td><em>model-based grader</em> (Anthropic)</td></tr>
+            <tr><td>Favoring own outputs</td><td>(Self-preference)</td><td><em>self-enhancement bias</em> (MT-Bench)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Registering redaction as a separate observer processor—or logging raw prompts/tool outputs without stripping emails, keys, and tokens. One processor exception leaks raw data to the exporter.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Copy, redact, and drop-on-error inside the same application-owned exporter; keep sensitive capture disabled where policy requires; record IDs, timings, token counts, and error codes rather than raw secrets.</div>
+</section>
+
+<section class="chapter" id="golden">
+  <span class="num">03 / Datasets &amp; statistical power</span>
+  <h2>Golden sets: start from failures, size for signal.</h2>
+  <p class="prediction"><b>Predict:</b> With 50 eval cases and a 90% baseline pass rate, can you reliably tell a 5-point regression from noise?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="badges">
+        <span class="badge t-source">Start with 20–50 real failures: Anthropic</span>
+        <span class="badge t-computed">Wilson 95% CI &amp; two-sample power</span>
+        <span class="badge t-illustrative">Synthetic failure tickets</span>
+      </div>
+      <button type="button" class="btn-reset" data-reset="golden">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Presets</span><div class="presets preset-strip" id="gd-presets"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Golden set size (n)</span><div class="presets" id="gd-n"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Baseline pass rate</span><div class="presets" id="gd-p0"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Regression to detect</span><div class="presets" id="gd-drop"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Task mix</span><div class="presets" id="gd-mix"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Add logged failures</span><div class="presets" id="gd-tickets"></div></div>
+    <div class="svg-box"><svg id="gd-svg" viewBox="0 0 640 200" role="img" aria-label="Wilson 95% confidence intervals comparing baseline and regression across sample sizes 50, 200, and 800"></svg>
+      <div class="svg-legend">
+        <span><i class="dot" style="background:var(--good)"></i>Baseline p0 (95% Wilson CI)</span>
+        <span><i class="dot" style="background:var(--bad)"></i>Regressed p0 − Δ (95% Wilson CI)</span>
+      </div>
+    </div>
+    <div class="stats" id="gd-stats"></div>
+    <p class="small-note">Coverage across task types (buckets under 15% are flagged):</p>
+    <div id="gd-bars" class="hbars" aria-live="polite"></div>
+    <div id="gd-note" class="readout" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Waiting months for 1,000 curated examples before shipping evals—or treating a 3-point swing on 50 examples as a real win or regression. Also watch for <em>eval saturation</em> when a capability set nears 100%.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Start with 20–50 real production failures. Separate <em>regression evals</em> (near 100%, run on every change) from <em>capability evals</em> (hard tasks you climb), and grow the set as effect sizes shrink. See <a href="../online-experiments-visualized/#power">online power math</a> for live traffic.</div>
+</section>
+
+<section class="chapter" id="graders">
+  <span class="num">04 / Graders &amp; calibration</span>
+  <h2>Code checks, rubric judges, and judge biases.</h2>
+  <p class="prediction"><b>Predict:</b> If a judge marks almost every answer “pass” on an 80%-pass set, raw agreement stays near 80%. What happens to Cohen’s κ?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="badges">
+        <span class="badge t-source">3 grader types: Anthropic · Biases: MT-Bench &amp; OpenAI</span>
+        <span class="badge t-computed">Live Cohen’s κ</span>
+        <span class="badge t-illustrative">Synthetic 20-item &amp; 6-pair sets</span>
+      </div>
+      <button type="button" class="btn-reset" data-reset="graders">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Presets</span><div class="presets preset-strip" id="gr-presets"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Grader profile</span><div class="presets" id="gr-mode"></div></div>
+    <div id="gr-matrix"></div>
+    <div class="stats" id="gr-stats"></div>
+    <div id="gr-note" class="readout" aria-live="polite"></div>
+
+    <div class="sublab">
+      <div class="labhead">
+        <div class="badges">
+          <span class="badge t-source">MT-Bench (arXiv:2306.05685) &amp; OpenAI eval guide</span>
+          <span class="badge t-illustrative">Illustrative 6-pair scoring fixture</span>
+        </div>
+      </div>
+      <h3>Known LLM-as-a-judge biases</h3>
+      <p class="small-note">Toggle each bias to see how many of six synthetic pairwise verdicts flip away from the reference winner, then apply mitigations (position swapping, length rubric control, independent judge family).</p>
+      <div class="ctl-row"><span class="ctl-name">Bias toggles</span><div class="presets" id="jb-toggles"></div></div>
+      <div class="svg-box"><svg id="jb-svg" viewBox="0 0 640 164" role="img" aria-label="Pairwise verdict flips caused by position, length, and self-preference biases"></svg></div>
+      <div class="stats" id="jb-stats"></div>
+      <div class="tblwrap" id="jb-table"></div>
+    </div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Using raw percent agreement on an imbalanced set hides a rubber-stamp judge. Unmitigated LLM judges also reward longer answers, first-slot answers, and their own model family’s phrasing.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Use code-based graders wherever structure allows; use LLM judges only with clear pass/fail rubrics, position swapping, length controls, chain-of-thought before scoring, and periodic human calibration tracked with Cohen’s κ.</div>
+</section>
+
+<section class="chapter" id="gates">
+  <span class="num">05 / Eval gates in CI</span>
+  <h2>Repeat runs expose flakiness: pass^k vs pass@k.</h2>
+  <p class="prediction"><b>Predict:</b> A candidate passes 72% of trials. Across 3 trials, which metric looks shippable and which collapses?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="badges">
+        <span class="badge t-source">pass^k: τ-bench (arXiv:2406.12045) &amp; Anthropic</span>
+        <span class="badge t-computed">Live pass^k, pass@k &amp; Wilson 95% CI</span>
+        <span class="badge t-illustrative">Synthetic 80-task trial sets</span>
+      </div>
+      <button type="button" class="btn-reset" data-reset="gates">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Presets</span><div class="presets preset-strip" id="gt-presets"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Candidate change</span><div class="presets" id="gt-cand"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Metric mode</span><div class="presets" id="gt-metric"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Trials per task (k)</span><div class="presets" id="gt-k"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Answer threshold</span><div class="presets" id="gt-athr"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Safety floor</span><div class="presets" id="gt-sthr"></div></div>
+    <div id="gt-verdict" class="verdict-banner" aria-live="polite"></div>
+    <div class="svg-box"><svg id="gt-svg" viewBox="0 0 640 210" role="img" aria-label="Diverging pass@k and pass^k curves across k=1 to 8 trials"></svg>
+      <div class="svg-legend">
+        <span><i style="background:var(--sparse)"></i>pass@k (at least 1 succeeds)</span>
+        <span><i style="background:var(--dense)"></i>pass^k (all k succeed)</span>
+        <span><i style="background:var(--warn)"></i>Answer gate threshold</span>
+      </div>
+    </div>
+    <div class="stats" id="gt-stats"></div>
+    <div class="tblwrap" id="gt-table"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Shipping on a single noisy run or using <code>pass@k</code> for an autonomous customer-facing workflow. Retries mask inconsistency until users hit the failing path in production.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Match metric to product: <code>pass@k</code> when one success among several proposals is fine; <code>pass^k</code> when users expect consistency every time. Block when upper CI falls below threshold or safety drops; collect more tasks when the CI straddles the bar.</div>
+</section>
+
+<section class="chapter" id="monitoring">
+  <span class="num">06 / Online monitoring &amp; drift</span>
+  <h2>Alert rules trade false alarms against missed drift.</h2>
+  <p class="prediction"><b>Predict:</b> Raising the consecutive-day alert window from 1 day to 3 days stops a single spike from paging. What does it do to detection lag?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="badges">
+        <span class="badge t-computed">Computed · 40-run trade-off bank</span>
+        <span class="badge t-illustrative">Synthetic 30-day telemetry</span>
+      </div>
+      <button type="button" class="btn-reset" data-reset="monitoring">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Presets</span><div class="presets preset-strip" id="mn-presets"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Scenario</span><div class="presets" id="mn-scen"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Metric</span><div class="presets" id="mn-metric"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Threshold rule</span><div class="presets" id="mn-rule"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Consecutive window</span><div class="presets" id="mn-win"></div></div>
+    <div class="svg-box"><svg id="mn-svg" viewBox="0 0 640 210" role="img" aria-label="30-day monitoring time series with threshold line and alert markers"></svg>
+      <div class="svg-legend">
+        <span><i style="background:var(--sparse)"></i>Daily metric</span>
+        <span><i style="background:var(--warn)"></i>Alert threshold</span>
+        <span><i class="dot" style="background:var(--bad)"></i>Alert fired</span>
+      </div>
+    </div>
+    <div class="stats" id="mn-stats"></div>
+    <div id="mn-note" class="readout" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Single-day hair-trigger alerts cause pager fatigue so teams mute them; overly loose thresholds let schema changes, retry storms, and silent judge drops run for weeks.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Track error rate, cost per task, and a sampled judge score together with multi-day persistence windows. Route confirmed production anomalies straight back into your golden set (Chapter 03).</div>
+</section>
+
+<section class="chapter" id="chooser">
+  <span class="num">07 / Decision chooser</span>
+  <h2>Match eval depth to the agent’s risk profile.</h2>
+  <p class="prediction"><b>Predict:</b> What changes when an internal read-only helper becomes a customer-facing agent with irreversible writes?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="badges">
+        <span class="badge t-derived">Derived editorial rule table</span>
+        <span class="badge t-illustrative">Not vendor requirements</span>
+      </div>
+      <button type="button" class="btn-reset" data-reset="chooser">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Presets</span><div class="presets preset-strip" id="ch-presets"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Error consequence</span><div class="presets" id="ch-cons"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Side effects</span><div class="presets" id="ch-writes"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Answer shape</span><div class="presets" id="ch-shape"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Traffic volume</span><div class="presets" id="ch-traf"></div></div>
+    <div class="cards3" id="ch-cards"></div>
+    <div class="tblwrap" id="ch-table"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Applying heavyweight 8-trial human-reviewed gates to a low-stakes prototype stalls iteration—or applying lightweight spot checks to an irreversible write agent invites outages.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Make the risk tier and triggered rules explicit so teams know why a gate blocks a merge and when to step up coverage. Pair high-risk writes with <a href="../agent-guardrails-access-visualized/#approval">human approval tokens</a> and <a href="../agent-tools-skills-visualized/#writes">idempotency keys</a>.</div>
+</section>
+
+<section class="chapter" id="glossary">
+  <h2>A compact glossary</h2>
+  <dl class="glossary">
+    <div><dt id="g-trace">Trace</dt><dd>The end-to-end record of one agent workflow run, composed of nested spans (OpenAI Agents SDK).</dd></div>
+    <div><dt id="g-span">Span</dt><dd>One timed operation inside a trace (model call, tool call, guardrail, handoff, or custom step) linked by parent ID.</dd></div>
+    <div><dt id="g-transcript">Transcript</dt><dd>Anthropic’s term for the complete step-by-step record of a trial (messages, tool calls, intermediate results), also called trace or trajectory.</dd></div>
+    <div><dt id="g-outcome">Outcome</dt><dd>The final state left in the environment after a trial finishes, distinct from what the agent claims it did.</dd></div>
+    <div><dt id="g-golden-set">Golden set</dt><dd>A versioned collection of labelled tasks—ideally grown from real production failures—used to catch regressions and calibrate graders.</dd></div>
+    <div><dt id="g-grader">Grader</dt><dd>A check that scores part of a transcript or outcome: code-based, model-based (LLM judge), or human.</dd></div>
+    <div><dt id="g-cohens-kappa">Cohen’s κ</dt><dd>Agreement between two raters adjusted for agreement expected by chance; exposes rubber-stamp graders under class imbalance.</dd></div>
+    <div><dt id="g-pass-at-k">pass@k</dt><dd>Probability that an agent succeeds at least once in k independent attempts; rises as k grows.</dd></div>
+    <div><dt id="g-pass-power-k">pass^k</dt><dd>Probability that an agent succeeds on all k independent attempts; measures reliability and falls as k grows (τ-bench).</dd></div>
+    <div><dt id="g-capability-eval">Capability vs regression eval</dt><dd>Capability evals probe hard tasks with headroom to climb; regression evals guard working behavior near 100% pass rate.</dd></div>
+    <div><dt id="g-saturation">Eval saturation</dt><dd>When an agent passes nearly every solvable task in an eval, leaving no room to measure further improvements.</dd></div>
+    <div><dt id="g-drift">Drift</dt><dd>Gradual or sudden drop in live agent quality, error rate, or cost caused by shifting user inputs, upstream APIs, or model changes.</dd></div>
+  </dl>
+</section>
+
+<section class="chapter" id="sources">
+  <h2>Sources</h2>
+  <p class="muted">All sources below were fetched and checked on 21 December 2026. Synthetic runs, traces, costs, scores, and rule thresholds on this page are illustrative assumptions, not benchmark measurements.</p>
+  <ul class="sources-list">
+    <li><a href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents" rel="noopener">Anthropic: Demystifying evals for AI agents</a> (accessed 2026-12-21; <code>/engineering/demystifying-evals-for-ai-agents</code> redirects here) — tasks, trials, transcripts vs outcomes, three grader types, starting with 20–50 real failures, capability vs regression evals, eval saturation, Swiss cheese model, and <code>pass@k</code> vs <code>pass^k</code>.</li>
+    <li><a href="https://www.anthropic.com/research/building-effective-agents" rel="noopener">Anthropic: Building effective AI agents</a> (accessed 2026-12-21; <code>/engineering/building-effective-agents</code> redirects here) — ground truth from tool results at each step, human feedback checkpoints, and stopping conditions.</li>
+    <li><a href="https://openai.github.io/openai-agents-python/tracing/" rel="noopener">OpenAI Agents SDK: Tracing</a> (accessed 2026-12-21) — traces (<code>workflow_name</code>, <code>trace_id</code>, <code>group_id</code>, <code>metadata</code>), spans (<code>started_at</code>, <code>ended_at</code>, <code>parent_id</code>, <code>span_data</code>), <code>trace_include_sensitive_data</code>, approval-pause omission, keeping redaction inside the application-owned exporter, and Zero Data Retention behavior.</li>
+    <li><a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices" rel="noopener">OpenAI: Evaluation best practices</a> (accessed 2026-12-21) — eval-driven development, scoped tests, combining metrics with human judgment, LLM-as-a-judge position and verbosity biases, length control, and reasoning before scoring.</li>
+    <li><a href="https://developers.openai.com/api/docs/guides/evals" rel="noopener">OpenAI: Migrate from OpenAI Evals</a> (accessed 2026-12-21; <code>platform.openai.com/docs/guides/evals</code> redirects here) — documents the shutdown of the legacy OpenAI Evals API and dashboard on November 30, 2026, recommending Promptfoo and external evaluation workflows.</li>
+    <li><a href="https://arxiv.org/abs/2406.12045" rel="noopener">Yao et al. (2024): τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains</a> (arXiv:2406.12045, accessed 2026-12-21) — end-state database evaluation and the <code>pass^k</code> reliability metric over multiple trials.</li>
+    <li><a href="https://arxiv.org/abs/2306.05685" rel="noopener">Zheng et al. (2023): Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</a> (arXiv:2306.05685, accessed 2026-12-21) — position, verbosity, and self-enhancement biases, plus mitigations and human agreement analysis.</li>
+  </ul>
+</section>
+</main>
+</div>
+</body>
+</html>

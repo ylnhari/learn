@@ -897,9 +897,10 @@
         { path: 'explainers/agent-memory-visualized/', tag: '05 · Memory' },
         { path: 'explainers/agent-guardrails-access-visualized/', tag: '06 · Guardrails & access' },
         { path: 'explainers/agent-checkpointing-visualized/', tag: '07 · Checkpointing & replay' },
-        { path: 'system-design/investigation-agent/', tag: '08 · Investigation agent' },
-        { path: 'system-design/banking-qa-chatbot/', tag: '09 · Enterprise banking Q&A' },
-        { path: 'blog/2026-11-17-agentic-system-design/', tag: '10 · Design patterns' }
+        { path: 'explainers/agent-evals-observability-visualized/', tag: '08 · Evals & observability' },
+        { path: 'system-design/investigation-agent/', tag: '09 · Investigation agent' },
+        { path: 'system-design/banking-qa-chatbot/', tag: '10 · Enterprise banking Q&A' },
+        { path: 'blog/2026-11-17-agentic-system-design/', tag: '11 · Design patterns' }
       ]
     },
     {
