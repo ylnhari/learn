@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Guardrails and Access, Visualized</title>
+<meta name="description" content="Seven interactive views of guardrails, identity, access control, privacy thresholds, numeric verification and human approval for agents.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#layers">Skip to the layers</a>
+<div class="layout">
+<nav class="rail" id="rail" aria-label="Chapters">
+  <a href="#layers" class="on">01 · Layers</a>
+  <a href="#tripwires">02 · Tripwires</a>
+  <a href="#identity">03 · Identity</a>
+  <a href="#acls">04 · ACLs</a>
+  <a href="#suppression">05 · Suppression</a>
+  <a href="#numbers">06 · Numbers</a>
+  <a href="#approval">07 · Approval</a>
+  <a href="#glossary">Glossary</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<main>
+<header>
+  <span class="eyebrow">Agent design / the safety layer</span>
+  <h1>Guardrails and<br>Access, Visualized</h1>
+  <p class="lede">Let the model plan. Let the boundary decide.</p>
+  <p class="muted">Guardrails catch unsafe inputs and outputs. Access checks decide what a user may see or do. The tool layer—not a hopeful prompt—enforces both.</p>
+
+  <div class="hero-art">
+    <div class="hero-card"><span class="badge t-source">Source / OpenAI Agents SDK</span><strong>Tripwire</strong><p>A failed check can halt the run. Blocking saves work; parallel execution can reduce latency.</p></div>
+    <div class="hero-card"><span class="badge t-derived">Derived / tool boundary</span><strong>On behalf of</strong><p>The agent carries the user’s identity and entitlements. It is not a super-user with a friendly prompt.</p></div>
+  </div>
+
+  <div class="flow" aria-label="A guarded agent loop">
+    <span>Input</span><b aria-hidden="true">→</b><span>Plan</span><b aria-hidden="true">→</b><span>Tool check</span><b aria-hidden="true">→</b><span>Tool</span><b aria-hidden="true">→</b><span>Output</span>
+  </div>
+  <p><span class="badge t-illustrative">All rows, names, timings and counts are synthetic assumptions · results are computed live</span></p>
+  <button id="reset-all" type="button" class="reset">Reset all labs</button>
+  <details>
+    <summary>How to read the evidence</summary>
+    <p><span class="badge t-source">Source</span> a claim tied to a document below. <span class="badge t-derived">Derived</span> a design implication combined from sources. <span class="badge t-computed">Computed</span> calculated in your browser. <span class="badge t-illustrative">Illustrative</span> a synthetic assumption, not a benchmark.</p>
+    <p>OpenAI uses “input guardrail”, “output guardrail” and “tool guardrail”. Other systems may call similar checks validators, policy gates or interceptors. The boundary matters more than the label.</p>
+  </details>
+  <noscript><div class="failure"><strong>JavaScript is needed for the labs.</strong><p>Summary: place checks before model calls, around tool calls and before final output; enforce identity and ACLs in the tool layer; suppress small cells with complementary protection; verify every answer number; require approval for high-impact writes.</p></div></noscript>
+</header>
+
+<section class="chapter" id="layers">
+  <span class="num">01 / The loop</span>
+  <h2>Put each control where it can still stop harm.</h2>
+  <p class="prediction"><b>Predict:</b> Which layer can prevent a tool call from reaching the outside world?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-source">OpenAI distinguishes agent-level input/output checks from per-tool checks</span><span class="badge t-derived">Human approval and audit are product controls</span></div>
+    <div class="ctl-row"><span class="ctl-name">Inspect a layer</span><div class="presets" id="ly-pick"></div></div>
+    <div class="loop-visual" id="ly-visual" aria-label="Guarded agent loop"></div>
+    <div class="two2"><div class="card" id="ly-card"></div><div class="card" id="ly-boundary"></div></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Treating a prompt instruction as an access-control decision. A prompt can be ignored; a tool-layer deny can stop the request.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Draw the loop, name the boundary at each edge, and log the verdict with the identity and policy version.</div>
+</section>
+
+<section class="chapter" id="tripwires">
+  <span class="num">02 / Tripwires</span>
+  <h2>A check that trips should stop the run.</h2>
+  <p class="prediction"><b>Predict:</b> An input contains an injection. What work has already happened when the check fires?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-source">Blocking and parallel are execution modes, not quality scores</span><span class="badge t-illustrative">Assumed: check 160 ms · model 720 ms · tool 280 ms</span></div>
+    <div class="ctl-row"><span class="ctl-name">Input</span><div class="presets" id="tw-input"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Guardrail mode</span><div class="presets" id="tw-mode"></div></div>
+    <div class="runline" id="tw-run" aria-live="polite"></div>
+    <div class="stats" id="tw-stats"></div>
+    <div id="tw-note" class="readout" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Running the expensive model in parallel with a check that must pass first. A tripwire may arrive after tokens or side effects.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Block before risky or expensive work; use parallel checks only when the latency trade is acceptable and partial work is harmless.</div>
+</section>
+
+<section class="chapter" id="identity">
+  <span class="num">03 / On-behalf-of identity</span>
+  <h2>The agent inherits the user’s reach.</h2>
+  <p class="prediction"><b>Predict:</b> Alex and Mira ask the same question. Should the tool return the same documents?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-illustrative">Synthetic users and documents</span><span class="badge t-source">OWASP warns against a generic high-privilege identity</span></div>
+    <div class="ctl-row"><span class="ctl-name">Signed-in user</span><div class="presets" id="id-user"></div></div>
+    <div class="identity-flow" id="id-flow"></div>
+    <div class="readout" id="id-note" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Give the agent a service account that can read every team’s documents, then hope the prompt keeps it honest.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Pass the user identity to the tool, evaluate entitlements there, and make the deny path observable.</div>
+</section>
+
+<section class="chapter" id="acls">
+  <span class="num">04 / Access control</span>
+  <h2>Filter rows, columns and documents before the model sees them.</h2>
+  <p class="prediction"><b>Predict:</b> When Mira asks for “all roadmaps”, which rows survive an information barrier?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-computed">Synthetic rows from a seeded random stream</span><span class="badge t-derived">Row + column + document checks compose</span></div>
+    <div class="ctl-row"><span class="ctl-name">Query as</span><div class="presets" id="acl-user"></div></div>
+    <div class="tblwrap" id="acl-table"></div>
+    <div class="readout" id="acl-note" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Retrieve first, then ask the model to redact. Hidden rows and columns have already entered the model context.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Apply row, column and document policies in the query or tool layer; use default-deny semantics for missing policy.</div>
+</section>
+
+<section class="chapter" id="suppression">
+  <span class="num">05 / Small counts</span>
+  <h2>Suppress small cells—and their complements.</h2>
+  <p class="prediction"><b>Predict:</b> If a cell is hidden but its row total and siblings remain, can subtraction recover it?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-source">Threshold suppression is statistical disclosure control</span><span class="badge t-illustrative">The table is synthetic; k is a policy choice</span></div>
+    <div class="controls"><label>Threshold k <output id="sp-k-out">5</output><input id="sp-k" type="range" min="2" max="8" step="1" value="5"></label><label class="switch"><input id="sp-comp" type="checkbox"><span>Complementary suppression</span></label></div>
+    <div class="tblwrap" id="sp-table"></div>
+    <div class="stats" id="sp-stats"></div>
+    <div class="readout" id="sp-note" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Hide only the primary cell. A user can ask for a nearby total and subtract the visible cells.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Treat suppression as a release policy across related queries, not as a single-cell formatting trick; complement or perturb when needed.</div>
+</section>
+
+<section class="chapter" id="numbers">
+  <span class="num">06 / Numeric post-checks</span>
+  <h2>Every number in the answer needs a trace.</h2>
+  <p class="prediction"><b>Predict:</b> The tool returned 48 active, 7 queued and 55 total. Which answer should pass?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-computed">Numbers are parsed and compared in your browser</span><span class="badge t-illustrative">Synthetic tool output</span></div>
+    <div class="ctl-row"><span class="ctl-name">Draft answer</span><div class="presets" id="nm-mode"></div></div>
+    <div class="two2"><div class="card"><h3>Tool result</h3><p class="mono" id="nm-tool"></p></div><div class="card"><h3>Agent answer</h3><p class="mono" id="nm-answer"></p></div></div>
+    <div class="verdict" id="nm-verdict" aria-live="polite"></div>
+    <div class="stats" id="nm-stats"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Check that an answer “sounds right” while accepting a number that never appeared in a tool result.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Parse numeric claims, trace them to structured tool fields, and reject mismatches before rendering or acting on the answer.</div>
+</section>
+
+<section class="chapter" id="approval">
+  <span class="num">07 / Human approval</span>
+  <h2>Risk determines who gets the final say.</h2>
+  <p class="prediction"><b>Predict:</b> Which action should pause until a person approves the exact diff?</p>
+  <div class="lab">
+    <div class="labhead"><span class="badge t-derived">Risk tiers are an engineering policy, not a vendor standard</span><span class="badge t-illustrative">No real action is taken</span></div>
+    <div class="ctl-row"><span class="ctl-name">Proposed action</span><div class="presets" id="ap-action"></div></div>
+    <div id="ap-cards" class="cards3"></div>
+    <button id="ap-approve" type="button" class="approve">Approve this synthetic action</button>
+    <div class="readout" id="ap-note" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Let the model both choose and silently execute a high-impact action.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Show the exact target, identity, scope and diff; require an approval token at the tool boundary for medium-and-up risk.</div>
+</section>
+
+<section class="chapter" id="glossary">
+  <h2>A compact glossary</h2>
+  <dl class="glossary">
+    <div><dt>Guardrail</dt><dd>A check that validates input, tool arguments, tool results or final output.</dd></div>
+    <div><dt>Tripwire</dt><dd>A failed guardrail verdict that raises a stop condition for the run.</dd></div>
+    <div><dt>On-behalf-of</dt><dd>Passing the requesting user’s identity and entitlements to the downstream tool.</dd></div>
+    <div><dt>ACL</dt><dd>An access-control list or policy that limits a subject’s rows, columns or documents.</dd></div>
+    <div><dt>Information barrier</dt><dd>A policy boundary that prevents one group from seeing another group’s protected information.</dd></div>
+    <div><dt>Complementary suppression</dt><dd>Hiding additional cells or totals so a suppressed value cannot be recovered by subtraction.</dd></div>
+    <div><dt>Numeric post-check</dt><dd>A deterministic check that every numeric claim traces to an allowed structured result.</dd></div>
+    <div><dt>Approval token</dt><dd>A scoped, auditable authorization issued by a person for a proposed action.</dd></div>
+  </dl>
+</section>
+
+<section class="chapter" id="sources">
+  <h2>Sources</h2>
+  <p class="muted">Fetched and checked on 21 December 2026. The synthetic timings, rows, counts, risk tiers and examples on this page are assumptions, not measurements.</p>
+  <ul class="sources-list">
+    <li><a href="https://openai.github.io/openai-agents-python/guardrails/" rel="noopener">OpenAI Agents SDK: Guardrails</a> — input/output guardrails, tool boundaries, blocking vs parallel execution and tripwires.</li>
+    <li><a href="https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf" rel="noopener">OpenAI: A practical guide to building agents</a> — guardrails and layered agent design.</li>
+    <li><a href="https://www.anthropic.com/research/building-effective-agents" rel="noopener">Anthropic: Building effective agents</a> — programmatic gates, ground truth from tools and stopping conditions.</li>
+    <li><a href="https://www.anthropic.com/research/prompt-injection-defenses" rel="noopener">Anthropic: Mitigating the risk of prompt injections in browser use</a> — untrusted content can try to redirect agent behavior; safeguards are not a solved problem.</li>
+    <li><a href="https://genai.owasp.org/llmrisk/llm062025-excessive-agency/" rel="noopener">OWASP GenAI: LLM06:2025 Excessive Agency</a> — minimize functionality, permissions and autonomy; avoid generic high-privilege identities.</li>
+    <li><a href="https://www.postgresql.org/docs/current/ddl-rowsecurity.html" rel="noopener">PostgreSQL 19: Row Security Policies</a> — per-user row policies, default deny when enabled without a policy, and policy evaluation before query conditions.</li>
+    <li><a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-188.pdf" rel="noopener">NIST SP 800-188: De-Identifying Government Datasets</a> — statistical disclosure limitation and suppression as protection for sensitive cells.</li>
+  </ul>
+</section>
+</main>
+</div>
+</body>
+</html>

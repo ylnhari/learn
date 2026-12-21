@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data Access for Agents, Visualized</title>
+<meta name="description" content="How AI agents read documents and structured databases: RAG vs text-to-SQL vs semantic layers vs typed query tools, failure modes, ACL pre-filtering, row-level security, input validators, and hybrid question plans.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#approaches">Skip to approaches</a>
+<div class="layout">
+<nav class="rail" id="rail" aria-label="Chapters">
+  <a href="#approaches" class="on">01 · Four approaches</a>
+  <a href="#chooser">02 · Which path fits</a>
+  <a href="#text-to-sql">03 · Text-to-SQL failures</a>
+  <a href="#semantic-layer">04 · Semantic layer</a>
+  <a href="#typed-tools">05 · Typed query tools</a>
+  <a href="#access-control">06 · ACLs &amp; privacy</a>
+  <a href="#hybrid-questions">07 · Hybrid questions</a>
+  <a href="#glossary">Glossary</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<main>
+<header>
+  <span class="eyebrow">Agent design / data access</span>
+  <h1>Data Access for<br>Agents, Visualized</h1>
+  <p class="lede">Four ways an agent reads data, and where each one breaks.</p>
+  <p class="muted">RAG, text-to-SQL, semantic layers, and typed query tools answer different questions and fail differently. Seven chapters, each with a live simulator.</p>
+
+  <div class="hero-art">
+    <div class="hero-card">
+      <span class="badge t-source">Spider 2.0 · 632 enterprise tasks</span>
+      <strong>86.6% → 10.1% / 17.1%</strong>
+      <p>GPT-4o solves 86.6% on Spider 1.0, then drops to 10.1% (o1-preview: 17.1%) on Spider 2.0’s massive enterprise schemas. Chapter 03 shows why.</p>
+    </div>
+    <div class="hero-card">
+      <span class="badge t-illustrative">Illustrative · ACL top-k trap</span>
+      <strong>Post-filter vs pre-filter</strong>
+      <p>Filtering after top-k lets restricted documents crowd out permitted ones. Chapter 06 shows the recall drop and the fix.</p>
+    </div>
+  </div>
+
+  <div class="flow" aria-label="Data access pipeline">
+    <span>Question</span><b aria-hidden="true">→</b>
+    <span>Route &amp; validate</span><b aria-hidden="true">→</b>
+    <span>ACL pre-filter / RLS</span><b aria-hidden="true">→</b>
+    <span>Retrieve or query</span><b aria-hidden="true">→</b>
+    <span>Cited answer</span>
+  </div>
+
+  <p><span class="badge t-illustrative">Synthetic rows &amp; scores are seeded assumptions · every metric is computed live in your browser</span></p>
+  <details>
+    <summary>How to read the evidence and terminology</summary>
+    <p><span class="badge t-source">Source</span> a claim grounded in vendor docs or papers listed in Sources. <span class="badge t-computed">Computed</span> calculated live from deterministic synthetic tables or corpora. <span class="badge t-derived">Derived</span> deterministic routing or validation trace. <span class="badge t-illustrative">Illustrative</span> a seeded toy scenario, not a benchmark measurement.</p>
+    <p>Where vendors use different names for the same idea, the page notes both: OpenAI’s <em>File Search</em> and <em>Vector Stores</em> vs. Anthropic’s <em>Contextual Retrieval</em>; OpenAI’s <code>strict: true</code> JSON schemas vs. Anthropic’s <em>poka-yoke</em> tool interfaces; dbt’s <em>MetricFlow</em> vs. Cube’s headless <em>cubes</em> and <em>securityContext</em>.</p>
+  </details>
+
+  <noscript>
+    <div class="failure">
+      <strong>JavaScript is needed for the interactive simulators.</strong>
+      <p>Summary: use RAG with ACL pre-filtering for documents, typed query tools with allow-lists and row caps for exact lookups, a semantic layer for governed KPIs, guarded text-to-SQL only for ad-hoc exploration, database row-level security plus small-count suppression for tabular privacy, and parallel tool plans for hybrid doc + number questions.</p>
+    </div>
+  </noscript>
+</header>
+
+<section class="chapter" id="approaches">
+  <span class="num">01 / Approaches</span>
+  <h2>Four ways an agent reads your data.</h2>
+  <p class="prediction"><b>Predict:</b> Which path stops two prompts from inventing two formulas for “active customer”, and which fits policy prose?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="labhead-badges">
+        <span class="badge t-source">Retrieval, function tools, semantic layers &amp; SQL</span>
+        <span class="badge t-derived">Interactive fit matrix</span>
+      </div>
+      <button type="button" class="btn-reset" id="ap-reset">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Data access path</span><div class="presets" id="ap-pick"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Question type</span><div class="presets" id="ap-qtype"></div></div>
+    <div class="svg-wrap"><svg id="ap-svg" viewBox="0 0 400 132" role="img" aria-label="Selected data access path pipeline"></svg></div>
+    <div class="two2">
+      <div class="card" id="ap-detail"></div>
+      <div class="card" id="ap-fit"></div>
+    </div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Routing every question through one mechanism. RAG cannot sum rows reliably; raw text-to-SQL cannot read PDFs and invents KPI math.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Match the access path to data structure and determinism—and combine two paths when a question needs both prose rules and live numbers.</div>
+</section>
+
+<section class="chapter" id="chooser">
+  <span class="num">02 / Chooser</span>
+  <h2>Pick a question, trace the rule.</h2>
+  <p class="prediction"><b>Predict:</b> “What was Monthly Active Customers by tier in Q3?” Both text-to-SQL and a semantic layer produce SQL. Which should run?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="labhead-badges">
+        <span class="badge t-derived">Deterministic routing rules R1–R6</span>
+        <span class="badge t-illustrative">Editorial rules of thumb</span>
+      </div>
+      <button type="button" class="btn-reset" id="ch-reset">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Example question</span><div class="presets" id="ch-presets"></div></div>
+    <div class="question-box" id="ch-qtext"></div>
+    <div class="ctl-row"><span class="ctl-name">Source format</span><div class="presets" id="ch-src"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Exact ID lookup?</span><div class="presets" id="ch-exact"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Governed KPI?</span><div class="presets" id="ch-gov"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Query pattern</span><div class="presets" id="ch-pat"></div></div>
+    <div class="cards3" id="ch-out"></div>
+    <div class="tblwrap" id="ch-rules"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Leaving routing to vague prompt hints. The agent picks text-to-SQL for a governed metric on Tuesday and RAG on Wednesday.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Use a transparent rule table (or sharp, non-overlapping tool descriptions) so every question type hits the right layer predictably.</div>
+</section>
+
+<section class="chapter" id="text-to-sql">
+  <span class="num">03 / Text-to-SQL</span>
+  <h2>Four ways generated SQL lies quietly.</h2>
+  <p class="prediction"><b>Predict:</b> An LLM joins <code>orders</code> to <code>order_items</code> and runs <code>SUM(o.order_total)</code>. Syntax is valid. What happens to the total?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="labhead-badges">
+        <span class="badge t-computed" id="sql-data-badge">Computed live over seeded orders &amp; line items</span>
+        <span class="badge t-illustrative">Seeded synthetic schema</span>
+      </div>
+      <button type="button" class="btn-reset" id="sql-reset">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Failure mode</span><div class="presets" id="sql-mode"></div></div>
+    <div class="question-box" id="sql-q"></div>
+    <div class="svg-wrap"><svg id="sql-svg" viewBox="0 0 400 136" role="img" aria-label="Text-to-SQL error mechanism diagram"></svg></div>
+    <div class="stats" id="sql-stats"></div>
+    <p class="assumption-note" id="sql-assumption" hidden><span class="badge t-illustrative">Illustrative assumption</span> <span id="sql-assumption-text"></span></p>
+    <div class="two2">
+      <div class="card bad"><h3>Generated SQL (buggy)</h3><pre class="codebox" id="sql-wrong"></pre></div>
+      <div class="card ok"><h3>Corrected SQL</h3><pre class="codebox" id="sql-right"></pre></div>
+    </div>
+    <div class="tblwrap" id="sql-tbl"></div>
+    <div class="readout" id="sql-note" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Silent semantic bugs. The database returns HTTP 200 and a clean number, hiding a 3x join fan-out or missing status filter.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Keep text-to-SQL read-only, prune schemas, enforce row limits in SQL middleware, and replace recurring metric queries with a semantic layer.</div>
+</section>
+
+<section class="chapter" id="semantic-layer">
+  <span class="num">04 / Semantic layer</span>
+  <h2>One question, two formulas, one governed truth.</h2>
+  <p class="prediction"><b>Predict:</b> On 40 accounts, one SQL prompt counts web logins and another counts paid status—missing API-only enterprise accounts. How far apart are the counts?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="labhead-badges">
+        <span class="badge t-computed">Computed live over 40 synthetic workspaces</span>
+        <span class="badge t-source">MetricFlow / Cube centralized metric pattern</span>
+      </div>
+      <button type="button" class="btn-reset" id="sm-reset">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Query path</span><div class="presets" id="sm-mode"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Count trials as paid?</span><div class="presets" id="sm-trial"></div></div>
+    <div class="svg-wrap"><svg id="sm-svg" viewBox="0 0 400 254" role="img" aria-label="Active customer counts by plan tier across definitions"></svg></div>
+    <div class="stats" id="sm-stats"></div>
+    <div class="two2">
+      <div class="card"><h3>Active definition</h3><pre class="codebox" id="sm-def"></pre></div>
+      <div class="card" id="sm-explain"></div>
+    </div>
+    <div class="tblwrap" id="sm-tbl"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Metric drift. Each ad-hoc SQL prompt invents its own inclusion rules for trials, past-due accounts, and API-only customers.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Define metrics, joins, and filters once in a semantic layer (such as dbt MetricFlow or Cube) and expose those governed metrics to agents.</div>
+</section>
+
+<section class="chapter" id="typed-tools">
+  <span class="num">05 / Typed query tools</span>
+  <h2>Validate inputs before any query runs.</h2>
+  <p class="prediction"><b>Predict:</b> An agent sends <code>table="payroll_salaries"</code> or <code>limit=50000</code>. If limits only live in the system prompt, does the database stop it?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="labhead-badges">
+        <span class="badge t-derived">4-gate deterministic validator</span>
+        <span class="badge t-source">OpenAI strict schemas · Anthropic actionable errors</span>
+        <span class="badge t-illustrative">Simulated table counts</span>
+      </div>
+      <button type="button" class="btn-reset" id="tv-reset">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Example call</span><div class="presets" id="tv-presets"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Enforcement</span><div class="presets" id="tv-strict"></div></div>
+    <div class="controls">
+      <label>table<select id="tv-table"></select></label>
+      <label>region<select id="tv-region"></select></label>
+      <label>limit<select id="tv-limit"></select></label>
+      <label>date_from<select id="tv-date"></select></label>
+    </div>
+    <div class="gates" id="tv-gates"></div>
+    <div class="two2">
+      <div class="card"><h3>Tool response / error</h3><div class="readout" id="tv-msg" style="margin-top:0" aria-live="polite"></div></div>
+      <div class="card"><h3>SQL layer sees</h3><pre class="codebox" id="tv-sql"></pre></div>
+    </div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Prompt-only rules and opaque <code>Error 400</code> replies. Bad arguments either hit the database or leave the agent guessing on retry.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Use strict JSON Schemas, table/column allow-lists, hard row caps, parameterized binds, and actionable errors showing the valid format.</div>
+</section>
+
+<section class="chapter" id="access-control">
+  <span class="num">06 / Access control &amp; privacy</span>
+  <h2>Filter before ranking, enforce in the store.</h2>
+  <p class="prediction"><b>Predict:</b> Top-4 raw retrieval contains 3 executive memos and 1 support doc. If a Support Rep filters after top-k, how many results survive?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="labhead-badges">
+        <span class="badge t-computed">Computed over 12 ACL docs &amp; 28 SQL rows</span>
+        <span class="badge t-source">PostgreSQL RLS · OpenAI vector store filters</span>
+      </div>
+      <button type="button" class="btn-reset" id="ac-reset">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Caller role (tenant A)</span><div class="presets" id="ac-role"></div></div>
+    <div class="ctl-row"><span class="ctl-name">RAG ACL timing</span><div class="presets" id="ac-rag"></div></div>
+    <div class="ctl-row"><span class="ctl-name">SQL RLS policy</span><div class="presets" id="ac-rls"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Small-cell suppression</span><div class="presets" id="ac-sup"></div></div>
+    <div class="svg-wrap"><svg id="ac-svg" viewBox="0 0 400 206" role="img" aria-label="RAG top-k document ranking under no ACL, post-filter, and pre-filter"></svg></div>
+    <div class="stats" id="ac-stats"></div>
+    <div class="two2">
+      <div class="card"><h3>SQL team counts (tenant_a)</h3><div class="tblwrap" id="ac-sql-tbl" style="margin-top:6px"></div></div>
+      <div class="card" id="ac-note"></div>
+    </div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Post-filtering top-k starves authorized callers (or leaks if skipped), and un-suppressed small counts re-identify people in small teams.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Pre-filter document ACLs before vector/BM25 ranking, enforce database Row-Level Security (<code>USING</code>), and suppress aggregate cells below threshold. <em>Design guidance (our recommendation):</em> metadata filters narrow results; access control and multi-tenant isolation must still be enforced by the application.</div>
+</section>
+
+<section class="chapter" id="hybrid-questions">
+  <span class="num">07 / Hybrid questions</span>
+  <h2>Combine prose rules with live numbers.</h2>
+  <p class="prediction"><b>Predict:</b> “Did EMEA Enterprise breach our first-response SLA in Q4?” What happens if the agent calls only RAG or only a metric tool?</p>
+  <div class="lab">
+    <div class="labhead">
+      <div class="labhead-badges">
+        <span class="badge t-derived">Parallel plan &amp; deterministic verification</span>
+        <span class="badge t-illustrative">Synthetic policy + Q4 metrics</span>
+      </div>
+      <button type="button" class="btn-reset" id="hy-reset">Reset</button>
+    </div>
+    <div class="ctl-row"><span class="ctl-name">Hybrid question</span><div class="presets" id="hy-sc"></div></div>
+    <div class="ctl-row"><span class="ctl-name">Execution plan</span><div class="presets" id="hy-st"></div></div>
+    <div class="question-box" id="hy-q"></div>
+    <div class="svg-wrap"><svg id="hy-svg" viewBox="0 0 400 156" role="img" aria-label="Hybrid question execution plan and citation merge"></svg></div>
+    <div class="cards3" id="hy-steps"></div>
+    <div class="readout" id="hy-ans" aria-live="polite"></div>
+  </div>
+  <div class="failure"><strong>Failure mode:</strong> Single-tool answers force the LLM to invent either the policy threshold or the live metric, with no way to audit the comparison.</div>
+  <div class="decision"><strong>Engineering decision:</strong> Decompose hybrid questions into parallel ACL-filtered retrieval plus governed metric/query calls, compare thresholds in code, and cite both IDs.</div>
+</section>
+
+<section class="chapter" id="glossary">
+  <h2>A compact glossary</h2>
+  <dl class="glossary">
+    <div id="g-rag"><dt>RAG (Retrieval-Augmented Generation)</dt><dd>Retrieving relevant text passages from indexed documents via BM25, vector search, and metadata filters before generating an answer.</dd></div>
+    <div id="g-text-to-sql"><dt>Text-to-SQL</dt><dd>Having an LLM generate SQL queries directly from a natural-language question and database schema.</dd></div>
+    <div id="g-semantic-layer"><dt>Semantic Layer</dt><dd>A centralized modeling layer (e.g., MetricFlow or Cube) that defines metrics, entities, joins, and filters once and compiles governed SQL.</dd></div>
+    <div id="g-typed-tool"><dt>Typed Query Tool</dt><dd>A schema-enforced function wrapping parameterized queries with table allow-lists, format checks, and hard row caps.</dd></div>
+    <div id="g-join-fanout"><dt>Join Fan-Out</dt><dd>Row multiplication when joining a 1-side table (orders) to an N-side table (line items), silently inflating aggregates on the 1-side column.</dd></div>
+    <div id="g-metric-drift"><dt>Metric Drift</dt><dd>Two queries or prompts returning conflicting numbers for the same named KPI because they embed slightly different filters or joins.</dd></div>
+    <div id="g-acl-prefilter"><dt>ACL Pre-Filtering</dt><dd>Applying caller access-control predicates inside the search index before top-k ranking, preventing both data leaks and post-filter recall loss.</dd></div>
+    <div id="g-rls"><dt>Row-Level Security (RLS)</dt><dd>Database-enforced policies (such as PostgreSQL <code>CREATE POLICY ... USING</code>) that restrict visible rows per role or tenant regardless of the SQL query.</dd></div>
+    <div id="g-small-count"><dt>Small-Count Suppression</dt><dd>Masking or omitting aggregate counts below a minimum threshold (e.g., &lt; 5) so attackers cannot infer individuals in small cohorts.</dd></div>
+    <div id="g-hybrid-plan"><dt>Hybrid Question Plan</dt><dd>A workflow that runs document retrieval and structured querying in parallel, verifies comparisons deterministically, and cites both sources.</dd></div>
+  </dl>
+</section>
+
+<section class="chapter" id="sources">
+  <h2>Sources</h2>
+  <p class="muted">Fetched and verified on 21 December 2026. Synthetic schemas, row values, and document scores on this page are illustrative assumptions.</p>
+  <ul class="sources-list">
+    <li><a href="https://www.anthropic.com/engineering/building-effective-agents" rel="noopener">Anthropic: Building effective agents (workflows vs agents, Agent-Computer Interface, poka-yoke tool interfaces)</a></li>
+    <li><a href="https://www.anthropic.com/engineering/writing-tools-for-agents" rel="noopener">Anthropic: Writing effective tools for agents — with agents (task-shaped tools, pagination/caps, actionable validation errors)</a></li>
+    <li><a href="https://www.anthropic.com/news/contextual-retrieval" rel="noopener">Anthropic: Introducing Contextual Retrieval (contextual embeddings + BM25 reducing retrieval failures by 49%, and 67% with reranking)</a></li>
+    <li><a href="https://platform.openai.com/docs/guides/function-calling" rel="noopener">OpenAI: Function calling (strict: true JSON Schema enforcement for tool arguments)</a></li>
+    <li><a href="https://platform.openai.com/docs/guides/tools-file-search" rel="noopener">OpenAI: File Search (vector stores, hybrid search, ranking options, and metadata filtering)</a></li>
+    <li><a href="https://developers.openai.com/api/docs/guides/retrieval" rel="noopener">OpenAI: Retrieval guide (vector store file attributes and comparison/compound filter syntax)</a></li>
+    <li><a href="https://www.postgresql.org/docs/current/ddl-rowsecurity.html" rel="noopener">PostgreSQL Documentation: Row Security Policies (ENABLE ROW LEVEL SECURITY, default-deny, USING and WITH CHECK clauses)</a></li>
+    <li><a href="https://docs.getdbt.com/docs/build/about-metricflow" rel="noopener">dbt Labs: About MetricFlow &amp; the dbt Semantic Layer (YAML semantic models, entities, dimensions, and governed SQL compilation)</a></li>
+    <li><a href="https://cube.dev/docs/product/auth/context" rel="noopener">Cube Documentation: Security Context &amp; Access Control (JWT securityContext, row-level and member-level access policies, query_rewrite)</a></li>
+    <li><a href="https://spider2-sql.github.io/" rel="noopener">Lei et al.: Spider 2.0 (enterprise text-to-SQL benchmark: 632 tasks, 1,000+ column schemas, GPT-4o 10.1% and o1-preview 17.1% vs 86.6% on Spider 1.0)</a></li>
+  </ul>
+</section>
+</main>
+</div>
+</body>
+</html>

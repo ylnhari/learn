@@ -864,7 +864,7 @@
     },
     {
       id: 'gpu',
-      label: 'GPUs & Systems',
+      label: 'Scale Models Across GPUs',
       steps: [
         { path: 'explainers/number-formats-visualized/', tag: '01 · Start here' },
         { path: '3d/matmul-cube-3d/', tag: '02 · 3D tiling' },
@@ -875,7 +875,7 @@
     },
     {
       id: 'rag',
-      label: 'Search & Recommendation Systems',
+      label: 'Search and Recommendation Systems',
       steps: [
         { path: 'explainers/rag-visualized/', tag: '01 · Start here' },
         { path: 'explainers/vector-indexes-visualized/', tag: '02 · Vector indexes' },
@@ -893,10 +893,13 @@
         { path: 'explainers/agentic-ai-visualized/', tag: '01 · Start here' },
         { path: 'explainers/agent-context-management-visualized/', tag: '02 · Context management' },
         { path: 'explainers/agent-tools-skills-visualized/', tag: '03 · Tools & skills' },
-        { path: 'explainers/agent-checkpointing-visualized/', tag: '04 · Checkpointing & replay' },
-        { path: 'system-design/investigation-agent/', tag: '05 · Investigation agent' },
-        { path: 'system-design/banking-qa-chatbot/', tag: '06 · Enterprise banking Q&A' },
-        { path: 'blog/2026-11-17-agentic-system-design/', tag: '07 · Design patterns' }
+        { path: 'explainers/data-access-for-agents-visualized/', tag: '04 · Data access' },
+        { path: 'explainers/agent-memory-visualized/', tag: '05 · Memory' },
+        { path: 'explainers/agent-guardrails-access-visualized/', tag: '06 · Guardrails & access' },
+        { path: 'explainers/agent-checkpointing-visualized/', tag: '07 · Checkpointing & replay' },
+        { path: 'system-design/investigation-agent/', tag: '08 · Investigation agent' },
+        { path: 'system-design/banking-qa-chatbot/', tag: '09 · Enterprise banking Q&A' },
+        { path: 'blog/2026-11-17-agentic-system-design/', tag: '10 · Design patterns' }
       ]
     },
     {
@@ -1178,6 +1181,17 @@
     let width = 600;
     let height = 350;
     let hudTopPad = 50;
+    const pillState = new Map();
+    const PILL_ANG_OFFSETS = [0, 0.45, -0.45, 0.9, -0.9, 1.45, -1.45, 2.1, -2.1];
+    const PILL_POS_K = 7.5;
+    const PILL_ALPHA_K = 5.5;
+    const PILL_HYSTERESIS = 4.5;
+    const PILL_MAX_STEP = 9.5;
+    const PILL_ANG_COS = [1, 0.7071, 0, -0.7071, -1, -0.7071, 0, 0.7071];
+    const PILL_ANG_SIN = [0, 0.7071, 1, 0.7071, 0, -0.7071, -1, -0.7071];
+    let pillSnapPending = true;
+    let lastPillW = 0;
+    let lastPillH = 0;
 
     function measureHudTopPad() {
       if (!hudEl) {
@@ -1192,8 +1206,15 @@
 
     function resize() {
       const rect = viewport.getBoundingClientRect();
-      width = Math.max(260, Math.round(rect.width));
-      height = Math.max(220, Math.round(rect.height));
+      const nextW = Math.max(260, Math.round(rect.width));
+      const nextH = Math.max(220, Math.round(rect.height));
+      if (!lastPillW || Math.abs(nextW - lastPillW) > 24 || Math.abs(nextH - lastPillH) > 24) {
+        pillSnapPending = true;
+      }
+      width = nextW;
+      height = nextH;
+      lastPillW = width;
+      lastPillH = height;
       measureHudTopPad();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
@@ -1302,7 +1323,7 @@
         animT += dt;
       }
 
-      render();
+      render(dt);
 
       const needsAnim = !reducedMotion || Math.abs(targetMorph - morph) > 0.002 || Math.abs(velYaw) > 0.0004 || Math.abs(velPitch) > 0.0004;
       if (inView && !document.hidden && needsAnim) {
@@ -1320,7 +1341,7 @@
     }
 
     function drawOnce() {
-      render();
+      render(0);
       ensureLoop();
     }
 
@@ -1360,7 +1381,7 @@
       ctx.restore();
     }
 
-    function placeClusterPills(mtr, cy, sy, cp, sp) {
+    function placeClusterPills(mtr, cy, sy, cp, sp, dt) {
       const placed = [];
       ctx.save();
       ctx.font = '600 10.5px "JetBrains Mono", monospace';
@@ -1368,6 +1389,9 @@
 
       const pillH = 21;
       const dotR = 3.2;
+      const snapAll = reducedMotion || pillSnapPending;
+      const posFactor = snapAll ? 1 : (dt > 0 ? 1 - Math.exp(-dt * PILL_POS_K) : 0);
+      const alphaFactor = snapAll ? 1 : Math.min(0.13, dt > 0 ? 1 - Math.exp(-dt * PILL_ALPHA_K) : 0);
 
       const roundRectPath = (x, y, w, h, r) => {
         ctx.beginPath();
@@ -1391,104 +1415,326 @@
         return minClear;
       };
 
-      const clearOfPills = (rx, ry, rw, rh) => {
+      const rectSep = (rx, ry, rw, rh, p) => {
+        const sepX = Math.max(p.x - (rx + rw), rx - (p.x + p.w));
+        const sepY = Math.max(p.y - (ry + rh), ry - (p.y + p.h));
+        return (sepX < 0 && sepY < 0)
+          ? Math.max(sepX, sepY)
+          : Math.hypot(Math.max(0, sepX), Math.max(0, sepY));
+      };
+
+      const clearOfPills = (rx, ry, rw, rh, unplacedList) => {
         let minClear = Infinity;
         for (let i = 0; i < placed.length; i++) {
-          const p = placed[i];
-          const sepX = Math.max(p.x - (rx + rw), rx - (p.x + p.w));
-          const sepY = Math.max(p.y - (ry + rh), ry - (p.y + p.h));
-          const d = (sepX < 0 && sepY < 0)
-            ? Math.max(sepX, sepY)
-            : Math.hypot(Math.max(0, sepX), Math.max(0, sepY));
+          const d = rectSep(rx, ry, rw, rh, placed[i]);
           if (d < minClear) minClear = d;
+        }
+        if (unplacedList) {
+          for (let i = 0; i < unplacedList.length; i++) {
+            const d = rectSep(rx, ry, rw, rh, unplacedList[i]);
+            if (d < minClear) minClear = d;
+          }
         }
         return minClear;
       };
 
-      const list = CLUSTER_DEFS
-        .map(d => {
-          const cl = clusters[d.id];
-          const vis = activeFilterSet ? cl.items.filter(n => activeFilterSet.has(n.id)) : cl.items;
-          return { cl, vis };
-        })
-        .filter(entry => entry.vis.length > 0);
-      // Place front-most clusters first
-      const withProj = list.map(({ cl, vis }) => {
-        let sx = 0, sy = 0, depth = 0;
-        vis.forEach(n => { sx += n.sx; sy += n.sy; depth += n.depth; });
-        sx /= vis.length;
-        sy /= vis.length;
-        depth /= vis.length;
-        let maxR = 14;
-        vis.forEach(n => { maxR = Math.max(maxR, Math.hypot(n.sx - sx, n.sy - sy) + n.sr); });
-        return { cl, sx, sy, depth, maxR };
-      }).sort((a, b) => a.depth - b.depth);
+      const findClearPos = (rx, ry, prevX, prevY, w, h, minX, maxX, minY, maxY, hasPrev, unplacedList) => {
+        const boundMinY = hasPrev ? 8 : minY;
+        const cx0 = Math.max(minX, Math.min(maxX, rx));
+        const cy0 = Math.max(boundMinY, Math.min(maxY, ry));
+        if (clearOfPills(cx0, cy0, w, h, unplacedList) >= 1.0 && clearOfNodes(cx0, cy0, w, h) >= 0) return [cx0, cy0];
 
-      withProj.forEach(({ cl, sx, sy, maxR }) => {
-        const textW = ctx.measureText(cl.label).width;
-        const pillW = Math.ceil(textW + 22);
+        let bestX = cx0;
+        let bestY = cy0;
+        let bestCost = Infinity;
 
-        const vx = sx - mtr.cx;
-        const vy = sy - mtr.cy;
-        const baseAng = (Math.abs(vx) < 4 && Math.abs(vy) < 4) ? -Math.PI / 2 : Math.atan2(vy, vx);
+        const evalCand = (tx, ty) => {
+          const x = Math.max(minX, Math.min(maxX, tx));
+          const y = Math.max(boundMinY, Math.min(maxY, ty));
+          const pc = clearOfPills(x, y, w, h, unplacedList);
+          const nc = clearOfNodes(x, y, w, h);
+          const step = hasPrev ? Math.hypot(x - prevX, y - prevY) : 0;
+          const stepPen = (hasPrev && step > 10.5) ? (step - 10.5) * 80 : 0;
+          const pillPen = pc < 0 ? -pc * 400 : (pc < 1.0 ? (1.0 - pc) * 20 : 0);
+          const nodePen = nc < 0 ? -nc * 4 : 0;
+          const topPen = y < minY ? (minY - y) * 0.5 : 0;
+          const cost = pillPen + stepPen + nodePen + topPen + Math.hypot(x - cx0, y - cy0) * 0.4;
+          if (cost < bestCost) {
+            bestCost = cost;
+            bestX = x;
+            bestY = y;
+          }
+        };
 
-        const cands = [];
-        const angOffsets = [0, 0.45, -0.45, 0.9, -0.9, 1.45, -1.45, 2.1, -2.1];
-        const distMults = [maxR + 12, maxR + 16 + pillW * 0.25, maxR + 30 + pillW * 0.3];
-        distMults.forEach(dist => {
-          angOffsets.forEach(da => {
-            const a = baseAng + da;
-            const cx = sx + Math.cos(a) * dist;
-            const cy = sy + Math.sin(a) * dist;
-            const rx = Math.max(8, Math.min(width - pillW - 8, cx - pillW / 2));
-            const ry = Math.max(mtr.topPad, Math.min(height - pillH - 8, cy - pillH / 2));
-            cands.push({ rx, ry, dist });
-          });
-        });
+        evalCand(cx0, cy0);
+        if (hasPrev) evalCand(prevX, prevY);
 
-        let best = cands[0];
-        let bestScore = -Infinity;
-        for (let i = 0; i < cands.length; i++) {
-          const c = cands[i];
-          const nc = clearOfNodes(c.rx, c.ry, pillW, pillH);
-          const pc = clearOfPills(c.rx, c.ry, pillW, pillH);
-          const overlapPenalty = (nc < 0 ? nc * 18 : 0) + (pc < 6 ? (pc - 6) * 20 : 0);
-          const score = Math.min(nc, 14) + Math.min(pc, 14) * 0.8 - c.dist * 0.06 + overlapPenalty;
-          if (score > bestScore) {
-            bestScore = score;
-            best = c;
+        for (let i = 0; i < placed.length; i++) {
+          const p = placed[i];
+          const ox = Math.min(cx0 + w, p.x + p.w) - Math.max(cx0, p.x);
+          const oy = Math.min(cy0 + h, p.y + p.h) - Math.max(cy0, p.y);
+          if (ox > -2 && oy > -2) {
+            evalCand(p.x - w - 2, cy0);
+            evalCand(p.x + p.w + 2, cy0);
+            evalCand(cx0, p.y - h - 2);
+            evalCand(cx0, p.y + p.h + 2);
+          }
+        }
+        if (unplacedList) {
+          for (let i = 0; i < unplacedList.length; i++) {
+            const p = unplacedList[i];
+            const ox = Math.min(cx0 + w, p.x + p.w) - Math.max(cx0, p.x);
+            const oy = Math.min(cy0 + h, p.y + p.h) - Math.max(cy0, p.y);
+            if (ox > -2 && oy > -2) {
+              evalCand(p.x - w - 2, cy0);
+              evalCand(p.x + p.w + 2, cy0);
+              evalCand(cx0, p.y - h - 2);
+              evalCand(cx0, p.y + p.h + 2);
+            }
           }
         }
 
-        placed.push({ x: best.rx, y: best.ry, w: pillW, h: pillH });
+        const radii = hasPrev ? [3, 6, 9, 10.5] : [6, 14, 24, 36, 50, 66, 84];
+        const baseCx = hasPrev ? prevX : cx0;
+        const baseCy = hasPrev ? prevY : cy0;
+        for (let ri = 0; ri < radii.length; ri++) {
+          const rad = radii[ri];
+          for (let ai = 0; ai < 8; ai++) {
+            evalCand(baseCx + PILL_ANG_COS[ai] * rad, baseCy + PILL_ANG_SIN[ai] * rad);
+          }
+          if (bestCost < 25) break;
+        }
+        return [bestX, bestY];
+      };
 
-        // Draw crisp pill
+      const drawPill = (rx, ry, pillW, pillH, alpha, scale, cl) => {
+        if (alpha <= 0.005) return;
         const r = pillH / 2;
-        roundRectPath(best.rx, best.ry, pillW, pillH, r);
+        const scaled = scale < 0.999;
+        if (scaled) {
+          const cx = rx + pillW / 2;
+          const cy = ry + pillH / 2;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(scale, scale);
+          ctx.translate(-cx, -cy);
+        }
+        roundRectPath(rx, ry, pillW, pillH, r);
         ctx.fillStyle = pal.surface;
-        ctx.globalAlpha = 0.92;
+        ctx.globalAlpha = 0.92 * alpha;
         ctx.fill();
         ctx.lineWidth = 1;
         ctx.strokeStyle = pal.line;
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = alpha;
         ctx.stroke();
 
         // Colored dot
         ctx.beginPath();
-        ctx.arc(best.rx + 10, best.ry + pillH / 2, dotR, 0, Math.PI * 2);
+        ctx.arc(rx + 10, ry + pillH / 2, dotR, 0, Math.PI * 2);
         ctx.fillStyle = pal[cl.colorKey];
+        ctx.globalAlpha = alpha;
         ctx.fill();
 
         // High-contrast label text
         ctx.fillStyle = pal[cl.lblKey];
+        ctx.globalAlpha = alpha;
         ctx.textAlign = 'left';
-        ctx.fillText(cl.label, best.rx + 17, best.ry + pillH / 2 + 0.5);
+        ctx.fillText(cl.label, rx + 17, ry + pillH / 2 + 0.5);
+        if (scaled) {
+          ctx.restore();
+        }
+      };
+
+      const activeIds = new Set();
+      const withProj = [];
+      for (let i = 0; i < CLUSTER_DEFS.length; i++) {
+        const cl = clusters[CLUSTER_DEFS[i].id];
+        if (!cl.items.length) continue;
+        const vis = activeFilterSet ? cl.items.filter(n => activeFilterSet.has(n.id)) : cl.items;
+        if (!vis.length) continue;
+        activeIds.add(cl.id);
+        let sx = 0, sy = 0, depth = 0;
+        for (let k = 0; k < vis.length; k++) {
+          sx += vis[k].sx;
+          sy += vis[k].sy;
+          depth += vis[k].depth;
+        }
+        sx /= vis.length;
+        sy /= vis.length;
+        depth /= vis.length;
+        let maxR = 14;
+        for (let k = 0; k < vis.length; k++) {
+          maxR = Math.max(maxR, Math.hypot(vis[k].sx - sx, vis[k].sy - sy) + vis[k].sr);
+        }
+        withProj.push({ cl, sx, sy, depth, maxR });
+      }
+      // Place front-most clusters first
+      withProj.sort((a, b) => a.depth - b.depth);
+
+      const unplacedList = [];
+
+      for (let idx = 0; idx < withProj.length; idx++) {
+        const { cl, sx, sy, depth, maxR } = withProj[idx];
+        const textW = ctx.measureText(cl.label).width;
+        const pillW = Math.ceil(textW + 22);
+        const minX = 8;
+        const maxX = Math.max(minX, width - pillW - 8);
+        const minY = mtr.topPad;
+        const maxY = Math.max(minY, height - pillH - 8);
+
+        let st = pillState.get(cl.id);
+        if (!st) {
+          st = {
+            x: 0, y: 0, w: pillW, h: pillH,
+            alpha: 0, scale: 0.92,
+            hasPos: false, slotDa: -1, slotDist: -1,
+            cl
+          };
+          pillState.set(cl.id, st);
+        }
+        st.w = pillW;
+        st.h = pillH;
+        st.cl = cl;
+
+        const useStayBias = st.hasPos && !snapAll && st.alpha > 0.01;
+        const vx = sx - mtr.cx;
+        const vy = sy - mtr.cy;
+        const baseAng = (Math.abs(vx) < 4 && Math.abs(vy) < 4) ? -Math.PI / 2 : Math.atan2(vy, vx);
+
+        const d0 = maxR + 12;
+        const d1 = maxR + 16 + pillW * 0.25;
+        const d2 = maxR + 30 + pillW * 0.3;
+
+        let bestRx = 0, bestRy = 0, bestDa = 0, bestDist = 0, bestScore = -Infinity;
+        let prevRx = 0, prevRy = 0, prevScore = -Infinity, hasPrevSlot = false;
+
+        unplacedList.length = 0;
+        if (!snapAll) {
+          for (let j = idx + 1; j < withProj.length; j++) {
+            const ost = pillState.get(withProj[j].cl.id);
+            if (ost && ost.hasPos && ost.alpha > 0.01) {
+              unplacedList.push({ x: ost.x, y: ost.y, w: ost.w, h: ost.h });
+            }
+          }
+          pillState.forEach((ost, cid) => {
+            if (!activeIds.has(cid) && ost.hasPos && ost.alpha > 0.02) {
+              unplacedList.push({ x: ost.x, y: ost.y, w: ost.w, h: ost.h });
+            }
+          });
+        }
+
+        for (let di = 0; di < 3; di++) {
+          const dist = di === 0 ? d0 : (di === 1 ? d1 : d2);
+          for (let ai = 0; ai < PILL_ANG_OFFSETS.length; ai++) {
+            const a = baseAng + PILL_ANG_OFFSETS[ai];
+            const pcx = sx + Math.cos(a) * dist;
+            const pcy = sy + Math.sin(a) * dist;
+            const rx = Math.max(minX, Math.min(maxX, pcx - pillW / 2));
+            const ry = Math.max(minY, Math.min(maxY, pcy - pillH / 2));
+            const nc = clearOfNodes(rx, ry, pillW, pillH);
+            const pc = clearOfPills(rx, ry, pillW, pillH, unplacedList);
+            const overlapPenalty = (nc < 0 ? nc * 18 : 0) + (pc < 6 ? (pc - 6) * 20 : 0);
+            const stayPenalty = useStayBias ? Math.hypot(rx - st.x, ry - st.y) * 0.18 : 0;
+            const score = Math.min(nc, 14) + Math.min(pc, 14) * 0.8 - dist * 0.06 + overlapPenalty - stayPenalty;
+
+            if (useStayBias && ai === st.slotDa && di === st.slotDist) {
+              prevRx = rx;
+              prevRy = ry;
+              prevScore = score;
+              hasPrevSlot = true;
+            }
+            if (score > bestScore) {
+              bestScore = score;
+              bestRx = rx;
+              bestRy = ry;
+              bestDa = ai;
+              bestDist = di;
+            }
+          }
+        }
+
+        if (hasPrevSlot && (bestDa !== st.slotDa || bestDist !== st.slotDist) && bestScore <= prevScore + PILL_HYSTERESIS) {
+          bestRx = prevRx;
+          bestRy = prevRy;
+          bestDa = st.slotDa;
+          bestDist = st.slotDist;
+        }
+        st.slotDa = bestDa;
+        st.slotDist = bestDist;
+
+        const depthNorm = Math.max(0, Math.min(1, (1 - depth) * 0.5));
+        const targetAlpha = reducedMotion ? 1 : (0.85 + 0.15 * depthNorm);
+
+        let nextX, nextY;
+        const wasHidden = !st.hasPos || snapAll || st.alpha <= 0.01;
+        if (wasHidden) {
+          nextX = bestRx;
+          nextY = bestRy;
+          st.hasPos = true;
+          if (snapAll) {
+            st.alpha = targetAlpha;
+          } else {
+            st.alpha = Math.min(1, Math.max(0, st.alpha + (targetAlpha - st.alpha) * alphaFactor));
+          }
+        } else {
+          let stepX = (bestRx - st.x) * posFactor;
+          let stepY = (bestRy - st.y) * posFactor;
+          const stepLen = Math.hypot(stepX, stepY);
+          if (stepLen > PILL_MAX_STEP) {
+            const s = PILL_MAX_STEP / stepLen;
+            stepX *= s;
+            stepY *= s;
+          }
+          nextX = st.x + stepX;
+          nextY = st.y + stepY;
+          st.alpha = Math.min(1, Math.max(0, st.alpha + (targetAlpha - st.alpha) * alphaFactor));
+        }
+
+        const resolved = findClearPos(nextX, nextY, st.x, st.y, pillW, pillH, minX, maxX, minY, maxY, !wasHidden, unplacedList);
+        st.x = resolved[0];
+        st.y = resolved[1];
+        st.scale = reducedMotion ? 1 : (0.92 + 0.08 * st.alpha);
+
+        placed.push({ x: st.x, y: st.y, w: pillW, h: pillH });
+        drawPill(st.x, st.y, pillW, pillH, st.alpha, st.scale, cl);
+      }
+
+      // Fade out hidden clusters instead of popping them out
+      const clearHiddenState = (st) => {
+        st.alpha = 0;
+        st.scale = 0.92;
+        st.hasPos = false;
+        st.slotDa = -1;
+        st.slotDist = -1;
+      };
+      pillState.forEach((st, cid) => {
+        if (activeIds.has(cid)) return;
+        if (reducedMotion || snapAll || st.alpha <= 0.01) {
+          clearHiddenState(st);
+          return;
+        }
+        st.alpha = Math.max(0, st.alpha + (0 - st.alpha) * alphaFactor);
+        if (st.alpha <= 0.01) {
+          clearHiddenState(st);
+          return;
+        }
+        st.scale = 0.92 + 0.08 * st.alpha;
+        const minX = 8;
+        const maxX = Math.max(minX, width - st.w - 8);
+        const minY = mtr.topPad;
+        const maxY = Math.max(minY, height - st.h - 8);
+        const resolved = findClearPos(st.x, st.y, st.x, st.y, st.w, st.h, minX, maxX, minY, maxY, true);
+        st.x = resolved[0];
+        st.y = resolved[1];
+        placed.push({ x: st.x, y: st.y, w: st.w, h: st.h });
+        drawPill(st.x, st.y, st.w, st.h, st.alpha, st.scale, st.cl);
       });
 
+      pillSnapPending = false;
       ctx.restore();
     }
 
-    function render() {
+    function render(dt) {
       ctx.clearRect(0, 0, width, height);
 
       const cy = Math.cos(yaw), sy = Math.sin(yaw);
@@ -1632,7 +1878,7 @@
       }
 
       // Readable cluster pills placed outside their cluster, never colliding with dots or each other
-      placeClusterPills(mtr, cy, sy, cp, sp);
+      placeClusterPills(mtr, cy, sy, cp, sp, dt);
     }
 
     function hitTest(clientX, clientY) {
@@ -1803,6 +2049,7 @@
       velPitch = 0;
       pinned = null;
       hovered = null;
+      pillSnapPending = true;
       showTip(null, false);
       setMode('3d');
     });
