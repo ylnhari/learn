@@ -114,9 +114,9 @@
     if (d.kind === 'pct') rows.push(['“%”', 'unit:percent_of_weight', 'Glossary · exact']);
     if (d.kind === 'list') rows.push(['“funds”', 'entity_type:fund', 'Entity registry · exact']);
     if (d.kind === 'pct') rows.push(['“Fund Y”', 'fund:Y-001', 'Entity registry · exact']);
-    rows.push(['“P/E”', 'metric:pe_ratio v3', 'Synonym map · 0.98']);
+    rows.push(['“P/E”', 'metric:pe_ratio v3', 'Synonym map · <span class="badge t-illustrative">0.98 illustrative</span>']);
     rows.push([`“above ${d.thr}”`, `predicate pe_ratio > ${d.thr.toFixed(1)}`, 'Ratio, no unit conversion']);
-    if (d.shock) rows.push(['“critical market conditions”', 'scenario:critical_market v2', 'Scenario catalog · fuzzy 0.91 · EPS −30%, prices held']);
+    if (d.shock) rows.push(['“critical market conditions”', 'scenario:critical_market v2', 'Scenario catalog · fuzzy <span class="badge t-illustrative">0.91 illustrative</span> · EPS −30%, prices held']);
     return rows;
   }
 
@@ -146,7 +146,7 @@
     'Reads semantic views only, never raw tables',
     'Read-only database role',
     'LIMIT ≤ 500 rows',
-    'Dry-run scan 0.4 MB ≤ 50 MB cap',
+    'Dry-run scan <span class="badge t-illustrative">0.4 MB ≤ 50 MB illustrative cap</span>',
     'Entitlement predicate injected by the tool'
   ];
 
@@ -188,7 +188,7 @@
     let left = '', right = '';
     if (st === 1) {
       left = `<h4>Terms resolved before any query</h4><table class="mini-tbl"><tr><th>Phrase</th><th>Resolves to</th><th>How</th></tr>${sqResolveRows(d).map(r => `<tr><td>${r[0]}</td><td><code>${esc(r[1])}</code></td><td>${r[2]}</td></tr>`).join('')}</table>`;
-      right = `<h4>Why it matters</h4><p>“%”, the threshold and the market condition are governed definitions, not model guesses. Confidence below 0.85 triggers a clarifying question instead of a query.</p>`;
+      right = `<h4>Why it matters</h4><p>“%”, the threshold and the market condition are governed definitions, not model guesses. Confidence below <span class="badge t-illustrative">0.85 illustrative</span> triggers a clarifying question instead of a query.</p>`;
     } else if (st === 2) {
       left = `<h4>Semantic-layer plan</h4><table class="mini-tbl">${sqPlan(d).map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</table>`;
       right = `<h4>Why it matters</h4><p>The plan is built from catalog entries. The model chooses metric, filter and scenario; it never writes the formula.</p>`;
@@ -211,7 +211,7 @@
       [e.main || '–', e.mainLabel || 'Result', 'good'],
       [e.cov, d.kind === 'list' ? 'Visibility' : 'Coverage', ''],
       ['v3' + (d.shock ? ' · s2' : ''), 'Metric · scenario version', ''],
-      ['0.4 MB', 'Dry-run scan', '']
+      ['0.4 MB', '<span class="badge t-illustrative">Illustrative</span> Dry-run scan', '']
     ]);
   }
 

@@ -80,7 +80,7 @@
 
   <div class="meta">
     <span>18 sections</span>
-    <span>5 core interactives</span>
+    <span>16 interactive labs/widgets</span>
     <span>5 mini-labs</span>
     <span>Functional architecture</span>
     <span>First 5 min cheat sheet</span>
@@ -90,7 +90,7 @@
 <noscript>
   <div class="case-card">
     <b>JavaScript is turned off.</b>
-    <p class="case-desc">All 18 functional sections, the NFR table, structured vs. RAG rules, <code>pe_ratio = price / eps_ttm</code> weighted harmonic mean proof (<code>18.18x</code> vs. naive <code>55.00x</code>), 8 tool kinds, 6 context slots, 6 checkpoint types, the 9-step Fund Y vs. benchmark trace, and the 10-bullet cheat sheet remain readable below. Interactive simulators require JavaScript.</p>
+    <p class="case-desc">The static design narrative, NFR table, structured-vs-RAG rules, metric catalog, governance guidance, and 10-bullet cheat sheet remain readable below. Interactive labs, routing controls, and simulators require JavaScript.</p>
   </div>
 </noscript>
 
@@ -178,6 +178,7 @@
 <section id="architecture">
   <div class="sh"><span class="n">02</span><h2>Architecture</h2></div>
   <p class="cap">Gateway, router, division agents with skills, typed tools, governed data.</p>
+  <p class="predict"><b>Predict:</b> Where must caller identity travel so a shared tool cannot cross a division boundary?</p>
 
   <div class="arch-pillars">
     <div><span>1. Gateway</span><b>SSO + Identity + Input Guardrails</b></div>
@@ -215,10 +216,11 @@
 <section id="structured-qa">
   <div class="sh"><span class="n">03</span><h2>Structured questions, end to end</h2></div>
   <p class="cap">Most questions are numbers with conditions. Pick one and step through how its terms become governed SQL.</p>
+  <p class="predict"><b>Predict:</b> What should happen before a natural-language question becomes SQL?</p>
 
   <div class="lab" id="sq-lab">
     <div class="lab-head">
-      <span class="badge t-computed">Interactive</span>
+      <span class="badge t-computed">Interactive</span><span class="badge t-illustrative">Illustrative constants</span>
       <b>Question → resolved terms → semantic layer → governed SQL → answer</b>
       <div class="preset-group">
         <button id="sq-prev" type="button">◀ Prev</button>
@@ -244,6 +246,7 @@
 <section id="hr-qa">
   <div class="sh"><span class="n">04</span><h2>Sensitive structured data: HR counts</h2></div>
   <p class="cap">Salary is structured and sensitive. The agent answers counts, never individuals, and only for entitled callers.</p>
+  <p class="predict"><b>Predict:</b> How should the answer change when the caller lacks the aggregate entitlement or the count is below five?</p>
   <div class="lab" id="hr-lab">
     <div class="lab-head"><span class="badge t-computed">Interactive</span><b>“How many in my firm earn more than X at level Y?”</b>
       <div class="preset-group">
@@ -272,6 +275,7 @@
 <section id="expert-routing">
   <div class="sh"><span class="n">05</span><h2>Whom should I contact? Directory routing</h2></div>
   <p class="cap">A people question is still a structured query: coverage, role, branch, availability. Policy documents add the barriers.</p>
+  <p class="predict"><b>Predict:</b> What evidence should determine a contact recommendation instead of model memory?</p>
   <div class="lab" id="ex-lab">
     <div class="lab-head"><span class="badge t-computed">Interactive</span><b>“I want to invest in country Z. Whom should I contact?”</b>
       <div class="preset-group">
@@ -299,10 +303,11 @@
 <section id="data-split">
   <div class="sh"><span class="n">06</span><h2>Structured vs. unstructured data</h2></div>
   <p class="cap">A number or filterable fact is a query. An explanation or rule is retrieval.</p>
+  <p class="predict"><b>Predict:</b> Which questions belong in typed tools, guarded SQL, or permissioned document retrieval?</p>
 
   <div class="split-rule-grid">
     <article class="rule-card good-card">
-      <span class="badge t-computed">STRUCTURED · TOP 80%</span>
+      <span class="badge t-illustrative">STRUCTURED · TOP 80%</span>
       <h3>Typed Query Tools</h3>
       <p>Certified KPIs (<code>pe_ratio</code>, AUM, VaR, CET1) hit parameterized <a class="gl" href="#g-semantic-layer">semantic layer</a> tools with pre-joined views, canonical formulas, and row-level security.</p>
     </article>
@@ -362,7 +367,7 @@
 
   <div class="lab" id="route-lab">
     <div class="lab-head">
-      <span class="badge t-illustrative">Interactive 1</span>
+      <span class="badge t-illustrative">Interactive 6</span>
       <b>Structured vs. Text-to-SQL vs. RAG vs. Hybrid Chooser</b>
       <button id="route-reset" type="button">Reset</button>
     </div>
@@ -377,6 +382,7 @@
 <section id="terminology">
   <div class="sh"><span class="n">07</span><h2>Terminology, glossary &amp; knowledge graph</h2></div>
   <p class="cap">Resolve terms first, before any plan or query.</p>
+  <p class="predict"><b>Predict:</b> What should the system do when one phrase has different meanings across divisions?</p>
 
   <div class="data-grid">
     <article>
@@ -411,7 +417,7 @@
 
   <div class="lab" id="term-lab">
     <div class="lab-head">
-      <span class="badge t-computed">Interactive 2</span>
+      <span class="badge t-computed">Interactive 7</span>
       <b><code>resolve_terms</code> Pipeline &amp; Division-Scoped Sense Resolver</b>
       <button id="term-reset" type="button">Reset</button>
     </div>
@@ -437,6 +443,7 @@
 <section id="metric-catalog">
   <div class="sh"><span class="n">08</span><h2>Metric catalog</h2></div>
   <p class="cap">The model never remembers a formula. It fetches the governed definition.</p>
+  <p class="predict"><b>Predict:</b> Why can a portfolio P/E not be computed by averaging holding P/Es?</p>
 
   <div class="lab sysdiag">
     <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Metric catalog: how one definition reaches every answer</b></div>
@@ -495,6 +502,7 @@
 <section id="skills">
   <div class="sh"><span class="n">09</span><h2>Skills &amp; progressive disclosure</h2></div>
   <p class="cap">Show lightweight headers first. Load full instructions only on a match.</p>
+  <p class="predict"><b>Predict:</b> What grows faster when every division skill is loaded eagerly: capability or prompt waste?</p>
 
   <div class="lab sysdiag">
     <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Skill registry: what is exposed to the model, and when</b></div>
@@ -535,7 +543,7 @@
 
   <div class="vs-grid">
     <article class="rule-card good-card">
-      <span class="badge t-computed">SKILL</span>
+      <span class="badge t-illustrative">Illustrative latency</span>
       <h3>In-Context Domain Module</h3>
       <p><b>When:</b> single-domain query (e.g. AM P/E). Injects instructions + tool subset into the active loop; zero extra agent spawn latency (~0 ms).</p>
     </article>
@@ -548,7 +556,7 @@
 
   <div class="lab" id="skill-lab">
     <div class="lab-head">
-      <span class="badge t-computed">Computed</span>
+      <span class="badge t-illustrative">Illustrative constants</span>
       <b>Skill Exposure Lab: Division-Filtered Progressive Disclosure vs. Eager Load</b>
       <button id="skill-reset" type="button">Reset</button>
     </div>
@@ -572,6 +580,7 @@
 <section id="method-skills">
   <div class="sh"><span class="n">10</span><h2>Domain procedures as skills</h2></div>
   <p class="cap">Some questions need a bank methodology, not one query. A skill packages the procedure: its steps, the tools and metrics each step calls, the checkpoints, and the result.</p>
+  <p class="predict"><b>Predict:</b> What does a procedure add when a tool can already run the query?</p>
 
   <div class="lab" id="ms-lab">
     <div class="lab-head">
@@ -599,7 +608,7 @@
   </div>
 
   <div class="lab sysdiag" id="pd-lab">
-    <div class="lab-head"><span class="badge t-computed">Interactive</span><b>Where does the know-how live? Find, load, run</b>
+    <div class="lab-head"><span class="badge t-computed">Interactive</span><span class="badge t-illustrative">Illustrative constants</span><b>Where does the know-how live? Find, load, run</b>
       <div class="preset-group"><button id="pd-reset" type="button">Reset</button></div>
     </div>
     <div class="ev-toolbar"><div class="ev-pick"><span class="ev-lbl">View</span><div class="seg" id="pd-tab-seg" role="group" aria-label="Select a view"></div></div></div>
@@ -614,6 +623,7 @@
 <section id="write-path">
   <div class="sh"><span class="n">11</span><h2>When the answer is a write: SQL MERGE</h2></div>
   <p class="cap">Reads go through governed queries. Writes go through a typed tool, a diff, a second person and a transaction. The model never gets free-form SQL.</p>
+  <p class="predict"><b>Predict:</b> Which boundary should own the MERGE text and the final approval?</p>
   <div class="lab" id="wp-lab">
     <div class="lab-head"><span class="badge t-computed">Interactive</span><b>propose_upsert → dry run → approve → execute</b>
       <div class="preset-group">
@@ -647,6 +657,7 @@
 <section id="tools">
   <div class="sh"><span class="n">12</span><h2>Kinds of tools (8)</h2></div>
   <p class="cap">Every capability in the chatbot maps to one of <b>eight governed tool families</b>. All contracts share four invariants below.</p>
+  <p class="predict"><b>Predict:</b> What makes a tool contract safe to compose across divisions?</p>
 
   <div class="lab sysdiag">
     <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Tool layer: how an agent call reaches governed data</b></div>
@@ -670,20 +681,22 @@
     <div class="tool-grid" id="tool-grid" role="group" aria-label="Eight banking chatbot tool categories"></div>
     <div class="tool-detail" id="tool-detail" aria-live="polite"></div>
   </div>
+  <div class="failure"><b>Failure → decision.</b> A free-form tool surface lets the model query raw tables or emit unbounded results. Keep typed schemas, bounded outputs, actionable errors, and no free-form SQL.</div>
 </section>
 
 <!-- SECTION: CONTEXT MANAGEMENT -->
 <section id="context">
   <div class="sh"><span class="n">13</span><h2>Context management</h2></div>
   <p class="cap">Split context into six typed regions, each with its own budget. <a class="deeplink" href="../../explainers/agent-context-management-visualized/">Go deeper: budgets, compaction, caching and memory tiers →</a></p>
+  <p class="predict"><b>Predict:</b> What should be loaded now, and what should stay out of the active context window?</p>
 
   <div class="six-types-grid" aria-label="Six context memory types and per-slot budgets">
-    <article><span>Slot 1 · 8k (Cached)</span><b>System / Static</b><small>Core rules, top 20–50 terms, Tier-1 skill headers (prompt-cached)</small></article>
-    <article><span>Slot 2 · 4k</span><b>Session</b><small>Recent verbatim turns + typed session state (<code>metric_id</code>, <code>entity_id</code>)</small></article>
-    <article><span>Slot 3 · 1k</span><b>Long-Term User Memory</b><small>Division defaults, preferred reporting currency, approved view</small></article>
-    <article><span>Slot 4 · 12k</span><b>Retrieved</b><small>Active skill instructions, catalog definition, ACL-filtered RAG chunks</small></article>
-    <article><span>Slot 5 · 4k</span><b>Tool-Result</b><small>Compact JSON metrics + artifact handles (never 5k raw rows)</small></article>
-    <article><span>Slot 6 · 2k</span><b>Scratchpad</b><small>In-turn step plan, verification checklist, intermediate tool IDs</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 1 · 8k (Cached)</span><b>System / Static</b><small>Core rules, top 20–50 terms, Tier-1 skill headers (prompt-cached)</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 2 · 4k</span><b>Session</b><small>Recent verbatim turns + typed session state (<code>metric_id</code>, <code>entity_id</code>)</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 3 · 1k</span><b>Long-Term User Memory</b><small>Division defaults, preferred reporting currency, approved view</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 4 · 12k</span><b>Retrieved</b><small>Active skill instructions, catalog definition, ACL-filtered RAG chunks</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 5 · 4k</span><b>Tool-Result</b><small>Compact JSON metrics + artifact handles (never 5k raw rows)</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 6 · 2k</span><b>Scratchpad</b><small>In-turn step plan, verification checklist, intermediate tool IDs</small></article>
   </div>
 
   <div class="lab" id="ctx-lab">
@@ -697,12 +710,14 @@
     <div class="svgbox"><svg id="ctx-svg" role="img" aria-label="Context window slot allocation diagram showing 8k, 1k, 12k, and 10k per-slot budgets"></svg></div>
     <div id="ctx-detail" class="ctx-detail" aria-live="polite"></div>
   </div>
+  <div class="failure"><b>Failure → decision.</b> Stuffing every document, tool result, and prior turn into one window causes context rot. Keep typed budgets, retrieve just in time, and offload large results behind handles.</div>
 </section>
 
 <!-- SECTION: CHECKPOINTING -->
 <section id="checkpointing">
   <div class="sh"><span class="n">14</span><h2>Checkpointing (6 types)</h2></div>
   <p class="cap">Save state at six granularities so a crash never re-runs costly SQL and any answer can be replayed. <a class="deeplink" href="../../explainers/agent-checkpointing-visualized/">Go deeper: every checkpoint type, storage choice and replay →</a></p>
+  <p class="predict"><b>Predict:</b> What must be saved so a failed run can resume without re-running a costly or stateful step?</p>
 
   <div class="lab sysdiag">
     <div class="lab-head"><span class="badge t-illustrative">System diagram</span><b>Checkpoint storage: where state lives and how it is protected</b></div>
@@ -718,7 +733,7 @@
 
   <div class="lab" id="ckpt-lab">
     <div class="lab-head">
-      <span class="badge t-computed">Interactive 3</span>
+      <span class="badge t-computed">Interactive 15</span>
       <b>6 Checkpoint Types &amp; Mid-Run Resume Simulator</b>
       <div class="preset-group">
         <button id="ckpt-run" type="button">Run Pipeline</button>
@@ -813,10 +828,11 @@
 <section id="worked-example">
   <div class="sh"><span class="n">17</span><h2>Worked example: “What’s the P by E of fund Y vs benchmark?”</h2></div>
   <p class="cap">Step through the nine steps for an Asset Management PM, then switch the caller to see the pre-query denial.</p>
+  <p class="predict"><b>Predict:</b> At which step should a Product caller be denied before any metric tool runs?</p>
 
   <div class="lab" id="trace-lab">
     <div class="lab-head">
-      <span class="badge t-computed">Interactive 4</span>
+      <span class="badge t-computed">Interactive 16</span>
       <b>9-Step End-to-End Trace · Fund Y vs. Benchmark</b>
       <div class="preset-group">
         <button id="trace-prev" type="button">◀ Prev</button>
@@ -880,19 +896,19 @@
   <div class="qa">
     <details>
       <summary>Follow-up: Why is a naive arithmetic average of holding P/Es mathematically wrong?</summary>
-      <p>P/E has earnings in the denominator. Averaging P/E ratios weights low-earnings (high-P/E) outliers exponentially—50% at 10x and 50% at 100x gives a naive 55.00x instead of the true portfolio earnings multiple of 18.18x ($200 price ÷ $11 earnings). Always aggregate via weighted harmonic mean and treat <code>EPS &lt;= 0</code> as <code>null</code> with explicit coverage % (section 05).</p>
+      <p>P/E has earnings in the denominator. Averaging P/E ratios weights low-earnings (high-P/E) outliers exponentially—50% at 10x and 50% at 100x gives a naive 55.00x instead of the true portfolio earnings multiple of 18.18x ($200 price ÷ $11 earnings). Always aggregate via weighted harmonic mean and treat <code>EPS &lt;= 0</code> as <code>null</code> with explicit coverage % (section 08).</p>
     </details>
     <details>
       <summary>Follow-up: Why filter document ACLs before vector similarity instead of after?</summary>
-      <p>Post-filtering top-k similarity chunks can return zero permitted chunks when the top-k hits belong to restricted divisions, degrading recall and leaking existence. Applying caller <code>division_acl[]</code> filters before similarity scoring preserves recall@k and guarantees zero ACL leakage (section 03).</p>
+      <p>Post-filtering top-k similarity chunks can return zero permitted chunks when the top-k hits belong to restricted divisions, degrading recall and leaking existence. Applying caller <code>division_acl[]</code> filters before similarity scoring preserves recall@k and guarantees zero ACL leakage (section 06).</p>
     </details>
     <details>
       <summary>Follow-up: How do you stop the LLM from inventing numbers or ignoring Chinese walls?</summary>
-      <p>Enforce both outside the model: identity travels to warehouse RLS and RAG ACLs (pre-query), and a deterministic numeric post-check validates every number in the output against tool outputs minted <b>this turn</b>—blocking any unverified figure (section 10).</p>
+      <p>Enforce both outside the model: identity travels to warehouse RLS and RAG ACLs (pre-query), and a deterministic numeric post-check validates every number in the output against tool outputs minted <b>this turn</b>—blocking any unverified figure (section 15).</p>
     </details>
     <details>
       <summary>Follow-up: When do you use a Skill vs. a Sub-agent?</summary>
-      <p>Use a <b>Skill</b> for single-domain queries needing focused instructions and allowed tools inside the current turn. Spawn a <b>Sub-agent</b> when fanning out across multiple divisions or reading noisy documents so intermediate rows and division instructions stay isolated in a separate context window (section 06).</p>
+      <p>Use a <b>Skill</b> for single-domain queries needing focused instructions and allowed tools inside the current turn. Spawn a <b>Sub-agent</b> when fanning out across multiple divisions or reading noisy documents so intermediate rows and division instructions stay isolated in a separate context window (section 09).</p>
     </details>
   </div>
 </section>

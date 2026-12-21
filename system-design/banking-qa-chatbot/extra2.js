@@ -168,6 +168,7 @@
   const PD = { scale: 'Discovery by scale', recipe: 'Recipe and loop', route: 'Two-stage routing' };
   const PD_INIT = { tab: 'scale', ni: 3, proc: 'nii', step: 1, edge: 'no', skip: 'no', term: 'exposure', stage: 'filter', dom: 'Credit Risk' };
   const pd = { ...PD_INIT };
+  let pdPlayTimer = null;
   const NS = [20, 50, 100, 150, 300, 500, 1000, 2000];
   const PROC = {
     pe: { name: 'pe-ratio-fund', label: 'P/E ratio', short: 'P/E', aliases: 'P/E, PE, price-earnings', tools: 'query_view → compute_metric', formula: 'Σw ÷ Σ(w ÷ PE) harmonic; EPS ≤ 0 excluded', edges: 'null EPS · coverage · stale price', verify: 'denominator 0 → N/A', right: '20.89x', naive: '22.89x', why: 'a plain weighted average overstates P/E' },
@@ -180,8 +181,50 @@
     yield: [['Treasury / ALM', 'portfolio-yield', 0.89], ['Wealth', 'dividend-yield', 0.86], ['Credit Risk', 'loan-yield-at-risk', 0.71], ['Finance', 'cost-of-funds-yield', 0.63]]
   };
   const DOMAINS = ['Credit Risk', 'Market Risk', 'Treasury / ALM', 'Finance', 'Compliance', 'Wealth', 'Markets', 'Operations'];
-  const DOMPICK = ['Credit Risk', 'Treasury / ALM', 'Markets', 'Wealth'];
-  const toolbar = html => { q('#pd-ctl').innerHTML = html; };
+  const DOMPICK = ['Credit Risk', 'Market Risk', 'Treasury / ALM', 'Markets', 'Wealth'];
+  const capturePdFocus = () => {
+    const ctl = q('#pd-ctl');
+    const el = document.activeElement;
+    if (!ctl || !el || !ctl.contains(el)) return null;
+    const isText = el.tagName === 'INPUT' && el.type === 'text';
+    return {
+      id: el.id || null,
+      key: (el.dataset && el.dataset.key) || null,
+      selStart: isText ? el.selectionStart : null,
+      selEnd: isText ? el.selectionEnd : null,
+      selDir: isText ? el.selectionDirection : null
+    };
+  };
+  const restorePdFocus = st => {
+    if (!st) return;
+    const ctl = q('#pd-ctl');
+    if (!ctl) return;
+    let target = st.id ? q(`#${st.id}`) : null;
+    if (!target && st.key) {
+      target = [...ctl.querySelectorAll('[data-key]')].find(el => el.dataset.key === st.key) || null;
+    }
+    if (!target || !ctl.contains(target) || target.disabled) return;
+    try { target.focus({ preventScroll: true }); } catch { target.focus(); }
+    if (st.selStart !== null && typeof target.setSelectionRange === 'function') {
+      const len = target.value.length;
+      const start = Math.max(0, Math.min(st.selStart, len));
+      const end = Math.max(start, Math.min(st.selEnd ?? start, len));
+      try { target.setSelectionRange(start, end, st.selDir || 'none'); } catch {}
+    }
+  };
+  const pdSeg = (sel, opts, cur, cb) => {
+    const el = q(sel);
+    seg(el, opts, cur, cb);
+    [...el.children].forEach((b, i) => { b.dataset.key = `${sel.slice(1)}:${opts[i].v}`; });
+  };
+  const toolbar = html => {
+    const oldInp = q('#pd-term-input');
+    if (oldInp) oldInp.onchange = null;
+    q('#pd-ctl').innerHTML = html;
+  };
+  const stopPdPlay = () => {
+    if (pdPlayTimer) { clearInterval(pdPlayTimer); pdPlayTimer = null; }
+  };
 
   function pdScale() {
     const n = NS[pd.ni], tokCat = n * 25, tokSearch = 450;
@@ -204,11 +247,24 @@
 
   function pdRecipe() {
     const P = PROC[pd.proc], st = pd.step, zero = pd.edge === 'yes', skip = pd.skip === 'yes';
-    toolbar('<div class="ev-toolbar"><div class="ev-pick"><span class="ev-lbl">Procedure</span><div class="seg" id="pd-proc-seg"></div></div><div class="ev-pick"><span class="ev-lbl">Loop step</span><div class="seg" id="pd-step-seg"></div></div><div class="ev-pick"><span class="ev-lbl">Edge case</span><div class="seg" id="pd-edge-seg"></div></div><div class="ev-pick"><span class="ev-lbl">Know-how</span><div class="seg" id="pd-skip-seg"></div></div></div>');
-    seg(q('#pd-proc-seg'), Object.entries(PROC).map(([v, o]) => ({ v, l: o.label })), pd.proc, v => { pd.proc = v; renderPd(); });
-    seg(q('#pd-step-seg'), [1, 2, 3, 4, 5, 6].map(v => ({ v, l: String(v) })), st, v => { pd.step = v; renderPd(); });
-    seg(q('#pd-edge-seg'), [{ v: 'no', l: 'Normal' }, { v: 'yes', l: 'Zero denominator' }], pd.edge, v => { pd.edge = v; renderPd(); });
-    seg(q('#pd-skip-seg'), [{ v: 'no', l: 'Loaded' }, { v: 'yes', l: 'Skipped' }], pd.skip, v => { pd.skip = v; renderPd(); });
+    toolbar(`<div class="ev-toolbar"><div class="ev-pick"><span class="ev-lbl">Procedure</span><div class="seg" id="pd-proc-seg"></div></div><div class="ev-pick"><span class="ev-lbl">Loop step</span><div class="seg" id="pd-step-seg"></div></div><div class="ev-pick"><span class="ev-lbl">Edge case</span><div class="seg" id="pd-edge-seg"></div></div><div class="ev-pick"><span class="ev-lbl">Know-how</span><div class="seg" id="pd-skip-seg"></div></div></div><div class="preset-group" aria-label="Animate procedure steps"><button id="pd-prev" type="button">◀ Prev</button><button id="pd-play" type="button" aria-pressed="${String(!!pdPlayTimer)}">${pdPlayTimer ? 'Pause' : 'Play'}</button><button id="pd-next" type="button">Next ▶</button></div>`);
+    pdSeg('#pd-proc-seg', Object.entries(PROC).map(([v, o]) => ({ v, l: o.label })), pd.proc, v => { pd.proc = v; renderPd(); });
+    pdSeg('#pd-step-seg', [1, 2, 3, 4, 5, 6].map(v => ({ v, l: String(v) })), st, v => { stopPdPlay(); pd.step = v; renderPd(); });
+    pdSeg('#pd-edge-seg', [{ v: 'no', l: 'Normal' }, { v: 'yes', l: 'Zero denominator' }], pd.edge, v => { pd.edge = v; renderPd(); });
+    pdSeg('#pd-skip-seg', [{ v: 'no', l: 'Loaded' }, { v: 'yes', l: 'Skipped' }], pd.skip, v => { pd.skip = v; renderPd(); });
+    q('#pd-prev').onclick = () => { stopPdPlay(); pd.step = Math.max(1, pd.step - 1); renderPd(); };
+    q('#pd-next').onclick = () => { stopPdPlay(); pd.step = Math.min(6, pd.step + 1); renderPd(); };
+    q('#pd-play').onclick = () => {
+      if (pdPlayTimer) { stopPdPlay(); renderPd(); return; }
+      if (pd.step >= 6) pd.step = 1;
+      pdPlayTimer = setInterval(() => {
+        if (pd.step >= 6) { stopPdPlay(); renderPd(); return; }
+        pd.step += 1;
+        if (pd.step >= 6) stopPdPlay();
+        renderPd();
+      }, 750);
+      renderPd();
+    };
     flow('#pd-svg', [
       { t: 'Question', sub: P.short, k: 'plain' }, { t: 'No formula', sub: 'tool, no know-how', k: 'gate' }, { t: 'Find', sub: 'search or load', k: 'accent' }, { t: 'Read recipe', sub: 'steps + formula', k: 'plain' }, { t: 'Run + verify', sub: 'sandbox', k: 'plain' }, { t: 'Answer', sub: 'cited version', k: 'good' }
     ], { active: [st - 1], note: 'Tools do things; procedures say how. Know-how loads on demand' });
@@ -220,27 +276,34 @@
   }
 
   function pdRoute() {
-    toolbar('<div class="ev-toolbar"><div class="ev-pick"><span class="ev-lbl">Ambiguous term</span><div class="seg" id="pd-term-seg"></div></div><div class="ev-pick"><span class="ev-lbl">Search</span><div class="seg" id="pd-stage-seg"></div></div><div class="ev-pick"><span class="ev-lbl">Domain</span><div class="seg" id="pd-dom-seg"></div></div></div>');
-    seg(q('#pd-term-seg'), Object.keys(TERMS).map(v => ({ v, l: v })), pd.term, v => { pd.term = v; renderPd(); });
-    seg(q('#pd-stage-seg'), [{ v: 'flat', l: 'One flat index' }, { v: 'filter', l: 'Domain, then search' }], pd.stage, v => { pd.stage = v; renderPd(); });
-    seg(q('#pd-dom-seg'), DOMPICK.map(v => ({ v, l: v })), pd.dom, v => { pd.dom = v; renderPd(); });
-    const all = TERMS[pd.term], flat = pd.stage === 'flat';
+    const termValue = esc(pd.term).replace(/"/g, '&quot;');
+    toolbar(`<div class="ev-toolbar"><div class="ev-pick"><span class="ev-lbl">Ambiguous term</span><div class="seg" id="pd-term-seg"></div></div><div class="ev-pick"><span class="ev-lbl">Search</span><div class="seg" id="pd-stage-seg"></div></div><div class="ev-pick"><span class="ev-lbl">Domain</span><div class="seg" id="pd-dom-seg"></div></div></div><label class="term-field"><span>Type or pick a term</span><input id="pd-term-input" list="pd-term-options" type="text" value="${termValue}" autocomplete="off" spellcheck="false"><datalist id="pd-term-options">${Object.keys(TERMS).map(v => `<option value="${v}">`).join('')}</datalist></label>`);
+    pdSeg('#pd-term-seg', Object.keys(TERMS).map(v => ({ v, l: v })), pd.term, v => { pd.term = v; renderPd(); });
+    pdSeg('#pd-stage-seg', [{ v: 'flat', l: 'One flat index' }, { v: 'filter', l: 'Domain, then search' }], pd.stage, v => { pd.stage = v; renderPd(); });
+    pdSeg('#pd-dom-seg', DOMPICK.map(v => ({ v, l: v })), pd.dom, v => { pd.dom = v; renderPd(); });
+    const applyTerm = () => { pd.term = q('#pd-term-input').value.trim().toLowerCase() || 'exposure'; renderPd(); };
+    q('#pd-term-input').onchange = applyTerm;
+    q('#pd-term-input').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); applyTerm(); } };
+    const all = TERMS[pd.term] || [], flat = pd.stage === 'flat';
     const list = flat ? all : all.filter(r => r[0] === pd.dom);
-    const amb = flat && all[0][0] !== all[1][0] && all[0][2] - all[1][2] < 0.05;
+    const amb = flat && all.length > 1 && all[0][0] !== all[1][0] && all[0][2] - all[1][2] < 0.05;
     flow('#pd-svg', [
       { t: 'Question', sub: `“${pd.term}”`, k: 'plain' }, { t: 'Domain index', sub: '~10 names in prompt', k: 'accent' }, { t: 'Pick domain', sub: flat ? 'skipped' : pd.dom, k: flat ? 'gate' : 'plain' }, { t: 'search_procedures', sub: flat ? '(query)' : '(query, domain)', k: 'plain' }, { t: 'Top matches', sub: flat ? 'mixed domains' : 'one domain', k: flat ? 'gate' : 'good' }
     ], { perRow: 5, active: [flat ? 3 : 2], note: 'Overlapping metrics are separated by domain before search' });
-    q('#pd-body').innerHTML = `<div class="trace-split"><div class="trace-panel"><h4>Candidates ${flat ? '(all domains)' : `(${pd.dom} only)`}</h4>${list.length ? tbl(['Procedure', 'Domain', 'Score'], list.map(r => [`<code>${r[1]}</code>`, r[0], num(r[2], 2)])) : '<p>No procedure for this term in the chosen domain. Pick another domain.</p>'}</div><div class="trace-panel"><h4>Outcome</h4><p>${flat ? (amb ? '<span class="ms-hitl">Ambiguous: the top two are from different domains and almost tied. The agent must clarify or use the caller’s domain.</span>' : 'The top match leads, but other domains still crowd the list.') : list.length ? `<b>${list[0][1]}</b> loads. The domain filter removed ${all.length - list.length} look-alike procedures.` : 'Nothing matches inside this domain.'}</p><p class="small">Domain index: ${DOMAINS.join(' · ')}.</p></div></div>`;
+    q('#pd-body').innerHTML = `<div class="trace-split"><div class="trace-panel"><h4>Candidates ${flat ? '(all domains)' : `(${pd.dom} only)`}</h4>${list.length ? tbl(['Procedure', 'Domain', 'Score'], list.map(r => [`<code>${r[1]}</code>`, r[0], num(r[2], 2)])) : `<p>No indexed procedure matches <code>${esc(pd.term)}</code> in the chosen domain. Pick another term or domain.</p>`}</div><div class="trace-panel"><h4>Outcome</h4><p>${flat ? (amb ? '<span class="ms-hitl">Ambiguous: the top two are from different domains and almost tied. The agent must clarify or use the caller’s domain.</span>' : list.length ? 'The top match leads, but other domains still crowd the list.' : 'No indexed term matched; ask for clarification.') : list.length ? `<b>${list[0][1]}</b> loads. The domain filter removed ${all.length - list.length} look-alike procedures.` : 'Nothing matches inside this domain.'}</p><p class="small">Domain index: ${DOMAINS.join(' · ')}.</p></div></div>`;
     metrics('#pd-stats', [[String(list.length), 'Candidates', 'good'], [flat ? (amb ? 'Ambiguous' : 'Crowded') : 'Clear', 'Routing', flat && amb ? 'bad' : 'good'], ['2', 'Stages: domain, then search', ''], [String(DOMAINS.length), 'Domains in prompt', '']]);
   }
 
   function renderPd() {
+    const saved = capturePdFocus();
+    if (pd.tab !== 'recipe') stopPdPlay();
     seg(q('#pd-tab-seg'), Object.entries(PD).map(([v, l]) => ({ v, l })), pd.tab, v => { pd.tab = v; renderPd(); });
     (pd.tab === 'scale' ? pdScale : pd.tab === 'recipe' ? pdRecipe : pdRoute)();
+    restorePdFocus(saved);
   }
 
   wire('hr', hr, 6, renderHr, HR_INIT); wire('ex', ex, 5, renderEx, EX_INIT); wire('wp', wp, 4, renderWp, WP_INIT);
-  const rb = q('#pd-reset'); if (rb) rb.onclick = () => { Object.assign(pd, PD_INIT); renderPd(); };
+  const rb = q('#pd-reset'); if (rb) rb.onclick = () => { stopPdPlay(); Object.assign(pd, PD_INIT); renderPd(); };
   renderHr(); renderEx(); renderWp(); renderPd();
   window.addEventListener('learn:theme', () => { renderHr(); renderEx(); renderWp(); renderPd(); });
 })();

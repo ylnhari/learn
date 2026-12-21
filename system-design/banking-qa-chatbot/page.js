@@ -38,7 +38,7 @@
     { id: 'fanout', label: 'Skills invoked / query (avg)', min: 1.0, max: 3.0, step: 0.2, value: 1.4, fmt: v => num(v, 1) },
     { id: 'small_pct', label: 'Small-model hop share (%)', min: 50, max: 95, step: 5, value: 85, fmt: v => `${v}%` },
     { id: 'audit_kb', label: 'Audit + checkpoint KB / turn', min: 15, max: 120, step: 15, value: 45 },
-    { id: 'days', label: 'Audit retention (days)', min: 90, max: 2555, step: 90, value: 365 }
+    { id: 'days', label: 'Audit retention (days)', min: 90, max: 2555, step: 5, value: 365 }
   ];
 
   const estimate = v => {
@@ -1330,7 +1330,7 @@
   /* ==================== 4 CHAPTER MINI-LABS ==================== */
   const MINIS = {
     ambiguity: {
-      badge: 't-computed', badgeText: 'Computed',
+      badge: 't-illustrative', badgeText: 'Illustrative',
       title: 'Why Naive Prompt-to-SQL Fails on “P by E”',
       predict: 'Predict: without an ontology and metric catalog, what happens when AM, Risk, and Finance ask for "P by E"?',
       controls: [{ id: 'mode', label: 'Resolution mode', opts: [['naive', 'Naive Text-to-SQL (no catalog)'], ['governed', 'resolve_terms + Metric Catalog v3']] }],
@@ -1362,7 +1362,7 @@
           }
     },
     'eval-gate': {
-      badge: 't-computed', badgeText: 'Computed',
+      badge: 't-illustrative', badgeText: 'Illustrative',
       title: 'Offline Eval Gate Behind Glossary / Prompt Updates',
       predict: 'Predict: if term resolution improves to 99.5% but 1 cross-division RAG test leaks a chunk, should the gate pass?',
       controls: [{ id: 'cand', label: 'Candidate change', opts: [['pass', 'Synonym PR #42 (Clean)'], ['acl_fail', 'RAG tweak (1 ACL leak)'], ['num_fail', 'Prompt edit (low numeric exactness)']] }],
