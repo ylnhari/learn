@@ -211,6 +211,8 @@
     if (p.includes('data-access-for-agents-visualized')) return 'agent-data-access';
     if (p.includes('agent-context-management-visualized')) return 'agent-context';
     if (p.includes('agent-evals-observability-visualized')) return 'agent-evals';
+    if (p.includes('investigation-agent')) return 'agent-investigation';
+    if (p.includes('banking-qa-chatbot')) return 'agent-banking-qa';
     if (p.includes('agentic-ai-visualized')) return 'agents';
     if (p.includes('number-formats')) return 'bitfield';
     if (p.includes('additive-inference')) return 'ternary';
@@ -955,6 +957,59 @@
           <circle cx="246" cy="60" r="7" fill="${C.g1}" fill-opacity="0.88"/>
         `);
 
+      case 'agent-investigation':
+        return svgEl(vb, cls, cardBg(C.cyan, h) + `
+          <line x1="42" y1="30" x2="98" y2="48" stroke="${C.accent}" stroke-width="2"/>
+          <line x1="42" y1="68" x2="98" y2="48" stroke="${C.blue}" stroke-width="2"/>
+          <line x1="98" y1="48" x2="152" y2="26" stroke="${C.ok}" stroke-width="2.2"/>
+          <line x1="98" y1="48" x2="154" y2="70" stroke="${C.g0}" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <line x1="152" y1="26" x2="210" y2="40" stroke="${C.cyan}" stroke-width="2"/>
+          <circle cx="42" cy="30" r="6.5" fill="${C.blue}" fill-opacity="0.85"/>
+          <circle cx="42" cy="68" r="6.5" fill="${C.accent}" fill-opacity="0.85"/>
+          <circle cx="98" cy="48" r="8" fill="${C.cyan}" fill-opacity="0.32" stroke="${C.cyan}" stroke-width="2"/>
+          <circle cx="152" cy="26" r="7" fill="${C.g3}" fill-opacity="0.85" stroke="${C.ok}" stroke-width="1.6"/>
+          <circle cx="154" cy="70" r="6.5" fill="${C.surface}" stroke="${C.g0}" stroke-width="1.8" stroke-dasharray="3 2"/>
+          <circle class="il-pulse" cx="210" cy="40" r="6.5" fill="${C.ok}" fill-opacity="0.85"/>
+          <g class="il-move">
+            <circle cx="100" cy="46" r="24" fill="${C.surface}" fill-opacity="0.22" stroke="${C.ink}" stroke-width="2.6"/>
+            <path d="M84 36 A18 18 0 0 1 108 30" stroke="${C.surface}" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+            <line x1="118" y1="64" x2="135" y2="81" stroke="${C.ink}" stroke-width="4.2" stroke-linecap="round"/>
+          </g>
+          <g transform="translate(198, 56)">
+            <rect x="0" y="0" width="46" height="8" rx="3" fill="${C.g3}" fill-opacity="0.72"/>
+            <rect x="0" y="13" width="32" height="8" rx="3" fill="${C.g1}" fill-opacity="0.72"/>
+          </g>
+        `);
+
+      case 'agent-banking-qa':
+        return svgEl(vb, cls, cardBg(C.blue, h) + `
+          <g transform="translate(26, 22)">
+            <rect x="0" y="0" width="82" height="54" rx="8" fill="${C.surface}" stroke="${C.line}" stroke-width="1.6"/>
+            <rect x="0" y="0" width="82" height="14" rx="8" fill="${C.blue}" fill-opacity="0.22"/>
+            <rect x="0" y="8" width="82" height="6" fill="${C.blue}" fill-opacity="0.22"/>
+            <line x1="10" y1="7" x2="40" y2="7" stroke="${C.blue}" stroke-width="2.2" stroke-linecap="round"/>
+            <rect x="10" y="21" width="36" height="6" rx="2.5" fill="${C.cyan}" fill-opacity="0.75"/>
+            <rect x="52" y="21" width="20" height="6" rx="2.5" fill="${C.g3}" fill-opacity="0.85"/>
+            <rect x="10" y="32" width="28" height="6" rx="2.5" fill="${C.accent}" fill-opacity="0.65"/>
+            <rect x="46" y="32" width="26" height="6" rx="2.5" fill="${C.surface2}" stroke="${C.g0}" stroke-width="1.2" stroke-dasharray="3 2"/>
+            <rect x="10" y="43" width="40" height="6" rx="2.5" fill="${C.blue}" fill-opacity="0.58"/>
+            <rect x="56" y="43" width="16" height="6" rx="2.5" fill="${C.g1}" fill-opacity="0.85"/>
+          </g>
+          <path class="il-move" d="M110 49 H128" stroke="${C.accent}" stroke-width="2" stroke-dasharray="3 2"/>
+          <g>
+            <path d="M132 28 h80 a11 11 0 0 1 11 11 v23 a11 11 0 0 1 -11 11 h-53 l-17 13 v-13 h-10 a11 11 0 0 1 -11 -11 v-23 a11 11 0 0 1 11 -11 z" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="2" stroke-linejoin="round"/>
+            <line x1="141" y1="43" x2="180" y2="43" stroke="${C.accent}" stroke-width="2.8" stroke-linecap="round"/>
+            <line x1="141" y1="53" x2="170" y2="53" stroke="${C.blue}" stroke-width="2.4" stroke-linecap="round" opacity="0.78"/>
+            <line x1="141" y1="62" x2="159" y2="62" stroke="${C.muted}" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
+          </g>
+          <g class="il-pulse" transform="translate(198, 41)">
+            <circle cx="24" cy="22" r="16" fill="${C.surface}" stroke="${C.ok}" stroke-width="2"/>
+            <path d="M18.5 22 v-4 a5.5 5.5 0 0 1 11 0 v4" stroke="${C.ok}" stroke-width="2.1" fill="none" stroke-linecap="round"/>
+            <rect x="16" y="21.5" width="16" height="11.5" rx="2.8" fill="${C.g3}" fill-opacity="0.88" stroke="${C.ok}" stroke-width="1.4"/>
+            <circle cx="24" cy="27" r="1.9" fill="${C.surface}"/>
+          </g>
+        `);
+
       case 'agents':
         return svgEl(vb, cls, cardBg(C.accent, h) + `
           <circle cx="140" cy="48" r="24" stroke="${C.line}" stroke-width="1.5" stroke-dasharray="4 3" fill="none"/>
@@ -1186,14 +1241,14 @@
         lbl_muted: get('--hm-muted-strong', '#4e4a63'),
         line: get('--site-line', '#e2dfeb'),
         accent: get('--site-accent', '#6a4fd0'),
-        g0: get('--hm-g0', '#ff8a73'),
-        g1: get('--hm-g1', '#f4b73f'),
-        g2: get('--hm-g2', '#de6cb3'),
-        g3: get('--hm-g3', '#28a87d'),
+        g0: get('--hm-g0', '#d95c2d'),
+        g1: get('--hm-g1', '#a67b00'),
+        g2: get('--hm-g2', '#c7569c'),
+        g3: get('--hm-g3', '#21946e'),
         g4: get('--hm-g4', '#d94668'),
         g5: get('--hm-g5', '#c026d3'),
-        g6: get('--hm-g6', '#7c9a0d'),
-        cyan: get('--hm-cyan', '#0b9cb5'),
+        g6: get('--hm-g6', '#6d880a'),
+        cyan: get('--hm-cyan', '#0a8da3'),
         blue: get('--hm-blue', '#4a66f7'),
         lbl_accent: get('--hm-lbl-accent', '#5539c4'),
         lbl_g0: get('--hm-lbl-g0', '#b83d28'),
@@ -1441,6 +1496,7 @@
     const PILL_ALPHA_K = 5.5;
     const PILL_HYSTERESIS = 4.5;
     const PILL_MAX_STEP = 9.5;
+    const PILL_MARGIN = 10;
     const PILL_ANG_COS = [1, 0.7071, 0, -0.7071, -1, -0.7071, 0, 0.7071];
     const PILL_ANG_SIN = [0, 0.7071, 1, 0.7071, 0, -0.7071, -1, -0.7071];
     let pillSnapPending = true;
@@ -1693,7 +1749,7 @@
       };
 
       const findClearPos = (rx, ry, prevX, prevY, w, h, minX, maxX, minY, maxY, hasPrev, unplacedList) => {
-        const boundMinY = hasPrev ? 8 : minY;
+        const boundMinY = minY;
         const cx0 = Math.max(minX, Math.min(maxX, rx));
         const cy0 = Math.max(boundMinY, Math.min(maxY, ry));
         if (clearOfPills(cx0, cy0, w, h, unplacedList) >= 1.0 && clearOfNodes(cx0, cy0, w, h) >= 0) return [cx0, cy0];
@@ -1711,8 +1767,7 @@
           const stepPen = (hasPrev && step > 10.5) ? (step - 10.5) * 80 : 0;
           const pillPen = pc < 0 ? -pc * 400 : (pc < 1.0 ? (1.0 - pc) * 20 : 0);
           const nodePen = nc < 0 ? -nc * 4 : 0;
-          const topPen = y < minY ? (minY - y) * 0.5 : 0;
-          const cost = pillPen + stepPen + nodePen + topPen + Math.hypot(x - cx0, y - cy0) * 0.4;
+          const cost = pillPen + stepPen + nodePen + Math.hypot(x - cx0, y - cy0) * 0.4;
           if (cost < bestCost) {
             bestCost = cost;
             bestX = x;
@@ -1829,12 +1884,13 @@
 
       for (let idx = 0; idx < withProj.length; idx++) {
         const { cl, sx, sy, depth, maxR } = withProj[idx];
-        const textW = ctx.measureText(cl.label).width;
-        const pillW = Math.ceil(textW + 22);
-        const minX = 8;
-        const maxX = Math.max(minX, width - pillW - 8);
+        const tm = ctx.measureText(cl.label);
+        const textW = Math.max(tm.width, tm.actualBoundingBoxRight || 0);
+        const pillW = Math.ceil(textW + 24);
+        const minX = PILL_MARGIN;
+        const maxX = Math.max(minX, width - pillW - PILL_MARGIN);
         const minY = mtr.topPad;
-        const maxY = Math.max(minY, height - pillH - 8);
+        const maxY = Math.max(minY, height - pillH - PILL_MARGIN);
 
         let st = pillState.get(cl.id);
         if (!st) {
@@ -1973,10 +2029,10 @@
           return;
         }
         st.scale = 0.92 + 0.08 * st.alpha;
-        const minX = 8;
-        const maxX = Math.max(minX, width - st.w - 8);
+        const minX = PILL_MARGIN;
+        const maxX = Math.max(minX, width - st.w - PILL_MARGIN);
         const minY = mtr.topPad;
-        const maxY = Math.max(minY, height - st.h - 8);
+        const maxY = Math.max(minY, height - st.h - PILL_MARGIN);
         const resolved = findClearPos(st.x, st.y, st.x, st.y, st.w, st.h, minX, maxX, minY, maxY, true);
         st.x = resolved[0];
         st.y = resolved[1];
@@ -2336,6 +2392,14 @@
       pal = readPalette();
       drawOnce();
     });
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        pillSnapPending = true;
+        measureHudTopPad();
+        drawOnce();
+      });
+    }
 
     if (mqReduce && mqReduce.addEventListener) {
       mqReduce.addEventListener('change', (ev) => {
