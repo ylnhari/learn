@@ -576,6 +576,9 @@ const path=(pts)=>pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)
   $('#sc-play').onclick=()=>{if(timer){stop();return;}const n=+r.max;if(+r.value>=n)r.value=0;$('#sc-play').textContent='Pause';const inc=Math.max(1,Math.round(n/240));
     timer=setInterval(()=>{r.value=Math.min(n,+r.value+inc);render();if(+r.value>=n)stop();},RM?200:45);};
   r.addEventListener('input',()=>{stop();render();});
+  const redrawCanvas=()=>{if(sc==='sim60'){const L=SIM[sc].log,i=Math.min(+r.value,L.length-1);drawGrid(L[i][0]);}};
+  window.addEventListener('learn:theme',redrawCanvas);
+  new MutationObserver(()=>redrawCanvas()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   seg($('#sc-seg'),[{l:'60 requests at once',v:'sim60'},{l:'Pool too small → preemption',v:'sim4'}],'sim60',set);set('sim60');})();
 
 /* ---------- 07 limits ---------- */

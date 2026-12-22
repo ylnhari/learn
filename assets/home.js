@@ -187,6 +187,7 @@
     if (p.includes('3d/transformer')) return '3d-transformer';
     if (p.includes('3d/matmul')) return '3d-matmul';
     if (p.includes('3d/kv-cache')) return '3d-kv';
+    if (p.includes('3d/gpu-collectives')) return 'gpu-collectives';
     if (p.includes('/rope')) return 'rope';
     if (p.includes('attention-transformer')) return 'attention';
     if (p.includes('nanogpt')) return 'backprop';
@@ -200,6 +201,17 @@
     if (p.includes('continuous-batching')) return 'batching';
     if (p.includes('kv-cache')) return 'kv-pair';
     if (p.includes('rag-visualized')) return 'rag-hnsw';
+    if (p.includes('vector-indexes-visualized')) return 'vector-hnsw';
+    if (p.includes('online-experiments-visualized')) return 'ab-experiment';
+    if (p.includes('streaming-features-visualized')) return 'streaming-features';
+    if (p.includes('agent-guardrails-access-visualized')) return 'agent-guardrails';
+    if (p.includes('agent-memory-visualized')) return 'agent-memory';
+    if (p.includes('agent-checkpointing-visualized')) return 'agent-checkpoint';
+    if (p.includes('agent-tools-skills-visualized')) return 'agent-tools';
+    if (p.includes('data-access-for-agents-visualized')) return 'agent-data-access';
+    if (p.includes('agent-context-management-visualized')) return 'agent-context';
+    if (p.includes('agent-evals-observability-visualized')) return 'agent-evals';
+    if (p.includes('agentic-ai-visualized')) return 'agents';
     if (p.includes('number-formats')) return 'bitfield';
     if (p.includes('additive-inference')) return 'ternary';
     if (p.includes('turbo-quant')) return 'voronoi';
@@ -761,6 +773,215 @@
           <path d="M208 46 l5 5 l10 -10" stroke="${C.ok}" stroke-width="2.4" stroke-linecap="round"/>
         `);
 
+      case 'gpu-collectives':
+        return svgEl(vb, cls, cardBg(C.blue, h) + `
+          <ellipse cx="102" cy="48" rx="54" ry="26" stroke="${C.accent}" stroke-width="2" stroke-dasharray="5 3" fill="none"/>
+          <path class="il-spin" d="M102 22 A54 26 0 0 1 156 48" stroke="${C.cyan}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <line x1="60" y1="32" x2="102" y2="48" stroke="${C.line}" stroke-width="1.3"/>
+          <line x1="144" y1="32" x2="102" y2="48" stroke="${C.line}" stroke-width="1.3"/>
+          <line x1="60" y1="64" x2="102" y2="48" stroke="${C.line}" stroke-width="1.3"/>
+          <line x1="144" y1="64" x2="102" y2="48" stroke="${C.line}" stroke-width="1.3"/>
+          <polygon points="102,40 111,48 102,56 93,48" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="1.6"/>
+          <rect x="92" y="14" width="20" height="14" rx="4" fill="${C.blue}" fill-opacity="0.88"/>
+          <rect x="142" y="26" width="20" height="14" rx="4" fill="${C.cyan}" fill-opacity="0.88"/>
+          <rect x="142" y="56" width="20" height="14" rx="4" fill="${C.g3}" fill-opacity="0.88"/>
+          <rect x="92" y="68" width="20" height="14" rx="4" fill="${C.g1}" fill-opacity="0.88"/>
+          <rect x="42" y="56" width="20" height="14" rx="4" fill="${C.g0}" fill-opacity="0.88"/>
+          <rect x="42" y="26" width="20" height="14" rx="4" fill="${C.accent}" fill-opacity="0.88"/>
+          <g transform="translate(188, 22)">
+            <rect x="0" y="0" width="52" height="10" rx="3.5" fill="${C.blue}" fill-opacity="0.8"/>
+            <rect x="0" y="15" width="38" height="10" rx="3.5" fill="${C.cyan}" fill-opacity="0.8"/>
+            <rect class="il-move" x="0" y="30" width="58" height="10" rx="3.5" fill="${C.g3}" fill-opacity="0.85"/>
+            <rect x="0" y="45" width="44" height="10" rx="3.5" fill="${C.g1}" fill-opacity="0.85"/>
+          </g>
+        `);
+
+      case 'ab-experiment':
+        return svgEl(vb, cls, cardBg(C.g3, h) + `
+          <line x1="26" y1="74" x2="180" y2="74" stroke="${C.line}" stroke-width="1.5"/>
+          <path d="M28 74 C48 74, 60 22, 86 22 C112 22, 124 74, 144 74 Z" fill="${C.blue}" fill-opacity="0.22" stroke="${C.blue}" stroke-width="2.2"/>
+          <path d="M74 74 C94 74, 108 18, 134 18 C160 18, 170 74, 180 74 Z" fill="${C.g3}" fill-opacity="0.26" stroke="${C.g3}" stroke-width="2.4"/>
+          <line x1="86" y1="22" x2="86" y2="74" stroke="${C.blue}" stroke-width="1.3" stroke-dasharray="3 3"/>
+          <line x1="134" y1="18" x2="134" y2="74" stroke="${C.ok}" stroke-width="1.3" stroke-dasharray="3 3"/>
+          <path class="il-move" d="M88 30 H130" stroke="${C.accent}" stroke-width="2"/>
+          <polygon class="il-move" points="127,26 134,30 127,34" fill="${C.accent}"/>
+          <line x1="204" y1="18" x2="204" y2="76" stroke="${C.line}" stroke-width="1.6" stroke-dasharray="3 3"/>
+          <line x1="194" y1="36" x2="220" y2="36" stroke="${C.blue}" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="207" cy="36" r="4.5" fill="${C.blue}"/>
+          <line x1="214" y1="58" x2="252" y2="58" stroke="${C.ok}" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="214" y1="52" x2="214" y2="64" stroke="${C.ok}" stroke-width="2"/>
+          <line x1="252" y1="52" x2="252" y2="64" stroke="${C.ok}" stroke-width="2"/>
+          <circle class="il-pulse" cx="233" cy="58" r="5.5" fill="${C.ok}" stroke="${C.surface}" stroke-width="1.5"/>
+        `);
+
+      case 'vector-hnsw':
+        return svgEl(vb, cls, cardBg(C.accent, h) + `
+          <g opacity="0.55">
+            <polygon points="24,18 96,14 82,56 26,64" fill="${C.blue}" fill-opacity="0.09" stroke="${C.line}" stroke-width="1.2"/>
+            <polygon points="96,14 176,18 156,74 82,56" fill="${C.accent}" fill-opacity="0.1" stroke="${C.line}" stroke-width="1.2"/>
+            <polygon points="176,18 256,16 248,78 156,74" fill="${C.g3}" fill-opacity="0.1" stroke="${C.line}" stroke-width="1.2"/>
+          </g>
+          <path d="M36 28 Q106 10 176 26 Q216 14 238 30" stroke="${C.accent}" stroke-width="2.2" fill="none" stroke-dasharray="4 2"/>
+          <line x1="56" y1="62" x2="108" y2="54" stroke="${C.blue}" stroke-width="1.8"/>
+          <line x1="108" y1="54" x2="148" y2="68" stroke="${C.accent}" stroke-width="2.2"/>
+          <line x1="148" y1="68" x2="206" y2="58" stroke="${C.ok}" stroke-width="2.4"/>
+          <line x1="176" y1="26" x2="206" y2="58" stroke="${C.accent}" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <line x1="36" y1="28" x2="56" y2="62" stroke="${C.muted}" stroke-width="1.3" stroke-dasharray="3 2"/>
+          <circle cx="36" cy="28" r="6" fill="${C.surface}" stroke="${C.accent}" stroke-width="2"/>
+          <circle cx="176" cy="26" r="6.5" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="2"/>
+          <circle cx="238" cy="30" r="5" fill="${C.surface}" stroke="${C.cyan}" stroke-width="1.8"/>
+          <circle cx="56" cy="62" r="5.5" fill="${C.blue}" fill-opacity="0.8"/>
+          <circle cx="108" cy="54" r="6" fill="${C.blue}"/>
+          <circle cx="148" cy="68" r="6.5" fill="${C.accent}"/>
+          <circle class="il-pulse" cx="206" cy="58" r="8.5" fill="${C.g3}" fill-opacity="0.35" stroke="${C.ok}" stroke-width="2.3"/>
+        `);
+
+      case 'agent-guardrails':
+        return svgEl(vb, cls, cardBg(C.ok, h) + `
+          <path d="M74 14 L108 26 V50 C108 68 92 78 74 84 C56 78 40 68 40 50 V26 Z" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="2.2" stroke-linejoin="round"/>
+          <path class="il-pulse" d="M62 49 L71 58 L87 40" stroke="${C.ok}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <g transform="translate(132, 22)">
+            <rect x="0" y="0" width="112" height="13" rx="4.5" fill="${C.g3}" fill-opacity="0.22" stroke="${C.ok}" stroke-width="1.4"/>
+            <circle cx="10" cy="6.5" r="3.2" fill="${C.ok}"/>
+            <line x1="20" y1="6.5" x2="94" y2="6.5" stroke="${C.ok}" stroke-width="2" stroke-linecap="round"/>
+            <rect x="0" y="21" width="112" height="13" rx="4.5" fill="${C.g0}" fill-opacity="0.22" stroke="${C.g0}" stroke-width="1.4"/>
+            <circle cx="10" cy="27.5" r="3.2" fill="${C.g0}"/>
+            <line x1="20" y1="27.5" x2="74" y2="27.5" stroke="${C.g0}" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round"/>
+            <line x1="94" y1="23" x2="103" y2="32" stroke="${C.g0}" stroke-width="2.2" stroke-linecap="round"/>
+            <line x1="103" y1="23" x2="94" y2="32" stroke="${C.g0}" stroke-width="2.2" stroke-linecap="round"/>
+            <rect x="0" y="42" width="112" height="13" rx="4.5" fill="${C.cyan}" fill-opacity="0.2" stroke="${C.cyan}" stroke-width="1.4"/>
+            <circle cx="10" cy="48.5" r="3.2" fill="${C.cyan}"/>
+            <line x1="20" y1="48.5" x2="88" y2="48.5" stroke="${C.cyan}" stroke-width="2" stroke-linecap="round"/>
+          </g>
+        `);
+
+      case 'agent-memory':
+        return svgEl(vb, cls, cardBg(C.cyan, h) + `
+          <g>
+            ${isoBox(110, 44, 74, 18, 7, C.surface, C.surface2, C.surface2, C.blue)}
+            <g class="il-rise">
+              ${isoBox(110, 27, 74, 18, 7, C.accentSoft, C.surface, C.surface2, C.accent)}
+            </g>
+            <g class="il-move">
+              ${isoBox(110, 10, 74, 18, 7, C.cyan, C.accentSoft, C.blue, C.cyan)}
+            </g>
+          </g>
+          <path d="M46 68 V24" stroke="${C.g3}" stroke-width="2.2" stroke-linecap="round"/>
+          <polygon points="41,28 46,19 51,28" fill="${C.g3}"/>
+          <g transform="translate(178, 24)">
+            <rect x="0" y="0" width="64" height="9" rx="3.5" fill="${C.cyan}" fill-opacity="0.88"/>
+            <rect x="0" y="18" width="48" height="9" rx="3.5" fill="${C.accent}" fill-opacity="0.72"/>
+            <rect x="0" y="36" width="32" height="9" rx="3.5" fill="${C.blue}" fill-opacity="0.48"/>
+          </g>
+        `);
+
+      case 'agent-checkpoint':
+        return svgEl(vb, cls, cardBg(C.g1, h) + `
+          <line x1="30" y1="58" x2="246" y2="58" stroke="${C.line}" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M138 58 C154 58, 160 30, 180 30 H232" stroke="${C.cyan}" stroke-width="2.2" fill="none"/>
+          <path class="il-move" d="M178 44 C156 14, 108 14, 86 44" stroke="${C.g0}" stroke-width="2.2" stroke-dasharray="4 3" fill="none"/>
+          <polygon class="il-move" points="84,38 82,49 92,44" fill="${C.g0}"/>
+          <circle cx="44" cy="58" r="6" fill="${C.blue}"/>
+          <polygon points="84,48 94,58 84,68 74,58" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="2"/>
+          <circle cx="112" cy="58" r="5" fill="${C.surface}" stroke="${C.muted}" stroke-width="2"/>
+          <polygon points="138,48 148,58 138,68 128,58" fill="${C.g3}" fill-opacity="0.85" stroke="${C.ok}" stroke-width="1.8"/>
+          <polygon class="il-pulse" points="184,48 194,58 184,68 174,58" fill="${C.g1}" stroke="${C.g1}" stroke-width="1.8"/>
+          <circle cx="232" cy="58" r="6" fill="${C.muted}" opacity="0.5"/>
+          <circle class="il-pulse" cx="232" cy="30" r="7" fill="${C.cyan}" fill-opacity="0.35" stroke="${C.cyan}" stroke-width="2"/>
+        `);
+
+      case 'agent-tools':
+        return svgEl(vb, cls, cardBg(C.accent, h) + `
+          <g transform="translate(30, 18)">
+            <rect x="0" y="0" width="36" height="26" rx="6" fill="${C.accent}" fill-opacity="0.82"/>
+            <rect x="44" y="0" width="36" height="26" rx="6" fill="${C.g3}" fill-opacity="0.82"/>
+            <rect x="88" y="0" width="36" height="26" rx="6" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5" stroke-dasharray="3 2"/>
+            <rect x="0" y="34" width="36" height="26" rx="6" fill="${C.cyan}" fill-opacity="0.78"/>
+            <rect x="44" y="34" width="36" height="26" rx="6" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5" stroke-dasharray="3 2"/>
+            <rect x="88" y="34" width="36" height="26" rx="6" fill="${C.g1}" fill-opacity="0.82"/>
+          </g>
+          <path d="M158 31 H178 L194 48" stroke="${C.accent}" stroke-width="2" fill="none"/>
+          <path d="M158 65 H178 L194 48" stroke="${C.g1}" stroke-width="2" fill="none"/>
+          <rect class="il-move" x="196" y="30" width="52" height="36" rx="8" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="2"/>
+          <circle class="il-pulse" cx="222" cy="48" r="8" fill="${C.ok}" fill-opacity="0.85"/>
+        `);
+
+      case 'agent-data-access':
+        return svgEl(vb, cls, cardBg(C.blue, h) + `
+          <ellipse cx="62" cy="26" rx="28" ry="9" fill="${C.blue}" fill-opacity="0.35" stroke="${C.blue}" stroke-width="1.8"/>
+          <path d="M34 26 V68 A28 9 0 0 0 90 68 V26" fill="${C.blue}" fill-opacity="0.14" stroke="${C.blue}" stroke-width="1.8"/>
+          <path d="M34 40 A28 9 0 0 0 90 40" stroke="${C.blue}" stroke-width="1.4" fill="none"/>
+          <path d="M34 54 A28 9 0 0 0 90 54" stroke="${C.blue}" stroke-width="1.4" fill="none"/>
+          <polygon points="116,22 150,36 150,60 116,74" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="1.8" stroke-linejoin="round"/>
+          <path class="il-move" d="M94 48 H114" stroke="${C.accent}" stroke-width="2.2"/>
+          <path d="M152 48 H172" stroke="${C.cyan}" stroke-width="2"/>
+          <g transform="translate(174, 22)">
+            <rect x="0" y="0" width="72" height="13" rx="4" fill="${C.g3}" fill-opacity="0.72"/>
+            <rect x="0" y="20" width="72" height="13" rx="4" fill="${C.surface2}" stroke="${C.g0}" stroke-width="1.4" stroke-dasharray="4 3"/>
+            <rect class="il-pulse" x="0" y="40" width="72" height="13" rx="4" fill="${C.cyan}" fill-opacity="0.72"/>
+          </g>
+        `);
+
+      case 'agent-context':
+        return svgEl(vb, cls, cardBg(C.g1, h) + `
+          <rect x="28" y="28" width="222" height="36" rx="9" fill="${C.surface}" stroke="${C.line}" stroke-width="1.7"/>
+          <rect x="33" y="33" width="44" height="26" rx="5.5" fill="${C.blue}" fill-opacity="0.88"/>
+          <rect x="81" y="33" width="38" height="26" rx="5.5" fill="${C.accent}" fill-opacity="0.86"/>
+          <rect class="il-move" x="123" y="33" width="46" height="26" rx="5.5" fill="${C.g3}" fill-opacity="0.86"/>
+          <rect x="173" y="33" width="26" height="26" rx="5.5" fill="${C.g1}" fill-opacity="0.86"/>
+          <rect x="203" y="33" width="42" height="26" rx="5.5" fill="${C.surface2}" stroke="${C.line}" stroke-width="1.2" stroke-dasharray="3 2"/>
+          <path d="M51 46 v-3 a4 4 0 0 1 8 0 v3" stroke="${C.surface}" stroke-width="1.8" fill="none"/>
+          <rect x="49" y="46" width="12" height="8" rx="2" fill="${C.surface}"/>
+          <path d="M123 72 v5 h76 v-5" stroke="${C.accent}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+          <line x1="200" y1="16" x2="200" y2="26" stroke="${C.g0}" stroke-width="2" stroke-linecap="round"/>
+        `);
+
+      case 'agent-evals':
+        return svgEl(vb, cls, cardBg(C.ok, h) + `
+          <g transform="translate(28, 18)">
+            <rect x="0" y="0" width="112" height="10" rx="3.5" fill="${C.blue}" fill-opacity="0.82"/>
+            <rect x="14" y="16" width="58" height="10" rx="3.5" fill="${C.accent}" fill-opacity="0.85"/>
+            <rect x="42" y="32" width="68" height="10" rx="3.5" fill="${C.cyan}" fill-opacity="0.85"/>
+            <rect class="il-move" x="62" y="48" width="42" height="10" rx="3.5" fill="${C.g0}" fill-opacity="0.85"/>
+          </g>
+          <line x1="164" y1="18" x2="164" y2="78" stroke="${C.line}" stroke-width="1.4"/>
+          <line x1="180" y1="32" x2="246" y2="32" stroke="${C.accent}" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="180" y1="26" x2="180" y2="38" stroke="${C.accent}" stroke-width="2"/>
+          <line x1="246" y1="26" x2="246" y2="38" stroke="${C.accent}" stroke-width="2"/>
+          <circle class="il-pulse" cx="216" cy="32" r="5.5" fill="${C.accent}"/>
+          <circle cx="186" cy="60" r="7" fill="${C.ok}" fill-opacity="0.88"/>
+          <circle cx="206" cy="60" r="7" fill="${C.ok}" fill-opacity="0.88"/>
+          <circle cx="226" cy="60" r="7" fill="${C.ok}" fill-opacity="0.88"/>
+          <circle cx="246" cy="60" r="7" fill="${C.g1}" fill-opacity="0.88"/>
+        `);
+
+      case 'agents':
+        return svgEl(vb, cls, cardBg(C.accent, h) + `
+          <circle cx="140" cy="48" r="24" stroke="${C.line}" stroke-width="1.5" stroke-dasharray="4 3" fill="none"/>
+          <line x1="140" y1="22" x2="88" y2="68" stroke="${C.accent}" stroke-width="2" stroke-dasharray="4 3"/>
+          <line x1="140" y1="22" x2="192" y2="68" stroke="${C.accent}" stroke-width="2" stroke-dasharray="4 3"/>
+          <line x1="88" y1="68" x2="192" y2="68" stroke="${C.line}" stroke-width="2"/>
+          <circle class="il-pulse" cx="140" cy="22" r="12" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="2.4"/>
+          <circle cx="140" cy="22" r="5" fill="${C.accent}"/>
+          <circle cx="88" cy="68" r="10" fill="${C.g3}" fill-opacity="0.32" stroke="${C.ok}" stroke-width="2"/>
+          <circle cx="192" cy="68" r="10" fill="${C.g1}" fill-opacity="0.35" stroke="${C.g1}" stroke-width="2"/>
+        `);
+
+      case 'streaming-features':
+        return svgEl(vb, cls, cardBg(C.cyan, h) + `
+          <path d="M22 30 Q74 16 132 30 T254 28" stroke="${C.cyan}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <path d="M22 50 Q78 36 136 50 T254 48" stroke="${C.blue}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <path d="M22 70 Q82 56 140 70 T254 68" stroke="${C.g3}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <rect x="44" y="18" width="58" height="60" rx="6" fill="${C.accent}" fill-opacity="0.08" stroke="${C.accent}" stroke-width="1.5" stroke-dasharray="4 2"/>
+          <rect x="114" y="18" width="58" height="60" rx="6" fill="${C.cyan}" fill-opacity="0.08" stroke="${C.cyan}" stroke-width="1.5" stroke-dasharray="4 2"/>
+          <line x1="196" y1="14" x2="196" y2="82" stroke="${C.g0}" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <circle cx="62" cy="24" r="4.5" fill="${C.cyan}"/>
+          <circle cx="86" cy="43" r="4.5" fill="${C.blue}"/>
+          <circle class="il-move" cx="142" cy="50" r="5" fill="${C.accent}"/>
+          <circle cx="156" cy="68" r="4.5" fill="${C.g3}"/>
+          <circle class="il-pulse" cx="228" cy="48" r="5.5" fill="${C.g0}" stroke="${C.surface}" stroke-width="1.4"/>
+        `);
+
       default:
         return svgEl(vb, cls, cardBg(C.accent, h) + `
           <circle cx="54" cy="${44 + j(0)}" r="10" fill="${C.accent}" fill-opacity="0.32" stroke="${C.accent}" stroke-width="2"/>
@@ -870,7 +1091,9 @@
         { path: '3d/matmul-cube-3d/', tag: '02 · 3D tiling' },
         { path: 'explainers/gpu-stack-visualized/', tag: '03 · Silicon stack' },
         { path: '3d/gpu-collectives/', tag: '04 · Collectives in 3D' },
-        { path: 'explainers/load-testing-visualized/', tag: '05 · Tail latency' }
+        { path: 'explainers/llm-training-visualized/', tag: '05 · Distributed training' },
+        { path: 'explainers/llm-serving-visualized/', tag: '06 · Multi-GPU serving' },
+        { path: 'explainers/load-testing-visualized/', tag: '07 · Tail latency' }
       ]
     },
     {
@@ -882,8 +1105,8 @@
         { path: 'explainers/hybrid-search-visualized/', tag: '03 · Hybrid search' },
         { path: 'system-design/real-time-ranking/', tag: '04 · Real-time ranking' },
         { path: 'system-design/image-recommendation/', tag: '05 · Visual recs' },
-        { path: 'explainers/rules-of-ml-visualized/', tag: '06 · Production ML' },
-        { path: 'blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html', tag: '07 · Frontier plot' }
+        { path: 'explainers/classical-ml/ranking/', tag: '06 · Learning to rank' },
+        { path: 'explainers/online-experiments-visualized/', tag: '07 · Online experiments' }
       ]
     },
     {
@@ -3051,28 +3274,6 @@
     setTxt('count-tools', (cat.tools || []).length);
     setTxt('count-blog', (cat.blog || []).length);
     setTxt('count-interview', (cat.interview || []).length);
-
-    const SECTION_LABELS = {
-      explainers: 'Explainers',
-      notebooks: 'Notebooks',
-      '3d': '3D',
-      systemDesign: 'System design',
-      tools: 'Tools',
-      blog: 'Blog',
-      interview: 'Interview'
-    };
-
-    const formatLegend = document.getElementById('kmap-formats');
-    if (formatLegend) {
-      Object.keys(SECTION_ID_BY_KEY).forEach(key => {
-        const count = (cat[key] || []).length;
-        if (!count) return;
-        const link = document.createElement('a');
-        link.href = '#' + SECTION_ID_BY_KEY[key];
-        link.textContent = (SECTION_LABELS[key] || FORMAT_LABELS[key]) + ' · ' + count;
-        formatLegend.appendChild(link);
-      });
-    }
 
     buildSidebarSkeleton(cat);
     kmapController = createKnowledgeMap(allItems, cat.topics || [], {

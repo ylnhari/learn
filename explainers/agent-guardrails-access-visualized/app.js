@@ -60,7 +60,8 @@
     const fields = view.user.columns;
     const labels = { title: 'document', team: 'team', region: 'region', summary: 'summary' };
     const body = view.rows.map(row => `<tr>${fields.map(f => `<td>${esc(row[f] || '')}</td>`).join('')}</tr>`).join('');
-    $('acl-table').innerHTML = `<table class="sum"><caption>Visible projection for ${esc(view.user.name)} · ${nf(view.rows.length)} of ${nf(view.totalRows)} rows (docs: ${esc(view.user.docs.join(', '))} · regions: ${esc(view.user.allowedRegions.join(', '))} · classification: ${esc(view.user.allowedClassifications.join(', '))})</caption><thead><tr>${fields.map(f => `<th>${labels[f] || f}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
+    $('acl-cap').textContent = `Visible projection for ${view.user.name} · ${nf(view.rows.length)} of ${nf(view.totalRows)} rows (docs: ${view.user.docs.join(', ')} · regions: ${view.user.allowedRegions.join(', ')} · classification: ${view.user.allowedClassifications.join(', ')})`;
+    $('acl-table').innerHTML = `<table class="sum" aria-labelledby="acl-cap"><thead><tr>${fields.map(f => `<th>${labels[f] || f}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
     stats('acl-stats', [
       { l: 'Source rows', v: nf(view.totalRows) },
       { l: 'After doc ACL', v: nf(view.afterDocRows) },
@@ -82,7 +83,8 @@
     const footerCols = result.colTotals.map((total, ci) =>
       `<td class="cell-col-total ${result.colTotalHidden[ci] ? 'cell-suppressed' : ''}">${result.colTotalHidden[ci] ? '—' : nf(total)}</td>`
     ).join('');
-    $('sp-table').innerHTML = `<table class="sum"><caption>Cell counts · suppressed when count &lt; k</caption><thead><tr><th></th>${headers.map(h => `<th>${esc(h)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${body}</tbody><tfoot><tr><th>Total</th>${footerCols}<td class="cell-total cell-corner" aria-label="Grand total omitted"></td></tr></tfoot></table>`;
+    $('sp-cap').textContent = 'Cell counts · suppressed when count < k';
+    $('sp-table').innerHTML = `<table class="sum" aria-labelledby="sp-cap"><thead><tr><th></th>${headers.map(h => `<th>${esc(h)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${body}</tbody><tfoot><tr><th>Total</th>${footerCols}<td class="cell-total cell-corner" aria-label="Grand total omitted"></td></tr></tfoot></table>`;
     stats('sp-stats', [
       { l: 'Primary cells hidden', v: nf(result.primaryHiddenCount) },
       { l: 'Cells hidden total', v: nf(result.suppressed) },

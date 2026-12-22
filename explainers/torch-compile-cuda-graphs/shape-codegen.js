@@ -131,23 +131,25 @@
     const s2 = [X(ridge), Y(g.tf), X(a1), Y(g.tf)];
     const pts = `${s1[0].toFixed(1)},${s1[1].toFixed(1)} ${s1[2].toFixed(1)},${s1[3].toFixed(1)} ${s2[2].toFixed(1)},${s2[3].toFixed(1)}`;
     // Subtle vertical ridge guide
-    el('line', { x1: s1[2], y1: s1[3], x2: s1[2], y2: H - Bm, style: 'stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;opacity:.45' }, svg);
+    const rGuide = [s1[2], s1[3], s1[2], H - Bm];
+    el('line', { x1: rGuide[0], y1: rGuide[1], x2: rGuide[2], y2: rGuide[3], style: 'stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;opacity:.45' }, svg);
     el('polyline', { points: pts, fill: 'none', style: 'stroke:var(--accent);stroke-width:2.4' }, svg);
 
     const dx = X(ai), dy = Y(attain);
-    const dotR = 6, dotPad = 5, linePad = 3.5;
+    const dotR = 6, dotPad = 5, linePad = 3.5, guidePad = 3;
     const plotMinX = L + 2, plotMinY = T + 2, plotMaxX = W - R - 2, plotMaxY = H - Bm - 2;
 
     el('circle', { cx: dx, cy: dy, r: dotR, style: 'fill:var(--bad);stroke:var(--surface);stroke-width:2' }, svg);
 
-    // Measure and place ridge label away from the dot and polyline.
+    // Measure and place ridge label away from the dot, polyline, and dashed ridge guide.
     const rText = txt(svg, s1[2], s1[3] - 9, `ridge ${nf(ridge, 1)}`, { 'text-anchor': 'middle', style: 'font-size:10.8px;font-weight:700;fill:var(--accent);font-family:var(--f-mono)' });
     const rCands = [
       [0, -9, 'middle'], [-10, -9, 'end'], [10, -9, 'start'],
       [0, -21, 'middle'], [-12, -21, 'end'], [12, -21, 'start'],
-      [10, 17, 'start'], [0, 20, 'middle'], [14, 24, 'start'],
-      [-24, 28, 'end'], [0, 34, 'middle'], [14, 34, 'start'],
-      [-10, 17, 'end']
+      [8, 17, 'start'], [-8, 17, 'end'],
+      [10, 26, 'start'], [-10, 26, 'end'],
+      [12, 36, 'start'], [-12, 36, 'end'],
+      [8, 48, 'start'], [-8, 48, 'end']
     ];
     let bestR = null, bestRScore = -Infinity;
     for (const [ox, oy, anch] of rCands) {
@@ -159,9 +161,11 @@
       const hitDot = circleIntersectsRect(dx, dy, dotR + dotPad, b.x, b.y, b.width, b.height);
       const hitL = segIntersectsRect(...s1, b.x - linePad, b.y - linePad, b.width + 2 * linePad, b.height + 2 * linePad) ||
                    segIntersectsRect(...s2, b.x - linePad, b.y - linePad, b.width + 2 * linePad, b.height + 2 * linePad);
+      const hitG = segIntersectsRect(...rGuide, b.x - guidePad, b.y - guidePad, b.width + 2 * guidePad, b.height + 2 * guidePad);
       const dDot = Math.hypot(dx - Math.max(b.x, Math.min(dx, b.x + b.width)), dy - Math.max(b.y, Math.min(dy, b.y + b.height)));
       const dLine = Math.min(segRectDist(...s1, b), segRectDist(...s2, b));
-      const score = (inB ? 1000 : 0) + (!hitDot ? 500 : 0) + (!hitL ? 500 : 0) + Math.min(dDot, 30) + Math.min(dLine, 12);
+      const dGuide = segRectDist(...rGuide, b);
+      const score = (inB ? 2000 : 0) + (!hitDot ? 1000 : 0) + (!hitL ? 1000 : 0) + (!hitG ? 1000 : 0) + Math.min(dDot, 30) + Math.min(dLine, 12) + Math.min(dGuide, 12);
       if (score > bestRScore) { bestRScore = score; bestR = { ox, oy, anch }; }
     }
     rText.setAttribute('x', s1[2] + bestR.ox);
@@ -169,7 +173,7 @@
     rText.setAttribute('text-anchor', bestR.anch);
     const rBox = rText.getBBox();
 
-    // Measure and place "this layer" label in collision-free open space.
+    // Measure and place "this layer" label in collision-free open space away from ridge guide.
     const lText = txt(svg, dx, dy - 12, 'this layer', { 'text-anchor': 'start', style: 'font-size:10.8px;font-weight:700;fill:var(--bad);font-family:var(--f-mono)' });
     const lCands = [
       [11, 20, 'start'], [-11, -12, 'end'], [11, -12, 'start'], [-11, 20, 'end'],
@@ -177,7 +181,9 @@
       [12, 32, 'start'], [-12, 32, 'end'], [12, -24, 'start'], [-12, -24, 'end'],
       [0, 38, 'middle'], [0, -28, 'middle'], [20, 44, 'start'], [-20, 44, 'end'],
       [18, -34, 'start'], [-18, -34, 'end'], [0, 52, 'middle'], [26, 20, 'start'],
-      [-26, -12, 'end'], [26, -18, 'start'], [-26, 24, 'end']
+      [-26, -12, 'end'], [26, -18, 'start'], [-26, 24, 'end'],
+      [-34, 18, 'end'], [34, 18, 'start'], [-34, -20, 'end'], [34, -20, 'start'],
+      [-14, 40, 'end'], [14, 40, 'start'], [-14, -38, 'end'], [14, -38, 'start']
     ];
     let bestL = null, bestLScore = -Infinity;
     for (const [ox, oy, anch] of lCands) {
@@ -190,9 +196,11 @@
       const hitR = rectsOverlap(b, rBox, 4);
       const hitL = segIntersectsRect(...s1, b.x - linePad, b.y - linePad, b.width + 2 * linePad, b.height + 2 * linePad) ||
                    segIntersectsRect(...s2, b.x - linePad, b.y - linePad, b.width + 2 * linePad, b.height + 2 * linePad);
+      const hitG = segIntersectsRect(...rGuide, b.x - guidePad, b.y - guidePad, b.width + 2 * guidePad, b.height + 2 * guidePad);
       const dDot = Math.hypot(dx - Math.max(b.x, Math.min(dx, b.x + b.width)), dy - Math.max(b.y, Math.min(dy, b.y + b.height)));
       const dLine = Math.min(segRectDist(...s1, b), segRectDist(...s2, b));
-      const score = (inB ? 2000 : 0) + (!hitDot ? 1000 : 0) + (!hitR ? 1000 : 0) + (!hitL ? 1000 : 0) + Math.min(dLine, 20) * 2 - Math.min(dDot, 50) * 0.25;
+      const dGuide = segRectDist(...rGuide, b);
+      const score = (inB ? 2000 : 0) + (!hitDot ? 1000 : 0) + (!hitR ? 1000 : 0) + (!hitL ? 1000 : 0) + (!hitG ? 1000 : 0) + Math.min(dLine, 20) * 2 + Math.min(dGuide, 12) - Math.min(dDot, 50) * 0.25;
       if (score > bestLScore) { bestLScore = score; bestL = { ox, oy, anch }; }
     }
     lText.setAttribute('x', dx + bestL.ox);

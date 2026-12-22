@@ -448,7 +448,7 @@
   function requiredSampleSize(p0, p1, targetPower) {
     targetPower = targetPower || 0.80;
     if (Math.abs(p0 - p1) < 1e-6) return Infinity;
-    for (let n = 10; n <= 20000; n += (n < 500 ? 5 : 25)) {
+    for (let n = 10; n <= 20000; n += 1) {
       if (twoPropPower(p0, p1, n) >= targetPower) return n;
     }
     return 20000;
