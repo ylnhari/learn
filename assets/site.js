@@ -250,6 +250,39 @@
     bar.appendChild(inner);
     document.body.insertBefore(bar, document.body.firstChild);
 
+    // Keep the active and keyboard-focused nav links centered horizontally without scrolling the page.
+    var navEl = bar.querySelector('.site-nav-scroll');
+    function centerNavLink(link) {
+      if (!navEl || !link) return;
+      var maxScroll = navEl.scrollWidth - navEl.clientWidth;
+      if (maxScroll <= 0) return;
+      var nr = navEl.getBoundingClientRect();
+      var lr = link.getBoundingClientRect();
+      var target = navEl.scrollLeft + (lr.left - nr.left) - (nr.width - lr.width) / 2;
+      if (target < 0) target = 0;
+      else if (target > maxScroll) target = maxScroll;
+      navEl.scrollLeft = target;
+    }
+    if (navEl) {
+      var revealActive = function () {
+        if (navEl.contains(document.activeElement)) return;
+        centerNavLink(navEl.querySelector('a.site-link[aria-current="page"], a.site-link.is-active'));
+      };
+      revealActive();
+      if (window.requestAnimationFrame) {
+        window.requestAnimationFrame(revealActive);
+      }
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(revealActive, function () {});
+      }
+      navEl.addEventListener('focusin', function (e) {
+        var link = e.target && e.target.closest ? e.target.closest('a.site-link') : null;
+        if (link && navEl.contains(link)) {
+          centerNavLink(link);
+        }
+      });
+    }
+
     // Paint toggle text/state after button is in DOM
     applyTheme(readSavedTheme(), false);
 

@@ -1191,7 +1191,7 @@
         g2: get('--hm-g2', '#de6cb3'),
         g3: get('--hm-g3', '#28a87d'),
         g4: get('--hm-g4', '#d94668'),
-        g5: get('--hm-g5', '#0d9488'),
+        g5: get('--hm-g5', '#c026d3'),
         g6: get('--hm-g6', '#7c9a0d'),
         cyan: get('--hm-cyan', '#0b9cb5'),
         blue: get('--hm-blue', '#4a66f7'),
@@ -1201,7 +1201,7 @@
         lbl_g2: get('--hm-lbl-g2', '#9e2d74'),
         lbl_g3: get('--hm-lbl-g3', '#156e4f'),
         lbl_g4: get('--hm-lbl-g4', '#b8254a'),
-        lbl_g5: get('--hm-lbl-g5', '#0f766e'),
+        lbl_g5: get('--hm-lbl-g5', '#9219a3'),
         lbl_g6: get('--hm-lbl-g6', '#4d6405'),
         lbl_cyan: get('--hm-lbl-cyan', '#087387'),
         lbl_blue: get('--hm-lbl-blue', '#3249c7')
@@ -1360,9 +1360,39 @@
       }
     }
 
-    if (metaLabel) {
-      metaLabel.textContent = nodes.length + ' resources · ' + edges.length + ' connections';
+    function countVisibleEdges(filterSet) {
+      if (!filterSet) return edges.length;
+      let count = 0;
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        if (filterSet.has(e.a.id) && filterSet.has(e.b.id)) count++;
+      }
+      return count;
     }
+
+    function updateMetaLabel(filterSet) {
+      if (!metaLabel) return;
+      const totalNodes = nodes.length;
+      const totalEdges = edges.length;
+      if (!filterSet) {
+        metaLabel.textContent =
+          totalNodes + (totalNodes === 1 ? ' resource' : ' resources') +
+          ' · ' +
+          totalEdges + (totalEdges === 1 ? ' connection' : ' connections');
+        return;
+      }
+      let matchedNodes = 0;
+      for (let i = 0; i < nodes.length; i++) {
+        if (filterSet.has(nodes[i].id)) matchedNodes++;
+      }
+      const visibleEdges = countVisibleEdges(filterSet);
+      metaLabel.textContent =
+        matchedNodes + ' of ' + totalNodes + ' resources' +
+        ' · ' +
+        visibleEdges + (visibleEdges === 1 ? ' connection' : ' connections');
+    }
+
+    updateMetaLabel(null);
 
     if (legendEl) {
       legendEl.innerHTML = '';
@@ -2326,6 +2356,7 @@
         canvas.classList.remove('is-hovering');
         showTip(null, false);
         kbIdx = -1;
+        updateMetaLabel(activeFilterSet);
         if (legendEl) {
           legendEl.querySelectorAll('.kmap-legend-btn').forEach(btn => {
             btn.setAttribute('aria-pressed', String(btn.dataset.topic === activeTopicId));
