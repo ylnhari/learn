@@ -46,39 +46,25 @@
   <h1>3 concurrent changes,<br>1 telemetry spike:<br>explain or abstain?</h1>
   <p class="dek">Design an evidence-grounded investigation agent for a fictional observatory telemetry pipeline. When a schema bump, DNS flap, and batch backfill land in the same three minutes, the hardest design problem is not generating fluent text—it is separating correlation from causal proof and failing closed when key logs are missing.</p>
 
+  <div id="glance"></div>
+
   <div class="case-card">
     <div class="case-head">
       <span class="case-title">Running Scenario · Kepler Sky Observatory (kepler-ingest)</span>
       <span class="badge t-illustrative">Illustrative</span>
     </div>
-    <p class="case-desc">At <code>14:03 UTC</code>, <code>kepler-ingest</code> p95 latency jumps from <code>48 ms</code> to <code>620 ms</code> while three changes land across the stack. The agent must inspect read-only telemetry, trace claim provenance, and either emit a grounded report or abstain.</p>
-    <div class="case-grid">
-      <div class="case-kv"><span>14:01 UTC · Change 1</span><b>us-west-2 DNS flap</b></div>
-      <div class="case-kv"><span>14:02 UTC · Change 2</span><b>Deploy v3.18.0 schema</b></div>
-      <div class="case-kv"><span>14:03 UTC · Change 3</span><b>Backfill job (32 workers)</b></div>
-      <div class="case-kv"><span>Safety Policy</span><b>Read-only + Abstain</b></div>
-    </div>
-    <div class="hero-flow" aria-label="Evidence-grounded agent pipeline">
-      <div><b>Alert</b><span>trigger</span></div>
-      <span aria-hidden="true">→</span>
-      <div><b>Tools</b><span>read-only</span></div>
-      <span aria-hidden="true">→</span>
-      <div><b>Ledger</b><span>PROV-DM</span></div>
-      <span aria-hidden="true">→</span>
-      <div><b>Gate</b><span>support rate</span></div>
-      <span aria-hidden="true">→</span>
-      <div><b>Report / Abstain</b><span>fail-closed</span></div>
-    </div>
+    <p class="case-desc">At <code>14:03 UTC</code>, <code>kepler-ingest</code> p95 latency jumps from <code>48 ms</code> to <code>620 ms</code> while three changes land across the stack. Read-only triage must separate timing overlap from proof—or abstain.</p>
+    <div id="overlap-strip" class="overlap-viz" aria-label="Three concurrent changes overlapping the 14:03 UTC latency spike"></div>
   </div>
 
   <div class="meta">
-    <span>12 sections</span>
-    <span>3 core simulations</span>
-    <span>8 mini-labs</span>
-    <span>Deterministic seeded math</span>
     <span>Practice · Hard · 45 min</span>
+    <span>Read-only triage</span>
+    <span>Fail-closed abstention</span>
   </div>
 </header>
+
+<div id="tryfirst"></div>
 
 <noscript>
   <div class="case-card">
@@ -94,7 +80,7 @@
     <li><b>Clarifying question — can the agent mutate production?</b> <b>Assumption:</b> strictly read-only during triage. It proposes a remediation summary for an on-call engineer; writes, rollbacks, and job kills require separate human approval gates.</li>
     <li><b>Clarifying question — what counts as “grounded”?</b> <b>Assumption:</b> every root-cause claim must link to immutable tool observations via <a class="gl" href="#g-prov-dm">provenance</a> IDs, satisfy a minimum <a class="gl" href="#g-support-rate">support rate</a>, and see zero missing critical telemetry windows.</li>
     <li><b>Clarifying question — what is the latency SLA?</b> <b>Assumption:</b> <span class="badge t-illustrative">Illustrative</span> bounded triage budget of ≤ 45 s wall-clock and a strict token cap per investigation before deterministic escalation.</li>
-    <li><b>Out of scope:</b> autonomous production mutations, incident paging routing logic, and LLM pretraining. All scenarios and numbers are original synthetic fixtures with zero employer data.</li>
+    <li><b>Out of scope:</b> autonomous production mutations, incident paging routing logic, and LLM pretraining. All Kepler scenarios and numbers are original synthetic fixtures (compare a real correlation trap in section 07).</li>
   </ul>
   <div class="mini" data-mini="correlation"></div>
 </section>
@@ -171,10 +157,12 @@ Annotations: { "readOnlyHint": true, "timeout_ms": 2500 }
 200 OK (Degraded Shard — Explicit Gap):
 { "evidence_id": "E6", "telemetry_status": "TELEMETRY_GAP",
   "missing_shards": ["us-west-2b"], "coverage_pct": 42, "rows": [] }</pre>
-      <p class="small">Strict JSON Schema (<code>additionalProperties: false</code>) rejects malformed arguments before reaching telemetry backends; explicit <code>TELEMETRY_GAP</code> blocks false negative inferences.</p>
+      <p class="small">Strict JSON schema validation rejects unknown or malformed arguments before reaching telemetry backends; explicit <code>TELEMETRY_GAP</code> blocks false negative inferences.</p>
     </article>
   </div>
+  <div id="hop-budget" class="hbar-card"></div>
   <div class="mini" data-mini="gap-contract"></div>
+  <div class="panel-card" id="bu-snap-04"></div>
 </section>
 
 <section id="data">
@@ -203,11 +191,14 @@ Annotations: { "readOnlyHint": true, "timeout_ms": 2500 }
     </article>
   </div>
   <div class="mini" data-mini="prov-lineage"></div>
+  <div class="panel-card" id="bu-snap-05"></div>
 </section>
 
 <section id="architecture">
   <div class="sh"><span class="n">06</span><h2>Dual-flow architecture: live triage &amp; offline replay</h2></div>
-  <p class="cap">The runtime never lets the LLM call arbitrary endpoints or emit unverified prose straight to PagerDuty. Step through all three flows below, and <b>click (or select) any node box</b> to inspect its I/O schema, timeout, and fallback behavior.</p>
+  <p class="cap">The runtime never lets the LLM call arbitrary endpoints or emit unverified prose straight to PagerDuty. First step through how the system grows stage by stage, then trace all three live and replay flows below.</p>
+
+  <div class="panel-card" id="buildup-box"></div>
 
   <div class="lab">
     <div class="lab-head">
@@ -233,6 +224,10 @@ Annotations: { "readOnlyHint": true, "timeout_ms": 2500 }
   <p class="cap">Three changes landed within two minutes of the <code>14:03 UTC</code> spike. Temporal correlation alone matches all three! Wire evidence cards (<code>E1–E8</code>) to hypotheses (<code>H1–H3</code>) below and observe how the deterministic gate separates <a class="gl" href="#g-correlation-trap">correlation</a> from causal proof.</p>
 
   <p class="predict">Predict: if the batch backfill audit log (<code>E6</code>) and DB lock snapshot (<code>E7</code>) go missing, should the agent still blame Backfill Contention based on the DB pool saturation metric (<code>E5</code>)?</p>
+
+  <div class="panel-card" id="inv-ladder"></div>
+
+  <div id="cf-story"></div>
 
   <div class="lab" id="ev-lab">
     <div class="lab-head">
@@ -273,6 +268,7 @@ Annotations: { "readOnlyHint": true, "timeout_ms": 2500 }
     <div id="ev-formula" class="formula"></div>
     <div class="failure" id="ev-decision"></div>
   </div>
+  <div class="panel-card" id="bu-snap-07"></div>
 </section>
 
 <section id="scaling">
@@ -296,19 +292,23 @@ Annotations: { "readOnlyHint": true, "timeout_ms": 2500 }
     <div class="control-grid" id="budget-controls"></div>
     <div id="budget-stats" class="metric-grid" aria-live="polite"></div>
     <div id="budget-formula" class="formula"></div>
+    <div id="retry-bars" class="hbar-card inline-bars"></div>
     <div class="svgbox"><svg id="budget-svg" role="img" aria-label="Expected attempts amplification curve and 200-incident outcome breakdown"></svg></div>
+    <div id="token-bars" class="hbar-card inline-bars"></div>
     <details>
-      <summary>Read the exact deterministic cohort &amp; cost model (seed 4213, N = 200 incidents)</summary>
-      <p>For each of 200 seeded incidents (<code>mulberry32(4213)</code>), the simulator executes <code>K</code> logical tool calls (3 critical corroborating reads + <code>K − 3</code> context reads). Each call retries up to <code>r</code> total attempts with per-attempt failure rate <code>f</code>, latency <code>1.8 s + jitter</code> on the initial call (<code>attempt = 0</code>) plus <code>1.2 s × 2<sup>attempt−1</sup></code> backoff on retries (<code>attempt ≥ 1</code>), and stops early if total latency exceeds the 45 s wall-clock SLA or tokens exceed the configured <b>Token Budget</b> (<code>2,400</code> base prompt + <code>900</code> input observation tokens per completed call + <code>350</code> base output tokens + <code>70</code> output tokens per completed call). Cost/investigation uses illustrative token rates (<code>$3.00/M</code> uncached input, <code>$0.30/M</code> cached prefix input, <code>$15.00/M</code> output).</p>
+      <summary>How the 200-incident cost and latency simulation works</summary>
+      <p>Each incident runs <code>K</code> logical tool calls (up to 3 critical corroborating reads plus context reads), retrying up to <code>r</code> attempts with exponential backoff. Per-attempt tool latency is modeled as <code>1.8 s + up to 0.8 s jitter</code> with backoff <code>1.2 s × 2<sup>attempt−1</sup></code> (deterministic seed <code>4213</code>). Runs stop early on the 45 s SLA deadline or when tokens exceed the configured budget. Unit prices shown in the bar chart above are illustrative input/cached/output rates.</p>
     </details>
     <div class="failure" id="budget-decision"></div>
   </div>
+
+  <div id="scale-bars" class="hbar-card"></div>
 
   <div class="tcard">
     <div class="pick">
       <span class="badge t-illustrative">Illustrative</span>
       <b>At 10×: read-replica isolation &amp; bounded retries</b>
-      Route agent queries to dedicated telemetry read replicas with per-caller rate limits and retry budgets (≤ 20% extra retry load).
+      Route agent queries to dedicated telemetry read replicas with per-caller rate limits and bounded retry budgets.
       <small>Prefix-cache static system prompts and JSON tool schemas at byte 0 so multi-turn steps stay cheap.</small>
     </div>
     <div>
@@ -320,10 +320,11 @@ Annotations: { "readOnlyHint": true, "timeout_ms": 2500 }
     <div>
       <span class="badge t-illustrative">Illustrative</span>
       <b>Circuit-break flaky telemetry dependencies</b>
-      When a backend’s error rate crosses 35%, trip a 60 s circuit breaker and emit <code>TELEMETRY_GAP</code> immediately.
-      <small>Failing fast triggers clean abstention in 2 s instead of hanging every worker for 45 s.</small>
+      Trip a fast circuit breaker and emit <code>TELEMETRY_GAP</code> immediately when a backend error rate spikes.
+      <small>Failing fast triggers clean abstention in seconds instead of hanging every worker for 45 s.</small>
     </div>
   </div>
+  <div class="panel-card" id="bu-snap-08"></div>
 </section>
 
 <section id="failures">
@@ -380,9 +381,10 @@ Annotations: { "readOnlyHint": true, "timeout_ms": 2500 }
 
 <section id="interview">
   <div class="sh"><span class="n">11</span><h2>How to run this in a 45-minute interview</h2></div>
-  <div class="thought"><b>Practice draft · personal notes pending.</b> No personal interview history or employer incidents are included here. Practice framing focuses on keeping the deterministic runtime harness clearly separated from the probabilistic model loop.</div>
+  <div class="thought"><b>Interview notes:</b> Add your own notes here on what went well, what the interviewer pushed on, and what you would change next time. Practice framing keeps the deterministic runtime harness clearly separated from the probabilistic model loop.</div>
   <p class="cap"><span class="badge t-illustrative">Illustrative</span> Spend the bulk of your 45 minutes on the provenance data model, the abstention gate, and retry/budget math—not generic “put an LLM in front of logs” diagrams.</p>
   <div class="svgbox"><svg id="pace-svg" role="img" aria-label="45-minute interview pacing timeline"></svg></div>
+  <div id="levels"></div>
   <div class="mini" data-mini="pacing"></div>
   <div class="qa">
     <details>
@@ -408,6 +410,7 @@ Annotations: { "readOnlyHint": true, "timeout_ms": 2500 }
   <div class="sh"><span class="n">12</span><h2>Sources and glossary</h2></div>
   <p class="cap">All Kepler Sky Observatory scenarios, telemetry cards, and unit pricing figures are illustrative synthetic fixtures; computed outputs derive from deterministic browser math, never production benchmarks. These primary specifications and papers ground the architecture.</p>
   <ul class="cap sources">
+    <li><a href="https://blog.cloudflare.com/18-november-2025-outage/">Cloudflare Blog · Cloudflare outage on November 18, 2025</a> — real-story source: ClickHouse permissions change (11:05 UTC), 5-min feature file refresh, ~60 normal vs 200 runtime limit, core traffic impact 11:20–14:30 UTC (all normal 17:06 UTC), and initial DDoS misdiagnosis.</li>
     <li><a href="https://sre.google/sre-book/effective-troubleshooting/">Google SRE Book · Effective Troubleshooting</a> — hypothesis-driven triage, separating mitigation from root-cause debugging, and avoiding correlation fallacies.</li>
     <li><a href="https://opentelemetry.io/docs/specs/otel/">OpenTelemetry Specification</a> — trace/span context propagation, resource attributes, and telemetry collection semantics.</li>
     <li><a href="https://www.w3.org/TR/prov-dm/">W3C PROV-DM · The PROV Data Model</a> — formal Entity, Activity, and Derivation provenance graph for verifiable claim lineage.</li>

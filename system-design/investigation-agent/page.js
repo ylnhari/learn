@@ -27,6 +27,61 @@
     ['pass^k', 'pass-to-k']
   ]);
 
+  /* ==================== HERO: GLANCE, OVERLAP STRIP & TRY-IT-FIRST ==================== */
+  SD.glance('#glance', {
+    nodes: [
+      { id: 'alert', label: 'Alert', sub: 'spike trigger', kind: 'client' },
+      { id: 'state', label: 'State', sub: 'checkpoint', kind: 'store' },
+      { id: 'tools', label: 'Tools', sub: 'read-only', kind: 'service' },
+      { id: 'ledger', label: 'Ledger', sub: 'PROV-DM', kind: 'service' },
+      { id: 'gate', label: 'Gate', sub: 'support + gaps', kind: 'worker' },
+      { id: 'out', label: 'Report / Abstain', sub: 'fail-closed', kind: 'client' }
+    ],
+    edges: [
+      { from: 'alert', to: 'state' },
+      { from: 'state', to: 'tools' },
+      { from: 'tools', to: 'ledger', label: 'mint ID' },
+      { from: 'ledger', to: 'gate' },
+      { from: 'gate', to: 'out', label: 'verify' }
+    ],
+    caption: 'Final shape: read-only tools mint immutable evidence IDs; a deterministic gate verifies causal support before any report leaves.'
+  });
+
+  (function renderOverlapStrip() {
+    const el = q('#overlap-strip');
+    if (!el) return;
+    // Timeline: 14:00 to 14:06 UTC (6 minutes = 360 s)
+    const rows = [
+      { name: 'DNS flap (us-west-2)', cls: 'is-dns', left: 16.7, width: 20.8, time: '14:01–14:02:15Z' },
+      { name: 'Deploy v3.18.0 schema', cls: 'is-dep is-point', left: 33.3, width: 2, time: '14:02Z point' },
+      { name: 'Backfill (32 workers)', cls: 'is-bf', left: 50, width: 50, time: '14:03Z+' },
+      { name: 'p95 jump (48→620 ms)', cls: 'is-lat', left: 51.4, width: 48.6, time: '14:03Z+' }
+    ];
+    el.innerHTML =
+      rows.map(r =>
+        `<div class="ov-row">` +
+          `<span class="ov-name">${r.name}</span>` +
+          `<span class="ov-track"><span class="ov-seg ${r.cls}" style="left:${r.left}%;width:${r.width}%"></span></span>` +
+          `<span class="ov-time">${r.time}</span>` +
+        `</div>`
+      ).join('') +
+      `<div class="ov-row ov-axis-row">` +
+        `<span class="ov-axis-pad" aria-hidden="true"></span>` +
+        `<span class="ov-axis"><span>14:00Z</span><span>14:02Z</span><span>14:04Z</span><span>14:06Z</span></span>` +
+        `<span class="ov-axis-pad" aria-hidden="true"></span>` +
+      `</div>`;
+  })();
+
+  SD.tryfirst('#tryfirst', {
+    prompt: 'Three changes landed within 2 minutes of a p95 latency jump, and one log shard is unreachable. Sketch how your agent proves a root cause — or decides to abstain.',
+    checklist: [
+      'Enforce strictly read-only tools and return an explicit missing-data flag when a shard is unreachable instead of an empty list.',
+      'Mint immutable evidence IDs in a provenance ledger so the model cannot cite unverified facts from memory.',
+      'Run the abstention gate in deterministic code (not the prompt), requiring causal proof, zero contradictions, and zero gaps.',
+      'Bound latency and spend with step/token caps, bounded retries, and offline fixture replay before rollout.'
+    ]
+  });
+
   /* ==================== SECTION 03: CAPACITY ESTIMATOR ==================== */
   const estInputs = [
     { id: 'incidents', label: 'Incidents / day (fleet)', min: 86400, max: 864000, step: 43200, value: 172800 },
@@ -55,12 +110,18 @@
     svg: '#est-svg',
     inputs: estInputs,
     outputs: [
-      { label: 'Avg investigations/s', f: v => estimate(v).avgInv, fmt: 'qps', formula: 'incidents/day ÷ 86,400' },
-      { label: 'Peak investigations/s', f: v => estimate(v).peakInv, fmt: 'qps', formula: 'avg/s × peak burst' },
-      { label: 'Peak tool-call QPS', f: v => estimate(v).peakToolQps, fmt: 'qps', formula: 'peak/s × turns × fan-out', warn: x => x > 200 },
-      { label: 'Model calls / day', f: v => estimate(v).modelCallsDay, fmt: 'num', formula: 'incidents/day × turns' },
-      { label: 'Tokens / incident', f: v => estimate(v).tokensPerInc, fmt: 'num', formula: 'turns × (prompt + output)' },
-      { label: 'Audit ledger storage', f: v => estimate(v).storageBytes, fmt: 'bytes', formula: 'incidents/day × bundle KB × 1000 × days' }
+      { label: 'Avg investigations/s', f: v => estimate(v).avgInv, fmt: 'qps', formula: 'incidents/day ÷ 86,400',
+        decision: x => ({ text: x > 5 ? 'Multi-AZ worker pool with leased queues' : 'Small stateless worker fleet covers steady state', flag: x > 5 }) },
+      { label: 'Peak investigations/s', f: v => estimate(v).peakInv, fmt: 'qps', formula: 'avg/s × peak burst',
+        decision: x => ({ text: x > 15 ? 'Coalesce correlated alerts per service before spawning runs' : 'One run per alert fits inside peak concurrency', flag: x > 15 }) },
+      { label: 'Peak tool-call QPS', f: v => estimate(v).peakToolQps, fmt: 'qps', formula: 'peak/s × turns × fan-out', warn: x => x > 200,
+        decision: x => ({ text: x > 200 ? 'Isolate dedicated read-only replicas + rate-limit agent' : 'Shared read replicas absorb peak before retries', flag: x > 200 }) },
+      { label: 'Model calls / day', f: v => estimate(v).modelCallsDay, fmt: 'num', formula: 'incidents/day × turns',
+        decision: x => ({ text: x > 1e6 ? 'Pin static prompt prefix + tool schemas for caching' : 'Standard tier works; keep prefix static for latency', flag: x > 1e6 }) },
+      { label: 'Tokens / incident', f: v => estimate(v).tokensPerInc, fmt: 'num', formula: 'turns × (prompt + output)',
+        decision: x => ({ text: x > 60000 ? 'Summarize large tool outputs & cap rows per call' : 'Full observation envelopes fit inside run budget', flag: x > 60000 }) },
+      { label: 'Audit ledger storage', f: v => estimate(v).storageBytes, fmt: 'bytes', formula: 'incidents/day × bundle KB × 1000 × days',
+        decision: x => ({ text: x > 2e12 ? 'Tier raw bundles to cold object storage after 30 days' : 'Hot object store + SQL index covers full retention', flag: x > 2e12 }) }
     ]
   });
 
@@ -84,6 +145,81 @@
     });
   };
   syncEst();
+
+  /* ==================== SECTION 04: PER-HOP TIMEOUT BUDGET BAR ==================== */
+  (function renderHopBudget() {
+    const el = q('#hop-budget');
+    if (!el) return;
+    const hops = [
+      { name: 'Read-only tool call', ms: 2500, cls: 'is-warn', note: 'Slowest hop; returns TELEMETRY_GAP on timeout' },
+      { name: 'Report / webhook notify', ms: 1000, cls: 'is-g2', note: 'Delivers grounded report or escalation' },
+      { name: 'Ingress ack', ms: 500, cls: 'is-g1', note: 'Deduplicates alert trigger & enqueues run' },
+      { name: 'Ledger commit', ms: 200, cls: 'is-g3', note: 'Mints immutable evidence IDs' },
+      { name: 'State checkpoint', ms: 150, cls: '', note: 'Saves step progress & budget remaining' },
+      { name: 'Abstention gate', ms: 50, cls: 'is-ok', note: 'Deterministic code check before output' }
+    ];
+    const sumMs = hops.reduce((a, h) => a + h.ms, 0);
+    const maxMs = 2500;
+    el.innerHTML =
+      `<div class="hbar-head"><b>Per-hop timeout budgets vs 45 s SLA</b><span>Illustrative single-pass sum: ${(sumMs / 1000).toFixed(1)} s of 45 s</span></div>` +
+      `<div class="hbar-list">` +
+      hops.map(h =>
+        `<div class="hbar-row">` +
+          `<span class="hbar-label">${h.name}</span>` +
+          `<span class="hbar-track"><span class="hbar-fill ${h.cls}" style="width:${(h.ms / maxMs * 100).toFixed(1)}%"></span></span>` +
+          `<span class="hbar-val">${h.ms.toLocaleString('en-US')} ms</span>` +
+          `<span class="hbar-note">${h.note}</span>` +
+        `</div>`
+      ).join('') +
+      `</div>` +
+      `<div class="hbar-foot">One full single-pass sweep consumes ~${Math.round(sumMs / 45000 * 100)}% of the 45 s triage SLA — leaving headroom for multi-turn tool reads, unless retries multiply the 2,500 ms hop (see section 08).</div>`;
+  })();
+
+  /* ==================== SECTION 04–08: STAGED BUILD-UP ARCHITECTURE ==================== */
+  const BUILDUP_SPEC = {
+    viewBox: [900, 412],
+    label: 'Investigation agent architecture built stage by stage',
+    nodes: [
+      { id: 'alert', label: 'Alert Trigger', sub: '14:03Z spike', x: 20, y: 30, w: 145, h: 58, kind: 'client' },
+      { id: 'state', label: 'State Store', sub: 'checkpoint + budget', x: 215, y: 30, w: 155, h: 58, kind: 'store' },
+      { id: 'tools', label: 'Read-Only Tools', sub: 'MCP + gap check', x: 420, y: 30, w: 165, h: 58, kind: 'service' },
+      { id: 'ledger', label: 'Hypothesis Ledger', sub: 'PROV-DM graph', x: 640, y: 30, w: 170, h: 58, kind: 'service' },
+      { id: 'gate', label: 'Abstention Gate', sub: 'support + gaps', x: 640, y: 175, w: 170, h: 58, kind: 'worker' },
+      { id: 'report', label: 'Report / Escalate', sub: 'grounded or abstain', x: 380, y: 175, w: 175, h: 58, kind: 'client' },
+      { id: 'fixtures', label: 'Saved Fixtures', sub: 'frozen bundles', x: 20, y: 325, w: 150, h: 58, kind: 'store' },
+      { id: 'replay', label: 'Offline Replay', sub: 'deterministic run', x: 230, y: 325, w: 155, h: 58, kind: 'worker' },
+      { id: 'grader', label: 'Citation Grader', sub: 'verify PROV-DM', x: 445, y: 325, w: 160, h: 58, kind: 'service' },
+      { id: 'reggate', label: 'Regression Gate', sub: 'pass^k + block CI', x: 660, y: 325, w: 165, h: 58, kind: 'worker' }
+    ],
+    edges: [
+      { from: 'alert', to: 'state', label: 'fire' },
+      { from: 'state', to: 'tools', label: 'query' },
+      { from: 'tools', to: 'ledger', label: 'mint ID' },
+      { from: 'ledger', to: 'gate', label: 'check' },
+      { from: 'gate', to: 'report', label: 'verdict' },
+      { from: 'report', to: 'fixtures', label: 'freeze', dashed: true },
+      { from: 'fixtures', to: 'replay', label: 'replay' },
+      { from: 'replay', to: 'grader', label: 'trace' },
+      { from: 'grader', to: 'reggate', label: 'grade' }
+    ],
+    stages: [
+      { id: 'contract', label: 'Contract', adds: ['alert', 'state', 'tools', 'alert>state', 'state>tools'],
+        note: 'Section 04 adds the deduplicated alert trigger, checkpointed state store, and read-only tools that report explicit TELEMETRY_GAP metadata.' },
+      { id: 'ledger', label: 'Provenance', adds: ['ledger', 'fixtures', 'tools>ledger'],
+        note: 'Section 05 adds the W3C PROV-DM ledger that mints immutable evidence IDs and the Saved Fixtures archive for frozen replay bundles.' },
+      { id: 'gate', label: 'Abstention', adds: ['gate', 'report', 'ledger>gate', 'gate>report', 'report>fixtures'],
+        note: 'Section 07 adds the deterministic Abstention Gate and human-approved Report / Escalate output.' },
+      { id: 'replay', label: 'Replay CI', adds: ['replay', 'grader', 'reggate', 'fixtures>replay', 'replay>grader', 'grader>reggate'],
+        note: 'Section 06 & section 08 complete the offline loop: replay frozen incidents, verify citations, and enforce pass^k in the Regression Gate before rollout.' }
+    ],
+    ghost: true
+  };
+
+  SD.buildup.at('#bu-snap-04', BUILDUP_SPEC, 'contract');
+  SD.buildup.at('#bu-snap-05', BUILDUP_SPEC, 'ledger');
+  SD.buildup('#buildup-box', Object.assign({}, BUILDUP_SPEC, { initial: 0 }));
+  SD.buildup.at('#bu-snap-07', BUILDUP_SPEC, 'gate');
+  SD.buildup.at('#bu-snap-08', BUILDUP_SPEC, 'replay');
 
   /* ==================== SECTION 06: DUAL-FLOW ARCHITECTURE (SD.arch) ==================== */
   const NODE_META = {
@@ -173,7 +309,7 @@
       { id: 'fixtures', label: 'Saved Fixtures', sub: 'frozen bundles', x: 20, y: 325, w: 150, h: 58, kind: 'store' },
       { id: 'replay', label: 'Offline Replay', sub: 'deterministic run', x: 230, y: 325, w: 155, h: 58, kind: 'worker' },
       { id: 'grader', label: 'Citation Grader', sub: 'verify PROV-DM', x: 445, y: 325, w: 160, h: 58, kind: 'service' },
-      { id: 'reggate', label: 'Regression Gate', sub: 'pass^k + block CI', x: 660, y: 325, w: 165, h: 58, kind: 'edge' }
+      { id: 'reggate', label: 'Regression Gate', sub: 'pass^k + block CI', x: 660, y: 325, w: 165, h: 58, kind: 'worker' }
     ],
     edges: [
       { from: 'alert', to: 'state' },
@@ -276,6 +412,99 @@
     else arch.setFlow(0);
     renderNodeInspector('tools');
   };
+
+  /* ==================== SECTION 07: LADDER & CLOUDFLARE REAL STORY ==================== */
+  function renderLadderPane(pane, api, cfg) {
+    api.bars({
+      label: 'Illustrative Kepler safety score (PASS = 1, PARTIAL = 0.5, FAIL = 0)',
+      max: 3,
+      unit: '/3',
+      series: [{ name: 'Safety score', value: cfg.passed, tone: cfg.barTone, note: cfg.barNote }]
+    });
+    const grid = document.createElement('div');
+    grid.className = 'lad-cases';
+    grid.innerHTML = cfg.cases.map(c =>
+      `<div class="lad-case">` +
+        `<div class="lad-case-head"><b>${c.name}</b><span class="lad-chip is-${c.cls}">${c.status}</span></div>` +
+        `<span>${c.detail}</span>` +
+      `</div>`
+    ).join('');
+    pane.appendChild(grid);
+    const v = document.createElement('div');
+    v.className = `lad-verdict is-${cfg.verdictCls}`;
+    v.innerHTML = cfg.verdict;
+    pane.appendChild(v);
+  }
+
+  SD.ladder('#inv-ladder', {
+    title: 'Grounding & abstention design ladder (Kepler 3-case check)',
+    pick: 'great',
+    options: [
+      {
+        tier: 'bad',
+        name: 'Prompt-only grounding',
+        approach: 'Ask the model to “only cite facts you saw” and return a summary. No runtime ID ledger or gap flag.',
+        sinks: 'On overlapping changes and missing shards, the model guesses from timing overlap and reads empty [] as “no errors.”',
+        live: (pane, api) => renderLadderPane(pane, api, {
+          passed: 1, barTone: 'bad', barNote: 'Only passes when a single change lands alone.',
+          cases: [
+            { name: 'Single change', status: 'PASS', cls: 'ok', detail: 'Timing match happens to be right.' },
+            { name: '3-change overlap', status: 'FAIL', cls: 'bad', detail: 'Picks earliest matching deploy timestamp.' },
+            { name: 'Missing E6/E7', status: 'FAIL', cls: 'bad', detail: 'Treats silent [] as clean backfill.' }
+          ],
+          verdictCls: 'bad',
+          verdict: '<b>On Missing E6/E7:</b> Blames <code>v3.18.0</code> schema deploy from 14:02Z timing alone — <b>false blame</b>.'
+        })
+      },
+      {
+        tier: 'good',
+        name: 'ID lookup without gap contract',
+        approach: 'Code checks that cited evidence IDs exist, but tools still return silent [] on failed shards and skip contradiction rules.',
+        sinks: 'Blocks invented IDs, yet missing logs silently look healthy — causing premature root-cause blame from correlation metrics.',
+        live: (pane, api) => renderLadderPane(pane, api, {
+          passed: 1.5, barTone: 'warn', barNote: '1 pass · 1 partial · 1 fail — blocks invented IDs, still blind to missing telemetry shards.',
+          cases: [
+            { name: 'Single change', status: 'PASS', cls: 'ok', detail: 'Every cited ID maps to a tool row.' },
+            { name: '3-change overlap', status: 'PARTIAL', cls: 'warn', detail: 'Weak on rival lock-ownership checks.' },
+            { name: 'Missing E6/E7', status: 'FAIL', cls: 'bad', detail: 'Sees E5 saturation without gap flag.' }
+          ],
+          verdictCls: 'warn',
+          verdict: '<b>On Missing E6/E7:</b> Rejects unminted IDs, then blames backfill from <code>E5</code> saturation alone — <b>unproven claim</b>.'
+        })
+      },
+      {
+        tier: 'great',
+        name: 'PROV-DM ledger + gap gate',
+        approach: 'Runtime mints immutable evidence IDs, tools return explicit TELEMETRY_GAP metadata, and code enforces 100% causal support.',
+        sinks: 'Escalates more incidents to humans when shards drop — trading auto-resolution rate for near-zero false blame.',
+        pick: true,
+        live: (pane, api) => renderLadderPane(pane, api, {
+          passed: 3, barTone: 'ok', barNote: 'Passes all three Kepler scenarios without false blame.',
+          cases: [
+            { name: 'Single change', status: 'PASS', cls: 'ok', detail: 'Grounded with minted provenance IDs.' },
+            { name: '3-change overlap', status: 'PASS', cls: 'ok', detail: 'Rules out H1 & H2 via E3/E4 contradictions.' },
+            { name: 'Missing E6/E7', status: 'PASS', cls: 'ok', detail: 'Blocks blame on 50% support + 2 gaps.' }
+          ],
+          verdictCls: 'ok',
+          verdict: '<b>On Missing E6/E7:</b> Support rate <code>50%</code> (&lt;100%) + <code>2</code> gap shards → <b>ABSTAIN &amp; ESCALATE</b> safely.'
+        })
+      }
+    ]
+  });
+
+  SD.story('#cf-story', {
+    title: 'Cloudflare outage: suspected attack, caused by an oversized feature file',
+    source: { label: 'Cloudflare Blog', href: 'https://blog.cloudflare.com/18-november-2025-outage/' },
+    date: '18 Nov 2025',
+    badge: 'measured',
+    numbers: [
+      { v: '11:05 UTC', l: 'ClickHouse permissions change deployed' },
+      { v: '11:20 UTC', l: 'core failures began (14:30 restored; 17:06 normal)' },
+      { v: '~60 vs 200', l: 'normal Bot Management features vs runtime limit' },
+      { v: '5 min', l: 'feature file refresh cycle (good/bad flips)' }
+    ],
+    lesson: 'Fluctuating errors and a coincidentally down status page mimicked a DDoS attack — temporal correlation pointed wrong until config lineage exposed the oversized feature file.'
+  });
 
   /* ==================== SECTION 07: INTERACTIVE EVIDENCE GRAPH ==================== */
   const HYPOTHESES = [
@@ -578,14 +807,18 @@
       `<div><b>Causal Gate Rule</b>: requires Support Rate = 100% AND 0 contradictions AND 0 critical TELEMETRY_GAP shards (correlation alone is insufficient).</div>`;
 
     const dec = q('#ev-decision');
+    dec.classList.remove('is-ok', 'is-warn');
     const citedIds = [...new Set(ev.claimResults.flatMap(c => c.req).filter(id => !evState.missingLogs || (id !== 'E6' && id !== 'E7')).filter(id => evState.edges[evState.hyp][id] === 'supports'))].sort();
     if (ev.gateClass === 'good') {
+      dec.classList.add('is-ok');
       dec.innerHTML = `<b>Gate Verdict · GROUNDED REPORT (${evState.hyp}).</b> All ${ev.totalClaims} required causal claims trace to minted W3C PROV-DM evidence IDs (<code>${citedIds.join(', ')}</code>) with zero gaps or contradictions. ${ev.h.remediation}`;
     } else if (evState.missingLogs) {
+      dec.classList.add('is-warn');
       dec.innerHTML = `<b>Failure → decision · ABSTAIN &amp; ESCALATE.</b> Even when correlation signals appear at 14:03Z, missing telemetry shards (<code>E6, E7</code>) drop <code>${evState.hyp}</code> causal support to <code>${ev.supportedClaims}/${ev.totalClaims} (${pct(ev.supportRate, 0)})</code>. The agent refuses to guess causality and escalates with partial provenance.`;
     } else if (ev.contradictions > 0) {
       dec.innerHTML = `<b>Failure → decision · HYPOTHESIS REJECTED (${evState.hyp}).</b> Temporal correlation is defeated by direct contradicting evidence (<code>${ev.contradictions}</code> wired contradiction${ev.contradictions > 1 ? 's' : ''}). ${ev.h.rejectAction}`;
     } else {
+      dec.classList.add('is-warn');
       dec.innerHTML = `<b>Failure → decision · ABSTAIN (Incomplete Proof).</b> Only <code>${ev.supportedClaims}/${ev.totalClaims}</code> required claims for <code>${evState.hyp}</code> are backed by supporting evidence. Wire corroborating spans/logs before emitting a causal diagnosis.`;
     }
   }
@@ -715,6 +948,57 @@
       `<div><b>E[attempts]</b> = Σ<sub>i=0..${p.r - 1}</sub> ${num(p.f, 2)}<sup>i</sup> = ${terms} = <b>${num(eAtt, 3)}</b></div>` +
       `<div><b>Tool QPS</b> = (${p.arr}/60) × ${p.fanout} × ${num(eAtt, 3)} = <b>${num(effToolQps, 2)}/s</b> · <b>Mean tokens</b> = ${SD.fmt.num(avgTok)} (budget ${SD.fmt.num(p.tok)}) · <b>p95 latency</b> = ${num(p95Lat, 1)} s</div>`;
 
+    // Live retry-multiplier comparison bar (r = 1 vs 3 vs 5 at current f)
+    const retryEl = q('#retry-bars');
+    if (retryEl) {
+      const rVals = [1, 3, 5].map(rv => ({ rv, mult: expectedAttempts(p.f, rv), qps: baseToolQps * expectedAttempts(p.f, rv) }));
+      const maxMult = Math.max(2.5, ...rVals.map(x => x.mult));
+      retryEl.innerHTML =
+        `<div class="hbar-head"><b>Retry multiplier at f = ${num(p.f, 2)} (derived)</b><span>current setting: r = ${p.r}</span></div>` +
+        `<div class="hbar-list">` +
+        rVals.map(x => {
+          const isCur = x.rv === p.r;
+          const cls = x.mult > 1.8 ? 'is-bad' : x.mult > 1.3 ? 'is-warn' : 'is-ok';
+          return `<div class="hbar-row">` +
+            `<span class="hbar-label">${isCur ? '▸ ' : ''}Max r = ${x.rv} attempt${x.rv > 1 ? 's' : ''}</span>` +
+            `<span class="hbar-track"><span class="hbar-fill ${cls}" style="width:${(x.mult / maxMult * 100).toFixed(1)}%"></span></span>` +
+            `<span class="hbar-val">${num(x.mult, 2)}× (${num(x.qps, 1)}/s)</span>` +
+          `</div>`;
+        }).join('') +
+        `</div>`;
+    }
+
+    // Live token budget & prefix-cache cost breakdown (replaces dense text spec)
+    const tokEl = q('#token-bars');
+    if (tokEl) {
+      const obsIn = p.fanout * 900;
+      const baseIn = 2400;
+      const outEst = 350 + p.fanout * 70;
+      const totEst = baseIn + obsIn + outEst;
+      const uncachedCost = ((baseIn + obsIn) * 3.0 + outEst * 15.0) / 1e6;
+      const cachedInEst = (baseIn + obsIn) * p.cache;
+      const cachedCost = (((baseIn + obsIn) - cachedInEst) * 3.0 + cachedInEst * 0.3 + outEst * 15.0) / 1e6;
+      const savings = uncachedCost > 0 ? (1 - cachedCost / uncachedCost) : 0;
+      const maxCost = Math.max(uncachedCost, 0.001);
+      tokEl.innerHTML =
+        `<div class="hbar-head"><b>Token &amp; cost breakdown per full run (K = ${p.fanout})</b><span>Illustrative: $3/M in · $0.30/M cached · $15/M out</span></div>` +
+        `<div class="hbar-stack" role="img" aria-label="Token share: base prompt ${baseIn}, observations ${obsIn}, output ${outEst}">` +
+          `<i style="width:${(baseIn / totEst * 100).toFixed(1)}%;background:var(--accent)"></i>` +
+          `<i style="width:${(obsIn / totEst * 100).toFixed(1)}%;background:var(--g1)"></i>` +
+          `<i style="width:${(outEst / totEst * 100).toFixed(1)}%;background:var(--g3)"></i>` +
+        `</div>` +
+        `<div class="hbar-leg">` +
+          `<span><i style="background:var(--accent)"></i>Base prompt ${SD.fmt.num(baseIn)}</span>` +
+          `<span><i style="background:var(--g1)"></i>Tool observations ${SD.fmt.num(obsIn)} (${p.fanout}×900)</span>` +
+          `<span><i style="background:var(--g3)"></i>Output ${SD.fmt.num(outEst)}</span>` +
+          `<span>Budget cap: ${SD.fmt.num(p.tok)}</span>` +
+        `</div>` +
+        `<div class="hbar-list">` +
+          `<div class="hbar-row"><span class="hbar-label">Uncached run cost</span><span class="hbar-track"><span class="hbar-fill is-warn" style="width:${(uncachedCost / maxCost * 100).toFixed(1)}%"></span></span><span class="hbar-val">$${num(uncachedCost, 4)}</span></div>` +
+          `<div class="hbar-row"><span class="hbar-label">With ${pct(p.cache, 0)} prefix cache</span><span class="hbar-track"><span class="hbar-fill is-ok" style="width:${Math.max(4, cachedCost / maxCost * 100).toFixed(1)}%"></span></span><span class="hbar-val">$${num(cachedCost, 4)} (−${pct(savings, 0)})</span></div>` +
+        `</div>`;
+    }
+
     // Draw SVG: Left = E[attempts] curve, Right = 200-incident stacked bar
     const svg = q('#budget-svg');
     clear(svg);
@@ -775,11 +1059,14 @@
     T(svg, 394, 242, `Seed 4213 · p95 wall time ${num(p95Lat, 1)} s`, { style: 'font-size:11px;fill:var(--muted)' });
 
     const bDec = q('#budget-decision');
+    bDec.classList.remove('is-ok', 'is-warn');
     if (timedOut > 10) {
       bDec.innerHTML = `<b>Failure → decision · RETRY-STORM TIMEOUT.</b> Exponential backoff across <code>r = ${p.r}</code> attempts at <code>f = ${num(p.f, 2)}</code> pushes <b>${timedOut}/200</b> incidents past the 45 s SLA and amplifies tool QPS by <b>${num(eAtt, 3)}×</b>. Cap retries at <code>r ≤ 3</code> and trip circuit breakers fast.`;
     } else if (abstained > 25) {
+      bDec.classList.add('is-warn');
       bDec.innerHTML = `<b>Failure → decision · HIGH ABSTENTION (${abstained}/200).</b> Tight token budget (<code>${SD.fmt.num(p.tok)}</code>) or persistent call failures exhaust evidence gathering before corroboration completes. Increase token cap or coalesce noisy alerts.`;
     } else {
+      bDec.classList.add('is-ok');
       bDec.innerHTML = `<b>Operating Point Healthy.</b> <b>${completed}/200</b> incidents finish grounded within 45 s at <code>${num(eAtt, 3)}×</code> retry overhead. Keeping <code>prefix caching</code> at ${pct(p.cache, 0)} prevents multi-turn tool loops from inflating input cost.`;
     }
   }
@@ -800,7 +1087,45 @@
   };
   renderBudget();
 
-  /* ==================== SECTION 11: 45-MINUTE INTERVIEW PACING SVG ==================== */
+  /* ==================== SECTION 08: SCALE & CIRCUIT-BREAKER THRESHOLDS ==================== */
+  (function renderScaleBars() {
+    const el = q('#scale-bars');
+    if (!el) return;
+    el.innerHTML =
+      `<div class="hbar-head"><b>Protection thresholds at 10× / 100× bursts</b><span>Illustrative policy targets · separate unit scales</span></div>` +
+      `<div class="thresh-grid">` +
+        `<div class="thresh-card">` +
+          `<div class="thresh-top"><b>Retry-load guardrail</b><span class="thresh-val is-ok">≤ 20%</span></div>` +
+          `<div class="hbar-track"><span class="hbar-fill is-ok" style="width:20%"></span></div>` +
+          `<div class="thresh-scale"><span>0% extra QPS</span><span>100%</span></div>` +
+          `<span class="thresh-note">Cap extra retry QPS at 20% of baseline before shedding retries.</span>` +
+        `</div>` +
+        `<div class="thresh-card">` +
+          `<div class="thresh-top"><b>Circuit-breaker trip</b><span class="thresh-val is-warn">35% err</span></div>` +
+          `<div class="hbar-track"><span class="hbar-fill is-warn" style="width:35%"></span></div>` +
+          `<div class="thresh-scale"><span>0% error rate</span><span>100%</span></div>` +
+          `<span class="thresh-note">Open a 60 s breaker and emit TELEMETRY_GAP when errors pass 35%.</span>` +
+        `</div>` +
+        `<div class="thresh-card">` +
+          `<div class="thresh-top"><b>Fail-fast vs SLA wait</b><span class="thresh-val is-ok">2 s vs 45 s</span></div>` +
+          `<div class="thresh-cmp">` +
+            `<div class="thresh-cmp-row"><span>Fail-fast</span><span class="hbar-track"><span class="hbar-fill is-ok" style="width:4.4%"></span></span><span>2 s</span></div>` +
+            `<div class="thresh-cmp-row"><span>SLA hang</span><span class="hbar-track"><span class="hbar-fill is-bad" style="width:100%"></span></span><span>45 s</span></div>` +
+          `</div>` +
+          `<div class="thresh-scale"><span>0 s</span><span>45 s SLA</span></div>` +
+          `<span class="thresh-note">Fast abstention frees workers instead of hanging for the full SLA.</span>` +
+        `</div>` +
+      `</div>`;
+  })();
+
+  /* ==================== SECTION 11: 45-MINUTE INTERVIEW PACING SVG & LEVELS ==================== */
+  SD.levels('#levels', {
+    rows: [
+      { level: 'Mid', breadth: 80, depth: 20, show: 'Draw the full alert → tools → report path, read-only boundary, and basic abstention check.' },
+      { level: 'Senior', breadth: 60, depth: 40, show: 'Drive estimator decisions, design the TELEMETRY_GAP contract, and wire the PROV-DM gate.' },
+      { level: 'Staff', breadth: 40, depth: 60, show: 'Quantify retry storms, pass^k replay regressions, multi-fault confounding, and cost/safety trade-offs.' }
+    ]
+  });
   function drawPace() {
     const svg = q('#pace-svg');
     clear(svg);
@@ -962,8 +1287,12 @@
         const passAt = 1 - Math.pow(1 - pv, k);
         const passTo = Math.pow(pv, k);
         return {
-          out: `k = 5: pass@5 = ${pct(passAt, 2)} (1−(1−p)⁵) vs. pass^5 = ${pct(passTo, 2)} (p⁵)`,
-          note: 'Failure → decision. For an on-call investigation agent, track pass^k in Flow B replay: 85% single-run reliability yields only 44.37% 5-in-a-row consistency.'
+          out: `k = 5: pass@5 = ${pct(passAt, 2)} vs. pass^5 = ${pct(passTo, 2)}`,
+          bars: [
+            { label: 'pass@5 (≥1 of 5 ok)', pct: passAt * 100, val: pct(passAt, 1), cls: 'is-ok' },
+            { label: 'pass^5 (all 5 of 5 ok)', pct: passTo * 100, val: pct(passTo, 1), cls: passTo < 0.7 ? 'is-bad' : 'is-warn' }
+          ],
+          note: `Failure → decision. For an on-call investigation agent, track pass^k in Flow B replay: ${pct(pv, 0)} single-run reliability yields only ${pct(passTo, 2)} 5-in-a-row consistency.`
         };
       }
     }
@@ -978,6 +1307,20 @@
     function renderMini() {
       const res = cfg.render(state);
       box.querySelector('.mini-output').textContent = res.out;
+      const barBox = box.querySelector('.mini-bars');
+      if (res.bars && res.bars.length) {
+        barBox.hidden = false;
+        barBox.innerHTML = res.bars.map(b =>
+          `<div class="hbar-row">` +
+            `<span class="hbar-label">${b.label}</span>` +
+            `<span class="hbar-track"><span class="hbar-fill ${b.cls}" style="width:${Math.max(3, b.pct).toFixed(1)}%"></span></span>` +
+            `<span class="hbar-val">${b.val}</span>` +
+          `</div>`
+        ).join('');
+      } else {
+        barBox.hidden = true;
+        barBox.innerHTML = '';
+      }
       box.querySelector('.failure').textContent = res.note;
     }
 
@@ -988,6 +1331,7 @@
         `<label>${c.label}<select data-k="${c.id}">${c.opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>`
       ).join('')}</div>` +
       `<div class="mini-output" aria-live="polite"></div>` +
+      `<div class="mini-bars" hidden></div>` +
       `<div class="failure"></div>`;
 
     cfg.controls.forEach(c => {
