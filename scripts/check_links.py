@@ -284,6 +284,15 @@ def check_folder_coverage(covered_dirs: set[Path]) -> list[str]:
                 continue
 
             page_dir = index_file.parent.resolve()
+            # A deep-dive sub-page of a catalogued system design is covered by its
+            # parent entry as long as the parent page links to it.
+            if (
+                page_dir not in covered_dirs
+                and parts[0] == "system-design"
+                and page_dir.parent in covered_dirs
+                and f'href="./{page_dir.name}/"' in (page_dir.parent / "index.html").read_text(encoding="utf-8")
+            ):
+                continue
             if page_dir not in covered_dirs:
                 errors.append(
                     f"Page folder missing from catalog.json: {page_dir.relative_to(ROOT).as_posix()}/"

@@ -47,19 +47,31 @@ Categories (reuse one before inventing a new one): `Storage & caching`, `Feeds &
 
 ## Page anatomy (all 12 sections, these ids, this order)
 
+Additional teaching-pattern slots wrap the 12-section skeleton:
+
+| Slot | Where | Component / rule |
+|---|---|---|
+| Glance | Right under the hero headline / dek | `SD.glance`: small static final-architecture strip or diagram with a one-line caption. |
+| Try it first | Immediately before section `01` | `SD.tryfirst`: sketch prompt, local-only textarea, collapsed checklist. |
+| Build-up | Section `06` (optional interactive) and earlier/later sections or extensions (frozen snapshot) | `SD.buildup` and `SD.buildup.at`: one diagram growing stage by stage, highlighting newly added parts. |
+| Ladder | Section `07` (`deep-dive`) | `SD.ladder` (+ `SD.ladder.bars`): Bad / Good / Great cards with what sinks each and a live view. |
+| Real story | Where it best grounds the design (typically `07`, `08`, `09`, or an extension) | `SD.story`: linked production post, 3–4 measured numbers (or `badge: 'illustrative'`), one-line lesson. |
+| Levels | Section `11` (`interview`) | `SD.levels`: Mid (80/20), Senior (60/40), Staff (40/60) breadth-vs-depth split bars. |
+| Extensions | After section `12` (ids like `X1`, `X2`, or deep-dive sub-pages) | Clearly marked with `<span class="sd-ext">Extension</span>`; sub-pages open with `<nav class="sd-back">` back to the parent overview. |
+
 | # | id | Must contain |
 |---|---|---|
 | 01 | `problem` | The question verbatim; clarifying questions with the answer or assumption for each; what is out of scope. |
 | 02 | `requirements` | Functional, non-functional (latency target, availability, consistency, durability), and the scale numbers from 03. |
-| 03 | `estimates` | An `SD.estimator` with sliders for every input (DAU, ratios, sizes, peak factor, retention) and outputs for QPS, peak QPS, storage, bandwidth, cache size, servers. Every number used later comes from here. |
+| 03 | `estimates` | An `SD.estimator` with sliders for every input (DAU, ratios, sizes, peak factor, retention) and outputs for QPS, peak QPS, storage, bandwidth, cache size, servers. Add `decision:(value,inputs)=>({text,flag})` so each estimate shows the decision it drives live. Every number used later comes from here. |
 | 04 | `api` | The few endpoints or RPCs that matter, with request, response and status codes. |
 | 05 | `data` | Entities, keys and indexes, chosen by access pattern; which store and why; partition or shard key. |
-| 06 | `architecture` | An `SD.arch` diagram with at least two flows (the main read and the main write), each hop explained in its note. |
-| 07 | `deep-dive` | The hardest component, in depth, with a figure (a simulation, a second `SD.arch`, or option cards with the chosen one marked `pick`). |
-| 08 | `scaling` | What breaks first at 10× and 100×, and the fix for each. Hot keys, fan-out, sharding, replication, caching layers. |
-| 09 | `failures` | What happens when each dependency or a whole region fails; what the user sees; how it recovers. |
+| 06 | `architecture` | An `SD.arch` diagram with at least two flows (the main read and the main write), each hop explained in its note; optionally an interactive `SD.buildup` showing how components layer in. |
+| 07 | `deep-dive` | The hardest component, in depth, with an `SD.ladder` (Bad / Good / Great, each with what sinks it and a live pane; mark the chosen option `pick`) and/or a simulation, a second `SD.arch`, or an `SD.story`. |
+| 08 | `scaling` | What breaks first at 10× and 100×, and the fix for each. Hot keys, fan-out, sharding, replication, caching layers; optionally an `SD.story` where a real post grounds scaling. |
+| 09 | `failures` | What happens when each dependency or a whole region fails; what the user sees; how it recovers; optionally an `SD.story` where a real outage postmortem grounds failures. |
 | 10 | `tradeoffs` | The decisions made, the alternatives, and why. Use `.tcard` cards; mark the chosen one with class `pick`. |
-| 11 | `interview` | Hari's own notes in a `.thought` box, in his voice; a minute-by-minute plan for 45 minutes; likely follow-ups as `.qa` details with crisp answers. |
+| 11 | `interview` | Hari's own notes in a `.thought` box, in his voice; a minute-by-minute plan for 45 minutes; `SD.levels` expectations by level (Mid 80/20, Senior 60/40, Staff 40/60); likely follow-ups as `.qa` details with crisp answers. |
 | 12 | `sources` | Links for every third-party number or claim; a glossary (`.gl-list`) for every term a newcomer would not know. |
 
 ## How every page must look and read (Hari's standing rules)
@@ -75,12 +87,106 @@ Categories (reuse one before inventing a new one): `Storage & caching`, `Feeds &
 
 ## Using the kit (`system-design/assets/kit.js`)
 
-The template (`system-design/_template/index.html`) shows each component working. In short:
+The template (`system-design/_template/index.html`) shows each component working. All new components are backwards compatible, use CSS variables only, work in light/dark mode and at 375px, support keyboard navigation, and respect `prefers-reduced-motion`.
 
-- `SD.estimator('#box', {svg:'#svg', inputs:[{id,label,min,max,step,value,fmt}], outputs:[{label, f:v=>…, fmt:'num'|'qps'|'bytes'|'ms', formula:'…', warn:(x,v)=>bool}]})`
-- `SD.arch('#svg', {viewBox:[760,H], controls:'#ctl', note:'#note', nodes:[{id,label,sub,x,y,w,h,kind}], edges:[{from,to,label,dashed}], flows:[{name, steps:[{from,to,note}]}]})`. Kinds: `client`, `edge`, `service`, `worker`, `cache`, `store`, `queue`, `external`. Keep nodes inside the viewBox with at least 20 px between boxes; leave the bottom 30 px for the legend.
+- **`SD.glance(sel, spec)`** — compact static final-architecture strip (or positioned `<svg>` if every node provides numeric `x` and `y`). In positioned mode, node size defaults to `w: 120, h: 44`, `viewBox` defaults to `[Math.max(480, maxX), Math.max(100, maxY)]` where `maxX = max(x + w + 16)` and `maxY = max(y + h + 16)`, and arrows require `SD.finish()` to define `#sdArr`. `caption` supports glossary and section auto-links (`glink()`). Strip mode matches arrows strictly by `prev.id → next.id` (unmatched pairs render a plain unmarked `→`) and wraps each arrow with the following node (`.sd-glance-step`) so arrows never sit orphaned at the end of a wrapped line at narrow widths (`375px`).
+  ```js
+  SD.glance('#glance', {
+    nodes: [{ id, label, sub?, kind, x?, y?, w?, h? }], // same kinds as SD.arch
+    edges: [{ from, to, label?, dashed? }],             // optional
+    viewBox: [w, h],                                    // optional, positioned mode only
+    caption: 'One-line caption'                         // optional; supports glink()
+  });
+  ```
+- **`SD.buildup(sel, spec)` & `SD.buildup.at(sel, spec, stageIdOrIndex)`** — one diagram that grows stage by stage. Earlier parts render normally; parts added at the current stage highlight with `--accent`; later parts render as faint dashed ghosts (or are hidden when `ghost: false`). Edge ids default to `${from}>${to}` (override with `edge.id`); unlisted edges activate at the later of their two endpoint stages. Edge labels are placed automatically: beside vertical edges (choosing whichever side fits and clamping inside the viewBox), lifted above horizontal arrowheads (with extra slope lift on gently angled edges), and offset perpendicular to diagonal edges, with a subtle surface halo so labels do not cut arrow shafts or sit over arrowheads. Legend swatches distinguish `Added this stage`, `Earlier stage`, `Later stage`, `client`, and `service` in both light and dark mode (unknown kinds fall back to the `service` swatch); pass `legend: { edge: 'gateway' }` to override any kind's legend label for that diagram only. Defaults: `viewBox: [760, 360]`, node size `w: 130, h: 48`, `initial: 0`. Both `initial`, `setStage(stageIdOrIndex)`, and `SD.buildup.at(..., stageIdOrIndex)` accept a stage `id` string (unknown ids fall back to index `0`) or a `0`-based numeric index (clamped to `[0, stages.length - 1]`). Both `SD.buildup` and `SD.buildup.at` return `{ setStage, getStage }`, or `null` when `stages` is empty or the host element is missing. Interactive mounts announce stage and note updates via `aria-live="polite"`.
+  ```js
+  const spec = {
+    viewBox: [760, H],                                  // default [760, 360]
+    label: 'Optional aria label',
+    initial: 0,                                         // optional stage id or 0-based index
+    legend: { edge: 'gateway' },                        // optional per-diagram kind label overrides
+    nodes: [{ id, label, sub?, x, y, w?, h?, kind }],   // default w: 130, h: 48
+    edges: [{ id?, from, to, label?, dashed? }],
+    stages: [{ id, label, note?, adds: [nodeOrEdgeId, ...] }],
+    ghost: true // default true; false hides future parts
+  };
+  const bu = SD.buildup('#buildup-box', spec);          // interactive: stage buttons + Prev/Next; returns { setStage, getStage } or null
+  SD.buildup.at('#buildup-snap', spec, 'stageId');      // frozen mount locked to one stage id or index (no controls)
+  ```
+- **`SD.ladder(sel, spec)` & `SD.ladder.bars(paneEl, cfg)`** — ranked `bad` / `good` / `great` cards (encoded with text label, icon, and border — never colour alone) plus a live comparison pane. Arrow keys move between cards. Mark the chosen option with `pick: true` or `spec.pick: 'great'`. When `opt.live` is omitted, the pane falls back to rendering `opt.approach`. Standalone `SD.ladder.bars(paneEl, cfg)` accepts a selector string or DOM `Element`, **appends** rather than clearing, defaults `max` to `Math.max(1, ...values)`, and clamps bar width to a minimum of `2%`. Pass optional `fmt` (a function `(value, seriesItem) => string` or a named `SD.fmt` key such as `'bytes'`, `'bytes_s'`, `'qps'`, `'ms'`, `'num'`) on `cfg` or an individual `series` entry to format values without post-render DOM rewriting; `unit` is appended when non-empty.
+  ```js
+  SD.ladder('#ladder', {
+    title: 'Optional heading',
+    pick: 'great', // optional: 'bad' | 'good' | 'great' (alternative to option.pick)
+    options: [{
+      tier: 'bad' | 'good' | 'great',
+      name: 'Option name',
+      approach: 'Short approach summary',
+      sinks: 'The challenge that sinks it (or remaining limit for great)',
+      sinksLabel: 'Optional label override',
+      pick: true, // optional
+      live: (paneEl, api) => api.bars({ // api = { tier, option, bars(cfg) }
+        label: 'Optional caption',
+        max: 20,       // optional; values above max clamp to 100% with an "over" flag
+        unit: ' ms',   // optional suffix (can be omitted when fmt includes units)
+        fmt: v => v.toFixed(1), // optional callback or SD.fmt key ('num'|'bytes'|'bytes_s'|'qps'|'ms')
+        series: [{ name, value, note?, tone?: 'ok' | 'bad' | 'warn' | 'accent' | 'muted', fmt?, unit? }]
+      })
+    }]
+  });
+  ```
+- **`SD.story(sel, spec)`** — real-story panel with linked source, 3–4 stat cards, one-line lesson, and badge (`'measured'` default → `"Measured, from the post"`, or `'illustrative'` → `"Illustrative"`). `http(s)` source links automatically receive `target="_blank" rel="noopener noreferrer"`; `n.l` and `lesson` pass through `glink()`.
+  ```js
+  SD.story('#story', {
+    title: 'Headline',
+    source: { label: 'Post title', href: 'https://...' }, // optional
+    date: '18 Nov 2025',                                  // optional
+    numbers: [{ v: '…', l: '…' }],                        // optional; l supports glink()
+    lesson: 'One-line takeaway tied to this design.',     // optional; supports glink()
+    badge: 'measured'                                     // optional; default 'measured', or 'illustrative'
+  });
+  ```
+- **`SD.tryfirst(sel, spec)`** — calm pre-design prompt (`"Try it first: sketch your answer, then scroll"`) with a local-only scratchpad textarea (no storage, no network) and a collapsed Reveal checklist.
+  ```js
+  SD.tryfirst('#tryfirst', {
+    prompt: 'Short question to sketch before reading.',
+    checklist: ['First point a strong answer covers', 'Second point']
+  });
+  ```
+- **`SD.levels(sel, spec)`** — interview expectations by level with breadth-vs-depth split bars and one short line each. `breadth`/`depth` are normalized to 100% if they do not sum to 100 (`0/0` safe); inline segment `%` labels are hidden when a segment is `< 18%` wide.
+  ```js
+  SD.levels('#levels', {
+    rows: [
+      { level: 'Mid', breadth: 80, depth: 20, show: '…' },
+      { level: 'Senior', breadth: 60, depth: 40, show: '…' },
+      { level: 'Staff', breadth: 40, depth: 60, show: '…' }
+    ]
+  });
+  ```
+- **Extension tag & sub-page breadcrumb (CSS classes in `system-design/assets/ds.css`)** — use `<span class="sd-ext">Extension</span>` beside the section number for sections beyond the 12-section skeleton, and a slim breadcrumb at the top of deep-dive sub-pages:
+  ```html
+  <nav class="sd-back" aria-label="Breadcrumb">
+    <a href="../">← Back to overview</a>
+    <span aria-hidden="true">/</span>
+    <span>Deep dive topic</span>
+  </nav>
+  ```
+- **`SD.estimator('#box', spec)`** — live back-of-envelope calculator. Note: `sel` and `spec.svg` accept **only** CSS selector strings (unlike the six new components above, which accept either a selector string or a DOM `Element`). Defaults: `input.step` is `1`, `input.fmt` and `output.fmt` default to `SD.fmt.num`, and `output.formula` defaults to `''`. Supported `fmt` keys on outputs are `'num'`, `'bytes'`, `'bytes_s'` (bandwidth rate, e.g. `142 MB/s`), `'qps'`, and `'ms'`. Outputs accept an optional `decision: (value, inputs) => ({ text, flag })` rendered beside each output (`decision.text` supports `glink()` wrapped in `.sd-dec-text` so inline glossary/section links flow naturally without flex column splitting; `decision.flag` is independent of `warn` and adds a `!` badge with a visually hidden `"Warning: "` prefix). When no output defines `decision`, layout is unchanged.
+  ```js
+  SD.estimator('#box', {
+    svg: '#svg',
+    inputs: [{ id, label, min, max, step, value, fmt }],
+    outputs: [{
+      label, f: v => …, fmt: 'num' | 'qps' | 'bytes' | 'bytes_s' | 'ms',
+      formula: '…', warn: (x, v) => bool,
+      decision: (x, v) => ({ text: 'Short decision', flag: bool }) // optional
+    }]
+  });
+  ```
+- **`SD.fmt` reference** — `num` scales by `1e3`/`1e6`/`1e9`/`1e12` (`K`/`M`/`B`/`T`, integer at `>=10` scaled or whole numbers `<1e3`, 1 decimal otherwise); `bytes` uses **SI 1000-based** units (`B`, `KB`, `MB`, `GB`, `TB`, `PB`, `EB`; integer at `>=10`, 1 decimal below — not 1024-based); `bytes_s` appends `'/s'` to `bytes`; `qps` appends `'/s'` to `num`; `ms` shows `s` with 1 decimal at `>=1000 ms`, integer `ms` at `>=10`, and 1 decimal `ms` below `10`.
+- **`SD.arch('#svg', spec)`** — architecture diagram with step-through flows: `{viewBox:[760,H], controls:'#ctl', note:'#note', legend?:{edge:'gateway'}, nodes:[{id,label,sub,x,y,w,h,kind}], edges:[{from,to,label,dashed}], flows:[{name, steps:[{from,to,label?,note}]}]}`. `sel`, `controls`, and `note` accept **only** CSS selector strings. Defaults: `viewBox: [760, 420]`, node size `w: 130, h: 48`. Returns `{ render, setFlow }`. Kinds: `client`, `edge`, `service`, `worker`, `cache`, `store`, `queue`, `external` (unknown kinds use the `service` swatch). Optional `legend` overrides individual kind labels in the bottom legend without altering `SD.KINDS`; if the legend items exceed one row, `SD.arch` wraps them onto extra rows and expands the SVG `viewBox` height to fit. Keep nodes inside the viewBox with at least 20 px between boxes; leave the bottom 30 px for the first legend row.
 - Low-level helpers for custom figures: `S`, `T` (text), `R` (rect), `L` (line), `P` (path), `C` (circle), `clear`, `seg` (segmented buttons), `stats` (number cards), `mulberry32` (seeded random, so simulations are repeatable).
-- Each section with a `<div class="fig">` is laid out as text beside figure automatically.
+- **`SD.finish()` auto-split rule:** at `≥1280px`, every `<section>` inside `<main>` that has a **direct child `.fig`** (`:scope > .fig`) is automatically converted into a two-column `.split` layout (sticky text column on the left, figure column on the right). If a section needs to remain **full width** (for wide calculators, multi-panel labs, or stacked figures), wrap its content in a non-`.fig` element (e.g., a `<div>` or a page-local `.panel-card` — `.panel-card` is not defined in `system-design/assets/ds.css`).
 - **The page script must end with `SD.finish();`**.
 
 ## Do not

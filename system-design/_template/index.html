@@ -34,6 +34,8 @@
     <li class="grp">INTERVIEW</li>
     <li><a href="#interview"><b>11</b>How I'd run the interview</a></li>
     <li><a href="#sources"><b>12</b>Sources &amp; glossary</a></li>
+    <li class="grp">EXTENSIONS</li>
+    <li><a href="#ext-demo"><b>X1</b>Worked story &amp; extras</a></li>
   </ol>
 </nav>
 
@@ -43,8 +45,11 @@
     <h1>Design a URL Shortener</h1>
     <p class="dek">REPLACE: two sentences. What is being built, at what scale, and the one idea the whole design turns on. Example: a service that turns long links into 7-character codes and redirects billions of clicks a month; reads outnumber writes 100 to 1, so the design is a cache in front of a key-value store.</p>
     <p class="cap mono" style="margin-top:10px">Asked at: REPLACE (company, round, year) · Difficulty: REPLACE · Time box: 45 min</p>
+    <div id="glance"></div>
   </div>
 </header>
+
+<div id="tryfirst"></div>
 
 <section id="problem">
   <div class="sh"><span class="n">01</span><h2>The question, and what I asked back</h2></div>
@@ -103,18 +108,22 @@ GET  /{code}                                                          → 301/30
     <div class="svgbox"><svg id="arch-svg" role="img" aria-label="Architecture diagram"></svg></div>
     <div class="note" id="arch-note"></div>
   </div>
+  <div class="fig" id="buildup-box" style="margin-top:16px"></div>
 </section>
 
 <section id="deep-dive">
   <div class="sh"><span class="n">07</span><h2>Deep dive: REPLACE (the hardest part)</h2></div>
   <ul class="cap">
     <li>Pick the one component the interviewer will push on and go deep: algorithm, consistency, ordering, hot keys.</li>
-    <li>Add a figure for it: a small simulation, a before/after, or a second SD.arch with its own flows.</li>
+    <li>Add a figure for it: a small simulation, a before/after, or a second architecture diagram with its own flows.</li>
   </ul>
   <div class="tcard">
     <div><b>Random 7-char base62</b>62⁷ ≈ 3.5 trillion codes; check for collision on insert.<small>Simple, not guessable; one extra read per write.</small></div>
     <div class="pick"><b>Counter + base62, ranges per server</b>Each app server leases a block of IDs from a coordinator.<small>No collisions, no extra read; codes are sequential within a block, so shuffle or encrypt them.</small></div>
     <div><b>Hash of the URL</b>Same URL → same code.<small>Collisions after truncation; can't give two users different codes.</small></div>
+  </div>
+  <div class="fig" style="margin-top:16px">
+    <div id="ladder"></div>
   </div>
 </section>
 
@@ -149,6 +158,7 @@ GET  /{code}                                                          → 301/30
   <div class="qa">
     <details><summary>Follow-up: REPLACE with a question the interviewer asked or is likely to ask.</summary><p>REPLACE with a crisp answer that links to the section that shows it (for example, section 07).</p></details>
   </div>
+  <div id="levels"></div>
 </section>
 
 <section id="sources">
@@ -160,6 +170,23 @@ GET  /{code}                                                          → 301/30
     <div class="gl-i" id="g-base62"><dt>base62</dt><dd>Writing a number with 0–9, a–z, A–Z: 62 symbols, so 7 characters cover 62⁷ ≈ 3.5 × 10¹² values.</dd></div>
   </dl>
 </section>
+
+<section id="ext-demo">
+  <nav class="sd-back" aria-label="Breadcrumb">
+    <a href="#architecture">← Back to overview</a>
+    <span aria-hidden="true">/</span>
+    <span>Extension walkthrough</span>
+  </nav>
+  <div class="sh"><span class="n">X1</span><span class="sd-ext">Extension</span><h2>Real story and staged snapshot</h2></div>
+  <ul class="cap">
+    <li>REPLACE with a real production post and its measured numbers; this example uses clearly marked illustrative figures.</li>
+    <li>Deep-dive sub-pages can open with a slim back-to-overview breadcrumb like the one above.</li>
+  </ul>
+  <div class="fig" style="background:none;border:0;padding:0;margin-top:0">
+    <div id="story-demo"></div>
+    <div class="fig" id="buildup-snap" style="margin-top:16px"></div>
+  </div>
+</section>
 </main>
 </div>
 <footer>Part of <a href="../../#system-design">System Design</a>. Numbers marked illustrative are not measurements.</footer>
@@ -168,16 +195,103 @@ GET  /{code}                                                          → 301/30
 <script>
 SD.setGlossary([["base62","base62"]]);
 
+SD.glance('#glance',{
+  nodes:[{id:'u',label:'Browser',kind:'client'},
+         {id:'lb',label:'Load balancer',kind:'edge'},
+         {id:'api',label:'Link service',sub:'stateless',kind:'service'},
+         {id:'c',label:'Cache',sub:'hot codes',kind:'cache'},
+         {id:'db',label:'KV store',sub:'all links',kind:'store'}],
+  edges:[{from:'u',to:'lb'},{from:'lb',to:'api'},{from:'api',to:'c',label:'read'},{from:'c',to:'db',label:'miss',dashed:true}],
+  caption:'Final shape: reads hit the cache first; misses fall back to the key-value store.'
+});
+
+SD.tryfirst('#tryfirst',{
+  prompt:'How would you serve 100× more redirects than writes without issuing duplicate short codes?',
+  checklist:[
+    'Separate the hot redirect read path (cache in front of store) from link creation.',
+    'Explain how unique codes are minted without a read-before-write collision check.',
+    'Decide between 301 (browser-cached, hides analytics) and 302 (counts every click).',
+    'Call out what happens if the cache or ID allocator becomes unavailable.'
+  ]
+});
+
 SD.estimator('#est',{svg:'#est-svg',
   inputs:[{id:'wpd',label:'new links per day',min:1e5,max:1e8,step:1e5,value:1e7,fmt:SD.fmt.num},
           {id:'rw',label:'reads per write',min:1,max:1000,step:1,value:100},
           {id:'peak',label:'peak ÷ average',min:1,max:10,step:0.5,value:3},
           {id:'yrs',label:'years kept',min:1,max:10,step:1,value:5},
           {id:'row',label:'bytes per link',min:100,max:2000,step:50,value:500,fmt:SD.fmt.bytes}],
-  outputs:[{label:'writes/s (avg)',f:v=>v.wpd/86400,fmt:'qps',formula:'links per day ÷ 86 400'},
-           {label:'reads/s (peak)',f:v=>v.wpd*v.rw/86400*v.peak,fmt:'qps',formula:'writes/s × reads per write × peak',warn:x=>x>1e5},
-           {label:'links stored',f:v=>v.wpd*365*v.yrs,fmt:'num',formula:'links per day × 365 × years'},
-           {label:'storage',f:v=>v.wpd*365*v.yrs*v.row,fmt:'bytes',formula:'links stored × bytes per link'}]});
+  outputs:[{label:'writes/s (avg)',f:v=>v.wpd/86400,fmt:'qps',formula:'links per day ÷ 86 400',
+            decision:x=>({text:x>1000?'Lease larger ID blocks per server':'Single allocator comfortably keeps up',flag:x>1000})},
+           {label:'reads/s (peak)',f:v=>v.wpd*v.rw/86400*v.peak,fmt:'qps',formula:'writes/s × reads per write × peak',warn:x=>x>1e5,
+            decision:x=>({text:x>1e5?'Shard cache and add edge caching':'One replicated cache handles peak reads',flag:x>1e5})},
+           {label:'links stored',f:v=>v.wpd*365*v.yrs,fmt:'num',formula:'links per day × 365 × years',
+            decision:x=>({text:x>1e11?'Plan 8-char codes (62⁸ headroom)':'7-char base62 fits with wide headroom',flag:x>1e11})},
+           {label:'storage',f:v=>v.wpd*365*v.yrs*v.row,fmt:'bytes',formula:'links stored × bytes per link',
+            decision:x=>({text:x>5e13?'Partition store across shards + archive expired':'Single sharded cluster with replication',flag:x>5e13})},
+           {label:'read bandwidth',f:v=>v.wpd*v.rw/86400*v.peak*v.row,fmt:'bytes_s',formula:'peak reads/s × bytes per link',
+            decision:x=>({text:x>1e8?'Terminate TLS and cache redirects close to edge':'Standard load balancer handles egress',flag:x>1e8})}]});
+
+const buildSpec={
+  viewBox:[760,300],
+  label:'Incremental URL shortener architecture',
+  legend:{worker:'ID allocator'},
+  nodes:[{id:'u',label:'Browser',x:20,y:126,w:116,h:48,kind:'client'},
+         {id:'api',label:'Link service',sub:'stateless',x:220,y:126,w:136,h:48,kind:'service'},
+         {id:'db',label:'KV store',sub:'links',x:450,y:198,w:130,h:48,kind:'store'},
+         {id:'c',label:'Cache',sub:'code → URL',x:450,y:54,w:130,h:48,kind:'cache'},
+         {id:'id',label:'ID allocator',sub:'leased blocks',x:220,y:26,w:136,h:48,kind:'worker'}],
+  edges:[{from:'u',to:'api',label:'HTTPS'},
+         {from:'api',to:'db',label:'read / write'},
+         {from:'api',to:'c',label:'read first'},
+         {from:'c',to:'db',label:'miss',dashed:true},
+         {from:'api',to:'id',label:'block lease',dashed:true}],
+  stages:[{id:'core',label:'Minimal path',adds:['u','api','db','u>api','api>db'],note:'Start simple: stateless service backed directly by the key-value store.'},
+          {id:'cache',label:'Add cache',adds:['c','api>c','c>db'],note:'Reads outnumber writes; a cache shields the store from hot redirects.'},
+          {id:'ids',label:'Add ID blocks',adds:['id','api>id'],note:'Leased counter blocks remove collision checks from every write.'}]
+};
+SD.buildup('#buildup-box',buildSpec);
+SD.buildup.at('#buildup-snap',buildSpec,'cache');
+
+SD.ladder('#ladder',{
+  title:'Deep-dive options: generating short codes (illustrative p99 write load)',
+  options:[
+    {tier:'bad',name:'Central auto-increment row',approach:'Every write asks one database counter for the next ID.',sinks:'Single lock serializes writes and fails under traffic spikes.',
+     live:(pane,api)=>api.bars({label:'Illustrative write latency vs 20 ms budget',max:20,unit:' ms',series:[
+       {name:'Normal traffic',value:8,tone:'warn'},
+       {name:'10× burst',value:42,tone:'bad',note:'Lock contention pushes p99 past budget.'}]})},
+    {tier:'good',name:'Random 7-char base62',approach:'Generate random code and retry if it already exists.',sinks:'Needs a read-before-write uniqueness check on every insert.',
+     live:(pane,api)=>api.bars({label:'Illustrative write latency vs 20 ms budget',max:20,unit:' ms',series:[
+       {name:'Normal traffic',value:11,tone:'accent'},
+       {name:'10× burst',value:19,tone:'warn',note:'Extra round-trip eats most of the latency headroom.'}]})},
+    {tier:'great',name:'Leased counter blocks + shuffle',approach:'Each instance leases a block of IDs from a coordinator and permutes them.',sinks:'A crashed instance wastes its unused block tail (acceptable with 62⁷ space).',pick:true,
+     live:(pane,api)=>api.bars({label:'Illustrative write latency vs 20 ms budget',max:20,unit:' ms',series:[
+       {name:'Normal traffic',value:4,tone:'ok'},
+       {name:'10× burst',value:6,tone:'ok',note:'In-memory allocation keeps writes off the coordinator hot path.'}]})}
+  ]
+});
+
+SD.levels('#levels',{
+  rows:[
+    {level:'Mid',breadth:80,depth:20,show:'Cover the full request path, API, and basic cache-aside cleanly.'},
+    {level:'Senior',breadth:60,depth:40,show:'Drive the estimator decisions and go deep on ID allocation and hot keys.'},
+    {level:'Staff',breadth:40,depth:60,show:'Defend 301 vs 302 analytics trade-offs, multi-region failover, and cost curves.'}
+  ]
+});
+
+SD.story('#story-demo',{
+  title:'Illustrative URL shortener load sketch',
+  source:{label:'Replace with linked engineering post',href:'#sources'},
+  date:'Example template',
+  badge:'illustrative',
+  numbers:[
+    {v:'100:1',l:'read-to-write ratio'},
+    {v:'7 chars',l:'base62 code length'},
+    {v:'< 50 ms',l:'redirect p99 target'},
+    {v:'302',l:'default redirect status'}
+  ],
+  lesson:'When replacing this block with a real post, link it and keep only claims verified from that post.'
+});
 
 SD.arch('#arch-svg',{viewBox:[760,400],controls:'#arch-ctl',note:'#arch-note',
   nodes:[{id:'u',label:'Browser',x:20,y:170,kind:'client'},
