@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Write Path &amp; Tools · Banking Q&amp;A Chatbot Deep Dive</title>
+<meta name="description" content="Extension deep dive for the internal banking Q&amp;A chatbot: safe SQL MERGE write path with dry run and maker-checker approval, plus the 8 governed tool families.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script src="../../../assets/site.js"></script>
+<link rel="stylesheet" href="../../assets/ds.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<a class="skip" href="#write-path">Skip to deep dive</a>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li><a href="../"><b>←</b>Core design</a></li>
+    <li class="grp">WRITE PATH &amp; TOOLS</li>
+    <li><a href="#write-path"><b>01</b>Writes &amp; MERGE</a></li>
+    <li><a href="#tools"><b>02</b>8 tool kinds</a></li>
+    <li><a href="#glossary"><b>REF</b>Sources &amp; glossary</a></li>
+    <li class="grp">OTHER DEEP DIVES</li>
+    <li><a href="../terms-and-metrics/"><b>↗</b>Terms &amp; metrics</a></li>
+    <li><a href="../skills/"><b>↗</b>Skills &amp; procedures</a></li>
+    <li><a href="../context-and-checkpointing/"><b>↗</b>Context &amp; checkpoints</a></li>
+    <li><a href="../evals/"><b>↗</b>Evals &amp; observability</a></li>
+  </ol>
+</nav>
+
+<main>
+<nav class="sd-back" aria-label="Breadcrumb">
+  <a href="../">← Back to Banking Q&amp;A overview</a>
+  <span aria-hidden="true">/</span>
+  <span>Write path &amp; tools</span>
+</nav>
+
+<header class="dd-hero">
+  <p class="eyebrow">DEEP DIVE · <span class="sd-ext" style="margin-left:0">Extension</span></p>
+  <h1>Write path &amp; tools</h1>
+  <p class="dek">Reads go through governed queries; writes go through a typed tool, a dry-run diff, maker-checker approval, and a single transaction across eight tool families.</p>
+</header>
+
+<!-- SECTION: WRITE PATH -->
+<section id="write-path">
+  <div class="sh"><span class="n">01 <span class="sd-ext">Extension</span></span><h2>When the answer is a write: SQL MERGE</h2></div>
+  <p class="cap">Reads go through governed queries. Writes go through a typed tool, a diff, a second person and a transaction. The model never gets free-form SQL.</p>
+  <p class="predict"><b>Predict:</b> Which boundary should own the MERGE text and the final approval?</p>
+  <div class="lab" id="wp-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Interactive</span><b>propose_upsert → dry run → approve → execute</b>
+      <div class="preset-group">
+        <button id="wp-prev" type="button">◀ Prev</button>
+        <button id="wp-next" type="button">Next ▶</button>
+        <button id="wp-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="ev-toolbar">
+      <div class="ev-pick"><span class="ev-lbl">1. Step</span><div class="seg" id="wp-step-seg" role="group" aria-label="Select a step"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">2. Checker</span><div class="seg" id="wp-chk-seg" role="group" aria-label="Select the checker"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">3. Fault</span><div class="seg" id="wp-fault-seg" role="group" aria-label="Inject a fault"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">4. Run</span><div class="seg" id="wp-retry-seg" role="group" aria-label="First run or retry"></div></div>
+    </div>
+    <div class="ms-ctl"><label>Rows in the change <b id="wp-n-v">30 rows</b><input id="wp-n" type="range" min="10" max="80" step="5" value="30" aria-label="Rows in the change"></label></div>
+    <div class="svgbox"><svg id="wp-svg" class="fsvg" role="img" aria-label="Write path: agent, tool server, dry run, checker, transaction, warehouse"></svg></div>
+    <div class="trace-split">
+      <div class="trace-panel" id="wp-detail" aria-live="polite"></div>
+      <div class="trace-panel" id="wp-answer" aria-live="polite"></div>
+    </div>
+    <div id="wp-stats" class="metric-grid" aria-live="polite"></div>
+    <div class="trace-split">
+      <div class="trace-panel"><h4>Three designs</h4><table class="mini-tbl"><tr><th>Direct SQL write</th><td>✖ no limit on what runs</td></tr><tr><th>Typed tool, server builds MERGE</th><td>✔ recommended</td></tr><tr><th>Model writes SQL, validated</th><td>⚠ fallback only</td></tr></table></div>
+      <div class="trace-panel"><h4>If the model must write SQL</h4><ul class="chk"><li>✔ Parse it (sqlglot)</li><li>✔ Allow only MERGE on listed tables</li><li>✔ Require a match condition</li><li>✔ Block DELETE and DDL</li><li>✔ Run on staging first</li></ul></div>
+    </div>
+    <div class="failure"><b>One-liner.</b> Reads through governed queries; writes through a typed tool with dry run, human approval and an audit trail; never free-form SQL.</div>
+  </div>
+</section>
+
+<!-- SECTION: KINDS OF TOOLS (8) -->
+<section id="tools">
+  <div class="sh"><span class="n">02 <span class="sd-ext">Extension</span></span><h2>Kinds of tools (8)</h2></div>
+  <p class="cap">Every capability in the chatbot maps to one of <b>eight governed tool families</b>. All contracts share four invariants below.</p>
+  <p class="predict"><b>Predict:</b> What makes a tool contract safe to compose across divisions?</p>
+
+  <div class="lab sysdiag">
+    <div class="lab-head"><span class="badge t-illustrative">Flow diagram</span><b>Tool layer: how an agent call reaches governed data</b></div>
+    <div class="svgbox"><svg id="toolsys-svg" class="fsvg" role="img" aria-label="Tool layer: how an agent call reaches governed data"></svg></div>
+  </div>
+
+  <div class="four-invariants">
+    <div><span>Rule 1</span><b>Typed inputs</b><small>Strict JSON Schema + enums</small></div>
+    <div><span>Rule 2</span><b>Small outputs</b><small>Bounded rows; large tables as handles</small></div>
+    <div><span>Rule 3</span><b>Actionable errors</b><small>Next-step hints, no stack traces</small></div>
+    <div><span>Rule 4</span><b>No free-form SQL</b><small>Never query raw warehouse tables</small></div>
+  </div>
+
+  <div class="lab" id="tools-lab">
+    <div class="lab-head">
+      <span class="badge t-illustrative">Illustrative</span>
+      <b>8 Tool Families (click any card to inspect schema, rule, and fallback)</b>
+      <button id="tools-reset" type="button">Reset</button>
+    </div>
+    <div class="tool-grid" id="tool-grid" role="group" aria-label="Eight banking chatbot tool categories"></div>
+    <div class="tool-detail" id="tool-detail" aria-live="polite"></div>
+  </div>
+  <div class="failure"><b>Failure → decision.</b> A free-form tool surface lets the model query raw tables or emit unbounded results. Keep typed schemas, bounded outputs, actionable errors, and no free-form SQL.</div>
+</section>
+
+<!-- GLOSSARY & SOURCES -->
+<section id="glossary">
+  <div class="sh"><span class="n">REF</span><h2>Sources &amp; glossary</h2></div>
+  <ul class="cap sources">
+    <li><a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Anthropic · Writing Effective Tools for Agents</a> — namespaced tools, token-efficient responses with pagination and truncation, and actionable error messages.</li>
+    <li><a href="https://platform.openai.com/docs/guides/function-calling">OpenAI · Function calling</a> — typed tool schemas; the application runs the function, the model only proposes the call.</li>
+    <li><a href="https://github.com/tobymao/sqlglot">sqlglot</a> — SQL parser used to allow-list statement types and tables before any model-written SQL runs.</li>
+  </ul>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-text-to-sql"><dt>Guarded Text-to-SQL</dt><dd>Natural-language SQL over curated semantic views for long-tail cuts, gated by AST validator, read-only role, row caps, and dry-run cost check.</dd></div>
+    <div class="gl-i" id="g-entitlement"><dt>Pre-Query Entitlement</dt><dd>Deterministic on-behalf-of RBAC/ABAC check propagating caller identity to warehouse row/column filters and RAG document ACLs before execution.</dd></div>
+    <div class="gl-i" id="g-rag"><dt>Permissioned RAG</dt><dd>Hybrid BM25 + dense vector retrieval over structured chunks with ACL metadata filters applied strictly <em>before</em> similarity scoring.</dd></div>
+    <div class="gl-i" id="g-chinese-wall"><dt>Chinese Wall / Information Barrier</dt><dd>Strict barrier isolating banking divisions (e.g. Asset Management vs. Product) enforced outside the LLM.</dd></div>
+  </dl>
+  <p class="small" style="margin-top:12px">Full reference list and glossary live on the <a href="../#sources">core overview page</a>.</p>
+</section>
+
+<nav class="dd-foot-nav" aria-label="Deep dive navigation">
+  <a href="../skills/">← Previous: Skills &amp; procedures</a>
+  <a class="dd-next" href="../context-and-checkpointing/">Next deep dive: Context &amp; checkpointing →</a>
+</nav>
+</main>
+</div>
+
+<footer class="site-foot">Part of <a href="../../../#system-design">System Design</a> · <a href="../">Banking Q&amp;A Chatbot</a>. All Meridian Bank fixtures are illustrative and synthetic.</footer>
+
+<script src="../../assets/kit.js"></script>
+<script src="../common.js"></script>
+<script src="./page.js"></script>
+</body>
+</html>

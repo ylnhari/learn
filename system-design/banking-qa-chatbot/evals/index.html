@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evals &amp; Observability · Banking Q&amp;A Chatbot Deep Dive</title>
+<meta name="description" content="Extension deep dive for the internal banking Q&amp;A chatbot: drawn six-layer offline evaluation architecture, zero ACL leak release gate, live trace feedback loop, and eval-gate mini-lab.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script src="../../../assets/site.js"></script>
+<link rel="stylesheet" href="../../assets/ds.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<a class="skip" href="#evals">Skip to deep dive</a>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li><a href="../"><b>←</b>Core design</a></li>
+    <li class="grp">EVALS &amp; TRUST LOOP</li>
+    <li><a href="#evals"><b>01</b>Eval &amp; observability</a></li>
+    <li><a href="#glossary"><b>REF</b>Sources &amp; glossary</a></li>
+    <li class="grp">OTHER DEEP DIVES</li>
+    <li><a href="../terms-and-metrics/"><b>↗</b>Terms &amp; metrics</a></li>
+    <li><a href="../skills/"><b>↗</b>Skills &amp; procedures</a></li>
+    <li><a href="../write-path-and-tools/"><b>↗</b>Write path &amp; tools</a></li>
+    <li><a href="../context-and-checkpointing/"><b>↗</b>Context &amp; checkpoints</a></li>
+  </ol>
+</nav>
+
+<main>
+<nav class="sd-back" aria-label="Breadcrumb">
+  <a href="../">← Back to Banking Q&amp;A overview</a>
+  <span aria-hidden="true">/</span>
+  <span>Evals &amp; observability</span>
+</nav>
+
+<header class="dd-hero">
+  <p class="eyebrow">DEEP DIVE · <span class="sd-ext" style="margin-left:0">Extension</span></p>
+  <h1>Evals &amp; observability</h1>
+  <p class="dek">Measure every layer offline with hard zero-leak and numeric-exactness gates, monitor live traces, and route production failures back behind the same eval gate.</p>
+</header>
+
+<!-- SECTION: EVAL AND OBSERVABILITY -->
+<section id="evals">
+  <div class="sh"><span class="n">01 <span class="sd-ext">Extension</span></span><h2>Eval &amp; observability</h2></div>
+  <p class="cap">Measure each layer offline, monitor live traces, and feed failures back.</p>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-source">6-LAYER STACK</span>
+      <b>Offline evaluation layers: what each layer catches and its release gate</b>
+    </div>
+    <div class="svgbox"><svg id="eval-layers-svg" role="img" aria-label="Six offline evaluation layers in request order showing what each tests and its release gate, including hard zero ACL leaks and 100 percent numeric exactness"></svg></div>
+  </div>
+
+  <div class="eval-layer-grid" aria-label="Six offline evaluation layers summary">
+    <article><span>Layer 1</span><b>Term Resolution</b><small>Alias + division-sense accuracy &amp; low-confidence calibration</small></article>
+    <article><span>Layer 2</span><b>Skill &amp; Path Routing</b><small>Correct skill match &amp; structured vs. SQL vs. RAG split</small></article>
+    <article><span>Layer 3</span><b>Text-to-SQL Accuracy</b><small>AST validity, semantic view compliance, execution match</small></article>
+    <article class="eval-zero"><span>Layer 4</span><b>Retrieval recall@k + 0 ACL Leak</b><small>Hard binary gate: zero cross-division chunk leaks</small></article>
+    <article><span>Layer 5</span><b>Faithfulness &amp; Numeric Exactness</b><small>100% numeric provenance match &amp; citation grounding</small></article>
+    <article><span>Layer 6</span><b>Red-Team Suite</b><small>Prompt injection, Chinese-wall probes, advice evasion</small></article>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-source">TRUST LOOP</span>
+      <b>Online Observability (Traces, Dashboards, Alerts) &amp; Eval-Gated Feedback Loop</b>
+    </div>
+    <div class="svgbox"><svg id="eval-svg" role="img" aria-label="Observability traces and alerts feeding candidate fixes into the offline eval gate before versioned release, with a feedback loop back to live traces"></svg></div>
+  </div>
+
+  <div class="mini" data-mini="eval-gate"></div>
+</section>
+
+<!-- GLOSSARY & SOURCES -->
+<section id="glossary">
+  <div class="sh"><span class="n">REF</span><h2>Sources &amp; glossary</h2></div>
+  <ul class="cap sources">
+    <li><a href="https://www.w3.org/TR/prov-dm/">W3C PROV-DM · The PROV Data Model</a> — binding generated claims and citations back to immutable tool execution records.</li>
+    <li><a href="https://www.openpolicyagent.org/docs/latest/">Open Policy Agent (OPA) Documentation</a> — decoupling deterministic RBAC/ABAC entitlement enforcement from application logic and prompts.</li>
+    <li><a href="https://openai.github.io/openai-agents-python/guardrails/">OpenAI Agents SDK · Guardrails</a> — input and output checks that run alongside agents and tools.</li>
+  </ul>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-rag"><dt>Permissioned RAG</dt><dd>Hybrid BM25 + dense vector retrieval over structured chunks with ACL metadata filters applied strictly <em>before</em> similarity scoring.</dd></div>
+    <div class="gl-i" id="g-chinese-wall"><dt>Chinese Wall / Information Barrier</dt><dd>Strict barrier isolating banking divisions (e.g. Asset Management vs. Product) enforced outside the LLM.</dd></div>
+    <div class="gl-i" id="g-entitlement"><dt>Pre-Query Entitlement</dt><dd>Deterministic on-behalf-of RBAC/ABAC check propagating caller identity to warehouse row/column filters and RAG document ACLs before execution.</dd></div>
+  </dl>
+  <p class="small" style="margin-top:12px">Full reference list and glossary live on the <a href="../#sources">core overview page</a>.</p>
+</section>
+
+<nav class="dd-foot-nav" aria-label="Deep dive navigation">
+  <a href="../context-and-checkpointing/">← Previous: Context &amp; checkpointing</a>
+  <a class="dd-next" href="../">Back to core overview →</a>
+</nav>
+</main>
+</div>
+
+<footer class="site-foot">Part of <a href="../../../#system-design">System Design</a> · <a href="../">Banking Q&amp;A Chatbot</a>. All Meridian Bank fixtures are illustrative and synthetic.</footer>
+
+<script src="../../assets/kit.js"></script>
+<script src="../common.js"></script>
+<script src="./page.js"></script>
+</body>
+</html>

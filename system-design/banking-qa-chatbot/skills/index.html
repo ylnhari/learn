@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skills &amp; Procedures · Banking Q&amp;A Chatbot Deep Dive</title>
+<meta name="description" content="Extension deep dive for the internal banking Q&amp;A chatbot: progressive skill disclosure, division-filtered registries, procedure skill traces, and two-stage routing at scale.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script src="../../../assets/site.js"></script>
+<link rel="stylesheet" href="../../assets/ds.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<a class="skip" href="#skills">Skip to deep dive</a>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li><a href="../"><b>←</b>Core design</a></li>
+    <li class="grp">SKILLS &amp; PROCEDURES</li>
+    <li><a href="#skills"><b>01</b>Skills &amp; disclosure</a></li>
+    <li><a href="#method-skills"><b>02</b>Procedure skills</a></li>
+    <li><a href="#glossary"><b>REF</b>Sources &amp; glossary</a></li>
+    <li class="grp">OTHER DEEP DIVES</li>
+    <li><a href="../terms-and-metrics/"><b>↗</b>Terms &amp; metrics</a></li>
+    <li><a href="../write-path-and-tools/"><b>↗</b>Write path &amp; tools</a></li>
+    <li><a href="../context-and-checkpointing/"><b>↗</b>Context &amp; checkpoints</a></li>
+    <li><a href="../evals/"><b>↗</b>Evals &amp; observability</a></li>
+  </ol>
+</nav>
+
+<main>
+<nav class="sd-back" aria-label="Breadcrumb">
+  <a href="../">← Back to Banking Q&amp;A overview</a>
+  <span aria-hidden="true">/</span>
+  <span>Skills &amp; procedures</span>
+</nav>
+
+<header class="dd-hero">
+  <p class="eyebrow">DEEP DIVE · <span class="sd-ext" style="margin-left:0">Extension</span></p>
+  <h1>Skills &amp; procedures</h1>
+  <p class="dek">Keep prompts lean and division-safe by exposing lightweight headers first, then loading full instructions, tool lists, and bank procedures only when matched.</p>
+</header>
+
+<!-- SECTION: SKILLS -->
+<section id="skills">
+  <div class="sh"><span class="n">01 <span class="sd-ext">Extension</span></span><h2>Skills &amp; progressive disclosure</h2></div>
+  <p class="cap">Show lightweight headers first. Load full instructions only on a match.</p>
+  <p class="predict"><b>Predict:</b> What grows faster when every division skill is loaded eagerly: capability or prompt waste?</p>
+
+  <div class="lab sysdiag">
+    <div class="lab-head"><span class="badge t-illustrative">Flow diagram</span><b>Skill registry: what is exposed to the model, and when</b></div>
+    <div class="svgbox"><svg id="skillreg-svg" class="fsvg" role="img" aria-label="Skill registry: what is exposed to the model, and when"></svg></div>
+  </div>
+
+  <div class="two-col-grid">
+    <article class="schema-card">
+      <span class="badge t-source">SKILL ANATOMY</span>
+      <h3>5 Required Fields per Skill</h3>
+      <div class="kv-pills">
+        <div><span>1. Identity</span><code>name + description</code> (Tier-1 prompt)</div>
+        <div><span>2. Playbook</span><code>instructions</code> (loaded on match)</div>
+        <div><span>3. Capabilities</span><code>allowed_tools[]</code> (least privilege)</div>
+        <div><span>4. References</span><code>references[]</code> (loaded at step)</div>
+        <div><span>5. Governance</span><code>owner / version / evals</code> (CI gated)</div>
+      </div>
+    </article>
+    <article class="schema-card">
+      <span class="badge t-illustrative">PROGRESSIVE DISCLOSURE</span>
+      <h3>3-Stage Loading Funnel</h3>
+      <div class="kv-pills">
+        <div><span>Stage 1 · Prompt</span><b>Names + descriptions</b> only (~65 tok/skill; registry filtered by division)</div>
+        <div><span>Stage 2 · Match</span><b>Full instructions + allowed tools</b> injected into active skill turn</div>
+        <div><span>Stage 3 · Step</span><b>References</b> (table schemas, methodology docs) pulled just-in-time</div>
+      </div>
+    </article>
+  </div>
+
+  <div class="div-skill-grid" aria-label="Per-division skill examples">
+    <article><span>AM (Asset Mgmt)</span><b><code>valuation-multiples</code></b><small>Fund P/E harmonic mean, benchmark delta, attribution</small></article>
+    <article><span>Product</span><b><code>client-eligibility</code></b><small>Product rules, onboarding cohort KPIs, fee schedules</small></article>
+    <article><span>Risk</span><b><code>issuer-concentration</code></b><small>10% issuer cap, VaR/EAD stress, policy exceptions</small></article>
+    <article><span>Finance</span><b><code>gl-cet1-reporting</code></b><small>P&amp;L variance, regulatory CET1, cost allocation</small></article>
+    <article><span>Shared</span><b><code>terminology-citations</code></b><small><code>resolve_terms</code>, policy RAG, citation verification</small></article>
+  </div>
+
+  <div class="vs-grid">
+    <article class="rule-card good-card">
+      <span class="badge t-illustrative">Illustrative latency</span>
+      <h3>In-Context Domain Module</h3>
+      <p><b>When:</b> single-domain query (e.g. AM P/E). Injects instructions + tool subset into the active loop; zero extra agent spawn latency (~0 ms).</p>
+    </article>
+    <article class="rule-card warn-card">
+      <span class="badge t-source">SUB-AGENT</span>
+      <h3>Isolated Worker Loop</h3>
+      <p><b>When:</b> multi-division fan-out or heavy untrusted docs. Runs in an isolated context window with its own token/timeout budget; returns only verified summary + citations.</p>
+    </article>
+  </div>
+
+  <div class="lab" id="skill-lab">
+    <div class="lab-head">
+      <span class="badge t-illustrative">Illustrative constants</span>
+      <b>Skill Exposure Lab: Division-Filtered Progressive Disclosure vs. Eager Load</b>
+      <button id="skill-reset" type="button">Reset</button>
+    </div>
+    <div class="control-grid">
+      <div class="ev-pick">
+        <span class="ev-lbl">Asking Division</span>
+        <div class="seg" id="skill-div-seg" role="group" aria-label="Select asking division"></div>
+      </div>
+      <div class="ev-pick">
+        <span class="ev-lbl">Exposure Mode</span>
+        <div class="seg" id="skill-mode-seg" role="group" aria-label="Select skill exposure mode"></div>
+      </div>
+    </div>
+    <div class="svgbox"><svg id="skill-svg" role="img" aria-label="Token budget breakdown for progressive disclosure versus eager skill loading"></svg></div>
+    <div id="skill-stats" class="metric-grid" aria-live="polite"></div>
+    <div class="failure" id="skill-note"></div>
+  </div>
+</section>
+
+<!-- SECTION: METHODOLOGY SKILLS -->
+<section id="method-skills">
+  <div class="sh"><span class="n">02 <span class="sd-ext">Extension</span></span><h2>Domain procedures as skills</h2></div>
+  <p class="cap">Some questions need a bank methodology, not one query. A skill packages the procedure: its steps, the tools and metrics each step calls, the checkpoints, and the result.</p>
+  <p class="predict"><b>Predict:</b> What does a procedure add when a tool can already run the query?</p>
+
+  <div class="lab" id="ms-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Interactive</span>
+      <b>Skill procedure trace</b>
+      <div class="preset-group">
+        <button id="ms-prev" type="button">◀ Prev</button>
+        <button id="ms-next" type="button">Next ▶</button>
+        <button id="ms-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="ev-toolbar">
+      <div class="ev-pick"><span class="ev-lbl">1. Skill</span><div class="seg" id="ms-sk-seg" role="group" aria-label="Select a domain skill"></div></div>
+      <div class="ev-pick"><span class="ev-lbl">2. Procedure step</span><div class="seg" id="ms-step-seg" role="group" aria-label="Select a procedure step"></div></div>
+    </div>
+    <div class="ms-ctl" id="ms-ctl"></div>
+    <div class="svgbox"><svg id="ms-svg" class="fsvg" role="img" aria-label="Skill system: router, skill loader, typed tools, sandbox, checkpoint, answer"></svg></div>
+    <div class="ms-cards" id="ms-cards"></div>
+    <div class="trace-split">
+      <div class="trace-panel" id="ms-detail" aria-live="polite"></div>
+      <div class="trace-panel" id="ms-result" aria-live="polite"></div>
+    </div>
+    <div id="ms-stats" class="metric-grid" aria-live="polite"></div>
+    <div class="failure"><b>Failure → decision.</b> Without a skill, the model improvises the stress method and every run differs. The skill fixes the order, tools and checkpoints; the sandbox does the arithmetic.</div>
+  </div>
+
+  <div class="lab sysdiag" id="pd-lab">
+    <div class="lab-head"><span class="badge t-computed">Interactive</span><span class="badge t-illustrative">Illustrative constants</span><b>Where does the know-how live? Find, load, run</b>
+      <div class="preset-group"><button id="pd-reset" type="button">Reset</button></div>
+    </div>
+    <div class="ev-toolbar"><div class="ev-pick"><span class="ev-lbl">View</span><div class="seg" id="pd-tab-seg" role="group" aria-label="Select a view"></div></div></div>
+    <div class="ms-ctl" id="pd-ctl"></div>
+    <div class="svgbox"><svg id="pd-svg" class="fsvg" role="img" aria-label="Procedure discovery: find, load and run a procedure"></svg></div>
+    <div id="pd-body"></div>
+    <div id="pd-stats" class="metric-grid" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- GLOSSARY & SOURCES -->
+<section id="glossary">
+  <div class="sh"><span class="n">REF</span><h2>Sources &amp; glossary</h2></div>
+  <ul class="cap sources">
+    <li><a href="https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills">Anthropic · Agent Skills &amp; Progressive Disclosure</a> — loading skill metadata first and full instructions/references on demand.</li>
+    <li><a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic · Building Effective Agents</a> — orchestrator-worker routing, tool boundaries, and composable agent patterns.</li>
+  </ul>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-progressive-disclosure"><dt>Progressive Disclosure</dt><dd>Exposing skill names and 1-line descriptions first, loading full instructions on match and references at the execution step.</dd></div>
+    <div class="gl-i" id="g-skill-registry"><dt>Skill Registry</dt><dd>Division-filtered catalog of domain skills (AM, Product, Risk, Finance, Shared) with owner, version, allowed tools, and CI evals.</dd></div>
+    <div class="gl-i" id="g-semantic-layer"><dt>Semantic Layer</dt><dd>Governed abstraction over warehouse tables exposing certified metrics and dimensions with consistent joins, caching, and row-level security.</dd></div>
+    <div class="gl-i" id="g-checkpoint"><dt>Checkpointing</dt><dd>Encrypted, entitlement-bound state snapshots across 6 levels: per-turn, step/graph node, tool-call, HITL interrupt, long-running task, and immutable audit replay.</dd></div>
+  </dl>
+  <p class="small" style="margin-top:12px">Full reference list and glossary live on the <a href="../#sources">core overview page</a>.</p>
+</section>
+
+<nav class="dd-foot-nav" aria-label="Deep dive navigation">
+  <a href="../terms-and-metrics/">← Previous: Terms &amp; metrics</a>
+  <a class="dd-next" href="../write-path-and-tools/">Next deep dive: Write path &amp; tools →</a>
+</nav>
+</main>
+</div>
+
+<footer class="site-foot">Part of <a href="../../../#system-design">System Design</a> · <a href="../">Banking Q&amp;A Chatbot</a>. All Meridian Bank fixtures are illustrative and synthetic.</footer>
+
+<script src="../../assets/kit.js"></script>
+<script src="../common.js"></script>
+<script src="./page.js"></script>
+</body>
+</html>

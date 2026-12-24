@@ -3396,6 +3396,17 @@
     kmapController.setFilter(matchSet, getActivePathIds(), state.topic, hasActive);
   }
 
+  // Deep-dive sub-pages are not catalog items; resolve them to the owning catalog page.
+  const ownerItem = (path) => {
+    let p = path;
+    while (p) {
+      if (itemByPath[p]) return itemByPath[p];
+      const i = p.replace(/\/$/, '').lastIndexOf('/');
+      p = i < 0 ? '' : p.slice(0, i + 1);
+    }
+    return null;
+  };
+
   const renderDeep = (parsed) => {
     if (!parsed.q || !searchIndex || !searchIndex.length) {
       deepPanel.hidden = true;
@@ -3407,7 +3418,7 @@
     for (let i = 0; i < searchIndex.length; i++) {
       const entry = searchIndex[i];
       if (entry.type === 'page') continue;
-      const item = itemByPath[entry.path];
+      const item = ownerItem(entry.path);
       if (!item || !itemMatchesState(item, null)) continue;
       const s = scoreIndexEntry(entry, parsed);
       if (s > 0) hits.push({ entry, s });
@@ -3430,8 +3441,9 @@
       meta.className = 'deep-meta';
       const pg = document.createElement('span');
       pg.className = 'deep-page';
-      const format = itemByPath[e.path] ? FORMAT_LABELS[itemByPath[e.path]._section] : '';
-      pg.textContent = (format ? format + ' · ' : '') + (pageTitleMap[e.path] || e.path);
+      const ownerIt = ownerItem(e.path);
+      const format = ownerIt ? FORMAT_LABELS[ownerIt._section] : '';
+      pg.textContent = (format ? format + ' · ' : '') + (pageTitleMap[e.path] || (ownerIt && ownerIt.title ? ownerIt.title + ' · ' + e.path.split('/').filter(Boolean).pop().replace(/-/g, ' ') : e.path));
       meta.appendChild(pg);
       if (e.num) {
         const num = document.createElement('span');

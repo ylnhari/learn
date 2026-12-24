@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Context &amp; Checkpointing · Banking Q&amp;A Chatbot Deep Dive</title>
+<meta name="description" content="Extension deep dive for the internal banking Q&amp;A chatbot: six typed context slots (31k working budget), six context management techniques, and six checkpoint types for mid-run resume and audit replay.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script src="../../../assets/site.js"></script>
+<link rel="stylesheet" href="../../assets/ds.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<a class="skip" href="#context">Skip to deep dive</a>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li><a href="../"><b>←</b>Core design</a></li>
+    <li class="grp">CONTEXT &amp; STATE</li>
+    <li><a href="#context"><b>01</b>Context budgets</a></li>
+    <li><a href="#checkpointing"><b>02</b>6 checkpoints</a></li>
+    <li><a href="#glossary"><b>REF</b>Sources &amp; glossary</a></li>
+    <li class="grp">OTHER DEEP DIVES</li>
+    <li><a href="../terms-and-metrics/"><b>↗</b>Terms &amp; metrics</a></li>
+    <li><a href="../skills/"><b>↗</b>Skills &amp; procedures</a></li>
+    <li><a href="../write-path-and-tools/"><b>↗</b>Write path &amp; tools</a></li>
+    <li><a href="../evals/"><b>↗</b>Evals &amp; observability</a></li>
+  </ol>
+</nav>
+
+<main>
+<nav class="sd-back" aria-label="Breadcrumb">
+  <a href="../">← Back to Banking Q&amp;A overview</a>
+  <span aria-hidden="true">/</span>
+  <span>Context &amp; checkpointing</span>
+</nav>
+
+<header class="dd-hero">
+  <p class="eyebrow">DEEP DIVE · <span class="sd-ext" style="margin-left:0">Extension</span></p>
+  <h1>Context &amp; checkpointing</h1>
+  <p class="dek">Bound the active prompt with six typed slots so retrieved docs never evict rules, and save encrypted checkpoints at six granularities so crashes never re-run costly SQL.</p>
+</header>
+
+<!-- SECTION: CONTEXT MANAGEMENT -->
+<section id="context">
+  <div class="sh"><span class="n">01 <span class="sd-ext">Extension</span></span><h2>Context management</h2></div>
+  <p class="cap">Split context into six typed regions, each with its own budget. <a class="deeplink" href="../../../explainers/agent-context-management-visualized/">Go deeper: budgets, compaction, caching and memory tiers →</a></p>
+  <p class="predict"><b>Predict:</b> What should be loaded now, and what should stay out of the active context window?</p>
+
+  <div class="six-types-grid" aria-label="Six context memory types and per-slot budgets">
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 1 · 8k (Cached)</span><b>System / Static</b><small>Core rules, top 20–50 terms, Tier-1 skill headers (prompt-cached)</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 2 · 4k</span><b>Session</b><small>Recent verbatim turns + typed session state (<code>metric_id</code>, <code>entity_id</code>)</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 3 · 1k</span><b>Long-Term User Memory</b><small>Division defaults, preferred reporting currency, approved view</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 4 · 12k</span><b>Retrieved</b><small>Active skill instructions, catalog definition, ACL-filtered RAG chunks</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 5 · 4k</span><b>Tool-Result</b><small>Compact JSON metrics + artifact handles (never 5k raw rows)</small></article>
+    <article><span><i class="badge t-illustrative">Illustrative</i> Slot 6 · 2k</span><b>Scratchpad</b><small>In-turn step plan, verification checklist, intermediate tool IDs</small></article>
+  </div>
+
+  <div class="lab" id="ctx-lab">
+    <div class="lab-head">
+      <span class="badge t-illustrative">Interactive</span>
+      <b>Per-Slot Budgets (8k / 1k / 12k / 10k) &amp; 6 Context Techniques</b>
+      <button id="ctx-reset" type="button">Reset</button>
+    </div>
+    <p class="small">Select a context technique to inspect how it manages the <b>31k active budget</b> (<code>8k</code> cached static + <code>1k</code> user memory + <code>12k</code> retrieved + <code>10k</code> session/tool/scratchpad) without corrupting numbers.</p>
+    <div class="seg" id="ctx-seg" role="group" aria-label="Select context management technique"></div>
+    <div class="svgbox"><svg id="ctx-svg" role="img" aria-label="Context window slot allocation diagram showing 8k, 1k, 12k, and 10k per-slot budgets"></svg></div>
+    <div id="ctx-detail" class="ctx-detail" aria-live="polite"></div>
+  </div>
+  <div class="failure"><b>Failure → decision.</b> Stuffing every document, tool result, and prior turn into one window causes context rot. Keep typed budgets, retrieve just in time, and offload large results behind handles.</div>
+
+  <div class="est-callout">
+    Want to drag usage and skill-count sliders? <a href="../#estimator">Open the Scale &amp; Token Load Estimator on the core overview page →</a>
+  </div>
+</section>
+
+<!-- SECTION: CHECKPOINTING -->
+<section id="checkpointing">
+  <div class="sh"><span class="n">02 <span class="sd-ext">Extension</span></span><h2>Checkpointing (6 types)</h2></div>
+  <p class="cap">Save state at six granularities so a crash never re-runs costly SQL and any answer can be replayed. <a class="deeplink" href="../../../explainers/agent-checkpointing-visualized/">Go deeper: every checkpoint type, storage choice and replay →</a></p>
+  <p class="predict"><b>Predict:</b> What must be saved so a failed run can resume without re-running a costly or stateful step?</p>
+
+  <div class="lab sysdiag">
+    <div class="lab-head"><span class="badge t-illustrative">Flow diagram</span><b>Checkpoint storage: where state lives and how it is protected</b></div>
+    <div class="svgbox"><svg id="ckptstore-svg" class="fsvg" role="img" aria-label="Checkpoint storage: where state lives and how it is protected"></svg></div>
+  </div>
+
+  <div class="ckpt-meta-strip">
+    <div><span>Confidentiality</span><b>AES-256 / KMS Encrypted</b></div>
+    <div><span>Access Control</span><b>Same Caller Entitlements</b></div>
+    <div><span>Governance</span><b>Policy-Bound Retention (1–7 yr)</b></div>
+  </div>
+
+  <div class="lab" id="ckpt-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Interactive</span>
+      <b>6 Checkpoint Types &amp; Mid-Run Resume Simulator</b>
+      <div class="preset-group">
+        <button id="ckpt-run" type="button">Run Pipeline</button>
+        <button id="ckpt-kill" type="button">Kill Mid-Run</button>
+        <button id="ckpt-resume" type="button" disabled>Resume</button>
+        <button id="ckpt-reset" type="button">Reset</button>
+      </div>
+    </div>
+
+    <div class="ev-toolbar">
+      <div class="ev-pick">
+        <span class="ev-lbl">Checkpoint Type (6 types)</span>
+        <div class="seg" id="ckpt-type-seg" role="group" aria-label="Select checkpoint type"></div>
+      </div>
+      <div class="ev-pick">
+        <span class="ev-lbl">Inject Fault / Interrupt At</span>
+        <div class="seg" id="ckpt-fault-seg" role="group" aria-label="Select step where crash or interrupt occurs"></div>
+      </div>
+    </div>
+
+    <div class="svgbox"><svg id="ckpt-svg" role="img" aria-label="Checkpoint and mid-run resume timeline across five execution steps"></svg></div>
+    <div id="ckpt-stats" class="metric-grid" aria-live="polite"></div>
+    <div id="ckpt-detail" class="ctx-detail" aria-live="polite"></div>
+    <div class="failure" id="ckpt-note"></div>
+  </div>
+</section>
+
+<!-- GLOSSARY & SOURCES -->
+<section id="glossary">
+  <div class="sh"><span class="n">REF</span><h2>Sources &amp; glossary</h2></div>
+  <ul class="cap sources">
+    <li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic · Effective Context Engineering for AI Agents</a> — context as a finite budget; compaction, just-in-time retrieval, structured note-taking and sub-agent isolation.</li>
+    <li><a href="https://www.anthropic.com/engineering/multi-agent-research-system">Anthropic · How We Built Our Multi-Agent Research System</a> — orchestrator-worker design, parallel sub-agents, and saving state outside the context window.</li>
+    <li><a href="https://openai.github.io/openai-agents-python/sessions/">OpenAI Agents SDK · Sessions</a> — conversation memory kept across turns.</li>
+    <li><a href="https://docs.langchain.com/oss/python/langgraph/persistence">LangGraph · Persistence</a> — threads and checkpointers that save graph state at each step, enabling resume, human-in-the-loop and time travel.</li>
+  </ul>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-checkpoint"><dt>Checkpointing</dt><dd>Encrypted, entitlement-bound state snapshots across 6 levels: per-turn, step/graph node, tool-call, HITL interrupt, long-running task, and immutable audit replay.</dd></div>
+    <div class="gl-i" id="g-entitlement"><dt>Pre-Query Entitlement</dt><dd>Deterministic on-behalf-of RBAC/ABAC check propagating caller identity to warehouse row/column filters and RAG document ACLs before execution.</dd></div>
+  </dl>
+  <p class="small" style="margin-top:12px">Full reference list and glossary live on the <a href="../#sources">core overview page</a>.</p>
+</section>
+
+<nav class="dd-foot-nav" aria-label="Deep dive navigation">
+  <a href="../write-path-and-tools/">← Previous: Write path &amp; tools</a>
+  <a class="dd-next" href="../evals/">Next deep dive: Evals &amp; observability →</a>
+</nav>
+</main>
+</div>
+
+<footer class="site-foot">Part of <a href="../../../#system-design">System Design</a> · <a href="../">Banking Q&amp;A Chatbot</a>. All Meridian Bank fixtures are illustrative and synthetic.</footer>
+
+<script src="../../assets/kit.js"></script>
+<script src="../common.js"></script>
+<script src="./page.js"></script>
+</body>
+</html>

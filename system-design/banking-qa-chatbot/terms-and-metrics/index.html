@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terms &amp; Metrics · Banking Q&amp;A Chatbot Deep Dive</title>
+<meta name="description" content="Extension deep dive for the internal banking Q&amp;A chatbot: division-scoped terminology, knowledge graph lineage, governed metric catalog (pe_ratio v3 harmonic mean), and interactive proofs.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script src="../../../assets/site.js"></script>
+<link rel="stylesheet" href="../../assets/ds.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<a class="skip" href="#terminology">Skip to deep dive</a>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li><a href="../"><b>←</b>Core design</a></li>
+    <li class="grp">TERMS &amp; METRICS</li>
+    <li><a href="#terminology"><b>01</b>Terminology &amp; KG</a></li>
+    <li><a href="#metric-catalog"><b>02</b>Metric catalog</a></li>
+    <li><a href="#glossary"><b>REF</b>Sources &amp; glossary</a></li>
+    <li class="grp">OTHER DEEP DIVES</li>
+    <li><a href="../skills/"><b>↗</b>Skills &amp; procedures</a></li>
+    <li><a href="../write-path-and-tools/"><b>↗</b>Write path &amp; tools</a></li>
+    <li><a href="../context-and-checkpointing/"><b>↗</b>Context &amp; checkpoints</a></li>
+    <li><a href="../evals/"><b>↗</b>Evals &amp; observability</a></li>
+  </ol>
+</nav>
+
+<main>
+<nav class="sd-back" aria-label="Breadcrumb">
+  <a href="../">← Back to Banking Q&amp;A overview</a>
+  <span aria-hidden="true">/</span>
+  <span>Terms &amp; metrics</span>
+</nav>
+
+<header class="dd-hero">
+  <p class="eyebrow">DEEP DIVE · <span class="sd-ext" style="margin-left:0">Extension</span></p>
+  <h1>Terms &amp; metrics</h1>
+  <p class="dek">Resolve ambiguous banking jargon before planning any query, then fetch governed formulas so the model never invents or averages a ratio wrongly.</p>
+</header>
+
+<!-- SECTION: TERMINOLOGY -->
+<section id="terminology">
+  <div class="sh"><span class="n">01 <span class="sd-ext">Extension</span></span><h2>Terminology, glossary &amp; knowledge graph</h2></div>
+  <p class="cap">Resolve terms first, before any plan or query.</p>
+  <p class="predict"><b>Predict:</b> What should the system do when one phrase has different meanings across divisions?</p>
+
+  <div class="data-grid">
+    <article>
+      <span class="badge t-source">GLOSSARY + SYNONYMS</span>
+      <h3>Canonical Synonym &amp; Acronym Map</h3>
+      <p>Maps <code>"P by E"</code>, <code>"PE"</code>, <code>"P/E"</code>, and <code>"price-earnings"</code> deterministically to <code>metric:pe_ratio</code>. Only the top 20–50 active division terms live in prompt context; full lookup runs via tool.</p>
+    </article>
+    <article>
+      <span class="badge t-illustrative">DIVISION-SCOPED SENSES</span>
+      <h3>Same Word, Different Division Meaning</h3>
+      <p><b>“Exposure”</b> means <b>Gross/Net Notional</b> in <b>Markets</b>, but <b>EAD (Exposure at Default)</b> in <b>Credit Risk</b>. Caller division disambiguates sense before touching warehouse tables.</p>
+    </article>
+    <article>
+      <span class="badge t-source">ONTOLOGY / KG + ENTITIES</span>
+      <h3>Knowledge Graph &amp; Entity Registry</h3>
+      <p>Links <code>metric → formula → inputs → tables → owner → divisions</code> alongside canonical entity IDs (<code>fund:Y-001</code>, <code>bench:MSCI_CORE</code>) so joins never drift.</p>
+    </article>
+    <article>
+      <span class="badge t-computed">FALLBACK &amp; GOVERNANCE</span>
+      <h3>Exact → Fuzzy → Embedding + Steward Loop</h3>
+      <p><code>resolve_terms</code> cascades exact → fuzzy → dense embedding with a confidence score; clarifies with user when low; stewards approve new synonyms from failed resolutions (versioned).</p>
+    </article>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-source">KG LINEAGE</span>
+      <b>Ontology / Knowledge Graph Chain: Metric → Formula → Inputs → Tables → Owner → Divisions</b>
+    </div>
+    <div class="svgbox"><svg id="kg-svg" role="img" aria-label="Knowledge graph linking metric pe_ratio to formula, inputs, tables, owner Equity Research, and allowed divisions"></svg></div>
+  </div>
+
+  <div class="lab" id="term-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Interactive</span>
+      <b><code>resolve_terms</code> Pipeline &amp; Division-Scoped Sense Resolver</b>
+      <button id="term-reset" type="button">Reset</button>
+    </div>
+    <p class="small">Test phrases (including <code>"P by E"</code>, <code>"PE"</code>, <code>"P/E"</code>, <code>"price-earnings"</code>, <code>"Exposure"</code> across Markets vs. Credit Risk, or unknown terms) to trace exact → fuzzy → embedding resolution and confidence gating.</p>
+    <div class="ev-pick" style="margin-bottom:10px">
+      <span class="ev-lbl">Caller Division Scope</span>
+      <div class="seg" id="term-div-seg" role="group" aria-label="Select caller division for sense disambiguation"></div>
+    </div>
+    <div class="term-input-row">
+      <label class="term-field" for="term-input">
+        <span>Query term or acronym</span>
+        <input id="term-input" type="text" value="P by E" autocomplete="off" spellcheck="false">
+      </label>
+      <button id="term-go" class="btn solid" type="button">Run resolve_terms</button>
+    </div>
+    <div class="chips" id="term-chips" role="group" aria-label="Preset metric synonyms"></div>
+    <div class="term-pipeline" id="term-pipeline" aria-live="polite"></div>
+    <div class="failure" id="term-note"></div>
+  </div>
+</section>
+
+<!-- SECTION: METRIC CATALOG -->
+<section id="metric-catalog">
+  <div class="sh"><span class="n">02 <span class="sd-ext">Extension</span></span><h2>Metric catalog</h2></div>
+  <p class="cap">The model never remembers a formula. It fetches the governed definition.</p>
+  <p class="predict"><b>Predict:</b> Why can a portfolio P/E not be computed by averaging holding P/Es?</p>
+
+  <div class="lab sysdiag">
+    <div class="lab-head"><span class="badge t-illustrative">Flow diagram</span><b>Metric catalog: how one definition reaches every answer</b></div>
+    <div class="svgbox"><svg id="metric-svg" class="fsvg" role="img" aria-label="Metric catalog: how one definition reaches every answer"></svg></div>
+  </div>
+
+  <div class="catalog-card" style="margin-top:16px">
+    <div class="lab-head" style="margin-bottom:10px">
+      <span class="badge t-source">GOVERNED RECORD</span>
+      <b><code>metric:pe_ratio</code> · Canonical Catalog Entry</b>
+    </div>
+    <div class="catalog-grid">
+      <div><span>Formula</span><code>pe_ratio = price / eps_ttm</code></div>
+      <div><span>Variants</span><b>Forward P/E</b> (<code>price / eps_ntm</code>) · <b>CAPE</b> (10y real EPS)</div>
+      <div><span>Negative / Zero Rule</span><b><code>null</code> if <code>EPS &lt;= 0</code></b> (never report negative P/E)</div>
+      <div><span>Fund-Level Aggregation</span><b>Weighted HARMONIC mean</b> of holdings (<code>Σwᵢ / Σ(wᵢ/PEᵢ)</code>)</div>
+      <div><span>Version &amp; Effective Date</span><code>v3</code> · effective <code>2025-04-01</code></div>
+      <div><span>Owner</span><b>Equity Research</b></div>
+    </div>
+  </div>
+
+  <div class="three-col-grid">
+    <article>
+      <span class="badge t-computed">TOOL 1</span>
+      <h3><code>get_metric_definition</code></h3>
+      <p>Returns canonical formula, variants, <code>EPS &lt;= 0 → null</code> edge rule, harmonic-mean aggregation spec, version (<code>v3</code>), effective date, and owner.</p>
+    </article>
+    <article>
+      <span class="badge t-computed">TOOL 2</span>
+      <h3><code>compute_metric</code></h3>
+      <p>Executes governed aggregation and returns <b>value + raw inputs + catalog version + query ID</b> (plus coverage % when any holding has <code>EPS &lt;= 0</code>).</p>
+    </article>
+    <article>
+      <span class="badge t-source">TOOL 3</span>
+      <h3><code>search_methodology</code></h3>
+      <p>Retrieves Equity Research methodology notes explaining why harmonic mean is mandatory and how non-earning holdings are excluded.</p>
+    </article>
+  </div>
+
+  <div class="lab" id="harmonic-lab">
+    <div class="lab-head">
+      <span class="badge t-computed">Interactive Proof</span>
+      <b>Why a Naive Average of P/Es Is Wrong (Real Numbers)</b>
+      <button id="harm-reset" type="button">Reset</button>
+    </div>
+    <div class="seg" id="harm-seg" role="group" aria-label="Select harmonic mean demonstration scenario"></div>
+    <div class="svgbox"><svg id="harm-svg" role="img" aria-label="Comparison of naive arithmetic average of P/E ratios versus true weighted harmonic mean"></svg></div>
+    <div id="harm-stats" class="metric-grid" aria-live="polite"></div>
+    <div id="harm-formula" class="formula"></div>
+    <div class="failure" id="harm-note"></div>
+  </div>
+</section>
+
+<!-- GLOSSARY & SOURCES -->
+<section id="glossary">
+  <div class="sh"><span class="n">REF</span><h2>Sources &amp; glossary</h2></div>
+  <ul class="cap sources">
+    <li><a href="https://docs.getdbt.com/docs/build/about-metricflow">dbt Semantic Layer &amp; MetricFlow</a> — governed metric definitions, canonical formulas, and preventing metric drift.</li>
+    <li><a href="https://www.w3.org/TR/prov-dm/">W3C PROV-DM · The PROV Data Model</a> — binding generated claims and citations back to immutable tool execution records.</li>
+  </ul>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-ontology"><dt>Ontology &amp; Synonym Map</dt><dd>Structured domain vocabulary + knowledge graph mapping phrases (<code>P/E</code>, <code>P by E</code>, <code>price-earnings</code>) and division-scoped senses (<code>Exposure</code>) to canonical IDs and lineage.</dd></div>
+    <div class="gl-i" id="g-methodology-catalog"><dt>Methodology Catalog</dt><dd>Versioned registry storing exact metric formula (<code>pe_ratio = price / eps_ttm</code>), variants, <code>EPS &lt;= 0 → null</code> rule, harmonic mean aggregation, owner, and effective date.</dd></div>
+    <div class="gl-i" id="g-semantic-layer"><dt>Semantic Layer</dt><dd>Governed abstraction over warehouse tables exposing certified metrics and dimensions with consistent joins, caching, and row-level security.</dd></div>
+  </dl>
+  <p class="small" style="margin-top:12px">Full reference list and glossary live on the <a href="../#sources">core overview page</a>.</p>
+</section>
+
+<nav class="dd-foot-nav" aria-label="Deep dive navigation">
+  <a href="../">← Back to overview</a>
+  <a class="dd-next" href="../skills/">Next deep dive: Skills &amp; procedures →</a>
+</nav>
+</main>
+</div>
+
+<footer class="site-foot">Part of <a href="../../../#system-design">System Design</a> · <a href="../">Banking Q&amp;A Chatbot</a>. All Meridian Bank fixtures are illustrative and synthetic.</footer>
+
+<script src="../../assets/kit.js"></script>
+<script src="../common.js"></script>
+<script src="./page.js"></script>
+</body>
+</html>
