@@ -78,9 +78,9 @@
     const r = estimate(v);
     const savings = 1 - r.progTokensTurn / r.eagerTokensTurn;
     q('#scale-summary').innerHTML =
-      `<span class="badge t-derived">Derived</span> <b>${SD.fmt.num(r.qDay)}</b> queries/day (<b>${num(r.peakQps, 2)}</b> peak QPS, ` +
-      `${num(r.peakToolQps, 1)} tool QPS); progressive disclosure saves <b>${pct(savings, 0)}</b>/turn; ` +
-      `<b>${v.small_pct}%/${100 - v.small_pct}%</b> small/large split ≈ <b>$${num(r.dailyCostUsd, 0)}/day</b>; ${SD.fmt.bytes(r.storageBytes)} audit.`;
+      `<span class="badge t-derived">Derived</span> <b>${SD.fmt.num(r.qDay)}</b> queries/day (<b>${num(r.peakQps, 2)}</b> peak queries/s, ` +
+      `${num(r.peakToolQps, 1)} tool calls/s); progressive disclosure saves <b>${pct(savings, 0)}</b>/turn; ` +
+      `<b>${v.small_pct}%/${100 - v.small_pct}%</b> small/large split ≈ <b>$${num(r.dailyCostUsd, 0)}/day</b>; ${SD.fmt.bytes(r.storageBytes)} audit. <a href="#estimator">Estimator</a>`;
   }
 
   all('#est input').forEach(el => el.addEventListener('input', syncEst));
@@ -1341,7 +1341,7 @@
             note: 'Failure → decision. Without resolve_terms and Equity Research catalog v3, prompts hallucinate formulas and average P/Es arithmetically.'
           }
         : {
-            out: 'All permitted divisions -> metric:pe_ratio v3 (harmonic mean, null if EPS<=0) = 20.89x',
+            out: 'All permitted divisions -> price-to-earnings v3 (harmonic mean, null if EPS<=0) = 20.89x',
             note: 'Governed design: ontology + versioned metric catalog guarantees one bank-wide definition.'
           }
     },

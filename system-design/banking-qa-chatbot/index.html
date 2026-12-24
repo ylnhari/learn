@@ -50,31 +50,31 @@
 <main>
 <header class="hero">
   <p class="eyebrow">SYSTEM DESIGN · FUNCTIONAL · INTERVIEW</p>
-  <h1>One bank, many divisions:<br>governed Q&amp;A without<br>invented numbers.</h1>
-  <p class="dek">Design an internal banking Q&amp;A chatbot across Asset Management, Product, Risk, Finance, Markets, and Credit Risk. The core challenge is functional governance—not GPU serving: propagating caller identity to the data layer, resolving division-scoped terms like “P by E” and “Exposure” to one catalog, enforcing numbers-from-tools / words-from-documents, and proving every figure with a post-check.</p>
+  <h1>A bank chatbot that<br>never invents a number<br>or leaks a secret.</h1>
+  <p class="dek">Six divisions need answers from bank tables and documents without leaks or made-up numbers. This design checks identity, computes every figure with a trusted tool, and cites every source.</p>
 
   <div class="case-card">
     <div class="case-head">
       <span class="case-title">Running Scenario · Meridian Bank Internal Q&amp;A (Synthetic)</span>
       <span class="badge t-illustrative">Illustrative</span>
     </div>
-    <p class="case-desc">An AM Portfolio Manager asks: <code>“What’s the P by E of fund Y vs benchmark?”</code> The system resolves the alias to <code>metric:pe_ratio</code> (<code>v3</code>, weighted harmonic mean), verifies division entitlements before querying, computes both figures via tools, and blocks unsourced numbers with a post-check.</p>
+    <p class="case-desc">A portfolio manager asks: <code>“What’s the P by E of fund Y vs benchmark?”</code> The bot works out what “P by E” means, confirms she may see fund Y, calculates both figures with a trusted tool, and refuses to print any number it cannot trace.</p>
     <div class="case-grid">
-      <div class="case-kv"><span>Term Resolution</span><b>"P by E" → pe_ratio (0.98)</b></div>
-      <div class="case-kv"><span>Catalog Rule</span><b>Weighted Harmonic Mean</b></div>
-      <div class="case-kv"><span>Data Split</span><b>80% Typed · SQL · ACL RAG</b></div>
-      <div class="case-kv"><span>Numeric Gate</span><b>Tool-Only + Post-Check</b></div>
+      <div class="case-kv"><span>Understands the jargon</span><b>“P by E” → price-to-earnings</b></div>
+      <div class="case-kv"><span>One agreed P/E formula</span><b>Same calculation for every asker</b></div>
+      <div class="case-kv"><span>Where answers come from</span><b>Mostly database queries, some documents</b></div>
+      <div class="case-kv"><span>Safety check</span><b>No number without a source</b></div>
     </div>
-    <div class="hero-flow" aria-label="Functional banking Q&A pipeline">
-      <div><b>Guardrails</b><span>SSO + scope</span></div>
+    <div class="hero-flow" aria-label="How one question is answered">
+      <div><b>Check who’s asking</b><span>login + permissions</span></div>
       <span aria-hidden="true">→</span>
-      <div><b>Skill Route</b><span>valuation-multiples</span></div>
+      <div><b>Pick the topic</b><span>a valuation question</span></div>
       <span aria-hidden="true">→</span>
-      <div><b>Resolve + KG</b><span>pe_ratio + fund:Y-001</span></div>
+      <div><b>Find the metric</b><span>“P by E” = price-to-earnings</span></div>
       <span aria-hidden="true">→</span>
-      <div><b>Access + Tool</b><span>v3 harmonic mean</span></div>
+      <div><b>Calculate it</b><span>trusted tool, allowed data</span></div>
       <span aria-hidden="true">→</span>
-      <div><b>Post-Check</b><span>cited + snapshot</span></div>
+      <div><b>Verify</b><span>every number has a source</span></div>
     </div>
   </div>
 
@@ -97,80 +97,85 @@
 <!-- SECTION: PROBLEM AND REQUIREMENTS -->
 <section id="problem">
   <div class="sh"><span class="n">01</span><h2>Problem &amp; requirements</h2></div>
-  <p class="cap"><b>Interview prompt:</b> “Design an internal Q&amp;A chatbot for a bank. Employees across Asset Management, Product, Risk, Finance, Markets, and Credit Risk ask questions over all bank data—metrics, tables, and internal documents.”</p>
+  <p class="cap"><b>Interview question:</b> “Design an internal Q&amp;A chatbot for a bank. Employees across Asset Management, Product, Risk, Finance, Markets, and Credit Risk ask questions over all bank data—metrics, tables, and internal documents.”</p>
 
   <div class="clarify-grid">
     <article>
-      <span class="badge t-source">CORE INVARIANT</span>
-      <h3>Numbers from tools; words from documents</h3>
-      <p>The LLM translates intent into governed tool calls. All numeric claims must originate from certified query or calculator tools in the <b>same turn</b>—never from RAG chunks or mental math.</p>
+      <span class="badge t-source">ACCESS</span>
+      <h3>Q. Do all six divisions see the same data?</h3>
+      <p><b>No.</b> Caller <a class="gl" href="#g-entitlement">entitlements</a> limit rows, columns, and docs at the database.</p>
     </article>
     <article>
-      <span class="badge t-source">ACCESS BOUNDARY</span>
-      <h3>Identity-enforced Chinese walls</h3>
-      <p>Row, column, and document <a class="gl" href="#g-entitlement">entitlements</a> follow caller SSO identity all the way to the data layer. The model never decides who can view a desk, fund, or stress book.</p>
+      <span class="badge t-source">NUMBERS</span>
+      <h3>Q. Are the answers numbers, documents, or both?</h3>
+      <p><b>Both.</b> Tools compute every number; documents supply only words.</p>
     </article>
     <article>
-      <span class="badge t-source">SCOPE &amp; WRITES</span>
-      <h3>Read-only default; HITL for writes</h3>
-      <p>Information retrieval and metric computation run read-only. Any state-changing action (access request, steward synonym proposal, ticket creation) pauses for explicit human approval.</p>
+      <span class="badge t-source">TERMS</span>
+      <h3>Q. Does “Exposure” mean the same thing everywhere?</h3>
+      <p><b>No.</b> Terms resolve to one versioned entry, or trigger a follow-up.</p>
+    </article>
+    <article>
+      <span class="badge t-source">WRITES</span>
+      <h3>Q. Can it only answer, or also change things?</h3>
+      <p><b>Read-only default.</b> Any state change pauses for human approval.</p>
+    </article>
+    <article>
+      <span class="badge t-source">GAPS</span>
+      <h3>Q. What if the data is missing, or the user lacks access?</h3>
+      <p><b>Stop and say so.</b> Never guess; offer an access request.</p>
+    </article>
+    <article>
+      <span class="badge t-source">AUDIT</span>
+      <h3>Q. Will a regulator want to replay an answer?</h3>
+      <p><b>Yes.</b> Log question, metric version, query, and data per turn.</p>
     </article>
   </div>
 
   <div class="nfr-wrap" aria-label="Non-functional requirements table">
     <div class="nfr-head">
-      <span class="badge t-illustrative">Illustrative SLAs</span>
-      <b>Non-Functional Requirements (NFR) Matrix</b>
+      <span class="badge t-illustrative">Illustrative targets</span>
+      <b>Non-functional requirements</b>
     </div>
     <div class="nfr-table">
       <div class="nfr-row nfr-hdr">
         <div>Dimension</div>
-        <div>Target / Requirement</div>
-        <div>Enforcement &amp; Design Lever</div>
+        <div>Target</div>
+        <div>How</div>
       </div>
       <div class="nfr-row">
         <div><b>Correctness</b></div>
-        <div><b>100% of numbers tool-sourced</b> (0% ungrounded figures)</div>
-        <div><a class="gl" href="#g-methodology-catalog">Metric catalog</a> formulas + tool provenance IDs + numeric post-check gate</div>
+        <div>100% tool-sourced numbers</div>
+        <div><a class="gl" href="#g-methodology-catalog">Metric catalog</a> + post-check</div>
       </div>
       <div class="nfr-row">
         <div><b>Security</b></div>
-        <div>Row/column entitlements + document ACLs + full audit (<b>0% leakage</b>)</div>
-        <div>On-behalf-of identity propagated to warehouse RLS &amp; RAG pre-filter</div>
+        <div>0% leakage (rows, columns, docs)</div>
+        <div>Caller identity filters rows and documents</div>
       </div>
       <div class="nfr-row">
         <div><b>Latency</b></div>
-        <div><b>&lt; 3 s</b> simple (single KPI / policy lookup); <b>≤ 10 s</b> multi-division fan-out</div>
-        <div>Typed semantic tools (80%), prompt caching, semantic cache, parallel sub-agents</div>
+        <div>&lt; 3 s simple · ≤ 10 s across divisions</div>
+        <div>Typed tools + caching + parallel agents</div>
       </div>
       <div class="nfr-row">
         <div><b>Scale</b></div>
-        <div id="scale-summary">Computed live from capacity estimator below…</div>
-        <div><a class="gl" href="#g-progressive-disclosure">Progressive disclosure</a> keeps prompt bounded as skills grow</div>
+        <div id="scale-summary">Live from <a href="#context">Context management</a>…</div>
+        <div><a class="gl" href="#g-progressive-disclosure">Progressive disclosure</a> bounds prompts</div>
       </div>
       <div class="nfr-row">
-        <div><b>Compliance Replay</b></div>
-        <div>Immutable turn &amp; tool replay for regulatory audit (1–7 yr retention)</div>
-        <div>Encrypted WORM snapshot: prompt SHA, catalog version, SQL/chunks, user JWT</div>
+        <div><b>Replay</b></div>
+        <div>Full audit (1–7 yr retention)</div>
+        <div>Tamper-proof snapshot per turn</div>
       </div>
       <div class="nfr-row">
         <div><b>Cost</b></div>
-        <div><b>Small / large model split</b> (~85% small fast · ~15% large frontier)</div>
-        <div>Small model for routing, term lookup, &amp; verification; large model for SQL &amp; synthesis</div>
+        <div>~85% small / ~15% large model</div>
+        <div>Small routes; large writes SQL &amp; prose</div>
       </div>
     </div>
   </div>
 
-  <div class="lab">
-    <div class="lab-head">
-      <span class="badge t-derived">Derived</span>
-      <b>Scale &amp; Small/Large Model Cost Estimator</b>
-      <button id="est-reset" type="button">Reset</button>
-    </div>
-    <p class="small">Illustrative 25,000-employee bank. Adjust usage and skill count to inspect QPS, token savings from progressive disclosure, and small/large model cost split.</p>
-    <div id="est"></div>
-    <div class="svgbox"><svg id="est-svg" role="img" aria-label="Estimated banking chatbot QPS, token load, and audit storage on a log scale"></svg></div>
-  </div>
   <div class="mini" data-mini="ambiguity"></div>
 </section>
 
@@ -711,6 +716,17 @@
     <div id="ctx-detail" class="ctx-detail" aria-live="polite"></div>
   </div>
   <div class="failure"><b>Failure → decision.</b> Stuffing every document, tool result, and prior turn into one window causes context rot. Keep typed budgets, retrieve just in time, and offload large results behind handles.</div>
+
+    <div class="lab" id="estimator">
+    <div class="lab-head">
+      <span class="badge t-derived">Derived</span>
+      <b>Scale &amp; Token Load Estimator</b>
+      <button id="est-reset" type="button">Reset</button>
+    </div>
+    <p class="small">Illustrative 25,000-employee bank. Adjust usage and skill count to inspect load, token savings from progressive disclosure, and audit storage.</p>
+    <div id="est"></div>
+    <div class="svgbox"><svg id="est-svg" role="img" aria-label="Estimated banking chatbot QPS, token load, and audit storage on a log scale"></svg></div>
+  </div>
 </section>
 
 <!-- SECTION: CHECKPOINTING -->
