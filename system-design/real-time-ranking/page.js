@@ -31,6 +31,39 @@
     ['expected value', 'ev']
   ]);
 
+  /* ==================== HERO GLANCE & TRY IT FIRST ==================== */
+  SD.glance('#glance', {
+    viewBox: [760, 148],
+    nodes: [
+      { id: 'c', label: 'Client', sub: 'req + render', x: 12, y: 12, w: 102, h: 48, kind: 'client' },
+      { id: 'gw', label: 'Gateway', sub: '≤100 ms SLA', x: 138, y: 12, w: 102, h: 48, kind: 'edge' },
+      { id: 'rec', label: 'Recall', sub: '1M → top 500', x: 264, y: 12, w: 102, h: 48, kind: 'service' },
+      { id: 'kv', label: 'Filter + KV', sub: '150 cand.', x: 390, y: 12, w: 106, h: 48, kind: 'cache' },
+      { id: 'rk', label: 'ESMM Rank', sub: 'pCTCVR × V', x: 520, y: 12, w: 106, h: 48, kind: 'service' },
+      { id: 'pol', label: 'Policy', sub: '10 slots', x: 650, y: 12, w: 98, h: 48, kind: 'service' },
+      { id: 'log', label: 'Event log', sub: 'render ack · async', x: 12, y: 92, w: 168, h: 44, kind: 'queue' }
+    ],
+    edges: [
+      { from: 'c', to: 'gw' },
+      { from: 'gw', to: 'rec' },
+      { from: 'rec', to: 'kv' },
+      { from: 'kv', to: 'rk' },
+      { from: 'rk', to: 'pol' },
+      { from: 'c', to: 'log', dashed: true }
+    ],
+    caption: 'Final shape: parallel recall and multitask ranking narrow 1M items to 10 slots inside 100 ms; the client logs render-acknowledged feedback asynchronously.'
+  });
+
+  SD.tryfirst('#tryfirst', {
+    prompt: 'Before scrolling, sketch a real-time ranking pipeline that narrows 1,000,000 items to 10 slots inside 100 ms p99 — and decide whether it should optimize clicks or expected value.',
+    checklist: [
+      'Split fast parallel retrieval from heavy ranking so rich models score hundreds, not a million items.',
+      'Separate served responses from render-acknowledged impressions so unviewed items never become unclicked negatives.',
+      'Model conversion across all impressions (click probability × conversion given click), not clicked rows alone.',
+      'Bound feature timeouts with cached defaults while keeping stock and safety eligibility fail-closed.'
+    ]
+  });
+
   /* ==================== SECTION 03: CAPACITY ESTIMATOR ==================== */
   const estInputs = [
     { id: 'dau', label: 'Daily active users', min: 100000, max: 5000000, step: 100000, value: 500000 },
@@ -64,12 +97,68 @@
     svg: '#est-svg',
     inputs: estInputs,
     outputs: [
-      { label: 'Average QPS', f: v => estimate(v).qps, fmt: 'qps', formula: 'DAU × requests ÷ 86,400' },
-      { label: 'Peak QPS', f: v => estimate(v).peak, fmt: 'qps', formula: 'average QPS × peak factor', warn: x => x > 2000 },
-      { label: 'Event log storage', f: v => estimate(v).storage, fmt: 'bytes', formula: 'DAU × requests × 10 slots × event bytes × days' },
-      { label: 'Peak egress / s', f: v => estimate(v).bandwidth, fmt: 'bytes', formula: 'peak QPS × response bytes' },
-      { label: 'Hot feature cache', f: v => estimate(v).cache, fmt: 'bytes', formula: 'items × hot fraction × feature bytes' },
-      { label: 'Serving instances', f: v => estimate(v).servers, fmt: 'num', formula: 'ceil(peak QPS ÷ assumed QPS/server)', warn: x => x > 25 }
+      {
+        label: 'Average QPS',
+        f: v => estimate(v).qps,
+        fmt: 'qps',
+        formula: 'DAU × requests ÷ 86,400',
+        decision: x => ({
+          text: x > 250 ? 'Run active-active across zones from day one' : 'Single primary region with warm standby suffices',
+          flag: x > 250
+        })
+      },
+      {
+        label: 'Peak QPS',
+        f: v => estimate(v).peak,
+        fmt: 'qps',
+        formula: 'average QPS × peak factor',
+        warn: x => x > 2000,
+        decision: x => ({
+          text: x > 2000 ? 'Add admission control, load shedding, and retry budget' : 'Standard autoscaling absorbs bursts with bounded queues',
+          flag: x > 2000
+        })
+      },
+      {
+        label: 'Event log storage',
+        f: v => estimate(v).storage,
+        fmt: 'bytes',
+        formula: 'DAU × requests × 10 slots × event bytes × days',
+        decision: x => ({
+          text: x > 5e12 ? 'Tier cold logs to object storage after 14d (×3 replication)' : 'Keep full window in hot columnar storage (×3 replication)',
+          flag: x > 5e12
+        })
+      },
+      {
+        label: 'Peak egress / s',
+        f: v => estimate(v).bandwidth,
+        fmt: 'bytes',
+        formula: 'peak QPS × response bytes',
+        decision: x => ({
+          text: x > 5e6 ? 'Compress slate responses and trim debug metadata' : 'Plain JSON slate stays inside standard NIC headroom',
+          flag: x > 5e6
+        })
+      },
+      {
+        label: 'Hot feature cache',
+        f: v => estimate(v).cache,
+        fmt: 'bytes',
+        formula: 'items × hot fraction × feature bytes',
+        decision: x => ({
+          text: x > 5e8 ? 'Shard online KV cache and add L1 in-process RAM cache' : 'Hot feature working set fits inside one replicated KV node',
+          flag: x > 5e8
+        })
+      },
+      {
+        label: 'Serving instances',
+        f: v => estimate(v).servers,
+        fmt: 'num',
+        formula: 'ceil(peak QPS ÷ assumed QPS/server)',
+        warn: x => x > 25,
+        decision: x => ({
+          text: x > 25 ? 'Split recall and ranker pools with blue-green rollouts' : 'Run co-located serving pool with N+1 redundancy',
+          flag: x > 25
+        })
+      }
     ]
   });
 
@@ -168,6 +257,59 @@
     if (first) first.click();
     else arch.setFlow(0);
   };
+
+  /* ==================== SHARED BUILD-UP ARCHITECTURE (SECTIONS 02–09) ==================== */
+  const buildSpec = {
+    viewBox: [760, 400],
+    label: 'Northstar real-time ranking architecture build-up across sections 02 to 09',
+    nodes: [
+      { id: 'client', label: 'Client', sub: 'request + render', x: 28, y: 22, w: 164, h: 50, kind: 'client' },
+      { id: 'serve', label: 'Gateway', sub: 'admit + rate cap', x: 298, y: 22, w: 164, h: 50, kind: 'edge' },
+      { id: 'policy', label: 'Policy + gate', sub: 'EV · cap · stock', x: 568, y: 22, w: 164, h: 50, kind: 'service' },
+      { id: 'log', label: 'Event log', sub: 'dedup events', x: 28, y: 124, w: 164, h: 50, kind: 'queue' },
+      { id: 'recall', label: 'Recall shards', sub: 'parallel ANN', x: 298, y: 124, w: 164, h: 50, kind: 'service' },
+      { id: 'rank', label: 'ESMM ranker', sub: 'pCTR × pCVR × V', x: 568, y: 124, w: 164, h: 50, kind: 'service' },
+      { id: 'pit', label: 'PIT store', sub: 'mature joins', x: 28, y: 226, w: 164, h: 50, kind: 'store' },
+      { id: 'replica', label: 'Hot L1 cache', sub: 'shard replicas', x: 298, y: 226, w: 164, h: 50, kind: 'cache' },
+      { id: 'feat', label: 'Feature KV', sub: 'online multi-get', x: 568, y: 226, w: 164, h: 50, kind: 'store' },
+      { id: 'model', label: 'ESMM trainer', sub: 'versioned bundle', x: 28, y: 328, w: 164, h: 50, kind: 'worker' },
+      { id: 'fb', label: 'Fallback cache', sub: 'degraded defaults', x: 568, y: 328, w: 164, h: 50, kind: 'cache' }
+    ],
+    edges: [
+      { from: 'client', to: 'serve', label: 'HTTPS' },
+      { from: 'serve', to: 'recall', label: 'fan-out' },
+      { from: 'client', to: 'log', label: 'events', dashed: true },
+      { from: 'log', to: 'pit', label: 'dedup' },
+      { from: 'recall', to: 'rank', label: 'top K' },
+      { from: 'rank', to: 'feat', label: 'lookup' },
+      { from: 'rank', to: 'policy', label: 'scores' },
+      { from: 'policy', to: 'serve', label: '10 slots' },
+      { from: 'pit', to: 'model', label: 'PIT join' },
+      { from: 'replica', to: 'recall', label: 'L1 hit', dashed: true },
+      { from: 'replica', to: 'feat', label: 'hot keys', dashed: true },
+      { from: 'feat', to: 'fb', label: 'timeout', dashed: true },
+      { from: 'model', to: 'fb', label: 'defaults', dashed: true }
+    ],
+    stages: [
+      { id: 'requirements', label: 'Requirements', adds: ['client', 'serve', 'client>serve'], note: 'Section 02: client requests 10 eligible slots under a 100 ms server p99 target.' },
+      { id: 'estimates', label: 'Estimates', adds: ['recall', 'serve>recall'], note: 'Section 03: peak QPS and 1M catalog items size the parallel retrieval tier.' },
+      { id: 'api', label: 'API', adds: ['log', 'client>log'], note: 'Section 04: only render-acknowledged exposures write to the event log with unique IDs.' },
+      { id: 'data', label: 'Data', adds: ['pit', 'feat', 'log>pit'], note: 'Section 05: split offline point-in-time history, online batched features, and authoritative stock/safety state (checked at the policy gate).' },
+      { id: 'architecture', label: 'Architecture', adds: ['rank', 'policy', 'recall>rank', 'rank>feat', 'rank>policy', 'policy>serve'], note: 'Section 06: connect multitask scoring, policy caps, and authoritative eligibility into the live read loop, returning 10 slots through the gateway.' },
+      { id: 'deep-dive', label: 'Deep dive', adds: ['model', 'pit>model'], note: 'Section 07: train pCTR and pCTCVR jointly over the entire impression space and publish versioned bundles.' },
+      { id: 'scaling', label: 'Scaling', adds: ['replica', 'replica>recall', 'replica>feat'], note: 'Section 08: add L1 hot caches and zone-local shard replicas to absorb 10×–100× load without tail blowups.' },
+      { id: 'failures', label: 'Failures', adds: ['fb', 'feat>fb', 'model>fb'], note: 'Section 09: bound feature timeouts with versioned fallback defaults while eligibility fails closed.' }
+    ],
+    ghost: true
+  };
+  SD.buildup('#buildup-arch', Object.assign({}, buildSpec, { initial: 'architecture' }));
+  SD.buildup.at('#bu-req', buildSpec, 'requirements');
+  SD.buildup.at('#bu-est', buildSpec, 'estimates');
+  SD.buildup.at('#bu-api', buildSpec, 'api');
+  SD.buildup.at('#bu-data', buildSpec, 'data');
+  SD.buildup.at('#bu-deep', buildSpec, 'deep-dive');
+  SD.buildup.at('#bu-scale', buildSpec, 'scaling');
+  SD.buildup.at('#bu-fail', buildSpec, 'failures');
 
   /* ==================== HELPERS FOR SLIDERS ==================== */
   function controls(sel, prefix, defs, render) {
@@ -570,10 +712,226 @@
       `<div>Hand fixture: 0.2 × 0.3 = 0.06; for a clicked conversion at λ = 1, L = −ln(0.2) − ln(0.06) = <b>${num(bce(1, 0.2) + bce(1, 0.06), 6)}</b>.</div>`;
 
     renderESMMChart();
+    refreshLadderPane();
+  }
+
+  let ladderPaneRef = null;
+  let ladderApiRef = null;
+  function paintLadderOption(tier, pane, api) {
+    if (!esmmResult) return;
+    const gs = esmmResult.groups;
+    const acc = gs[0];
+    const gear = gs[1];
+    const totalClicks = acc.clicks + gear.clicks;
+    const observed = acc.observed + gear.observed;
+    const hidden = (acc.truth + gear.truth) - observed;
+    const delayVal = values('e', esmmDefs).delay;
+
+    if (tier === 'bad') {
+      const evBase = rankPolicy('ev', 10);
+      const ctrSlate = rankPolicy('ctr', 10);
+      const drop = evBase.ev - ctrSlate.ev;
+      const dropPct = (1 - ctrSlate.ev / evBase.ev) * 100;
+      api.bars({
+        label: '12-item slate expected value vs EV optimum',
+        max: Math.ceil(evBase.ev),
+        unit: ' cr',
+        fmt: v => v.toFixed(2),
+        series: [
+          {
+            name: 'CTR-only slate',
+            value: ctrSlate.ev,
+            tone: 'bad',
+            note: `Loses ${num(drop, 2)} credits (−${num(dropPct, 1)}%) as clicky Accessories crowd out Gear.`
+          },
+          {
+            name: 'EV-ranked slate',
+            value: evBase.ev,
+            tone: 'ok',
+            note: 'Reference when calibrated pCTCVR × V is available.'
+          }
+        ]
+      });
+      api.bars({
+        label: 'Click share bias (50% of impressions each)',
+        max: 50,
+        unit: '%',
+        series: [
+          {
+            name: 'Accessories clicks',
+            value: Number((100 * acc.clicks / Math.max(1, totalClicks)).toFixed(1)),
+            tone: 'bad',
+            note: `${acc.clicks} of ${totalClicks} clicks — dominates a click-only signal.`
+          },
+          {
+            name: 'Gear clicks',
+            value: Number((100 * gear.clicks / Math.max(1, totalClicks)).toFixed(1)),
+            tone: 'muted',
+            note: `${gear.clicks} of ${totalClicks} clicks despite 55% true CVR|click.`
+          }
+        ]
+      });
+      return;
+    }
+
+    if (tier === 'good') {
+      const gearCvrErr = Math.abs(gear.clickedCVR - gear.c) * 100;
+      const accCvrErr = Math.abs(acc.clickedCVR - acc.c) * 100;
+      api.bars({
+        label: 'Training rows visible to CVR head (800 total impressions)',
+        max: 800,
+        unit: ' rows',
+        series: [
+          {
+            name: 'Gear clicked rows',
+            value: gear.clicks,
+            tone: 'bad',
+            note: `Only ${gear.clicks} / 400 Gear impressions survive selection.`
+          },
+          {
+            name: 'Accessories rows',
+            value: acc.clicks,
+            tone: 'warn',
+            note: `${acc.clicks} / 400 Accessories impressions.`
+          },
+          {
+            name: 'Unclicked dropped',
+            value: 800 - totalClicks,
+            tone: 'muted',
+            note: 'Discarded instead of training pCTCVR across the full space.'
+          }
+        ]
+      });
+      api.bars({
+        label: 'Conditional pCVR error vs 3 pp tolerance',
+        max: 3,
+        unit: ' pp',
+        series: [
+          {
+            name: 'Gear |est − true|',
+            value: Number(gearCvrErr.toFixed(1)),
+            note: `Clicked-only ${pct(gear.clickedCVR)} vs true ${pct(gear.c)}.`
+          },
+          {
+            name: 'Accessories error',
+            value: Number(accCvrErr.toFixed(1)),
+            tone: accCvrErr > 3 ? 'bad' : 'accent',
+            note: `Clicked-only ${pct(acc.clickedCVR)} vs true ${pct(acc.c)}.`
+          }
+        ]
+      });
+      return;
+    }
+
+    const accJointErr = Math.abs(acc.joint - acc.p * acc.c) * 100;
+    const gearJointErr = Math.abs(gear.joint - gear.p * gear.c) * 100;
+    api.bars({
+      label: 'Entire-space training coverage (800 total impressions)',
+      max: 800,
+      unit: ' rows',
+      series: [
+        {
+          name: 'All impressions used',
+          value: 800,
+          tone: 'ok',
+          note: 'Enforces 0 ≤ pCTCVR ≤ pCTR ≤ 1 on every impression.'
+        },
+        {
+          name: 'Observed conversions',
+          value: observed,
+          tone: delayVal > 0 ? 'warn' : 'accent',
+          note: delayVal > 0 ? `${hidden} true conversions hidden by delay d = ${pct(delayVal, 0)}.` : 'All conversions matured in this window.'
+        }
+      ]
+    });
+    api.bars({
+      label: 'Joint pCTCVR error vs 1.0 pp tolerance (live from sliders)',
+      max: 1.0,
+      unit: ' pp',
+      series: [
+        {
+          name: 'Accessories error',
+          value: Number(accJointErr.toFixed(2)),
+          tone: accJointErr > 1 ? 'bad' : 'ok',
+          note: `ESMM ${pct(acc.joint, 2)} vs true ${pct(acc.p * acc.c, 2)}.`
+        },
+        {
+          name: 'Gear error',
+          value: Number(gearJointErr.toFixed(2)),
+          tone: gearJointErr > 1 ? 'bad' : 'ok',
+          note: `ESMM ${pct(gear.joint, 2)} vs true ${pct(gear.p * gear.c, 2)}.`
+        }
+      ]
+    });
+  }
+
+  function refreshLadderPane() {
+    if (!ladderPaneRef || !ladderApiRef) return;
+    ladderPaneRef.innerHTML = '';
+    paintLadderOption(ladderApiRef.tier, ladderPaneRef, ladderApiRef);
   }
 
   controls('#esmm-controls', 'e', esmmDefs, renderESMM);
   renderESMM();
+
+  SD.ladder('#esmm-ladder', {
+    title: 'Deep-dive options: estimating post-click conversion value',
+    options: [
+      {
+        tier: 'bad',
+        name: 'CTR-only click proxy',
+        approach: 'Rank or value items by click probability alone and skip CVR modeling.',
+        sinks: 'High-click Accessories crowd out high-converting Gear, crashing slate value.',
+        live: (pane, api) => {
+          ladderPaneRef = pane;
+          ladderApiRef = api;
+          paintLadderOption('bad', pane, api);
+        }
+      },
+      {
+        tier: 'good',
+        name: 'Clicked-only CVR model',
+        approach: 'Train pCVR on clicked impressions only, then multiply by pCTR.',
+        sinks: 'Sample selection bias discards unclicked rows and starves low-click Gear.',
+        live: (pane, api) => {
+          ladderPaneRef = pane;
+          ladderApiRef = api;
+          paintLadderOption('good', pane, api);
+        }
+      },
+      {
+        tier: 'great',
+        name: 'Entire-space ESMM',
+        approach: 'Train pCTR and pCTCVR = pCTR × pCVR jointly over all impressions.',
+        sinksLabel: 'Remaining limit',
+        sinks: 'Still cannot recover delayed conversions (d > 0) or remove position bias.',
+        pick: true,
+        live: (pane, api) => {
+          ladderPaneRef = pane;
+          ladderApiRef = api;
+          paintLadderOption('great', pane, api);
+        }
+      }
+    ]
+  });
+
+  /* ==================== SECTION 08: REAL STORY (META ADS) ==================== */
+  SD.story('#meta-story', {
+    title: 'Shaving retrieval p99 tail latency at Meta Ads',
+    source: {
+      label: 'Engineering at Meta · Modernizing the Meta Ads Service With an Open-Source Kernel Scheduler',
+      href: 'https://engineering.fb.com/2026/07/13/ml-applications/modernizing-the-meta-ads-service-with-an-open-source-kernel-scheduler/'
+    },
+    date: '13 Jul 2026',
+    badge: 'measured',
+    numbers: [
+      { v: '> 5M/s', l: 'average entry requests (> 400B/day)' },
+      { v: '−28%', l: 'retrieval-path service p99 latency' },
+      { v: '+1.1%', l: 'weighted ads retrieved and ranked' },
+      { v: '3.28 MW', l: 'fleet power savings (derived, launch backtest)' }
+    ],
+    lesson: 'Reducing p99 tail latency on the retrieval path lets the ranker evaluate more candidates inside the same deadline.'
+  });
 
   /* ==================== SIMULATION 3: RANKING POLICY & EV SANDBOX ==================== */
   const items = [
@@ -774,6 +1132,14 @@
   }
   renderPace();
 
+  SD.levels('#levels', {
+    rows: [
+      { level: 'Mid', breadth: 80, depth: 20, show: 'Cover the two-stage flow, APIs, core stores, and why clicks differ from conversions.' },
+      { level: 'Senior', breadth: 60, depth: 40, show: 'Drive live sizing decisions, trace parallel tail latency, and explain ESMM selection bias.' },
+      { level: 'Staff', breadth: 40, depth: 60, show: 'Defend expected value vs. click lift, delayed labels, fail-closed policy, and multi-region failover.' }
+    ]
+  });
+
   /* ==================== 8 CHAPTER MINI-LABS ==================== */
   const minis = {
     objective: {
@@ -898,7 +1264,7 @@
     el.innerHTML =
       `<div class="lab-head"><span class="badge t-derived">Derived</span><b>${s.title}</b><button type="button">Reset</button></div>` +
       `<p class="predict">${s.prompt}</p>` +
-      `<label for="mini-${key}">${s.label}<select id="mini-${key}">${s.values.map((v, i) => `<option value="${i}" ${i === s.initial ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` +
+      `<label for="mini-${key}"><span>${s.label}</span><select id="mini-${key}">${s.values.map((v, i) => `<option value="${i}" ${i === s.initial ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` +
       `<div class="mini-output" aria-live="polite"></div>` +
       `<div class="formula"></div>` +
       `<div class="failure"></div>`;

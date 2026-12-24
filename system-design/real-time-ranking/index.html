@@ -46,6 +46,8 @@
   <h1>1M items, 10 slots, 100 ms:<br>clicks or expected value?</h1>
   <p class="dek">Design a real-time retrieval and ranking system. Optimizing clicks can slash contribution value, and individually fast stages can still miss a 100 ms tail budget. Test both failure modes interactively below before committing to an architecture.</p>
 
+  <div id="glance"></div>
+
   <div class="case-card">
     <div class="case-head">
       <span class="case-title">Running Scenario · Northstar Marketplace</span>
@@ -57,17 +59,6 @@
       <div class="case-kv"><span>Output Slate</span><b>10 slots</b></div>
       <div class="case-kv"><span>Server SLA</span><b>≤ 100 ms p99</b></div>
       <div class="case-kv"><span>Objective</span><b>pCTCVR × Value</b></div>
-    </div>
-    <div class="hero-flow" aria-label="Illustrative candidate funnel">
-      <div><b>1M</b><span>eligible</span></div>
-      <span aria-hidden="true">→</span>
-      <div><b>500</b><span>retrieved</span></div>
-      <span aria-hidden="true">→</span>
-      <div><b>150</b><span>filtered</span></div>
-      <span aria-hidden="true">→</span>
-      <div><b>150</b><span>scored</span></div>
-      <span aria-hidden="true">→</span>
-      <div><b>10</b><span>shown</span></div>
     </div>
   </div>
 
@@ -86,6 +77,8 @@
     <p class="case-desc">The architecture, equations, sources, and glossary remain readable. Interactive calculators and simulations require JavaScript. Worked reference: 0.20 pCTR × 0.30 pCVR|click × 100 credits = 6.00 expected credits per impression; a parallel fan-out waits for max(branch_i) + merge before adding serial stages.</p>
   </div>
 </noscript>
+
+<div id="tryfirst"></div>
 
 <section id="problem">
   <div class="sh"><span class="n">01</span><h2>The question, and what to clarify first</h2></div>
@@ -117,6 +110,10 @@
     </div>
   </div>
   <div class="mini" data-mini="availability"></div>
+  <div class="bu-snap">
+    <div class="bu-snap-head"><span class="badge t-derived">Build-up · 1 of 8</span><b>Architecture so far</b></div>
+    <div id="bu-req"></div>
+  </div>
 </section>
 
 <section id="estimates">
@@ -136,6 +133,10 @@
     <div id="est"></div>
     <div class="svgbox"><svg id="est-svg" role="img" aria-label="Estimated system quantities on a log scale"></svg></div>
     <div class="failure"><b>Failure → decision.</b> Raw event bytes underestimate provisioned disk. Multiply by replication (typically 3×), index overhead, and retention headroom, and validate sustainable QPS per instance under realistic payload mixes before provisioning.</div>
+  </div>
+  <div class="bu-snap">
+    <div class="bu-snap-head"><span class="badge t-derived">Build-up · 2 of 8</span><b>Architecture so far</b></div>
+    <div id="bu-est"></div>
   </div>
 </section>
 
@@ -167,6 +168,10 @@ Errors: 400 bad schema · 409 conflicting reuse of event_id</pre>
     </article>
   </div>
   <div class="mini" data-mini="dedup"></div>
+  <div class="bu-snap">
+    <div class="bu-snap-head"><span class="badge t-derived">Build-up · 3 of 8</span><b>Architecture so far</b></div>
+    <div id="bu-api"></div>
+  </div>
 </section>
 
 <section id="data">
@@ -194,6 +199,10 @@ Errors: 400 bad schema · 409 conflicting reuse of event_id</pre>
     </article>
   </div>
   <div class="mini" data-mini="shards"></div>
+  <div class="bu-snap">
+    <div class="bu-snap-head"><span class="badge t-derived">Build-up · 4 of 8</span><b>Architecture so far</b></div>
+    <div id="bu-data"></div>
+  </div>
 </section>
 
 <section id="architecture">
@@ -210,6 +219,15 @@ Errors: 400 bad schema · 409 conflicting reuse of event_id</pre>
     <div class="svgbox"><svg id="arch-svg" role="img" aria-label="Architecture diagram showing live read, durable feedback, and timeout fallback flows"></svg></div>
     <div class="note" id="arch-note"></div>
     <div class="failure"><b>Failure → decision.</b> A feature-store timeout must never stall serving or corrupt feedback logs. Enforce a bounded read deadline, fall back to versioned defaults with <code>degraded: true</code>, and keep event ingestion decoupled.</div>
+  </div>
+
+  <div class="lab bu-main">
+    <div class="lab-head">
+      <span class="badge t-derived">Interactive build-up</span>
+      <b>How the architecture grows section by section</b>
+    </div>
+    <p class="small">Step through all eight stages to see how each section adds one layer onto the same diagram — from the initial request contract through fallback defaults.</p>
+    <div id="buildup-arch"></div>
   </div>
 
   <p class="predict">Predict: does adding a second parallel recall branch reduce or increase whole-request p99 latency?</p>
@@ -274,6 +292,11 @@ Errors: 400 bad schema · 409 conflicting reuse of event_id</pre>
     <div><b>Conversion (N<sub>ct</sub>)</b><span>Subject to delay</span></div>
   </div>
 
+  <div class="lab">
+    <div id="esmm-ladder"></div>
+    <p class="small" style="margin:10px 0 0">Live comparison updates directly from the seeded ESMM sliders below (Bad card compares the fixed 12-item EV vs. CTR slates from section 10).</p>
+  </div>
+
   <p class="predict">Predict: if conversions take days to arrive (conversion delay &gt; 0), can ESMM still produce well-calibrated conversion probabilities?</p>
 
   <div class="lab" id="esmm-lab">
@@ -305,6 +328,10 @@ Errors: 400 bad schema · 409 conflicting reuse of event_id</pre>
   </div>
 
   <p class="cap">Reference: <a href="https://arxiv.org/html/1804.07931v2">Ma et al. (ESMM, SIGIR 2018)</a> introduces the entire-space probability factorization and explicitly leaves delayed feedback out of scope; <a href="https://research.google/pubs/modeling-task-relationships-in-multi-task-learning-with-multi-gate-mixture-of-experts/">Ma et al. (MMoE)</a> uses shared experts with task-specific gates to avoid negative transfer across tasks.</p>
+  <div class="bu-snap">
+    <div class="bu-snap-head"><span class="badge t-derived">Build-up · 6 of 8</span><b>Architecture so far</b></div>
+    <div id="bu-deep"></div>
+  </div>
 </section>
 
 <section id="scaling">
@@ -326,7 +353,12 @@ Errors: 400 bad schema · 409 conflicting reuse of event_id</pre>
       <small>Version embedding tables and ranker checkpoints together so blue-green rollouts never mix incompatible spaces.</small>
     </div>
   </div>
+  <div id="meta-story"></div>
   <div class="mini" data-mini="scale"></div>
+  <div class="bu-snap">
+    <div class="bu-snap-head"><span class="badge t-derived">Build-up · 7 of 8</span><b>Architecture so far</b></div>
+    <div id="bu-scale"></div>
+  </div>
 </section>
 
 <section id="failures">
@@ -350,6 +382,10 @@ Errors: 400 bad schema · 409 conflicting reuse of event_id</pre>
     </article>
   </div>
   <div class="mini" data-mini="failure"></div>
+  <div class="bu-snap">
+    <div class="bu-snap-head"><span class="badge t-derived">Build-up · 8 of 8</span><b>Complete architecture</b></div>
+    <div id="bu-fail"></div>
+  </div>
 </section>
 
 <section id="tradeoffs">
@@ -425,6 +461,7 @@ Errors: 400 bad schema · 409 conflicting reuse of event_id</pre>
   <div class="thought"><b>Practice draft · personal notes pending.</b> No personal interview history or employer details are included here. After running a live mock interview, note which assumptions were pushed on and which derivations needed tighter pacing.</div>
   <p class="cap"><span class="badge t-illustrative">Illustrative</span> Allocate most of your time to the architecture, probability formulation, and tail-latency math rather than arithmetic.</p>
   <div class="svgbox"><svg id="pace-svg" role="img" aria-label="45-minute interview pacing timeline"></svg></div>
+  <div id="levels"></div>
   <div class="mini" data-mini="time"></div>
   <div class="qa">
     <details>
@@ -456,6 +493,7 @@ Errors: 400 bad schema · 409 conflicting reuse of event_id</pre>
     <li><a href="https://research.google/pubs/modeling-task-relationships-in-multi-task-learning-with-multi-gate-mixture-of-experts/">Ma et al. · MMoE (KDD 2018)</a> — multi-gate mixture-of-experts for balancing related ranking tasks.</li>
     <li><a href="https://scikit-learn.org/stable/modules/calibration.html">scikit-learn · Probability Calibration</a> — reliability diagrams and calibration checks on held-out slices.</li>
     <li><a href="https://arxiv.org/abs/1608.04468">Joachims et al. · Unbiased Learning-to-Rank with Biased Feedback (WSDM 2017)</a> — modeling examination propensity and inverse propensity weighting.</li>
+    <li><a href="https://engineering.fb.com/2026/07/13/ml-applications/modernizing-the-meta-ads-service-with-an-open-source-kernel-scheduler/">Engineering at Meta · Modernizing the Meta Ads Service With an Open-Source Kernel Scheduler (13 Jul 2026)</a> — measured retrieval-path p99 tail latency, weighted ads ranked, and fleet power savings.</li>
   </ul>
 
   <div class="mini" data-mini="calibration"></div>
