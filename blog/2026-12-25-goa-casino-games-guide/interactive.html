@@ -100,6 +100,7 @@ select{background:var(--felt2);border:1px solid var(--line);border-radius:10px;m
 .picks input{width:84px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--felt2);padding:8px;font-size:16px}
 .wheelbox{display:flex;justify-content:center}
 .wheel{width:min(260px,100%);height:auto}
+circle.ball{animation:pop .3s ease-out}
 #wh{transition:transform 3.2s cubic-bezier(.15,.8,.2,1);transform-origin:130px 130px}
 .reels{display:flex;gap:10px;justify-content:center;background:#20140a;border-radius:16px;padding:14px;border:4px solid var(--gold)}
 .reel{width:min(90px,27%);aspect-ratio:1;background:var(--card);border-radius:10px;display:grid;place-items:center}
@@ -257,20 +258,20 @@ const G={},ST={};let cur='roulette',st={};
 const WH=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
 const REDS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 let rot=0;
-function wheelSVG(){const n=37,step=360/n;let s='<svg class="wheel" viewBox="0 0 260 260" role="img" aria-label="roulette wheel"><circle cx="130" cy="130" r="128" fill="#5a3a22"/><g id="wh" style="transform:rotate('+rot+'deg)">';
+function wheelSVG(last){const n=37,step=360/n;let s='<svg class="wheel" viewBox="0 0 260 260" role="img" aria-label="roulette wheel"><circle cx="130" cy="130" r="128" fill="#5a3a22"/><g id="wh" style="transform:rotate('+rot+'deg)">';
   WH.forEach((num,i)=>{const a0=(i*step-step/2-90)*Math.PI/180,a1=(i*step+step/2-90)*Math.PI/180,R=118,r=78;
    const p=(a,rr)=>(130+rr*Math.cos(a)).toFixed(2)+' '+(130+rr*Math.sin(a)).toFixed(2);
    const col=num===0?'#1c8a4f':REDS.has(num)?'#c8231c':'#1b1b1b';
-   s+='<path d="M'+p(a0,R)+' A'+R+' '+R+' 0 0 1 '+p(a1,R)+' L'+p(a1,r)+' A'+r+' '+r+' 0 0 0 '+p(a0,r)+'Z" fill="'+col+'" stroke="#e0bd62" stroke-width=".6"/>';
+   s+='<path d="M'+p(a0,R)+' A'+R+' '+R+' 0 0 1 '+p(a1,R)+' L'+p(a1,r)+' A'+r+' '+r+' 0 0 0 '+p(a0,r)+'Z" fill="'+col+'" stroke="'+(num===last?'#fff':'#e0bd62')+'" stroke-width="'+(num===last?3:.6)+'"/>';
    s+='<text x="130" y="24" fill="#fff" font-size="10" font-weight="700" text-anchor="middle" font-family="Inter,sans-serif" transform="rotate('+(i*step)+' 130 130)">'+num+'</text>'});
   s+='<circle cx="130" cy="130" r="78" fill="#0f5a3c" stroke="#e0bd62" stroke-width="2"/><circle cx="130" cy="130" r="16" fill="#e0bd62"/>';
   for(let k=0;k<8;k++)s+='<rect x="127" y="56" width="6" height="58" rx="3" fill="#c9a24a" transform="rotate('+(k*45)+' 130 130)"/>';
-  s+='</g><path d="M130 6 l-9 -0 l9 16 l9 -16z" fill="#fbf8f1" stroke="#1b1b1b"/></svg>';return s}
+  s+='</g>'+(last!=null?'<circle id="ball" class="ball" cx="130" cy="38" r="6.5" fill="#fff" stroke="#9aa" stroke-width="1"/>':'')+'<path d="M130 6 l-9 -0 l9 16 l9 -16z" fill="#fbf8f1" stroke="#1b1b1b"/></svg>';return s}
 const RB=['red','black','odd','even','low','high','d1','d2','d3'];
 G.roulette={payouts:[['b1',35],['b2',17],['b3',11],['b4',8],['b5',5],['b6',2],['b7',1]],
  init(){st={bet:'red',num:17}},
  render(){const k=x=>'g.roulette.'+x;
-  $('zone').innerHTML='<div class="wheelbox">'+wheelSVG()+'</div><p class="lbl">'+esc(t(k('pickBet')))+'</p><div class="picks">'+
+  $('zone').innerHTML='<div class="wheelbox">'+wheelSVG(st.busy?null:st.last)+'</div><p class="lbl">'+esc(t(k('pickBet')))+'</p><div class="picks">'+
    RB.map(b=>'<button class="btn alt" data-b="'+b+'" aria-pressed="'+(st.bet===b)+'">'+esc(t(k(b)))+'</button>').join('')+
    '<button class="btn alt" data-b="num" aria-pressed="'+(st.bet==='num')+'">'+esc(t(k('num')))+'</button><input id="rnum" type="number" min="0" max="36" inputmode="numeric" value="'+st.num+'" aria-label="'+esc(t(k('num')))+'"></div>'+
    '<div class="acts"><button class="btn" id="go"'+(st.busy?' disabled':'')+'>'+esc(t('ui.spin'))+'</button></div>'},
@@ -280,8 +281,9 @@ G.roulette={payouts:[['b1',35],['b2',17],['b3',11],['b4',8],['b5',5],['b6',2],['
   if(bet==='num'){let v=parseInt($('rnum').value,10);if(!(v>=0))v=0;v=Math.min(36,v);$('rnum').value=v;st.num=v}
   const i=Math.floor(Math.random()*37),n=WH[i],step=360/37;
   rot=rot-((rot%360)+360)%360+360*5+(360-i*step)%360;
+  s.last=null;const bl=$('ball');if(bl)bl.remove();document.querySelectorAll('#wh path[stroke="#fff"]').forEach(x=>{x.setAttribute('stroke','#e0bd62');x.setAttribute('stroke-width','.6')});
   $('wh').style.transform='rotate('+rot+'deg)';$('go').disabled=true;s.busy=true;say('');
-  const done=()=>{s.busy=false;const vis=cur==='roulette'&&st===s;if(vis&&$('go'))$('go').disabled=false;
+  const done=()=>{s.busy=false;s.last=n;const vis=cur==='roulette'&&st===s;if(vis){this.render();const g=$('go');if(g)g.focus({preventScroll:true})}
    const win={red:REDS.has(n),black:n>0&&!REDS.has(n),odd:n>0&&n%2===1,even:n>0&&n%2===0,low:n>=1&&n<=18,high:n>=19,d1:n>=1&&n<=12,d2:n>=13&&n<=24,d3:n>=25,num:n===s.num}[bet];
    const mult=bet==='num'?35:/^d/.test(bet)?2:1;
    settle(win?bs*mult:-bs,t('g.roulette.result',{n}),!vis)};
