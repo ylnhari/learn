@@ -85,7 +85,7 @@
     overflow-x: hidden;
   }
   #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-  /* The plot carries 17 labelled points, so it needs a wide canvas for the
+  /* The plot carries 18 labelled points, so it needs a wide canvas for the
      names to resolve without colliding. Prose blocks below stay narrow via
      their own max-width — only the chart panel uses the full width. */
   .wrap { position: relative; z-index: 1; max-width: 1560px; margin: 0 auto; padding: calc(var(--site-bar-h, 0px) + 36px) 28px 72px; }
@@ -270,7 +270,7 @@
       <p class="eyebrow"><span class="pip"></span> Frontier LLMs &middot; December 2026</p>
       <h1>The <span class="em">price</span> of intelligence</h1>
     </div>
-    <p class="lede">The current frontier, plotted by how much a unit of intelligence costs against how capable it is. The horizontal axis is the cost of one Artificial Analysis Intelligence Index task, reasoning tokens included. Hover, tap, or use arrow keys on the chart (or select a row in the table below) for exact figures; toggle the axis to see what a dollar of task-cost buys.</p>
+    <p class="lede">The current frontier, plotted by how much a unit of intelligence costs against how capable it is. The horizontal axis is the cost of one Artificial Analysis Intelligence Index v5.1.1 task (read 26 Dec 2026), reasoning tokens included. Hover, tap, or use arrow keys on the chart (or select a row in the table below) for exact figures; toggle the axis to see what a dollar of task-cost buys.</p>
   </header>
 
   <div class="panel">
@@ -326,9 +326,9 @@
     </div>
 
     <div class="foot">
-      <p>Vertical: Artificial Analysis Intelligence Index v5.0.2. Horizontal: cost (USD) per Intelligence Index task, log scale &mdash; lower is better. Scores, task costs and token prices read from Artificial Analysis model pages on 16 Dec 2026.</p>
-      <p>Method: x = each model's published cost per Intelligence Index task, at the reasoning setting Artificial Analysis shows by default. The Index has been rebased since earlier versions of this chart, so these scores are not comparable with older ones.</p>
-      <p>Plotted: the models in Artificial Analysis's default comparison that publish an Index, a task cost and token prices. Muse Wonder Full and K2 Horizon lack a usable figure and are left out; any model outscored by at least 8 Index points by an equally cheap or cheaper model of the same type (paid or open-weight) is also omitted to keep the chart legible.</p>
+      <p>Vertical: Artificial Analysis Intelligence Index v5.1.1. Horizontal: cost (USD) per Intelligence Index task, log scale &mdash; lower is better. Scores, task costs and token prices read from Artificial Analysis model pages on 26 Dec 2026.</p>
+      <p>Method: x = each model's published cost per Intelligence Index task, at the reasoning setting Artificial Analysis shows by default. The Index was rebased again for v5.1.1, so these scores are not comparable with earlier readings.</p>
+      <p>Plotted: the models in Artificial Analysis's default comparison that publish an Index, a task cost, a run cost and token prices. K2 Horizon 375B A23B and Muse Wonder Full lack usable figures and are left out; any model outscored by at least 8 unrounded Index points by an equally cheap or cheaper model of the same type (paid or open-weight) is also omitted to keep the chart legible.</p>
       <p class="foot-links">
         <a href="./">Back to July 2026 article</a>
         <a href="https://artificialanalysis.ai/models">Artificial Analysis model index</a>
@@ -413,7 +413,7 @@ function loopBg() { stepBg(); drawBg(); bgRAF = requestAnimationFrame(loopBg); }
      name = display name used in the on-chart label and hover tooltip
      kind = "paid" (closed/proprietary) or "open" (open-weight) — the only
             thing that drives dot color, glow color, and the tooltip tag
-     idx  = Artificial Analysis Intelligence Index v5.0.2, rounded to a whole
+     idx  = Artificial Analysis Intelligence Index v5.1.1, rounded to a whole
             number as AA shows it.
      cost = AA's published "Cost to Run Artificial Analysis Intelligence Index".
      task = AA's published cost (USD) per Intelligence Index task. Tasks are
@@ -421,30 +421,31 @@ function loopBg() { stepBg(); drawBg(); bgRAF = requestAnimationFrame(loopBg); }
      input/output = AA's USD price per 1M input/output tokens (tooltip only).
    `per` (index points per task-$) is computed below — never set it by hand.
 
-   Read 16 Dec 2026 from each model's own page,
+   Read 26 Dec 2026 from each model's own page,
    artificialanalysis.ai/models/<slug>. Scope: AA's default comparison set,
-   less deprecated models, any without a cost or token price, and any model
-   dominated by a same-kind model costing no more per task and scoring at least
-   8 unrounded Index points higher. AA rebases the Index from time to time;
-   when it does, re-read every point, never a few. */
+   less deprecated models, any without a score, task cost, run cost or token
+   prices, and any model dominated by a same-kind model costing no more per
+   task and scoring at least 8 unrounded Index points higher. AA rebased the
+   Index again for v5.1.1, so every point was replaced. */
 const MODELS = [
-  { name: "Claude Fable 5.2",          kind: "paid", idx: 65, cost: 22191.42, task: 26.538558, input: 8, output: 40 },
-  { name: "GPT-6.3 Astra",             kind: "paid", idx: 64, cost: 5799.8, task: 6.130936, input: 8, output: 40 },
-  { name: "Gemini 4 Neon",             kind: "paid", idx: 62, cost: 7787.91, task: 6.444838, input: 3, output: 15 },
-  { name: "Gemini 4 Carbon",           kind: "paid", idx: 60, cost: 8239.69, task: 7.755546, input: 4, output: 20 },
-  { name: "Claude Opus 5.5",           kind: "paid", idx: 59, cost: 8909.67, task: 10.03641, input: 4, output: 20 },
-  { name: "GPT-6.2 Sol",               kind: "paid", idx: 57, cost: 1108.28, task: 1.01438, input: 2, output: 10 },
-  { name: "Gemini 4 Hydrogen",         kind: "paid", idx: 54, cost: 4085.72, task: 3.160159, input: 1.5, output: 7.5 },
-  { name: "GPT-6.1 Terra",             kind: "paid", idx: 51, cost: 972.34, task: 0.961108, input: 1, output: 5 },
-  { name: "Kimi K3.1 Pro",             kind: "open", idx: 47, cost: 3152.8, task: 3.6812, input: 2, output: 10 },
-  { name: "Muse Ember 1.1",            kind: "paid", idx: 41, cost: 73.72, task: 0.077273, input: 0.07, output: 0.35 },
-  { name: "DeepSeek V4.1 Flash 1214",  kind: "open", idx: 41, cost: 623.06, task: 0.857478, input: 0.3, output: 1.2 },
-  { name: "Amazon Ergo",               kind: "open", idx: 38, cost: 1417.0, task: 1.674555, input: 1, output: 3 },
-  { name: "Tencent Hy4",               kind: "open", idx: 35, cost: 1021.46, task: 1.031106, input: 0.834, output: 2.501 },
-  { name: "Ling 3.2 Flash",            kind: "open", idx: 33, cost: 480.56, task: 0.76273, input: 0.075, output: 0.22 },
-  { name: "Qwen4 35B A3B",             kind: "open", idx: 25, cost: 356.09, task: 0.55232, input: 0.06, output: 0.36 },
-  { name: "Beam 1.0",                  kind: "open", idx: 18, cost: 249.83, task: 0.284407, input: 0.4, output: 1.2 },
-  { name: "Nemotron 3.5 Super VL",     kind: "open", idx: 14, cost: 437.63, task: 0.508822, input: 0.15, output: 0.5 },
+  { name: "Claude Opus 5.6",           kind: "paid", idx: 65, cost: 7834.60, task: 11.535682, input: 4, output: 20 },
+  { name: "Claude Fable 5.2",          kind: "paid", idx: 62, cost: 23310.91, task: 32.670727, input: 8, output: 40 },
+  { name: "GPT-6.3 Astra",             kind: "paid", idx: 61, cost: 6440.87, task: 8.705128, input: 8, output: 40 },
+  { name: "Gemini 4 Neon",             kind: "paid", idx: 59, cost: 7699.74, task: 7.544093, input: 3, output: 15 },
+  { name: "Claude Sonnet 5.6",         kind: "paid", idx: 59, cost: 4989.03, task: 7.961837, input: 2, output: 10 },
+  { name: "Gemini 4 Carbon",           kind: "paid", idx: 55, cost: 7843.66, task: 8.746134, input: 4, output: 20 },
+  { name: "Gemini Helium",             kind: "paid", idx: 55, cost: 4270.77, task: 3.798397, input: 1.5, output: 7.5 },
+  { name: "GPT-6.2 Sol",               kind: "paid", idx: 54, cost: 1014.39, task: 1.142096, input: 2, output: 10 },
+  { name: "GPT-6.1 Terra",             kind: "paid", idx: 47, cost: 930.06, task: 1.077034, input: 1, output: 5 },
+  { name: "Kimi K3.1 Pro",             kind: "open", idx: 43, cost: 3161.84, task: 4.552916, input: 2, output: 10 },
+  { name: "DeepSeek V4.1 Flash 1214",  kind: "open", idx: 40, cost: 701.00, task: 1.172404, input: 0.3, output: 1.2 },
+  { name: "Muse Ember 1.1",            kind: "paid", idx: 37, cost: 76.02, task: 0.093191, input: 0.07, output: 0.35 },
+  { name: "GLM-5.4",                   kind: "open", idx: 37, cost: 4027.76, task: 6.573413, input: 1.4, output: 4.4 },
+  { name: "Mistral 5 Flash",           kind: "open", idx: 37, cost: 618.43, task: 0.965907, input: 0.21, output: 0.6 },
+  { name: "Amazon Ergo",               kind: "open", idx: 35, cost: 1488.40, task: 2.153946, input: 1, output: 3 },
+  { name: "Tencent Hy4",               kind: "open", idx: 32, cost: 967.15, task: 1.188348, input: 0.834, output: 2.501 },
+  { name: "Qwen4 35B A3B",             kind: "open", idx: 24, cost: 428.28, task: 0.688185, input: 0.06, output: 0.36 },
+  { name: "Beam 1.0",                  kind: "open", idx: 15, cost: 325.77, task: 0.501298, input: 0.35, output: 1.1 },
 ];
 MODELS.forEach(m => m.per = m.idx / m.task);
 
@@ -553,6 +554,7 @@ function draw() {
   const [ya, yb] = yDomain();
 
   // quadrants (index mode): split at $2/task and index 40 when inside the dynamic domain
+  const zoneBoxes = [];
   if (mode === "index") {
     const hasQx = 2 > xMin && 2 < xMax;
     const hasQy = 40 > ya && 40 < yb;
@@ -580,14 +582,19 @@ function draw() {
     if (W >= 600 && hasQx && hasQy) {
     ctx.font = "700 10px ui-sans-serif, system-ui, sans-serif";
     ctx.textBaseline = "top";
-    ctx.fillStyle = cOpen; ctx.textAlign = "left";
-    ctx.fillText("IDEAL — CAPABLE & CHEAP", pad.l + 10, top + 8);
-    ctx.fillStyle = cInk3; ctx.textAlign = "right";
-    ctx.fillText("PREMIUM FRONTIER", right - 10, top + 8);
-    ctx.fillStyle = cInk3; ctx.textAlign = "left";
-    ctx.fillText("BUDGET / UTILITY", pad.l + 10, qy + 8);
-    ctx.fillStyle = "#ff7a59"; ctx.textAlign = "right"; ctx.globalAlpha = .8;
-    ctx.fillText("POOR VALUE", right - 10, qy + 8);
+    const addZone = (txt, tx, ty, align) => {
+      ctx.textAlign = align;
+      ctx.fillText(txt, tx, ty);
+      const w = ctx.measureText(txt).width;
+      zoneBoxes.push({ x: (align === "left" ? tx : tx - w) - 2, y: ty - 2, w: w + 4, h: 14 });
+    };
+    ctx.fillStyle = cOpen;
+    addZone("IDEAL — CAPABLE & CHEAP", pad.l + 10, top + 8, "left");
+    ctx.fillStyle = cInk3;
+    addZone("PREMIUM FRONTIER", right - 10, top + 8, "right");
+    addZone("BUDGET / UTILITY", pad.l + 10, qy + 8, "left");
+    ctx.fillStyle = "#ff7a59"; ctx.globalAlpha = .8;
+    addZone("POOR VALUE", right - 10, qy + 8, "right");
     }
     ctx.globalAlpha = 1;
   }
@@ -644,9 +651,19 @@ function draw() {
       const frY = sy(yVal(lastM));
       const tailW = W - pad.r - sx(lastM.task);
       const fw = ctx.measureText("efficient frontier").width;
-      const below = (W >= 600 && frY - 7 < pad.t + 26) || tailW < fw + 10;
-      const fy = frY + (below ? 11 : -7);
       const fx = W - pad.r - 4;
+      const dotClear = (y0, y1) => !MODELS.some(m => {
+        if (!shown(m)) return false;
+        const dx = sx(m.task), dy = sy(yVal(m));
+        const dr = (W < 600 ? 5.5 : 7.2) + (W < 600 ? 2.2 : 2.6) + 2;
+        return fx - fw - 2 < dx + dr && fx + 2 > dx - dr && y0 < dy + dr && y1 > dy - dr;
+      });
+      let below = (W >= 600 && frY - 7 < pad.t + 26) || tailW < fw + 10;
+      let fy = frY + (below ? 11 : -7);
+      if (below && W < 600 && !dotClear(fy - 1, fy + 13)) {
+        const upY = frY - (tailW < fw + 10 ? 12 : 7);
+        if (upY - 12 >= 6 && dotClear(upY - 13, upY + 1)) { below = false; fy = upY; }
+      }
       ctx.textBaseline = below ? "top" : "bottom";
       ctx.fillText("efficient frontier", fx, fy);
       frontierBox = { x: fx - fw - 2, y: below ? fy - 1 : fy - 13, w: fw + 4, h: 14 };
@@ -698,6 +715,7 @@ function draw() {
   const boxes = labelQueue.map(q => ({ x: q.x - q.r - 3, y: q.y - q.r - 3,
                                        w: 2 * q.r + 6, h: 2 * q.r + 6 }));
   if (frontierBox) boxes.push(frontierBox);
+  boxes.push(...zoneBoxes);
   // Treat the dashed frontier as an obstacle too. It's a step polyline, so each
   // segment contributes one horizontal and one vertical bar. Without this, the
   // names sitting on the frontier get a dash drawn straight through them and
@@ -707,7 +725,7 @@ function draw() {
     for (let i = 1; i < fr.length; i++) {
       const x0 = fx(fr[i - 1]), x1 = fx(fr[i]), y0 = fy(fr[i - 1]), y1 = fy(fr[i]);
       boxes.push({ x: x0, y: y0 - 5, w: x1 - x0, h: 10 });
-      boxes.push({ x: x1 - 5, y: Math.min(y0, y1), w: 10, h: Math.abs(y1 - y0) });
+      boxes.push({ x: x1 - 3, y: Math.min(y0, y1), w: 6, h: Math.abs(y1 - y0) });
     }
     const last = fr[fr.length - 1], xl = fx(last);
     boxes.push({ x: xl, y: fy(last) - 5, w: W - pad.r - xl, h: 10 });
@@ -715,32 +733,9 @@ function draw() {
   const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x &&
                         a.y < b.y + b.h && a.y + a.h > b.y;
   const lfsz = W < 600 ? 10.5 : 12, th = W < 600 ? 11 : 13;
-  for (const q of labelQueue.sort((a, b) => a.x - b.x)) {
-    ctx.font = (hover === q.i ? "700 " : "500 ") + lfsz + "px ui-sans-serif, system-ui, sans-serif";
-    const twd = ctx.measureText(q.m.name).width;
-    const cand = [];
-    const push = (align, cx, cy) => cand.push({ align, cx, cy });
-    const d = q.r + (W < 600 ? 6 : 8);
-    if (q.m.lab === "t") push("center", q.x, q.y - d - 6);
-    if (q.m.lab === "l") push("right", q.x - d, q.y + (q.m.ldy || 0));
-    push("left",  q.x + d, q.y + (q.m.ldy || 0));
-    push("right", q.x - d, q.y + (q.m.ldy || 0));
-    push("center", q.x, q.y - d - 6);
-    push("center", q.x, q.y + d + 7);
-    // Above/below with shifted horizontal anchor so edge points don't clip.
-    push("right", Math.min(W - 6, q.x + q.r), q.y - d - 6);
-    push("right", Math.min(W - 6, q.x + q.r), q.y + d + 7);
-    push("left",  Math.max(pad.l, q.x - q.r), q.y - d - 6);
-    push("left",  Math.max(pad.l, q.x - q.r), q.y + d + 7);
-    // Neighbours can share an Intelligence Index gridline (e.g. Muse Ember 1.1
-    // and DeepSeek V4.1 Flash 1214 at 41), so the first few offsets may collide.
-    // Sweep further vertically, then step the label out horizontally before giving up.
-    for (const ring of [d, d + 14, d + 28, d + 44])
-      for (const dy of [13, -13, 21, -21, 29, -29, 38, -38, 48, -48])
-        for (const [al, cx] of [["left", q.x + ring], ["right", q.x - ring]])
-          push(al, cx, q.y + dy);
-    let chosen = null, chosenBox = null;
-    for (const c of cand) {
+  const topGap = W < 600 ? 5 : 6;
+  const tryFit = (list, twd) => {
+    for (const c of list) {
       const bx = c.align === "left" ? c.cx : c.align === "right" ? c.cx - twd : c.cx - twd / 2;
       const box = { x: bx - 2, y: c.cy - th / 2 - 1, w: twd + 4, h: th + 2 };
       // Left edge stops at the plot area, not the panel: the y-axis tick
@@ -750,12 +745,11 @@ function draw() {
       // where the x-tick row sits.
       if (box.x < pad.l - 2 || box.x + box.w > W - 4) continue;
       if (box.y < 6 || box.y + box.h > H - pad.b - 2) continue;
-      if (!boxes.some(b => hit(box, b))) { chosen = c; chosenBox = box; boxes.push(box); break; }
+      if (!boxes.some(b => hit(box, b))) { boxes.push(box); return { c, box }; }
     }
-    if (!chosen) {
-      if (hover !== q.i) continue;
-      chosen = q.x > W / 2 ? { align: "right", cx: q.x - d, cy: q.y } : { align: "left", cx: q.x + d, cy: q.y };
-    }
+    return null;
+  };
+  const drawLabel = (q, chosen, chosenBox) => {
     if (chosenBox) {
       const nx = Math.max(chosenBox.x, Math.min(q.x, chosenBox.x + chosenBox.w));
       const ny = Math.max(chosenBox.y, Math.min(q.y, chosenBox.y + chosenBox.h));
@@ -771,9 +765,59 @@ function draw() {
     }
     ctx.globalAlpha = q.t;
     ctx.fillStyle = cInk;
+    ctx.font = (hover === q.i ? "700 " : "500 ") + lfsz + "px ui-sans-serif, system-ui, sans-serif";
     ctx.textAlign = chosen.align;
     ctx.fillText(q.m.name, chosen.cx, chosen.cy);
     ctx.globalAlpha = 1;
+  };
+  const items = labelQueue.sort((a, b) => a.x - b.x).map(q => {
+    ctx.font = (hover === q.i ? "700 " : "500 ") + lfsz + "px ui-sans-serif, system-ui, sans-serif";
+    const twd = ctx.measureText(q.m.name).width;
+    const d = q.r + (W < 600 ? 6 : 8);
+    const direct = [], sweep = [];
+    const pushD = (align, cx, cy) => direct.push({ align, cx, cy });
+    const pushS = (align, cx, cy) => sweep.push({ align, cx, cy });
+    if (q.m.lab === "t") pushD("center", q.x, q.y - d - topGap);
+    if (q.m.lab === "l") pushD("right", q.x - d, q.y + (q.m.ldy || 0));
+    pushD("left",  q.x + d, q.y + (q.m.ldy || 0));
+    pushD("right", q.x - d, q.y + (q.m.ldy || 0));
+    pushD("center", q.x, q.y - d - topGap);
+    pushD("center", q.x, q.y + d + 7);
+    // Above/below with shifted horizontal anchor so edge points don't clip.
+    pushD("right", Math.min(W - 6, q.x + q.r), q.y - d - topGap);
+    pushD("right", Math.min(W - 6, q.x + q.r), q.y + d + 7);
+    pushD("left",  Math.max(pad.l, q.x - q.r), q.y - d - topGap);
+    pushD("left",  Math.max(pad.l, q.x - q.r), q.y + d + 7);
+    if (W - 6 - q.x < twd + d) {
+      pushD("right", W - 6, q.y + d + 7);
+      pushD("right", W - 6, q.y - d - topGap);
+    }
+    // Neighbours can share an Intelligence Index gridline (e.g. Muse Ember 1.1,
+    // GLM-5.4 and Mistral 5 Flash at 37), so the first few offsets may collide.
+    // Sweep further vertically, then step the label out horizontally before giving up.
+    for (const ring of [d, d + 14, d + 28, d + 44])
+      for (const dy of [13, -13, 15.15, -15.15, 21, -21, 29, -29, 38, -38, 48, -48]) {
+        pushS("left", q.x + ring, q.y + dy);
+        pushS("right", q.x - ring, q.y + dy);
+        if (ring === d && W - 6 - q.x < twd + d) pushS("right", W - 6, q.y + dy);
+      }
+    return { q, twd, d, direct, sweep };
+  });
+  // Place direct adjacent labels before any fallback sweep so a crowded point
+  // cannot steal a neighbour's own direct slot.
+  const deferred = [];
+  for (const it of items) {
+    const res = tryFit(it.direct, it.twd);
+    if (res) drawLabel(it.q, res.c, res.box);
+    else deferred.push(it);
+  }
+  for (const it of deferred) {
+    const res = tryFit(it.sweep, it.twd);
+    if (res) drawLabel(it.q, res.c, res.box);
+    else if (hover === it.q.i) {
+      const c = it.q.x > W / 2 ? { align: "right", cx: it.q.x - it.d, cy: it.q.y } : { align: "left", cx: it.q.x + it.d, cy: it.q.y };
+      drawLabel(it.q, c, null);
+    }
   }
 }
 function pill(c, txt, x, y, col, left) {
