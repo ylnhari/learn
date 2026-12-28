@@ -42,11 +42,11 @@ body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body)}
 a{color:var(--accent)}
 
 h1{font:800 clamp(34px,5vw,58px)/1.02 var(--f-display);margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
-.dek{color:var(--muted);max-width:70ch;margin:0}
+.dek{color:var(--muted);max-width:var(--site-measure,70ch);margin:0}
 .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px;font:500 13px var(--f-mono)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .sw{width:14px;height:14px;border-radius:4px;display:inline-block}
-.wrap{max-width:1640px;margin:0 auto;padding:0 24px 60px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px}
+.wrap{width:100%;max-width:var(--site-max-w,none);margin:0 auto;padding:0 var(--site-gutter,clamp(14px,2.5vw,40px)) 60px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--site-rail-gap,clamp(24px,2.5vw,40px))}
 nav.rail{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px);align-self:start;font-size:13.5px;max-height:calc(100vh - var(--site-bar-h, 0px) - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
 nav.rail ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 nav.rail a{display:flex;gap:8px;padding:5px 8px;border-radius:7px;text-decoration:none;color:var(--muted)}
@@ -60,9 +60,9 @@ section{padding:30px 0 10px;scroll-margin-top:10px}
 .sh .n{display:block;margin-bottom:4px}
 .sh .n{font:700 13px var(--f-mono);color:var(--accent)}
 h2{font:700 26px/1.15 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:balance}
-.cap{color:var(--muted);margin:6px 0 0;max-width:80ch}
+.cap{color:var(--muted);margin:6px 0 0;max-width:var(--site-measure,70ch)}
 .fig{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
-.fig svg{width:100%;height:auto;display:block}
+.fig svg{width:100%;height:auto;max-height:var(--site-fig-max-h,72vh);display:block;margin-inline:auto}
 .svgbox{overflow-x:auto}
 .svgbox svg{min-width:640px}
 .e2cfg{display:inline-flex;align-items:center;gap:6px}.e2cfg>.mono{font-size:11.5px;color:var(--muted)}.e2cfg .seg .btn{font-size:12px;padding:3px 8px}
@@ -135,7 +135,7 @@ table.sum td.no{color:var(--bad);font-weight:600}
   section.split>.col-fig{min-width:0}
   section.split>.col-fig>.fig:first-child{margin-top:0}
   section.split .col-text .note{margin-top:14px}
-  .dek{max-width:90ch}
+  .dek{max-width:var(--site-measure,70ch)}
 }
 .col-text .cap{max-width:none}
 /* text column is the reading column: larger type on wide screens, where the figure leaves room */
@@ -163,10 +163,10 @@ nav.rail{margin-top:44px;max-height:calc(100vh - var(--site-bar-h, 0px) - 60px)}
 @media (max-width:760px){.notation{grid-template-columns:1fr}}
 ul.rows{margin:6px 0;padding-left:20px}
 ul.rows li{margin:2px 0}
-footer{max-width:1640px;margin:0 auto;padding:20px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+footer{width:100%;max-width:var(--site-max-w,none);margin:0 auto;padding:20px var(--site-gutter,clamp(14px,2.5vw,40px));color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 .sub-h{font-size:18px;margin:22px 0 4px;font-weight:800}
-.to{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:4px 0 8px;font:500 13px/1.45 var(--f-body);color:var(--ink);max-width:90ch}.to span{white-space:normal}.to .g{color:var(--ok)}.to .c{color:var(--bad)}.to .u,.to .x{color:var(--muted)}.v{font:800 10.5px var(--f-mono);letter-spacing:.04em;padding:2px 7px;border-radius:5px;color:#fff}.v-d{background:#1f7d52}.v-t{background:#5b3fc4}.v-c{background:#9a5a06}
+.to{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:4px 0 8px;font:500 13px/1.45 var(--f-body);color:var(--ink);max-width:var(--site-measure,70ch)}.to span{white-space:normal}.to .g{color:var(--ok)}.to .c{color:var(--bad)}.to .u,.to .x{color:var(--muted)}.v{font:800 10.5px var(--f-mono);letter-spacing:.04em;padding:2px 7px;border-radius:5px;color:#fff}.v-d{background:#1f7d52}.v-t{background:#5b3fc4}.v-c{background:#9a5a06}
 /* Task 7 interactive upgrade styles */
 :root{--t7-indigo:#5b3fc4;--t7-emerald:#0b6850;--t7-amber:#92400e;--t7-rose:#be123c;--t7-cyan:#0369a1}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}}

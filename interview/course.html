@@ -27,7 +27,7 @@
     --font-display: 'Sora', ui-sans-serif, system-ui, sans-serif;
     --font-body: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-    --measure: none;   /* one width rule: every block fills the content column */
+    --measure: var(--site-measure, 70ch);   /* readable prose measure; tables & diagrams span full column */
     --rail-w: 272px;
     --header-clearance: calc(84px + var(--site-bar-h, 0px));
     color-scheme: light;
@@ -67,7 +67,7 @@
 
   /* header */
   header.top { position: sticky; top: var(--site-bar-h, 0px); z-index: 20; background: var(--bg); border-bottom: 1px solid var(--border); }
-  .top-inner { max-width: 1680px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+  .top-inner { width: 100%; max-width: var(--site-max-w, none); margin: 0 auto; padding: 10px var(--site-gutter, clamp(14px, 2.5vw, 40px)); display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
   .home { flex: none; font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-dim); text-decoration: none; padding: 5px 9px 5px 0; border-right: 1px solid var(--border); white-space: nowrap; }
   .home:hover { color: var(--accent); }
   .brand { display: flex; flex-direction: column; margin-right: auto; min-width: 0; flex: 1 1 200px; }
@@ -94,7 +94,7 @@
   .sync.error::before { background: var(--danger); }
   .sync-policy { flex: 1 1 100%; margin: 2px 0 0; padding-top: 8px; border-top: 1px solid var(--border); color: var(--ink-dim); font-size: 11px; line-height: 1.4; text-align: left; }
   @media (max-width: 760px) {
-    .top-inner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; padding: 6px 14px; gap: 4px 8px; }
+    .top-inner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; padding: 6px var(--site-gutter, clamp(14px, 2.5vw, 40px)); gap: 4px 8px; }
     .home { grid-column: 1; grid-row: 1; border-right: 0; padding-right: 0; }
     .brand { display: block; grid-column: 2; grid-row: 1; margin-right: 0; min-width: 0; }
     .brand .eyebrow { display: none; }
@@ -109,8 +109,8 @@
   }
 
   /* shell */
-  .shell { max-width: 1680px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: 24px; align-items: start; }
-  @media (max-width: 940px) { .shell { grid-template-columns: minmax(0, 1fr); padding: 14px; } }
+  .shell { width: 100%; max-width: var(--site-max-w, none); margin: 0 auto; padding: 20px var(--site-gutter, clamp(14px, 2.5vw, 40px)); display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); gap: var(--site-rail-gap, clamp(24px, 2.5vw, 40px)); align-items: start; }
+  @media (max-width: 940px) { .shell { grid-template-columns: minmax(0, 1fr); padding: 14px var(--site-gutter, clamp(14px, 2.5vw, 40px)); } }
 
   /* rail: course outline */
   .rail { position: sticky; top: calc(62px + var(--site-bar-h, 0px)); max-height: calc(100vh - 76px - var(--site-bar-h, 0px)); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
@@ -176,7 +176,7 @@
 
   /* diagrams: the drawing keeps a floor width so labels stay legible; the box scrolls on narrow screens */
   .viz, .cviz { margin: 14px 0 6px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
-  .viz svg, .cviz svg { width: 100%; min-width: 520px; height: auto; display: block; font-family: var(--font-mono); font-size: 11px; }
+  .viz svg, .cviz svg { width: 100%; min-width: 520px; height: auto; max-height: var(--site-fig-max-h, 72vh); margin-inline: auto; display: block; font-family: var(--font-mono); font-size: 11px; }
   .public-course .viz svg, .public-course .cviz svg { min-width:760px; }
   .public-course svg text, .public-course .v-blink, .public-course .v-fade-seq > * { animation:none !important; opacity:1 !important; }
   .diagram-scroll-hint { font-size:14px; color:var(--ink); margin:0 0 10px; }
@@ -193,7 +193,8 @@
   .sech .num { font-family: var(--font-mono); font-size: 12.5px; color: var(--accent-ink); min-width: 32px; font-variant-numeric: tabular-nums; }
   .sech.read .num { color: var(--good); }
   .sech h3 { font-family: var(--font-display); font-size: 19px; line-height: 1.3; font-weight: 600; margin: 0; letter-spacing: -.008em; flex: 1; text-wrap: balance; }
-  .prose { max-width: var(--measure); line-height: 1.65; }
+  .prose { max-width: none; line-height: 1.65; }
+  .prose > p, .prose > ul, .prose > ol, .prose > blockquote { max-width: var(--measure); }
   .prose p { margin: 12px 0; }
   .prose > :first-child { margin-top: 0; }
   .prose > :last-child { margin-bottom: 0; }
@@ -368,6 +369,11 @@
   .qa-a { margin-top: 6px; color: var(--ink-dim); padding-left: 14px; border-left: 3px solid var(--accent); }
   .qa-a.hidden-a { display: none; }
 
+  /* Zero-specificity readable measure for standalone builds outside learn/ */
+  :where(p, li, blockquote, figcaption, dd, .qa-q, .qa-a, .diagram-reading, .diagram-scroll-hint, .lesson-context, .visual-task, .outcome, .home-intro):where(:not(nav *, table *, pre *, svg *, .stats *, .controls *, .io *, .top-inner *)) {
+    max-width: var(--measure);
+  }
+
   /* diagram animation classes used by engine/viz-lib.js */
   .v-flow { stroke-dasharray: 6 6; animation: vdash 1.6s linear infinite; }
   .v-flow-slow { stroke-dasharray: 6 6; animation: vdash 3.2s linear infinite; }
@@ -387,7 +393,7 @@
   @media (prefers-reduced-motion: reduce) { .v-flow, .v-flow-slow, .v-pulse, .v-blink, .v-move-x, .v-grow, .v-fade-seq > *, .v-rotate { animation: none !important; opacity: 1 !important; } }
 
   .empty { color: var(--ink-dim); font-size: 13.5px; padding: 40px; text-align: center; }
-  footer { max-width: 1680px; margin: 24px auto 0; padding: 16px 20px 48px; border-top: 1px solid var(--border); font-size: 12px; line-height: 1.5; color: var(--ink-dim); font-family: var(--font-mono); }
+  footer { width: 100%; max-width: var(--site-max-w, none); margin: 24px auto 0; padding: 16px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 48px; border-top: 1px solid var(--border); font-size: 12px; line-height: 1.5; color: var(--ink-dim); font-family: var(--font-mono); }
 
   .course-home { padding: clamp(18px,4vw,50px); }
   .course-home h2 { font-size: clamp(32px,5vw,60px); line-height:1.06; max-width:800px; }
@@ -423,8 +429,8 @@
   @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } * { animation-duration:0.01ms!important; transition-duration:0.01ms!important; } }
 
 /* Public reading layout: scoped so private packs retain their existing reader. */
-body.public-course .top-inner { max-width:1180px; min-height:64px; box-sizing:border-box; }
-body.public-course .shell { max-width:1180px; grid-template-columns:245px minmax(0,1fr); gap:32px; }
+body.public-course .top-inner { max-width: var(--site-max-w, none); min-height:64px; box-sizing:border-box; }
+body.public-course .shell { max-width: var(--site-max-w, none); grid-template-columns:245px minmax(0,1fr); gap: var(--site-rail-gap, clamp(24px, 2.5vw, 40px)); }
 body.public-course .rail { top:var(--header-clearance); max-height:calc(100dvh - var(--header-clearance) - 16px); }
 body.public-course .toc { border:0; border-radius:0; background:transparent; }
 body.public-course .dh { background:transparent; border-bottom:1px solid var(--border); }
@@ -451,13 +457,13 @@ body.public-course .continue { border-radius:4px; }
 body.public-course .chnav { border-top:1px solid var(--border); padding-top:20px; }
 body.public-course .navbtn { border:0; border-radius:4px; text-decoration:none; }
 @media(max-width:940px) { body.public-course .shell { grid-template-columns:minmax(0,1fr); gap:0; } body.public-course.menu-open .rail { top:var(--site-bar-h, 0px); max-height:calc(100dvh - var(--site-bar-h, 0px)); } }
-@media(max-width:540px) { body.public-course .shell { padding:16px; } .lesson-page h1 { font-size:24px; } }
+@media(max-width:540px) { body.public-course .shell { padding:16px var(--site-gutter, clamp(14px, 2.5vw, 40px)); } .lesson-page h1 { font-size:24px; } }
 </style>
 
 
 <link rel="stylesheet" href="../assets/site.css">
 <script src="../assets/site.js"></script>
-<meta name="prep-source-revision" content="bfde07a77bce68a2fcbd54b70c212317e27f27e9">
+<meta name="prep-source-revision" content="b9a3acc36a86e4605e719fd527101a83714c06b0">
 </head>
 <body>
 <header class="top">

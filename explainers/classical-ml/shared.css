@@ -39,12 +39,12 @@ button:disabled { opacity:.5; cursor:default }
 ::selection { background:var(--accent-soft); color:var(--ink) }
 .skip { position:fixed; top:calc(var(--site-bar-h, 0px) + 8px); left:12px; padding:8px 16px; background:var(--surface); border:1px solid var(--accent); border-radius:8px; z-index:1100; transform:translateY(calc(-100% - var(--site-bar-h, 0px) - 24px)) }
 .skip:focus { transform:none }
-.shell { width:100%; margin:auto; padding:0 clamp(16px,2.2vw,48px) 70px }
+.shell { width:100%; max-width:var(--site-max-w,none); margin:auto; padding:0 var(--site-gutter,clamp(14px,2.5vw,40px)) 70px }
 .masthead { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:25px 0; border-bottom:1px solid var(--line) }
 .series { font:600 13px var(--f-mono); letter-spacing:.07em; text-transform:uppercase }
 .theme-control { display:flex; gap:10px; align-items:center; font-size:13px; color:var(--muted) }
 .theme-control select { min-height:38px; padding:5px 9px; font-size:13px }
-.lesson-layout { display:grid; grid-template-columns:140px minmax(0,1fr); gap:30px; align-items:start }
+.lesson-layout { display:grid; grid-template-columns:140px minmax(0,1fr); gap:var(--site-rail-gap,clamp(24px,2.5vw,40px)); align-items:start }
 .rail { position:sticky; top:calc(var(--site-bar-h, 0px) + 28px); margin-top:68px }
 .rail p { font:500 11px var(--f-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:0 0 18px 12px }
 .rail ol { list-style:none; padding:0; margin:0; display:grid; gap:8px }
@@ -63,14 +63,14 @@ section { padding:40px 0 44px; border-top:1px solid var(--line); scroll-margin-t
 h2 { margin:0; font-size:29px; font-weight:700 }
 h3 { margin:0 0 6px; font-size:18px; letter-spacing:-.015em }
 p { margin:10px 0 18px }
-.intro { color:var(--muted); max-width:70ch; margin-bottom:24px }
+.intro { color:var(--muted); max-width:var(--site-measure,70ch); margin-bottom:24px }
 .card { border:1px solid var(--line); border-radius:16px; padding:24px; background:var(--surface); margin:0 }
 .grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px }
 .grid.plot-table { grid-template-columns:minmax(0,1.2fr) minmax(250px,.8fr); align-items:start }
 .stack { display:grid; gap:18px }
 .plot { width:100%; min-width:0 }
 figure { margin:0 }
-.plot svg { width:100%; height:auto; display:block; overflow:visible }
+.plot svg { width:100%; height:auto; max-height:var(--site-fig-max-h,72vh); display:block; overflow:visible }
 .plot text { font:12px var(--f-mono); fill:var(--muted) }
 .plot .axis-title { font:12px var(--f-body); fill:var(--ink) }
 .plot .grid-line { stroke:var(--line); stroke-width:1 }
@@ -116,15 +116,15 @@ tbody tr.selected { background:var(--accent-soft) }
 .next a { font:12px var(--f-mono); padding:4px 12px; border-radius:20px; background:var(--accent, currentColor); color:var(--bg, #fff); text-decoration:none }
 .next a:focus-visible { outline:2px solid var(--accent, currentColor); outline-offset:2px }
 noscript p { padding:20px; background:var(--surface); border:1px solid var(--bad) }
-@media (max-width:1050px) { .shell{padding:0 24px 40px}.lesson-layout{grid-template-columns:130px minmax(0,1fr);gap:24px}.grid.plot-table{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.hero{padding-top:48px} }
-@media (max-width:720px) { .lesson-layout{display:block}.rail{position:static;margin:18px 0 0}.rail p{display:none}.rail ol{display:flex;flex-wrap:wrap;gap:4px}.rail a{gap:6px;padding:6px 9px;font-size:12px}.rail b{font-size:10px}.hero{padding:34px 0}.shell{padding:0 16px 30px}.masthead{gap:10px;padding:18px 0}.series{font-size:11px}.theme-control>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}section{padding:30px 0}.card{padding:16px}.sliders{grid-template-columns:1fr;gap:14px}h2{font-size:25px}.hero>p:last-child{font-size:17px}.metric dd{font-size:20px} }
+@media (max-width:1050px) { .shell{padding:0 var(--site-gutter,clamp(14px,2.5vw,40px)) 40px}.lesson-layout{grid-template-columns:130px minmax(0,1fr);gap:24px}.grid.plot-table{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.hero{padding-top:48px} }
+@media (max-width:720px) { .lesson-layout{display:block}.rail{position:static;margin:18px 0 0}.rail p{display:none}.rail ol{display:flex;flex-wrap:wrap;gap:4px}.rail a{gap:6px;padding:6px 9px;font-size:12px}.rail b{font-size:10px}.hero{padding:34px 0}.shell{padding:0 var(--site-gutter,clamp(14px,2.5vw,40px)) 30px}.masthead{gap:10px;padding:18px 0}.series{font-size:11px}.theme-control>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}section{padding:30px 0}.card{padding:16px}.sliders{grid-template-columns:1fr;gap:14px}h2{font-size:25px}.hero>p:last-child{font-size:17px}.metric dd{font-size:20px} }
 @media (prefers-reduced-motion:reduce) { html{scroll-behavior:auto} }
 
 /* The training experiment is the focal point; prose stays at reading width. */
 [hidden] { display:none !important }
 #training { padding-top:32px }
 #training h2 { font-size:clamp(29px,3vw,42px) }
-#training .intro { max-width:80ch; margin-bottom:18px }
+#training .intro { max-width:var(--site-measure,70ch); margin-bottom:18px }
 .training-lab { border-color:var(--accent); padding:20px 24px }
 .training-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; border-bottom:1px solid var(--line); padding-bottom:16px; margin-bottom:18px }
 .training-toolbar button { min-width:78px }
@@ -155,8 +155,8 @@ noscript p { padding:20px; background:var(--surface); border:1px solid var(--bad
 .training-details { margin-top:18px }
 .training-details .formula { margin-bottom:12px }
 summary { cursor:pointer; color:var(--accent); font-size:13px; padding:8px 0 }
-#result-interpretation { max-width:85ch }
-#result>.small { max-width:90ch }
+#result-interpretation { max-width:var(--site-measure,70ch) }
+#result>.small { max-width:var(--site-measure,70ch) }
 @media (min-width:1700px) {
   .lesson-layout { grid-template-columns:150px minmax(0,1fr); gap:40px }
   .grid.plot-table { grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr) }

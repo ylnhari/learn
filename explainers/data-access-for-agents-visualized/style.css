@@ -63,10 +63,11 @@ small{font-size:12px}
 
 .layout{
   display:grid;
-  grid-template-columns:196px minmax(0,1120px);
-  gap:36px;
-  max-width:1400px;
-  padding:0 26px;
+  grid-template-columns:196px minmax(0,1fr);
+  gap:var(--site-rail-gap,clamp(24px,2.5vw,40px));
+  width:100%;
+  max-width:var(--site-max-w,none);
+  padding:0 var(--site-gutter,clamp(14px,2.5vw,40px));
   margin:auto;
 }
 .layout>*{min-width:0}
@@ -271,7 +272,7 @@ select{width:100%;text-overflow:ellipsis;font-size:13px}
   border-radius:10px;
   background:var(--site-surface-2);
 }
-.lab svg{width:100%;max-width:560px;height:auto;display:block;margin-inline:auto;overflow:visible}
+.lab svg{width:100%;max-width:100%;max-height:var(--site-fig-max-h,72vh);height:auto;display:block;margin-inline:auto;overflow:visible}
 
 .tblwrap{overflow-x:auto;max-width:100%;margin-top:12px}
 table.sum{width:100%;min-width:500px;border-collapse:collapse;font-size:13px}
@@ -323,7 +324,7 @@ summary{cursor:pointer;font-weight:600}
 .skip:focus{top:8px}
 
 @media(max-width:1179px){
-  .layout{display:block;padding:0 20px}
+  .layout{display:block;padding:0 var(--site-gutter,clamp(14px,2.5vw,40px))}
   .rail{
     display:flex;
     gap:8px;
@@ -359,7 +360,7 @@ summary{cursor:pointer;font-weight:600}
 }
 
 @media(max-width:650px){
-  .layout{padding:0 14px}
+  .layout{padding:0 var(--site-gutter,clamp(14px,2.5vw,40px))}
   .hero-art,.glossary{grid-template-columns:1fr}
   .hero-card{padding:16px}
   .lab{padding:14px}

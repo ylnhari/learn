@@ -80,6 +80,7 @@ Additional teaching-pattern slots wrap the 12-section skeleton:
 - **Define every term at first use**, in plain words, and add it to the glossary with `SD.setGlossary([["term","glossary-id"]])` so figure notes auto-link it.
 - **Short text.** Bullets in `<ul class="cap">`, one idea each. Deep explanations go to the glossary or a `.qa` detail, linked, not inline.
 - **Figures fill their space**: no tiny diagrams in big boxes, never shrink a figure to fit text.
+- **Shared fluid layout:** `system-design/assets/ds.css` inherits the portal tokens from `assets/site.css` (`--site-max-w`, `--site-gutter`, `--site-rail-gap`, `--site-measure`, `--site-fig-max-h`). Keep prose at `--site-measure` while diagrams, tables, and interactive panels fill the container width; do not add per-page container `max-width` caps.
 - **No clipped or overlapping text** in any figure, in light or dark mode, at any slider value or flow step. `scripts/check.py --browser` checks this; also look yourself.
 - **Numbers are computed, not typed**: estimates come from the estimator; anything else is either sourced (link in section 12) or labelled illustrative.
 - Cross-reference sections as "section 07" in text; the kit turns it into a link.

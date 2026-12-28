@@ -10,6 +10,12 @@
   --site-accent-soft: #ece6ff;
   --site-on-accent: #ffffff;
   --site-bar-h: 44px;
+  /* Shared fluid page frame: identical left/right edges across every page type */
+  --site-gutter: clamp(14px, 2.5vw, 40px);
+  --site-max-w: none;
+  --site-measure: 70ch;
+  --site-rail-gap: clamp(24px, 2.5vw, 40px);
+  --site-fig-max-h: 72vh;
   --site-f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --site-f-body: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --site-f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -69,14 +75,79 @@ html {
 }
 
 .site-bar-inner {
-  max-width: 1440px;
+  width: 100%;
+  max-width: var(--site-max-w, none);
   height: 100%;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 var(--site-gutter, clamp(14px, 2.5vw, 40px));
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+/* Shared fluid container and readable prose measure utilities */
+.site-container {
+  width: 100%;
+  max-width: var(--site-max-w, none);
+  margin-inline: auto;
+  padding-inline: var(--site-gutter, clamp(14px, 2.5vw, 40px));
+  box-sizing: border-box;
+}
+
+.site-prose {
+  max-width: var(--site-measure, 70ch);
+}
+
+/* Zero-specificity readable measure for ordinary body, list, caption, status and source text.
+   Leaves cards, grids, nav, tables, code and SVG labels untouched, and yields to any page override. */
+:where(
+  p,
+  li,
+  blockquote,
+  figcaption,
+  dd,
+  .cap,
+  .dek,
+  .small,
+  .status,
+  .caption,
+  .prose,
+  .prose-muted,
+  .sources-list li,
+  .note,
+  .failure,
+  .predict,
+  .callout-bad,
+  .callout-note,
+  .diagram-reading,
+  .diagram-scroll-hint,
+  .lesson-context,
+  .visual-task,
+  .qa-q,
+  .qa-a
+):where(:not(
+  nav *,
+  .site-bar *,
+  .site-footer *,
+  .site-gl-pop *,
+  .site-related *,
+  table *,
+  pre *,
+  svg *,
+  .legend *,
+  .hero-meta *,
+  .controls *,
+  .seg *,
+  .chips *,
+  .tabs *,
+  .stats *,
+  .metric-grid *,
+  .case-grid *,
+  .hud-ctl-grid *,
+  .steps4 *
+)) {
+  max-width: var(--site-measure, 70ch);
 }
 
 .site-brand {
@@ -304,19 +375,9 @@ html {
   right: 0;
 }
 
-.site-bar--home .site-bar-inner {
-  max-width: none;
-}
-
 .site-nav-scroll--home .site-nav-main {
   margin-right: 0;
   gap: 3px;
-}
-
-@media (min-width: 1200px) {
-  .site-bar--home .site-bar-inner {
-    padding: 0 20px;
-  }
 }
 
 .site-menu-btn {
@@ -369,14 +430,16 @@ html {
 .site-footer {
   margin-top: 36px;
   border-top: 1px solid var(--site-line);
-  padding: 18px 20px 28px;
+  padding: 18px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 28px;
   font-family: var(--site-f-body);
   font-size: 13px;
   color: var(--site-muted);
+  box-sizing: border-box;
 }
 
 .site-footer-inner {
-  max-width: 1100px;
+  width: 100%;
+  max-width: var(--site-max-w, none);
   margin: 0 auto;
   display: flex;
   flex-wrap: wrap;
@@ -405,14 +468,57 @@ body.jp-Notebook {
   margin: 0 !important;
   padding: 0 !important;
   overflow-x: clip;
+  --jp-notebook-padding: 0px;
 }
 
 body.jp-Notebook > main {
-  max-width: 1080px;
+  width: 100%;
+  max-width: var(--site-max-w, none);
   margin: 0 auto;
-  padding: 14px 16px 32px;
+  padding: 14px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 32px;
   box-sizing: border-box;
   overflow-x: clip;
+}
+
+/* Align nbconvert cells flush to the shared gutter while keeping prompts inside */
+body.jp-Notebook .jp-Cell {
+  padding-inline: 0;
+}
+
+body.jp-Notebook .jp-Collapser {
+  display: none;
+  flex: 0 0 0;
+  width: 0;
+}
+
+body.jp-Notebook .jp-InputPrompt,
+body.jp-Notebook .jp-OutputPrompt,
+body.jp-Notebook .jp-OutputArea-prompt {
+  padding-left: 0;
+  text-align: left;
+}
+
+body.jp-Notebook .jp-MarkdownCell .jp-InputPrompt {
+  display: none;
+}
+
+body.jp-Notebook .jp-MarkdownOutput {
+  padding-left: 0;
+}
+
+body.jp-Notebook .jp-RenderedHTMLCommon {
+  padding-right: 0;
+}
+
+body.jp-Notebook .jp-RenderedHTMLCommon > p,
+body.jp-Notebook .jp-RenderedHTMLCommon > ul,
+body.jp-Notebook .jp-RenderedHTMLCommon > ol,
+body.jp-Notebook .jp-RenderedHTMLCommon > blockquote,
+body.jp-Notebook .jp-RenderedHTMLCommon > h1,
+body.jp-Notebook .jp-RenderedHTMLCommon > h2,
+body.jp-Notebook .jp-RenderedHTMLCommon > h3,
+body.jp-Notebook .jp-RenderedHTMLCommon > h4 {
+  max-width: var(--site-measure, 70ch);
 }
 
 body.jp-Notebook .jp-Cell-inputArea,
@@ -435,6 +541,8 @@ body.jp-Notebook .jp-RenderedImage img,
 body.jp-Notebook .jp-RenderedSVG svg,
 body.jp-Notebook .jp-RenderedMermaid img {
   max-width: 100%;
+  width: auto;
+  max-height: var(--site-fig-max-h, 72vh);
   height: auto;
 }
 
@@ -640,7 +748,6 @@ body.jp-Notebook {
 
 @media (max-width: 600px) {
   .site-bar-inner {
-    padding: 0 10px;
     gap: 8px;
   }
   .site-bar--home .site-bar-inner {

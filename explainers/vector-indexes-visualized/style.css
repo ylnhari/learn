@@ -64,10 +64,11 @@ small{font-size:12px}
 
 .layout{
   display:grid;
-  grid-template-columns:196px minmax(0,1120px);
-  gap:36px;
-  max-width:1400px;
-  padding:0 26px;
+  grid-template-columns:196px minmax(0,1fr);
+  gap:var(--site-rail-gap,clamp(24px,2.5vw,40px));
+  width:100%;
+  max-width:var(--site-max-w,none);
+  padding:0 var(--site-gutter,clamp(14px,2.5vw,40px));
   margin:auto;
 }
 .layout>*{min-width:0}
@@ -293,7 +294,7 @@ select{width:100%;text-overflow:ellipsis}
 .legend{display:flex;gap:10px 16px;flex-wrap:wrap;font-size:12px;margin:12px 0;align-items:center}
 .legend span{display:inline-flex;align-items:center}
 
-.chart{display:block;width:100%;height:auto;overflow:visible}
+.chart{display:block;width:100%;height:auto;max-height:var(--site-fig-max-h,72vh);overflow:visible}
 .chart text{fill:var(--site-ink);font:12px var(--site-f-mono)}
 .chart .svg-muted{fill:var(--site-muted)}
 .chart path,.chart circle,.chart rect,.chart .ribbons text{transition:d .24s,cy .24s,cx .24s,y .24s}
@@ -346,7 +347,7 @@ label:has(input:disabled){color:var(--site-muted)}
 .glossary dd{margin:8px 0 0;font-size:14px;color:var(--site-muted)}
 
 @media(max-width:1179px){
-  .layout{display:block;padding:0 20px}
+  .layout{display:block;padding:0 var(--site-gutter,clamp(14px,2.5vw,40px))}
   .rail{
     display:flex;
     gap:8px;
@@ -377,7 +378,7 @@ label:has(input:disabled){color:var(--site-muted)}
 }
 
 @media(max-width:650px){
-  .layout{padding:0 14px}
+  .layout{padding:0 var(--site-gutter,clamp(14px,2.5vw,40px))}
   .hero-art,.rankings,.deeper,.glossary{grid-template-columns:1fr}
   .hero-card{padding:16px}
   .lab{padding:14px}
@@ -431,9 +432,9 @@ table.sum tr.tot td{font-weight:700;border-top:2px solid var(--site-line)}
   .hbar span{grid-column:1/-1}
   .ctl-name{min-width:100%}
 }
-.lab svg{max-width:560px;margin-inline:auto}
+.lab svg{max-width:100%;max-height:var(--site-fig-max-h,72vh);margin-inline:auto}
 .lab .two svg{max-width:100%}
-.lab svg[id="pq-heat"]{max-width:640px}
+.lab svg[id="pq-heat"]{max-width:100%;max-height:var(--site-fig-max-h,72vh)}
 .stage-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;margin-top:10px;padding-top:10px;border-top:1px dashed var(--site-line)}
 .stage-strip>span{font:600 11px var(--site-f-mono);color:var(--site-muted);margin-right:2px}
 .stage-strip button{font:11px var(--site-f-mono);min-height:30px;padding:5px 9px;border-radius:999px}

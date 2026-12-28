@@ -26,14 +26,15 @@ html, body { margin: 0; overflow-x: clip; }
 body { font-size: 16px; line-height: 1.65; }
 
 .wrap {
-  max-width: 1380px;
-  grid-template-columns: 205px minmax(0, 1120px);
-  gap: 36px;
-  padding: 0 24px 64px;
+  width: 100%;
+  max-width: var(--site-max-w, none);
+  grid-template-columns: 205px minmax(0, 1fr);
+  gap: var(--site-rail-gap, clamp(24px, 2.5vw, 40px));
+  padding: 0 var(--site-gutter, clamp(14px, 2.5vw, 40px)) 64px;
 }
-main { min-width: 0; max-width: 1120px; }
-p { max-width: 68ch; }
-.cap { font-size: 16px; max-width: 68ch; }
+main { min-width: 0; max-width: none; }
+p { max-width: var(--site-measure, 70ch); }
+.cap { font-size: 16px; max-width: var(--site-measure, 70ch); }
 
 section {
   padding: 40px 0;
@@ -62,11 +63,10 @@ h3 { font: 700 18px/1.3 var(--f-display); margin: 0 0 8px; }
 .hero h1 {
   font-size: clamp(34px, 5vw, 62px);
   line-height: 1.05;
-  max-width: 18ch;
   letter-spacing: -.03em;
   margin: 0 0 14px;
 }
-.dek { font-size: 17.5px; line-height: 1.65; max-width: 64ch; margin: 0; }
+.dek { font-size: 17.5px; line-height: 1.65; max-width: var(--site-measure, 70ch); margin: 0; }
 
 .case-card {
   margin-top: 22px;
@@ -380,7 +380,7 @@ pre.api { margin: 8px 0 0; font-size: 12px; line-height: 1.5; white-space: pre-w
   max-width: 100%;
   margin-top: 12px;
 }
-#arch-svg { display: block; width: 100%; min-width: 780px; height: auto; }
+#arch-svg { display: block; width: 100%; min-width: 780px; height: auto; max-height: var(--site-fig-max-h, 72vh); margin-inline: auto; }
 #arch-svg text { opacity: 1 !important; }
 
 /* Simulation 1: Funnel & Latency */
@@ -402,7 +402,7 @@ pre.api { margin: 8px 0 0; font-size: 12px; line-height: 1.5; white-space: pre-w
 .funnel b { font: 700 19px var(--f-mono); font-variant-numeric: tabular-nums; }
 .funnel span { font-size: 12px; color: var(--muted); }
 
-.chart { display: block; width: 100%; min-width: 640px; height: auto; margin-top: 10px; }
+.chart { display: block; width: 100%; min-width: 640px; height: auto; max-height: var(--site-fig-max-h, 72vh); margin: 10px auto 0; }
 .hist-bar { cursor: pointer; }
 .hist-bar:focus-visible { stroke: var(--ink); stroke-width: 2px; }
 
@@ -521,7 +521,7 @@ nav.rail { margin-top: 32px; }
 nav.rail a { padding: 6px 8px; font-size: 13px; }
 
 @media (max-width: 1179px) {
-  .wrap { display: block; max-width: 1120px; padding: 0 20px 48px; }
+  .wrap { display: block; max-width: var(--site-max-w, none); padding: 0 var(--site-gutter, clamp(14px, 2.5vw, 40px)) 48px; }
   section { scroll-margin-top: calc(var(--site-bar-h, 44px) + 64px); }
   nav.rail {
     display: block;
@@ -529,8 +529,8 @@ nav.rail a { padding: 6px 8px; font-size: 13px; }
     top: var(--site-bar-h, 44px);
     z-index: 200;
     max-height: none;
-    margin: 0 -20px;
-    padding: 8px 14px;
+    margin: 0 calc(-1 * var(--site-gutter, clamp(14px, 2.5vw, 40px)));
+    padding: 8px var(--site-gutter, clamp(14px, 2.5vw, 40px));
     background: color-mix(in srgb, var(--bg) 94%, transparent);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
@@ -560,8 +560,8 @@ nav.rail a { padding: 6px 8px; font-size: 13px; }
 }
 
 @media (max-width: 640px) {
-  .wrap { padding: 0 14px 44px; }
-  nav.rail { margin: 0 -14px; padding: 8px 12px; }
+  .wrap { padding: 0 var(--site-gutter, clamp(14px, 2.5vw, 40px)) 44px; }
+  nav.rail { margin: 0 calc(-1 * var(--site-gutter, clamp(14px, 2.5vw, 40px))); padding: 8px var(--site-gutter, clamp(14px, 2.5vw, 40px)); }
   .lab, .mini, .fig { padding: 16px; }
   .hero h1 { font-size: 32px; }
   .dek { font-size: 16px; }
