@@ -56,4 +56,5 @@ Then run `python scripts/check_links.py` from `learn/` (exit `0`).
 |---|---|---|
 | `blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html` | `MODELS` array and the lede and takeaway naming the leader. Follow the file-header schema; never mix index versions. | Artificial Analysis model pages |
 | `tools/vllm-model-chooser/data.js` | Models and GPU facts | vLLM recipes and model configs (`node scripts/sync-data.mjs`) |
+| `blog/2026-12-28-bengaluru-goa-ev-road-trip/planner-data.js` | Chargers (new, closed, food), drive times, typical price ranges. Data-only edit; update `lastChecked`. The article beside it is a dated snapshot. | Charger network listings and apps, Google Maps |
 | Version-dependent pages under `explainers/` (quarterly) | vLLM, library and quantization behaviour described as current | Official docs of the tool named on the page |
