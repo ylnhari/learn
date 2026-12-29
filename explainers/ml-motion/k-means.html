@@ -106,10 +106,10 @@
       max-width: var(--site-max-w, 2400px);
       min-height: calc(100svh - var(--site-bar-h, 0px));
       margin: 0 auto;
-      padding: 10px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 12px;
+      padding: 8px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 10px;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 6px;
     }
 
     /* Header row */
@@ -310,21 +310,37 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px 14px;
-      min-height: 36px;
-      padding: 6px 14px;
+      gap: 4px 12px;
+      min-height: 32px;
+      padding: 5px 14px;
       border-bottom: 1px solid var(--site-line);
       background: color-mix(in srgb, var(--site-surface-2) 52%, var(--site-surface));
       font-size: 11.5px;
       color: var(--site-muted);
     }
 
+    .mlm-stage-top .mlm-caption-row {
+      flex: 1 1 100%;
+      padding-inline: 0;
+      min-height: 20px;
+    }
+
+    .mlm-stage-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+
     .mlm-meter-wrap {
       display: flex;
       align-items: center;
       gap: 8px;
-      flex: 1 1 200px;
-      max-width: 420px;
+      flex: 1 1 180px;
+      max-width: 340px;
       min-width: 0;
     }
 
@@ -412,8 +428,8 @@
     .mlm-svg-box {
       position: relative;
       width: 100%;
-      height: clamp(360px, calc(100svh - var(--site-bar-h, 0px) - 150px), 560px);
-      min-height: 360px;
+      height: clamp(320px, calc(100svh - var(--site-bar-h, 0px) - 210px), 560px);
+      min-height: 280px;
       min-width: 0;
       background: var(--site-surface);
     }
@@ -427,7 +443,8 @@
     }
 
     #scene {
-      position: relative;
+      position: absolute;
+      inset: 0;
       z-index: 1;
       display: block;
       width: 100%;
@@ -443,6 +460,11 @@
 
     .centre-badge {
       cursor: pointer;
+    }
+
+    .centre-badge:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: 2px;
     }
 
     /* Controls */
@@ -648,6 +670,139 @@
       border: 0;
     }
 
+    /* Desktop single-viewport fit (1280x720 fits full map + axes + controls) */
+    @media (min-width: 1100px) and (min-height: 600px) {
+      .mlm-page {
+        height: calc(100svh - var(--site-bar-h, 0px));
+        min-height: 520px;
+        padding: 4px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 6px;
+        gap: 4px;
+      }
+      .mlm-title {
+        font-size: 18px;
+        line-height: 1.1;
+      }
+      .mlm-head {
+        flex-wrap: nowrap;
+        min-height: 26px;
+      }
+      .mlm-part-btn {
+        font-size: 11.5px;
+        padding: 4px 9px;
+      }
+      .mlm-formula-card {
+        flex-wrap: nowrap;
+        padding: 3px 12px;
+        border-radius: 10px;
+        gap: 4px 12px;
+      }
+      .mlm-formula {
+        font-size: 13px;
+        line-height: 1.2;
+      }
+      .mlm-vals {
+        flex-wrap: nowrap;
+        font-size: 11px;
+      }
+      .mlm-val-chip {
+        padding: 1px 6px;
+        line-height: 1.25;
+      }
+      .mlm-stage {
+        flex: 1 1 0;
+        min-height: 0;
+        border-radius: 14px;
+      }
+      .mlm-stage-top {
+        flex-wrap: nowrap;
+        min-height: 24px;
+        padding: 3px 12px;
+        gap: 4px 14px;
+      }
+      .mlm-stage-top .mlm-caption-row {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 0;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 0 10px;
+      }
+      .mlm-caption {
+        font-size: 13px;
+        line-height: 1.25;
+      }
+      .mlm-step-meta {
+        font-size: 11px;
+      }
+      .mlm-stage-metrics {
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+      .mlm-meter-wrap {
+        flex: 0 0 215px;
+        max-width: none;
+        gap: 6px;
+      }
+      .mlm-meter-track {
+        flex: 1 1 90px;
+        height: 8px;
+      }
+      .mlm-svg-box {
+        flex: 1 1 0;
+        height: auto;
+        min-height: 280px;
+      }
+      .mlm-controls {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 10px;
+        border-radius: 12px;
+      }
+      .mlm-controls-main {
+        flex: 1 1 auto;
+        flex-wrap: nowrap;
+        gap: 8px 10px;
+      }
+      .mlm-btn {
+        height: 28px;
+        padding: 0 10px;
+        font-size: 11.5px;
+      }
+      .mlm-scrubber-wrap {
+        flex: 1 1 160px;
+        gap: 8px;
+      }
+      .mlm-range {
+        height: 20px;
+      }
+      .mlm-try-row {
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        padding-top: 0;
+        border-top: 0;
+        padding-left: 10px;
+        border-left: 1px solid var(--site-line);
+        gap: 10px;
+      }
+      .mlm-slider-group {
+        flex: 0 0 220px;
+        max-width: none;
+        gap: 6px;
+      }
+      .mlm-start-wrap {
+        margin-left: 0;
+        gap: 6px;
+      }
+      .mlm-seg-btn {
+        padding: 4px 9px;
+      }
+    }
+
     /* Phone fit (<= 640px, including 375px and 390x844) */
     @media (max-width: 640px) {
       .mlm-page {
@@ -686,13 +841,13 @@
       .mlm-caption-row {
         flex-wrap: nowrap;
         align-items: flex-start;
-        min-height: 36px;
+        min-height: 32px;
         gap: 0 8px;
       }
       .mlm-caption {
         flex: 1 1 auto;
         min-width: 0;
-        font-size: 13.5px;
+        font-size: 13px;
         line-height: 1.3;
       }
       .mlm-step-meta {
@@ -703,6 +858,9 @@
       .mlm-stage-top {
         padding: 5px 10px;
         min-height: 32px;
+        gap: 4px 8px;
+      }
+      .mlm-stage-metrics {
         gap: 4px 8px;
       }
       .mlm-meter-wrap {
@@ -787,7 +945,7 @@
     <header class="mlm-head">
       <div class="mlm-title-group">
         <h1 class="mlm-title">K-Means Clustering</h1>
-        <span class="mlm-badge">Example data &middot; 40 days &middot; no labels</span>
+        <span class="mlm-badge">40 days &middot; temp &amp; cloud, scaled 0&ndash;1 &middot; example</span>
       </div>
       <div class="mlm-parts" role="group" aria-label="Jump to section">
         <button type="button" class="mlm-part-btn" id="part-btn-1" aria-pressed="true">1 &middot; Find 3</button>
@@ -798,34 +956,35 @@
 
     <section class="mlm-formula-card" aria-label="Centre update formula">
       <div class="mlm-formula" id="formula-display">
-        <span class="mlm-eq-lhs" id="eq-lhs">centre</span>
-        <span class="mlm-eq-op">=</span>
-        <span>average of its dots</span>
+        <span class="mlm-eq-lhs" id="eq-lhs">goal</span>
+        <span class="mlm-eq-op" id="eq-op">=</span>
+        <span id="eq-rhs">assign nearest &rarr; move to average</span>
       </div>
       <div class="mlm-vals" id="formula-vals" aria-live="off">
         <span class="mlm-val-chip"><span class="mlm-val-group" id="val-group">Group &mdash;</span></span>
-        <span class="mlm-val-chip"><span class="mlm-val-k">temp</span><span class="mlm-val-num" id="val-avg-t">&mdash;</span></span>
-        <span class="mlm-val-chip"><span class="mlm-val-k">cloud</span><span class="mlm-val-num" id="val-avg-c">&mdash;</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k" id="val-k-t">temp</span><span class="mlm-val-num" id="val-avg-t">&mdash;</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k" id="val-k-c">cloud</span><span class="mlm-val-num" id="val-avg-c">&mdash;</span></span>
       </div>
     </section>
 
-    <div class="mlm-caption-row">
-      <p class="mlm-caption" id="caption" aria-live="polite">No labels today &mdash; fade the dots to grey.</p>
-      <span class="mlm-step-meta" id="step-meta">Step 1/11</span>
-    </div>
-
     <section class="mlm-stage" aria-label="K-means clustering map">
       <div class="mlm-stage-top">
-        <div class="mlm-meter-wrap" id="sse-wrap">
-          <span class="mlm-meter-label">Total dist&sup2;</span>
-          <div class="mlm-meter-track" role="progressbar" aria-label="Total squared distance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sse-bar">
-            <div class="mlm-meter-fill" id="sse-fill"></div>
-          </div>
-          <span class="mlm-meter-num" id="sse-num">&mdash;</span>
+        <div class="mlm-caption-row">
+          <p class="mlm-caption" id="caption" aria-live="polite">Group similar days without labels.</p>
+          <span class="mlm-step-meta" id="step-meta">Step 1/11</span>
         </div>
-        <div class="mlm-stage-right">
-          <span class="mlm-ghost-note" id="ghost-note" hidden><span class="mlm-ghost-swatch" aria-hidden="true"></span>Start A end</span>
-          <span class="mlm-stage-status" id="stage-status">40 days</span>
+        <div class="mlm-stage-metrics">
+          <div class="mlm-meter-wrap" id="sse-wrap" title="Total squared distance from every dot to its centre (lower is tighter)">
+            <span class="mlm-meter-label">Total dist&sup2;</span>
+            <div class="mlm-meter-track" role="progressbar" aria-label="Total squared distance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sse-bar">
+              <div class="mlm-meter-fill" id="sse-fill"></div>
+            </div>
+            <span class="mlm-meter-num" id="sse-num">&mdash;</span>
+          </div>
+          <div class="mlm-stage-right">
+            <span class="mlm-ghost-note" id="ghost-note" hidden><span class="mlm-ghost-swatch" aria-hidden="true"></span>Start A end</span>
+            <span class="mlm-stage-status" id="stage-status">40 days</span>
+          </div>
         </div>
       </div>
       <div class="mlm-svg-box" id="svg-box">
@@ -844,8 +1003,8 @@
         </div>
         <div class="mlm-scrubber-wrap">
           <label class="mlm-sr" for="scrubber">Timeline position</label>
-          <input class="mlm-range" id="scrubber" type="range" min="0" max="34" step="0.05" value="0">
-          <span class="mlm-time" id="time-label">0.0 / 34.0s</span>
+          <input class="mlm-range" id="scrubber" type="range" min="0" max="33.8" step="0.05" value="0">
+          <span class="mlm-time" id="time-label">0.0 / 33.8s</span>
         </div>
       </div>
 
@@ -1196,7 +1355,15 @@
 
     var RUN_A = getRun(3, 'A');
     var RUN_B = getRun(3, 'B');
-    var COMPARE_MAX_SSE = Math.max(RUN_A.initialSse, RUN_B.initialSse);
+    var GLOBAL_SSE_MAX = 0;
+    for (var gk = 2; gk <= 5; gk++) {
+      var rA = getRun(gk, 'A');
+      var rB = getRun(gk, 'B');
+      if (rA.initialSse > GLOBAL_SSE_MAX) GLOBAL_SSE_MAX = rA.initialSse;
+      if (rB.initialSse > GLOBAL_SSE_MAX) GLOBAL_SSE_MAX = rB.initialSse;
+    }
+    var BETTER_START_ID = RUN_B.finalSse < RUN_A.finalSse - 1e-9 ? 'B' : 'A';
+    var BETTER_RUN = BETTER_START_ID === 'B' ? RUN_B : RUN_A;
 
     function clustersDiffer(run1, run2) {
       // Compare final partitions up to centre permutation
@@ -1217,7 +1384,38 @@
       return false;
     }
 
+    function computeDiffMask(run1, run2) {
+      var a = run1.finalAssignments;
+      var b = run2.finalAssignments;
+      var perms = [
+        [0, 1, 2], [0, 2, 1],
+        [1, 0, 2], [1, 2, 0],
+        [2, 0, 1], [2, 1, 0]
+      ];
+      var bestPerm = perms[0];
+      var bestAgree = -1;
+      for (var p = 0; p < perms.length; p++) {
+        var agree = 0;
+        for (var i = 0; i < a.length; i++) {
+          if (perms[p][a[i]] === b[i]) agree += 1;
+        }
+        if (agree > bestAgree) {
+          bestAgree = agree;
+          bestPerm = perms[p];
+        }
+      }
+      var mask = new Array(a.length);
+      var indices = [];
+      for (var j = 0; j < a.length; j++) {
+        var diff = bestPerm[a[j]] !== b[j];
+        mask[j] = diff;
+        if (diff) indices.push(j);
+      }
+      return { mask: mask, indices: indices, perm: bestPerm };
+    }
+
     var A_AND_B_DIFFER = clustersDiffer(RUN_A, RUN_B);
+    var DIFF_AB = computeDiffMask(RUN_A, RUN_B);
 
     // ------------------------------------------------------------------
     // 3. Build timeline steps dynamically from RUN_A's real iterations
@@ -1244,7 +1442,7 @@
       part: 1,
       dur: 3.2,
       phase: 'fade',
-      caption: 'No labels today \u2014 fade the dots to grey.'
+      caption: 'Group similar days without labels.'
     });
     addStep({
       id: 'drop_centres',
@@ -1289,7 +1487,7 @@
       part: 2,
       dur: 2.8,
       phase: 'diff_intro',
-      caption: 'Try a different start. Dashed rings mark Start A.'
+      caption: 'Try a different start. Dashed rings mark where Start\u00a0A\u00a0ended.'
     });
     addStep({
       id: 'diff_start_run',
@@ -1302,15 +1500,16 @@
     var diffEndCap;
     if (A_AND_B_DIFFER) {
       if (RUN_B.finalSse < RUN_A.finalSse - 1e-4) {
-        diffEndCap = 'Different start, different groups \u2014 lower total dist\u00b2.';
+        diffEndCap = 'Different start, different groups \u2014 lower\u00a0dist\u00b2.';
       } else if (RUN_B.finalSse > RUN_A.finalSse + 1e-4) {
-        diffEndCap = 'Different start, different groups \u2014 higher total dist\u00b2.';
+        diffEndCap = 'Different start, different groups \u2014 higher\u00a0dist\u00b2.';
       } else {
-        diffEndCap = 'Different start, different groups \u2014 same total dist\u00b2.';
+        diffEndCap = 'Different start, different groups \u2014 same\u00a0dist\u00b2.';
       }
     } else {
-      diffEndCap = 'Different start, same final groups.';
+      diffEndCap = 'Different start, same final\u00a0groups.';
     }
+    var diffEndIdx = STEPS.length;
     addStep({
       id: 'diff_start_end',
       part: 2,
@@ -1325,7 +1524,7 @@
       part: 3,
       dur: 3.6,
       phase: 'explore',
-      caption: 'Slide K from 2 to 5 to pick the number of groups.'
+      caption: 'Slide K (2\u20135): more groups lower\u00a0dist\u00b2, so stop when gains\u00a0flatten.'
     });
 
     var DURATION = STEPS[STEPS.length - 1].end;
@@ -1372,30 +1571,70 @@
     // ------------------------------------------------------------------
     // 4. Pure state calculation for time t + optional interactive override
     // ------------------------------------------------------------------
-    function computeState(rawT, userK, userStart) {
+    function computeState(rawT, userK, userStart, compareGhost) {
       var t = clamp(rawT, 0, DURATION);
       var found = findStep(t);
       var step = found.step;
 
-      // Manual interactive mode (K slider or Start A/B toggle)
+      // Part 2 interactive compare mode (keeps dashed Start A ghost rings + diff rings)
+      if (compareGhost) {
+        var cStart = userStart === 'A' ? 'A' : 'B';
+        var cRun = cStart === 'B' ? RUN_B : RUN_A;
+        return {
+          t: t,
+          step: step,
+          stepIndex: diffEndIdx,
+          part: 2,
+          manualMode: true,
+          compareMode: true,
+          phase: 'diff_end',
+          subPhase: 'settled',
+          run: cRun,
+          k: 3,
+          startId: cStart,
+          iterIdx: cRun.iterations.length - 1,
+          caption: 'Viewing Start\u00a0' + cStart + ' \u2014 dashed rings mark where Start\u00a0A\u00a0ended.',
+          fadeU: 1,
+          showCentres: true,
+          centreScale: 1,
+          centres: cRun.finalCentres,
+          prevCentres: null,
+          trailAlpha: 0,
+          showRegions: true,
+          regionsAlpha: 1,
+          showRays: false,
+          raysAlpha: 0,
+          assignments: cRun.finalAssignments,
+          colorBlendU: 1,
+          prevAssignments: null,
+          sse: cRun.finalSse,
+          sseMax: GLOBAL_SSE_MAX,
+          showGhost: true,
+          showDiffRings: true,
+          showAvgCrosshairs: false,
+          spotlightGroup: 0
+        };
+      }
+
+      // Manual interactive mode (K slider or Start A/B toggle in Part 3)
       if (userK !== null || userStart !== null) {
         var mk = userK !== null ? clampK(userK) : 3;
-        var mStart = userStart !== null ? userStart : 'A';
+        var mStart = userStart !== null ? userStart : BETTER_START_ID;
         var mRun = getRun(mk, mStart);
-        var mMaxSse = mk === 3 ? COMPARE_MAX_SSE : Math.max(getRun(mk, 'A').initialSse, getRun(mk, 'B').initialSse);
         return {
           t: t,
           step: step,
           stepIndex: found.index,
           part: 3,
           manualMode: true,
+          compareMode: false,
           phase: 'explore',
+          subPhase: 'settled',
           run: mRun,
           k: mk,
           startId: mStart,
           iterIdx: mRun.iterations.length - 1,
-          caption: 'K = ' + mk + ' with Start ' + mStart + ' \u2014 settled in ' + mRun.iterations.length + ' rounds.',
-          noteText: 'Start ' + mStart + ' \u00b7 K=' + mk,
+          caption: 'K = ' + mk + ' with Start\u00a0' + mStart + ' \u2014 settled in ' + mRun.iterations.length + (mRun.iterations.length === 1 ? ' round.' : ' rounds.'),
           fadeU: 1,
           showCentres: true,
           centreScale: 1,
@@ -1410,13 +1649,16 @@
           colorBlendU: 1,
           prevAssignments: null,
           sse: mRun.finalSse,
-          sseMax: mMaxSse,
+          sseMax: GLOBAL_SSE_MAX,
           showGhost: false,
+          showDiffRings: false,
+          showAvgCrosshairs: false,
           spotlightGroup: 0
         };
       }
 
       var phase = step.phase;
+      var subPhase = phase;
       var fadeU = 1;
       var showCentres = false;
       var centreScale = 1;
@@ -1431,23 +1673,22 @@
       var prevAssignments = null;
       var colorBlendU = 0;
       var sse = null;
-      var sseMax = COMPARE_MAX_SSE;
+      var sseMax = GLOBAL_SSE_MAX;
       var showGhost = false;
+      var showDiffRings = false;
+      var showAvgCrosshairs = false;
       var run = RUN_A;
       var startId = 'A';
       var iterIdx = -1;
-      var noteText = '40 days';
       var spotlightGroup = 0;
       var localU = progress(t, step.start, step.end);
 
       if (phase === 'fade') {
         fadeU = easeInOutCubic(progress(t, 0.5, 2.5));
-        noteText = fadeU < 0.5 ? 'Past colours' : 'No labels';
       } else if (phase === 'drop') {
         showCentres = true;
         centreScale = clamp(easeOutBack(progress(t, step.start, step.start + 0.9)), 0, 1.15);
         centres = RUN_A.initialCentres;
-        noteText = 'Start A';
       } else if (phase === 'assign') {
         iterIdx = step.iterIdx;
         var ia = RUN_A.iterations[iterIdx];
@@ -1462,8 +1703,8 @@
         raysAlpha = iterIdx === 0
           ? Math.min(easeOutCubic(progress(t, step.start, step.start + 0.35)), 1 - easeOutCubic(progress(t, step.end - 0.55, step.end))) * 0.85
           : (1 - easeOutCubic(progress(t, step.start + 0.6, step.end))) * 0.7;
+        showAvgCrosshairs = true;
         sse = ia.sseAfterAssign;
-        noteText = 'Round ' + (iterIdx + 1) + ' \u00b7 assign';
         spotlightGroup = ia.movedMaxIndex;
       } else if (phase === 'move') {
         iterIdx = step.iterIdx;
@@ -1483,9 +1724,9 @@
         colorBlendU = 1;
         showRegions = true;
         regionsAlpha = 1;
+        showAvgCrosshairs = true;
         // Exact live SSE with interpolated centres (strictly falls every frame!)
         sse = computeSse(assignments, centres);
-        noteText = 'Round ' + (iterIdx + 1) + ' \u00b7 move';
         spotlightGroup = im.movedMaxIndex;
       } else if (phase === 'settled') {
         iterIdx = step.iterIdx;
@@ -1497,16 +1738,14 @@
         showRegions = true;
         regionsAlpha = 1;
         sse = is.sseAfterUpdate;
-        noteText = 'Settled';
         spotlightGroup = 0;
       } else if (phase === 'diff_intro') {
         run = RUN_B;
         startId = 'B';
         showGhost = true;
         showCentres = true;
-        centreScale = clamp(easeOutBack(progress(t, step.start + 0.3, step.start + 1.1)), 0, 1.15);
+        centreScale = clamp(lerp(0.65, 1.0, easeOutBack(progress(t, step.start, step.start + 0.8))), 0.65, 1.12);
         centres = RUN_B.initialCentres;
-        noteText = 'Start B';
       } else if (phase === 'diff_run') {
         run = RUN_B;
         startId = 'B';
@@ -1519,6 +1758,7 @@
         var ph = RUN_B_PHASES[pIdx];
         var ib = RUN_B.iterations[ph.iterIdx];
         iterIdx = ph.iterIdx;
+        subPhase = ph.type;
         showRegions = true;
         regionsAlpha = ph.iterIdx === 0 && ph.type === 'assign' ? easeOutCubic(progress(pU, 0, 0.6)) : 1;
         assignments = ib.assignments;
@@ -1528,8 +1768,8 @@
           colorBlendU = easeOutCubic(progress(pU, 0, 0.65));
           showRays = true;
           raysAlpha = (1 - easeOutCubic(progress(pU, 0.4, 1))) * 0.65;
+          showAvgCrosshairs = true;
           sse = ib.sseAfterAssign;
-          noteText = 'Start B \u00b7 R' + (ph.iterIdx + 1);
           spotlightGroup = ib.movedMaxIndex;
         } else if (ph.type === 'move') {
           var bmU = easeInOutCubic(progress(pU, 0.08, 0.88));
@@ -1543,20 +1783,20 @@
           });
           trailAlpha = bmU > 0.02 ? 0.85 : 0;
           colorBlendU = 1;
+          showAvgCrosshairs = true;
           sse = computeSse(assignments, centres);
-          noteText = 'Start B \u00b7 move';
           spotlightGroup = ib.movedMaxIndex;
         } else {
           centres = ib.nextCentres;
           colorBlendU = 1;
           sse = ib.sseAfterUpdate;
-          noteText = 'Start B \u00b7 done';
           spotlightGroup = 0;
         }
       } else if (phase === 'diff_end') {
         run = RUN_B;
         startId = 'B';
         showGhost = true;
+        showDiffRings = true;
         showCentres = true;
         centres = RUN_B.finalCentres;
         assignments = RUN_B.finalAssignments;
@@ -1565,21 +1805,19 @@
         regionsAlpha = 1;
         sse = RUN_B.finalSse;
         iterIdx = RUN_B.iterations.length - 1;
-        noteText = 'A vs B';
         spotlightGroup = 0;
       } else {
-        // explore (choose_k)
-        run = RUN_A;
-        startId = 'A';
+        // explore (choose_k) — start on the better run (lower final dist^2)
+        run = BETTER_RUN;
+        startId = BETTER_START_ID;
         showCentres = true;
-        centres = RUN_A.finalCentres;
-        assignments = RUN_A.finalAssignments;
+        centres = BETTER_RUN.finalCentres;
+        assignments = BETTER_RUN.finalAssignments;
         colorBlendU = 1;
         showRegions = true;
         regionsAlpha = 1;
-        sse = RUN_A.finalSse;
-        iterIdx = RUN_A.iterations.length - 1;
-        noteText = 'K = 3';
+        sse = BETTER_RUN.finalSse;
+        iterIdx = BETTER_RUN.iterations.length - 1;
         spotlightGroup = 0;
       }
 
@@ -1589,13 +1827,14 @@
         stepIndex: found.index,
         part: step.part,
         manualMode: false,
+        compareMode: false,
         phase: phase,
+        subPhase: subPhase,
         run: run,
         k: run.k,
         startId: startId,
         iterIdx: iterIdx,
         caption: step.caption,
-        noteText: noteText,
         fadeU: fadeU,
         showCentres: showCentres,
         centreScale: centreScale,
@@ -1612,6 +1851,8 @@
         sse: sse,
         sseMax: sseMax,
         showGhost: showGhost,
+        showDiffRings: showDiffRings,
+        showAvgCrosshairs: showAvgCrosshairs,
         spotlightGroup: spotlightGroup
       };
     }
@@ -1637,7 +1878,11 @@
     var svg = document.getElementById('scene');
 
     var eqLhs = document.getElementById('eq-lhs');
+    var eqOp = document.getElementById('eq-op');
+    var eqRhs = document.getElementById('eq-rhs');
     var valGroup = document.getElementById('val-group');
+    var valKT = document.getElementById('val-k-t');
+    var valKC = document.getElementById('val-k-c');
     var valAvgT = document.getElementById('val-avg-t');
     var valAvgC = document.getElementById('val-avg-c');
 
@@ -1688,15 +1933,6 @@
       'text-anchor': 'start'
     }, axesLayer);
     topTitleEl.textContent = 'Cloud cover (0\u20131)';
-
-    var topNoteEl = svgEl('text', {
-      id: 'top-note',
-      'font-family': 'var(--site-f-mono)',
-      'font-size': 11,
-      'font-weight': 600,
-      fill: 'var(--site-muted)',
-      'text-anchor': 'end'
-    }, axesLayer);
 
     var xAxisTitleEl = svgEl('text', {
       id: 'x-axis-title',
@@ -1788,13 +2024,52 @@
       return c;
     });
 
+    // Subtle non-colour shape cues for groups 4 (diamond) and 5 (square) when K >= 4
+    var dotCuesLayer = svgEl('g', { id: 'dot-cues-layer', 'pointer-events': 'none' }, svg);
+    var dotCueNodes = DAYS.map(function (d) {
+      return svgEl('path', {
+        class: 'dot-cue',
+        'data-id': d.id,
+        fill: 'none',
+        'stroke-width': 1.35,
+        'stroke-linejoin': 'round'
+      }, dotCuesLayer);
+    });
+
+    // Crisp outer spotlight rings for switched dots (assign) and A-vs-B diffs (diff_end)
+    var spotlightRingsLayer = svgEl('g', { id: 'spotlight-rings-layer', 'pointer-events': 'none' }, svg);
+    var spotlightRingNodes = DAYS.map(function (d) {
+      return svgEl('circle', {
+        class: 'spotlight-ring',
+        'data-id': d.id,
+        r: 8.5,
+        fill: 'none',
+        stroke: 'var(--site-ink)',
+        'stroke-width': 2
+      }, spotlightRingsLayer);
+    });
+
+    // Subtle target crosshairs (+) at each group's exact dot average (below centres, above dots)
+    var avgCrosshairsLayer = svgEl('g', { id: 'avg-crosshairs-layer', 'pointer-events': 'none' }, svg);
+    var avgCrosshairNodes = [];
+    for (var xhi = 0; xhi < 5; xhi++) {
+      var xhg = svgEl('g', { class: 'avg-crosshair', 'data-group': String(xhi) }, avgCrosshairsLayer);
+      var xhH = svgEl('line', { 'stroke-width': 1.8, 'stroke-linecap': 'round' }, xhg);
+      var xhV = svgEl('line', { 'stroke-width': 1.8, 'stroke-linecap': 'round' }, xhg);
+      avgCrosshairNodes.push({ g: xhg, h: xhH, v: xhV });
+    }
+
     // Up to 5 crisp centre badges (rect rx=11 renders as exact circle for contrast checker)
     var centresLayer = svgEl('g', { id: 'centres-layer' }, svg);
     var centreNodes = [];
     for (var ci = 0; ci < 5; ci++) {
       var cg = svgEl('g', {
         class: 'centre-badge',
-        'data-group': String(ci)
+        'data-group': String(ci),
+        tabindex: '0',
+        role: 'button',
+        'aria-label': 'Inspect Group ' + (ci + 1),
+        'aria-pressed': 'false'
       }, centresLayer);
       var halo = svgEl('rect', {
         x: -14,
@@ -1830,6 +2105,14 @@
         cg.addEventListener('click', function () {
           selectedGroup = groupIndex;
           render(currentT);
+        });
+        cg.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
+            e.preventDefault();
+            e.stopPropagation();
+            selectedGroup = groupIndex;
+            render(currentT);
+          }
         });
       })(ci);
       centreNodes.push({ g: cg, halo: halo, body: body, lbl: lbl });
@@ -1868,11 +2151,11 @@
 
       var padL = compact ? 44 : 50;
       var padR = compact ? 18 : 24;
-      var padT = 22;
-      var padB = 44;
+      var padT = 20;
+      var padB = 42;
 
-      var availH = Math.max(220, h - padT - padB);
-      var availW = Math.max(220, w - padL - padR);
+      var availH = Math.max(200, h - padT - padB);
+      var availW = Math.max(200, w - padL - padR);
       var size = Math.min(availW, availH);
       var usedW = padL + size + padR;
       var offsetX = Math.max(0, Math.round((w - usedW) / 2));
@@ -1891,11 +2174,13 @@
       regionCanvas.style.width = geom.plotW + 'px';
       regionCanvas.style.height = geom.plotH + 'px';
 
-      var canvasN = 128;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var canvasN = Math.max(320, Math.round(geom.plotW * dpr));
       if (regionCanvas.width !== canvasN || regionCanvas.height !== canvasN) {
         regionCanvas.width = canvasN;
         regionCanvas.height = canvasN;
         lastCanvasSig = '';
+        cachedVoronoiImg = null;
       }
 
       plotClipRect.setAttribute('x', String(geom.plotX));
@@ -1909,9 +2194,7 @@
       plotBorder.setAttribute('height', String(geom.plotH));
 
       topTitleEl.setAttribute('x', String(geom.plotX));
-      topTitleEl.setAttribute('y', String(geom.plotY - 8));
-      topNoteEl.setAttribute('x', String(geom.plotX + geom.plotW));
-      topNoteEl.setAttribute('y', String(geom.plotY - 8));
+      topTitleEl.setAttribute('y', String(geom.plotY - 6));
       xAxisTitleEl.setAttribute('x', String(geom.plotX + geom.plotW / 2));
       xAxisTitleEl.setAttribute('y', String(geom.plotY + geom.plotH + 36));
 
@@ -1936,10 +2219,11 @@
     }
 
     // ------------------------------------------------------------------
-    // 7. Voronoi territory canvas (lightweight, exact in scaled [0,1])
+    // 7. Voronoi territory canvas (antialiased perpendicular-bisector borders)
     // ------------------------------------------------------------------
     var lastCanvasSig = '';
-    var canvasGridBuf = new Uint8Array(128 * 128);
+    var cachedVoronoiImg = null;
+    var pairDistBuf = new Float32Array(25);
 
     function drawVoronoi(centres, theme, alpha) {
       if (alpha <= 0.01) {
@@ -1947,55 +2231,77 @@
         return;
       }
       regionCanvas.style.opacity = alpha.toFixed(3);
-      var sigParts = [theme, String(centres.length)];
-      for (var s = 0; s < centres.length; s++) {
-        sigParts.push(centres[s].tx.toFixed(3) + ',' + centres[s].cy.toFixed(3));
+      var k = centres.length;
+      var n = regionCanvas.width;
+      var sigParts = [theme, String(n), String(k)];
+      for (var s = 0; s < k; s++) {
+        sigParts.push(centres[s].tx.toFixed(4) + ',' + centres[s].cy.toFixed(4));
       }
       var sig = sigParts.join('|');
       if (sig === lastCanvasSig) return;
       lastCanvasSig = sig;
 
-      var n = regionCanvas.width;
       var ctx = regionCanvas.getContext('2d');
-      var img = ctx.createImageData(n, n);
-      var data = img.data;
+      if (!cachedVoronoiImg || cachedVoronoiImg.width !== n || cachedVoronoiImg.height !== n) {
+        cachedVoronoiImg = ctx.createImageData(n, n);
+      }
+      var data = cachedVoronoiImg.data;
       var pal = PALETTES[theme];
       var edge = pal.edge;
+      var edgeBaseA = edge[3] / 255;
 
+      for (var a = 0; a < k; a++) {
+        for (var b = 0; b < k; b++) {
+          pairDistBuf[a * k + b] = Math.hypot(centres[a].tx - centres[b].tx, centres[a].cy - centres[b].cy);
+        }
+      }
+
+      var invN = 1 / n;
+      var edgeHalfW = 1.3;
       for (var r = 0; r < n; r++) {
-        var cy = 1 - (r + 0.5) / n;
+        var cy = 1 - (r + 0.5) * invN;
+        var rowOff = r * n * 4;
         for (var c = 0; c < n; c++) {
-          var tx = (c + 0.5) / n;
+          var tx = (c + 0.5) * invN;
           var bestIdx = 0;
           var bestD2 = Infinity;
-          for (var g = 0; g < centres.length; g++) {
+          var secondIdx = 0;
+          var secondD2 = Infinity;
+          for (var g = 0; g < k; g++) {
             var dx = tx - centres[g].tx;
             var dy = cy - centres[g].cy;
             var d2 = dx * dx + dy * dy;
             if (d2 < bestD2) {
+              secondD2 = bestD2;
+              secondIdx = bestIdx;
               bestD2 = d2;
               bestIdx = g;
+            } else if (d2 < secondD2) {
+              secondD2 = d2;
+              secondIdx = g;
             }
           }
-          canvasGridBuf[r * n + c] = bestIdx;
-        }
-      }
-
-      for (var r2 = 0; r2 < n; r2++) {
-        for (var c2 = 0; c2 < n; c2++) {
-          var idx = r2 * n + c2;
-          var v = canvasGridBuf[idx];
-          var isEdge =
-            (c2 + 1 < n && canvasGridBuf[idx + 1] !== v) ||
-            (r2 + 1 < n && canvasGridBuf[idx + n] !== v);
-          var p = idx * 4;
-          if (isEdge) {
-            data[p] = edge[0];
-            data[p + 1] = edge[1];
-            data[p + 2] = edge[2];
-            data[p + 3] = edge[3];
+          var p = rowOff + c * 4;
+          var gc = pal.groups[bestIdx];
+          var edgeCov = 0;
+          if (k > 1) {
+            var pDist = pairDistBuf[bestIdx * k + secondIdx];
+            if (pDist > 1e-6) {
+              var distPx = ((secondD2 - bestD2) / (2 * pDist)) * n;
+              if (distPx < edgeHalfW) {
+                edgeCov = 1 - distPx / edgeHalfW;
+              }
+            }
+          }
+          if (edgeCov > 0) {
+            var ea = edgeBaseA * edgeCov;
+            var fa = (gc.tintA / 255) * (1 - ea);
+            var outA = ea + fa;
+            data[p] = Math.round((edge[0] * ea + gc.fill[0] * fa) / outA);
+            data[p + 1] = Math.round((edge[1] * ea + gc.fill[1] * fa) / outA);
+            data[p + 2] = Math.round((edge[2] * ea + gc.fill[2] * fa) / outA);
+            data[p + 3] = Math.round(outA * 255);
           } else {
-            var gc = pal.groups[v];
             data[p] = gc.fill[0];
             data[p + 1] = gc.fill[1];
             data[p + 2] = gc.fill[2];
@@ -2003,7 +2309,7 @@
           }
         }
       }
-      ctx.putImageData(img, 0, 0);
+      ctx.putImageData(cachedVoronoiImg, 0, 0);
     }
 
     // ------------------------------------------------------------------
@@ -2015,9 +2321,11 @@
     var lastFrameTs = null;
     var userK = null;
     var userStart = null;
+    var compareGhost = false;
     var selectedGroup = null;
     var lastRenderedState = null;
     var lastDotsCoords = [];
+    var lastSwitchedIndices = [];
 
     function dotTargetColor(day, groupIdx, pal) {
       if (groupIdx === null || groupIdx === undefined || groupIdx < 0) {
@@ -2029,7 +2337,7 @@
 
     function render(rawT) {
       currentT = clamp(rawT, 0, DURATION);
-      var s = computeState(currentT, userK, userStart);
+      var s = computeState(currentT, userK, userStart, compareGhost);
       lastRenderedState = s;
       var theme = getTheme();
       var pal = PALETTES[theme];
@@ -2044,43 +2352,93 @@
         }
       }
 
-      if (activeGrp === null) {
+      // Compute exact group dot averages when assignments exist
+      var grpCounts = new Array(s.k);
+      var grpSumT = new Array(s.k);
+      var grpSumC = new Array(s.k);
+      for (var gg = 0; gg < s.k; gg++) {
+        grpCounts[gg] = 0;
+        grpSumT[gg] = 0;
+        grpSumC[gg] = 0;
+      }
+      if (s.assignments !== null) {
+        for (var fi = 0; fi < DAYS.length; fi++) {
+          var ag = s.assignments[fi];
+          grpCounts[ag] += 1;
+          grpSumT[ag] += DAYS[fi].tx;
+          grpSumC[ag] += DAYS[fi].cy;
+        }
+      }
+
+      // Toggle top formula line between goal / assign / move / centre
+      var isAssignStep = s.subPhase === 'assign';
+      var isMoveStep = s.subPhase === 'move';
+      var gInk = activeGrp !== null ? pal.groups[activeGrp].inkVar : 'var(--site-accent)';
+      if (s.phase === 'fade' || s.phase === 'drop' || s.phase === 'diff_intro') {
+        eqLhs.textContent = 'goal';
+        eqOp.textContent = '=';
+        eqRhs.textContent = 'assign nearest \u2192 move to average';
         eqLhs.style.color = 'var(--site-accent)';
+      } else if (isAssignStep) {
+        eqLhs.textContent = 'assign';
+        eqOp.textContent = ':';
+        eqRhs.textContent = 'nearest centre';
+        eqLhs.style.color = gInk;
+      } else if (isMoveStep) {
+        eqLhs.textContent = 'move';
+        eqOp.textContent = ':';
+        eqRhs.textContent = 'centre = average of its dots';
+        eqLhs.style.color = gInk;
+      } else {
+        eqLhs.textContent = 'centre';
+        eqOp.textContent = '=';
+        eqRhs.textContent = 'average of its dots';
+        eqLhs.style.color = gInk;
+      }
+
+      if (activeGrp === null) {
         valGroup.textContent = 'Group \u2014';
         valGroup.style.color = 'var(--site-ink)';
+        valKT.textContent = 'temp';
+        valKC.textContent = 'cloud';
         valAvgT.textContent = '\u2014';
         valAvgC.textContent = '\u2014';
       } else {
         var gInfo = pal.groups[activeGrp];
-        var cnt = 0;
-        var sumT = 0;
-        var sumC = 0;
-        for (var fi = 0; fi < DAYS.length; fi++) {
-          if (s.assignments[fi] === activeGrp) {
-            cnt += 1;
-            sumT += DAYS[fi].tx;
-            sumC += DAYS[fi].cy;
-          }
+        var cnt = grpCounts[activeGrp];
+        var cueSym = '';
+        if (s.k >= 4) {
+          if (activeGrp === 3) cueSym = ' \u25c7';
+          else if (activeGrp === 4) cueSym = ' \u25a1';
         }
-        eqLhs.style.color = gInfo.inkVar;
-        valGroup.textContent = 'G' + (activeGrp + 1) + ' \u00b7 ' + cnt + (cnt === 1 ? ' dot' : ' dots');
+        valGroup.textContent = 'G' + (activeGrp + 1) + cueSym + ' \u00b7 ' + cnt + (cnt === 1 ? ' dot' : ' dots');
         valGroup.style.color = gInfo.inkVar;
-        valAvgT.textContent = cnt > 0 ? fmtNum(sumT / cnt, 2) : fmtNum(s.centres[activeGrp].tx, 2);
-        valAvgC.textContent = cnt > 0 ? fmtNum(sumC / cnt, 2) : fmtNum(s.centres[activeGrp].cy, 2);
+        if (isMoveStep) {
+          valKT.textContent = 'target temp';
+          valKC.textContent = 'target cloud';
+        } else if (isAssignStep) {
+          valKT.textContent = 'avg temp';
+          valKC.textContent = 'avg cloud';
+        } else {
+          valKT.textContent = 'temp';
+          valKC.textContent = 'cloud';
+        }
+        valAvgT.textContent = cnt > 0 ? fmtNum(grpSumT[activeGrp] / cnt, 2) : fmtNum(s.centres[activeGrp].tx, 2);
+        valAvgC.textContent = cnt > 0 ? fmtNum(grpSumC[activeGrp] / cnt, 2) : fmtNum(s.centres[activeGrp].cy, 2);
       }
 
       // Caption & meta
       captionEl.textContent = s.caption;
-      stepMetaEl.textContent = s.manualMode
-        ? 'Explore'
-        : ('Step ' + (s.stepIndex + 1) + '/' + STEPS.length);
+      stepMetaEl.textContent = s.compareMode
+        ? 'Compare'
+        : (s.manualMode ? 'Explore' : ('Step ' + (s.stepIndex + 1) + '/' + STEPS.length));
 
       // Part buttons
       partBtn1.setAttribute('aria-pressed', s.part === 1 ? 'true' : 'false');
       partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
       partBtn3.setAttribute('aria-pressed', s.part === 3 ? 'true' : 'false');
 
-      // Total squared distance meter
+      // Total squared distance meter (one global scale across K = 2..5)
       if (s.sse === null) {
         sseFill.style.width = '0%';
         sseBar.setAttribute('aria-valuenow', '0');
@@ -2095,8 +2453,8 @@
       }
 
       ghostNote.hidden = !s.showGhost;
-      if (s.phase === 'diff_end') {
-        stageStatusEl.textContent = 'A: ' + RUN_A.finalSse.toFixed(3) + '  B: ' + RUN_B.finalSse.toFixed(3);
+      if (s.phase === 'diff_end' || s.compareMode) {
+        stageStatusEl.textContent = 'A: ' + RUN_A.finalSse.toFixed(3) + ' \u00b7 B: ' + RUN_B.finalSse.toFixed(3);
       } else if (s.phase === 'fade') {
         stageStatusEl.textContent = s.fadeU < 0.5 ? 'Past labels' : '40 grey days';
       } else if (s.phase === 'drop' || s.phase === 'diff_intro') {
@@ -2104,12 +2462,10 @@
       } else if (s.phase === 'settled') {
         stageStatusEl.textContent = 'Settled';
       } else if (s.phase === 'explore') {
-        stageStatusEl.textContent = s.run.iterations.length + ' rounds';
+        stageStatusEl.textContent = 'Start ' + s.startId + ' \u00b7 ' + s.run.iterations.length + (s.run.iterations.length === 1 ? ' round' : ' rounds');
       } else {
-        stageStatusEl.textContent = 'Start ' + s.startId + ' \u00b7 R' + (s.iterIdx + 1);
+        stageStatusEl.textContent = 'Start ' + s.startId + ' \u00b7 Round ' + (s.iterIdx + 1);
       }
-
-      topNoteEl.textContent = s.noteText;
 
       // Voronoi canvas
       drawVoronoi(s.centres, theme, s.showRegions ? s.regionsAlpha : 0);
@@ -2157,6 +2513,36 @@
         trailLayer.style.opacity = '0';
       }
 
+      // Target average crosshairs (+) during assign / move steps
+      if (s.showAvgCrosshairs && s.assignments !== null) {
+        avgCrosshairsLayer.style.visibility = 'visible';
+        avgCrosshairsLayer.style.opacity = '0.72';
+        var arm = 6;
+        for (var xhi = 0; xhi < 5; xhi++) {
+          var xhn = avgCrosshairNodes[xhi];
+          if (xhi < s.k && grpCounts[xhi] > 0) {
+            var mx = px(grpSumT[xhi] / grpCounts[xhi]);
+            var my = py(grpSumC[xhi] / grpCounts[xhi]);
+            xhn.g.style.display = '';
+            xhn.h.setAttribute('x1', (mx - arm).toFixed(1));
+            xhn.h.setAttribute('x2', (mx + arm).toFixed(1));
+            xhn.h.setAttribute('y1', my.toFixed(1));
+            xhn.h.setAttribute('y2', my.toFixed(1));
+            xhn.h.setAttribute('stroke', pal.groups[xhi].inkVar);
+            xhn.v.setAttribute('x1', mx.toFixed(1));
+            xhn.v.setAttribute('x2', mx.toFixed(1));
+            xhn.v.setAttribute('y1', (my - arm).toFixed(1));
+            xhn.v.setAttribute('y2', (my + arm).toFixed(1));
+            xhn.v.setAttribute('stroke', pal.groups[xhi].inkVar);
+          } else {
+            xhn.g.style.display = 'none';
+          }
+        }
+      } else {
+        avgCrosshairsLayer.style.visibility = 'hidden';
+        avgCrosshairsLayer.style.opacity = '0';
+      }
+
       // Assignment rays
       var raysVis = s.showRays && s.raysAlpha > 0.02 && s.assignments !== null;
       raysLayer.style.visibility = raysVis ? 'visible' : 'hidden';
@@ -2164,7 +2550,14 @@
 
       // Move/recolour the EXACT SAME 40 dot DOM nodes (never recreated!)
       var dotR = geom.compact ? 4.5 : 5.2;
+      var ringR = dotR + 3.1;
+      var showCues = s.k >= 4 && s.assignments !== null && !s.showDiffRings;
+      var cueDia = dotR + 2.5;
+      var cueSq = dotR + 1.5;
+      var anyRings = false;
+      var anyCues = false;
       lastDotsCoords = [];
+      lastSwitchedIndices = [];
       for (var i = 0; i < DAYS.length; i++) {
         var d = DAYS[i];
         var xPos = px(d.tx);
@@ -2194,6 +2587,51 @@
         dot.setAttribute('fill', fillCol);
         dot.setAttribute('stroke', strokeCol);
 
+        var switched = s.prevAssignments !== null && grp !== null && s.prevAssignments[i] !== grp;
+        if (switched) lastSwitchedIndices.push(i);
+
+        // Non-colour shape cue for groups 4 (diamond) and 5 (square) when K >= 4
+        var cueEl = dotCueNodes[i];
+        if (showCues && (grp === 3 || grp === 4)) {
+          anyCues = true;
+          cueEl.style.display = '';
+          if (grp === 3) {
+            cueEl.setAttribute('data-cue', 'diamond');
+            cueEl.setAttribute('d',
+              'M' + xPos.toFixed(1) + ',' + (yPos - cueDia).toFixed(1) +
+              ' L' + (xPos + cueDia).toFixed(1) + ',' + yPos.toFixed(1) +
+              ' L' + xPos.toFixed(1) + ',' + (yPos + cueDia).toFixed(1) +
+              ' L' + (xPos - cueDia).toFixed(1) + ',' + yPos.toFixed(1) + ' Z'
+            );
+            cueEl.setAttribute('stroke', pal.groups[3].inkVar);
+          } else {
+            cueEl.setAttribute('data-cue', 'square');
+            cueEl.setAttribute('d',
+              'M' + (xPos - cueSq).toFixed(1) + ',' + (yPos - cueSq).toFixed(1) +
+              ' L' + (xPos + cueSq).toFixed(1) + ',' + (yPos - cueSq).toFixed(1) +
+              ' L' + (xPos + cueSq).toFixed(1) + ',' + (yPos + cueSq).toFixed(1) +
+              ' L' + (xPos - cueSq).toFixed(1) + ',' + (yPos + cueSq).toFixed(1) + ' Z'
+            );
+            cueEl.setAttribute('stroke', pal.groups[4].inkVar);
+          }
+        } else {
+          cueEl.style.display = 'none';
+        }
+
+        // Spotlight outer ring for switched dots (assign) or A-vs-B diffs (diff_end)
+        var sRing = spotlightRingNodes[i];
+        var isDiffDot = s.showDiffRings && DIFF_AB.mask[i];
+        if (switched || isDiffDot) {
+          anyRings = true;
+          sRing.style.display = '';
+          sRing.setAttribute('cx', xPos.toFixed(1));
+          sRing.setAttribute('cy', yPos.toFixed(1));
+          sRing.setAttribute('r', ringR.toFixed(1));
+          sRing.setAttribute('data-kind', isDiffDot ? 'diff' : 'switched');
+        } else {
+          sRing.style.display = 'none';
+        }
+
         if (raysVis && grp !== null) {
           var rc = s.centres[grp];
           var ray = rayNodes[i];
@@ -2201,7 +2639,6 @@
           ray.setAttribute('y1', yPos.toFixed(1));
           ray.setAttribute('x2', px(rc.tx).toFixed(1));
           ray.setAttribute('y2', py(rc.cy).toFixed(1));
-          var switched = s.prevAssignments !== null && s.prevAssignments[i] !== grp;
           ray.setAttribute('stroke', switched ? pal.groups[grp].fillVar : 'var(--km-ray)');
           ray.setAttribute('stroke-width', switched ? '1.8' : '1.0');
         }
@@ -2220,6 +2657,8 @@
           group: grp
         });
       }
+      dotCuesLayer.style.visibility = anyCues ? 'visible' : 'hidden';
+      spotlightRingsLayer.style.visibility = anyRings ? 'visible' : 'hidden';
 
       // Centre badges (1..K)
       if (s.showCentres) {
@@ -2231,6 +2670,7 @@
             var cen = s.centres[ci];
             var cgInfo = pal.groups[ci];
             cn.g.style.display = '';
+            cn.g.setAttribute('tabindex', '0');
             cn.g.setAttribute(
               'transform',
               'translate(' + px(cen.tx).toFixed(1) + ',' + py(cen.cy).toFixed(1) + ') scale(' + s.centreScale.toFixed(3) + ')'
@@ -2238,15 +2678,22 @@
             cn.body.setAttribute('stroke', cgInfo.fillVar);
             cn.lbl.setAttribute('fill', cgInfo.inkVar);
             var isSpot = activeGrp === ci && s.assignments !== null;
+            cn.g.setAttribute('aria-pressed', isSpot ? 'true' : 'false');
             cn.halo.setAttribute('stroke', cgInfo.fillVar);
             cn.halo.setAttribute('opacity', isSpot ? '0.55' : '0');
           } else {
             cn.g.style.display = 'none';
+            cn.g.setAttribute('tabindex', '-1');
+            cn.g.setAttribute('aria-pressed', 'false');
           }
         }
       } else {
         centresLayer.style.visibility = 'hidden';
         centresLayer.style.opacity = '0';
+        for (var ci2 = 0; ci2 < 5; ci2++) {
+          centreNodes[ci2].g.setAttribute('tabindex', '-1');
+          centreNodes[ci2].g.setAttribute('aria-pressed', 'false');
+        }
       }
 
       // Controls sync
@@ -2295,6 +2742,7 @@
     function startPlayback() {
       userK = null;
       userStart = null;
+      compareGhost = false;
       selectedGroup = null;
       if (currentT >= DURATION - 0.001) {
         currentT = 0;
@@ -2318,6 +2766,7 @@
       stopPlayback();
       userK = null;
       userStart = null;
+      compareGhost = false;
       selectedGroup = null;
       render(clamp(targetT, 0, DURATION));
     }
@@ -2326,6 +2775,7 @@
       stopPlayback();
       userK = null;
       userStart = null;
+      compareGhost = false;
       selectedGroup = null;
       var found = findStep(currentT);
       var targetIdx = clamp(found.index + dir, 0, STEPS.length - 1);
@@ -2342,6 +2792,7 @@
     btnRestart.addEventListener('click', function () {
       userK = null;
       userStart = null;
+      compareGhost = false;
       selectedGroup = null;
       if (isReducedMotion()) {
         stopPlayback();
@@ -2368,9 +2819,10 @@
 
     kSlider.addEventListener('input', function () {
       stopPlayback();
+      compareGhost = false;
       userK = clampK(kSlider.value);
       if (userStart === null) {
-        userStart = lastRenderedState ? lastRenderedState.startId : 'A';
+        userStart = lastRenderedState ? lastRenderedState.startId : BETTER_START_ID;
       }
       if (selectedGroup !== null && selectedGroup >= userK) {
         selectedGroup = 0;
@@ -2378,23 +2830,27 @@
       render(STEPS[chooseKIdx].start);
     });
 
-    btnStartA.addEventListener('click', function () {
+    function onStartClick(which) {
       stopPlayback();
-      userStart = 'A';
-      if (userK === null) {
-        userK = lastRenderedState ? lastRenderedState.k : 3;
+      selectedGroup = null;
+      var inPart2 = lastRenderedState && lastRenderedState.part === 2 && (userK === null || userK === 3);
+      if (inPart2) {
+        compareGhost = true;
+        userK = 3;
+        userStart = which;
+        render(STEPS[diffEndIdx].start);
+      } else {
+        compareGhost = false;
+        userStart = which;
+        if (userK === null) {
+          userK = lastRenderedState ? lastRenderedState.k : 3;
+        }
+        render(STEPS[chooseKIdx].start);
       }
-      render(STEPS[chooseKIdx].start);
-    });
+    }
 
-    btnStartB.addEventListener('click', function () {
-      stopPlayback();
-      userStart = 'B';
-      if (userK === null) {
-        userK = lastRenderedState ? lastRenderedState.k : 3;
-      }
-      render(STEPS[chooseKIdx].start);
-    });
+    btnStartA.addEventListener('click', function () { onStartClick('A'); });
+    btnStartB.addEventListener('click', function () { onStartClick('B'); });
 
     document.addEventListener('keydown', function (e) {
       var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
@@ -2470,7 +2926,7 @@
     }
 
     function buildSnapshot() {
-      var s = lastRenderedState || computeState(currentT, userK, userStart);
+      var s = lastRenderedState || computeState(currentT, userK, userStart, compareGhost);
       return {
         t: Number(s.t.toFixed(6)),
         playing: playing,
@@ -2479,6 +2935,7 @@
         stepIndex: s.stepIndex,
         part: s.part,
         phase: s.phase,
+        subPhase: s.subPhase,
         caption: s.caption,
         stock: STOCK,
         theme: getTheme(),
@@ -2487,16 +2944,24 @@
         startId: s.startId,
         iterIdx: s.iterIdx,
         manualMode: s.manualMode,
+        compareMode: s.compareMode,
         showCentres: s.showCentres,
         showRegions: s.showRegions,
         showGhost: s.showGhost,
         sse: s.sse,
+        sseMax: s.sseMax,
         centres: s.centres.map(function (c, i) {
           return { index: i, tx: c.tx, cy: c.cy, count: c.count };
         }),
         assignments: s.assignments ? s.assignments.slice() : null,
+        switchedIndices: lastSwitchedIndices.slice(),
+        diffAbIndices: DIFF_AB.indices.slice(),
         formula: {
+          lhs: eqLhs.textContent,
+          rhs: eqRhs.textContent,
           groupText: valGroup.textContent,
+          tempLabel: valKT.textContent,
+          cloudLabel: valKC.textContent,
           tempText: valAvgT.textContent,
           cloudText: valAvgC.textContent
         },
@@ -2527,20 +2992,24 @@
         stopPlayback();
         userK = null;
         userStart = null;
+        compareGhost = false;
         selectedGroup = null;
         render(clamp(Number(t) || 0, 0, DURATION));
         return buildSnapshot();
       },
       setK: function (k) {
         stopPlayback();
+        compareGhost = false;
         userK = clampK(k);
-        if (userStart === null) userStart = 'A';
+        if (userStart === null) userStart = BETTER_START_ID;
         if (selectedGroup !== null && selectedGroup >= userK) selectedGroup = 0;
         render(STEPS[chooseKIdx].start);
         return buildSnapshot();
       },
       setStart: function (which) {
         stopPlayback();
+        compareGhost = false;
+        selectedGroup = null;
         userStart = which === 'B' ? 'B' : 'A';
         if (userK === null) userK = 3;
         render(STEPS[chooseKIdx].start);

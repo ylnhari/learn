@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import itertools
 import math
 import mimetypes
 import re
@@ -703,22 +704,69 @@ async def check_viewport_theme(
         if active_theme != theme:
             errors.append(f"[{label}] expected theme={theme!r}, got {active_theme!r}")
 
-        # Desktop map width must be >= 450px and no side text panel
+        # Desktop map width must be >= 450px, 1:1 square, no side panel, and full main UI fits 1280x720
         if width == 1280:
             layout = await page.evaluate(
                 """() => {
                   const border = document.getElementById('plot-border');
                   const br = border ? border.getBoundingClientRect() : { width: 0, height: 0 };
-                  const hasSidePanel = Boolean(document.getElementById('side-panel'));
-                  return { plotW: br.width, plotH: br.height, hasSidePanel };
+                  const main = document.querySelector('main');
+                  const mr = main ? main.getBoundingClientRect() : { bottom: 0 };
+                  const controls = document.querySelector('.mlm-controls');
+                  const cr = controls ? controls.getBoundingClientRect() : { bottom: 0 };
+                  const footer = document.querySelector('.site-footer');
+                  let footerSpace = 0;
+                  if (footer) {
+                    const fcs = getComputedStyle(footer);
+                    footerSpace =
+                      footer.getBoundingClientRect().height
+                      + (parseFloat(fcs.marginTop) || 0)
+                      + (parseFloat(fcs.marginBottom) || 0);
+                  }
+                  const canvas = document.getElementById('region-canvas');
+                  return {
+                    plotW: br.width,
+                    plotH: br.height,
+                    hasSidePanel: Boolean(document.getElementById('side-panel')),
+                    hasTopNote: Boolean(document.getElementById('top-note')),
+                    mainBottom: mr.bottom,
+                    controlsBottom: cr.bottom,
+                    scrollH: document.documentElement.scrollHeight,
+                    footerSpace,
+                    canvasW: canvas ? canvas.width : 0
+                  };
                 }"""
             )
             if layout["plotW"] < MIN_DESKTOP_MAP_W:
                 errors.append(
                     f"[{label}] desktop map width {layout['plotW']:.1f}px < {MIN_DESKTOP_MAP_W}px"
                 )
+            if abs(layout["plotW"] - layout["plotH"]) > 2.0:
+                errors.append(
+                    f"[{label}] desktop plot is not square: {layout['plotW']:.1f}x{layout['plotH']:.1f}px"
+                )
             if layout["hasSidePanel"]:
                 errors.append(f"[{label}] unexpected #side-panel present")
+            if layout["hasTopNote"]:
+                errors.append(f"[{label}] duplicate #top-note label still present inside #scene")
+            if layout["mainBottom"] > height + 1:
+                errors.append(
+                    f"[{label}] main content exceeds viewport height: {layout['mainBottom']:.1f}px > {height}px"
+                )
+            if layout["controlsBottom"] > height + 1:
+                errors.append(
+                    f"[{label}] controls clipped past viewport bottom: {layout['controlsBottom']:.1f}px > {height}px"
+                )
+            content_scroll_h = layout["scrollH"] - layout["footerSpace"]
+            if content_scroll_h > height + 1:
+                errors.append(
+                    f"[{label}] desktop vertical overflow (excluding .site-footer): "
+                    f"{content_scroll_h:.1f}px > {height}px (scrollHeight={layout['scrollH']}px)"
+                )
+            if layout["canvasW"] < 320:
+                errors.append(
+                    f"[{label}] Voronoi canvas resolution too low: {layout['canvasW']}px < 320px"
+                )
 
         steps = await page.evaluate("() => window.mlTest.steps")
         sample_points: list[tuple[str, float]] = []
@@ -898,14 +946,155 @@ async def check_math_and_identity(
                     )
                 prev_sse = cur_sse
 
-        # Verify K slider values 2..5 match independent computation
+        # Verify K slider values 2..5 match independent computation & share one global sseMax
+        expected_global_sse_max = 0.0
         for k_val in (2, 3, 4, 5):
             for sid in ("A", "B"):
                 run = await page.evaluate("([k, sid]) => window.mlTest.runKmeans(k, sid)", [k_val, sid])
                 verify_run(label, run, points, errors)
+                expected_global_sse_max = max(expected_global_sse_max, float(run["initialSse"]))
+
+        seen_sse_maxes: set[float] = set()
+        for k_val in (2, 3, 4, 5):
             snap_k = await page.evaluate("(k) => window.mlTest.setK(k)", k_val)
             if int(snap_k["k"]) != k_val or len(snap_k["centres"]) != k_val:
                 errors.append(f"[{label}] setK({k_val}) returned k={snap_k['k']} centres={len(snap_k['centres'])}")
+            s_max = float(snap_k["sseMax"])
+            seen_sse_maxes.add(round(s_max, 9))
+            if abs(s_max - expected_global_sse_max) > 1e-9:
+                errors.append(
+                    f"[{label}] setK({k_val}) sseMax={s_max:.6f} != global max {expected_global_sse_max:.6f}"
+                )
+            bar_val = await page.evaluate(
+                "() => Number(document.getElementById('sse-bar').getAttribute('aria-valuenow'))"
+            )
+            exp_bar = round(max(0.0, min(100.0, (float(snap_k["sse"]) / s_max) * 100.0)))
+            if abs(bar_val - exp_bar) > 1:
+                errors.append(
+                    f"[{label}] setK({k_val}) sse-bar aria-valuenow={bar_val} != expected {exp_bar}"
+                )
+            if k_val >= 4:
+                cue_check = await page.evaluate(
+                    """() => {
+                      const nodes = Array.from(document.querySelectorAll('#dot-cues-layer path.dot-cue'));
+                      return nodes.filter(el => el.style.display !== 'none').length;
+                    }"""
+                )
+                expected_cues = sum(1 for g in snap_k["assignments"] if int(g) in (3, 4))
+                if cue_check != expected_cues:
+                    errors.append(
+                        f"[{label}] setK({k_val}) visible dot cues={cue_check} != expected {expected_cues}"
+                    )
+        if len(seen_sse_maxes) != 1:
+            errors.append(f"[{label}] sseMax varied across K=2..5: {sorted(seen_sse_maxes)}")
+
+        # Scrubber max attribute must match timeline duration
+        scrub_info = await page.evaluate(
+            """() => ({
+              max: parseFloat(document.getElementById('scrubber').getAttribute('max')),
+              dur: window.mlTest.duration
+            })"""
+        )
+        if abs(scrub_info["max"] - scrub_info["dur"]) > 1e-6:
+            errors.append(f"[{label}] scrubber max={scrub_info['max']} != duration={scrub_info['dur']}")
+
+        # Step 8 (diff_start_intro) badges start immediately visible at scale >= 0.6 and are keyboard-accessible
+        step_by_id = {st["id"]: st for st in steps}
+        if "diff_start_intro" in step_by_id:
+            di_start = float(step_by_id["diff_start_intro"]["start"])
+            badge_info = await page.evaluate(
+                """(t) => {
+                  window.mlTest.seek(t);
+                  return Array.from(document.querySelectorAll('#centres-layer g.centre-badge'))
+                    .filter(el => el.style.display !== 'none')
+                    .map(el => ({
+                      transform: el.getAttribute('transform') || '',
+                      tabindex: el.getAttribute('tabindex'),
+                      role: el.getAttribute('role'),
+                      ariaLabel: el.getAttribute('aria-label') || ''
+                    }));
+                }""",
+                di_start,
+            )
+            if len(badge_info) != 3:
+                errors.append(f"[{label}] diff_start_intro expected 3 visible badges at start, got {len(badge_info)}")
+            for b in badge_info:
+                ms = re.search(r"scale\(([\d.]+)\)", b["transform"])
+                sc = float(ms.group(1)) if ms else 0.0
+                if sc < 0.6:
+                    errors.append(f"[{label}] diff_start_intro badge scale={sc:.3f} < 0.6 at step start")
+                if b["tabindex"] != "0" or b["role"] != "button" or not b["ariaLabel"].strip():
+                    errors.append(f"[{label}] centre-badge missing a11y attrs: {b}")
+
+        # Switched-dot spotlight rings & target crosshair checks
+        if "a_assign_1" in step_by_id:
+            a1_mid = (float(step_by_id["a_assign_1"]["start"]) + float(step_by_id["a_assign_1"]["end"])) / 2.0
+            a1_res = await page.evaluate(
+                """(t) => {
+                  const s = window.mlTest.seek(t);
+                  const rings = Array.from(document.querySelectorAll('#spotlight-rings-layer circle.spotlight-ring'))
+                    .filter(el => el.style.display !== 'none' && el.getAttribute('data-kind') === 'switched').length;
+                  return { switched: s.switchedIndices.length, rings, tempLabel: s.formula.tempLabel };
+                }""",
+                a1_mid,
+            )
+            expected_changed = int(run_a["iterations"][1]["changed"])
+            if a1_res["switched"] != expected_changed or a1_res["rings"] != expected_changed:
+                errors.append(
+                    f"[{label}] a_assign_1 switched rings mismatch: snap={a1_res['switched']} dom={a1_res['rings']} expected={expected_changed}"
+                )
+            if "avg" not in a1_res["tempLabel"]:
+                errors.append(f"[{label}] a_assign_1 expected 'avg' formula chip label, got {a1_res['tempLabel']!r}")
+
+        if "a_move_0" in step_by_id:
+            m0_mid = (float(step_by_id["a_move_0"]["start"]) + float(step_by_id["a_move_0"]["end"])) / 2.0
+            m0_res = await page.evaluate(
+                """(t) => {
+                  const s = window.mlTest.seek(t);
+                  const layer = document.getElementById('avg-crosshairs-layer');
+                  const visCount = Array.from(document.querySelectorAll('#avg-crosshairs-layer g.avg-crosshair'))
+                    .filter(el => el.style.display !== 'none').length;
+                  return { vis: layer && layer.style.visibility === 'visible', visCount, tempLabel: s.formula.tempLabel };
+                }""",
+                m0_mid,
+            )
+            if not m0_res["vis"] or m0_res["visCount"] != 3:
+                errors.append(f"[{label}] a_move_0 expected 3 visible avg crosshairs, got {m0_res}")
+            if "target" not in m0_res["tempLabel"]:
+                errors.append(f"[{label}] a_move_0 expected 'target' formula chip label, got {m0_res['tempLabel']!r}")
+
+        # Independent best-permutation A-vs-B diff ring verification + Part 2 Start A/B keeps ghost rings
+        a_final = run_a["finalAssignments"]
+        b_final = run_b["finalAssignments"]
+        best_perm = min(
+            itertools.permutations(range(3)),
+            key=lambda p: sum(1 for x, y in zip(a_final, b_final) if p[x] != y),
+        )
+        expected_diff_idx = [i for i, (x, y) in enumerate(zip(a_final, b_final)) if best_perm[x] != y]
+        if "diff_start_end" in step_by_id:
+            de_mid = (float(step_by_id["diff_start_end"]["start"]) + float(step_by_id["diff_start_end"]["end"])) / 2.0
+            de_res = await page.evaluate(
+                """(t) => {
+                  const s = window.mlTest.seek(t);
+                  const rings = Array.from(document.querySelectorAll('#spotlight-rings-layer circle.spotlight-ring'))
+                    .filter(el => el.style.display !== 'none' && el.getAttribute('data-kind') === 'diff').length;
+                  return { diffIdx: s.diffAbIndices, rings };
+                }""",
+                de_mid,
+            )
+            if de_res["diffIdx"] != expected_diff_idx or de_res["rings"] != len(expected_diff_idx):
+                errors.append(
+                    f"[{label}] diff_start_end diff rings mismatch: snap={de_res['diffIdx']} dom={de_res['rings']} expected={expected_diff_idx}"
+                )
+            # Clicking Start A and Start B while in Part 2 must keep part=2 and showGhost=true
+            await page.click("#btn-start-a")
+            snap_pa = await page.evaluate("() => window.mlTest.snapshot()")
+            if snap_pa["part"] != 2 or not snap_pa["showGhost"] or snap_pa["startId"] != "A":
+                errors.append(f"[{label}] Part 2 Start A click lost compare mode: part={snap_pa['part']} showGhost={snap_pa['showGhost']}")
+            await page.click("#btn-start-b")
+            snap_pb = await page.evaluate("() => window.mlTest.snapshot()")
+            if snap_pb["part"] != 2 or not snap_pb["showGhost"] or snap_pb["startId"] != "B":
+                errors.append(f"[{label}] Part 2 Start B click lost compare mode: part={snap_pb['part']} showGhost={snap_pb['showGhost']}")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:
