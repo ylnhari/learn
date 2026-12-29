@@ -6,134 +6,212 @@
   <title>How the KV cache saves work</title>
   <meta name="description" content="A 3D side-by-side explanation of how KV cache avoids remaking past notes while writing text word by word.">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script src="../../assets/site.js"></script>
   <style>
-    /* Default: dramatic dark warm studio stage (inspired by high-contrast cinema lighting) */
+    /* Default: clean airy light studio theme (matches assets/site.css so system-light matches the top bar!) */
     :root {
-      --bg-0: #060402;
-      --bg-1: #0e0905;
-      --bg-2: #1c1208;
-      --surface: rgba(20, 14, 9, 0.90);
-      --surface-solid: #140e09;
-      --surface-alt: #1e150d;
-      --border: rgba(245, 184, 65, 0.22);
-      --border-strong: rgba(245, 184, 65, 0.42);
-      --divider: rgba(245, 184, 65, 0.20);
-      --ink: #fbf4e4;
-      --ink-muted: #d2c1a6;
-      --ink-soft: #b39f82;
+      --bg-0: #f2efe9;
+      --bg-1: #eae6de;
+      --bg-2: #e0dbd1;
+      --surface: rgba(255, 254, 251, 0.96);
+      --surface-solid: #fffefb;
+      --surface-alt: #f1eee7;
+      --border: rgba(45, 40, 34, 0.14);
+      --border-strong: rgba(45, 40, 34, 0.30);
+      --divider: rgba(45, 40, 34, 0.14);
+      --ink: #1c1a17;
+      --ink-muted: #4b463f;
+      --ink-soft: #5f5951;
 
-      /* Deep saturated semantic pair matching 3D matte slice faces (>= 6.5:1 with white text!) */
-      --made: #a8350d;
-      --made-hot: #e0612d;
-      --made-bg: rgba(168, 53, 13, 0.28);
-      --made-border: #e0612d;
-      --made-ink: #ffe9dc;
+      /* Calmer, balanced semantic pair (>= 5.8:1 with white text!) */
+      --made: #b04825;
+      --made-hot: #c95830;
+      --made-bg: #fcefe9;
+      --made-border: #b04825;
+      --made-ink: #6e2810;
 
-      --kept: #0f5666;
-      --kept-text: #72d2e8;
-      --kept-bg: rgba(15, 86, 102, 0.30);
-      --kept-border: #55bdd4;
+      --kept: #1c6270;
+      --kept-text: #154e5a;
+      --kept-bg: #e8f3f5;
+      --kept-border: #1c6270;
 
-      /* Slice end caps: K (deep cobalt) and V (deep plum) */
-      --k-col: #2b3fa6;
-      --k-text: #9db0ff;
-      --v-col: #8c1f5d;
-      --v-text: #ff9dd0;
+      /* Slice end caps: calm cobalt K and calm dusty plum V */
+      --k-col: #3b50a8;
+      --k-text: #2a3c85;
+      --v-col: #8c3063;
+      --v-text: #70214d;
 
       /* Tossed waste accent */
-      --waste-ink: #ff8a9b;
-      --waste-bg: rgba(74, 34, 36, 0.92);
-      --waste-border: rgba(255, 138, 155, 0.65);
+      --waste-ink: #8f1d38;
+      --waste-bg: #faedf0;
+      --waste-border: rgba(143, 29, 56, 0.48);
 
       /* Read highlight */
-      --gold: #f5b841;
-      --gold-hot: #ffe49a;
+      --gold: #b87a14;
+      --gold-hot: #7c4d00;
 
       /* Words */
-      --given-bg: rgba(255, 240, 210, 0.09);
-      --given-border: rgba(245, 184, 65, 0.34);
-      --given-ink: #fbf4e4;
-      --placeholder-border: rgba(245, 184, 65, 0.24);
-      --placeholder-bg: rgba(255, 244, 228, 0.03);
+      --given-bg: #ebe7df;
+      --given-border: #a39b8f;
+      --given-ink: #1e1b17;
+      --placeholder-border: rgba(45, 40, 34, 0.24);
+      --placeholder-bg: rgba(45, 40, 34, 0.03);
 
       /* Controls */
-      --focus: #ffe49a;
-      --btn-bg: rgba(30, 21, 13, 0.92);
-      --btn-hover: rgba(245, 184, 65, 0.16);
-      --btn-active: rgba(245, 184, 65, 0.28);
-      --btn-primary-bg: #f5b841;
-      --btn-primary-ink: #120b03;
-      --btn-primary-hover: #ffd166;
-      --track-bg: rgba(251, 244, 228, 0.18);
+      --focus: #0f62fe;
+      --btn-bg: #ffffff;
+      --btn-hover: #f2efe9;
+      --btn-active: #e5e0d6;
+      --btn-primary-bg: #1c1a17;
+      --btn-primary-ink: #ffffff;
+      --btn-primary-hover: #332f29;
+      --track-bg: rgba(28, 26, 23, 0.14);
 
       --stage-bg:
-        radial-gradient(ellipse 75% 58% at 50% 42%, rgba(217, 119, 6, 0.18) 0%, rgba(120, 53, 15, 0.07) 42%, transparent 74%),
-        radial-gradient(ellipse 95% 55% at 50% 102%, rgba(245, 184, 65, 0.12) 0%, transparent 56%),
-        linear-gradient(180deg, #0b0704 0%, #120b06 58%, #070503 100%);
+        radial-gradient(ellipse 80% 62% at 50% 40%, rgba(255, 255, 255, 0.94) 0%, rgba(238, 234, 226, 0.58) 56%, transparent 82%),
+        linear-gradient(180deg, #faf8f4 0%, #efece5 62%, #e6e1d7 100%);
+
+      /* Surfaces & shadows (light defaults) */
+      --playfield-shadow: 0 8px 28px rgba(32, 24, 14, 0.10);
+      --title-shadow: none;
+      --callout-shadow: 0 4px 16px rgba(28, 22, 14, 0.10);
+      --callout-k-border: rgba(48, 68, 168, 0.48);
+      --callout-v-border: rgba(138, 38, 95, 0.48);
+      --kept-shadow: none;
+      --mem-shadow: 0 6px 24px rgba(28, 22, 14, 0.12);
 
       --display: "Bahnschrift Condensed", "DIN Condensed", "Franklin Gothic Heavy", "Impact", "Arial Narrow", sans-serif;
       --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-      color-scheme: dark;
+      color-scheme: light;
     }
 
-    /* Light theme ONLY when explicitly set via data-theme="light" */
-    :root[data-theme="light"] {
-      --bg-0: #efeae0;
-      --bg-1: #e8e1d4;
-      --bg-2: #ded5c4;
-      --surface: rgba(252, 250, 245, 0.94);
-      --surface-solid: #fcfaf5;
-      --surface-alt: #f0ebe0;
-      --border: rgba(45, 36, 24, 0.16);
-      --border-strong: rgba(45, 36, 24, 0.34);
-      --divider: rgba(45, 36, 24, 0.16);
-      --ink: #161310;
-      --ink-muted: #423c34;
-      --ink-soft: #574f45;
+    /* Calm, airy dark studio stage when OS prefers dark (without explicit light) OR data-theme="dark" */
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-0: #111016;
+        --bg-1: #17161e;
+        --bg-2: #201f29;
+        --surface: rgba(25, 24, 32, 0.92);
+        --surface-solid: #191820;
+        --surface-alt: #23222c;
+        --border: rgba(226, 214, 194, 0.18);
+        --border-strong: rgba(226, 214, 194, 0.34);
+        --divider: rgba(226, 214, 194, 0.16);
+        --ink: #f7f4ee;
+        --ink-muted: #cdc6ba;
+        --ink-soft: #aea699;
 
-      --made: #a8350d;
-      --made-hot: #c94b1a;
-      --made-bg: #fff0e8;
-      --made-border: #a8350d;
-      --made-ink: #6e2408;
+        --made-hot: #df744f;
+        --made-bg: rgba(176, 72, 37, 0.26);
+        --made-border: #df744f;
+        --made-ink: #ffeae2;
 
-      --kept: #0f5666;
-      --kept-text: #0d4b59;
-      --kept-bg: #e7f3f6;
-      --kept-border: #0f5666;
+        --kept-text: #79cddc;
+        --kept-bg: rgba(28, 98, 112, 0.26);
+        --kept-border: #5eb8c8;
 
-      --k-col: #2b3fa6;
-      --k-text: #22338a;
-      --v-col: #8c1f5d;
-      --v-text: #70164a;
+        --k-text: #a5b6ff;
+        --v-text: #f5a0ce;
 
-      --waste-ink: #8f1232;
-      --waste-bg: #fcecf0;
-      --waste-border: rgba(143, 18, 50, 0.55);
+        --waste-ink: #ff9aa8;
+        --waste-bg: rgba(74, 42, 46, 0.92);
+        --waste-border: rgba(255, 154, 168, 0.58);
 
-      --gold: #c97a08;
-      --gold-hot: #8a4b00;
+        --gold: #eab95c;
+        --gold-hot: #f9dfa0;
 
-      --given-bg: #e5e0d5;
-      --given-border: #9a9080;
-      --given-ink: #1b1713;
-      --placeholder-border: rgba(45, 36, 24, 0.25);
-      --placeholder-bg: rgba(45, 36, 24, 0.04);
+        --given-bg: rgba(247, 244, 238, 0.08);
+        --given-border: rgba(226, 214, 194, 0.30);
+        --given-ink: #f7f4ee;
+        --placeholder-border: rgba(226, 214, 194, 0.24);
+        --placeholder-bg: rgba(247, 244, 238, 0.03);
 
-      --focus: #0f62fe;
-      --btn-bg: #ffffff;
-      --btn-hover: #f0ebe0;
-      --btn-active: #e2dacb;
-      --btn-primary-bg: #181410;
-      --btn-primary-ink: #ffffff;
-      --btn-primary-hover: #302820;
-      --track-bg: rgba(22, 19, 16, 0.16);
+        --focus: #f9dfa0;
+        --btn-bg: rgba(34, 33, 43, 0.94);
+        --btn-hover: rgba(234, 185, 92, 0.16);
+        --btn-active: rgba(234, 185, 92, 0.26);
+        --btn-primary-bg: #eab95c;
+        --btn-primary-ink: #171410;
+        --btn-primary-hover: #f5cc7a;
+        --track-bg: rgba(247, 244, 238, 0.18);
+
+        --stage-bg:
+          radial-gradient(ellipse 80% 62% at 50% 42%, rgba(214, 182, 134, 0.14) 0%, rgba(120, 108, 136, 0.07) 44%, transparent 76%),
+          linear-gradient(180deg, #1b1a23 0%, #15141c 62%, #100f15 100%);
+
+        --playfield-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+        --title-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+        --callout-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+        --callout-k-border: rgba(157, 176, 255, 0.50);
+        --callout-v-border: rgba(255, 157, 208, 0.50);
+        --kept-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+        --mem-shadow: 0 16px 40px rgba(0, 0, 0, 0.50);
+        color-scheme: dark;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-0: #111016;
+      --bg-1: #17161e;
+      --bg-2: #201f29;
+      --surface: rgba(25, 24, 32, 0.92);
+      --surface-solid: #191820;
+      --surface-alt: #23222c;
+      --border: rgba(226, 214, 194, 0.18);
+      --border-strong: rgba(226, 214, 194, 0.34);
+      --divider: rgba(226, 214, 194, 0.16);
+      --ink: #f7f4ee;
+      --ink-muted: #cdc6ba;
+      --ink-soft: #aea699;
+
+      --made-hot: #df744f;
+      --made-bg: rgba(176, 72, 37, 0.26);
+      --made-border: #df744f;
+      --made-ink: #ffeae2;
+
+      --kept-text: #79cddc;
+      --kept-bg: rgba(28, 98, 112, 0.26);
+      --kept-border: #5eb8c8;
+
+      --k-text: #a5b6ff;
+      --v-text: #f5a0ce;
+
+      --waste-ink: #ff9aa8;
+      --waste-bg: rgba(74, 42, 46, 0.92);
+      --waste-border: rgba(255, 154, 168, 0.58);
+
+      --gold: #eab95c;
+      --gold-hot: #f9dfa0;
+
+      --given-bg: rgba(247, 244, 238, 0.08);
+      --given-border: rgba(226, 214, 194, 0.30);
+      --given-ink: #f7f4ee;
+      --placeholder-border: rgba(226, 214, 194, 0.24);
+      --placeholder-bg: rgba(247, 244, 238, 0.03);
+
+      --focus: #f9dfa0;
+      --btn-bg: rgba(34, 33, 43, 0.94);
+      --btn-hover: rgba(234, 185, 92, 0.16);
+      --btn-active: rgba(234, 185, 92, 0.26);
+      --btn-primary-bg: #eab95c;
+      --btn-primary-ink: #171410;
+      --btn-primary-hover: #f5cc7a;
+      --track-bg: rgba(247, 244, 238, 0.18);
 
       --stage-bg:
-        radial-gradient(ellipse 75% 60% at 50% 42%, rgba(255, 250, 238, 0.9) 0%, rgba(235, 226, 208, 0.5) 55%, transparent 80%),
-        linear-gradient(180deg, #f5f0e6 0%, #ebe3d3 60%, #dfd5c2 100%);
-      color-scheme: light;
+        radial-gradient(ellipse 80% 62% at 50% 42%, rgba(214, 182, 134, 0.14) 0%, rgba(120, 108, 136, 0.07) 44%, transparent 76%),
+        linear-gradient(180deg, #1b1a23 0%, #15141c 62%, #100f15 100%);
+
+      --playfield-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+      --title-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+      --callout-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+      --callout-k-border: rgba(157, 176, 255, 0.50);
+      --callout-v-border: rgba(255, 157, 208, 0.50);
+      --kept-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+      --mem-shadow: 0 16px 40px rgba(0, 0, 0, 0.50);
+      color-scheme: dark;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -155,16 +233,16 @@
     .app {
       width: 100%;
       max-width: none;
-      height: 100vh;
-      height: 100dvh;
+      height: calc(100vh - var(--site-bar-h, 0px));
+      height: calc(100dvh - var(--site-bar-h, 0px));
       margin: 0 auto;
       padding:
-        calc(env(safe-area-inset-top, 0px) + clamp(6px, 1.1vh, 12px))
+        clamp(5px, 0.9vh, 10px)
         clamp(8px, 1.6vw, 22px)
-        calc(env(safe-area-inset-bottom, 0px) + clamp(6px, 1vh, 10px));
+        calc(env(safe-area-inset-bottom, 0px) + clamp(5px, 0.9vh, 9px));
       display: flex;
       flex-direction: column;
-      gap: clamp(5px, 0.85vh, 9px);
+      gap: clamp(4px, 0.75vh, 8px);
       overflow: hidden;
     }
 
@@ -232,6 +310,11 @@
     .swatch-k { background: var(--k-col); }
     .swatch-v { background: var(--v-col); }
 
+    /* Keep shared site theme toggle button >= 12px on all viewports */
+    .site-bar .site-theme {
+      font-size: 12px !important;
+    }
+
     /* Main playfield */
     .playfield {
       flex: 1 1 auto;
@@ -241,11 +324,8 @@
       background: var(--surface-solid);
       border: 1px solid var(--border);
       border-radius: 14px;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+      box-shadow: var(--playfield-shadow);
       overflow: hidden;
-    }
-    :root[data-theme="light"] .playfield {
-      box-shadow: 0 8px 28px rgba(32, 24, 14, 0.10);
     }
 
     /* Persistent single sentence bar with empty placeholders for unwritten words */
@@ -391,25 +471,40 @@
       letter-spacing: 0.02em;
       text-transform: uppercase;
       color: var(--ink);
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+      text-shadow: var(--title-shadow);
       margin: 0;
       line-height: 1.05;
     }
-    :root[data-theme="light"] .stage-title {
-      text-shadow: none;
+
+    .mem-header {
+      position: absolute;
+      top: clamp(8px, 1.4vh, 14px);
+      left: 14px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .mem-header .stage-title {
+      position: static;
+      left: auto;
+      right: auto;
+      top: auto;
     }
 
     .stage-subline {
-      position: absolute;
-      top: clamp(30px, 4.2vh, 44px);
-      left: 14px;
-      right: 14px;
       text-align: center;
       font-size: clamp(12px, 1.3vw, 13.5px);
       font-weight: 550;
       color: var(--ink-muted);
-      margin: 0;
-      line-height: 1.25;
+      margin: 0 auto;
+      max-width: 68ch;
+      line-height: 1.28;
+      text-wrap: balance;
     }
 
     /* Close-up K & V callout cards (both clearly legible; inactive stays crisp >= 0.82 opacity) */
@@ -430,18 +525,13 @@
       border-radius: 12px;
       padding: clamp(8px, 1.3vh, 12px) clamp(10px, 1.4vw, 14px);
       text-align: center;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+      box-shadow: var(--callout-shadow);
       transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
       opacity: 0.82;
     }
-    :root[data-theme="light"] .kv-callout {
-      box-shadow: 0 4px 16px rgba(28, 22, 14, 0.10);
-    }
 
-    .kv-callout.is-k { border-color: rgba(157, 176, 255, 0.50); }
-    .kv-callout.is-v { border-color: rgba(255, 157, 208, 0.50); }
-    :root[data-theme="light"] .kv-callout.is-k { border-color: rgba(48, 68, 168, 0.48); }
-    :root[data-theme="light"] .kv-callout.is-v { border-color: rgba(138, 38, 95, 0.48); }
+    .kv-callout.is-k { border-color: var(--callout-k-border); }
+    .kv-callout.is-v { border-color: var(--callout-v-border); }
 
     .kv-callout.is-active {
       opacity: 1;
@@ -488,28 +578,59 @@
       letter-spacing: 0.01em;
     }
 
-    .badge-tossed {
-      bottom: clamp(6px, 1.2vh, 12px);
-      left: 8px;
-      background: var(--waste-bg);
-      color: var(--waste-ink);
-      border: 1.5px solid var(--waste-border);
+    /* Slim teal bracket spanning all kept notes + label (strictly right of V caps!) */
+    .kept-bracket {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
     }
 
-    .badge-kept {
-      transform: translateY(-50%);
-      background: var(--kept-bg);
-      color: var(--kept-text);
-      border: 1.5px solid var(--kept-border);
-      padding: 3px 8px;
+    .kept-bracket-line {
+      width: 6px;
+      height: 100%;
+      border-top: 2px solid var(--kept-border);
+      border-right: 2px solid var(--kept-border);
+      border-bottom: 2px solid var(--kept-border);
+      border-left: 0;
+      border-radius: 0 3px 3px 0;
+      flex: 0 0 6px;
     }
 
-    .badge-clean {
-      bottom: clamp(6px, 1.2vh, 12px);
-      right: 10px;
-      background: var(--kept-bg);
+    .kept-bracket-label {
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
       color: var(--kept-text);
-      border: 1px solid var(--kept-border);
+      white-space: nowrap;
+      text-shadow: var(--kept-shadow);
+    }
+
+    /* Short "From <word>" drop trail tag above each flying note */
+    .from-tag {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: var(--surface);
+      color: var(--made-ink);
+      border: 1px solid var(--made-border);
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.15;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .from-tag::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      width: 1.5px;
+      height: 8px;
+      background: var(--made-border);
+      transform: translateX(-50%);
     }
 
     /* Rising next-word indicator chip inside each panel half (never crosses seam or gets clipped) */
@@ -530,24 +651,21 @@
     }
     .rise-chip::before {
       content: "↑ ";
-      color: var(--gold-hot);
+      color: #ffe49a;
     }
 
-    /* 80 GB Memory readout card — positioned cleanly beside 3D box on wide screens, docked below on phones */
+    /* 80 GB Memory readout card — balanced beside 3D box on desktop, centred below on phones */
     .mem-readout {
       position: absolute;
-      right: clamp(14px, 3vw, 44px);
-      top: 54%;
+      right: clamp(16px, 3.2vw, 48px);
+      top: 56%;
       transform: translateY(-50%);
-      width: min(352px, 36%);
+      width: min(360px, 38%);
       background: var(--surface);
       border: 1px solid var(--border-strong);
       border-radius: 14px;
-      padding: 16px 20px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.50);
-    }
-    :root[data-theme="light"] .mem-readout {
-      box-shadow: 0 6px 24px rgba(28, 22, 14, 0.12);
+      padding: 18px 22px;
+      box-shadow: var(--mem-shadow);
     }
 
     .mem-kicker {
@@ -746,6 +864,7 @@
       line-height: 1.32;
       color: var(--ink);
       max-width: 78ch;
+      text-wrap: balance;
     }
 
     .end-card {
@@ -763,6 +882,7 @@
       font-weight: 800;
       line-height: 1.25;
       color: var(--ink);
+      text-wrap: balance;
     }
 
     .end-sub {
@@ -771,6 +891,7 @@
       font-weight: 600;
       line-height: 1.28;
       color: var(--ink-muted);
+      text-wrap: balance;
     }
 
     .end-row {
@@ -901,7 +1022,8 @@
         bottom: 10px;
         transform: none;
         width: auto;
-        padding: 10px 12px;
+        padding: 11px 14px;
+        text-align: center;
       }
       .mem-big { font-size: 26px; }
       .mem-gb { font-size: 12px; margin-bottom: 6px; }
@@ -936,7 +1058,8 @@
       .word { font-size: 13.5px; padding: 1px 4px; min-width: 2.0em; }
 
       .stage-title { font-size: 17px; top: 6px; }
-      .stage-subline { font-size: 12px; top: 26px; line-height: 1.2; }
+      .mem-header { top: 6px; left: 10px; right: 10px; gap: 3px; }
+      .stage-subline { font-size: 12px; line-height: 1.24; }
       .closeup-cards {
         bottom: 8px;
         gap: 8px;
@@ -998,22 +1121,31 @@
           <div class="closeup-cards" id="closeupCards" hidden>
             <div class="kv-callout is-k" id="cardK">
               <h3>K — Find label</h3>
-              <p>Other words use K to find this note.</p>
+              <p>e.g. “cat” gets a label so later words like “sat” know to look at it.</p>
             </div>
             <div class="kv-callout is-v" id="cardV">
-              <h3>V — Passes on</h3>
-              <p>What it shares when read by other words.</p>
+              <h3>V — What it shares</h3>
+              <p>e.g. “cat” passes on what it is (a small animal), so “sat” fits next.</p>
             </div>
           </div>
 
-          <!-- Compare-mode overlays: only the projected Kept label beside the kept slices + rising chip -->
-          <span class="stage-badge badge-kept" id="badgeKept" hidden>Kept</span>
+          <!-- Slim teal Kept bracket spanning all kept notes + label (never covers V end!) -->
+          <div class="kept-bracket" id="keptBracket" hidden aria-hidden="true">
+            <span class="kept-bracket-line"></span>
+            <span class="kept-bracket-label" id="keptBracketLabel">Kept</span>
+          </div>
+
+          <!-- Short "From <word>" drop trail tag above each flying note -->
+          <span class="from-tag" id="fromTagLeft" hidden></span>
+          <span class="from-tag" id="fromTagRight" hidden></span>
           <span class="rise-chip" id="riseLeft" hidden></span>
           <span class="rise-chip" id="riseRight" hidden></span>
 
           <!-- Memory-mode overlay -->
-          <h2 class="stage-title" id="memTitle" hidden>Example 80 GB graphics card</h2>
-          <p class="stage-subline" id="memSub" hidden>Example smaller model keeping full notes for every chat; newer models save much more.</p>
+          <div class="mem-header" id="memHeader" hidden>
+            <h2 class="stage-title" id="memTitle">Example 80 GB graphics card</h2>
+            <p class="stage-subline" id="memSub">Example smaller model keeping full notes for every chat; newer models need much less memory per chat.</p>
+          </div>
           <aside class="mem-readout" id="memReadout" hidden>
             <p class="mem-kicker">Memory capacity</p>
             <p class="mem-big" id="memUsers">0 of 30 users</p>
@@ -1278,28 +1410,28 @@
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the next word: “sat”.' },
       { teardown: 1.05, build: 2.15, read: 1.15, reveal: 0.85,
-        capTeardown: 'Without a cache, it tosses old notes on the pile. With a cache, it keeps them.',
-        capBuild: 'With a cache, it makes only that one note and finishes first. Without a cache, it remakes every note.',
+        capTeardown: 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.',
+        capBuild: 'With a cache, it makes only the newest note. Without a cache, it remakes every note.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the next word: “on”.' },
       { teardown: 0.85, build: 1.90, read: 1.05, reveal: 0.75,
-        capTeardown: 'Without a cache, it tosses old notes on the pile. With a cache, it keeps them.',
-        capBuild: 'With a cache, it makes only that one note and finishes first. Without a cache, it remakes every note.',
+        capTeardown: 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.',
+        capBuild: 'With a cache, it makes only the newest note. Without a cache, it remakes every note.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the next word: “the”.' },
       { teardown: 0.75, build: 1.75, read: 1.00, reveal: 0.70,
-        capTeardown: 'Without a cache, it tosses old notes on the pile. With a cache, it keeps them.',
-        capBuild: 'With a cache, it makes only that one note and finishes first. Without a cache, it remakes every note.',
+        capTeardown: 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.',
+        capBuild: 'With a cache, it makes only the newest note. Without a cache, it remakes every note.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the next word: “warm”.' },
       { teardown: 0.70, build: 1.68, read: 1.00, reveal: 0.67,
-        capTeardown: 'Without a cache, it tosses old notes on the pile. With a cache, it keeps them.',
-        capBuild: 'With a cache, it makes only that one note and finishes first. Without a cache, it remakes every note.',
+        capTeardown: 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.',
+        capBuild: 'With a cache, it makes only the newest note. Without a cache, it remakes every note.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the next word: “red”.' },
       { teardown: 0.65, build: 1.75, read: 1.00, reveal: 0.65,
-        capTeardown: 'Without a cache, it tosses old notes on the pile. With a cache, it keeps them.',
-        capBuild: 'With a cache, it makes only that one note and finishes first. Without a cache, it remakes every note.',
+        capTeardown: 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.',
+        capBuild: 'With a cache, it makes only the newest note. Without a cache, it remakes every note.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the last word: “mat”.' }
     ];
@@ -1323,10 +1455,10 @@
       cursor = tEnd;
     }
 
-    const DONE_HOLD_START = cursor; // 32.45
-    const MEMORY_START = DONE_HOLD_START + 4.25; // 36.70 (2s longer 27 vs 7 hold!)
+    const DONE_HOLD_START = cursor; // 33.45 (after 1.4s intro + 5.4s close-up + 26.65s steps)
+    const MEMORY_START = DONE_HOLD_START + 4.25; // 37.70 (4.25s hold on 27 vs 7)
     const MEMORY_DUR = 6.30;
-    const TOTAL_DURATION = MEMORY_START + MEMORY_DUR; // 43.00
+    const TOTAL_DURATION = MEMORY_START + MEMORY_DUR; // 44.00
 
     function computeNotesForSteps(givenCount, writtenCount) {
       let withoutTotal = 0, withTotal = 0, withoutThrown = 0;
@@ -1403,9 +1535,13 @@
     const elCloseupCards = $('closeupCards');
     const elCardK = $('cardK');
     const elCardV = $('cardV');
-    const elBadgeKept = $('badgeKept');
+    const elKeptBracket = $('keptBracket');
+    const elKeptBracketLabel = $('keptBracketLabel');
+    const elFromTagLeft = $('fromTagLeft');
+    const elFromTagRight = $('fromTagRight');
     const elRiseLeft = $('riseLeft');
     const elRiseRight = $('riseRight');
+    const elMemHeader = $('memHeader');
     const elMemTitle = $('memTitle');
     const elMemSub = $('memSub');
     const elMemReadout = $('memReadout');
@@ -1485,12 +1621,12 @@
       const t = clamp(rawTime, 0, TOTAL_DURATION);
       const state = {
         t, mode: 'compare', phase: 'closeup', stepIndex: -1,
-        revealedCount: GIVEN_WORDS.length, newestWordIdx: -1, sourceMakingIdx: -1, sourceMakingIdx2: -1,
+        revealedCount: GIVEN_WORDS.length, newestWordIdx: -1, sourceMakingIdx: -1,
         caption: '', showEndCard: false,
         closeup: { kActive: false, vActive: false, kGlow: 0, vGlow: 0 },
         memoryProgress: 0,
-        without: { slices: [], pile: [], flying: null, readWave: -1, risingWord: null, notesMade: 0, thrownCount: 0, status: 'Ready' },
-        with: { slices: [], pile: [], flying: null, readWave: -1, risingWord: null, notesMade: 0, thrownCount: 0, showKeptLabel: false, keptCount: 0, status: 'Ready' }
+        without: { slices: [], emptySlots: [], pile: [], flying: null, readWave: -1, risingWord: null, notesMade: 0, thrownCount: 0, status: 'Ready' },
+        with: { slices: [], emptySlots: [], pile: [], flying: null, readWave: -1, risingWord: null, notesMade: 0, thrownCount: 0, showKeptLabel: false, keptCount: 0, status: 'Ready' }
       };
 
       // 1. Intro sentence beat (0 -> INTRO_END), then Close-up of single 3D "cat" slice (2s K, 2s V, 1.4s summary)
@@ -1585,11 +1721,11 @@
         if (subPhase === 'teardown') {
           state.without.pile = pileNow;
           state.without.thrownCount = pileNow.length;
-          state.caption = `Without a cache, it tosses old notes on the pile (${pileNow.length} tossed). With a cache, it keeps them.`;
+          state.caption = `Without a cache, it tosses old notes onto the pile (${pileNow.length} tossed). With a cache, it keeps them.`;
           state.without.notesMade = priorWithout;
           state.without.status = `Tossed ${prevCount} to pile`;
-          // Keep old slices dimly shown until rebuilt so the stage never empties
-          for (let j = 0; j < prevCount; j++) state.without.slices.push({ word: ALL_WORDS[j], index: j, kind: 'waste', readAmt: 0 });
+          // Faint empty slot plates preserve readable height without duplicating tossed notes!
+          for (let j = 0; j < prevCount; j++) state.without.emptySlots.push(j);
           state.with.notesMade = priorWith;
           state.with.status = `Kept ${prevCount}`;
           state.with.showKeptLabel = prevCount > 0;
@@ -1670,13 +1806,13 @@
             const delay = prevCount > 1 ? order * (span / (prevCount - 1)) : 0;
             const lp = clamp((p - delay) / 0.59);
             if (lp <= 0) {
-              state.without.slices.push({ word: entry.word, index: entry.fromIndex, kind: 'made', readAmt: 0 });
+              state.without.slices.push({ word: entry.word, index: entry.fromIndex, kind: 'made', readAmt: 0, noteId: `live:s${step.index - 1}:${entry.fromIndex}` });
             } else if (lp < 1) {
-              // Keep a muted old copy on the stack while its slice arcs onto the pile so the stage never looks empty
-              state.without.slices.push({ word: entry.word, index: entry.fromIndex, kind: 'waste', readAmt: 0 });
+              // Remove from live stack AT ONCE; leave only a faint empty slot plate (no lingering brown copy!)
+              state.without.emptySlots.push(entry.fromIndex);
               state.without.pile.push({ ...entry, flyP: lp });
             } else {
-              state.without.slices.push({ word: entry.word, index: entry.fromIndex, kind: 'waste', readAmt: 0 });
+              state.without.emptySlots.push(entry.fromIndex);
               landed++;
               state.without.pile.push({ ...entry, settled: true });
             }
@@ -1686,7 +1822,9 @@
         state.without.thrownCount = landed;
         state.without.notesMade = priorWithout;
         state.without.status = `Tossing ${prevCount} to pile`;
-        state.caption = `Without a cache, it tosses old notes on the pile (${landed} tossed). With a cache, it keeps them.`;
+        state.caption = landed > 0
+          ? `Without a cache, it tosses old notes onto the pile (${landed} tossed). With a cache, it keeps them.`
+          : 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.';
 
         state.with.notesMade = priorWith;
         state.with.status = `Keeping ${prevCount}`;
@@ -1718,23 +1856,23 @@
           const wi = step.withoutMake[k];
           if (k < wSlotIdx) {
             wLanded++;
-            state.without.slices.push({ word: ALL_WORDS[wi], index: wi, kind: 'made', readAmt: 0 });
+            state.without.slices.push({ word: ALL_WORDS[wi], index: wi, kind: 'made', readAmt: 0, noteId: `new:s${step.index}:${wi}` });
           } else if (k === wSlotIdx && wSlotP >= 0.88) {
             wLanded++;
             const sp = (wSlotP - 0.88) / 0.12;
-            state.without.slices.push({ word: ALL_WORDS[wi], index: wi, kind: 'made', bounce: Math.sin(sp * Math.PI) * 0.06, readAmt: 0 });
-          } else if (step.index > 0 && wi < prevCount) {
-            // Keep old dimmed slice in place until the new bright note replaces it
-            state.without.slices.push({ word: ALL_WORDS[wi], index: wi, kind: 'waste', readAmt: 0 });
+            state.without.slices.push({ word: ALL_WORDS[wi], index: wi, kind: 'made', bounce: Math.sin(sp * Math.PI) * 0.06, readAmt: 0, noteId: `new:s${step.index}:${wi}` });
+          } else {
+            // Faint empty slot plate preserves stack height without duplicating old notes!
+            state.without.emptySlots.push(wi);
           }
         }
         state.without.notesMade = priorWithout + wLanded;
         state.without.status = `Making ${wSlotIdx + 1} of ${wCount}`;
         if (wSlotP < 0.88) {
-          state.without.flying = { word: ALL_WORDS[wActive], slotIdx: wActive, progress: wSlotP / 0.88 };
+          state.without.flying = { word: ALL_WORDS[wActive], slotIdx: wActive, progress: wSlotP / 0.88, noteId: `fly:w:${step.index}:${wActive}` };
         }
 
-        // With cache
+        // With a cache
         if (step.index === 0) {
           const cCount = step.withMake.length;
           const cSlotDur = buildDur / cCount;
@@ -1746,33 +1884,37 @@
             const wi = step.withMake[k];
             if (k < cSlotIdx) {
               cLanded++;
-              state.with.slices.push({ word: ALL_WORDS[wi], index: wi, kind: 'made', readAmt: 0 });
+              state.with.slices.push({ word: ALL_WORDS[wi], index: wi, kind: 'made', readAmt: 0, noteId: `with:${wi}` });
             } else if (k === cSlotIdx && cSlotP >= 0.88) {
               cLanded++;
               const sp = (cSlotP - 0.88) / 0.12;
-              state.with.slices.push({ word: ALL_WORDS[wi], index: wi, kind: 'made', bounce: Math.sin(sp * Math.PI) * 0.06, readAmt: 0 });
+              state.with.slices.push({ word: ALL_WORDS[wi], index: wi, kind: 'made', bounce: Math.sin(sp * Math.PI) * 0.06, readAmt: 0, noteId: `with:${wi}` });
             }
           }
           state.with.notesMade = priorWith + cLanded;
           state.with.status = `Making ${cSlotIdx + 1} of ${cCount}`;
-          if (cSlotP < 0.88) state.with.flying = { word: ALL_WORDS[cActive], slotIdx: cActive, progress: cSlotP / 0.88 };
+          if (cSlotP < 0.88) state.with.flying = { word: ALL_WORDS[cActive], slotIdx: cActive, progress: cSlotP / 0.88, noteId: `fly:c:${cActive}` };
         } else {
           state.with.showKeptLabel = true;
           state.with.keptCount = prevCount;
-          for (let j = 0; j < prevCount; j++) state.with.slices.push({ word: ALL_WORDS[j], index: j, kind: 'kept', readAmt: 0 });
+          for (let j = 0; j < prevCount; j++) state.with.slices.push({ word: ALL_WORDS[j], index: j, kind: 'kept', readAmt: 0, noteId: `with:${j}` });
           const newWi = step.withMake[0];
           const cBuildDur = wSlotDur * 0.80; // STRICTLY finishes FIRST (lands at 0.704 * wSlotDur vs 0.88 * wSlotDur)!
           const cP = clamp(elapsed / cBuildDur);
           if (cP < 0.88) {
-            state.sourceMakingIdx2 = newWi; // also uses Made now colour
+            // ONLY ONE source word lit at a time: highlight the newest word while With a cache makes it
+            state.sourceMakingIdx = newWi;
             state.with.notesMade = priorWith;
             state.with.status = `Making “${ALL_WORDS[newWi]}”`;
-            state.with.flying = { word: ALL_WORDS[newWi], slotIdx: newWi, progress: cP / 0.88 };
+            state.with.flying = { word: ALL_WORDS[newWi], slotIdx: newWi, progress: cP / 0.88, noteId: `fly:c:${newWi}` };
+            state.caption = 'With a cache, it makes only the newest note. Without a cache, it remakes every note.';
           } else {
             const sp = (cP - 0.88) / 0.12;
             state.with.notesMade = priorWith + 1;
             state.with.status = 'Done · waiting';
-            state.with.slices.push({ word: ALL_WORDS[newWi], index: newWi, kind: 'made', bounce: cP < 1 ? Math.sin(sp * Math.PI) * 0.06 : 0, readAmt: 0 });
+            state.with.slices.push({ word: ALL_WORDS[newWi], index: newWi, kind: 'made', bounce: cP < 1 ? Math.sin(sp * Math.PI) * 0.06 : 0, readAmt: 0, noteId: `with:${newWi}` });
+            // Only say "finishes first" AFTER the right side has actually finished!
+            state.caption = 'With a cache, it makes only the newest note and finishes first. Without a cache, it remakes every note.';
           }
         }
         return state;
@@ -1856,28 +1998,34 @@
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
     function isLight() {
-      return document.documentElement.getAttribute('data-theme') === 'light';
+      const attr = document.documentElement.getAttribute('data-theme');
+      if (attr === 'light') return true;
+      if (attr === 'dark') return false;
+      if (window.LearnTheme && typeof window.LearnTheme.getTheme === 'function') {
+        return window.LearnTheme.getTheme() === 'light';
+      }
+      return !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     }
 
-    /* ---------- Canonical Deep Saturated Face Colours (>= 6.5:1 contrast with #FFFFFF) ---------- */
+    /* ---------- Calmer, Balanced Studio Face Colours (>= 5.8:1 contrast with #FFFFFF) ---------- */
     const FACE_PALETTE = {
       dark: {
-        made: '#a8350d',
-        kept: '#0f5666',
-        k: '#2b3fa6',
-        v: '#8c1f5d',
-        waste: '#3c2622',
-        model: '#2c3747',
-        spare: '#6b1d2f'
+        made: '#b04825',
+        kept: '#1c6270',
+        k: '#3b50a8',
+        v: '#8c3063',
+        waste: '#523c38',
+        model: '#3b4657',
+        spare: '#7a3142'
       },
       light: {
-        made: '#a8350d',
-        kept: '#0f5666',
-        k: '#2b3fa6',
-        v: '#8c1f5d',
-        waste: '#5e3f3a',
-        model: '#2c3747',
-        spare: '#6b1d2f'
+        made: '#b04825',
+        kept: '#1c6270',
+        k: '#3b50a8',
+        v: '#8c3063',
+        waste: '#6a514c',
+        model: '#3b4657',
+        spare: '#7a3142'
       }
     };
 
@@ -1993,21 +2141,27 @@
       const pal = lightMode ? FACE_PALETTE.light : FACE_PALETTE.dark;
 
       if (kind === 'waste') {
-        // Tiny tossed bricks: solid deep umber, NO K/V dividers, huge bold crisp white word!
+        // Tiny tossed bricks: solid muted taupe-umber, NO K/V dividers, measured bold white word
         c.fillStyle = pal.waste;
         c.fillRect(0, 0, cw, ch);
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = '#ffffff';
-        const fontPx = Math.min(Math.round(ch * 0.64), Math.round(cw * 0.34));
+        const maxW = cw * 0.78;
+        let fontPx = Math.round(ch * 0.60);
         c.font = `800 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+        const meas = c.measureText(word).width;
+        if (meas > maxW && meas > 0) {
+          fontPx = Math.max(24, Math.floor(fontPx * (maxW / meas)));
+          c.font = `800 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+        }
         c.fillText(word, cw / 2, ch / 2 + 2);
       } else {
         const capFrac = planeAspect < 3.1 ? 0.185 : 0.205;
         const capW = Math.round(cw * capFrac);
         const bodyBg = kind === 'kept' ? pal.kept : pal.made;
 
-        // Deep saturated matte colour bands matching legend swatches (>= 6.5:1 contrast with white text!)
+        // Calm balanced matte colour bands matching legend swatches (>= 5.8:1 contrast with white text!)
         c.fillStyle = pal.k; c.fillRect(0, 0, capW, ch);
         c.fillStyle = bodyBg; c.fillRect(capW, 0, cw - capW * 2, ch);
         c.fillStyle = pal.v; c.fillRect(cw - capW, 0, capW, ch);
@@ -2017,17 +2171,24 @@
         c.fillRect(capW - 2, 18, 4, ch - 36);
         c.fillRect(cw - capW - 2, 18, 4, ch - 36);
 
-        // Bold word label sized cleanly for the center band
+        // Word font size depends on measured text width so "warm" gets the same side padding as "on"!
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = '#ffffff';
         const midW = cw - capW * 2;
-        const wordPx = Math.min(Math.round(ch * 0.54), Math.round(midW * 0.34));
+        const pad = Math.max(14, midW * 0.15);
+        const maxWordW = midW - pad * 2;
+        let wordPx = Math.round(ch * 0.56);
         c.font = `800 ${wordPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+        const measuredW = c.measureText(word).width;
+        if (measuredW > maxWordW && measuredW > 0) {
+          wordPx = Math.max(24, Math.floor(wordPx * (maxWordW / measuredW)));
+          c.font = `800 ${wordPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+        }
         c.fillText(word, cw / 2, ch / 2 + 3);
 
         // Crisp K and V end letters
-        const kvPx = Math.min(Math.round(ch * 0.46), Math.round(capW * 0.68));
+        const kvPx = Math.min(Math.round(ch * 0.44), Math.round(capW * 0.64));
         c.font = `800 ${kvPx}px ui-monospace, "SF Mono", Menlo, monospace`;
         c.fillText('K', capW / 2, ch / 2 + 4);
         c.fillText('V', cw - capW / 2, ch / 2 + 4);
@@ -2141,11 +2302,11 @@
       top.position.y = h / 2 + 0.006;
       grp.add(top);
 
-      // Soft solid top-lip light accent strip (visible only during read sweep, no wireframe boxes!)
-      const glowStripGeo = new THREE.BoxGeometry(plateW * 0.96, 0.045, 0.045);
-      const glowStripMat = new THREE.MeshBasicMaterial({ color: 0xffe49a, transparent: true, opacity: 0 });
+      // Soft solid top-lip light accent strip STRICTLY INSIDE parent block bounds!
+      const glowStripGeo = new THREE.BoxGeometry(plateW * 0.90, 0.022, 0.026);
+      const glowStripMat = new THREE.MeshBasicMaterial({ color: 0xf9dfa0, transparent: true, opacity: 0 });
       const glowStrip = new THREE.Mesh(glowStripGeo, glowStripMat);
-      glowStrip.position.set(0, h / 2 + 0.022, d / 2 - 0.02);
+      glowStrip.position.set(0, h / 2 - 0.015, d / 2 - 0.065);
       grp.add(glowStrip);
 
       grp.userData = { body, bodyMat, front, frontMat, top, topMat, glowStrip, glowStripMat, lastKey: '', w, h, d, plateW, plateH, plateD };
@@ -2195,30 +2356,19 @@
       u.topMat.opacity = alpha;
     }
 
-    /* ---------- Populate Close-up Scene (soft glow light bars, zero wireframes!) ---------- */
+    /* ---------- Populate Close-up Scene (soft top glow strips, zero wireframes or stray floor squares!) ---------- */
     const closeupSlice = createSliceMesh(3.35, 0.92, 1.18, 0.085);
     closeupSlice.position.set(0, 0.92, 0);
     sceneCloseup.add(closeupSlice);
 
-    // Sleek solid light pads under the K and V ends of the close-up slice
-    const kvPadGeo = new RoundedBoxGeometry(0.68, 0.055, 1.14, 2, 0.02);
-    const kPadMat = new THREE.MeshBasicMaterial({ color: 0x6278ff, transparent: true, opacity: 0.14 });
-    const vPadMat = new THREE.MeshBasicMaterial({ color: 0xe64d9e, transparent: true, opacity: 0.14 });
-    const kPad = new THREE.Mesh(kvPadGeo, kPadMat);
-    kPad.position.set(-1.31, 0.032, 0);
-    const vPad = new THREE.Mesh(kvPadGeo, vPadMat);
-    vPad.position.set(1.31, 0.032, 0);
-    sceneCloseup.add(kPad);
-    sceneCloseup.add(vPad);
-
-    // Sleek glowing top lip strips above K and V ends
-    const kvLipGeo = new THREE.BoxGeometry(0.64, 0.055, 0.06);
-    const kLipMat = new THREE.MeshBasicMaterial({ color: 0x8ea0ff, transparent: true, opacity: 0 });
-    const vLipMat = new THREE.MeshBasicMaterial({ color: 0xff80c2, transparent: true, opacity: 0 });
+    // Sleek glowing top strips STRICTLY INSIDE the flat top face of the close-up slice!
+    const kvLipGeo = new THREE.BoxGeometry(0.50, 0.022, 0.11);
+    const kLipMat = new THREE.MeshBasicMaterial({ color: 0x9ab0ff, transparent: true, opacity: 0 });
+    const vLipMat = new THREE.MeshBasicMaterial({ color: 0xf78cc6, transparent: true, opacity: 0 });
     const kLip = new THREE.Mesh(kvLipGeo, kLipMat);
-    kLip.position.set(-1.31, 0.49, 0.56);
+    kLip.position.set(-1.26, 0.445, 0.36);
     const vLip = new THREE.Mesh(kvLipGeo, vLipMat);
-    vLip.position.set(1.31, 0.49, 0.56);
+    vLip.position.set(1.26, 0.445, 0.36);
     closeupSlice.add(kLip);
     closeupSlice.add(vLip);
 
@@ -2226,6 +2376,15 @@
     const leftLivePool = Array.from({ length: MAX_SLICES }, () => { const m = createSliceMesh(1, 1, 1, 0.065); m.visible = false; sceneLeft.add(m); return m; });
     const rightLivePool = Array.from({ length: MAX_SLICES }, () => { const m = createSliceMesh(1, 1, 1, 0.065); m.visible = false; sceneRight.add(m); return m; });
     const leftPilePool = Array.from({ length: 20 }, () => { const m = createSliceMesh(1, 1, 1, 0.055); m.visible = false; sceneLeft.add(m); return m; });
+    // Faint empty slot plates preserve readable stack height when old notes lift off to the pile (no note copy!)
+    const slotPlateGeo = new RoundedBoxGeometry(1, 0.88, 0.06, 1, 0.018);
+    const slotPlateMat = new THREE.MeshStandardMaterial({ color: 0x9a8f80, transparent: true, opacity: 0.12, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.05, depthWrite: false });
+    const slotPlatesLeft = Array.from({ length: MAX_SLICES }, () => {
+      const m = new THREE.Mesh(slotPlateGeo, slotPlateMat);
+      m.visible = false;
+      sceneLeft.add(m);
+      return m;
+    });
     const leftFlyMesh = createSliceMesh(1, 1, 1, 0.065); leftFlyMesh.visible = false; sceneLeft.add(leftFlyMesh);
     const rightFlyMesh = createSliceMesh(1, 1, 1, 0.065); rightFlyMesh.visible = false; sceneRight.add(rightFlyMesh);
 
@@ -2364,29 +2523,31 @@
     spareMesh.visible = false;
     gpuGroup.add(spareMesh);
 
-    /* ---------- Theme Sync ---------- */
+    /* ---------- Theme Sync (softer, airier studio lighting in both dark & light themes!) ---------- */
     function applyThemeToScenes() {
       const light = isLight();
-      renderer.toneMappingExposure = light ? 0.96 : 1.00;
+      renderer.toneMappingExposure = light ? 0.98 : 1.02;
       [sceneCloseup, sceneLeft, sceneRight, sceneMemory].forEach(sc => {
-        sc.environmentIntensity = light ? 0.52 : 0.42;
+        sc.environmentIntensity = light ? 0.42 : 0.36;
         const u = sc.userData;
-        u.hemi.color.setHex(light ? 0xfffaf0 : 0xffe6c2);
-        u.hemi.groundColor.setHex(light ? 0xc2b7a6 : 0x241810);
-        u.hemi.intensity = light ? 0.64 : 0.56;
-        u.key.color.setHex(light ? 0xfff6e8 : 0xffdfa8);
-        u.key.intensity = light ? 2.15 : 2.35;
-        u.rim.color.setHex(light ? 0xc7d7f5 : 0x9cbdff);
-        u.rim.intensity = light ? 0.75 : 1.05;
-        u.floor.material.opacity = light ? 0.28 : 0.54;
+        u.hemi.color.setHex(light ? 0xffffff : 0xf4ece0);
+        u.hemi.groundColor.setHex(light ? 0xd2cbc0 : 0x3b3532);
+        u.hemi.intensity = light ? 0.88 : 0.82;
+        u.key.color.setHex(light ? 0xfffaf2 : 0xffeed6);
+        u.key.intensity = light ? 1.75 : 1.85;
+        u.rim.color.setHex(light ? 0xd6e2f5 : 0xb8ccf0);
+        u.rim.intensity = light ? 0.55 : 0.72;
+        u.floor.material.opacity = light ? 0.18 : 0.30;
         u.floorBase.material.map = light ? floorTexLight : floorTexDark;
         u.floorBase.material.needsUpdate = true;
       });
-      gpuFrameMat.color.setHex(light ? 0x475569 : 0xb59155);
-      glassMat.color.setHex(light ? 0x64748b : 0xcbd8eb);
-      glassMat.opacity = light ? 0.08 : 0.07;
-      footLeft.material.color.setHex(light ? 0xc8bfb0 : 0x2c2017);
-      footRight.material.color.setHex(light ? 0xbed2d9 : 0x162b33);
+      gpuFrameMat.color.setHex(light ? 0x64748b : 0xa39278);
+      glassMat.color.setHex(light ? 0x64748b : 0xd0dce8);
+      glassMat.opacity = light ? 0.07 : 0.07;
+      footLeft.material.color.setHex(light ? 0xd9d2c7 : 0x302b28);
+      footRight.material.color.setHex(light ? 0xcadce0 : 0x1e3338);
+      slotPlateMat.color.setHex(light ? 0x8e867a : 0xc8bfb0);
+      slotPlateMat.opacity = light ? 0.16 : 0.12;
     }
     applyThemeToScenes();
 
@@ -2424,32 +2585,32 @@
 
       const cfg = isNarrow
         ? {
-            halfW, aspect, isNarrow, pitchY,
-            sliceW: 1.32, sliceH: 0.72, sliceD: 0.58,
-            pileW: 0.56, pileH: 0.36, pileD: 0.34, pileGapY: 0.055,
-            liveXLeft: 0.62, liveXRight: -0.22,
+            halfW, aspect, isNarrow, pitchY: 0.90,
+            sliceW: 1.18, sliceH: 0.84, sliceD: 0.48,
+            pileW: 0.50, pileH: 0.38, pileD: 0.28, pileGapY: 0.055,
+            liveXLeft: 0.56, liveXRight: -0.20,
             // Fill INNER stack (slots 0..9) FIRST, OUTER stack (slots 10..19) SECOND!
-            pileInnerX: -0.46, pileInnerZ: -0.14,
-            pileOuterX: -1.12, pileOuterZ: 0.14,
-            topSafeY: Math.min(5.85, topSafeY),
-            targetY,
-            reqW: lerp(lerp(1.66, 2.26, pStack1), 2.98, pStack2),
-            reqH,
-            targetXLeft: lerp(lerp(0.62, 0.32, pStack1), -0.02, pStack2),
+            pileInnerX: -0.36, pileInnerZ: -0.14,
+            pileOuterX: -0.92, pileOuterZ: 0.14,
+            topSafeY: Math.min(6.85, smoothRows * 0.90 + 0.06),
+            targetY: (smoothRows * 0.90) * 0.46 + 0.06,
+            reqW: lerp(lerp(1.42, 1.98, pStack1), 2.58, pStack2),
+            reqH: Math.max(2.85, smoothRows * 0.90 + 0.62),
+            targetXLeft: lerp(lerp(0.56, 0.28, pStack1), -0.02, pStack2),
             targetXRight: lerp(-0.16, 0.02, pStack1)
           }
         : {
-            halfW, aspect, isNarrow, pitchY,
-            sliceW: 2.28, sliceH: 0.68, sliceD: 0.96,
-            pileW: 1.18, pileH: 0.36, pileD: 0.58, pileGapY: 0.052,
-            liveXLeft: 1.22, liveXRight: -0.16,
-            pileInnerX: -0.68, pileInnerZ: -0.22,
-            pileOuterX: -1.98, pileOuterZ: 0.18,
-            topSafeY: Math.min(5.55, topSafeY),
-            targetY,
-            reqW: lerp(lerp(2.65, 3.92, pStack1), 5.38, pStack2),
-            reqH,
-            targetXLeft: lerp(lerp(1.22, 0.61, pStack1), -0.04, pStack2),
+            halfW, aspect, isNarrow, pitchY: 0.82,
+            sliceW: 2.02, sliceH: 0.76, sliceD: 0.82,
+            pileW: 0.98, pileH: 0.38, pileD: 0.48, pileGapY: 0.052,
+            liveXLeft: 1.08, liveXRight: -0.14,
+            pileInnerX: -0.50, pileInnerZ: -0.18,
+            pileOuterX: -1.58, pileOuterZ: 0.16,
+            topSafeY: Math.min(6.15, smoothRows * 0.82 + 0.06),
+            targetY: (smoothRows * 0.82) * 0.46 + 0.06,
+            reqW: lerp(lerp(2.35, 3.45, pStack1), 4.70, pStack2),
+            reqH: Math.max(2.75, smoothRows * 0.82 + 0.62),
+            targetXLeft: lerp(lerp(1.08, 0.54, pStack1), -0.04, pStack2),
             targetXRight: lerp(-0.12, 0.02, pStack1)
           };
 
@@ -2489,39 +2650,72 @@
       // Live stack (gentle forward Z-lift on read highlight!)
       for (let i = 0; i < MAX_SLICES; i++) {
         const m = livePool[i];
-        if (i >= pState.slices.length) { m.visible = false; continue; }
+        if (i >= pState.slices.length) { m.visible = false; m.userData.noteId = ''; continue; }
         const s = pState.slices[i];
         const liftZ = (s.readAmt || 0) * 0.10;
         m.visible = true;
+        m.userData.noteId = s.noteId || `${isWithCache ? 'with' : 'without'}:${s.index}`;
         m.position.set(liveX, (s.index + 0.5) * cfg.pitchY + (s.bounce || 0), liftZ);
         m.rotation.set(0, 0, 0);
         m.scale.set(cfg.sliceW, cfg.sliceH, cfg.sliceD);
         styleSlice(m, s.word, s.kind, s.readAmt || 0, 0, 0, lightMode, 1, cfg.sliceW, cfg.sliceH, cfg.sliceD);
       }
 
-      // Thrown-away pile (Without a cache only — solid umber bricks with big bold word & exact aspect!)
+      // Faint empty slot plates on Without a cache so stack height stays readable without duplicating tossed notes!
+      if (!isWithCache) {
+        const slots = pState.emptySlots || [];
+        for (let i = 0; i < MAX_SLICES; i++) {
+          const sp = slotPlatesLeft[i];
+          if (i < slots.length) {
+            sp.visible = true;
+            sp.position.set(liveX, (slots[i] + 0.5) * cfg.pitchY, -cfg.sliceD * 0.12);
+            sp.scale.set(cfg.sliceW * 0.96, cfg.sliceH, 1);
+          } else {
+            sp.visible = false;
+          }
+        }
+      }
+
+      // Thrown-away pile (Without a cache only — flying slices pull strictly forward in +Z before arcing so they NEVER pass through blocks!)
       if (!isWithCache && pilePool) {
+        const zClear = Math.max(cfg.sliceD, cfg.pileD) + 0.20;
         for (let i = 0; i < 20; i++) {
           const m = pilePool[i];
-          if (i >= pState.pile.length) { m.visible = false; continue; }
+          if (i >= pState.pile.length) { m.visible = false; m.userData.noteId = ''; m.userData.isFlying = false; continue; }
           const entry = pState.pile[i];
           const slot = getPileSlotPos(entry.pileSlot, cfg);
           m.visible = true;
+          m.userData.noteId = `pile:${entry.teardownStep}:${entry.fromIndex}`;
           if (entry.flyP !== undefined) {
+            m.userData.isFlying = true;
             const p0x = liveX, p0y = (entry.fromIndex + 0.5) * cfg.pitchY, p0z = 0;
-            const fp = easeInOutQuad(entry.flyP);
-            const x = lerp(p0x, slot.x, fp);
-            const z = lerp(p0z, slot.z, fp) + Math.sin(fp * Math.PI) * 0.22;
-            const arcLift = Math.max(0.28, 0.85 - entry.fromIndex * 0.10);
-            const y = lerp(p0y, slot.y, fp) + Math.sin(fp * Math.PI) * arcLift;
-            const sx = lerp(cfg.sliceW, cfg.pileW, fp);
-            const sy = lerp(cfg.sliceH, cfg.pileH, fp);
-            const sz = lerp(cfg.sliceD, cfg.pileD, fp);
+            const fp = clamp(entry.flyP);
+            let x, y, z;
+            if (fp < 0.16) {
+              // Pull cleanly forward into the unobstructed front lane first
+              const q = easeOutCubic(fp / 0.16);
+              x = p0x; y = p0y; z = lerp(p0z, zClear, q);
+            } else if (fp < 0.84) {
+              // Arc cleanly across in front of every resting block (zero 3D collision!)
+              const q = easeInOutQuad((fp - 0.16) / 0.68);
+              x = lerp(p0x, slot.x, q);
+              const arcLift = Math.max(0.24, 0.72 - entry.fromIndex * 0.08);
+              y = lerp(p0y, slot.y, q) + Math.sin(q * Math.PI) * arcLift;
+              z = zClear;
+            } else {
+              // Tuck smoothly into resting pile slot
+              const q = easeInOutQuad((fp - 0.84) / 0.16);
+              x = slot.x; y = slot.y; z = lerp(zClear, slot.z, q);
+            }
+            const sx = lerp(cfg.sliceW, cfg.pileW, easeInOutQuad(fp));
+            const sy = lerp(cfg.sliceH, cfg.pileH, easeInOutQuad(fp));
+            const sz = lerp(cfg.sliceD, cfg.pileD, easeInOutQuad(fp));
             m.position.set(x, y, z);
-            m.rotation.set(Math.sin(fp * Math.PI) * 0.18, lerp(0, slot.ry, fp), lerp(0, slot.rz, fp));
+            m.rotation.set(fp < 0.84 ? Math.sin((fp / 0.84) * Math.PI) * 0.12 : 0, lerp(0, slot.ry, fp), lerp(0, slot.rz, fp));
             m.scale.set(sx, sy, sz);
             styleSlice(m, entry.word, 'waste', 0, 0, 0, lightMode, lerp(0.96, 0.90, fp), sx, sy, sz);
           } else {
+            m.userData.isFlying = false;
             m.position.set(slot.x, slot.y, slot.z);
             m.rotation.set(0, slot.ry, slot.rz);
             m.scale.set(cfg.pileW, cfg.pileH, cfg.pileD);
@@ -2530,25 +2724,35 @@
         }
       }
 
-      // Flying 3D note — EXACT SAME rounded bevelled slice, stays 100% inside its own panel half & below top edge!
+      // Flying 3D note — descends cleanly in front lane (+Z), tucks into exact slot at end (ZERO collision!)
       if (pState.flying) {
         const f = pState.flying;
-        const fp = easeInOutQuad(f.progress);
+        const fp = clamp(f.progress);
         const startY = cfg.topSafeY;
         const endY = (f.slotIdx + 0.5) * cfg.pitchY;
-        const startX = liveX + (isWithCache ? 0.14 : -0.14);
-        const y = lerp(startY, endY, fp);
-        const x = lerp(startX, liveX, easeOutCubic(fp));
-        const z = Math.sin(fp * Math.PI) * 0.38;
-        const sc = lerp(0.86, 1, easeOutCubic(fp));
+        const startX = liveX + (isWithCache ? 0.12 : -0.12);
+        const zClear = cfg.sliceD + 0.34;
+        let x, y, z;
+        if (fp < 0.84) {
+          const q = easeInOutQuad(fp / 0.84);
+          y = lerp(startY, endY, q);
+          x = lerp(startX, liveX, easeOutCubic(q));
+          z = zClear;
+        } else {
+          const q = easeInOutQuad((fp - 0.84) / 0.16);
+          x = liveX; y = endY; z = lerp(zClear, 0, q);
+        }
+        const sc = lerp(0.88, 1, easeOutCubic(fp));
         const sx = cfg.sliceW * sc, sy = cfg.sliceH * sc, sz = cfg.sliceD * sc;
         flyMesh.visible = true;
+        flyMesh.userData.noteId = f.noteId || `${isWithCache ? 'flyC' : 'flyW'}:${f.slotIdx}`;
         flyMesh.position.set(x, y, z);
-        flyMesh.rotation.set(Math.sin(fp * Math.PI) * 0.20, 0, Math.sin(fp * Math.PI) * (isWithCache ? 0.06 : -0.06));
+        flyMesh.rotation.set(fp < 0.84 ? Math.sin((fp / 0.84) * Math.PI) * 0.10 : 0, 0, 0);
         flyMesh.scale.set(sx, sy, sz);
         styleSlice(flyMesh, f.word, 'made', 0, 0, 0, lightMode, 1, sx, sy, sz);
       } else {
         flyMesh.visible = false;
+        flyMesh.userData.noteId = '';
       }
 
       // Vertical reading light rails flanking the block (NEVER crosses out front text!)
@@ -2579,8 +2783,9 @@
     const _fitPt = new THREE.Vector3();
     const _fitSize = new THREE.Vector3();
     const _fitCenter = new THREE.Vector3();
+    const _camRightVec = new THREE.Vector3();
 
-    function fitCameraToObjects(cam, objects, aspect, marginFrac, offsetX, offsetY, minCamDist) {
+    function fitCameraToObjects(cam, objects, aspect, marginFrac, offsetX, offsetY, minCamDist, forcedDist) {
       cam.aspect = Math.max(0.2, aspect);
       _fitBox.makeEmpty();
       const itemBoxes = [];
@@ -2594,7 +2799,7 @@
           _fitBox.union(_fitItemBox);
         }
       }
-      if (_fitBox.isEmpty()) return;
+      if (_fitBox.isEmpty()) return minCamDist || 2.8;
 
       _fitBox.getSize(_fitSize);
       _fitBox.getCenter(_fitCenter);
@@ -2602,7 +2807,7 @@
       const tanV = Math.tan((cam.fov * Math.PI) / 360);
       const tanH = tanV * cam.aspect;
       const limit = 1 - 2 * marginFrac; // NDC allowed range [-limit, +limit]
-      let dist = Math.max(
+      let dist = forcedDist || Math.max(
         minCamDist || 2.8,
         (_fitSize.y / 2) / (tanV * limit) + _fitSize.z / 2,
         (_fitSize.x / 2) / (tanH * limit) + _fitSize.z / 2
@@ -2646,7 +2851,7 @@
         const maxAbs = Math.max(Math.abs(minX), Math.abs(maxX), Math.abs(minY), Math.abs(maxY));
         if (needed > 1.003 || maxAbs > limit) {
           dist *= Math.max(needed * 1.01, 1.025);
-        } else if (needed < 0.94 && iter < 5) {
+        } else if (!forcedDist && needed < 0.94 && iter < 5) {
           dist = Math.max(minCamDist || 2.8, dist * Math.max(needed * 1.03, 0.72));
         } else {
           break;
@@ -2678,12 +2883,14 @@
         cam.updateMatrixWorld(true);
         cam.updateProjectionMatrix();
       }
+      return dist;
     }
 
     /* ---------- Full Render Loop (pure function of time) ---------- */
     let lastCaption = '';
     let lastPlayMode = '';
     let lastAria = '';
+    let memViewport = { left: 0, bottom: 0, width: 800, height: 420, stageTopY: 0 };
 
     function render(t) {
       const state = getStateAtTime(t, prefersReducedMotion);
@@ -2699,22 +2906,25 @@
           el.setAttribute('aria-hidden', isRevealed ? 'false' : 'true');
         }
         el.classList.toggle('is-newest', i === state.newestWordIdx && isRevealed && !isGiven);
-        el.classList.toggle('is-source-making', (i === state.sourceMakingIdx || i === state.sourceMakingIdx2) && state.phase === 'build');
+        // AT MOST ONE source word lit at a time!
+        el.classList.toggle('is-source-making', i === state.sourceMakingIdx && state.phase === 'build');
       }
 
-      // Toggle mode overlays
+      // Toggle mode overlays (hide close-up heading & cards during intro before caption introduces them!)
       const isClose = state.mode === 'closeup';
+      const showCloseupHud = isClose && state.phase === 'closeup';
       const isMem = state.mode === 'memory';
       const isComp = state.mode === 'compare';
 
       elSeam.hidden = !isComp;
       elMetaStrip.hidden = !isComp;
-      elCloseupTitle.hidden = !isClose;
-      elCloseupCards.hidden = !isClose;
-      elMemTitle.hidden = !isMem;
-      elMemSub.hidden = !isMem;
+      elCloseupTitle.hidden = !showCloseupHud;
+      elCloseupCards.hidden = !showCloseupHud;
+      elMemHeader.hidden = !isMem;
       elMemReadout.hidden = !isMem;
-      elBadgeKept.hidden = !(isComp && state.with.showKeptLabel && state.with.keptCount > 0);
+      elKeptBracket.hidden = !(isComp && state.with.showKeptLabel && state.with.keptCount > 0);
+      elFromTagLeft.hidden = !(isComp && state.without.flying);
+      elFromTagRight.hidden = !(isComp && state.with.flying);
       elRiseLeft.hidden = !(isComp && state.without.risingWord);
       elRiseRight.hidden = !(isComp && state.with.risingWord);
 
@@ -2740,8 +2950,6 @@
         closeupSlice.position.y = 0.92 + Math.sin(t * 1.8) * 0.03 + (state.closeup.kActive || state.closeup.vActive ? 0.06 : 0);
         closeupSlice.rotation.y = -0.05 + Math.sin(t * 0.7) * 0.04;
         styleSlice(closeupSlice, 'cat', 'made', 0, state.closeup.kGlow, state.closeup.vGlow, lightMode, 1, 1, 1, 1);
-        kPadMat.opacity = state.closeup.kActive ? 0.58 : 0.12;
-        vPadMat.opacity = state.closeup.vActive ? 0.58 : 0.12;
         kLipMat.opacity = state.closeup.kActive ? 0.95 : 0.0;
         vLipMat.opacity = state.closeup.vActive ? 0.95 : 0.0;
 
@@ -2750,20 +2958,7 @@
 
         renderer.render(sceneCloseup, camCloseup);
       } else if (isMem) {
-        const aspect = stageW / stageH;
         const isNarrow = stageW < 760;
-        camMemory.aspect = aspect;
-        if (isNarrow) {
-          // Higher, more oblique angle so BOTH front and back rows of users are clearly visible
-          camMemory.position.set(3.4, 5.6, 12.6);
-          camMemory.lookAt(0, 1.45, 0);
-        } else {
-          // Higher oblique angle shifted left so right readout card never overlaps
-          camMemory.position.set(3.8, 5.4, 9.6);
-          camMemory.lookAt(1.05, 1.90, 0);
-        }
-        camMemory.updateProjectionMatrix();
-
         const p = state.memoryProgress;
         const modelP = easeOutCubic(clamp(p / 0.18));
         modelMesh.visible = modelP > 0;
@@ -2773,7 +2968,6 @@
         const shownUsers = Math.min(GPU_USERS_SHOWN, Math.floor(usersFloat));
         for (let i = 0; i < userBlocks.length; i++) {
           const ub = userBlocks[i];
-          // Incoming user block is NEVER visible before it is counted!
           if (i < shownUsers) {
             ub.mesh.visible = true;
             const settle = clamp((usersFloat - i) * 3.2);
@@ -2795,19 +2989,75 @@
         elSegSpare.style.width = p >= 0.86 ? `${(GPU_SPARE_GB / GPU_TOTAL_GB) * 100}%` : '0%';
         setText(elMemDetail, `${GPU_TOTAL_GB} − ${GPU_MODEL_GB} = ${GPU_FREE_GB} GB left ÷ ${GPU_USER_GB} GB/chat = ${GPU_MAX_THEORETICAL} max (~${GPU_USERS_SHOWN} with ${GPU_SPARE_GB} GB spare). Each long chat: ${GPU_CHAT_PIECES.toLocaleString('en-US')} word pieces.`);
 
+        // Render whole 3D graphics card cleanly into its unobstructed sub-viewport (ABOVE text card on phones, LEFT of card on desktop!)
+        let memVpLeft = 0, memVpBottom = 0, memVpW = stageW, memVpH = stageH;
+        const stageR = elStageWrap.getBoundingClientRect();
+        const cardR = elMemReadout.getBoundingClientRect();
+        if (isNarrow) {
+          const headR = elMemHeader.getBoundingClientRect();
+          const topMargin = Math.max(58, Math.round(headR.bottom - stageR.top) + 10);
+          const bottomMargin = Math.max(120, Math.round(stageR.bottom - cardR.top) + 10);
+          memVpBottom = bottomMargin;
+          memVpH = Math.max(140, stageH - topMargin - bottomMargin);
+          // Oblique higher view so both front & back rows of users are clearly countable
+          fitCameraToObjects(camMemory, [gpuGroup], memVpW / memVpH, 0.06, 3.2, 5.2, 4.5);
+        } else {
+          const headR = elMemHeader.getBoundingClientRect();
+          const topMargin = Math.max(58, Math.round(headR.bottom - stageR.top) + 12);
+          const rightUsed = Math.max(320, Math.round(stageR.right - cardR.left) + 20);
+          memVpW = Math.max(260, stageW - rightUsed);
+          memVpH = Math.max(220, stageH - topMargin - 16);
+          fitCameraToObjects(camMemory, [gpuGroup], memVpW / memVpH, 0.07, 3.6, 4.8, 5.0);
+        }
+        memViewport = { left: memVpLeft, bottom: memVpBottom, width: memVpW, height: memVpH, stageTopY: stageH - memVpBottom - memVpH };
+        renderer.setScissorTest(true);
+        renderer.setViewport(memVpLeft, memVpBottom, memVpW, memVpH);
+        renderer.setScissor(memVpLeft, memVpBottom, memVpW, memVpH);
         renderer.render(sceneMemory, camMemory);
+        renderer.setScissorTest(false);
       } else {
-        // Dual scissored WebGL viewports framed from EXACT projected bounds of all visible objects (5% margin on every side!)
+        // Dual scissored WebGL viewports framed from EXACT projected bounds with EQUAL block scale across both halves!
         const cfg = getCompareLayout(t);
         const half = Math.floor(stageW / 2);
 
         updatePanelMeshes(leftLivePool, leftPilePool, leftFlyMesh, footLeft, railsLeft, cfg, state.without, false, lightMode);
         updatePanelMeshes(rightLivePool, null, rightFlyMesh, footRight, railsRight, cfg, state.with, true, lightMode);
 
-        const leftObjs = leftLivePool.concat(leftPilePool, [leftFlyMesh, railsLeft]);
+        const leftObjs = leftLivePool.concat(slotPlatesLeft, leftPilePool, [leftFlyMesh, railsLeft]);
         const rightObjs = rightLivePool.concat([rightFlyMesh, railsRight]);
-        fitCameraToObjects(camLeft, leftObjs, half / stageH, 0.05, cfg.isNarrow ? 0.0 : 0.28, cfg.isNarrow ? 0.55 : 0.85, 2.8);
-        fitCameraToObjects(camRight, rightObjs, (stageW - half) / stageH, 0.05, cfg.isNarrow ? 0.0 : -0.30, cfg.isNarrow ? 0.55 : 0.85, 2.8);
+        const ox = cfg.isNarrow ? 0.0 : 0.28;
+        const oy = cfg.isNarrow ? 0.52 : 0.82;
+
+        // Fit each panel, then lock BOTH halves to the SAME camera distance so block scale matches!
+        const rightW = stageW - half;
+        const dL = fitCameraToObjects(camLeft, leftObjs, half / stageH, 0.045, ox, oy, 2.8);
+        const dR = fitCameraToObjects(camRight, rightObjs, rightW / stageH, 0.065, -ox, oy, 2.8);
+        const sharedDist = Math.max(dL, dR);
+        fitCameraToObjects(camLeft, leftObjs, half / stageH, 0.045, ox, oy, 2.8, sharedDist);
+        fitCameraToObjects(camRight, rightObjs, rightW / stageH, 0.065, -ox, oy, 2.8, sharedDist);
+
+        // Ensure right panel leaves crisp room for the slim teal Kept bracket + label WITHOUT overlapping any V cap!
+        if (state.with.showKeptLabel && state.with.keptCount > 0) {
+          const needRightPx = 54; // 6px bracket + 4px gap + ~34px "Kept" + 10px outer margin
+          const rUnion = unionBounds(rightObjs.filter(o => o && o.visible).map(o => projectObjectBounds(o, camRight, half, rightW, stageH)));
+          if (rUnion) {
+            const availRight = stageW - rUnion.right;
+            if (availRight < needRightPx) {
+              const shiftPx = needRightPx - availRight;
+              const availLeft = Math.max(0, rUnion.left - half - 6);
+              const usePx = Math.min(shiftPx * 1.04, availLeft);
+              if (usePx > 0.5) {
+                const tanV = Math.tan((camRight.fov * Math.PI) / 360);
+                const worldPerPx = (2 * sharedDist * tanV * (rightW / stageH)) / rightW;
+                const dx = usePx * worldPerPx;
+                // Translate strictly along the camera's local right axis (pure screen-left pan, zero rotation!)
+                _camRightVec.set(1, 0, 0).applyQuaternion(camRight.quaternion);
+                camRight.position.addScaledVector(_camRightVec, dx);
+                camRight.updateMatrixWorld(true);
+              }
+            }
+          }
+        }
 
         renderer.setScissorTest(true);
 
@@ -2815,23 +3065,42 @@
         renderer.setScissor(0, 0, half, stageH);
         renderer.render(sceneLeft, camLeft);
 
-        renderer.setViewport(half, 0, stageW - half, stageH);
-        renderer.setScissor(half, 0, stageW - half, stageH);
+        renderer.setViewport(half, 0, rightW, stageH);
+        renderer.setScissor(half, 0, rightW, stageH);
         renderer.render(sceneRight, camRight);
 
         renderer.setScissorTest(false);
 
-        // Project "Kept" badge right beside the ACTUAL kept slices in screen space!
+        // Position slim teal Kept bracket spanning ALL kept notes, STRICTLY right of V end caps (never clamped onto a V cap!)
         if (state.with.showKeptLabel && state.with.keptCount > 0) {
-          const kp = new THREE.Vector3(cfg.liveXRight + cfg.sliceW / 2 + 0.14, (state.with.keptCount * cfg.pitchY) / 2, 0);
-          kp.project(camRight);
-          const kx = half + (kp.x * 0.5 + 0.5) * (stageW - half);
-          const ky = (-kp.y * 0.5 + 0.5) * stageH;
-          const clampedX = Math.min(stageW - 56, Math.max(half + 6, Math.round(kx)));
-          const clampedY = Math.min(stageH - 42, Math.max(18, Math.round(ky)));
-          elBadgeKept.style.left = `${clampedX}px`;
-          elBadgeKept.style.top = `${clampedY}px`;
-          elBadgeKept.style.right = 'auto';
+          const keptSlices = rightLivePool.slice(0, state.with.keptCount).filter(m => m.visible);
+          const rightBox = unionBounds(keptSlices.map(m => projectObjectBounds(m, camRight, half, rightW, stageH)));
+          if (rightBox) {
+            const bracketH = Math.max(22, Math.round(rightBox.height - 6));
+            const bracketTop = Math.round(Math.max(4, Math.min(stageH - bracketH - 4, rightBox.top + 3)));
+            const bx = Math.round(rightBox.right + 5);
+            elKeptBracket.style.left = `${bx}px`;
+            elKeptBracket.style.top = `${bracketTop}px`;
+            elKeptBracket.style.height = `${bracketH}px`;
+          }
+        }
+
+        // Position "From <word>" drop-trail tags right above each flying note (clamped inside panel half!)
+        if (state.without.flying && leftFlyMesh.visible) {
+          const fb = projectObjectBounds(leftFlyMesh, camLeft, 0, half, stageH);
+          if (fb) {
+            setText(elFromTagLeft, `From “${state.without.flying.word}”`);
+            elFromTagLeft.style.left = `${Math.round(clamp((fb.left + fb.right) / 2, 46, half - 46))}px`;
+            elFromTagLeft.style.top = `${Math.round(Math.max(26, fb.top - 9))}px`;
+          }
+        }
+        if (state.with.flying && rightFlyMesh.visible) {
+          const fb = projectObjectBounds(rightFlyMesh, camRight, half, stageW - half, stageH);
+          if (fb) {
+            setText(elFromTagRight, `From “${state.with.flying.word}”`);
+            elFromTagRight.style.left = `${Math.round(clamp((fb.left + fb.right) / 2, half + 46, stageW - 46))}px`;
+            elFromTagRight.style.top = `${Math.round(Math.max(26, fb.top - 9))}px`;
+          }
         }
 
         // Position rising word chips safely inside top of each half
@@ -3041,6 +3310,10 @@
       }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     }
     window.addEventListener('learn:theme', onThemeChange);
+    const schemeMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    if (schemeMQ) {
+      schemeMQ.addEventListener ? schemeMQ.addEventListener('change', onThemeChange) : schemeMQ.addListener(onThemeChange);
+    }
 
     const onResize = () => { resizeRenderer(); render(currentTime); };
     window.addEventListener('resize', onResize);
@@ -3085,14 +3358,53 @@
       const leftBlocks = [];
       const rightBlocks = [];
       const pileSlices = [];
+      const visibleNoteIds = [];
+      const rightVCapBoxes = [];
+      let flyOverlap = [];
+
+      function boxOverlap3D(a, b) {
+        return a.min.x < b.max.x - 0.005 && a.max.x > b.min.x + 0.005 &&
+               a.min.y < b.max.y - 0.005 && a.max.y > b.min.y + 0.005 &&
+               a.min.z < b.max.z - 0.005 && a.max.z > b.min.z + 0.005;
+      }
 
       if (state.mode === 'compare') {
-        for (const m of leftLivePool) if (m.visible) leftBlocks.push(projectObjectBounds(m, camLeft, 0, half, stageH));
-        if (leftFlyMesh.visible) leftBlocks.push(projectObjectBounds(leftFlyMesh, camLeft, 0, half, stageH));
+        const leftRest = [];
+        const leftFly = [];
+        for (const m of leftLivePool) {
+          if (!m.visible) continue;
+          leftBlocks.push(projectObjectBounds(m, camLeft, 0, half, stageH));
+          if (m.userData.noteId) visibleNoteIds.push(m.userData.noteId);
+          leftRest.push({ name: m.userData.noteId, box: new THREE.Box3().setFromObject(m) });
+        }
+        // Count faint empty slot plates as visible content so height remains readable
+        for (const sp of slotPlatesLeft) if (sp.visible) leftBlocks.push(projectObjectBounds(sp, camLeft, 0, half, stageH));
+        if (leftFlyMesh.visible) {
+          leftBlocks.push(projectObjectBounds(leftFlyMesh, camLeft, 0, half, stageH));
+          if (leftFlyMesh.userData.noteId) visibleNoteIds.push(leftFlyMesh.userData.noteId);
+          leftFly.push({ name: leftFlyMesh.userData.noteId, box: new THREE.Box3().setFromObject(leftFlyMesh) });
+        }
         if (railsLeft.visible) leftBlocks.push(projectObjectBounds(railsLeft, camLeft, 0, half, stageH));
 
-        for (const m of rightLivePool) if (m.visible) rightBlocks.push(projectObjectBounds(m, camRight, half, stageW - half, stageH));
-        if (rightFlyMesh.visible) rightBlocks.push(projectObjectBounds(rightFlyMesh, camRight, half, stageW - half, stageH));
+        const rightRest = [];
+        const rightFly = [];
+        for (let i = 0; i < rightLivePool.length; i++) {
+          const m = rightLivePool[i];
+          if (!m.visible) continue;
+          const bb = projectObjectBounds(m, camRight, half, stageW - half, stageH);
+          rightBlocks.push(bb);
+          if (m.userData.noteId) visibleNoteIds.push(m.userData.noteId);
+          rightRest.push({ name: m.userData.noteId, box: new THREE.Box3().setFromObject(m) });
+          // Rightmost ~20% of each kept slice is its V cap
+          if (bb && i < state.with.keptCount) {
+            rightVCapBoxes.push({ left: bb.right - bb.width * 0.21, top: bb.top, right: bb.right, bottom: bb.bottom });
+          }
+        }
+        if (rightFlyMesh.visible) {
+          rightBlocks.push(projectObjectBounds(rightFlyMesh, camRight, half, stageW - half, stageH));
+          if (rightFlyMesh.userData.noteId) visibleNoteIds.push(rightFlyMesh.userData.noteId);
+          rightFly.push({ name: rightFlyMesh.userData.noteId, box: new THREE.Box3().setFromObject(rightFlyMesh) });
+        }
         if (railsRight.visible) rightBlocks.push(projectObjectBounds(railsRight, camRight, half, stageW - half, stageH));
 
         for (let i = 0; i < state.without.pile.length && i < leftPilePool.length; i++) {
@@ -3100,8 +3412,64 @@
           if (!m.visible) continue;
           const bb = projectObjectBounds(m, camLeft, 0, half, stageH);
           if (bb) pileSlices.push({ index: i, word: state.without.pile[i].word, pileSlot: state.without.pile[i].pileSlot, ...bb });
+          if (m.userData.noteId) visibleNoteIds.push(m.userData.noteId);
+          const bx = new THREE.Box3().setFromObject(m);
+          if (m.userData.isFlying) leftFly.push({ name: m.userData.noteId, box: bx });
+          else leftRest.push({ name: m.userData.noteId, box: bx });
+        }
+
+        for (const f of leftFly) for (const r of leftRest) if (boxOverlap3D(f.box, r.box)) flyOverlap.push(`${f.name}x${r.name}`);
+        for (const f of rightFly) for (const r of rightRest) if (boxOverlap3D(f.box, r.box)) flyOverlap.push(`${f.name}x${r.name}`);
+      }
+
+      // Check glow strips & close-up K/V lips stay strictly within their parent block bounds
+      const glowOutOfBounds = [];
+      function checkChildInsideBody(grp, child, label) {
+        if (!grp.visible || !child.visible) return;
+        const bodyMat = child.material;
+        if (bodyMat && bodyMat.opacity !== undefined && bodyMat.opacity <= 0.01) return;
+        grp.updateWorldMatrix(true, true);
+        const parentBox = new THREE.Box3().setFromObject(grp.userData.body);
+        const childBox = new THREE.Box3().setFromObject(child);
+        const eps = 0.01;
+        if (childBox.min.x < parentBox.min.x - eps || childBox.max.x > parentBox.max.x + eps ||
+            childBox.min.y < parentBox.min.y - eps || childBox.max.y > parentBox.max.y + eps ||
+            childBox.min.z < parentBox.min.z - eps || childBox.max.z > parentBox.max.z + eps) {
+          glowOutOfBounds.push(label);
         }
       }
+      if (state.mode === 'closeup') {
+        checkChildInsideBody(closeupSlice, kLip, 'kLip');
+        checkChildInsideBody(closeupSlice, vLip, 'vLip');
+      } else if (state.mode === 'compare') {
+        for (let i = 0; i < leftLivePool.length; i++) checkChildInsideBody(leftLivePool[i], leftLivePool[i].userData.glowStrip, `leftGlow${i}`);
+        for (let i = 0; i < rightLivePool.length; i++) checkChildInsideBody(rightLivePool[i], rightLivePool[i].userData.glowStrip, `rightGlow${i}`);
+      }
+
+      // Projected memory model bounds & readout card box (stageWrap-relative CSS px)
+      const stageR = elStageWrap.getBoundingClientRect();
+      let memoryModelBounds = null;
+      let memoryCardBox = null;
+      if (state.mode === 'memory') {
+        const cr = elMemReadout.getBoundingClientRect();
+        memoryCardBox = { left: cr.left - stageR.left, top: cr.top - stageR.top, right: cr.right - stageR.left, bottom: cr.bottom - stageR.top };
+        memoryModelBounds = projectObjectBounds(gpuGroup, camMemory, memViewport.left, memViewport.width, memViewport.height);
+        if (memoryModelBounds) {
+          memoryModelBounds.top += memViewport.stageTopY;
+          memoryModelBounds.bottom += memViewport.stageTopY;
+        }
+      }
+
+      // Kept label box (stageWrap-relative)
+      let keptLabelBox = null;
+      if (!elKeptBracket.hidden) {
+        const kr = elKeptBracketLabel.getBoundingClientRect();
+        keptLabelBox = { left: kr.left - stageR.left, top: kr.top - stageR.top, right: kr.right - stageR.left, bottom: kr.bottom - stageR.top };
+      }
+
+      const siteBarEl = document.querySelector('.site-bar');
+      const siteBarHeight = siteBarEl ? siteBarEl.getBoundingClientRect().height : 0;
+      const litSourceWords = wordEls.filter(w => w.classList.contains('is-source-making')).length;
 
       const memUsersVisible = state.mode === 'memory' ? userBlocks.filter(u => u.mesh.visible).length : 0;
       const memUsersText = state.mode === 'memory' ? elMemUsers.textContent : '';
@@ -3172,6 +3540,15 @@
           combinedLeft
         },
         pileSlices,
+        visibleNoteIds,
+        flyOverlap,
+        glowOutOfBounds,
+        keptLabelBox,
+        rightVCapBoxes,
+        memoryModelBounds,
+        memoryCardBox,
+        siteBarHeight,
+        litSourceWords,
         risingVisible: {
           left: !elRiseLeft.hidden,
           right: !elRiseRight.hidden

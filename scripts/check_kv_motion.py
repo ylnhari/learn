@@ -111,6 +111,54 @@ def contrast_with_white(hex_color: str) -> float:
     return 1.05 / (lum + 0.05)
 
 
+def css_rgb_luminance(rgb: str) -> float | None:
+    m = re.match(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)", rgb.strip())
+    if not m:
+        return None
+    r, g, b = (int(m.group(i)) / 255.0 for i in (1, 2, 3))
+    def lin(c: float) -> float:
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+
+def check_theme_backgrounds(page, errors: list[str], label: str) -> None:
+    orig = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+    try:
+        for mode, expect_light in (("light", True), ("dark", False)):
+            bg = page.evaluate(
+                """(m) => new Promise(resolve => {
+                    document.documentElement.setAttribute('data-theme', m);
+                    requestAnimationFrame(() => requestAnimationFrame(() => {
+                        resolve(getComputedStyle(document.body).backgroundColor);
+                    }));
+                })""",
+                mode,
+            )
+            lum = css_rgb_luminance(bg)
+            if lum is None:
+                errors.append(f"{label}: could not parse body background '{bg}' for data-theme='{mode}'")
+            elif expect_light and lum < 0.5:
+                errors.append(f"{label}: data-theme='light' body background {bg} is too dark (lum {lum:.2f})")
+            elif not expect_light and lum > 0.2:
+                errors.append(f"{label}: data-theme='dark' body background {bg} is too light (lum {lum:.2f})")
+    finally:
+        page.evaluate(
+            """(v) => {
+                if (v === null) document.documentElement.removeAttribute('data-theme');
+                else document.documentElement.setAttribute('data-theme', v);
+            }""",
+            orig,
+        )
+
+
+def check_site_bar_and_vertical_overflow(page, snap: dict, errors: list[str], tag: str) -> None:
+    if snap.get("siteBarHeight", 0) <= 0:
+        errors.append(f"{tag}: shared .site-bar top bar missing or zero height")
+    v_overflow = page.evaluate("() => document.documentElement.scrollHeight - window.innerHeight")
+    if v_overflow > 1:
+        errors.append(f"{tag}: vertical overflow by {v_overflow}px")
+
+
 def check_caption_numbers(snap: dict, errors: list[str], tag: str) -> None:
     if snap["mode"] != "compare":
         return
@@ -228,14 +276,57 @@ def main() -> int:
                         seen_pile_word_orders: dict[int, list[str]] = {}
                         final_compare_checked = False
                         contrast_checked = False
+                        site_bar_checked = False
 
                         for ts in times:
                             snap = page.evaluate("(t) => window.kvTest.seek(t)", ts)
                             tag = f"{vw}x{vh} t={ts:.2f}s"
 
+                            # Site bar present and no vertical overflow
+                            if not site_bar_checked:
+                                site_bar_checked = True
+                                check_site_bar_and_vertical_overflow(page, snap, errors, tag)
+
+                            # No caption may say "0 tossed" during the toss (teardown) phase of the no-cache side
+                            if snap["mode"] == "compare" and snap["phase"] == "teardown":
+                                if re.search(r"\b0\s+tossed\b", snap["caption"], re.IGNORECASE):
+                                    errors.append(f"{tag}: caption says '0 tossed' during teardown ({snap['caption']})")
+
                             # Caption at t = 0 must not say "both"
                             if ts == 0.0 and re.search(r"\bboth\b", snap["caption"], re.IGNORECASE):
                                 errors.append(f"{tag}: caption at t=0 should not say 'both' ({snap['caption']})")
+
+                            # At most one lit source word at a time
+                            if snap.get("litSourceWords", 0) > 1:
+                                errors.append(f"{tag}: {snap['litSourceWords']} source words lit simultaneously (max 1)")
+
+                            # No duplicate visible note meshes for the same note instance
+                            nids = snap.get("visibleNoteIds", [])
+                            if len(nids) != len(set(nids)):
+                                dupes = [x for x in set(nids) if nids.count(x) > 1]
+                                errors.append(f"{tag}: duplicate visible note instance(s): {', '.join(dupes[:3])}")
+
+                            # No 3D bounding-box overlap between flying and resting blocks
+                            for fo in snap.get("flyOverlap", []):
+                                errors.append(f"{tag}: flying/resting 3D overlap: {fo}")
+
+                            # Glow strips and close-up K/V lips stay strictly within parent block bounds
+                            for gb in snap.get("glowOutOfBounds", []):
+                                errors.append(f"{tag}: glow strip outside block bounds: {gb}")
+
+                            # Kept label box must not overlap any V end cap
+                            kept_box = snap.get("keptLabelBox")
+                            if kept_box:
+                                for vi, vcap in enumerate(snap.get("rightVCapBoxes", [])):
+                                    if overlap_area(kept_box, vcap) > 1.0:
+                                        errors.append(f"{tag}: Kept label overlaps V cap {vi}")
+
+                            # Memory model projected bounds must not overlap the readout text card
+                            if snap["mode"] == "memory":
+                                mb = snap.get("memoryModelBounds")
+                                mc = snap.get("memoryCardBox")
+                                if mb and mc and overlap_area(mb, mc) > 1.0:
+                                    errors.append(f"{tag}: memory 3D model overlaps text card")
 
                             # No wireframe line objects in any scene
                             if snap["wireframeObjects"]:
@@ -334,6 +425,9 @@ def main() -> int:
                                         f"counter ({snap['counters']['memoryUsers']})"
                                     )
 
+                        # Page background must follow data-theme in both 'light' and 'dark'
+                        check_theme_backgrounds(page, errors, f"{vw}x{vh}")
+
                         # DOM font-size >= 12px at representative states
                         for check_t in (0.0, duration * 0.5, duration):
                             page.evaluate("(t) => window.kvTest.seek(t)", check_t)
@@ -357,6 +451,24 @@ def main() -> int:
                             errors.append(f"{vw}x{vh}: console/page error: {ce}")
                     finally:
                         ctx.close()
+
+                # System light-mode check: when data-theme is unset and OS prefers light, page stays light
+                light_ctx = browser.new_context(viewport={"width": 1280, "height": 720}, color_scheme="light")
+                try:
+                    light_page = light_ctx.new_page()
+                    light_errors: list[str] = []
+                    light_page.on("console", lambda msg: light_errors.append(msg.text) if msg.type == "error" else None)
+                    light_page.on("pageerror", lambda exc: light_errors.append(str(exc)))
+                    light_page.goto(url, wait_until="load", timeout=30000)
+                    light_page.wait_for_function("() => Boolean(window.kvTest)", timeout=20000)
+                    bg = light_page.evaluate("() => getComputedStyle(document.body).backgroundColor")
+                    lum = css_rgb_luminance(bg)
+                    if lum is None or lum < 0.5:
+                        errors.append(f"system-light: body background {bg} does not follow light color scheme")
+                    for ce in light_errors:
+                        errors.append(f"system-light: console/page error: {ce}")
+                finally:
+                    light_ctx.close()
 
                 # Reduced-motion check: first Next visibly advances caption/state
                 rm_ctx = browser.new_context(viewport={"width": 1280, "height": 720}, reduced_motion="reduce")
