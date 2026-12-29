@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bengaluru to Goa EV Trip Planner</title>
-<meta name="description" content="Build a custom Bengaluru to Goa EV road trip: pick dates, car range, routes both ways, working fast chargers with backups, per-night stays and Goa stops, view a live timeline with Google Maps links, and download or share your plan.">
+<meta name="description" content="Build a custom Bengaluru to Goa EV road trip: pick dates, car range, routes both ways, working fast chargers with backups, per-night stays and Goa stops, view an estimated timeline with Google Maps links, and download or share your plan.">
 <meta name="author" content="ylnhari">
 <meta property="og:title" content="Bengaluru to Goa EV Trip Planner">
-<meta property="og:description" content="Interactive EV trip planner for Bengaluru to Goa with km-by-km charger strips, backups, range gap warnings, per-night stays, Goa sights & food, live timeline, budget breakdown, download, print and share.">
+<meta property="og:description" content="Interactive EV trip planner for Bengaluru to Goa with km-by-km charger strips, backups, range gap warnings, per-night stays, Goa sights & food, estimated timeline, budget breakdown, download, print and share.">
 <meta property="og:image" content="https://raw.githubusercontent.com/ylnhari/learn/main/blog/2026-12-28-bengaluru-goa-ev-road-trip/images/cover.png">
 <link rel="stylesheet" href="../../assets/site.css">
 <script src="../../assets/site.js"></script>
@@ -579,8 +579,8 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 .goa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 11px; }
 .gcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 13px 14px; display: flex; flex-direction: column; gap: 6px; }
 .gcard-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.gcard h4 { font-size: 15px; font-weight: 700; line-height: 1.25; }
-.gcard .loc { font-family: var(--f-mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.gcard h4 { font-size: 15px; font-weight: 700; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
+.gcard .loc { font-family: var(--f-mono); font-size: 11px; color: var(--muted); white-space: normal; overflow-wrap: anywhere; text-align: right; flex: 0 1 45%; min-width: 0; }
 .gcard p { font-size: 13px; color: var(--muted); line-height: 1.4; }
 .gcard .ord { font-size: 12px; background: var(--bg); padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); }
 .gcard .ord b { color: var(--accent); }
@@ -682,7 +682,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
         <div>
           <span class="step-kicker">Step 1 of 4</span>
           <h2>Trip details</h2>
-          <p>Start with your dates, group size, and your car’s real highway range. Everything below updates live and saves locally in your browser.</p>
+          <p>Start with your dates, group size, and your car’s real highway range. Everything below updates automatically and saves locally in your browser.</p>
         </div>
         <span class="pill ok">Checked: <strong id="data-checked-pill">—</strong></span>
       </div>
@@ -825,7 +825,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
         <div>
           <span class="step-kicker">Step 4 of 4</span>
           <h2>Estimated budget</h2>
-          <p id="costs-intro">Calculated live from your plan above. All numbers are <strong>typical published ranges and estimates</strong>, not live quotes.</p>
+          <p id="costs-intro">Calculated from your plan above. All numbers are <strong>typical published ranges and estimates</strong>, not current quotes.</p>
         </div>
       </div>
       <div class="panel">
@@ -1030,7 +1030,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     return;
   }
 
-  var STORE_KEY = "goa_ev_trip_planner_v3";
+  var STORE_KEY = "goa_ev_trip_planner_v4";
   var MAX_MOBILE_WP = 3;
   var VALID_RANGES = [250, 300, 350, 400];
   var MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -1201,24 +1201,23 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     showToast._t = setTimeout(function () { el.classList.remove("show"); }, 2800);
   }
 
-  /* Closest non-closed backup charger on the same leg */
+  /* Nearest working backup charger ahead, or at most 30 km behind */
   function findBackupCharger(legId, chargerId, km) {
-    var list = (LEG_CHARGERS[legId] || []).filter(function (x) {
-      return x.c.id !== chargerId && x.c.status !== "closed";
+    var pool = (LEG_CHARGERS[legId] || []).filter(function (x) {
+      return x.c.id !== chargerId && x.c.status === "working" && x.e.km >= km - 30;
     });
-    if (!list.length) return null;
-    var workingNear = list.filter(function (x) { return x.c.status === "working" && Math.abs(x.e.km - km) <= 80; });
-    var pool = workingNear.length ? workingNear : list.filter(function (x) { return x.c.status === "working"; });
-    if (!pool.length) pool = list;
+    if (!pool.length) return null;
     pool.sort(function (a, b) {
       var da = Math.abs(a.e.km - km), db = Math.abs(b.e.km - km);
       if (da !== db) return da - db;
+      var aAhead = a.e.km >= km ? 0 : 1, bAhead = b.e.km >= km ? 0 : 1;
+      if (aAhead !== bAhead) return aAhead - bAhead;
       return (b.c.kw || 0) - (a.c.kw || 0);
     });
     return pool[0];
   }
   function fmtBackupShort(bk) {
-    if (!bk) return "None listed on this leg — plan margin before entering.";
+    if (!bk) return "No nearby backup listed: charge well before this stop";
     var st = bk.c.status === "working" ? "working" : "check live";
     return bk.c.name + " (km " + bk.e.km + ", " + kwText(bk.c) + " · " + st + ")";
   }
@@ -1248,11 +1247,13 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     return { maxGap: maxGap, maxFrom: maxFrom, maxTo: maxTo, flagged: flagged, warnKm: warnKm, badKm: badKm };
   }
 
-  /* ── Default state: simple Direct NH48 round trip, all route sights default-ticked ── */
+  /* ── Default state: simple Direct NH48 round trip, route sights ticked except Chitradurga Fort on Direct ── */
   function allDefaultLegSights() {
     var map = {};
     D.routes.forEach(function (r) {
-      map[r.id] = (r.sights || []).map(function (s) { return s.id; });
+      map[r.id] = (r.sights || []).filter(function (s) {
+        return !(r.id === "direct" && s.id === "rs-ctd-fort");
+      }).map(function (s) { return s.id; });
     });
     return map;
   }
@@ -1632,12 +1633,19 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
     var gapInfo = computeLegGaps(leg, routeEvents, state.evRangeKm);
 
+    // Shared check: does a charger stop already serve lunch (~11:30 am–3:00 pm)?
+    // Matches both meal stops and midday stops whose legNote covers lunch (even if food is in town).
+    function isLunchEvent(ev, arrT) {
+      if (ev.kind !== "charger" || arrT < 11.5 || arrT > 15.0) return false;
+      var ln = (ev.e && ev.e.legNote) ? ev.e.legNote.toLowerCase() : "";
+      return ev.mode === "meal" || ln.indexOf("lunch") >= 0 || ln.indexOf("brunch") >= 0;
+    }
+
     // Pre-check whether any selected charger already serves as a midday/lunch stop
     var simT = driveStart, simKm = 0, hasLunchStop = false;
     routeEvents.forEach(function (ev) {
       simT += Math.max(0, ev.km - simKm) / avgSpeed;
-      var ln = (ev.e && ev.e.legNote) ? ev.e.legNote.toLowerCase() : "";
-      if (ev.kind === "charger" && ((ln.indexOf("lunch") >= 0 || ln.indexOf("brunch") >= 0) || (ev.mode === "meal" && simT >= 11.5 && simT <= 15.0))) {
+      if (isLunchEvent(ev, simT)) {
         hasLunchStop = true;
       }
       simKm = ev.km;
@@ -1678,8 +1686,8 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       curKm = ev.km;
       if (ev.kind === "charger") {
         var ln2 = (ev.e && ev.e.legNote) ? ev.e.legNote.toLowerCase() : "";
-        var isLunchCharger = (ln2.indexOf("lunch") >= 0 || ln2.indexOf("brunch") >= 0) || (ev.mode === "meal" && arrT >= 11.5 && arrT <= 15.0);
-        var mealTag = ln2.indexOf("breakfast") >= 0 ? "Breakfast · " : isLunchCharger ? "Lunch · " : "";
+        var isLunchCharger = isLunchEvent(ev, arrT);
+        var mealTag = ln2.indexOf("breakfast") >= 0 && arrT < 11.5 ? "Breakfast · " : isLunchCharger ? "Lunch · " : "";
         var bk = findBackupCharger(leg.id, ev.c.id, ev.km);
         timeline.push({
           kind: "charger",
@@ -1720,27 +1728,33 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       arrFinish = (curT < LUNCH_TARGET ? arrFinish + LUNCH_DUR : lEn2 + tailDrvH);
     }
 
+    var hasGhat = /ghat/i.test((leg.gap || "") + " " + (leg.summary || ""));
+    var ghatAfterDark = hasGhat && arrFinish >= 18.5;
+    var endWarn = ghatAfterDark
+      ? "Crosses ghat after dark — arrives ~" + fmtClock(arrFinish) + ". Leave earlier to clear it in daylight."
+      : arrFinish >= 18.75 ? "Arrives after dark (~" + fmtClock(arrFinish) + ")" : "";
     timeline.push({
       kind: "end", time: fmtClock(arrFinish),
       title: "Arrive: " + leg.to.split(",")[0],
       sub: leg.km + " km · " + fmtDrive(leg.driveH) + " driving",
-      warn: arrFinish >= 18.75 ? "Arrives after dark (~" + fmtClock(arrFinish) + ")" : "",
+      warn: endWarn,
       q: leg.to
     });
 
-    // Legs arriving by ~1:45 pm get a clear lunch slot right after arrival
+    var postCursor = arrFinish;
+    // Legs arriving by ~1:45 pm get a clear lunch slot right after arrival (pushing after-arrival sights forward so nothing overlaps)
     if (needLunch && !lunchInserted) {
       var lStart = Math.max(12.25, arrFinish);
+      var lEnd = lStart + LUNCH_DUR;
       timeline.push({
-        kind: "meal", time: fmtClock(lStart) + "–" + fmtClock(lStart + LUNCH_DUR),
+        kind: "meal", time: fmtClock(lStart) + "–" + fmtClock(lEnd),
         title: "Lunch slot",
         sub: "45 min lunch in " + leg.to.split(",")[0] + " (no lunch charging stop scheduled en route)",
         q: leg.to
       });
       lunchInserted = true;
+      postCursor = lEnd;
     }
-
-    var postCursor = arrFinish;
     afterSights.forEach(function (m) {
       var s = m.s;
       var st = m.startH != null ? Math.max(postCursor, m.startH) : postCursor;
@@ -1768,7 +1782,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
     return {
       dep: userDep, effectiveDep: driveStart, arr: arrFinish, timeline: timeline,
-      gapInfo: gapInfo,
+      gapInfo: gapInfo, ghatAfterDark: ghatAfterDark,
       routeLinks: splitRouteLinks(leg.from, leg.to, waypoints, MAX_MOBILE_WP)
     };
   }
@@ -2135,7 +2149,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
     document.getElementById("opt-season-auto").textContent = "Auto by night (peak " + PEAK_LABEL + ")";
     document.getElementById("opt-season-peak").textContent = "Force peak rates (" + PEAK_LABEL + ")";
-    document.getElementById("costs-intro").innerHTML = "Calculated live from your plan above. All numbers are <strong>typical published ranges and estimates</strong>, not live quotes. Peak rates (" + esc(PEAK_LABEL) + ") apply per night unless overridden.";
+    document.getElementById("costs-intro").innerHTML = "Calculated from your plan above. All numbers are <strong>typical published ranges and estimates</strong>, not current quotes. Peak rates (" + esc(PEAK_LABEL) + ") apply per night unless overridden.";
 
     document.getElementById("s-start").value = state.startDate;
     document.getElementById("s-days").value = state.totalDays;
@@ -2227,7 +2241,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       '<div class="skpi' + gapClass + '"><div class="k">Longest charger gap</div><div class="v">≈' + worstGap.km + ' km</div><div class="s">' + (worstGap.level === "ok" ? "Fits " + rangeLbl + " range" : "Tight for " + rangeLbl + " (Day " + worstGap.dayNum + ")") + '</div></div>';
 
     document.getElementById("range-gap-banner").innerHTML = totalFlagged > 0
-      ? '<div class="callout ' + (worstGap.level === "bad" ? "bad" : "warn") + '" style="margin-bottom:10px"><div><strong>Range check (' + esc(rangeLbl) + '):</strong> ' + plural(totalFlagged, "stretch") + ' exceed 70% of your chosen car range. Longest: <strong>' + esc(worstGap.from) + ' → ' + esc(worstGap.to) + ' (≈' + worstGap.km + ' km on Day ' + worstGap.dayNum + ')</strong>. Open that day to add a working charger in between, or leave at 95–100%.</div></div>'
+      ? '<div class="callout ' + (worstGap.level === "bad" ? "bad" : "warn") + '" style="margin-bottom:10px"><div><strong>Range check (' + esc(rangeLbl) + '):</strong> ' + plural(totalFlagged, "stretch", "stretches") + ' exceed 70% of your chosen car range. Longest: <strong>' + esc(worstGap.from) + ' → ' + esc(worstGap.to) + ' (≈' + worstGap.km + ' km on Day ' + worstGap.dayNum + ')</strong>. Open that day to add a working charger in between, or leave at 95–100%.</div></div>'
       : '';
 
     document.getElementById("day-jump").innerHTML = sched.days.map(function (d) {
@@ -2272,7 +2286,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
         return '<details class="day-acc ' + (day.kind === "go" ? "drive-go" : "drive-back") + '" id="day-' + day.dayNum + '" data-acc-key="' + dayAccKey + '"' + (isAccOpen(dayAccKey, defaultDayOpen) ? " open" : "") + '>' +
           '<summary>' +
             '<div class="day-sum-main">' +
-              '<div class="day-kicker"><span class="pill ' + (day.kind === "go" ? "accent" : "warm") + '">Day ' + day.dayNum + ' · ' + (day.kind === "go" ? "Going" : "Return") + '</span><span>' + esc(dateStr) + '</span>' + (stayCost && stayCost.isPeak ? '<span class="pill bad">Peak night</span>' : '') + (tl.gapInfo.flagged.length ? '<span class="pill bad">Long gap</span>' : '') + '</div>' +
+              '<div class="day-kicker"><span class="pill ' + (day.kind === "go" ? "accent" : "warm") + '">Day ' + day.dayNum + ' · ' + (day.kind === "go" ? "Going" : "Return") + '</span><span>' + esc(dateStr) + '</span>' + (stayCost && stayCost.isPeak ? '<span class="pill bad">Peak night</span>' : '') + (tl.gapInfo.flagged.length ? '<span class="pill bad">Long gap</span>' : '') + (tl.ghatAfterDark ? '<span class="pill warn">Ghat after dark</span>' : '') + '</div>' +
               '<div class="day-title">' + esc(leg.title) + '</div>' +
               '<div class="day-meta">' + leg.km + ' km · ' + fmtDrive(leg.driveH) + ' drive · ' + plural(chCount, "charger") + ' · Finish ≈ ' + fmtClock(tl.arr) + ' · ' + esc(stayTag) + '</div>' +
             '</div>' +
@@ -2284,12 +2298,13 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
               '<span class="arr-pill">' + esc(leg.startSoc || "Leave charged") + ' · Finish ≈ ' + fmtClock(tl.arr) + '</span>' +
             '</div>' +
             '<p style="font-size:13.5px;color:var(--ink)">' + esc(leg.summary) + '</p>' +
+            (tl.ghatAfterDark ? '<div class="callout warn"><div><strong>Ghat after dark:</strong> Current timing arrives around ' + esc(fmtClock(tl.arr)) + ', crossing the ghat after dark. Leave earlier or untick optional stops to clear it in daylight.</div></div>' : '') +
             gapWarningsHtml +
             (leg.gap ? '<div class="callout warn"><div><strong>EV gap note:</strong> ' + esc(leg.gap) + '</div></div>' : '') +
             (hasAlt ? '<div style="margin-top:9px"><button type="button" class="chip" data-tgl-alt="' + day.baseLegId + '" aria-pressed="' + (!!state.altLegs[day.baseLegId]) + '">' + (state.altLegs[day.baseLegId] ? "Switch back to Anmod route" : "Compare Yellapur–Karwar detour (+90 km)") + '</button></div>' : '') +
 
             '<div class="tl-box">' +
-              '<div class="tl-head"><h4>Live timeline</h4><span style="font-size:11.5px;color:var(--muted)">' + D.mealChargeMin + 'm meal &amp; charge · ' + D.topupMin + 'm top-up</span></div>' +
+              '<div class="tl-head"><h4>Estimated timeline</h4><span style="font-size:11.5px;color:var(--muted)">' + D.mealChargeMin + 'm meal &amp; charge · ' + D.topupMin + 'm top-up</span></div>' +
               '<ul class="tl-list">' + tl.timeline.map(function (it) {
                 return '<li class="tl-item"><span class="tl-time">' + esc(it.time) + '</span>' +
                   '<div class="tl-body"><b>' + esc(it.title) + '</b><div class="tl-sub">' + esc(it.sub) + '</div>' +
@@ -2361,7 +2376,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
             '</div>' +
 
             '<div class="tl-box">' +
-              '<div class="tl-head"><h4>Live Goa timeline</h4><span style="font-size:11.5px;color:var(--muted)">Includes zone drive times (~20–90m)</span></div>' +
+              '<div class="tl-head"><h4>Estimated Goa timeline</h4><span style="font-size:11.5px;color:var(--muted)">Includes zone drive times (~20–90m)</span></div>' +
               (gTl.rows.length
                 ? '<ul class="tl-list">' + gTl.rows.map(function (r) {
                     var x = r.item;
@@ -2546,6 +2561,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
             : "over 70% of your ~" + state.evRangeKm + " km range. Leave near 95–100%.";
           lines.push("  " + prefix + ": " + fg.from + " → " + fg.to + " (" + fg.km + " km) — " + advice);
         });
+        if (tl.ghatAfterDark) lines.push("  WARNING — Ghat after dark: arrives around " + fmtClock(tl.arr) + ". Leave earlier or untick optional stops to clear it in daylight.");
         if (d.leg.gap) lines.push("  EV gap: " + d.leg.gap);
         tl.timeline.forEach(function (it) {
           lines.push("  " + it.time + " — " + it.title + " | " + it.sub + (it.warn ? " [⚠ " + it.warn + "]" : ""));
@@ -2606,6 +2622,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
         return '<section class="card"><div class="kicker">Day ' + d.dayNum + ' · ' + esc(fmtDate(d.date)) + ' · ' + (d.kind === "go" ? "Going" : "Return") + '</div>' +
           '<h2>' + esc(d.leg.title) + '</h2><p class="muted">' + d.leg.km + ' km · ' + fmtDrive(d.leg.driveH) + ' driving</p>' +
           dlGapWarnings +
+          (tl.ghatAfterDark ? '<div class="warn"><strong>Ghat after dark:</strong> Arrives around ' + esc(fmtClock(tl.arr)) + '. Leave earlier or untick optional stops to clear it in daylight.</div>' : '') +
           (d.leg.gap ? '<div class="warn"><strong>EV gap:</strong> ' + esc(d.leg.gap) + '</div>' : '') +
           '<ul>' + tl.timeline.map(function (it) {
             return '<li><strong>' + esc(it.time) + '</strong> — ' + esc(it.title) + (it.warn ? ' <em>[⚠ ' + esc(it.warn) + ']</em>' : '') + '<br><small>' + esc(it.sub) + '</small>' + (it.backup ? '<br><small><strong>Backup:</strong> ' + esc(it.backup) + '</small>' : '') + (it.q ? ' · <a href="' + gmapsSearch(it.q) + '" target="_blank" rel="noopener">Maps ↗</a>' : '') + '</li>';

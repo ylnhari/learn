@@ -69,7 +69,7 @@ window.TRIP_DATA = {
       evTone: "ok",
       ghatWarn: "Anmod / Chorla ghats in poor repair",
       ghatGood: false,
-      road: "6-lane NH48 for about 520 km to Dharwad. The last ~2 hours cross the Anmod or Chorla ghat, both reported in poor repair.",
+      road: "Four/six-lane NH48 for about 430 km to Dharwad, then the Anmod or Chorla ghat, both reported in poor repair.",
       goLegs: ["dir-go-1"],
       backLegs: ["dir-bk-1"],
       sights: [
@@ -160,7 +160,7 @@ window.TRIP_DATA = {
       stopLabel: "Gokarna",
       kmLabel: "608–649 km",
       calcKm: 636,
-      hLabel: "11¾–12½ h",
+      hLabel: "≈11½–11¾ h",
       evLabel: "Patchy",
       evTone: "warn",
       ghatWarn: "Avoids Anmod & Chorla ghats",
@@ -356,9 +356,9 @@ window.TRIP_DATA = {
       nights: 1,
       stopKey: "coast",
       stopLabel: "Murudeshwar",
-      kmLabel: "683 km",
+      kmLabel: "683 km South / ≈700 km North",
       calcKm: 683,
-      hLabel: "14½ h",
+      hLabel: "14½–15 h",
       evLabel: "Patchy",
       evTone: "warn",
       ghatWarn: "Long ~10 h day + Gersoppa ghat",
@@ -373,8 +373,8 @@ window.TRIP_DATA = {
           p: "Thin flow in late December (dam holds water back).",
           winStart: 7.5, winEnd: 21.5,
           placements: [
-            { legId: "cst-go-1", km: 380 },
-            { legId: "cst-bk-2", km: 100 }
+            { legId: "cst-go-1", km: 403 },
+            { legId: "cst-bk-2", km: 77 }
           ]
         },
         {
@@ -436,7 +436,7 @@ window.TRIP_DATA = {
     "hmp-go-2": {
       id: "hmp-go-2", title: "Hampi → South Goa (Benaulim) via Anmod", dir: "go", from: "Hampi, Karnataka", to: "Benaulim, Goa",
       km: 335, driveH: 7.25, defaultDep: 9, startSoc: "Leave near full", nightKey: "goa", arrivalArea: "South Goa (Colva / Benaulim / Majorda)",
-      summary: "Leave Hampi near full. Showroom chargers may be off on Sundays, so top up in Hosapete the evening before (or at Maitri Heritage). Charge to 95% in Hubballi.",
+      summary: "Leave Hampi near full. Showroom chargers may be off on Sundays, so top up in Hosapete the evening before (or at Maitri Heritage). Charge to 95% in Hubballi. Charger km positions are approximate and aligned with the return leg (South/North Goa endpoints differ).",
       gap: "Dharwad → Benaulim (≈150 km, Anmod ghat): Mugad just past Dharwad and Swadisht at Ramnagar, then nothing for ≈115 km.",
       via: ["Anmod, Karnataka"],
       altLegId: "hmp-go-2-alt"
@@ -451,7 +451,7 @@ window.TRIP_DATA = {
     "hmp-bk-1": {
       id: "hmp-bk-1", title: "North Goa (Candolim) → Hampi", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "Hampi, Karnataka",
       km: 335, driveH: 7.25, defaultDep: 7, startSoc: "Leave near full (~100%)", nightKey: "hampi", departArea: "North Goa (Candolim / Calangute / Anjuna)",
-      summary: "Leave Goa near full to reach Hemakuta Hill by sunset. Ask your Hampi stay for a 15A socket overnight.",
+      summary: "Leave Goa near full to reach Hemakuta Hill by sunset. Ask your Hampi stay for a 15A socket overnight. Distance is approximate (Candolim and Benaulim endpoints differ).",
       gap: "Candolim → Ramnagar (≈110 km, Anmod ghat): no charger. Leave Candolim at 100%.",
       via: ["Anmod, Karnataka"]
     },
@@ -470,9 +470,9 @@ window.TRIP_DATA = {
       via: ["Sirsi, Karnataka"]
     },
     "gok-go-2": {
-      id: "gok-go-2", title: "Gokarna → Goa (115 km South / 155 km North)", dir: "go", from: "Gokarna, Karnataka", to: "Candolim Beach Road, Candolim, Goa",
+      id: "gok-go-2", title: "Gokarna → Goa (≈115 km South / ≈155 km North)", dir: "go", from: "Gokarna, Karnataka", to: "Candolim Beach Road, Candolim, Goa",
       km: 155, driveH: 2.5, defaultDep: 8.5, startSoc: "Leave near full (15A overnight)", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
-      summary: "Easy coastal drive up NH66 into Goa (115 km to Colva/South Goa, 155 km to Candolim/North Goa).",
+      summary: "Easy coastal drive up NH66 into Goa (≈115 km to Colva/South Goa, ≈155 km to Candolim/North Goa; drive time is approximate and varies by destination — check Maps). Hotel Chandrika (see the listing on PlugShare) is the working Ankola stop.",
       gap: "Ankola (Jio-bp) and Karwar (Sterling) are under repair. Hotel Chandrika (see the listing on PlugShare) is the working Ankola stop.",
       via: []
     },
@@ -549,21 +549,21 @@ window.TRIP_DATA = {
     "bhd-go-1": {
       id: "bhd-go-1", title: "Bengaluru → River Tern Lodge (Bhadra)", dir: "go", from: "Bengaluru", to: "The River Tern Lodge, Jungle Lodges, Bhadra",
       km: 286, driveH: 5.25, defaultDep: 7, startSoc: "Leave at ~100%", nightKey: "bhadra",
-      summary: "Easy 5¼ h drive to make lunch and the afternoon safari. Top up to full in Shivamogga because the lodge has no charger listed.",
+      summary: "Easy 5¼ h direct drive to make lunch and the afternoon safari. Top up at KTC Hotel (km 138, the last working fast stop on this direct route) — the lodge has no charger listed, so ask for a 15A socket overnight and top up in Shivamogga on Day 2.",
       gap: "River Tern Lodge has no charger listed — ask for a 15A socket overnight.",
       via: []
     },
     "bhd-go-2": {
-      id: "bhd-go-2", title: "River Tern Lodge → Goa (Benaulim)", dir: "go", from: "The River Tern Lodge, Jungle Lodges, Bhadra", to: "Benaulim, Goa",
+      id: "bhd-go-2", title: "River Tern Lodge → Goa (Benaulim, ≈391 km)", dir: "go", from: "The River Tern Lodge, Jungle Lodges, Bhadra", to: "Benaulim, Goa",
       km: 391, driveH: 8.5, defaultDep: 10.5, startSoc: "15A overnight (top up in Shivamogga)", nightKey: "goa", arrivalArea: "South Goa (Colva / Benaulim / Majorda)",
-      summary: "Morning safari and kayaking first, then a longer 8½ h drive across the Devimane ghat and up NH66.",
+      summary: "Morning safari and kayaking first, then a longer ≈8½ h drive (≈391 km approx. — South/North Goa endpoints vary). Top up to full in Shivamogga (km ~38) before crossing the Devimane ghat and heading up NH66.",
       gap: "Shivamogga → Ankola (≈225 km): only slow 30 kW chargers at Sirsi. Leave Shivamogga at 95% or more.",
       via: ["Sirsi, Karnataka"]
     },
     "bhd-bk-1": {
-      id: "bhd-bk-1", title: "North Goa (Candolim) → River Tern Lodge", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "The River Tern Lodge, Jungle Lodges, Bhadra",
+      id: "bhd-bk-1", title: "North Goa (Candolim) → River Tern Lodge (≈391 km)", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "The River Tern Lodge, Jungle Lodges, Bhadra",
       km: 391, driveH: 8.5, defaultDep: 5, startSoc: "Leave at ~100%", nightKey: "bhadra", departArea: "North Goa (Candolim / Calangute / Anjuna)",
-      summary: "Long day: leave by 5 am at 100% to make the 3:30 pm safari. Breakfast + charge at Ankola, top up again at Shivamogga.",
+      summary: "Long day (≈391 km approx. — South/North Goa endpoints vary): leave by 5 am at 100% to make the 3:30 pm safari. Breakfast + charge at Ankola, top up again at Shivamogga.",
       gap: "Ankola → Shivamogga (≈225 km): only slow 30 kW chargers at Sirsi. Leave Ankola at 95%+.",
       via: ["Sirsi, Karnataka"]
     },
@@ -577,7 +577,7 @@ window.TRIP_DATA = {
     "cst-go-1": {
       id: "cst-go-1", title: "Bengaluru → Shivamogga → Jog Falls → Murudeshwar", dir: "go", from: "Bengaluru", to: "Murudeshwar, Karnataka",
       km: 480, driveH: 10, defaultDep: 6, startSoc: "Leave at ~100%", nightKey: "coast",
-      summary: "Long day (~10 h). Charge to 90%+ in Shivamogga before crossing the Gersoppa ghat to Honnavar and Murudeshwar.",
+      summary: "Long day (~10 h, ≈480–483 km). Charge to 90%+ in Shivamogga before crossing the Gersoppa ghat to Honnavar and Murudeshwar. Charger positions past Shivamogga are approximate (aligned with the Shivamogga–Jog Falls route).",
       gap: "Shivamogga → Honnavar (≈160 km, Gersoppa ghat): no fast charger with recent reports. Leave Shivamogga at 90%+.",
       via: ["Jog Falls View Point, Kargal, Karnataka"]
     },
@@ -786,10 +786,10 @@ window.TRIP_DATA = {
     {
       id: "hpShira", name: "HP e-Charge, NH67 Shiraguppi (near Hubballi)", q: "15.36216,75.28720",
       kw: 60, isAC: false, network: "HP e-Charge", app: "HP e-Charge / ionage", food: "Fuel station snacks", washroom: false,
-      status: "working", checkedDate: "2026-08-02", checkedSource: "PlugShare", note: "Verified working at 60 kW on PlugShare.",
+      status: "working", checkedDate: "2026-08-02", checkedSource: "PlugShare", note: "Verified working at 60 kW on PlugShare. Sits on NH67 east of Hubballi — on the Hampi route, off-route from NH48.",
       legs: [
-        { legId: "dir-go-1", km: 396 }, { legId: "dir-bk-1", km: 200 },
-        { legId: "hmp-go-2", km: 150 }, { legId: "hmp-go-2-alt", km: 150 }, { legId: "hmp-bk-1", km: 200 }
+        { legId: "dir-go-1", km: 396, legNote: "Off NH48 (on NH67 east of Hubballi)" }, { legId: "dir-bk-1", km: 200, legNote: "Off NH48 (on NH67 east of Hubballi)" },
+        { legId: "hmp-go-2", km: 135 }, { legId: "hmp-go-2-alt", km: 135 }, { legId: "hmp-bk-1", km: 200 }
       ]
     },
     {
@@ -807,7 +807,7 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: null, checkedSource: "2026 EV guide", note: "No dated PlugShare check-in.",
       legs: [
         { legId: "dir-go-1", km: 410 }, { legId: "dir-bk-1", km: 186 },
-        { legId: "hmp-go-2", km: 166 }, { legId: "hmp-bk-1", km: 186 },
+        { legId: "hmp-go-2", km: 149 }, { legId: "hmp-bk-1", km: 186 },
         { legId: "dan-go-1", km: 410 }, { legId: "dan-bk-2", km: 71 }
       ]
     },
@@ -818,8 +818,8 @@ window.TRIP_DATA = {
       legs: [
         { legId: "dir-go-1", km: 411, planned: true, stopType: "meal", legNote: "Lunch · charge to 95%+" },
         { legId: "dir-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Breakfast + top-up" },
-        { legId: "hmp-go-2", km: 165, planned: true, stopType: "meal", legNote: "Lunch · 50% → 95%" },
-        { legId: "hmp-go-2-alt", km: 165, planned: true, stopType: "meal", legNote: "Lunch · charge to 100%" },
+        { legId: "hmp-go-2", km: 150, planned: true, stopType: "meal", legNote: "Lunch · 50% → 95%" },
+        { legId: "hmp-go-2-alt", km: 150, planned: true, stopType: "meal", legNote: "Lunch · charge to 100%" },
         { legId: "hmp-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Early lunch + charge" },
         { legId: "dan-go-1", km: 409, planned: true, stopType: "meal", legNote: "Lunch · charge to 90%+" },
         { legId: "dan-bk-2", km: 70, planned: true, stopType: "meal", legNote: "Brunch + charge" }
@@ -837,7 +837,7 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: null, checkedSource: "Listing conflict (Statiq vs other)", note: "Statiq lists 120/240 kW; another listing says 30 kW.",
       legs: [
         { legId: "dir-go-1", km: 426 }, { legId: "dir-bk-1", km: 170 },
-        { legId: "hmp-go-2", km: 185 }, { legId: "hmp-bk-1", km: 170 }
+        { legId: "hmp-go-2", km: 165 }, { legId: "hmp-bk-1", km: 170 }
       ]
     },
     {
@@ -846,7 +846,7 @@ window.TRIP_DATA = {
       status: "working", checkedDate: null, checkedSource: "Statiq", note: "180 kW ×2; 4.7★ on Statiq (108 ratings).",
       legs: [
         { legId: "dir-go-1", km: 436 }, { legId: "dir-bk-1", km: 160 },
-        { legId: "hmp-go-2", km: 198 }, { legId: "hmp-bk-1", km: 160 }
+        { legId: "hmp-go-2", km: 175 }, { legId: "hmp-bk-1", km: 160 }
       ]
     },
     {
@@ -856,7 +856,7 @@ window.TRIP_DATA = {
       legs: [
         { legId: "dir-go-1", km: 486, legNote: "Check live before ghat" },
         { legId: "dir-bk-1", km: 110, legNote: "Check live after ghat" },
-        { legId: "hmp-go-2", km: 220, legNote: "Check live before ghat" },
+        { legId: "hmp-go-2", km: 225, legNote: "Check live before ghat" },
         { legId: "hmp-bk-1", km: 110, legNote: "Check live after ghat" },
         { legId: "dan-go-2", km: 29, legNote: "Top-up if needed" },
         { legId: "dan-bk-1", km: 110, legNote: "Only if needed" }
@@ -998,9 +998,9 @@ window.TRIP_DATA = {
       legs: [
         { legId: "smg-go-2", km: 157, planned: true, stopType: "meal", legNote: "Lunch · ≈60% → 85%" },
         { legId: "smg-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Lunch · ≈55% → 85%" },
-        { legId: "cst-go-1", km: 445 }, { legId: "cst-go-2", km: 35, planned: true, stopType: "topup", legNote: "Top-up before NH66" },
+        { legId: "cst-go-1", km: 463 }, { legId: "cst-go-2", km: 35, planned: true, stopType: "topup", legNote: "Top-up before NH66" },
         { legId: "cst-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Lunch · charge to 90%" },
-        { legId: "cst-bk-2", km: 35 }
+        { legId: "cst-bk-2", km: 17 }
       ]
     },
     {
@@ -1009,8 +1009,8 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "2 CCS2 guns opposite LIC; no check-ins found.",
       legs: [
         { legId: "smg-go-2", km: 154 }, { legId: "smg-bk-1", km: 188 },
-        { legId: "cst-go-1", km: 444 }, { legId: "cst-go-2", km: 33 },
-        { legId: "cst-bk-1", km: 187 }, { legId: "cst-bk-2", km: 36 }
+        { legId: "cst-go-1", km: 460 }, { legId: "cst-go-2", km: 33 },
+        { legId: "cst-bk-1", km: 187 }, { legId: "cst-bk-2", km: 20 }
       ]
     },
     {
@@ -1037,7 +1037,7 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: "2026-05", checkedSource: "Opening note (no check-ins)", note: "No check-ins found yet; useful buffer near Jog Falls.",
       legs: [
         { legId: "smg-go-2", km: 67 }, { legId: "smg-bk-1", km: 275, legNote: "Stop if below 35%" },
-        { legId: "cst-go-1", km: 358 }, { legId: "cst-bk-2", km: 122 }
+        { legId: "cst-go-1", km: 373 }, { legId: "cst-bk-2", km: 107 }
       ]
     },
     {
@@ -1046,7 +1046,7 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: null, checkedSource: "Owner reports", note: "Queues reported; backup at Shreekumar Residency, Karki (60 kW).",
       legs: [
         { legId: "smg-go-2", km: 70 }, { legId: "smg-bk-1", km: 278 },
-        { legId: "cst-go-1", km: 355 }, { legId: "cst-bk-2", km: 125 }
+        { legId: "cst-go-1", km: 376 }, { legId: "cst-bk-2", km: 104 }
       ]
     },
     {
@@ -1056,9 +1056,9 @@ window.TRIP_DATA = {
       legs: [
         { legId: "smg-go-2", km: 12, offKm: 3 },
         { legId: "smg-bk-1", km: 330, offKm: 3 },
-        { legId: "bhd-go-1", km: 246, offKm: 3 }, { legId: "bhd-go-2", km: 41, offKm: 3 },
+        { legId: "bhd-go-2", km: 41, offKm: 3 },
         { legId: "bhd-bk-1", km: 350, offKm: 3 },
-        { legId: "cst-go-1", km: 290, offKm: 3 }, { legId: "cst-bk-2", km: 190, offKm: 3 }
+        { legId: "cst-go-1", km: 318, offKm: 3 }, { legId: "cst-bk-2", km: 162, offKm: 3 }
       ]
     },
     {
@@ -1068,8 +1068,8 @@ window.TRIP_DATA = {
       legs: [
         { legId: "smg-go-2", km: 4, planned: true, stopType: "topup", legNote: "Top up to 100%" },
         { legId: "smg-bk-1", km: 338, planned: true, stopType: "topup", legNote: "Top-up · ≈40% → 90%" },
-        { legId: "bhd-go-1", km: 249 }, { legId: "bhd-go-2", km: 38 }, { legId: "bhd-bk-1", km: 347 },
-        { legId: "cst-go-1", km: 288 }, { legId: "cst-bk-2", km: 192 }
+        { legId: "bhd-go-2", km: 38 }, { legId: "bhd-bk-1", km: 347 },
+        { legId: "cst-go-1", km: 310 }, { legId: "cst-bk-2", km: 170 }
       ]
     },
     {
@@ -1080,11 +1080,10 @@ window.TRIP_DATA = {
         { legId: "smg-go-1", km: 304 },
         { legId: "smg-go-2", km: 2 },
         { legId: "smg-bk-2", km: 2, planned: true, stopType: "topup", legNote: "Morning top-up 90% → 100%" },
-        { legId: "bhd-go-1", km: 250, planned: true, stopType: "topup", legNote: "Top up to full" },
         { legId: "bhd-go-2", km: 38, planned: true, stopType: "topup", legNote: "Top up to full" },
         { legId: "bhd-bk-1", km: 353, planned: true, stopType: "topup", legNote: "Snack + top-up" },
-        { legId: "cst-go-1", km: 284, planned: true, stopType: "meal", legNote: "Lunch · charge to 90%+" },
-        { legId: "cst-bk-2", km: 196, planned: true, stopType: "meal", legNote: "Lunch · 30% → 90%" }
+        { legId: "cst-go-1", km: 304, planned: true, stopType: "meal", legNote: "Lunch · charge to 90%+" },
+        { legId: "cst-bk-2", km: 176, planned: true, stopType: "meal", legNote: "Lunch · 30% → 90%" }
       ]
     },
     {
@@ -1096,8 +1095,8 @@ window.TRIP_DATA = {
         { legId: "smg-go-2", km: 5, offKm: 1 },
         { legId: "smg-bk-1", km: 342, offKm: 1 },
         { legId: "smg-bk-2", km: 5, offKm: 1 },
-        { legId: "bhd-go-1", km: 250, offKm: 1 }, { legId: "bhd-go-2", km: 38, offKm: 1 }, { legId: "bhd-bk-1", km: 357, offKm: 1 },
-        { legId: "cst-go-1", km: 285, offKm: 1 }, { legId: "cst-bk-2", km: 197, offKm: 1 }
+        { legId: "bhd-go-2", km: 38, offKm: 1 }, { legId: "bhd-bk-1", km: 357, offKm: 1 },
+        { legId: "cst-go-1", km: 301, offKm: 1 }, { legId: "cst-bk-2", km: 179, offKm: 1 }
       ]
     },
     {
@@ -1109,10 +1108,9 @@ window.TRIP_DATA = {
         { legId: "smg-go-2", km: 6 },
         { legId: "smg-bk-1", km: 340 },
         { legId: "smg-bk-2", km: 6 },
-        { legId: "bhd-go-1", km: 250, legNote: "Backup — check Me4U" },
         { legId: "bhd-go-2", km: 36, legNote: "Backup — check Me4U" },
         { legId: "bhd-bk-1", km: 355 },
-        { legId: "cst-go-1", km: 285 }, { legId: "cst-bk-2", km: 195 }
+        { legId: "cst-go-1", km: 300 }, { legId: "cst-bk-2", km: 180 }
       ]
     },
     {
@@ -1136,7 +1134,7 @@ window.TRIP_DATA = {
       status: "working", checkedDate: "2026-10-02", checkedSource: "Report", note: "Slow 30 kW; use gun B.",
       legs: [
         { legId: "smg-go-1", km: 173 }, { legId: "smg-bk-2", km: 133 },
-        { legId: "bhd-go-1", km: 172 }, { legId: "bhd-bk-2", km: 113 },
+        { legId: "bhd-go-1", km: 173 }, { legId: "bhd-bk-2", km: 113 },
         { legId: "cst-go-1", km: 173 }, { legId: "cst-bk-2", km: 307 }
       ]
     },
@@ -1146,7 +1144,7 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: "2025-06", checkedSource: "Older check-in", note: "Slow 30 kW; older check-in.",
       legs: [
         { legId: "smg-go-1", km: 172 }, { legId: "smg-bk-2", km: 134 },
-        { legId: "bhd-go-1", km: 173 }, { legId: "bhd-bk-2", km: 114 },
+        { legId: "bhd-go-1", km: 172 }, { legId: "bhd-bk-2", km: 114 },
         { legId: "cst-go-1", km: 172 }, { legId: "cst-bk-2", km: 308 }
       ]
     },
@@ -1157,7 +1155,7 @@ window.TRIP_DATA = {
       legs: [
         { legId: "smg-go-1", km: 138, planned: true, stopType: "meal", legNote: "Optional meal + top-up" },
         { legId: "smg-bk-2", km: 168, planned: true, stopType: "meal", legNote: "Lunch · ≈60% → 80%" },
-        { legId: "bhd-go-1", km: 120, planned: true, stopType: "meal", legNote: "Breakfast + charge" },
+        { legId: "bhd-go-1", km: 138, planned: true, stopType: "meal", legNote: "Breakfast + top-up (last stop before Bhadra)" },
         { legId: "bhd-bk-2", km: 148, planned: true, stopType: "meal", legNote: "Lunch + charge" },
         { legId: "cst-go-1", km: 138, planned: true, stopType: "meal", legNote: "Breakfast + top-up" },
         { legId: "cst-bk-2", km: 342, planned: true, stopType: "topup", legNote: "Tea + top-up" }

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="author" content="ylnhari">
-  <meta name="description" content="Complete guide to driving from Bengaluru to Goa in an electric car: seven route options with a route map and comparison table, beginner charging basics, Goa highlights, and links to the live interactive EV trip planner.">
+  <meta name="description" content="Complete guide to driving from Bengaluru to Goa in an electric car: seven route options with a route map and comparison table, beginner charging basics, Goa highlights, and links to the interactive EV trip planner.">
   <meta property="og:title" content="Bengaluru to Goa by EV: Day-by-Day Road Trip Plans">
-  <meta property="og:description" content="Seven routes both ways with an SVG route map, comparison table, beginner charging basics, Goa highlights, and a live interactive trip planner.">
+  <meta property="og:description" content="Seven routes both ways with an SVG route map, comparison table, beginner charging basics, Goa highlights, and an interactive trip planner.">
   <meta property="og:image" content="https://raw.githubusercontent.com/ylnhari/learn/main/blog/2026-12-28-bengaluru-goa-ev-road-trip/images/cover.png">
   <title>Bengaluru to Goa by EV: Day-by-Day Road Trip Plans</title>
   <link rel="stylesheet" href="../../assets/site.css">
@@ -16,6 +16,7 @@
     .ev-wide { grid-column: full; width: 100%; max-width: none; min-width: 0; }
     .ev-snapshot-pill {
       display: inline-flex; align-items: center; gap: 6px;
+      justify-self: start; width: fit-content;
       font-family: var(--font-sans); font-size: 0.78rem; font-weight: 600;
       padding: 0.25rem 0.7rem; border-radius: 999px;
       background: var(--accent-soft); color: var(--accent); margin-bottom: 1.2rem;
@@ -28,6 +29,11 @@
     .ev-map-svg {
       display: block; width: 100%; height: auto; max-height: var(--site-fig-max-h, 72vh);
       border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .ev-map-mobile { display: none; }
+    @media (max-width: 600px) {
+      .ev-map-desktop { display: none; }
+      .ev-map-mobile { display: block; }
     }
     .ev-map-legend {
       display: flex; flex-wrap: wrap; gap: 0.45rem 1.1rem;
@@ -130,30 +136,43 @@
     .ev-gl-card dd { margin: 0; font-size: 0.82rem; color: var(--muted); line-height: 1.42; }
 
     /* SVG theme colors */
-    .map-sea { fill: #d8eef5; }
-    .map-land { fill: #f4f3ee; stroke: #c4c0b4; }
+    :root { --map-land-bg: #f4f3ee; --map-sea-bg: #d8eef5; }
+    .map-sea { fill: var(--map-sea-bg); }
+    .map-land { fill: var(--map-land-bg); stroke: #c4c0b4; }
     .map-coast { stroke: #7fb4c4; }
     .map-ghat { fill: #e9e4d3; opacity: 0.55; }
-    .map-lbl { fill: #1c1a2b; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-weight: 600; }
-    .map-sub { fill: #586173; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-weight: 500; }
+    .map-lbl {
+      fill: #1c1a2b; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-weight: 600;
+      paint-order: stroke; stroke: var(--map-land-bg); stroke-width: 4px; stroke-linejoin: round;
+    }
+    .map-sub {
+      fill: #586173; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-weight: 500;
+      paint-order: stroke; stroke: var(--map-land-bg); stroke-width: 3.5px; stroke-linejoin: round;
+    }
+    .map-sea-lbl {
+      fill: #586173; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-weight: 500;
+      paint-order: stroke; stroke: var(--map-sea-bg); stroke-width: 3.5px; stroke-linejoin: round;
+    }
     .map-dot { fill: #ffffff; stroke: #1c1a2b; }
     .map-hub { fill: #0b6e69; stroke: #ffffff; }
     @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) .map-sea { fill: #152533; }
-      :root:not([data-theme="light"]) .map-land { fill: #1d202b; stroke: #353b4d; }
+      :root:not([data-theme="light"]) { --map-land-bg: #1d202b; --map-sea-bg: #152533; }
+      :root:not([data-theme="light"]) .map-land { stroke: #353b4d; }
       :root:not([data-theme="light"]) .map-coast { stroke: #396d85; }
       :root:not([data-theme="light"]) .map-ghat { fill: #2c2822; opacity: 0.65; }
       :root:not([data-theme="light"]) .map-lbl { fill: #eef2f7; }
-      :root:not([data-theme="light"]) .map-sub { fill: #9aa7b8; }
+      :root:not([data-theme="light"]) .map-sub,
+      :root:not([data-theme="light"]) .map-sea-lbl { fill: #9aa7b8; }
       :root:not([data-theme="light"]) .map-dot { fill: #161e28; stroke: #eef2f7; }
       :root:not([data-theme="light"]) .map-hub { fill: #45c4bc; stroke: #12111a; }
     }
-    :root[data-theme="dark"] .map-sea { fill: #152533; }
-    :root[data-theme="dark"] .map-land { fill: #1d202b; stroke: #353b4d; }
+    :root[data-theme="dark"] { --map-land-bg: #1d202b; --map-sea-bg: #152533; }
+    :root[data-theme="dark"] .map-land { stroke: #353b4d; }
     :root[data-theme="dark"] .map-coast { stroke: #396d85; }
     :root[data-theme="dark"] .map-ghat { fill: #2c2822; opacity: 0.65; }
     :root[data-theme="dark"] .map-lbl { fill: #eef2f7; }
-    :root[data-theme="dark"] .map-sub { fill: #9aa7b8; }
+    :root[data-theme="dark"] .map-sub,
+    :root[data-theme="dark"] .map-sea-lbl { fill: #9aa7b8; }
     :root[data-theme="dark"] .map-dot { fill: #161e28; stroke: #eef2f7; }
     :root[data-theme="dark"] .map-hub { fill: #45c4bc; stroke: #12111a; }
   </style>
@@ -163,12 +182,12 @@
 
 <h1>Bengaluru to Goa by EV: Day-by-Day Road Trip Plans</h1>
 <p class="byline">By ylnhari &middot; December 28, 2026 &middot; EV, Road Trip, Bengaluru, Goa, Guide</p>
-<div class="ev-snapshot-pill">Snapshot as of 28 Dec 2026 &middot; Live chargers &amp; budget live in the planner</div>
+<div class="ev-snapshot-pill">Snapshot as of 28 Dec 2026 &middot; Latest checked chargers &amp; budget in the planner</div>
 
 <!-- === POST CONTENT STARTS HERE === -->
 
 <div class="ev-wide ev-hero-card">
-  <svg class="ev-map-svg" viewBox="0 0 800 500" role="img" aria-labelledby="map-title map-desc">
+  <svg class="ev-map-svg ev-map-desktop" viewBox="0 0 800 500" role="img" aria-labelledby="map-title map-desc">
     <title id="map-title">Schematic map of seven Bengaluru to Goa EV road trip routes</title>
     <desc id="map-desc">Shows Goa on the northwest coast, Bengaluru in the southeast, and the seven highway routes connecting them through NH48, Hampi, Gokarna, Dandeli, Shivamogga and Jog Falls, Bhadra Tiger Reserve, and Murudeshwar.</desc>
 
@@ -195,35 +214,35 @@
     <path d="M 648,422 L 575,382 L 498,292 L 464,256 L 396,240 L 362,214 L 330,156 L 226,118 L 154,74" fill="none" stroke="#0b6e69" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
 
     <!-- Major labels -->
-    <text x="58" y="315" class="map-sub" font-size="13" letter-spacing="1.5" transform="rotate(-76 75 315)">ARABIAN SEA</text>
+    <text x="58" y="315" class="map-sea-lbl" font-size="13" letter-spacing="1.5" transform="rotate(-76 75 315)">ARABIAN SEA</text>
     <text x="278" y="346" class="map-sub" font-size="11" transform="rotate(64 278 346)">Western Ghats</text>
 
-    <!-- Nodes -->
+    <!-- Nodes (adjusted labels to avoid collisions) -->
     <circle cx="154" cy="74" r="9" class="map-hub" stroke-width="2.5"/>
-    <text x="168" y="64" class="map-lbl" font-size="15">Goa</text>
-    <text x="168" y="79" class="map-sub" font-size="11">North (Candolim) / South (Benaulim)</text>
+    <text x="169" y="59" class="map-lbl" font-size="15">Goa</text>
+    <text x="169" y="74" class="map-sub" font-size="11">North (Candolim) / South (Benaulim)</text>
 
     <circle cx="648" cy="422" r="9" class="map-hub" stroke-width="2.5"/>
     <text x="648" y="450" class="map-lbl" font-size="15" text-anchor="middle">Bengaluru</text>
 
     <circle cx="226" cy="118" r="4.5" class="map-dot" stroke-width="2"/>
-    <text x="226" y="106" class="map-sub" font-size="10.5" text-anchor="middle">Anmod / Ramnagar</text>
+    <text x="236" y="104" class="map-sub" font-size="10.5" text-anchor="start">Anmod / Ramnagar</text>
 
     <circle cx="330" cy="156" r="5" class="map-dot" stroke-width="2"/>
-    <text x="336" y="146" class="map-lbl" font-size="12">Hubballi</text>
+    <text x="336" y="143" class="map-lbl" font-size="12">Hubballi</text>
 
     <circle cx="494" cy="148" r="5.5" class="map-dot" stroke-width="2"/>
     <text x="506" y="145" class="map-lbl" font-size="12.5">Hampi</text>
     <text x="506" y="159" class="map-sub" font-size="10">Hosapete</text>
 
     <circle cx="266" cy="166" r="4.5" class="map-dot" stroke-width="2"/>
-    <text x="256" y="182" class="map-lbl" font-size="11" text-anchor="end">Dandeli</text>
+    <text x="275" y="183" class="map-lbl" font-size="11" text-anchor="start">Dandeli</text>
 
     <circle cx="186" cy="144" r="4" class="map-dot" stroke-width="1.8"/>
-    <text x="176" y="147" class="map-sub" font-size="10.5" text-anchor="end">Karwar</text>
+    <text x="175" y="147" class="map-sub" font-size="10.5" text-anchor="end">Karwar</text>
 
     <circle cx="202" cy="188" r="4.5" class="map-dot" stroke-width="2"/>
-    <text x="192" y="192" class="map-lbl" font-size="11.5" text-anchor="end">Gokarna</text>
+    <text x="191" y="192" class="map-lbl" font-size="11.5" text-anchor="end">Gokarna</text>
 
     <circle cx="224" cy="238" r="4" class="map-dot" stroke-width="1.8"/>
     <text x="212" y="241" class="map-sub" font-size="10.5" text-anchor="end">Honnavar</text>
@@ -232,10 +251,10 @@
     <text x="228" y="287" class="map-lbl" font-size="11" text-anchor="end">Murudeshwar</text>
 
     <circle cx="292" cy="216" r="4" class="map-dot" stroke-width="1.8"/>
-    <text x="292" y="206" class="map-sub" font-size="10.5" text-anchor="middle">Sirsi</text>
+    <text x="292" y="203" class="map-sub" font-size="10.5" text-anchor="middle">Sirsi</text>
 
     <circle cx="306" cy="266" r="4.5" class="map-dot" stroke-width="2"/>
-    <text x="315" y="263" class="map-sub" font-size="10.5">Jog Falls</text>
+    <text x="306" y="290" class="map-sub" font-size="10.5" text-anchor="middle">Jog Falls</text>
 
     <circle cx="396" cy="240" r="4.5" class="map-dot" stroke-width="2"/>
     <text x="405" y="236" class="map-sub" font-size="10.5">Davanagere</text>
@@ -247,14 +266,56 @@
     <text x="415" y="313" class="map-lbl" font-size="12">Shivamogga</text>
 
     <circle cx="434" cy="344" r="4.5" class="map-dot" stroke-width="2"/>
-    <text x="446" y="350" class="map-lbl" font-size="11">Bhadra</text>
-    <text x="446" y="362" class="map-sub" font-size="9.5">Tiger Reserve</text>
+    <text x="424" y="362" class="map-lbl" font-size="11" text-anchor="end">Bhadra</text>
+    <text x="424" y="375" class="map-sub" font-size="9.5" text-anchor="end">Tiger Reserve</text>
 
     <circle cx="502" cy="360" r="4" class="map-dot" stroke-width="1.8"/>
     <text x="502" y="376" class="map-sub" font-size="10" text-anchor="middle">Tiptur / KTC</text>
 
     <circle cx="575" cy="382" r="4" class="map-dot" stroke-width="1.8"/>
     <text x="585" y="378" class="map-sub" font-size="10.5">Tumakuru</text>
+  </svg>
+
+  <!-- Simplified mobile SVG (viewBox 360×320 so labels stay ≥11px rendered at 360px wide) -->
+  <svg class="ev-map-svg ev-map-mobile" viewBox="0 0 360 320" role="img" aria-label="Simplified map of seven Bengaluru to Goa EV road trip routes">
+    <rect x="0" y="0" width="360" height="320" class="map-sea"/>
+    <path d="M 48,0 L 360,0 L 360,320 L 146,320 L 130,248 L 112,190 L 94,132 L 72,72 L 58,34 Z" class="map-land" stroke-width="1.5"/>
+    <path d="M 48,0 L 58,34 L 72,72 L 94,132 L 112,190 L 130,248 L 146,320" fill="none" class="map-coast" stroke-width="2.5"/>
+
+    <!-- Route lines (scaled & simplified to match desktop) -->
+    <path d="M 294,264 L 222,232 L 166,196 L 112,162 L 118,186 L 96,128 L 76,78 L 62,46" fill="none" stroke="#08819e" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+    <path d="M 294,264 L 222,232 L 182,216 L 166,196 L 122,138 L 76,78 L 62,46" fill="none" stroke="#b5336a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+    <path d="M 294,264 L 222,232 L 166,196 L 112,162 L 96,128 L 76,78 L 62,46" fill="none" stroke="#1e64b7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 294,264 L 246,196 L 180,152 L 122,138 L 92,122 L 76,78 L 62,46" fill="none" stroke="#c26a0a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 294,264 L 246,196 L 180,152 L 142,96 L 106,102 L 62,46" fill="none" stroke="#1d7f4e" stroke-width="2.6" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 294,264 L 246,196 L 236,88 L 142,96 L 62,46" fill="none" stroke="#6a4fd0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 294,264 L 246,196 L 180,152 L 142,96 L 62,46" fill="none" stroke="#0b6e69" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <text x="26" y="218" class="map-sea-lbl" font-size="14" letter-spacing="0.8" transform="rotate(-76 34 218)">ARABIAN SEA</text>
+
+    <circle cx="62" cy="46" r="7.5" class="map-hub" stroke-width="2"/>
+    <text x="76" y="42" class="map-lbl" font-size="16">Goa</text>
+
+    <circle cx="294" cy="264" r="7.5" class="map-hub" stroke-width="2"/>
+    <text x="294" y="294" class="map-lbl" font-size="15.5" text-anchor="middle">Bengaluru</text>
+
+    <circle cx="142" cy="96" r="4.5" class="map-dot" stroke-width="1.8"/>
+    <text x="148" y="83" class="map-lbl" font-size="14">Hubballi</text>
+
+    <circle cx="236" cy="88" r="4.5" class="map-dot" stroke-width="1.8"/>
+    <text x="246" y="93" class="map-lbl" font-size="14">Hampi</text>
+
+    <circle cx="92" cy="122" r="4" class="map-dot" stroke-width="1.6"/>
+    <text x="84" y="130" class="map-lbl" font-size="13.5" text-anchor="end">Gokarna</text>
+
+    <circle cx="118" cy="186" r="4" class="map-dot" stroke-width="1.6"/>
+    <text x="110" y="198" class="map-lbl" font-size="13.5" text-anchor="end">Murudeshwar</text>
+
+    <circle cx="166" cy="196" r="4.5" class="map-dot" stroke-width="1.8"/>
+    <text x="176" y="192" class="map-lbl" font-size="14">Shivamogga</text>
+
+    <circle cx="182" cy="216" r="4" class="map-dot" stroke-width="1.6"/>
+    <text x="180" y="242" class="map-lbl" font-size="13.5" text-anchor="middle">Bhadra</text>
   </svg>
 
   <div class="ev-map-legend" aria-label="Route colours">
@@ -269,15 +330,15 @@
 
   <div class="ev-cta-row">
     <a class="ev-cta-btn" href="./interactive.html">Plan your trip &rarr;</a>
-    <a class="ev-cta-sub" href="./interactive.html#all-chargers">Live chargers list</a>
+    <a class="ev-cta-sub" href="./interactive.html#all-chargers">Latest checked chargers</a>
     <a class="ev-cta-sub" href="./interactive.html#costs">Budget calculator</a>
   </div>
-  <p class="ev-map-cap">Schematic route map (not to GPS scale) showing all seven options connecting Bengaluru and Goa. Distances, charger lists and budgets change over time — use the interactive planner for live details.</p>
+  <p class="ev-map-cap">Schematic route map (not to GPS scale) showing all seven options connecting Bengaluru and Goa. Distances, charger lists and budgets change over time — use the interactive planner for the latest checked details.</p>
 </div>
 
-<p>Driving from Bengaluru to Goa in an electric car is straightforward once you know where the reliable highway corridors sit and where the quiet Western Ghats stretches thin out. Depending on whether you go straight down NH48 or stop overnight at Hampi, Gokarna, Dandeli, Shivamogga, Bhadra Tiger Reserve, or Murudeshwar, the drive is roughly <strong>596 to 683 km</strong> (snapshot as of 28 Dec 2026).</p>
+<p>Driving from Bengaluru to Goa in an electric car is straightforward once you know where the reliable highway corridors sit and where the quiet Western Ghats stretches thin out. Depending on whether you go straight down NH48 or stop overnight at Hampi, Gokarna, Dandeli, Shivamogga, Bhadra Tiger Reserve, or Murudeshwar, the drive is roughly <strong>596 to ≈700 km</strong> (snapshot as of 28 Dec 2026).</p>
 
-<p>This article keeps the fixed road facts, beginner basics, and Goa highlights. Because charger uptime, kW speeds, prices, and tolls change often, the <a href="./interactive.html">interactive EV Trip Planner</a> holds the single live source of truth for <a href="./interactive.html#all-chargers">every charger in km order</a> and the <a href="./interactive.html#costs">custom budget calculator</a>.</p>
+<p>This article keeps the fixed road facts, beginner basics, and Goa highlights. Because charger uptime, kW speeds, prices, and tolls change often, the <a href="./interactive.html">interactive EV Trip Planner</a> holds the latest checked details for <a href="./interactive.html#all-chargers">every charger in km order</a> and the <a href="./interactive.html#costs">custom budget calculator</a>.</p>
 
 <img src="https://raw.githubusercontent.com/ylnhari/learn/main/blog/2026-12-28-bengaluru-goa-ev-road-trip/images/planner.png" alt="Screenshot of the interactive trip planner showing day-by-day route choices, road warnings and Google Maps links">
 
@@ -385,7 +446,7 @@
         <th scope="row">Via Gokarna</th>
         <td data-l="Days">2 days / 1 night</td>
         <td data-l="Distance">608–649 km</td>
-        <td data-l="Drive time">11¾–12½ h</td>
+        <td data-l="Drive time">≈11½–11¾ h</td>
         <td data-l="Ghats">Avoids Anmod &amp; Chorla (Devimane ghat)</td>
         <td data-l="Highlight">Om Beach &amp; temple</td>
         <td data-l="Charging"><span class="ev-pill warn">Patchy</span></td>
@@ -420,8 +481,8 @@
       <tr>
         <th scope="row">Coast via Murudeshwar</th>
         <td data-l="Days">2 days / 1 night</td>
-        <td data-l="Distance">683 km (South) / ~700 km (North)</td>
-        <td data-l="Drive time">14½ h (South) / ~15 h (North)</td>
+        <td data-l="Distance">683 km South / ≈700 km North</td>
+        <td data-l="Drive time">14½–15 h</td>
         <td data-l="Ghats">Long ~10 h day + Gersoppa ghat</td>
         <td data-l="Highlight">Sea temple &amp; NH66 coast</td>
         <td data-l="Charging"><span class="ev-pill warn">Patchy</span></td>
@@ -430,11 +491,11 @@
   </table>
 </div>
 
-<p>For live charger names, kW ratings, statuses, food stops, and backup chargers in kilometre order on every leg (plus inside Goa), open <a href="./interactive.html#all-chargers">All Chargers in the interactive trip planner</a>.</p>
+<p>For the latest checked charger names, kW ratings, statuses, food stops, and backup chargers in kilometre order on every leg (plus inside Goa), open <a href="./interactive.html#all-chargers">All Chargers in the interactive trip planner</a>.</p>
 
 <h3>1. Direct NH48 (1 day, fastest)</h3>
 <p><strong>Distance and time (snapshot as of 28 Dec 2026):</strong> 596–621 km, about 11½ to 12¼ hours. (596 km is the Google Maps Candolim–Bengaluru figure checked 12 Nov 2026.)</p>
-<p><strong>Road condition:</strong> Six-lane NH48 for about 520 km to Dharwad. The last ~2 hours cross the Anmod or Chorla ghat, both reported in poor repair. Leaving early helps you clear the ghat in daylight.</p>
+<p><strong>Road condition:</strong> Four/six-lane NH48 for about 430 km to Dharwad, then the Anmod or Chorla ghat, both reported in poor repair. Leaving early helps you clear the ghat in daylight.</p>
 <p><strong>Key gap &amp; stops:</strong> There is a ~110 km ghat stretch between Ramnagar and Candolim with no fast charger — leave Hubballi near full going, and leave Candolim at 100% returning. Optional stops along the way include Chitradurga Fort (~1½ hours) and Thakur’s pedha in Dharwad.</p>
 
 <h3>2. Via Hampi (2 days, 1 night)</h3>
@@ -445,7 +506,7 @@
 <img src="https://raw.githubusercontent.com/ylnhari/learn/main/blog/2026-12-28-bengaluru-goa-ev-road-trip/images/route-hampi.png" alt="Example two-day Bengaluru to Goa route via Hampi showing charging stops, drive times and overnight stop">
 
 <h3>3. Via Gokarna (2 days, 1 night)</h3>
-<p><strong>Distance and time (snapshot as of 28 Dec 2026):</strong> About 608–649 km total. Bengaluru to Gokarna (494 km, 9 h); Gokarna to South Goa (115 km, 2½ h) or North Goa (155 km). Return reverses both days.</p>
+<p><strong>Distance and time (snapshot as of 28 Dec 2026):</strong> About 608–649 km total, ≈11½–11¾ hours. Bengaluru to Gokarna (494 km, 9 h); Gokarna to South Goa (≈115 km) or North Goa (≈155 km; ≈2½–2¾ h approximate — check Maps). Return reverses both days.</p>
 <p><strong>Road condition:</strong> NH48 to Haveri, rebuilt two-lane Sirsi–Kumta road across the Devimane ghat, then four-lane NH66 along the coast into Goa. <strong>Avoids Anmod and Chorla ghats completely.</strong></p>
 <p><strong>Key gap &amp; sights:</strong> Between Davanagere and Gokarna (≈245 km), only slow 30 kW chargers sit at Sirsi — charge near full at Davanagere or Ranebennur going, and ask your Gokarna stay for a 15A socket overnight coming back. Sights: Om Beach at sunset, Mahabaleshwar temple early morning (men may be asked to remove shirts inside), and the INS Chapal warship museum at Karwar. See <a href="./interactive.html#all-chargers">Via Gokarna chargers</a> for current Ankola/Karwar status (some units are under repair — check live on PlugShare).</p>
 
@@ -460,29 +521,55 @@
 <p><strong>What to see:</strong> Tyavarekoppa lion and tiger safari (10 km from Shivamogga), Sakrebyle elephant camp (morning feeding/bathing), and Jog Falls (note: by late December the dam holds water back and flow is mostly thin streams and rock). See <a href="./interactive.html#all-chargers">Via Shivamogga &amp; Jog Falls chargers</a>.</p>
 
 <h3>6. Via Bhadra Tiger Reserve (2 days, 1 night)</h3>
-<p><strong>Distance and time (snapshot as of 28 Dec 2026):</strong> About 677 km total, 13¾ hours. Day 1: Bengaluru to Bhadra / River Tern Lodge (286 km, 5¼ h). Day 2: Bhadra to Goa (391 km, 8½ h). Return reverses the days.</p>
+<p><strong>Distance and time (snapshot as of 28 Dec 2026):</strong> About 677 km total, 13¾ hours. Day 1: Bengaluru to Bhadra / River Tern Lodge (286 km direct, 5¼ h). Day 2: Bhadra to Goa (≈391 km approx. — South/North Goa endpoints vary, 8½ h). Return reverses the days.</p>
 <p><strong>Road condition:</strong> Good roads to Shivamogga, then two-lane roads via Soraba to Sirsi, the rebuilt Devimane ghat down to Kumta, and four-lane NH66 north along the coast into Goa. Avoids Anmod and Chorla.</p>
-<p><strong>Key gap &amp; sights:</strong> The lodge has no charger listed (ask for a 15A socket overnight), and the Ankola–Shivamogga stretch (≈225 km) only has slow chargers at Sirsi — top up near full in Shivamogga or Ankola. Enjoy jeep/boat safaris and kayaking (phones are restricted on Karnataka tiger reserve safaris; verify current rules before booking). See <a href="./interactive.html#all-chargers">Via Bhadra Tiger Reserve chargers</a>.</p>
+<p><strong>Key gap &amp; sights:</strong> On the direct 286 km Day 1 drive, KTC Hotel (km 138) is the last working fast stop before Bhadra; River Tern Lodge has no charger listed, so ask for a 15A socket overnight. Do the Shivamogga top-up on Day 2 before crossing the ≈225 km Ankola–Shivamogga stretch (only slow 30 kW chargers sit at Sirsi). Enjoy jeep/boat safaris and kayaking (phones are restricted on Karnataka tiger reserve safaris; verify current rules before booking). See <a href="./interactive.html#all-chargers">Via Bhadra Tiger Reserve chargers</a>.</p>
 
 <h3>7. Coast via Murudeshwar (2 days, 1 night)</h3>
-<p><strong>Distance and time (snapshot as of 28 Dec 2026):</strong> About 683 km / 14½ hours to South Goa (Bengaluru via Shivamogga and Jog Falls to Murudeshwar ~480 km, ~10 h; Murudeshwar via Gokarna to South Goa ~200 km, ~4½ h). North Goa (Candolim) is ~220 km (~5 h) on the coastal leg (~700 km, ~15 h total). Return reverses both days.</p>
+<p><strong>Distance and time (snapshot as of 28 Dec 2026):</strong> 683 km South / ≈700 km North, 14½–15 hours. Day 1: Bengaluru via Shivamogga and Jog Falls to Murudeshwar (~483 km, ~10 h). Day 2: Murudeshwar via Gokarna to South Goa (~200 km, ~4½ h; 483 + 200 = 683 km) or North Goa / Candolim (~220 km, ~5 h). Return reverses both days.</p>
 <p><strong>Road condition:</strong> Mostly four-lane to Shivamogga, narrow two-lane Gersoppa ghat down to Honnavar, then smooth four-lane NH66 along the coast into Goa.</p>
 <p><strong>Key gap &amp; sights:</strong> Honnavar to Shivamogga (≈160 km over the Gersoppa ghat) has few checked fast chargers — top up near full before crossing. Sights: Murudeshwar temple and the 20-storey gopura lift above the Shiva statue at sunset, Om Beach, and the INS Chapal warship museum. See <a href="./interactive.html#all-chargers">Coast via Murudeshwar chargers</a>.</p>
 
 <h2>Goa: places to see and eat</h2>
 <p>Use the <a href="./interactive.html#goa">filterable Goa Explorer in the interactive planner</a> to browse every beach, fort, temple, waterfall, café, and restaurant by area, type, and easy walking access. Here are reliable highlights to build your days around:</p>
+
+<h3>North Goa sights</h3>
 <ul>
-  <li><strong>North Goa sights:</strong> Fort Aguada and lighthouse (go early), Reis Magos Fort (closed Mondays), Fontainhas Latin quarter and Panjim church square in the evening, Old Goa churches (Basilica of Bom Jesus and Sé Cathedral), Divar island free ferry, Museum of Goa (Pilerne), Anjuna flea market (Wednesdays), Mapusa market (Fridays), Saturday Night Market in Arpora (Nov–Apr), Arvalem caves (falls are thin in Dec), and quieter beaches like Morjim, Ashwem, Sinquerim, and Arambol.</li>
-  <li><strong>South Goa sights:</strong> Colva, Benaulim, Fatrade, Betalbatim, and Agonda beaches, Palolem and Patnem calm bays, Cabo de Rama fort, Betul lighthouse, Chandreshwar Bhutnath temple (Paroda), Goa Chitra museum (Benaulim), Palácio do Deão (Quepem, closed Wednesdays, book ahead), Naval Aviation Museum (Bogmalo, closed Mondays), Tambdi Surla 13th-century forest temple, Netravali Savari falls and bubbling lake, Usgalimal rock carvings, and Dudhsagar Falls jeep safari from Collem. Note: Galgibaga turtle nests are fenced in late December (hatchlings usually mid-January); waterfalls flow lower in December than in monsoon.</li>
-  <li><strong>Good food stops (North Goa):</strong> Ritz Classic or Kokni Kanteen (Panjim, Goan fish thalis), Viva Panjim (Fontainhas), Cafe Tato (Panjim, vegetarian breakfast since 1913), Vinayak Family Restaurant (Assagao), Gunpowder (Assagao), Bomra’s (Anjuna, closed Wednesdays), Thalassa (likely Siolim — verify current location before going), Artjuna (Anjuna), Baba au Rhum (Vagator, closed Wednesdays), Infantaria and Navtara Veg (Calangute), Florentine’s (Saligao, closed Mondays), The Lazy Goose (Nerul), and Seven Rivers Brewing Co (Sinquerim, closed Mondays).</li>
-  <li><strong>Good food stops (South Goa):</strong> Martin’s Corner (Betalbatim), Zeebop by the Sea (Utorda), Pentagon (Majorda), The Southern Deck and Goodfellas (Benaulim), Cavatina (Benaulim, closed Mondays), Fisherman’s Wharf (Cavelossim), Longuinhos (Margao, since 1950), and À Vontade (Quepem).</li>
-  <li><strong>Local drinks to try:</strong> Cashew feni (distilled from cashew fruit), local craft beer (like Kokum Gose and Poi Lager), Goan port wine, plus non-alcoholic kokum coolers, sol kadhi, and tender coconut. Urrak (the lighter first distillate of feni) is only made from March to May.</li>
+  <li><strong>Forts &amp; heritage:</strong> Fort Aguada and lighthouse (go early), Reis Magos Fort (closed Mondays), Fontainhas Latin quarter and Panjim church square in the evening, Old Goa churches (Basilica of Bom Jesus and Sé Cathedral), Divar island free ferry, Museum of Goa (Pilerne).</li>
+  <li><strong>Markets:</strong> Anjuna flea market (Wednesdays), Mapusa market (Fridays), Saturday Night Market in Arpora (Nov–Apr).</li>
+  <li><strong>Beaches &amp; nature:</strong> Morjim, Ashwem, Sinquerim, and Arambol beaches; Arvalem caves (falls are thin in Dec).</li>
+</ul>
+
+<h3>South Goa sights</h3>
+<ul>
+  <li><strong>Beaches:</strong> Colva, Benaulim, Fatrade, Betalbatim, and Agonda beaches, plus Palolem and Patnem calm bays. (Galgibaga turtle nests are fenced in late December; hatchlings usually mid-January.)</li>
+  <li><strong>Heritage, temples &amp; museums:</strong> Cabo de Rama fort, Betul lighthouse, Chandreshwar Bhutnath temple (Paroda), Goa Chitra museum (Benaulim), Palácio do Deão (Quepem, closed Wednesdays, book ahead), Naval Aviation Museum (Bogmalo, closed Mondays), Tambdi Surla 13th-century forest temple, Usgalimal rock carvings.</li>
+  <li><strong>Waterfalls &amp; forests:</strong> Netravali Savari falls and bubbling lake, Dudhsagar Falls jeep safari from Collem. (Waterfalls flow lower in December than in monsoon.)</li>
+</ul>
+
+<h3>Good food stops — North Goa</h3>
+<ul>
+  <li><strong>Goan &amp; traditional:</strong> Ritz Classic or Kokni Kanteen (Panjim, Goan fish thalis), Viva Panjim (Fontainhas), Cafe Tato (Panjim, vegetarian breakfast since 1913), Vinayak Family Restaurant (Assagao), Florentine’s (Saligao, closed Mondays), Navtara Veg (Calangute).</li>
+  <li><strong>Cafés &amp; bakeries:</strong> Artjuna (Anjuna), Baba au Rhum (Vagator, closed Wednesdays), Infantaria (Calangute).</li>
+  <li><strong>Dinner &amp; breweries:</strong> Gunpowder (Assagao), Bomra’s (Anjuna, closed Wednesdays), Thalassa (likely Siolim — verify current location before going), The Lazy Goose (Nerul), Seven Rivers Brewing Co (Sinquerim, closed Mondays).</li>
+</ul>
+
+<h3>Good food stops — South Goa</h3>
+<ul>
+  <li><strong>Beachfront &amp; classic:</strong> Zeebop by the Sea (Utorda), The Southern Deck and Goodfellas (Benaulim), Longuinhos (Margao, since 1950).</li>
+  <li><strong>Sit-down &amp; heritage:</strong> Martin’s Corner (Betalbatim), Pentagon (Majorda), Cavatina (Benaulim, closed Mondays), Fisherman’s Wharf (Cavelossim), À Vontade (Quepem).</li>
+</ul>
+
+<h3>Local drinks to try</h3>
+<ul>
+  <li><strong>Alcoholic pours:</strong> Cashew feni (distilled from cashew fruit), local craft beer (like Kokum Gose and Poi Lager), Goan port wine. (Urrak, the lighter first distillate of feni, is only made from March to May.)</li>
+  <li><strong>Zero-alcohol coolers:</strong> Kokum coolers, sol kadhi, and tender coconut.</li>
 </ul>
 
 <p>If you visit a floating casino on the Mandovi, Goa bars anyone under 21 from gaming areas. Learn the rules first with this <a href="../2026-12-25-goa-casino-games-guide/">simple first-timer’s guide to Goa casino games</a>.</p>
 
 <h2>Trip budget &amp; tolls</h2>
-<p>Rather than duplicating changing tariffs and toll figures here, all typical price ranges — charging cost (calculated from one formula), <strong>NH48 toll estimates</strong>, road food, per-night stays (with automatic peak-window pricing), Goa meals, and optional activities — live in the <a href="./interactive.html#costs">live budget calculator in the interactive planner</a>.</p>
+<p>Rather than duplicating changing tariffs and toll figures here, all typical price ranges — charging cost (calculated from one formula), <strong>NH48 toll estimates</strong>, road food, per-night stays (with automatic peak-window pricing), Goa meals, and optional activities — live in the <a href="./interactive.html#costs">budget calculator in the interactive planner</a>.</p>
 
 <div class="ev-cta-row" style="margin-bottom:2rem">
   <a class="ev-cta-btn" href="./interactive.html#costs">Open budget calculator &rarr;</a>
