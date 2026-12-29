@@ -412,7 +412,7 @@
       outline-offset: -3px;
     }
 
-    /* Compact 1-line top-3 strip on narrow screens (where side panel is hidden) */
+    /* Compact 1-line top-3 strip on narrow screens (only from Step 6+ vote steps) */
     .mlm-phone-top3 {
       display: none;
       align-items: center;
@@ -432,9 +432,76 @@
       text-overflow: ellipsis;
     }
 
-    @media (max-width: 719px) {
+    @media (min-width: 720px) {
+      .mlm-page {
+        padding: 4px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 6px;
+        gap: 4px;
+      }
+      .mlm-part-btn {
+        padding: 4px 10px;
+      }
+      .mlm-formula-card {
+        padding: 3px 12px;
+      }
+      .mlm-caption-row {
+        min-height: 19px;
+      }
+      .mlm-stage-top {
+        min-height: 26px;
+        padding: 3px 12px;
+      }
+      .mlm-svg-box {
+        height: clamp(510px, calc(100svh - var(--site-bar-h, 0px) - 162px), 640px);
+      }
       .mlm-phone-top3 {
-        display: flex;
+        display: none !important;
+      }
+    }
+
+    @media (min-width: 1180px) {
+      .mlm-controls {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 4px 12px;
+      }
+      .mlm-controls-main {
+        flex: 1 1 auto;
+        flex-wrap: nowrap;
+        gap: 8px;
+      }
+      .mlm-btn {
+        height: 28px;
+        padding: 0 9px;
+        font-size: 11.5px;
+      }
+      .mlm-btn-primary {
+        min-width: 66px;
+      }
+      .mlm-scrubber-wrap {
+        flex: 1 1 120px;
+        min-width: 100px;
+        gap: 6px;
+      }
+      .mlm-try-row {
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        gap: 8px 10px;
+        padding-top: 0;
+        padding-left: 12px;
+        border-top: 0;
+        border-left: 1px solid var(--site-line);
+      }
+      .mlm-slider-group {
+        flex: 0 0 auto;
+        gap: 6px;
+      }
+      .mlm-slider-group .mlm-range {
+        width: 96px;
+        flex: 0 0 96px;
+      }
+      .mlm-star-readout {
+        margin-left: 0;
       }
     }
 
@@ -1543,8 +1610,9 @@
     var gridLayer = svgEl('g', { id: 'grid-layer' }, svg);
     var axesLayer = svgEl('g', { id: 'axes-layer' }, svg);
 
-    // Outer frame border of square map
+    // Outer frame border of map plot
     var plotBorder = svgEl('rect', {
+      id: 'plot-border',
       fill: 'none',
       stroke: 'var(--knn-axis)',
       'stroke-width': 1.2
@@ -1599,7 +1667,7 @@
         'font-family': 'var(--site-f-mono)',
         'font-size': 11,
         fill: 'var(--site-muted)',
-        'text-anchor': 'middle'
+        'text-anchor': v === 0 ? 'start' : (v === 1 ? 'end' : 'middle')
       }, axesLayer);
       tx.textContent = v.toFixed(1);
       return { val: v, line: ln, lbl: tx };
@@ -1899,53 +1967,7 @@
       'text-anchor': 'start'
     }, sidePanel);
 
-    var spKBg = svgEl('rect', {
-      id: 'sp-k-bg',
-      rx: 10,
-      ry: 10,
-      fill: 'var(--site-accent-soft)',
-      stroke: 'color-mix(in srgb, var(--site-accent) 40%, var(--site-line))',
-      'stroke-width': 1
-    }, sidePanel);
-    var spKText = svgEl('text', {
-      id: 'sp-k-text',
-      'font-family': 'var(--site-f-mono)',
-      'font-size': 11,
-      'font-weight': 700,
-      fill: 'var(--site-accent)',
-      'text-anchor': 'middle'
-    }, sidePanel);
-
-    // Intro guide group (shown before star appears)
-    var spIntro = svgEl('g', { id: 'sp-intro' }, sidePanel);
-    var spIntroLines = [
-      'Lemonade stall (70+ = sold out)',
-      'To predict a new day:',
-      '1. Plot past days on a map.',
-      '2. Scale both axes to 0\u20131.',
-      '3. Find the K closest days.',
-      '4. Let them vote by majority.'
-    ].map(function (txt, idx) {
-      var el = svgEl('text', {
-        'font-family': 'var(--site-f-body)',
-        'font-size': idx === 0 ? 12.5 : 12,
-        'font-weight': idx === 0 ? 600 : (idx === 1 ? 500 : 400),
-        fill: idx <= 1 ? 'var(--site-ink)' : 'var(--site-muted)',
-        'text-anchor': 'start'
-      }, spIntro);
-      el.textContent = txt;
-      return el;
-    });
-    var spIntroNoteText = svgEl('text', {
-      'font-family': 'var(--site-f-body)',
-      'font-size': 11.5,
-      'font-weight': 400,
-      fill: 'var(--site-muted)',
-      'text-anchor': 'start'
-    }, spIntro);
-    spIntroNoteText.textContent = 'Cloud cover (%) is example data.';
-
-    // Live Vote group (shown from Step 6 onward; vote card hidden until Step 8)
+    // Live Vote group (side panel only appears from Step 6 onward; vote card hidden until Step 8)
     var spVote = svgEl('g', { id: 'sp-vote' }, sidePanel);
     var spVoteCard = svgEl('g', { id: 'sp-vote-card' }, spVote);
     var spVoteBg = svgEl('rect', {
@@ -2033,22 +2055,25 @@
     }, spTableGroup);
 
     // ------------------------------------------------------------------
-    // 8. Responsive 1:1 square map geometry
+    // 8. Responsive map geometry (full width before vote steps,
+    //    large 1:1 square beside vote/neighbour panel from Step 6+)
     // ------------------------------------------------------------------
     var geom = {
       w: 800,
-      h: 390,
+      h: 514,
       compact: false,
+      showPanelCap: false,
       showPanel: false,
-      plotX: 52,
-      plotY: 26,
-      plotW: 320,
-      plotH: 320,
-      panelX: 416,
-      panelY: 26,
-      panelW: 340,
-      panelH: 320
+      plotX: 54,
+      plotY: 18,
+      plotW: 463,
+      plotH: 463,
+      panelX: 553,
+      panelY: 18,
+      panelW: 460,
+      panelH: 463
     };
+    var lastLayoutKey = '';
 
     function px(tx) {
       return geom.plotX + tx * geom.plotW;
@@ -2087,27 +2112,41 @@
     function updateGeometry() {
       var rect = svgBox.getBoundingClientRect();
       var w = Math.max(260, Math.round(rect.width || 800));
-      var h = Math.max(300, Math.round(rect.height || 390));
-      var compact = w < 520;
-      var showPanel = w >= 720;
-
+      var h = Math.max(300, Math.round(rect.height || 514));
       geom.w = w;
       geom.h = h;
-      geom.compact = compact;
+      geom.compact = w < 520;
+      geom.showPanelCap = w >= 720;
+
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      svg.setAttribute('width', String(w));
+      svg.setAttribute('height', String(h));
+      lastLayoutKey = '';
+    }
+
+    function applyPlotLayout(panelActive, scaledU) {
+      var w = geom.w;
+      var h = geom.h;
+      var compact = geom.compact;
+      var showPanelCap = geom.showPanelCap;
+      var showPanel = showPanelCap && panelActive;
+      var key = w + ':' + h + ':' + (showPanel ? 1 : 0) + ':' + scaledU.toFixed(4);
+      if (key === lastLayoutKey) return;
+      lastLayoutKey = key;
       geom.showPanel = showPanel;
 
       var padL = compact ? 48 : 54;
       var padR = compact ? 16 : 24;
-      var padT = 24;
-      var padB = 42;
+      var padT = showPanelCap ? 18 : 24;
+      var padB = showPanelCap ? 33 : 42;
 
       var availH = Math.max(200, h - padT - padB);
       var availW = Math.max(200, w - padL - padR);
 
       if (showPanel) {
         var gap = 36;
-        var panelW = Math.min(400, Math.max(280, availW - availH - gap));
-        var plotSize = Math.min(availH, Math.max(240, availW - panelW - gap));
+        var plotSize = Math.min(availH, Math.max(240, availW - 280 - gap));
+        var panelW = Math.min(540, Math.max(280, availW - plotSize - gap));
         var totalW = padL + plotSize + gap + panelW + padR;
         var startX = Math.max(0, Math.round((w - totalW) / 2));
         geom.plotX = startX + padL;
@@ -2119,21 +2158,20 @@
         geom.panelW = panelW;
         geom.panelH = plotSize;
       } else {
-        // Phone / narrow: square plot fills width & height with no large empty gap!
-        var size = Math.min(availW, availH);
-        var usedW = padL + size + padR;
+        // Before vote steps: NO panel — map takes the full width on desktop
+        var squareSize = Math.min(availW, availH);
+        var wideW = showPanelCap ? Math.min(availW, Math.round(availH * 2.5)) : squareSize;
+        var plotW = Math.round(lerp(wideW, squareSize, clamp(scaledU, 0, 1)));
+        var plotH = showPanelCap ? availH : squareSize;
+        var usedW = padL + plotW + padR;
         var offsetX = Math.max(0, Math.round((w - usedW) / 2));
         geom.plotX = offsetX + padL;
-        geom.plotY = Math.round(padT + (availH - size) / 2);
-        geom.plotW = size;
-        geom.plotH = size;
+        geom.plotY = Math.round(padT + (availH - plotH) / 2);
+        geom.plotW = plotW;
+        geom.plotH = plotH;
       }
 
-      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-      svg.setAttribute('width', String(w));
-      svg.setAttribute('height', String(h));
-
-      // Align region canvas directly beneath the square SVG plot
+      // Align region canvas directly beneath the SVG plot
       regionCanvas.style.left = geom.plotX + 'px';
       regionCanvas.style.top = geom.plotY + 'px';
       regionCanvas.style.width = geom.plotW + 'px';
@@ -2157,12 +2195,16 @@
       plotBorder.setAttribute('width', String(geom.plotW));
       plotBorder.setAttribute('height', String(geom.plotH));
 
+      var titleGap = showPanelCap ? 6 : 8;
+      var tickGap = showPanelCap ? 14 : 16;
+      var axisTitleGap = showPanelCap ? 29 : 34;
+
       topTitleEl.setAttribute('x', String(geom.plotX));
-      topTitleEl.setAttribute('y', String(geom.plotY - 8));
+      topTitleEl.setAttribute('y', String(geom.plotY - titleGap));
       topNoteEl.setAttribute('x', String(geom.plotX + geom.plotW));
-      topNoteEl.setAttribute('y', String(geom.plotY - 8));
+      topNoteEl.setAttribute('y', String(geom.plotY - titleGap));
       xAxisTitleEl.setAttribute('x', String(geom.plotX + geom.plotW / 2));
-      xAxisTitleEl.setAttribute('y', String(geom.plotY + geom.plotH + 34));
+      xAxisTitleEl.setAttribute('y', String(geom.plotY + geom.plotH + axisTitleGap));
 
       // Position X ticks
       for (var i = 0; i < xRawEls.length; i++) {
@@ -2172,7 +2214,7 @@
         xRawEls[i].line.setAttribute('y1', String(geom.plotY));
         xRawEls[i].line.setAttribute('y2', String(geom.plotY + geom.plotH));
         xRawEls[i].lbl.setAttribute('x', xr.toFixed(1));
-        xRawEls[i].lbl.setAttribute('y', String(geom.plotY + geom.plotH + 16));
+        xRawEls[i].lbl.setAttribute('y', String(geom.plotY + geom.plotH + tickGap));
       }
       for (var j = 0; j < xScaledEls.length; j++) {
         var xs = px(xScaledEls[j].val);
@@ -2181,7 +2223,7 @@
         xScaledEls[j].line.setAttribute('y1', String(geom.plotY));
         xScaledEls[j].line.setAttribute('y2', String(geom.plotY + geom.plotH));
         xScaledEls[j].lbl.setAttribute('x', xs.toFixed(1));
-        xScaledEls[j].lbl.setAttribute('y', String(geom.plotY + geom.plotH + 16));
+        xScaledEls[j].lbl.setAttribute('y', String(geom.plotY + geom.plotH + tickGap));
       }
 
       // Position Y ticks for each mode
@@ -2219,7 +2261,7 @@
         yScaledEls[d].line.setAttribute('y1', ys.toFixed(1));
         yScaledEls[d].line.setAttribute('y2', ys.toFixed(1));
         yScaledEls[d].lbl.setAttribute('x', String(geom.plotX - 7));
-        yScaledEls[d].lbl.setAttribute('y', (ys + 3.5).toFixed(1));
+        yScaledEls[d].lbl.setAttribute('y', (yScaledEls[d].val === 0 ? ys : ys + 3.5).toFixed(1));
       }
 
       // 70-cup line + pill (placed in empty left side above dashed line)
@@ -2251,7 +2293,7 @@
       warnText.setAttribute('x', (wx + ww / 2).toFixed(1));
       warnText.setAttribute('y', (wy + 16).toFixed(1));
 
-      // Layout side panel
+      // Layout side panel (only when active from Step 6+)
       if (showPanel) {
         sidePanel.style.display = '';
         var pLeft = geom.panelX + 16;
@@ -2264,55 +2306,38 @@
         spBg.setAttribute('height', String(geom.panelH));
 
         spTitle.setAttribute('x', String(pLeft));
-        spTitle.setAttribute('y', String(geom.panelY + 26));
-
-        var kw = 58;
-        spKBg.setAttribute('x', String(pRight - kw));
-        spKBg.setAttribute('y', String(geom.panelY + 11));
-        spKBg.setAttribute('width', String(kw));
-        spKBg.setAttribute('height', '21');
-        spKText.setAttribute('x', String(pRight - kw / 2));
-        spKText.setAttribute('y', String(geom.panelY + 25.5));
-
-        // Intro guide positions (plain muted footnote, not button-styled)
-        var iy0 = geom.panelY + 62;
-        for (var li = 0; li < spIntroLines.length; li++) {
-          spIntroLines[li].setAttribute('x', String(pLeft));
-          spIntroLines[li].setAttribute('y', String(iy0 + li * (li === 0 ? 28 : 26)));
-        }
-        spIntroNoteText.setAttribute('x', String(pLeft));
-        spIntroNoteText.setAttribute('y', String(geom.panelY + geom.panelH - 22));
+        spTitle.setAttribute('y', String(geom.panelY + 28));
 
         // Vote card positions
-        var vy = geom.panelY + 42;
+        var vy = geom.panelY + 46;
         spVoteBg.setAttribute('x', String(pLeft));
         spVoteBg.setAttribute('y', String(vy));
         spVoteBg.setAttribute('width', String(pInnerW));
-        spVoteBg.setAttribute('height', '72');
+        spVoteBg.setAttribute('height', '80');
 
-        spYesLbl.setAttribute('x', String(pLeft + 12));
-        spYesLbl.setAttribute('y', String(vy + 22));
-        spNoLbl.setAttribute('x', String(pRight - 12));
-        spNoLbl.setAttribute('y', String(vy + 22));
+        spYesLbl.setAttribute('x', String(pLeft + 14));
+        spYesLbl.setAttribute('y', String(vy + 23));
+        spNoLbl.setAttribute('x', String(pRight - 14));
+        spNoLbl.setAttribute('y', String(vy + 23));
 
-        var barW = pInnerW - 24;
-        spTrack.setAttribute('x', String(pLeft + 12));
-        spTrack.setAttribute('y', String(vy + 30));
+        var barW = pInnerW - 28;
+        spTrack.setAttribute('x', String(pLeft + 14));
+        spTrack.setAttribute('y', String(vy + 33));
         spTrack.setAttribute('width', String(barW));
-        spTrack.setAttribute('height', '10');
-        spYesFill.setAttribute('x', String(pLeft + 12));
-        spYesFill.setAttribute('y', String(vy + 30));
-        spYesFill.setAttribute('height', '10');
+        spTrack.setAttribute('height', '11');
+        spYesFill.setAttribute('x', String(pLeft + 14));
+        spYesFill.setAttribute('y', String(vy + 33));
+        spYesFill.setAttribute('height', '11');
 
-        spWinnerBg.setAttribute('x', String(pLeft + 12));
-        spWinnerBg.setAttribute('y', String(vy + 46));
+        spWinnerBg.setAttribute('x', String(pLeft + 14));
+        spWinnerBg.setAttribute('y', String(vy + 51));
         spWinnerBg.setAttribute('width', String(barW));
-        spWinnerBg.setAttribute('height', '20');
+        spWinnerBg.setAttribute('height', '22');
         spWinnerText.setAttribute('x', String(geom.panelX + geom.panelW / 2));
-        spWinnerText.setAttribute('y', String(vy + 60));
+        spWinnerText.setAttribute('y', String(vy + 66));
 
         // Neighbour table columns
-        var ty = vy + 92;
+        var ty = vy + 106;
         var colRank = pLeft + 8;
         var colTemp = pLeft + Math.round(pInnerW * 0.40);
         var colCloud = pLeft + Math.round(pInnerW * 0.59);
@@ -2332,30 +2357,32 @@
 
         spTblRule.setAttribute('x1', String(pLeft));
         spTblRule.setAttribute('x2', String(pRight));
-        spTblRule.setAttribute('y1', String(ty + 6));
-        spTblRule.setAttribute('y2', String(ty + 6));
+        spTblRule.setAttribute('y1', String(ty + 7));
+        spTblRule.setAttribute('y2', String(ty + 7));
 
-        var rowH = 27;
+        var rowH = Math.min(38, Math.max(27, Math.floor((geom.panelH - 184) / MAX_TABLE_ROWS)));
+        var rowBgH = rowH - 6;
         for (var rIdx = 0; rIdx < MAX_TABLE_ROWS; rIdx++) {
-          var ry = ty + 13 + rIdx * rowH;
+          var ry = ty + 14 + rIdx * rowH;
           spRows[rIdx].bg.setAttribute('x', String(pLeft));
           spRows[rIdx].bg.setAttribute('y', String(ry));
           spRows[rIdx].bg.setAttribute('width', String(pInnerW));
-          spRows[rIdx].bg.setAttribute('height', '23');
+          spRows[rIdx].bg.setAttribute('height', String(rowBgH));
+          var textY = ry + Math.round(rowBgH / 2 + 4);
           spRows[rIdx].rank.setAttribute('x', String(colRank));
-          spRows[rIdx].rank.setAttribute('y', String(ry + 15.5));
+          spRows[rIdx].rank.setAttribute('y', String(textY));
           spRows[rIdx].temp.setAttribute('x', String(colTemp));
-          spRows[rIdx].temp.setAttribute('y', String(ry + 15.5));
+          spRows[rIdx].temp.setAttribute('y', String(textY));
           spRows[rIdx].cloud.setAttribute('x', String(colCloud));
-          spRows[rIdx].cloud.setAttribute('y', String(ry + 15.5));
+          spRows[rIdx].cloud.setAttribute('y', String(textY));
           spRows[rIdx].dist.setAttribute('x', String(colDist));
-          spRows[rIdx].dist.setAttribute('y', String(ry + 15.5));
+          spRows[rIdx].dist.setAttribute('y', String(textY));
           spRows[rIdx].vote.setAttribute('x', String(colVote));
-          spRows[rIdx].vote.setAttribute('y', String(ry + 15.5));
+          spRows[rIdx].vote.setAttribute('y', String(textY));
         }
 
         spMoreText.setAttribute('x', String(geom.panelX + geom.panelW / 2));
-        spMoreText.setAttribute('y', String(Math.min(geom.panelY + geom.panelH - 12, ty + 13 + MAX_TABLE_ROWS * rowH + 14)));
+        spMoreText.setAttribute('y', String(Math.min(geom.panelY + geom.panelH - 14, ty + 14 + MAX_TABLE_ROWS * rowH + 16)));
       } else {
         sidePanel.style.display = 'none';
       }
@@ -2423,6 +2450,7 @@
       currentT = clamp(rawT, 0, DURATION);
       var s = computeState(currentT, userK, userStar);
       lastRenderedState = s;
+      applyPlotLayout(s.showStar, s.scaledU);
       var theme = getTheme();
       var vote = s.vote;
       var nearest1 = vote.neighbours[0];
@@ -2494,10 +2522,12 @@
         stageStatusEl.textContent = '40 past days';
       }
 
-      // Compact 1-line top-3 strip on narrow screens
+      // Compact 1-line top-3 strip on narrow screens (hidden before Step 6 vote steps)
       if (!s.showStar) {
-        phoneTop3El.textContent = 'Top 3 closest: \u2014';
+        phoneTop3El.style.display = 'none';
+        phoneTop3El.textContent = '';
       } else {
+        phoneTop3El.style.display = geom.showPanelCap ? 'none' : 'flex';
         var n1 = vote.allSorted[0];
         var n2 = vote.allSorted[1];
         var n3 = vote.allSorted[2];
@@ -2776,63 +2806,54 @@
         starLayer.style.visibility = 'hidden';
       }
 
-      // Desktop side panel
+      // Desktop side panel (only rendered from Step 6+ vote steps; no intro text panel)
       if (geom.showPanel) {
-        var inDistView = s.showStar;
         var showVoteCard = s.showRing || s.showRegions || s.kLitAlpha >= 0.05;
-        spIntro.style.display = inDistView ? 'none' : '';
-        spVote.style.display = inDistView ? '' : 'none';
-        spKBg.style.display = 'none';
-        spKText.style.display = 'none';
+        spVote.style.display = '';
+        spTitle.textContent = showVoteCard ? 'Nearest neighbours' : 'Closest days (by distance)';
+        spVoteCard.style.display = showVoteCard ? '' : 'none';
+        spTableGroup.setAttribute('transform', showVoteCard ? '' : 'translate(0, -96)');
+        layoutSpTableColumns(showVoteCard);
 
-        if (inDistView) {
-          spTitle.textContent = showVoteCard ? 'Nearest neighbours' : 'Closest days (by distance)';
-          spVoteCard.style.display = showVoteCard ? '' : 'none';
-          spTableGroup.setAttribute('transform', showVoteCard ? '' : 'translate(0, -82)');
-          layoutSpTableColumns(showVoteCard);
+        if (showVoteCard) {
+          spYesLbl.textContent = 'Yes: ' + vote.yes;
+          spNoLbl.textContent = 'No: ' + vote.no;
+          var barTotalW = Number(spTrack.getAttribute('width') || 200);
+          var yesRatio = vote.k > 0 ? vote.yes / vote.k : 0;
+          spYesFill.setAttribute('width', (barTotalW * yesRatio).toFixed(1));
 
-          if (showVoteCard) {
-            spYesLbl.textContent = 'Yes: ' + vote.yes;
-            spNoLbl.textContent = 'No: ' + vote.no;
-            var barTotalW = Number(spTrack.getAttribute('width') || 200);
-            var yesRatio = vote.k > 0 ? vote.yes / vote.k : 0;
-            spYesFill.setAttribute('width', (barTotalW * yesRatio).toFixed(1));
+          var winIsYes = vote.pred === 1;
+          spWinnerBg.setAttribute('fill', winIsYes ? 'var(--knn-yes-soft)' : 'var(--knn-no-soft)');
+          spWinnerText.setAttribute('fill', winIsYes ? 'var(--knn-yes-ink)' : 'var(--knn-no-ink)');
+          spWinnerText.textContent = (s.starColored || s.showRegions)
+            ? ('Majority wins: ' + (winIsYes ? 'Sold out' : 'Not sold out'))
+            : 'Counting closest days\u2026';
+        }
 
-            var winIsYes = vote.pred === 1;
-            spWinnerBg.setAttribute('fill', winIsYes ? 'var(--knn-yes-soft)' : 'var(--knn-no-soft)');
-            spWinnerText.setAttribute('fill', winIsYes ? 'var(--knn-yes-ink)' : 'var(--knn-no-ink)');
-            spWinnerText.textContent = (s.starColored || s.showRegions)
-              ? ('Majority wins: ' + (winIsYes ? 'Sold out' : 'Not sold out'))
-              : 'Counting closest days\u2026';
-          }
-
-          var showCount = showVoteCard ? Math.min(MAX_TABLE_ROWS, vote.k) : MAX_TABLE_ROWS;
-          var tableSource = showVoteCard ? vote.neighbours : vote.allSorted;
-          for (var ri = 0; ri < MAX_TABLE_ROWS; ri++) {
-            var row = spRows[ri];
-            if (ri < showCount) {
-              var nb = tableSource[ri];
-              row.g.style.display = '';
-              row.rank.textContent = '#' + (ri + 1) + ' ' + nb.id;
-              row.temp.textContent = nb.temp.toFixed(1) + '\u00b0';
-              row.cloud.textContent = nb.cloud + '%';
-              row.dist.textContent = fmtAbs(nb.dist, 3);
-              row.vote.textContent = nb.soldOut === 1 ? 'Yes' : 'No';
-              row.vote.setAttribute('fill', nb.soldOut === 1 ? 'var(--knn-yes-ink)' : 'var(--knn-no-ink)');
-              var isTriRow = s.showTri && triNb && nb.id === triNb.id;
-              row.bg.setAttribute('stroke', (isTriRow || (!s.showTri && ri === 0)) ? 'var(--site-accent)' : 'var(--site-line)');
-            } else {
-              row.g.style.display = 'none';
-            }
-          }
-          if (showVoteCard && vote.k > MAX_TABLE_ROWS) {
-            spMoreText.style.display = '';
-            spMoreText.textContent = '+ ' + (vote.k - MAX_TABLE_ROWS) + ' more nearest days vote';
+        var showCount = showVoteCard ? Math.min(MAX_TABLE_ROWS, vote.k) : MAX_TABLE_ROWS;
+        var tableSource = showVoteCard ? vote.neighbours : vote.allSorted;
+        for (var ri = 0; ri < MAX_TABLE_ROWS; ri++) {
+          var row = spRows[ri];
+          if (ri < showCount) {
+            var nb = tableSource[ri];
+            row.g.style.display = '';
+            row.rank.textContent = '#' + (ri + 1) + ' ' + nb.id;
+            row.temp.textContent = nb.temp.toFixed(1) + '\u00b0';
+            row.cloud.textContent = nb.cloud + '%';
+            row.dist.textContent = fmtAbs(nb.dist, 3);
+            row.vote.textContent = nb.soldOut === 1 ? 'Yes' : 'No';
+            row.vote.setAttribute('fill', nb.soldOut === 1 ? 'var(--knn-yes-ink)' : 'var(--knn-no-ink)');
+            var isTriRow = s.showTri && triNb && nb.id === triNb.id;
+            row.bg.setAttribute('stroke', (isTriRow || (!s.showTri && ri === 0)) ? 'var(--site-accent)' : 'var(--site-line)');
           } else {
-            spMoreText.style.display = 'none';
+            row.g.style.display = 'none';
           }
+        }
+        if (showVoteCard && vote.k > MAX_TABLE_ROWS) {
+          spMoreText.style.display = '';
+          spMoreText.textContent = '+ ' + (vote.k - MAX_TABLE_ROWS) + ' more nearest days vote';
         } else {
-          spTitle.textContent = 'How it works';
+          spMoreText.style.display = 'none';
         }
       }
 
@@ -2848,7 +2869,7 @@
       }
       kVal.textContent = 'K = ' + vote.k;
       starReadout.textContent = s.showStar
-        ? ('Star: ' + s.starTemp.toFixed(1) + '\u00b0C, ' + Math.round(s.starCloud) + '% \u00b7 Drag or arrow keys')
+        ? ('Star: ' + s.starTemp.toFixed(1) + '\u00b0C, ' + Math.round(s.starCloud) + '% \u00b7 Drag/arrows')
         : 'Star appears in Step 6';
     }
 

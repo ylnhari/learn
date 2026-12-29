@@ -684,6 +684,28 @@ async def check_viewport_theme(
                 errors.append(f"[{label} @ {step_label}] {item}")
             for item in await page.evaluate(CHECK_CONTRAST_JS):
                 errors.append(f"[{label} @ {step_label}] {item}")
+            if width == 1280:
+                plot_check = await page.evaluate(
+                    """() => {
+                      const border = document.getElementById('plot-border');
+                      const plotW = border ? border.getBoundingClientRect().width : 0;
+                      const sidePanel = document.getElementById('side-panel');
+                      const panelVisible = sidePanel ? getComputedStyle(sidePanel).display !== 'none' : false;
+                      const hasHowItWorks = Boolean(document.getElementById('sp-intro'))
+                        || ((document.querySelector('main')?.textContent || '').toLowerCase().includes('how it works'));
+                      return { plotW, panelVisible, hasHowItWorks };
+                    }"""
+                )
+                if plot_check["plotW"] < 450:
+                    errors.append(
+                        f"[{label} @ {step_label}] desktop map plot too narrow: {plot_check['plotW']:.1f}px (< 450px)"
+                    )
+                if plot_check["hasHowItWorks"]:
+                    errors.append(f"[{label} @ {step_label}] 'How it works' panel should not exist")
+                if t < 16.5 and plot_check["panelVisible"]:
+                    errors.append(f"[{label} @ {step_label}] side panel should be hidden before vote steps")
+                if t >= 16.5 and not plot_check["panelVisible"]:
+                    errors.append(f"[{label} @ {step_label}] side panel should be visible during vote/region steps")
             if width == 390 and height == 844:
                 tops = await page.evaluate(
                     """() => ({
@@ -802,7 +824,7 @@ async def check_viewport_theme(
                 out.push(`sweep_k pacing expected 1->5->15, got ${sk1.k}->${sk5.k}->${sk15.k}`);
               }
 
-              // Phone compact top-3 strip visibility
+              // Phone compact top-3 strip visibility (hidden before Step 6, visible from Step 6+)
               const strip = document.getElementById('phone-top3');
               if (!strip) {
                 out.push('missing #phone-top3 strip');
@@ -813,6 +835,10 @@ async def check_viewport_theme(
                 }
                 if (!strip.textContent.includes('Top 3:')) {
                   out.push(`phone-top3 missing Top 3 summary during Step 10: "${strip.textContent}"`);
+                }
+                window.mlTest.seek(1.8);
+                if (getComputedStyle(strip).display !== 'none') {
+                  out.push(`phone-top3 should be hidden before Step 6 (display=${getComputedStyle(strip).display})`);
                 }
               } else if (getComputedStyle(strip).display !== 'none') {
                 out.push('phone-top3 strip should be hidden on desktop');
