@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify relative HTML links/anchors, catalog.json targets, and page folder coverage.
+"""Verify relative HTML links/anchors, catalog.json targets, page folder coverage, and frontier plot checks.
 
 Uses Python standard library only. Exits with status 1 if any check fails.
 """
@@ -26,6 +26,10 @@ SKIP_DIRS = {
 
 CONTENT_SECTIONS = ("explainers", "notebooks", "3d", "system-design", "tools", "blog")
 CATALOG_SECTIONS = ("explainers", "notebooks", "3d", "systemDesign", "tools", "blog", "interview")
+
+FRONTIER_PLOT_REL_PATH = (
+    Path("blog") / "2026-07-13-open-source-vs-paid-frontier-llms" / "interactive.html"
+)
 
 # Hash fragments handled dynamically in client-side JS rather than static id="..." targets.
 JS_HASH_ROUTES: dict[str, tuple[re.Pattern[str], ...]] = {
@@ -345,6 +349,26 @@ def check_search_index(cache: dict[Path, LinkCollector]) -> list[str]:
     return errors
 
 
+def check_frontier_plot_page() -> list[str]:
+    """If the frontier LLMs interactive plot exists, run its review invariant checks."""
+    page_path = ROOT / FRONTIER_PLOT_REL_PATH
+    if not page_path.is_file():
+        return []
+
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import check_frontier_plot
+
+    rel_path = FRONTIER_PLOT_REL_PATH.as_posix()
+    try:
+        html = page_path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return [f"{rel_path}: could not read file: {exc}"]
+
+    return [f"{rel_path}: {err}" for err in check_frontier_plot.check_html(html)]
+
+
 def main() -> int:
     cache: dict[Path, LinkCollector] = {}
     html_files = iter_html_files()
@@ -356,6 +380,7 @@ def main() -> int:
     errors.extend(catalog_errors)
     errors.extend(check_folder_coverage(covered_dirs))
     errors.extend(check_search_index(cache))
+    errors.extend(check_frontier_plot_page())
 
     if errors:
         print(f"FAILED: {len(errors)} issue(s) found:", file=sys.stderr)

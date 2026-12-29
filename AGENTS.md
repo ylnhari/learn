@@ -11,7 +11,8 @@ Static GitHub Pages portal **Learn** (`https://ylnhari.github.io/learn/`): inter
 - `assets/site.css`, `assets/site.js`: shared tokens, sticky top bar, footer, light/dark toggle. `assets/style.css`: blog typography and layout.
 - `explainers/` (incl. `classical-ml/`, 13 lessons), `notebooks/` (nine exports; old explainer URLs redirect here; `explainers/vllm-memory/visual/` stays in Explainers), `3d/` (Three.js), `system-design/` (`image-recommendation/`, shared `assets/`, `_template/`), `tools/` (`vllm-model-chooser/`), `blog/` (`blog/<slug>/`, `_templates/`).
 - `interview/`: built course generated from the sibling `interview-prep` repo. Never hand-edit.
-- `scripts/check_links.py`: stdlib checker for relative links, `#anchors` and `catalog.json` coverage.
+- `scripts/check_links.py`: stdlib checker for relative links, `#anchors`, `catalog.json` coverage, and `check_frontier_plot.py` checks on the frontier plot page when it exists.
+- `scripts/check_frontier_plot.py`: stdlib checker for `blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html` review invariants (also run by `scripts/check_links.py` when that page exists).
 
 Section `index.html` files (`explainers/`, `notebooks/`, `3d/`, `system-design/`, `blog/`, `tools/`) are redirect stubs; do not create section home pages.
 
