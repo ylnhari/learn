@@ -61,7 +61,7 @@ h3 { font: 700 18px/1.3 var(--f-display); margin: 0 0 8px; }
   margin: 0 0 14px;
 }
 .hero h1 {
-  font-size: clamp(34px, 5vw, 62px);
+  font-size: clamp(34px, 4.4vw, 56px);
   line-height: 1.05;
   letter-spacing: -.03em;
   margin: 0 0 14px;
@@ -93,7 +93,7 @@ h3 { font: 700 18px/1.3 var(--f-display); margin: 0 0 8px; }
 .case-desc { margin: 0 0 14px; font-size: 14.5px; color: var(--ink); max-width: 72ch; }
 .case-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   gap: 8px;
   margin-bottom: 16px;
 }
@@ -520,52 +520,16 @@ details p { font-size: 14px; }
 nav.rail { margin-top: 32px; }
 nav.rail a { padding: 6px 8px; font-size: 13px; }
 
-@media (max-width: 1179px) {
-  .wrap { display: block; max-width: var(--site-max-w, none); padding: 0 var(--site-gutter, clamp(14px, 2.5vw, 40px)) 48px; }
-  section { scroll-margin-top: calc(var(--site-bar-h, 44px) + 64px); }
-  nav.rail {
-    display: block;
-    position: sticky;
-    top: var(--site-bar-h, 44px);
-    z-index: 200;
-    max-height: none;
-    margin: 0 calc(-1 * var(--site-gutter, clamp(14px, 2.5vw, 40px)));
-    padding: 8px var(--site-gutter, clamp(14px, 2.5vw, 40px));
-    background: color-mix(in srgb, var(--bg) 94%, transparent);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border-bottom: 1px solid var(--line);
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-  }
-  nav.rail::-webkit-scrollbar { display: none; }
-  nav.rail li.grp { display: none; }
-  nav.rail ol { display: flex; gap: 6px; }
-  nav.rail a {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 5px 10px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
-  nav.rail a.on {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
-  }
-  nav.rail a.on b { color: var(--on-accent); }
+@media (max-width: 1100px) {
   .hero { padding-top: 28px; }
 }
 
 @media (max-width: 640px) {
   .wrap { padding: 0 var(--site-gutter, clamp(14px, 2.5vw, 40px)) 44px; }
-  nav.rail { margin: 0 calc(-1 * var(--site-gutter, clamp(14px, 2.5vw, 40px))); padding: 8px var(--site-gutter, clamp(14px, 2.5vw, 40px)); }
+  .prob-flow { flex-direction: column; align-items: stretch; text-align: center; gap: 6px; }
   .lab, .mini, .fig { padding: 16px; }
   .hero h1 { font-size: 32px; }
   .dek { font-size: 16px; }
-  .case-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .req, .data-grid, .api-grid, .cohorts { grid-template-columns: 1fr; }
   .slate { grid-template-columns: 1fr; }
   .funnel { grid-template-columns: 1fr 1fr; }

@@ -686,19 +686,285 @@
     if (!article) return;
 
     initBlogChartZoom(article);
+    initBlogToc(article);
     initBlogRelatedLearning();
+  }
+
+  function slugifyHeading(text) {
+    return String(text || '')
+      .toLowerCase()
+      .trim()
+      .replace(/[^\w\s-]/g, '')
+      .replace(/[\s_-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'section';
+  }
+
+  function initBlogToc(article) {
+    if (!article || article.closest('.blog-layout')) return;
+    var rawHeadings = article.querySelectorAll('h2, h3');
+    var headings = [];
+    for (var i = 0; i < rawHeadings.length; i++) {
+      var h = rawHeadings[i];
+      if (h.closest('.blog-chart-modal, .site-related, figure, table, pre, [hidden]')) continue;
+      var text = (h.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      headings.push({ el: h, text: text, level: h.tagName === 'H3' ? 3 : 2 });
+    }
+    if (!headings.length) return;
+
+    var usedIds = {};
+    var existing = document.querySelectorAll('[id]');
+    for (var e = 0; e < existing.length; e++) {
+      if (existing[e].id) usedIds[existing[e].id] = true;
+    }
+
+    headings.forEach(function (item) {
+      if (item.el.id) {
+        item.id = item.el.id;
+        return;
+      }
+      var base = slugifyHeading(item.text);
+      var id = base;
+      var n = 2;
+      while (usedIds[id]) {
+        id = base + '-' + n;
+        n++;
+      }
+      usedIds[id] = true;
+      item.el.id = id;
+      item.id = id;
+    });
+
+    var layout = document.createElement('div');
+    layout.className = 'blog-layout';
+
+    var aside = document.createElement('aside');
+    aside.className = 'blog-toc';
+    aside.setAttribute('aria-label', 'On this page');
+
+    var head = document.createElement('div');
+    head.className = 'blog-toc-head';
+
+    var title = document.createElement('span');
+    title.className = 'blog-toc-title';
+    title.textContent = 'On this page';
+
+    var pct = document.createElement('span');
+    pct.className = 'blog-toc-pct';
+    pct.setAttribute('aria-hidden', 'true');
+    pct.textContent = '0%';
+
+    head.appendChild(title);
+    head.appendChild(pct);
+
+    var progress = document.createElement('div');
+    progress.className = 'blog-toc-progress';
+    progress.setAttribute('role', 'progressbar');
+    progress.setAttribute('aria-label', 'Reading progress');
+    progress.setAttribute('aria-valuemin', '0');
+    progress.setAttribute('aria-valuemax', '100');
+    progress.setAttribute('aria-valuenow', '0');
+
+    var progressFill = document.createElement('div');
+    progressFill.className = 'blog-toc-progress-fill';
+    progress.appendChild(progressFill);
+
+    var nav = document.createElement('nav');
+    nav.className = 'blog-toc-nav';
+    nav.setAttribute('aria-label', 'Table of contents');
+
+    var list = document.createElement('ul');
+    list.className = 'blog-toc-list';
+
+    var reduceMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    function jumpToHeading(id, mobileDetails) {
+      var target = document.getElementById(id);
+      if (!target) return;
+      if (mobileDetails) mobileDetails.open = false;
+      if (history && history.replaceState) {
+        history.replaceState(null, '', '#' + id);
+      }
+      var smooth = !(reduceMq && reduceMq.matches);
+      target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+      if (!target.hasAttribute('tabindex')) {
+        target.setAttribute('tabindex', '-1');
+      }
+      if (target.focus) {
+        target.focus({ preventScroll: true });
+      }
+      setActive(id);
+    }
+
+    var links = headings.map(function (item) {
+      var li = document.createElement('li');
+      li.className = item.level === 3 ? 'blog-toc-item is-h3' : 'blog-toc-item';
+
+      var a = document.createElement('a');
+      a.className = item.level === 3 ? 'blog-toc-link is-h3' : 'blog-toc-link';
+      a.href = '#' + item.id;
+      a.textContent = item.text;
+      a.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        jumpToHeading(item.id, null);
+      });
+
+      li.appendChild(a);
+      list.appendChild(li);
+      return { id: item.id, el: item.el, link: a };
+    });
+
+    // Compact collapsed "On this page" block for narrow viewports (< 1100px)
+    if (!article.querySelector('.blog-toc-mobile')) {
+      var mobDetails = document.createElement('details');
+      mobDetails.className = 'blog-toc-mobile';
+
+      var mobSummary = document.createElement('summary');
+      mobSummary.className = 'blog-toc-mobile-summary';
+      mobSummary.textContent = 'On this page ';
+
+      var mobCount = document.createElement('span');
+      mobCount.className = 'blog-toc-mobile-count';
+      mobCount.textContent = headings.length + (headings.length === 1 ? ' section' : ' sections');
+      mobSummary.appendChild(mobCount);
+
+      var mobNav = document.createElement('nav');
+      mobNav.setAttribute('aria-label', 'On this page');
+
+      var mobList = document.createElement('ul');
+      mobList.className = 'blog-toc-mobile-list';
+
+      headings.forEach(function (item) {
+        var mli = document.createElement('li');
+        mli.className = item.level === 3 ? 'blog-toc-mobile-item is-h3' : 'blog-toc-mobile-item';
+        var ma = document.createElement('a');
+        ma.className = item.level === 3 ? 'blog-toc-mobile-link is-h3' : 'blog-toc-mobile-link';
+        ma.href = '#' + item.id;
+        ma.textContent = item.text;
+        ma.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          jumpToHeading(item.id, mobDetails);
+        });
+        mli.appendChild(ma);
+        mobList.appendChild(mli);
+      });
+
+      mobNav.appendChild(mobList);
+      mobDetails.appendChild(mobSummary);
+      mobDetails.appendChild(mobNav);
+
+      var byline = article.querySelector(':scope > .byline');
+      var h1 = article.querySelector(':scope > h1');
+      var anchor = byline || h1;
+      if (anchor && anchor.nextSibling) {
+        article.insertBefore(mobDetails, anchor.nextSibling);
+      } else if (anchor) {
+        article.appendChild(mobDetails);
+      } else {
+        article.insertBefore(mobDetails, article.firstChild);
+      }
+    }
+
+    nav.appendChild(list);
+    aside.appendChild(head);
+    aside.appendChild(progress);
+    aside.appendChild(nav);
+
+    var parent = article.parentNode;
+    parent.insertBefore(layout, article);
+    layout.appendChild(article);
+    layout.appendChild(aside);
+
+    var activeId = null;
+    function setActive(id) {
+      if (id === activeId) return;
+      activeId = id;
+      for (var i = 0; i < links.length; i++) {
+        var entry = links[i];
+        var isCur = entry.id === id;
+        entry.link.classList.toggle('is-active', isCur);
+        if (isCur) {
+          entry.link.setAttribute('aria-current', 'location');
+          if (aside.offsetParent !== null) {
+            var aRect = entry.link.getBoundingClientRect();
+            var sRect = aside.getBoundingClientRect();
+            if (aRect.top < sRect.top + 8) {
+              aside.scrollTop += aRect.top - sRect.top - 16;
+            } else if (aRect.bottom > sRect.bottom - 8) {
+              aside.scrollTop += aRect.bottom - sRect.bottom + 16;
+            }
+          }
+        } else {
+          entry.link.removeAttribute('aria-current');
+        }
+      }
+    }
+
+    function readBarHeight() {
+      var val = getComputedStyle(document.documentElement).getPropertyValue('--site-bar-h');
+      var parsed = parseFloat(val);
+      return isFinite(parsed) ? parsed : 44;
+    }
+
+    var ticking = false;
+    function update() {
+      ticking = false;
+      var barH = readBarHeight();
+      var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      var artRect = article.getBoundingClientRect();
+      var startOffset = barH + 24;
+      var total = Math.max(1, artRect.height - (vh - startOffset - 24));
+      var scrolled = startOffset - artRect.top;
+      var ratio = Math.max(0, Math.min(1, scrolled / total));
+
+      var maxDocScroll = Math.max(0, document.documentElement.scrollHeight - vh);
+      if (maxDocScroll > 0 && window.scrollY >= maxDocScroll - 4) {
+        ratio = 1;
+      }
+
+      var percent = Math.round(ratio * 100);
+      progressFill.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+      progress.setAttribute('aria-valuenow', String(percent));
+      pct.textContent = percent + '%';
+
+      var threshold = barH + 120;
+      var curId = links[0].id;
+      if (maxDocScroll > 0 && window.scrollY >= maxDocScroll - 4) {
+        curId = links[links.length - 1].id;
+      } else {
+        for (var i = 0; i < links.length; i++) {
+          if (links[i].el.getBoundingClientRect().top <= threshold) {
+            curId = links[i].id;
+          } else {
+            break;
+          }
+        }
+      }
+      setActive(curId);
+    }
+
+    function scheduleUpdate() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    }
+
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.addEventListener('load', scheduleUpdate);
+    update();
   }
 
   function initBlogChartZoom(article) {
     var imgs = article.querySelectorAll('img');
-    var pngImgs = [];
+    var zoomImgs = [];
     for (var i = 0; i < imgs.length; i++) {
-      var rawSrc = imgs[i].getAttribute('src') || '';
-      if (/\.png(?:[?#]|$)/i.test(rawSrc)) {
-        pngImgs.push(imgs[i]);
-      }
+      var img = imgs[i];
+      if (img.closest('.blog-chart-trigger, .blog-chart-modal, a, button')) continue;
+      if (img.getAttribute('aria-hidden') === 'true' || img.getAttribute('role') === 'presentation') continue;
+      if (!img.getAttribute('src')) continue;
+      zoomImgs.push(img);
     }
-    if (!pngImgs.length) return;
+    if (!zoomImgs.length) return;
 
     var modal = null;
     var modalStage = null;
@@ -724,7 +990,7 @@
       var title = document.createElement('h2');
       title.id = 'blog-chart-modal-title';
       title.className = 'blog-chart-modal-title';
-      title.textContent = 'Chart zoom';
+      title.textContent = 'Image preview';
 
       var actions = document.createElement('div');
       actions.className = 'blog-chart-modal-actions';
@@ -743,7 +1009,7 @@
       closeBtn.type = 'button';
       closeBtn.className = 'blog-chart-modal-btn';
       closeBtn.textContent = 'Close';
-      closeBtn.setAttribute('aria-label', 'Close zoomed chart');
+      closeBtn.setAttribute('aria-label', 'Close image preview');
       closeBtn.addEventListener('click', closeModal);
 
       actions.appendChild(zoomBtn);
@@ -831,26 +1097,33 @@
       lastTrigger = null;
     }
 
-    pngImgs.forEach(function (img) {
-      if (img.closest('.blog-chart-figure')) return;
-      var fig = document.createElement('figure');
-      fig.className = 'blog-chart-figure';
+    zoomImgs.forEach(function (img) {
+      if (img.closest('.blog-chart-trigger')) return;
 
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'blog-chart-trigger';
       var altSummary = (img.alt || '').trim();
-      btn.setAttribute('aria-label', altSummary ? 'Expand chart: ' + altSummary : 'Expand chart');
+      btn.setAttribute('aria-label', altSummary ? 'Expand image: ' + altSummary : 'Expand image');
 
       var hint = document.createElement('span');
       hint.className = 'blog-chart-hint';
       hint.setAttribute('aria-hidden', 'true');
       hint.textContent = 'Tap to zoom';
 
-      img.parentNode.insertBefore(fig, img);
-      btn.appendChild(img);
-      btn.appendChild(hint);
-      fig.appendChild(btn);
+      var inFigure = img.parentNode && img.parentNode.tagName === 'FIGURE';
+      if (inFigure) {
+        img.parentNode.insertBefore(btn, img);
+        btn.appendChild(img);
+        btn.appendChild(hint);
+      } else {
+        var fig = document.createElement('figure');
+        fig.className = 'blog-chart-figure';
+        img.parentNode.insertBefore(fig, img);
+        btn.appendChild(img);
+        btn.appendChild(hint);
+        fig.appendChild(btn);
+      }
 
       btn.addEventListener('click', function () {
         openModal(img, btn);

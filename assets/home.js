@@ -1195,7 +1195,11 @@
 
   /* ==================== 3D KNOWLEDGE MAP (PLAIN CANVAS) ==================== */
 
+  const mqPhone = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
+  const isPhoneViewport = () => Boolean(mqPhone && mqPhone.matches);
+
   function createKnowledgeMap(allItems, categories, callbacks) {
+    if (isPhoneViewport()) return null;
     const viewport = document.getElementById('kmap-viewport');
     const canvas = document.getElementById('kmap-canvas');
     const hudEl = viewport ? viewport.querySelector('.kmap-hud') : null;
@@ -1204,7 +1208,6 @@
     const tipTitle = document.getElementById('kmap-tip-title');
     const tipOpen = document.getElementById('kmap-tip-open');
     const metaLabel = document.getElementById('kmap-meta');
-    const legendEl = document.getElementById('kmap-legend');
     const fallbackEl = document.getElementById('kmap-fallback');
     const btn3d = document.getElementById('kmap-mode-3d');
     const btn2d = document.getElementById('kmap-mode-2d');
@@ -1449,26 +1452,6 @@
 
     updateMetaLabel(null);
 
-    if (legendEl) {
-      legendEl.innerHTML = '';
-      CLUSTER_DEFS.filter(c => clusters[c.id].items.length > 0).forEach(c => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'kmap-legend-btn';
-        btn.dataset.topic = c.id;
-        btn.setAttribute('aria-pressed', 'false');
-        btn.title = c.title;
-        const dotVar = c.colorKey === 'accent' ? 'site-accent' : 'hm-' + c.colorKey;
-        btn.innerHTML = `<span class="kmap-dot" style="background:var(--${dotVar})" aria-hidden="true"></span><span class="kmap-legend-label">${esc(c.label)}</span>`;
-        btn.addEventListener('click', () => {
-          if (callbacks && callbacks.onTopicToggle) {
-            callbacks.onTopicToggle(c.id);
-          }
-        });
-        legendEl.appendChild(btn);
-      });
-    }
-
     let mode = '3d';
     let morph = 1;
     let targetMorph = 1;
@@ -1515,6 +1498,7 @@
     }
 
     function resize() {
+      if (isPhoneViewport()) return;
       const rect = viewport.getBoundingClientRect();
       const nextW = Math.max(260, Math.round(rect.width));
       const nextH = Math.max(220, Math.round(rect.height));
@@ -1608,6 +1592,10 @@
     }
 
     function drawFrame(now) {
+      if (isPhoneViewport()) {
+        rafId = 0;
+        return;
+      }
       if (!lastTime) lastTime = now;
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
@@ -1644,7 +1632,7 @@
     }
 
     function ensureLoop() {
-      if (!rafId && inView && !document.hidden) {
+      if (!rafId && inView && !document.hidden && !isPhoneViewport()) {
         lastTime = 0;
         rafId = requestAnimationFrame(drawFrame);
       }
@@ -2421,11 +2409,6 @@
         showTip(null, false);
         kbIdx = -1;
         updateMetaLabel(activeFilterSet);
-        if (legendEl) {
-          legendEl.querySelectorAll('.kmap-legend-btn').forEach(btn => {
-            btn.setAttribute('aria-pressed', String(btn.dataset.topic === activeTopicId));
-          });
-        }
         if (btnClearFilters) {
           btnClearFilters.hidden = !hasActiveFilters;
         }
@@ -2655,9 +2638,8 @@
 
   function renderLearningPaths() {
     const bandEl = document.getElementById('learning-paths');
-    const kickerEl = document.getElementById('paths-kicker');
-    const summaryEl = document.getElementById('paths-summary');
     const toggleBtn = document.getElementById('paths-toggle-btn');
+    const startPathsBtn = document.getElementById('start-paths-btn');
     const closeBtn = document.getElementById('paths-close-btn');
     const drawerEl = document.getElementById('paths-drawer');
     const choicesEl = document.getElementById('paths-choices');
@@ -2668,22 +2650,12 @@
     const recTrack = recId ? LEARNING_PATHS.find(p => p.id === recId) : null;
     const isOpen = Boolean(state.learningPath);
 
-    if (kickerEl) {
-      kickerEl.textContent = recTrack ? 'Recommended path' : 'Guided entry';
-    }
-    if (summaryEl) {
-      if (recTrack) {
-        const cat = topicById[state.topic];
-        summaryEl.textContent = recTrack.label + (cat ? ' · for ' + cat.title : '');
-      } else {
-        summaryEl.textContent = 'New here? Explore guided learning paths';
-      }
-    }
+    bandEl.hidden = !isOpen;
     if (toggleBtn) {
       toggleBtn.setAttribute('aria-expanded', String(isOpen));
-      toggleBtn.textContent = isOpen
-        ? 'Guided paths'
-        : (recTrack ? 'Show path →' : 'Explore paths →');
+    }
+    if (startPathsBtn) {
+      startPathsBtn.setAttribute('aria-expanded', String(isOpen));
     }
     if (closeBtn) {
       closeBtn.hidden = !isOpen;
@@ -3172,6 +3144,37 @@
 
     const pathsToggleBtn = document.getElementById('paths-toggle-btn');
     const pathsCloseBtn = document.getElementById('paths-close-btn');
+    const startPathsBtn = document.getElementById('start-paths-btn');
+    if (startPathsBtn && !startPathsBtn.dataset.bound) {
+      startPathsBtn.dataset.bound = '1';
+      startPathsBtn.setAttribute('aria-controls', 'paths-drawer');
+      startPathsBtn.setAttribute('aria-expanded', String(Boolean(state.learningPath)));
+      startPathsBtn.addEventListener('click', () => {
+        if (!state.learningPath) {
+          const recId = state.topic ? RECOMMENDED_PATH_BY_TOPIC[state.topic] : null;
+          state.learningPath = recId || LEARNING_PATHS[0].id;
+          renderLearningPaths();
+          syncMapFilter();
+        }
+        const bandEl = document.getElementById('learning-paths');
+        if (bandEl) {
+          const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          bandEl.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+        }
+        requestAnimationFrame(() => {
+          const drawer = document.getElementById('paths-drawer');
+          const focusTarget = (drawer && drawer.querySelector('.paths-choice[aria-pressed="true"], .paths-choice, #paths-close-btn')) || drawer;
+          if (focusTarget) {
+            if (focusTarget === drawer && !focusTarget.hasAttribute('tabindex')) {
+              focusTarget.setAttribute('tabindex', '-1');
+            }
+            if (typeof focusTarget.focus === 'function') {
+              focusTarget.focus({ preventScroll: true });
+            }
+          }
+        });
+      });
+    }
     if (pathsToggleBtn && !pathsToggleBtn.dataset.bound) {
       pathsToggleBtn.dataset.bound = '1';
       pathsToggleBtn.addEventListener('click', () => {
@@ -3191,6 +3194,9 @@
         state.learningPath = null;
         renderLearningPaths();
         syncMapFilter();
+        if (startPathsBtn && typeof startPathsBtn.focus === 'function') {
+          startPathsBtn.focus();
+        }
       });
     }
 
@@ -3369,12 +3375,27 @@
     setTxt('count-tools', (cat.tools || []).length);
     setTxt('count-blog', (cat.blog || []).length);
     setTxt('count-interview', (cat.interview || []).length);
+    setTxt('start-explainers-meta', (cat.explainers || []).length + ' interactive guides');
+    setTxt('start-paths-meta', LEARNING_PATHS.length + ' topic tracks');
 
     buildSidebarSkeleton(cat);
-    kmapController = createKnowledgeMap(allItems, cat.topics || [], {
-      onTopicToggle: (topicId) => toggleTopic(topicId),
-      onClearFilters: () => clearFilters()
-    });
+    const maybeInitKmap = () => {
+      if (isPhoneViewport() || kmapController) return;
+      kmapController = createKnowledgeMap(allItems, cat.topics || [], {
+        onTopicToggle: (topicId) => toggleTopic(topicId),
+        onClearFilters: () => clearFilters()
+      });
+      if (kmapController) syncMapFilter();
+    };
+    maybeInitKmap();
+    if (mqPhone && mqPhone.addEventListener) {
+      mqPhone.addEventListener('change', () => {
+        if (!isPhoneViewport()) {
+          if (!kmapController) maybeInitKmap();
+          else kmapController.resize();
+        }
+      });
+    }
   }
 
   function currentMatchingSet() {

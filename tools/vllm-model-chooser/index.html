@@ -225,6 +225,106 @@
         #modelsGrid {
             grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
         }
+        .vmc-filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .vmc-filter-label {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+        .vmc-filter-group + .vmc-filter-group {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        .vmc-filter-reset {
+            position: sticky;
+            bottom: 0;
+            background: var(--bg-card);
+            padding-bottom: 2px;
+        }
+        .vmc-summary-line {
+            font-variant-numeric: tabular-nums;
+        }
+        @media (min-width: 1024px) {
+            .vmc-nav { position: static; }
+            .vmc-layout {
+                display: grid;
+                grid-template-columns: 276px minmax(0, 1fr);
+                gap: 28px;
+                align-items: start;
+            }
+            .vmc-filters-panel {
+                position: sticky;
+                top: calc(var(--site-bar-h, 0px) + 16px);
+                max-height: calc(100dvh - var(--site-bar-h, 0px) - 32px);
+                overflow-y: auto;
+                background: var(--bg-card);
+                border: 1px solid var(--border);
+                border-radius: 16px;
+                padding: 14px 16px;
+            }
+            .vmc-filters-open,
+            .vmc-filters-sheet-head,
+            .vmc-filters-backdrop {
+                display: none !important;
+            }
+        }
+        @media (max-width: 1023px) {
+            .vmc-layout { display: block; }
+            .vmc-filters-backdrop {
+                position: fixed;
+                inset: 0;
+                z-index: 1040;
+                background: var(--modal-backdrop);
+                backdrop-filter: blur(4px);
+            }
+            .vmc-filters-panel {
+                position: fixed;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 1050;
+                max-height: min(86dvh, calc(100dvh - var(--site-bar-h, 0px) - 16px));
+                overflow-y: auto;
+                background: var(--bg-card);
+                border-top: 1px solid var(--border);
+                border-radius: 18px 18px 0 0;
+                padding: 0 18px 22px;
+                box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.28);
+                transform: translateY(100%);
+                visibility: hidden;
+                pointer-events: none;
+                transition: transform 0.22s ease, visibility 0s linear 0.22s;
+            }
+            .vmc-filters-panel.is-open {
+                transform: translateY(0);
+                visibility: visible;
+                pointer-events: auto;
+                transition: transform 0.22s ease, visibility 0s linear 0s;
+            }
+            .vmc-filters-sheet-head {
+                position: sticky;
+                top: 0;
+                z-index: 2;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 14px 0 12px;
+                margin-bottom: 14px;
+                background: var(--bg-card);
+                border-bottom: 1px solid var(--border);
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .vmc-filters-panel { transition: none !important; }
+        }
     </style>
 </head>
 <body class="scrollbar-thin">
@@ -251,130 +351,151 @@
             </div>
         </nav>
 
-        <div class="site-container py-8">
-            <!-- Stats Cards -->
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-                <div class="stats-card rounded-xl p-4 border vmc-brd">
-                    <div class="text-sm vmc-muted">Total Models</div>
-                    <div class="text-3xl font-bold mt-1" id="totalModels">0</div>
-                </div>
-                <div class="stats-card rounded-xl p-4 border vmc-brd">
-                    <div class="text-sm vmc-muted">Fit Selected GPU</div>
-                    <div class="text-3xl font-bold mt-1 vmc-ok" id="fitModels">0</div>
-                </div>
-                <div class="stats-card rounded-xl p-4 border vmc-brd">
-                    <div class="text-sm vmc-muted">Quant Variants</div>
-                    <div class="text-3xl font-bold mt-1 vmc-warn" id="quantModels">0</div>
-                </div>
-                <div class="stats-card rounded-xl p-4 border vmc-brd">
-                    <div class="text-sm vmc-muted">Don't Fit</div>
-                    <div class="text-3xl font-bold mt-1 vmc-bad" id="noFitModels">0</div>
-                </div>
-            </div>
+        <div class="site-container py-6">
+            <div class="vmc-layout">
+                <div id="filtersBackdrop" class="vmc-filters-backdrop hidden" aria-hidden="true"></div>
 
-            <!-- Filters -->
-            <div class="flex flex-wrap gap-3 sm:gap-4 mb-6 items-center">
-                <div class="flex flex-wrap items-center gap-2 max-w-full">
-                    <span class="text-sm vmc-muted font-medium">GPUs:</span>
-                    <div class="flex flex-wrap gap-1" id="gpuCountFilter">
-                        <button class="filter-btn px-3 py-1.5 rounded-lg text-sm" data-value="0" onclick="setGPUFilter(0)">Any</button>
-                        <button class="filter-btn px-3 py-1.5 rounded-lg text-sm active" data-value="1" onclick="setGPUFilter(1)">1</button>
-                        <button class="filter-btn px-3 py-1.5 rounded-lg text-sm" data-value="2" onclick="setGPUFilter(2)">2</button>
-                        <button class="filter-btn px-3 py-1.5 rounded-lg text-sm" data-value="3" onclick="setGPUFilter(3)">3</button>
-                        <button class="filter-btn px-3 py-1.5 rounded-lg text-sm" data-value="4" onclick="setGPUFilter(4)">4</button>
-                        <button class="filter-btn px-3 py-1.5 rounded-lg text-sm" data-value="5" onclick="setGPUFilter(5)">5</button>
-                        <button class="filter-btn px-3 py-1.5 rounded-lg text-sm" data-value="6" onclick="setGPUFilter(6)">6</button>
-                        <button class="filter-btn px-3 py-1.5 rounded-lg text-sm" data-value="7" onclick="setGPUFilter(7)">7</button>
-                        <button class="filter-btn px-3 py-1.5 rounded-lg text-sm" data-value="8" onclick="setGPUFilter(8)">8</button>
+                <!-- Sticky left panel on wide screens; accessible Filters sheet on phones -->
+                <aside id="filtersPanel" class="vmc-filters-panel scrollbar-thin" aria-label="Filters">
+                    <div class="vmc-filters-sheet-head">
+                        <div class="min-w-0">
+                            <h2 id="filtersSheetTitle" class="text-base font-bold leading-tight">Filters</h2>
+                            <p id="filtersSheetCount" class="text-xs vmc-muted tabular-nums mt-0.5" aria-live="polite"></p>
+                        </div>
+                        <button id="filtersCloseBtn" type="button" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium shrink-0">Done</button>
                     </div>
-                </div>
-                <div>
-                    <select id="gpuTypeSelect" onchange="setGPUFilter(currentGPUFilter)" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm">
-                        <option value="L4-24GB">L4 24GB</option>
-                        <option value="A100-80GB">A100 80GB</option>
-                        <option value="H100-80GB">H100 80GB</option>
-                        <option value="H200-141GB">H200 141GB</option>
-                        <option value="B100-192GB">B100 192GB</option>
-                        <option value="B200-180GB">B200 180GB</option>
-                        <option value="B300-288GB">B300 288GB</option>
-                    </select>
-                </div>
-                <div>
-                    <select id="quantFilter" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm">
-                        <option value="all">All Precision</option>
-                        <option value="BF16">BF16</option>
-                        <option value="FP8">FP8</option>
-                        <option value="INT8">INT8 / W8A8</option>
-                        <option value="INT4">INT4 / AWQ / GPTQ</option>
-                        <option value="NVFP4">NVFP4</option>
-                        <option value="MXFP4">MXFP4</option>
-                        <option value="MXFP8">MXFP8</option>
-                    </select>
-                </div>
-                <div>
-                    <select id="typeFilter" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm">
-                        <option value="all">All Types</option>
-                        <option value="text">Text</option>
-                        <option value="vision">Vision</option>
-                        <option value="moe">MoE</option>
-                        <option value="embedding">Embedding</option>
-                    </select>
-                </div>
-                <div>
-                    <select id="contextFilter" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm">
-                        <option value="0">Any Context</option>
-                        <option value="8192">8K+</option>
-                        <option value="32768">32K+</option>
-                        <option value="131072">128K+</option>
-                        <option value="1048576">1M+</option>
-                    </select>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 max-w-full">
-                    <span class="text-sm vmc-muted font-medium" title="Adds an estimated KV-cache footprint to the weight VRAM when checking fit. Computed from each model's real attention geometry in its HuggingFace config.json: KV = full-attention layers x tokens + sliding-window layers x min(tokens, window).">KV est:</span>
-                    <select id="kvContextSelect" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm">
-                        <option value="0">Off</option>
-                        <option value="8192">8K ctx</option>
-                        <option value="32768">32K ctx</option>
-                        <option value="131072">128K ctx</option>
-                        <option value="1048576">1M ctx</option>
-                    </select>
-                    <select id="kvDtypeSelect" onchange="filterModels()" title="vLLM's --kv-cache-dtype. FP8 KV halves the cache footprint." class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm">
-                        <option value="fp16">FP16 KV</option>
-                        <option value="fp8">FP8 KV</option>
-                    </select>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 max-w-full">
-                    <span class="text-sm vmc-muted font-medium" title="vLLM's --gpu-memory-utilization: the fraction of each GPU the whole vLLM instance may use (weights + activations + CUDA graphs + KV cache). In vllm/config/cache.py, 0.92 is the non-extensible KV-cache fallback (1.0 when extensible KV cache is enabled).">Mem util:</span>
-                    <select id="memUtilSelect" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm max-w-full">
-                        <option value="0.85">0.85</option>
-                        <option value="0.90">0.90</option>
-                        <option value="0.92" selected>0.92 (static preset)</option>
-                        <option value="0.95">0.95</option>
-                        <option value="0.98">0.98</option>
-                    </select>
-                </div>
-                <button onclick="resetFilters()" class="filter-btn px-3 py-1.5 rounded-lg text-sm" title="Reset all filters to defaults">Reset</button>
-                <span id="resultCount" class="text-sm vmc-muted"></span>
-                <div class="w-full sm:w-auto sm:ml-auto flex flex-wrap gap-2">
-                    <input id="searchInput" oninput="filterModels()" type="text" placeholder="Search models..." class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm flex-1 min-w-[140px] sm:flex-none sm:w-48">
-                    <select id="sortSelect" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm">
-                        <option value="params" selected>Parameters</option>
-                        <option value="default">Default</option>
-                        <option value="vram">VRAM</option>
-                        <option value="contextLength">Context Length</option>
-                        <option value="name">Name</option>
-                    </select>
-                </div>
-            </div>
 
-            <!-- Models Grid -->
-            <div id="modelsGrid" class="grid gap-6"></div>
+                    <div class="vmc-filter-group">
+                        <label for="gpuTypeSelect" class="vmc-filter-label">Your GPU</label>
+                        <select id="gpuTypeSelect" onchange="setGPUFilter(currentGPUFilter)" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm w-full">
+                            <option value="L4-24GB">L4 24GB</option>
+                            <option value="A100-80GB">A100 80GB</option>
+                            <option value="H100-80GB">H100 80GB</option>
+                            <option value="H200-141GB">H200 141GB</option>
+                            <option value="B100-192GB">B100 192GB</option>
+                            <option value="B200-180GB">B200 180GB</option>
+                            <option value="B300-288GB">B300 288GB</option>
+                        </select>
+                        <div class="text-xs vmc-muted font-medium mt-0.5">GPU count</div>
+                        <div class="grid grid-cols-4 gap-1" id="gpuCountFilter">
+                            <button class="filter-btn col-span-4 px-2 py-1 rounded-lg text-xs" data-value="0" onclick="setGPUFilter(0)">Any</button>
+                            <button class="filter-btn px-2 py-1 rounded-lg text-xs active" data-value="1" onclick="setGPUFilter(1)">1</button>
+                            <button class="filter-btn px-2 py-1 rounded-lg text-xs" data-value="2" onclick="setGPUFilter(2)">2</button>
+                            <button class="filter-btn px-2 py-1 rounded-lg text-xs" data-value="3" onclick="setGPUFilter(3)">3</button>
+                            <button class="filter-btn px-2 py-1 rounded-lg text-xs" data-value="4" onclick="setGPUFilter(4)">4</button>
+                            <button class="filter-btn px-2 py-1 rounded-lg text-xs" data-value="5" onclick="setGPUFilter(5)">5</button>
+                            <button class="filter-btn px-2 py-1 rounded-lg text-xs" data-value="6" onclick="setGPUFilter(6)">6</button>
+                            <button class="filter-btn px-2 py-1 rounded-lg text-xs" data-value="7" onclick="setGPUFilter(7)">7</button>
+                            <button class="filter-btn px-2 py-1 rounded-lg text-xs" data-value="8" onclick="setGPUFilter(8)">8</button>
+                        </div>
+                    </div>
 
-            <!-- No Results -->
-            <div id="noResults" class="hidden text-center py-20">
-                <div class="text-4xl mb-4">🔍</div>
-                <h3 class="text-xl font-semibold mb-2">No Models Found</h3>
-                <p class="vmc-muted mx-auto">Try adjusting your filters or search query</p>
+                    <div class="vmc-filter-group">
+                        <label for="quantFilter" class="vmc-filter-label">Precision</label>
+                        <select id="quantFilter" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm w-full">
+                            <option value="all">All Precision</option>
+                            <option value="BF16">BF16</option>
+                            <option value="FP8">FP8</option>
+                            <option value="INT8">INT8 / W8A8</option>
+                            <option value="INT4">INT4 / AWQ / GPTQ</option>
+                            <option value="NVFP4">NVFP4</option>
+                            <option value="MXFP4">MXFP4</option>
+                            <option value="MXFP8">MXFP8</option>
+                        </select>
+                    </div>
+
+                    <div class="vmc-filter-group">
+                        <label for="typeFilter" class="vmc-filter-label">Model type</label>
+                        <select id="typeFilter" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm w-full">
+                            <option value="all">All Types</option>
+                            <option value="text">Text</option>
+                            <option value="vision">Vision</option>
+                            <option value="moe">MoE</option>
+                            <option value="embedding">Embedding</option>
+                        </select>
+                    </div>
+
+                    <div class="vmc-filter-group">
+                        <label for="contextFilter" class="vmc-filter-label">Minimum context</label>
+                        <select id="contextFilter" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm w-full">
+                            <option value="0">Any Context</option>
+                            <option value="8192">8K+</option>
+                            <option value="32768">32K+</option>
+                            <option value="131072">128K+</option>
+                            <option value="1048576">1M+</option>
+                        </select>
+                    </div>
+
+                    <div class="vmc-filter-group">
+                        <span class="vmc-filter-label" title="Adds an estimated KV-cache footprint to the weight VRAM when checking fit. Computed from each model's real attention geometry in its HuggingFace config.json: KV = full-attention layers x tokens + sliding-window layers x min(tokens, window).">KV estimate</span>
+                        <select id="kvContextSelect" onchange="filterModels()" aria-label="KV cache context length" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm w-full">
+                            <option value="0">Off</option>
+                            <option value="8192">8K ctx</option>
+                            <option value="32768">32K ctx</option>
+                            <option value="131072">128K ctx</option>
+                            <option value="1048576">1M ctx</option>
+                        </select>
+                        <select id="kvDtypeSelect" onchange="filterModels()" aria-label="KV cache data type" title="vLLM's --kv-cache-dtype. FP8 KV halves the cache footprint." class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm w-full">
+                            <option value="fp16">FP16 KV</option>
+                            <option value="fp8">FP8 KV</option>
+                        </select>
+                    </div>
+
+                    <div class="vmc-filter-group">
+                        <label for="memUtilSelect" class="vmc-filter-label" title="vLLM's --gpu-memory-utilization: the fraction of each GPU the whole vLLM instance may use (weights + activations + CUDA graphs + KV cache). In vllm/config/cache.py, 0.92 is the non-extensible KV-cache fallback (1.0 when extensible KV cache is enabled).">Memory utilization</label>
+                        <select id="memUtilSelect" onchange="filterModels()" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm w-full">
+                            <option value="0.85">0.85</option>
+                            <option value="0.90">0.90</option>
+                            <option value="0.92" selected>0.92 (static preset)</option>
+                            <option value="0.95">0.95</option>
+                            <option value="0.98">0.98</option>
+                        </select>
+                    </div>
+
+                    <div class="vmc-filter-group vmc-filter-reset">
+                        <button type="button" onclick="resetFilters()" class="filter-btn px-3 py-1.5 rounded-lg text-sm font-medium w-full" title="Reset all filters to defaults">Reset filters</button>
+                    </div>
+                </aside>
+
+                <main class="min-w-0">
+                    <!-- One-line live summary (replaces 4 stat tiles) -->
+                    <div class="vmc-summary-line text-sm vmc-muted mb-4 flex flex-wrap items-center gap-x-2 gap-y-1" aria-live="polite">
+                        <span><strong class="font-semibold text-[var(--text-primary)]" id="totalModels">0</strong> models</span>
+                        <span aria-hidden="true">·</span>
+                        <span><strong class="font-semibold vmc-ok" id="fitModels">0</strong> fit selected GPU</span>
+                        <span aria-hidden="true">·</span>
+                        <span><strong class="font-semibold vmc-warn" id="quantModels">0</strong> quant variants</span>
+                        <span aria-hidden="true">·</span>
+                        <span><strong class="font-semibold vmc-bad" id="noFitModels">0</strong> don't fit</span>
+                    </div>
+
+                    <!-- Results toolbar -->
+                    <div class="flex flex-wrap gap-2.5 sm:gap-3 mb-6 items-center">
+                        <button id="filtersOpenBtn" type="button" class="vmc-filters-open filter-btn px-3 py-1.5 rounded-lg text-sm font-medium inline-flex items-center gap-2" aria-expanded="false" aria-controls="filtersPanel">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                            Filters
+                        </button>
+                        <input id="searchInput" oninput="filterModels()" type="text" placeholder="Search models..." aria-label="Search models" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm flex-1 min-w-[140px] sm:max-w-xs">
+                        <select id="sortSelect" onchange="filterModels()" aria-label="Sort models" class="filter-btn vmc-input px-3 py-1.5 rounded-lg text-sm">
+                            <option value="params" selected>Parameters</option>
+                            <option value="default">Default</option>
+                            <option value="vram">VRAM</option>
+                            <option value="contextLength">Context Length</option>
+                            <option value="name">Name</option>
+                        </select>
+                        <span id="resultCount" class="text-sm vmc-muted sm:ml-auto"></span>
+                    </div>
+
+                    <!-- Models Grid -->
+                    <div id="modelsGrid" class="grid gap-6"></div>
+
+                    <!-- No Results -->
+                    <div id="noResults" class="hidden text-center py-20">
+                        <div class="text-4xl mb-4">🔍</div>
+                        <h3 class="text-xl font-semibold mb-2">No Models Found</h3>
+                        <p class="vmc-muted mx-auto">Try adjusting your filters or search query</p>
+                    </div>
+                </main>
             </div>
         </div>
 

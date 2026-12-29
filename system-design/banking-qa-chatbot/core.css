@@ -34,7 +34,7 @@
 .case-desc { margin: 0 0 14px; font-size: 14.5px; color: var(--ink); max-width: 72ch; }
 .case-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   gap: 8px;
   margin-bottom: 16px;
 }
@@ -492,6 +492,11 @@ nav.rail a.sub b { min-width: 30px; }
 .go-card span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 
 @media (max-width: 1179px) { .hero { padding-top: 28px; } }
+@media (min-width: 961px) and (max-width: 1439px) {
+  section.split :is(.clarify-grid, .split-rule-grid, .hybrid-grid, .route-cards, .req) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 960px) {
   .clarify-grid, .split-rule-grid, .hybrid-grid, .route-cards, .cs-ten-grid, .dd-grid, .api-grid, .req { grid-template-columns: 1fr; }
   .nfr-row, .nfr-wrap.is-outage .nfr-row { grid-template-columns: 1fr; gap: 4px; }
@@ -500,7 +505,6 @@ nav.rail a.sub b { min-width: 30px; }
 @media (max-width: 640px) {
   .nfr-wrap, .hybrid-panel { padding: 14px; }
   .hero h1 { font-size: 30px; }
-  .case-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #est .controls { grid-template-columns: 1fr 1fr; gap: 14px 10px; }
   #est .stats:not(.sd-est-dec-list) { grid-template-columns: 1fr 1fr; }
   .dd-teaser { grid-template-columns: auto minmax(0, 1fr); }

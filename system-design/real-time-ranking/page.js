@@ -33,24 +33,28 @@
 
   /* ==================== HERO GLANCE & TRY IT FIRST ==================== */
   SD.glance('#glance', {
-    viewBox: [760, 148],
     nodes: [
-      { id: 'c', label: 'Client', sub: 'req + render', x: 12, y: 12, w: 102, h: 48, kind: 'client' },
-      { id: 'gw', label: 'Gateway', sub: '≤100 ms SLA', x: 138, y: 12, w: 102, h: 48, kind: 'edge' },
-      { id: 'rec', label: 'Recall', sub: '1M → top 500', x: 264, y: 12, w: 102, h: 48, kind: 'service' },
-      { id: 'kv', label: 'Filter + KV', sub: '150 cand.', x: 390, y: 12, w: 106, h: 48, kind: 'cache' },
-      { id: 'rk', label: 'ESMM Rank', sub: 'pCTCVR × V', x: 520, y: 12, w: 106, h: 48, kind: 'service' },
-      { id: 'pol', label: 'Policy', sub: '10 slots', x: 650, y: 12, w: 98, h: 48, kind: 'service' },
-      { id: 'log', label: 'Event log', sub: 'render ack · async', x: 12, y: 92, w: 168, h: 44, kind: 'queue' }
+      { id: 'c', label: 'Client', sub: 'req + render', kind: 'client' },
+      { id: 'gw', label: 'Gateway', sub: '≤100 ms SLA', kind: 'edge' },
+      { id: 'rec', label: 'Recall', sub: '1M → top 500', kind: 'service' },
+      { id: 'kv', label: 'Filter + KV', sub: '150 cand.', kind: 'cache' },
+      { id: 'rk', label: 'ESMM Rank', sub: 'pCTCVR × V', kind: 'service' },
+      { id: 'pol', label: 'Policy', sub: '10 slots', kind: 'service' }
     ],
     edges: [
       { from: 'c', to: 'gw' },
       { from: 'gw', to: 'rec' },
       { from: 'rec', to: 'kv' },
       { from: 'kv', to: 'rk' },
-      { from: 'rk', to: 'pol' },
-      { from: 'c', to: 'log', dashed: true }
+      { from: 'rk', to: 'pol' }
     ],
+    branch: {
+      label: 'Event log',
+      sub: 'render ack · async',
+      kind: 'queue',
+      edgeLabel: 'async from Client',
+      dashed: true
+    },
     caption: 'Final shape: parallel recall and multitask ranking narrow 1M items to 10 slots inside 100 ms; the client logs render-acknowledged feedback asynchronously.'
   });
 

@@ -148,6 +148,16 @@ SD.glance=function(sel,spec){
     });
     host.appendChild(strip);
   }
+  if(spec.branch){
+    const b=spec.branch;
+    const bKind=SD.KINDS[b.kind]?b.kind:'queue';
+    const [bfill]=SD.KINDS[bKind];
+    const br=document.createElement('div');
+    br.className='sd-glance-branch';
+    br.setAttribute('role','note');
+    br.innerHTML=`<span class="sd-glance-arr${b.dashed===false?'':' dashed'}" aria-hidden="true"><small>${_esc(b.edgeLabel||'async')}</small><span class="sd-glance-glyph">${b.dashed===false?'→':'⇢'}</span></span><div class="sd-glance-node is-${bKind}" style="background:${bfill}"><b>${_esc(b.label)}</b>${b.sub?`<span>${_esc(b.sub)}</span>`:''}</div>`;
+    host.appendChild(br);
+  }
   if(spec.caption){const cap=document.createElement('p');cap.className='sd-glance-cap';cap.innerHTML=glink(spec.caption);host.appendChild(cap);}
 };
 
@@ -474,10 +484,198 @@ SD.finish=function(){
   const defs=document.createElementNS(NS,'svg');defs.setAttribute('width',0);defs.setAttribute('height',0);defs.style.position='absolute';
   defs.innerHTML='<defs><marker id="sdArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker><marker id="sdArrCur" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker><pattern id="hatchBad" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--bad);stroke-width:2"/></pattern></defs>';
   document.body.prepend(defs);
-/* layout: split each figure section into a text column and a figure column */
-document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':scope > .fig'))return;
-  const t=document.createElement('div'),f=document.createElement('div');t.className='col-text';f.className='col-fig';
-  [...sec.children].forEach(ch=>{(ch.classList.contains('fig')?f:t).appendChild(ch);});sec.append(t,f);sec.classList.add('split');});
+/* layout: split figure/lab sections beside a text column ONLY when heights are balanced and text fits the viewport without clipping */
+const _figSel='.fig,.lab,.bu-snap,.mini,.req,.data-grid,.api-grid,.clarify-grid,.split-rule-grid,.nfr-wrap,.hybrid-panel,.arch-pillars,.tcard,.sd-story,.sd-levels,.prob-flow,.panel-card,.dd-grid,.cheat-sheet,.go-deeper,.qa,.svgbox,.gl-list,#meta-story,#cf-story,#anthropic-story,#levels,#hop-budget,#scale-bars';
+const _splitCands=[];
+document.querySelectorAll('main section').forEach(sec=>{
+  if(sec.id==='sources'||sec.classList.contains('split'))return;
+  if(!sec.querySelector(':scope > .fig, :scope > .lab, :scope > .bu-snap'))return;
+  if(sec.querySelector(':scope > ul.sources, :scope > ul.rows'))return;
+  const kids=[...sec.children];
+  const firstFigIdx=kids.findIndex(ch=>ch.matches(_figSel));
+  if(firstFigIdx<=0)return;
+  const t=document.createElement('div'),f=document.createElement('div');
+  t.className='col-text';f.className='col-fig';
+  /* Never reorder content: only leading heading/intro children go into col-text; everything from the first figure onward stays in authored order in col-fig. */
+  kids.slice(0,firstFigIdx).forEach(ch=>t.appendChild(ch));
+  kids.slice(firstFigIdx).forEach(ch=>f.appendChild(ch));
+  if(!t.children.length||!f.children.length)return;
+  sec.append(t,f);
+  sec.classList.add('split');
+  _splitCands.push({sec,t,f});
+});
+(function(){
+  if(!_splitCands.length)return;
+  let raf=0,debTimer=0,running=false,lastMainW=0,lastWinW=0,lastWinH=0;
+  function barHeight(){
+    const raw=getComputedStyle(document.documentElement).getPropertyValue('--site-bar-h');
+    const n=parseFloat(raw);
+    return Number.isFinite(n)?n:44;
+  }
+  function contentWidth(el){
+    while(el&&el!==document.documentElement){
+      const cs=getComputedStyle(el);
+      if(cs.display==='none')return 0;
+      if(cs.display!=='inline'){
+        const pad=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
+        const w=el.clientWidth-pad;
+        if(w>0)return w;
+      }
+      el=el.parentElement;
+    }
+    return 0;
+  }
+  function parseViewBox(svg){
+    const attr=svg.getAttribute('viewBox');
+    if(attr){
+      const p=attr.trim().split(/[\s,]+/).map(Number);
+      if(p.length===4&&p[2]>0&&p[3]>0)return {w:p[2],h:p[3]};
+    }
+    const vb=svg.viewBox&&svg.viewBox.baseVal;
+    if(vb&&vb.width>0&&vb.height>0)return {w:vb.width,h:vb.height};
+    return null;
+  }
+  function getMinTextSize(svg){
+    let minFs=Infinity;
+    const texts=svg.querySelectorAll('text');
+    for(const t of texts){
+      if(!t.textContent||!t.textContent.trim()||t.closest('defs'))continue;
+      const cs=getComputedStyle(t);
+      if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0)continue;
+      const fs=parseFloat(cs.fontSize);
+      if(Number.isFinite(fs)&&fs>0&&fs<minFs)minFs=fs;
+    }
+    return Number.isFinite(minFs)?minFs:null;
+  }
+  function getSvgMaxHeight(svg){
+    const raw=getComputedStyle(svg).maxHeight;
+    if(!raw||raw==='none'||!raw.endsWith('px'))return 0;
+    const n=parseFloat(raw);
+    return (Number.isFinite(n)&&n>0)?n:0;
+  }
+  function getSvgMinWidth(svg){
+    const raw=getComputedStyle(svg).minWidth;
+    if(!raw||raw==='none'||raw==='auto'||!raw.endsWith('px'))return 0;
+    const n=parseFloat(raw);
+    return (Number.isFinite(n)&&n>0)?n:0;
+  }
+  function effectiveLabelPx(minFs,availW,vb,maxH){
+    if(!(availW>0&&vb&&vb.w>0))return null;
+    const effW=(maxH>0&&vb.h>0)?Math.min(availW,maxH*(vb.w/vb.h)):availW;
+    return minFs*(effW/vb.w);
+  }
+  function syncSplits(){
+    raf=0;
+    if(running)return;
+    running=true;
+    try{
+      const w=window.innerWidth,h=window.innerHeight;
+      lastWinW=w;lastWinH=h;
+      const mainEl=document.querySelector('main');
+      if(mainEl)lastMainW=contentWidth(mainEl);
+      if(w<1100){
+        _splitCands.forEach(({sec,t})=>{
+          if(sec.classList.contains('split'))sec.classList.remove('split');
+          if(t.classList.contains('is-sticky'))t.classList.remove('is-sticky');
+        });
+        return;
+      }
+      const vh=Math.max(240,h-barHeight()-48);
+      /* Pass A: single-column baseline SVG label sizes */
+      _splitCands.forEach(({sec,t})=>{
+        sec.classList.remove('split');
+        t.classList.remove('is-sticky');
+      });
+      const singleSvgs=_splitCands.map(({f})=>{
+        const items=[];
+        f.querySelectorAll('svg').forEach(svg=>{
+          if(svg.closest('defs'))return;
+          const vb=parseViewBox(svg);
+          if(!vb)return;
+          const minFs=getMinTextSize(svg);
+          if(minFs===null)return;
+          const singleAvailW=contentWidth(svg.parentElement);
+          if(!(singleAvailW>0))return;
+          const singleW=Math.max(singleAvailW,getSvgMinWidth(svg));
+          const singleLabelPx=effectiveLabelPx(minFs,singleW,vb,getSvgMaxHeight(svg));
+          if(singleLabelPx===null)return;
+          items.push({svg,vb,minFs,singleLabelPx});
+        });
+        return items;
+      });
+      /* Pass B: split-layout heights + SVG label readability check */
+      _splitCands.forEach(({sec})=>{sec.classList.add('split');});
+      const plans=_splitCands.map(({sec,t,f},idx)=>{
+        const textH=t.getBoundingClientRect().height;
+        const figH=f.getBoundingClientRect().height;
+        let labelsOk=true;
+        for(const item of singleSvgs[idx]){
+          const splitAvailW=contentWidth(item.svg.parentElement);
+          if(!(splitAvailW>0))continue;
+          const splitLabelPx=effectiveLabelPx(item.minFs,splitAvailW,item.vb,getSvgMaxHeight(item.svg));
+          if(splitLabelPx===null)continue;
+          if(!(splitLabelPx>=9.99||splitLabelPx>=item.singleLabelPx-0.01)){
+            labelsOk=false;
+            break;
+          }
+        }
+        const shouldSplit=labelsOk && textH<=vh && figH>=Math.max(200,textH*0.75);
+        const shouldStick=shouldSplit && figH>textH+40;
+        return {sec,t,shouldSplit,shouldStick};
+      });
+      /* Pass C: apply final state once */
+      plans.forEach(({sec,t,shouldSplit,shouldStick})=>{
+        sec.classList.toggle('split',shouldSplit);
+        t.classList.toggle('is-sticky',shouldStick);
+      });
+    }finally{
+      running=false;
+    }
+  }
+  function schedule(force){
+    if(running)return;
+    if(force||window.innerWidth!==lastWinW||window.innerHeight!==lastWinH){
+      if(!raf)raf=requestAnimationFrame(syncSplits);
+    }
+  }
+  function scheduleDebounced(){
+    if(running)return;
+    if(debTimer)clearTimeout(debTimer);
+    debTimer=setTimeout(()=>{debTimer=0;schedule(true);},60);
+  }
+  syncSplits();
+  addEventListener('resize',()=>schedule(false),{passive:true});
+  if(document.fonts&&document.fonts.ready){document.fonts.ready.then(()=>schedule(true));}
+  addEventListener('load',()=>schedule(true));
+  document.querySelectorAll('main details').forEach(d=>d.addEventListener('toggle',()=>schedule(true)));
+  /* Re-evaluate when main's width changes (safe: toggling .split does not alter main's width) */
+  const mainEl=document.querySelector('main');
+  if(mainEl&&typeof ResizeObserver!=='undefined'){
+    new ResizeObserver(entries=>{
+      if(running)return;
+      const w=entries[0]&&entries[0].contentRect?entries[0].contentRect.width:0;
+      if(Math.abs(w-lastMainW)>=1)schedule(true);
+    }).observe(mainEl);
+  }
+  /* Re-evaluate when SVGs or SVG text/viewBox/font-size are rendered or updated after SD.finish */
+  if(typeof MutationObserver!=='undefined'){
+    const isSvgNode=n=>n&&n.nodeType===1&&(n.tagName&&n.tagName.toLowerCase()==='svg'||(n.querySelector&&n.querySelector('svg')));
+    const mo=new MutationObserver(muts=>{
+      if(running)return;
+      for(const m of muts){
+        if(m.type==='attributes'){scheduleDebounced();return;}
+        if(m.type==='childList'){
+          if(m.target&&m.target.nodeType===1&&m.target.closest&&m.target.closest('svg')){scheduleDebounced();return;}
+          for(const n of m.addedNodes){if(isSvgNode(n)){scheduleDebounced();return;}}
+          for(const n of m.removedNodes){if(isSvgNode(n)){scheduleDebounced();return;}}
+        }
+      }
+    });
+    _splitCands.forEach(({f})=>{
+      mo.observe(f,{childList:true,subtree:true,attributes:true,attributeFilter:['viewBox','font-size']});
+    });
+  }
+})();
 /* nav highlight */
 (function(){const links=[...document.querySelectorAll('nav.rail a')],secs=[...document.querySelectorAll('main section[id]')],rail=document.querySelector('nav.rail');let cur=null,tick=0;
   function upd(){tick=0;const line=innerHeight*0.3;let act=null;for(const s of secs){if(s.getBoundingClientRect().top<=line)act=s;else break;}

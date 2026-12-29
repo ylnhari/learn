@@ -394,7 +394,11 @@ function renderModels() {
     const noResults = document.getElementById('noResults');
 
     const countEl = document.getElementById('resultCount');
-    if (countEl) countEl.textContent = `${filteredModels.length} of ${MODELS_DATA.length} models`;
+    if (countEl) {
+        countEl.textContent = filteredModels.length === MODELS_DATA.length
+            ? 'Showing all'
+            : `Showing ${filteredModels.length}`;
+    }
 
     if (filteredModels.length === 0) {
         grid.classList.add('hidden');
@@ -545,6 +549,8 @@ function updateStats() {
     document.getElementById('fitModels').textContent = fitModels;
     document.getElementById('quantModels').textContent = quantModels;
     document.getElementById('noFitModels').textContent = noFit;
+    const sheetCountEl = document.getElementById('filtersSheetCount');
+    if (sheetCountEl) sheetCountEl.textContent = `${fitModels} fit selected GPU`;
 }
 
 function openModal(id) {
@@ -734,12 +740,121 @@ function closeModal() {
     document.getElementById('modelModal').classList.add('hidden');
 }
 
+// --- Mobile/tablet accessible Filters sheet ---------------------------------
+let filtersSheetOpen = false;
+let filtersLastTrigger = null;
+const filtersMqDesktop = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+    ? window.matchMedia('(min-width: 1024px)')
+    : null;
+
+function isFiltersDesktop() {
+    return Boolean(filtersMqDesktop && filtersMqDesktop.matches);
+}
+
+function setAttrSafe(el, name, value) {
+    if (el && typeof el.setAttribute === 'function') el.setAttribute(name, value);
+}
+
+function removeAttrSafe(el, name) {
+    if (el && typeof el.removeAttribute === 'function') el.removeAttribute(name);
+}
+
+function syncFiltersSheetA11y() {
+    const panel = document.getElementById('filtersPanel');
+    const backdrop = document.getElementById('filtersBackdrop');
+    const openBtn = document.getElementById('filtersOpenBtn');
+    const desktop = isFiltersDesktop();
+
+    if (desktop) {
+        filtersSheetOpen = false;
+        panel?.classList?.remove('is-open');
+        backdrop?.classList?.add('hidden');
+        removeAttrSafe(panel, 'role');
+        removeAttrSafe(panel, 'aria-modal');
+        removeAttrSafe(panel, 'aria-labelledby');
+        setAttrSafe(panel, 'aria-label', 'Filters');
+        setAttrSafe(openBtn, 'aria-expanded', 'false');
+        if (document.body?.style) document.body.style.overflow = '';
+    } else {
+        panel?.classList?.toggle('is-open', filtersSheetOpen);
+        backdrop?.classList?.toggle('hidden', !filtersSheetOpen);
+        if (filtersSheetOpen) {
+            setAttrSafe(panel, 'role', 'dialog');
+            setAttrSafe(panel, 'aria-modal', 'true');
+            setAttrSafe(panel, 'aria-labelledby', 'filtersSheetTitle');
+            removeAttrSafe(panel, 'aria-label');
+        } else {
+            removeAttrSafe(panel, 'role');
+            removeAttrSafe(panel, 'aria-modal');
+            removeAttrSafe(panel, 'aria-labelledby');
+            setAttrSafe(panel, 'aria-label', 'Filters');
+        }
+        setAttrSafe(openBtn, 'aria-expanded', String(filtersSheetOpen));
+        if (document.body?.style) document.body.style.overflow = filtersSheetOpen ? 'hidden' : '';
+    }
+}
+
+function openFiltersSheet() {
+    if (isFiltersDesktop()) return;
+    filtersLastTrigger = document.getElementById('filtersOpenBtn');
+    filtersSheetOpen = true;
+    syncFiltersSheetA11y();
+    const closeBtn = document.getElementById('filtersCloseBtn');
+    if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+}
+
+function closeFiltersSheet(restoreFocus = true) {
+    if (!filtersSheetOpen) return;
+    filtersSheetOpen = false;
+    syncFiltersSheetA11y();
+    if (restoreFocus && filtersLastTrigger && typeof filtersLastTrigger.focus === 'function') {
+        filtersLastTrigger.focus();
+    }
+    filtersLastTrigger = null;
+}
+
+(function bindFiltersSheet() {
+    const openBtn = document.getElementById('filtersOpenBtn');
+    const closeBtn = document.getElementById('filtersCloseBtn');
+    const backdrop = document.getElementById('filtersBackdrop');
+    const panel = document.getElementById('filtersPanel');
+
+    openBtn?.addEventListener?.('click', openFiltersSheet);
+    closeBtn?.addEventListener?.('click', () => closeFiltersSheet(true));
+    backdrop?.addEventListener?.('click', () => closeFiltersSheet(true));
+    panel?.addEventListener?.('keydown', (e) => {
+        if (!filtersSheetOpen || isFiltersDesktop() || e.key !== 'Tab') return;
+        if (typeof panel.querySelectorAll !== 'function') return;
+        const focusables = [...panel.querySelectorAll('button:not([disabled]), select:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+            .filter(el => el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+        }
+    });
+    if (filtersMqDesktop && typeof filtersMqDesktop.addEventListener === 'function') {
+        filtersMqDesktop.addEventListener('change', syncFiltersSheetA11y);
+    }
+    syncFiltersSheetA11y();
+})();
+
 document.getElementById('modelModal').addEventListener('click', (e) => {
     if (e.target.id === 'modelModal') closeModal();
 });
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeModal();
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('modelModal');
+        const modalOpen = modal && !modal.classList.contains('hidden');
+        if (modalOpen) closeModal();
+        else if (filtersSheetOpen) closeFiltersSheet(true);
+    }
 });
 
 // --- Shareable URL state (#9) -------------------------------------------------

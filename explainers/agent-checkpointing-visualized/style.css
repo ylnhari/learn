@@ -313,6 +313,28 @@ h1 {
   padding: 14px 16px;
   max-width: 74ch;
 }
+@media (min-width: 1440px) {
+  header.top:has(> .case-card) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    column-gap: clamp(28px, 3vw, 44px);
+    row-gap: 8px;
+    align-items: start;
+  }
+  header.top:has(> .case-card) > * { grid-column: 1; min-width: 0; }
+  header.top:has(> .case-card) > .eyebrow { justify-self: start; width: fit-content; }
+  header.top:has(> .case-card) > .case-card {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    align-self: center;
+    margin-top: 0;
+    max-width: none;
+  }
+  header.top:has(> .case-card) > .case-card .case-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  }
+  header.top:has(> .case-card) > :is(details, noscript) { grid-column: 1 / -1; }
+}
 
 .case-head {
   display: flex;
