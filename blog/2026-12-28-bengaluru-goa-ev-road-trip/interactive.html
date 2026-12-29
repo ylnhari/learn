@@ -2591,7 +2591,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
             : "over 70% of your ~" + state.evRangeKm + " km range. Leave near 95–100%.";
           lines.push("  " + prefix + ": " + fg.from + " → " + fg.to + " (" + fg.km + " km) — " + advice);
         });
-        if (tl.ghatAfterDark) lines.push("  WARNING — Ghat after dark: arrives around " + fmtClock(tl.arr) + ". Leave earlier or untick optional stops to clear it in daylight.");
+        if (tl.ghatAfterDark) lines.push("  WARNING — Ghat after dark: Estimated to exit the ghat around " + fmtClock(tl.ghatEndT) + " (after 6:15 pm). Leave earlier or untick optional stops if you want to finish the ghat before dark.");
         if (d.leg.gap) lines.push("  EV gap: " + d.leg.gap);
         tl.timeline.forEach(function (it) {
           lines.push("  " + it.time + " — " + it.title + " | " + it.sub + (it.warn ? " [⚠ " + it.warn + "]" : ""));
@@ -2652,7 +2652,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
         return '<section class="card"><div class="kicker">Day ' + d.dayNum + ' · ' + esc(fmtDate(d.date)) + ' · ' + (d.kind === "go" ? "Going" : "Return") + '</div>' +
           '<h2>' + esc(d.leg.title) + '</h2><p class="muted">' + d.leg.km + ' km · ' + fmtDrive(d.leg.driveH) + ' driving</p>' +
           dlGapWarnings +
-          (tl.ghatAfterDark ? '<div class="warn"><strong>Ghat after dark:</strong> Arrives around ' + esc(fmtClock(tl.arr)) + '. Leave earlier or untick optional stops to clear it in daylight.</div>' : '') +
+          (tl.ghatAfterDark ? '<div class="warn"><strong>Ghat after dark:</strong> Estimated to exit the ghat around ' + esc(fmtClock(tl.ghatEndT)) + ' (after 6:15 pm). Leave earlier or untick optional stops if you want to finish the ghat before dark.</div>' : '') +
           (d.leg.gap ? '<div class="warn"><strong>EV gap:</strong> ' + esc(d.leg.gap) + '</div>' : '') +
           '<ul>' + tl.timeline.map(function (it) {
             return '<li><strong>' + esc(it.time) + '</strong> — ' + esc(it.title) + (it.warn ? ' <em>[⚠ ' + esc(it.warn) + ']</em>' : '') + '<br><small>' + esc(it.sub) + '</small>' + (it.backup ? '<br><small><strong>Backup:</strong> ' + esc(it.backup) + '</small>' : '') + (it.q ? ' · <a href="' + gmapsSearch(it.q) + '" target="_blank" rel="noopener">Maps ↗</a>' : '') + '</li>';
