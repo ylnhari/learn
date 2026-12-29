@@ -1209,7 +1209,7 @@
     <section class="mlm-stage" aria-label="Next-word prediction stage">
       <div class="mlm-stage-top">
         <div class="mlm-caption-row">
-          <p class="mlm-caption" id="caption" aria-live="polite">Same idea: replace the single Yes/No output with one box per word.</p>
+          <p class="mlm-caption" id="caption" aria-live="polite">The previous chapter added a middle layer; this tiny one wires two words directly to 15 word boxes.</p>
           <span class="mlm-step-meta" id="step-meta">Step 1/7</span>
         </div>
         <div class="mlm-stage-metrics">
@@ -1617,7 +1617,7 @@
     // ------------------------------------------------------------------
     var STEPS = [
       { id: 'split',   part: 1, start: 0.0,  end: 3.6,  phase: 'split',
-        caption: 'Same idea: replace the single Yes/No output with one box per word.' },
+        caption: 'The previous chapter added a middle layer; this tiny one wires two words directly to 15 word boxes.' },
       { id: 'count',   part: 2, start: 3.6,  end: 7.4,  phase: 'count',
         caption: 'Count what follows one word ("day") for a first guess.' },
       { id: 'context', part: 3, start: 7.4,  end: 11.4, phase: 'context',
@@ -1795,7 +1795,7 @@
     var compareLayer = svgEl('g', { id: 'compare-layer' }, svg);
     var barsLayer = svgEl('g', { id: 'bars-layer' }, svg);
 
-    // --- Layer A: Replace 1 Yes/No output with 15 word outputs wired from hidden layer ---
+    // --- Layer A: Replace 1 Yes/No output with 15 word outputs wired directly from 2 inputs ---
     var splitHeader = svgEl('text', {
       'font-family': 'var(--site-f-body)',
       'font-size': 12,
@@ -1805,17 +1805,9 @@
     }, splitLayer);
     splitHeader.textContent = 'From 1 output (Yes / No) to 15 outputs (1 per word)';
 
-    var splitEdgesG = svgEl('g', null, splitLayer);
-    var splitInEdges = [];
-    for (var se = 0; se < 6; se++) {
-      splitInEdges.push(svgEl('line', {
-        stroke: 'var(--nw-edge-pos)',
-        'stroke-width': 2,
-        opacity: '0.72'
-      }, splitEdgesG));
-    }
+    var splitEdgesG = svgEl('g', { id: 'split-edges-g' }, splitLayer);
     var splitOldOutEdges = [];
-    for (var soe = 0; soe < 3; soe++) {
+    for (var soe = 0; soe < 2; soe++) {
       splitOldOutEdges.push(svgEl('line', {
         stroke: 'var(--nw-edge-neg)',
         'stroke-width': 2,
@@ -1824,12 +1816,12 @@
       }, splitEdgesG));
     }
     var splitFanEdges = [];
-    for (var fh = 0; fh < 3; fh++) {
+    for (var fh = 0; fh < 2; fh++) {
       for (var fe = 0; fe < V; fe++) {
         splitFanEdges.push(svgEl('line', {
           stroke: 'var(--nw-bar)',
-          'stroke-width': 1.0,
-          opacity: '0.28'
+          'stroke-width': 1.1,
+          opacity: '0.32'
         }, splitEdgesG));
       }
     }
@@ -1854,13 +1846,8 @@
     }
 
     var spIn = [
-      makeBoxNode(splitLayer, 'temp', 'var(--nw-axis)'),
-      makeBoxNode(splitLayer, 'cloud', 'var(--nw-axis)')
-    ];
-    var spHid = [
-      makeBoxNode(splitLayer, 'H1', 'var(--nw-bar)', 'var(--site-surface)', 'var(--nw-accent-ink)'),
-      makeBoxNode(splitLayer, 'H2', 'var(--nw-warn)', 'var(--site-surface)', 'var(--nw-warn-ink)'),
-      makeBoxNode(splitLayer, 'H3', 'var(--nw-top)', 'var(--site-surface)', 'var(--nw-top-ink)')
+      makeBoxNode(splitLayer, '2 back', 'var(--nw-ctx2-stroke)', 'var(--nw-ctx2-bg)', 'var(--nw-ctx2-ink)'),
+      makeBoxNode(splitLayer, '1 back', 'var(--nw-ctx-stroke)', 'var(--nw-ctx-bg)', 'var(--nw-ctx-ink)')
     ];
     var spOldOut = makeBoxNode(splitLayer, 'Yes / No', 'var(--nw-top)', 'var(--nw-top-bg)', 'var(--nw-top-ink)');
 
@@ -1891,9 +1878,9 @@
       fill: 'var(--site-muted)',
       'text-anchor': 'start'
     }, splitLayer);
-    spBottomNote.textContent = 'Note: this demo skips the hidden layer and wires the 2 input words directly to 15 scores.';
+    spBottomNote.textContent = 'Direct linear weights: 2 input words \u2192 15 scores (no middle layer).';
 
-    // --- Layer B: Main bars + optional left 2-word network & loss curve ---
+    // --- Layer B: 3 non-overlapping desktop columns: network | 15 bars | loss chart ---
     var netSubG = svgEl('g', { id: 'net-sub-g' }, barsLayer);
     var netTitle = svgEl('text', {
       'font-family': 'var(--site-f-body)',
@@ -1902,14 +1889,16 @@
       fill: 'var(--site-ink)',
       'text-anchor': 'start'
     }, netSubG);
-    netTitle.textContent = '2-word network';
+    netTitle.textContent = '2-word net';
 
-    var netEdgesG = svgEl('g', null, netSubG);
+    var netEdgesG = svgEl('g', { id: 'net-edges-g' }, netSubG);
     var netEdgeW1 = [];
     var netEdgeW2 = [];
+    var netEndDots = [];
     for (var ne = 0; ne < V; ne++) {
       netEdgeW1.push(svgEl('line', { 'stroke-linecap': 'round' }, netEdgesG));
       netEdgeW2.push(svgEl('line', { 'stroke-linecap': 'round' }, netEdgesG));
+      netEndDots.push(svgEl('circle', { r: 2.3 }, netEdgesG));
     }
 
     var netP2Box = makeBoxNode(netSubG, 'hot', 'var(--nw-ctx2-stroke)', 'var(--nw-ctx2-bg)', 'var(--nw-ctx2-ink)');
@@ -1931,10 +1920,11 @@
     }, netSubG);
     netP1Sub.textContent = '1 back';
 
-    // Mini loss chart inside left column (below inputs)
-    var lossChartG = svgEl('g', { id: 'loss-chart-g' }, netSubG);
+    // Dedicated right-column loss chart (sibling of netSubG, never overlaps network lines)
+    var lossChartG = svgEl('g', { id: 'loss-chart-g' }, barsLayer);
     var lcFrame = svgEl('rect', {
-      rx: 7, ry: 7,
+      id: 'lc-frame',
+      rx: 8, ry: 8,
       fill: 'var(--site-surface)',
       stroke: 'var(--site-line)',
       'stroke-width': 1
@@ -2543,26 +2533,22 @@
       splitHeader.setAttribute('x', compact ? '10' : '16');
       splitHeader.setAttribute('y', compact ? '17' : '22');
       splitHeader.textContent = compact
-        ? '1 Yes/No output \u2192 15 word scores'
+        ? '1 Yes/No output \u2192 15 word boxes'
         : 'From 1 output (Yes / No) to 15 outputs (1 per word)';
 
       var topY = compact ? 28 : 34;
       var botY = h - (compact ? 24 : 30);
       var midY = (topY + botY) / 2;
 
-      var xIn = Math.round(w * 0.14);
-      var xHid = Math.round(w * 0.40);
-      var xOut = Math.round(w * (compact ? 0.78 : 0.76));
+      var xIn = Math.round(w * (compact ? 0.20 : 0.18));
+      var xOut = Math.round(w * (compact ? 0.76 : 0.76));
 
-      var inW = compact ? 54 : 68;
-      var inH = 30;
-      var hidW = compact ? 40 : 54;
-      var hidH = 30;
-      var oldW = compact ? 68 : 88;
-      var oldH = 34;
+      var inW = compact ? 66 : 82;
+      var inH = 32;
+      var oldW = compact ? 70 : 92;
+      var oldH = 36;
 
-      var inYs = [midY - 46, midY + 46];
-      var hidYs = [midY - 68, midY, midY + 68];
+      var inYs = [midY - Math.round((botY - topY) * 0.22), midY + Math.round((botY - topY) * 0.22)];
 
       function placeBox(b, cx, cy, bw, bh) {
         b.rect.setAttribute('x', (cx - bw / 2).toFixed(1));
@@ -2573,38 +2559,23 @@
         b.txt.setAttribute('y', (cy + 4).toFixed(1));
       }
 
-      spIn[0].txt.textContent = fanVisible ? '2 back' : 'temp';
-      spIn[1].txt.textContent = fanVisible ? '1 back' : 'cloud';
       placeBox(spIn[0], xIn, inYs[0], inW, inH);
       placeBox(spIn[1], xIn, inYs[1], inW, inH);
-      for (var hi = 0; hi < 3; hi++) {
-        placeBox(spHid[hi], xHid, hidYs[hi], hidW, hidH);
-      }
 
       placeBox(spOldOut, xOut, midY, oldW, oldH);
       spOldOut.g.style.display = showOld ? '' : 'none';
       spOldOut.g.style.opacity = oldOpacity.toFixed(2);
 
-      var idxE = 0;
-      for (var ii = 0; ii < 2; ii++) {
-        for (var hh = 0; hh < 3; hh++) {
-          var e = splitInEdges[idxE++];
-          e.setAttribute('x1', String(xIn + inW / 2));
-          e.setAttribute('y1', String(inYs[ii]));
-          e.setAttribute('x2', String(xHid - hidW / 2));
-          e.setAttribute('y2', String(hidYs[hh]));
-        }
-      }
-      for (var oh = 0; oh < 3; oh++) {
+      for (var oh = 0; oh < 2; oh++) {
         var oe = splitOldOutEdges[oh];
-        oe.setAttribute('x1', String(xHid + hidW / 2));
-        oe.setAttribute('y1', String(hidYs[oh]));
+        oe.setAttribute('x1', String(xIn + inW / 2));
+        oe.setAttribute('y1', String(inYs[oh]));
         oe.setAttribute('x2', String(xOut - oldW / 2));
         oe.setAttribute('y2', String(midY));
         oe.style.opacity = (oldOpacity * 0.78).toFixed(2);
       }
 
-      var wordW = compact ? 70 : 88;
+      var wordW = compact ? 72 : 92;
       var wordH = compact ? 15 : 18;
       var spanH = botY - topY;
       var pitch = spanH / V;
@@ -2621,24 +2592,25 @@
         wb.txt.setAttribute('x', String(xOut));
         wb.txt.setAttribute('y', (curY + 4).toFixed(1));
       }
-      // Wire all 15 word boxes directly from the hidden layer (replacing Yes/No)
-      for (var hIdx = 0; hIdx < 3; hIdx++) {
+      // Wire the 2 input words directly to all 15 word boxes (no hidden layer)
+      for (var iIdx = 0; iIdx < 2; iIdx++) {
         for (var wIdx = 0; wIdx < V; wIdx++) {
           var fe = splitFanEdges[feIdx++];
           var wy = lerp(midY, topY + pitch * (wIdx + 0.5), Math.max(0.05, splitU));
-          fe.setAttribute('x1', String(xHid + hidW / 2));
-          fe.setAttribute('y1', String(hidYs[hIdx]));
+          fe.setAttribute('x1', String(xIn + inW / 2));
+          fe.setAttribute('y1', String(inYs[iIdx]));
           fe.setAttribute('x2', String(xOut - wordW / 2));
           fe.setAttribute('y2', wy.toFixed(1));
-          fe.style.opacity = (fanOpacity * 0.30).toFixed(2);
+          fe.setAttribute('stroke', iIdx === 0 ? 'var(--nw-ctx2-stroke)' : 'var(--nw-ctx-stroke)');
+          fe.style.opacity = (fanOpacity * 0.34).toFixed(2);
         }
       }
 
       spBottomNote.setAttribute('x', compact ? '10' : '16');
       spBottomNote.setAttribute('y', String(h - 8));
       spBottomNote.textContent = compact
-        ? 'Note: demo skips hidden layer (2 words \u2192 15 scores).'
-        : 'Note: this demo skips the hidden layer and wires the 2 input words directly to 15 scores.';
+        ? '2 input words \u2192 15 scores (direct).'
+        : 'Direct linear weights: 2 input words \u2192 15 scores (no middle layer).';
     }
 
     function renderCompareView() {
@@ -2744,19 +2716,24 @@
       var pitch = rowsH / V;
       var barH = clamp(Math.floor(pitch * 0.56), 9, 15);
 
-      var leftPanelW = showNetPanel ? clamp(Math.round(w * 0.34), 260, 400) : 0;
-      var barStartX = showNetPanel ? (leftPanelW + 18) : (compact ? 8 : 16);
-      var rightPad = compact ? 8 : 18;
-      var lblW = compact ? 52 : 62;
-      var scoreW = compact ? 36 : 48;
-      var expW = showExpCol ? 58 : 0;
-      var pctW = compact ? 44 : 52;
-      var gapCol = compact ? 8 : 12;
+      var netX = 12;
+      var netW = showNetPanel ? clamp(Math.round(w * 0.19), 164, 240) : 0;
+      var lossGap = showNetPanel ? 20 : 0;
+      var lossColW = showNetPanel ? clamp(Math.round(w * 0.23), 210, 290) : 0;
+      var rightPad = compact ? 8 : (showNetPanel ? 14 : 18);
 
+      var barStartX = showNetPanel ? (netX + netW + 10) : (compact ? 8 : 16);
+      var lblW = compact ? 52 : (showNetPanel ? 58 : 62);
+      var scoreW = compact ? 36 : (showNetPanel ? 46 : 48);
+      var expW = showExpCol ? (showNetPanel ? 54 : 58) : 0;
+      var pctW = compact ? 44 : (showNetPanel ? 48 : 52);
+      var gapCol = compact ? 8 : (showNetPanel ? 10 : 12);
+
+      var lcX = w - rightPad - lossColW;
+      var pctX = showNetPanel ? (lcX - lossGap) : (w - rightPad);
       var colScoreX = barStartX + lblW + scoreW;
       var colExpX = showExpCol ? (colScoreX + gapCol + expW) : colScoreX;
       var trX = colExpX + gapCol;
-      var pctX = w - rightPad;
       var trW = Math.max(70, pctX - pctW - trX);
 
       // Headers
@@ -2941,17 +2918,18 @@
         msDot.setAttribute('cy', my(s.histSnap.loss).toFixed(1));
       }
 
-      // Left 2-word network & loss curve (desktop only)
+      // Left column: 2-word network; Right column: Loss chart (desktop only, disjoint X)
       netSubG.style.display = showNetPanel ? '' : 'none';
+      lossChartG.style.display = showNetPanel ? '' : 'none';
       if (showNetPanel) {
-        netTitle.setAttribute('x', '16');
+        netTitle.setAttribute('x', String(netX));
         netTitle.setAttribute('y', '16');
 
-        var inX = 64;
-        var p2Y = Math.round(topY + rowsH * 0.16);
-        var p1Y = Math.round(topY + rowsH * 0.36);
-        var boxW = 78;
+        var boxW = 70;
         var boxH = 30;
+        var inX = netX + Math.round(boxW / 2);
+        var p2Y = Math.round(topY + rowsH * 0.28);
+        var p1Y = Math.round(topY + rowsH * 0.72);
 
         netP2Box.txt.textContent = s.ctx.p2;
         netP1Box.txt.textContent = s.ctx.p1;
@@ -2973,7 +2951,8 @@
         netP1Sub.setAttribute('x', String(inX));
         netP1Sub.setAttribute('y', String(p1Y - 21));
 
-        var endX = leftPanelW + 4;
+        // Terminate edges visibly right next to the 15 word labels they feed
+        var endX = barStartX - 10;
         for (var ei = 0; ei < V; ei++) {
           var ey = topY + pitch * (ei + 0.5);
           var w1 = s.params.W1[s.ctx.p2Idx][ei];
@@ -2985,25 +2964,29 @@
           l1.setAttribute('y1', String(p2Y));
           l1.setAttribute('x2', String(endX));
           l1.setAttribute('y2', ey.toFixed(1));
-          l1.setAttribute('stroke-width', clamp(0.8 + Math.abs(w1) * 0.65, 0.8, 3.6).toFixed(2));
+          l1.setAttribute('stroke-width', isTarget ? clamp(1.3 + Math.abs(w1) * 0.65, 1.3, 3.6).toFixed(2) : clamp(0.8 + Math.abs(w1) * 0.35, 0.8, 2.0).toFixed(2));
           l1.setAttribute('stroke', isTarget ? (w1 >= 0 ? 'var(--nw-edge-pos)' : 'var(--nw-edge-neg)') : 'var(--nw-edge-muted)');
-          l1.setAttribute('opacity', isTarget ? '0.95' : '0.65');
+          l1.setAttribute('opacity', isTarget ? '0.96' : '0.68');
 
           var l2 = netEdgeW2[ei];
           l2.setAttribute('x1', String(inX + boxW / 2));
           l2.setAttribute('y1', String(p1Y));
           l2.setAttribute('x2', String(endX));
           l2.setAttribute('y2', ey.toFixed(1));
-          l2.setAttribute('stroke-width', clamp(0.8 + Math.abs(w2) * 0.65, 0.8, 3.6).toFixed(2));
+          l2.setAttribute('stroke-width', isTarget ? clamp(1.3 + Math.abs(w2) * 0.65, 1.3, 3.6).toFixed(2) : clamp(0.8 + Math.abs(w2) * 0.35, 0.8, 2.0).toFixed(2));
           l2.setAttribute('stroke', isTarget ? (w2 >= 0 ? 'var(--nw-edge-pos)' : 'var(--nw-edge-neg)') : 'var(--nw-edge-muted)');
-          l2.setAttribute('opacity', isTarget ? '0.95' : '0.65');
+          l2.setAttribute('opacity', isTarget ? '0.96' : '0.68');
+
+          var dot = netEndDots[ei];
+          dot.setAttribute('cx', String(endX));
+          dot.setAttribute('cy', ey.toFixed(1));
+          dot.setAttribute('fill', isTarget ? 'var(--nw-top)' : 'var(--nw-bar-muted)');
         }
 
-        // Loss curve box in bottom-left using the freed horizontal width
-        var lcX = 16;
-        var lcY = Math.round(topY + rowsH * 0.52);
-        var lcW = Math.max(190, leftPanelW - 30);
-        var lcH = Math.max(116, h - lcY - 10);
+        // Loss chart in its own right-hand column (never overlaps network lines)
+        var lcY = topY;
+        var lcW = lossColW;
+        var lcH = Math.max(180, h - lcY - 12);
 
         lcFrame.setAttribute('x', String(lcX));
         lcFrame.setAttribute('y', String(lcY));
@@ -3011,12 +2994,12 @@
         lcFrame.setAttribute('height', String(lcH));
 
         lcTitle.setAttribute('x', String(lcX + 10));
-        lcTitle.setAttribute('y', String(lcY + 15));
+        lcTitle.setAttribute('y', String(lcY + 18));
 
         var plotX = lcX + 30;
         var plotW = lcW - 40;
-        var plotY = lcY + 30;
-        var plotH = Math.max(46, lcH - 68);
+        var plotY = lcY + 34;
+        var plotH = Math.max(80, lcH - 78);
 
         lcAxisY.setAttribute('x1', String(plotX));
         lcAxisY.setAttribute('x2', String(plotX));
@@ -3061,7 +3044,7 @@
         lcDot.setAttribute('cy', ly(s.histSnap.loss).toFixed(1));
 
         lcStepLbl.setAttribute('x', String(lcX + 10));
-        lcStepLbl.setAttribute('y', String(lcY + lcH - 7));
+        lcStepLbl.setAttribute('y', String(lcY + lcH - 10));
         lcStepLbl.textContent = 'step ' + s.histSnap.step + ' \u00b7 loss ' + s.histSnap.loss.toFixed(2);
       }
     }

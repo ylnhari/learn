@@ -606,6 +606,35 @@ async def check_viewport_theme(
                     if not spark_vis:
                         errors.append(f"[{label} @ {step_label}] mobile inline loss sparkline is hidden")
 
+            if width == 1280 and height == 720 and step_label in ("train_start", "train_mid", "softmax", "pick", "explore"):
+                overlap_issue = await page.evaluate("""() => {
+                  const lc = document.getElementById('loss-chart-g');
+                  const ne = document.getElementById('net-edges-g');
+                  if (!lc || !ne) return 'missing loss-chart-g or net-edges-g';
+                  if (getComputedStyle(lc).display === 'none' || getComputedStyle(ne).display === 'none') {
+                    return 'loss-chart-g or net-edges-g unexpectedly hidden';
+                  }
+                  const a = lc.getBoundingClientRect();
+                  const b = ne.getBoundingClientRect();
+                  const intersects = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+                  if (intersects) {
+                    return `loss chart [${a.left.toFixed(0)},${a.top.toFixed(0)},${a.right.toFixed(0)},${a.bottom.toFixed(0)}] intersects network lines [${b.left.toFixed(0)},${b.top.toFixed(0)},${b.right.toFixed(0)},${b.bottom.toFixed(0)}]`;
+                  }
+                  const line = ne.querySelector('line');
+                  const firstRow = document.querySelector('#bars-layer g[data-word] text');
+                  if (line && firstRow) {
+                    const lineRight = ne.getBoundingClientRect().right;
+                    const labelLeft = firstRow.getBoundingClientRect().left;
+                    const gap = labelLeft - lineRight;
+                    if (gap < -1 || gap > 20) {
+                      return `network line end gap to word label out of range: ${gap.toFixed(1)}px`;
+                    }
+                  }
+                  return '';
+                }""")
+                if overlap_issue:
+                    errors.append(f"[{label} @ {step_label}] {overlap_issue}")
+
             if width == 1280 and height == 720 and step_label == "explore":
                 closing_bottom = await page.evaluate(
                     "() => document.querySelector('.nw-closing').getBoundingClientRect().bottom"
@@ -825,6 +854,11 @@ async def check_math_and_determinism(
         errors.append(f"[{label}] Step 1 formula should show '\u2014', got {sp['snap']['formula']}")
     if "Previous chapter" in sp["sceneText"]:
         errors.append(f"[{label}] Step 1 SVG still mentions 'Previous chapter'")
+    for bad_hid in ("H1", "H2", "H3"):
+        if bad_hid in sp["sceneText"]:
+            errors.append(f"[{label}] Step 1 SVG must not show hidden layer label {bad_hid!r}")
+    if "skip" in sp["sceneText"].lower():
+        errors.append(f"[{label}] Step 1 SVG must not say the demo skips a hidden layer")
 
     cd = extras["count_dom"]
     if cd["snap"]["formula"]["expr"] != "chance = count / total":
