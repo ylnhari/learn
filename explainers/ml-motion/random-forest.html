@@ -1,0 +1,3335 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Random Forests — Learn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script src="../../assets/site.js"></script>
+  <style>
+    :root {
+      --mlm-yes: #0a665f;
+      --mlm-yes-stroke: #064e49;
+      --mlm-yes-soft: rgba(10, 102, 95, 0.12);
+      --mlm-yes-zone: rgba(10, 102, 95, 0.055);
+      --mlm-no: #475569;
+      --mlm-no-stroke: #334155;
+      --mlm-no-soft: rgba(71, 85, 105, 0.11);
+      --mlm-no-zone: rgba(71, 85, 105, 0.055);
+      --mlm-wknd: #9a4e00;
+      --mlm-wknd-ring: #c96f07;
+      --mlm-wknd-soft: rgba(201, 111, 7, 0.12);
+      --mlm-bad: #b91c1c;
+      --mlm-bad-soft: rgba(185, 28, 28, 0.11);
+      --mlm-branch: rgba(28, 26, 43, 0.26);
+      --mlm-node-border: rgba(28, 26, 43, 0.18);
+      --mlm-bar: #6a4fd0;
+      --mlm-shadow: 0 1px 2px rgba(18, 16, 30, 0.04), 0 8px 24px rgba(18, 16, 30, 0.05);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --mlm-yes: #2dd4bf;
+        --mlm-yes-stroke: #14b8a6;
+        --mlm-yes-soft: rgba(45, 212, 191, 0.14);
+        --mlm-yes-zone: rgba(45, 212, 191, 0.08);
+        --mlm-no: #a3b2c6;
+        --mlm-no-stroke: #64748b;
+        --mlm-no-soft: rgba(148, 163, 184, 0.14);
+        --mlm-no-zone: rgba(148, 163, 184, 0.08);
+        --mlm-wknd: #fbbf24;
+        --mlm-wknd-ring: #f59e0b;
+        --mlm-wknd-soft: rgba(245, 158, 11, 0.16);
+        --mlm-bad: #f87171;
+        --mlm-bad-soft: rgba(248, 113, 113, 0.16);
+        --mlm-branch: rgba(236, 233, 246, 0.28);
+        --mlm-node-border: rgba(236, 233, 246, 0.22);
+        --mlm-bar: #b7a3ff;
+        --mlm-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --mlm-yes: #2dd4bf;
+      --mlm-yes-stroke: #14b8a6;
+      --mlm-yes-soft: rgba(45, 212, 191, 0.14);
+      --mlm-yes-zone: rgba(45, 212, 191, 0.08);
+      --mlm-no: #a3b2c6;
+      --mlm-no-stroke: #64748b;
+      --mlm-no-soft: rgba(148, 163, 184, 0.14);
+      --mlm-no-zone: rgba(148, 163, 184, 0.08);
+      --mlm-wknd: #fbbf24;
+      --mlm-wknd-ring: #f59e0b;
+      --mlm-wknd-soft: rgba(245, 158, 11, 0.16);
+      --mlm-bad: #f87171;
+      --mlm-bad-soft: rgba(248, 113, 113, 0.16);
+      --mlm-branch: rgba(236, 233, 246, 0.28);
+      --mlm-node-border: rgba(236, 233, 246, 0.22);
+      --mlm-bar: #b7a3ff;
+      --mlm-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--site-bg);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    .mlm-page {
+      width: 100%;
+      max-width: var(--site-max-w, 2400px);
+      min-height: calc(100svh - var(--site-bar-h, 0px));
+      margin: 0 auto;
+      padding: 12px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    /* Compact header row */
+    .mlm-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      min-width: 0;
+    }
+
+    .mlm-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 12px;
+      min-width: 0;
+    }
+
+    .mlm-title {
+      margin: 0;
+      font-family: var(--site-f-display);
+      font-size: clamp(18px, 2vw, 22px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--site-ink);
+    }
+
+    .mlm-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      color: var(--site-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .mlm-parts {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+    }
+
+    .mlm-part-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--site-muted);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .mlm-part-btn:hover {
+      color: var(--site-ink);
+    }
+
+    .mlm-part-btn[aria-pressed="true"] {
+      background: var(--site-surface);
+      color: var(--site-accent);
+      box-shadow: 0 1px 2px rgba(18, 16, 30, 0.08);
+    }
+
+    /* Formula bar — one formula at the top with live values */
+    .mlm-formula-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 18px;
+      padding: 9px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--mlm-shadow);
+      min-width: 0;
+    }
+
+    .mlm-formula {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+      font-family: var(--site-f-mono);
+      font-size: clamp(12.5px, 1.35vw, 15px);
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--site-ink);
+      min-width: 0;
+    }
+
+    .mlm-eq-lhs {
+      font-weight: 700;
+      color: var(--site-accent);
+    }
+
+    .mlm-eq-op {
+      color: var(--site-muted);
+    }
+
+    .mlm-vals {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      font-family: var(--site-f-mono);
+      font-size: clamp(11px, 1vw, 12px);
+      font-variant-numeric: tabular-nums;
+      color: var(--site-muted);
+    }
+
+    .mlm-val-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-val-chip.is-answer {
+      border-color: color-mix(in srgb, var(--site-accent) 45%, var(--site-line));
+      background: var(--site-accent-soft);
+    }
+
+    .mlm-val-k-yes { color: var(--mlm-yes); font-weight: 600; }
+    .mlm-val-k-no { color: var(--mlm-no); font-weight: 600; }
+    .mlm-val-k-g { color: var(--site-accent); font-weight: 600; }
+    .mlm-val-k-box { color: var(--site-muted); font-weight: 500; }
+    .mlm-val-num { color: var(--site-ink); font-weight: 600; }
+
+    /* One short sentence at a time */
+    .mlm-caption-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px 16px;
+      min-height: 24px;
+      padding-inline: 2px;
+    }
+
+    .mlm-caption {
+      margin: 0;
+      font-size: clamp(14px, 1.4vw, 16.5px);
+      font-weight: 500;
+      line-height: 1.38;
+      color: var(--site-ink);
+      max-width: 72ch;
+    }
+
+    .mlm-step-meta {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      color: var(--site-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main visual stage */
+    .mlm-stage {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--mlm-shadow);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .mlm-stage-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      min-height: 34px;
+      padding: 6px 14px;
+      border-bottom: 1px solid var(--site-line);
+      background: color-mix(in srgb, var(--site-surface-2) 52%, var(--site-surface));
+      font-size: 11.5px;
+      color: var(--site-muted);
+    }
+
+    .mlm-meter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    .mlm-meter-label {
+      white-space: nowrap;
+      font-weight: 500;
+      color: var(--site-muted);
+    }
+
+    .mlm-meter-track {
+      position: relative;
+      flex: 1 1 110px;
+      max-width: 210px;
+      min-width: 90px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--site-surface-2);
+      border: 1px solid var(--site-line);
+      overflow: hidden;
+    }
+
+    .mlm-meter-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--mlm-bar);
+      transition: width 0.08s linear;
+    }
+
+    .mlm-meter-num {
+      font-family: var(--site-f-mono);
+      font-weight: 600;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-stage-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+      margin-left: auto;
+    }
+
+    .mlm-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .mlm-legend-item[hidden] {
+      display: none;
+    }
+
+    .mlm-legend-item.is-wknd { color: var(--mlm-wknd); }
+    .mlm-legend-item.is-bad { color: var(--mlm-bad); }
+    .mlm-legend-item.is-repeat { color: var(--site-accent); }
+    .mlm-legend-item.is-out { color: var(--site-muted); }
+    .mlm-legend-item.is-walker { color: var(--site-accent); }
+
+    .mlm-legend-swatch {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      border: 2px solid var(--mlm-wknd-ring);
+      background: transparent;
+      flex-shrink: 0;
+    }
+
+    .mlm-legend-swatch.is-bad { border-color: var(--mlm-bad); }
+    .mlm-legend-swatch.is-repeat {
+      border-color: var(--site-accent);
+      background: var(--site-accent-soft);
+    }
+    .mlm-legend-swatch.is-out {
+      border-style: dashed;
+      border-color: var(--mlm-no-stroke);
+    }
+    .mlm-legend-swatch.is-walker {
+      border-color: var(--site-surface);
+      background: var(--site-accent);
+      box-shadow: 0 0 0 2px var(--site-accent);
+    }
+
+    .mlm-stage-note {
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--site-muted);
+      white-space: nowrap;
+    }
+
+    /* Stage body views */
+    .mlm-stage-body {
+      position: relative;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .mlm-svg-wrap {
+      position: relative;
+      width: 100%;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .mlm-svg-wrap[hidden],
+    .mlm-forest-panel[hidden] {
+      display: none;
+    }
+
+    .mlm-svg-wrap svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+    }
+
+    /* Forest Sway comparison banner inside Part 1 */
+    .mlm-sway-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 14px;
+      padding: 6px 12px;
+      border-top: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      font-size: 12px;
+      color: var(--site-ink);
+    }
+
+    .mlm-sway-bar[hidden] {
+      display: none;
+    }
+
+    .mlm-sway-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--site-surface);
+      border: 1px solid var(--site-line);
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-sway-chip.is-shifted {
+      border-color: var(--mlm-bad);
+      color: var(--mlm-bad);
+      background: var(--site-surface);
+    }
+
+    /* 7-tree forest panel */
+    .mlm-forest-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+      min-width: 0;
+      flex: 1 1 auto;
+      justify-content: space-between;
+    }
+
+    .mlm-trees-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      min-width: 0;
+      align-items: stretch;
+    }
+
+    .mlm-tree-card {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 7px 6px 7px;
+      border-radius: 11px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      min-width: 0;
+      transition: opacity 0.22s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .mlm-tree-card.is-yes {
+      border-color: var(--mlm-yes-stroke);
+    }
+
+    .mlm-tree-card.is-no {
+      border-color: var(--mlm-no-stroke);
+    }
+
+    .mlm-tree-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .mlm-tree-name {
+      font-family: var(--site-f-display);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-tree-uniq {
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--site-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mlm-tree-draw {
+      font-size: 11px;
+      line-height: 1.25;
+      color: var(--site-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+
+    .mlm-tree-body {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      min-width: 0;
+      margin-top: 2px;
+    }
+
+    .mlm-node {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 3px 4px;
+      border-radius: 7px;
+      border: 1px solid var(--mlm-node-border);
+      background: var(--site-surface);
+      color: var(--site-ink);
+      font-size: 11px;
+      line-height: 1.2;
+      min-width: 0;
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+
+    .mlm-node-q {
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-node-cond {
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--site-muted);
+      white-space: nowrap;
+    }
+
+    .mlm-node-pred {
+      font-family: var(--site-f-body);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .mlm-node-cnt {
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--site-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mlm-node.is-leaf-yes {
+      border-color: var(--mlm-yes-stroke);
+    }
+
+    .mlm-node.is-leaf-yes .mlm-node-pred {
+      color: var(--mlm-yes);
+    }
+
+    .mlm-node.is-leaf-no {
+      border-color: var(--mlm-no-stroke);
+    }
+
+    .mlm-node.is-leaf-no .mlm-node-pred {
+      color: var(--mlm-no);
+    }
+
+    .mlm-node.is-active {
+      border-color: var(--site-accent);
+      box-shadow: 0 0 0 1.5px var(--site-accent);
+      background: var(--site-accent-soft);
+    }
+
+    .mlm-node.is-active .mlm-node-cond {
+      color: var(--site-accent);
+    }
+
+    .mlm-node.is-active.is-leaf-yes {
+      border-color: var(--mlm-yes-stroke);
+      box-shadow: 0 0 0 1.5px var(--mlm-yes);
+      background: var(--mlm-yes-soft);
+    }
+
+    .mlm-node.is-active.is-leaf-yes .mlm-node-cond,
+    .mlm-node.is-active.is-leaf-yes .mlm-node-cnt {
+      color: var(--mlm-yes);
+    }
+
+    .mlm-node.is-active.is-leaf-no {
+      border-color: var(--mlm-no-stroke);
+      box-shadow: 0 0 0 1.5px var(--mlm-no);
+      background: var(--mlm-no-soft);
+    }
+
+    .mlm-node.is-active.is-leaf-no .mlm-node-cond,
+    .mlm-node.is-active.is-leaf-no .mlm-node-cnt {
+      color: var(--mlm-no);
+    }
+
+    .mlm-node-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .mlm-conn {
+      display: block;
+      width: 100%;
+      height: 16px;
+      overflow: visible;
+    }
+
+    .mlm-tree-vote {
+      margin-top: auto;
+      padding: 4px 6px;
+      border-radius: 7px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      color: var(--site-muted);
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mlm-tree-vote.is-yes {
+      background: var(--mlm-yes-soft);
+      border-color: var(--mlm-yes-stroke);
+      color: var(--mlm-yes);
+    }
+
+    .mlm-tree-vote.is-no {
+      background: var(--mlm-no-soft);
+      border-color: var(--mlm-no-stroke);
+      color: var(--mlm-no);
+    }
+
+    .mlm-tree-vote.is-walking {
+      background: var(--site-accent-soft);
+      border-color: var(--site-accent);
+      color: var(--site-accent);
+    }
+
+    /* Forest vote tally card */
+    .mlm-tally-card {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      min-width: 0;
+    }
+
+    .mlm-tally-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      min-width: 0;
+    }
+
+    .mlm-tally-counts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 14px;
+      font-family: var(--site-f-mono);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mlm-tally-yes { color: var(--mlm-yes); }
+    .mlm-tally-no { color: var(--mlm-no); }
+
+    .mlm-tally-winner {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--site-accent);
+      background: var(--site-accent-soft);
+      color: var(--site-accent);
+      font-family: var(--site-f-mono);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mlm-tally-winner.is-yes {
+      border-color: var(--mlm-yes-stroke);
+      background: var(--mlm-yes-soft);
+      color: var(--mlm-yes);
+    }
+
+    .mlm-tally-winner.is-no {
+      border-color: var(--mlm-no-stroke);
+      background: var(--mlm-no-soft);
+      color: var(--mlm-no);
+    }
+
+    .mlm-tally-slots {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .mlm-vote-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      padding: 4px 3px;
+      border-radius: 8px;
+      border: 1px dashed var(--mlm-node-border);
+      background: var(--site-surface);
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--site-muted);
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .mlm-vote-slot.is-yes {
+      border-style: solid;
+      border-color: var(--mlm-yes-stroke);
+      background: var(--mlm-yes-soft);
+      color: var(--mlm-yes);
+    }
+
+    .mlm-vote-slot.is-no {
+      border-style: solid;
+      border-color: var(--mlm-no-stroke);
+      background: var(--mlm-no-soft);
+      color: var(--mlm-no);
+    }
+
+    .mlm-vote-slot-lbl {
+      font-weight: 500;
+      color: var(--site-muted);
+    }
+
+    .mlm-vote-slot.is-yes .mlm-vote-slot-lbl { color: var(--mlm-yes); }
+    .mlm-vote-slot.is-no .mlm-vote-slot-lbl { color: var(--mlm-no); }
+
+    /* Controls */
+    .mlm-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--mlm-shadow);
+      min-width: 0;
+    }
+
+    .mlm-controls-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+
+    .mlm-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mlm-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mlm-btn:hover:not(:disabled) {
+      border-color: var(--site-accent);
+      color: var(--site-accent);
+    }
+
+    .mlm-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .mlm-btn-primary {
+      background: var(--site-accent);
+      border-color: var(--site-accent);
+      color: var(--site-on-accent);
+      min-width: 82px;
+    }
+
+    .mlm-btn-primary:hover:not(:disabled) {
+      color: var(--site-on-accent);
+      filter: brightness(1.06);
+    }
+
+    .mlm-btn:focus-visible,
+    .mlm-part-btn:focus-visible,
+    .mlm-switch-btn:focus-visible,
+    .mlm-range:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: 2px;
+    }
+
+    .mlm-scrubber-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    .mlm-range {
+      width: 100%;
+      min-width: 0;
+      height: 24px;
+      margin: 0;
+      accent-color: var(--site-accent);
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .mlm-time {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      color: var(--site-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Interactive new-day controls */
+    .mlm-try-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      padding-top: 8px;
+      border-top: 1px solid var(--site-line);
+      font-size: 12.5px;
+      min-width: 0;
+    }
+
+    .mlm-try-row[hidden] {
+      display: none;
+    }
+
+    .mlm-try-label {
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-try-slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 160px;
+      max-width: 300px;
+      min-width: 0;
+    }
+
+    .mlm-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      flex-shrink: 0;
+    }
+
+    .mlm-switch-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--site-muted);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .mlm-switch-btn:hover {
+      color: var(--site-ink);
+    }
+
+    .mlm-switch-btn[aria-pressed="true"] {
+      background: var(--site-surface);
+      border-color: var(--site-accent);
+      color: var(--site-accent);
+    }
+
+    .mlm-switch-btn.is-wknd[aria-pressed="true"] {
+      border-color: var(--mlm-wknd);
+      color: var(--mlm-wknd);
+    }
+
+    .mlm-try-readout {
+      margin-left: auto;
+      font-family: var(--site-f-mono);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-accent);
+      background: var(--site-accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .mlm-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Tablet layout: 4+3 trees so cards stay roomy */
+    @media (max-width: 1120px) {
+      .mlm-trees-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    /* Mobile layout (<= 720px, including 390x844 and 375px) */
+    @media (max-width: 720px) {
+      .mlm-page {
+        padding-top: 8px;
+        padding-bottom: 10px;
+        gap: 6px;
+      }
+      .mlm-formula-card {
+        padding: 7px 10px;
+        gap: 5px 8px;
+      }
+      .mlm-formula {
+        font-size: 12px;
+      }
+      .mlm-vals {
+        width: 100%;
+        justify-content: flex-start;
+        gap: 4px 6px;
+      }
+      .mlm-val-chip {
+        padding: 2px 6px;
+        font-size: 11px;
+      }
+      .mlm-caption-row {
+        min-height: 22px;
+        gap: 2px 10px;
+      }
+      .mlm-caption {
+        font-size: 13.5px;
+        line-height: 1.32;
+      }
+      .mlm-stage-top {
+        padding: 5px 10px;
+        gap: 4px 10px;
+      }
+      .mlm-stage-right {
+        margin-left: 0;
+        gap: 4px 10px;
+      }
+      .mlm-svg-wrap {
+        height: 336px;
+        flex: 0 0 336px;
+      }
+      .mlm-forest-panel {
+        padding: 8px;
+        gap: 8px;
+      }
+      .mlm-trees-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .mlm-tally-card {
+        padding: 8px 9px;
+      }
+      .mlm-tally-counts {
+        font-size: 11.5px;
+        gap: 4px 10px;
+      }
+      .mlm-tally-winner {
+        font-size: 11.5px;
+        padding: 2px 8px;
+      }
+      .mlm-controls {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .mlm-btn {
+        height: 32px;
+        padding: 0 9px;
+        font-size: 12px;
+      }
+      .mlm-btn-primary {
+        min-width: 70px;
+      }
+      .mlm-scrubber-wrap {
+        flex: 1 1 100%;
+      }
+      .mlm-try-slider-wrap {
+        flex: 1 1 100%;
+        max-width: none;
+      }
+      .mlm-try-readout {
+        margin-left: 0;
+        font-size: 11.5px;
+      }
+    }
+
+    /* Desktop screens: clean single-screen fit at 1280x720 */
+    @media (min-width: 1121px) and (min-height: 700px) {
+      .mlm-page {
+        padding-top: 10px;
+        padding-bottom: 10px;
+        gap: 7px;
+      }
+      .mlm-formula-card {
+        padding-top: 7px;
+        padding-bottom: 7px;
+      }
+      .mlm-stage-top {
+        padding-top: 5px;
+        padding-bottom: 5px;
+        min-height: 32px;
+      }
+      .mlm-stage-body {
+        height: clamp(360px, calc(100svh - var(--site-bar-h, 0px) - 292px), 520px);
+        flex: 0 0 auto;
+      }
+      .mlm-svg-wrap {
+        height: 100%;
+      }
+      .mlm-controls {
+        padding-top: 8px;
+        padding-bottom: 8px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mlm-meter-fill,
+      .mlm-tree-card,
+      .mlm-node,
+      .mlm-part-btn,
+      .mlm-btn,
+      .mlm-switch-btn {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="mlm-page">
+    <header class="mlm-head">
+      <div class="mlm-title-group">
+        <h1 class="mlm-title">Random Forests</h1>
+        <span class="mlm-badge">Example data &middot; 40 days &middot; 7 trees</span>
+      </div>
+      <div class="mlm-parts" role="group" aria-label="Jump to part">
+        <button type="button" class="mlm-part-btn" id="part-btn-1" aria-pressed="true">1 &middot; Why a forest</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-2" aria-pressed="false">2 &middot; Grow &amp; vote</button>
+      </div>
+    </header>
+
+    <section class="mlm-formula-card" aria-label="Forest vote formula">
+      <div class="mlm-formula" id="formula-display">
+        <span class="mlm-eq-lhs">forest answer</span>
+        <span class="mlm-eq-op">=</span>
+        <span>majority of tree votes</span>
+      </div>
+      <div class="mlm-vals" id="formula-vals" aria-live="off">
+        <span class="mlm-val-chip"><span class="mlm-val-k-box" id="val-mode-label">1 tree</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k-yes">yes</span><span class="mlm-val-num" id="val-yes">0/1</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k-no">no</span><span class="mlm-val-num" id="val-no">1/1</span></span>
+        <span class="mlm-val-chip is-answer"><span class="mlm-val-k-g">answer</span><span>=</span><span class="mlm-val-num" id="val-answer">No (95%)</span></span>
+      </div>
+    </section>
+
+    <div class="mlm-caption-row">
+      <p class="mlm-caption" id="caption" aria-live="polite">One tree asks two yes-or-no questions to guess sold out.</p>
+      <span class="mlm-step-meta" id="step-meta">Part 1 &middot; 1/2</span>
+    </div>
+
+    <section class="mlm-stage" aria-label="Random forest animation">
+      <div class="mlm-stage-top">
+        <div class="mlm-meter-wrap">
+          <span class="mlm-meter-label" id="meter-label">Tree mistakes</span>
+          <div class="mlm-meter-track" role="progressbar" aria-label="Stage progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5" aria-valuetext="2 of 40 mistakes" id="meter-bar">
+            <div class="mlm-meter-fill" id="meter-fill"></div>
+          </div>
+          <span class="mlm-meter-num" id="meter-num">2/40</span>
+        </div>
+        <div class="mlm-stage-right">
+          <span class="mlm-legend-item is-wknd" id="legend-wknd"><span class="mlm-legend-swatch" aria-hidden="true"></span>Weekend</span>
+          <span class="mlm-legend-item is-bad" id="legend-bad" hidden><span class="mlm-legend-swatch is-bad" aria-hidden="true"></span>2 days left out</span>
+          <span class="mlm-legend-item is-out" id="legend-out" hidden><span class="mlm-legend-swatch is-out" aria-hidden="true"></span>Left out</span>
+          <span class="mlm-legend-item is-repeat" id="legend-repeat" hidden><span class="mlm-legend-swatch is-repeat" aria-hidden="true"></span>Picked twice+</span>
+          <span class="mlm-legend-item is-walker" id="legend-walker" hidden><span class="mlm-legend-swatch is-walker" aria-hidden="true"></span>New day</span>
+          <span class="mlm-stage-note" id="stage-note">70+ cups = sold out</span>
+        </div>
+      </div>
+
+      <div class="mlm-stage-body" id="stage-body">
+        <div class="mlm-svg-wrap" id="scene-single-wrap">
+          <svg id="scene-single" role="img" aria-label="Single decision tree from the previous chapter showing how dropping two days shifts its first cut"></svg>
+        </div>
+        <div class="mlm-sway-bar" id="sway-bar" hidden>
+          <span class="mlm-sway-chip" id="sway-full-chip">All 40: cut 26.4&deg;C</span>
+          <span class="mlm-sway-chip is-shifted" id="sway-drop-chip">Drop 2 days: cut 25.2&deg;C</span>
+          <span class="mlm-sway-chip" id="sway-flip-chip">25.8&deg;C Wknd: No &rarr; Yes</span>
+        </div>
+
+        <div class="mlm-svg-wrap" id="scene-draw-wrap" hidden>
+          <svg id="scene-draw" role="img" aria-label="Random draw of 40 days with repeats, showing some days picked twice and some left out"></svg>
+        </div>
+
+        <div class="mlm-forest-panel" id="forest-panel" hidden>
+          <div class="mlm-trees-grid" id="trees-grid" aria-label="Seven small decision trees"></div>
+          <div class="mlm-tally-card" id="tally-card" aria-label="Forest vote tally">
+            <div class="mlm-tally-top">
+              <div class="mlm-tally-counts">
+                <span class="mlm-tally-yes" id="tally-yes">Yes votes: 0/7 (0%)</span>
+                <span class="mlm-tally-no" id="tally-no">No votes: 0/7 (0%)</span>
+              </div>
+              <span class="mlm-tally-winner" id="tally-winner">Waiting for votes</span>
+            </div>
+            <div class="mlm-tally-slots" id="tally-slots"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="mlm-controls" aria-label="Playback controls">
+      <div class="mlm-controls-main">
+        <div class="mlm-btns">
+          <button type="button" class="mlm-btn" id="btn-prev" aria-label="Previous step">&larr; Prev</button>
+          <button type="button" class="mlm-btn mlm-btn-primary" id="btn-play">Play</button>
+          <button type="button" class="mlm-btn" id="btn-next" aria-label="Next step">Next &rarr;</button>
+          <button type="button" class="mlm-btn" id="btn-restart" aria-label="Restart">Restart</button>
+        </div>
+        <div class="mlm-scrubber-wrap">
+          <label class="mlm-sr" for="scrubber">Timeline position</label>
+          <input class="mlm-range" id="scrubber" type="range" min="0" max="32" step="0.05" value="0">
+          <span class="mlm-time" id="time-label">0.0 / 32.0s</span>
+        </div>
+      </div>
+
+      <div class="mlm-try-row" id="try-row" hidden>
+        <label class="mlm-try-label" for="temp-slider">New day (&deg;C):</label>
+        <div class="mlm-try-slider-wrap">
+          <span class="mlm-time">14&deg;C</span>
+          <input class="mlm-range" id="temp-slider" type="range" min="14" max="36" step="0.1" value="25.8">
+          <span class="mlm-time">36&deg;C</span>
+        </div>
+        <div class="mlm-switch" role="group" aria-label="Weekend or weekday">
+          <button type="button" class="mlm-switch-btn" id="btn-wkdy" aria-pressed="false">Weekday</button>
+          <button type="button" class="mlm-switch-btn is-wknd" id="btn-wknd" aria-pressed="true">Weekend</button>
+        </div>
+        <span class="mlm-try-readout" id="try-readout">25.8&deg;C &middot; Weekend &rarr; &mdash;</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ------------------------------------------------------------------
+    // 1. Exact same 40 lemonade stall days and weekend flags as
+    //    linear-logistic.html and decision-tree.html
+    // ------------------------------------------------------------------
+    var STOCK = 70;
+    var RAW_DAYS = [
+      { id: 'd01', temp: 14.0, cups: 14 },
+      { id: 'd02', temp: 14.8, cups: 11 },
+      { id: 'd03', temp: 15.5, cups: 22 },
+      { id: 'd04', temp: 16.2, cups: 18 },
+      { id: 'd05', temp: 16.9, cups: 27 },
+      { id: 'd06', temp: 17.4, cups: 23 },
+      { id: 'd07', temp: 18.0, cups: 31 },
+      { id: 'd08', temp: 18.6, cups: 26 },
+      { id: 'd09', temp: 19.3, cups: 38 },
+      { id: 'd10', temp: 19.8, cups: 32 },
+      { id: 'd11', temp: 20.5, cups: 42 },
+      { id: 'd12', temp: 21.1, cups: 36 },
+      { id: 'd13', temp: 21.7, cups: 48 },
+      { id: 'd14', temp: 22.3, cups: 44 },
+      { id: 'd15', temp: 22.8, cups: 52 },
+      { id: 'd16', temp: 23.4, cups: 46 },
+      { id: 'd17', temp: 23.9, cups: 57 },
+      { id: 'd18', temp: 24.4, cups: 54 },
+      { id: 'd19', temp: 24.9, cups: 63 },
+      { id: 'd20', temp: 25.4, cups: 72 },
+      { id: 'd21', temp: 25.8, cups: 58 },
+      { id: 'd22', temp: 26.2, cups: 66 },
+      { id: 'd23', temp: 26.6, cups: 75 },
+      { id: 'd24', temp: 27.0, cups: 64 },
+      { id: 'd25', temp: 27.4, cups: 74 },
+      { id: 'd26', temp: 27.9, cups: 79 },
+      { id: 'd27', temp: 28.3, cups: 68 },
+      { id: 'd28', temp: 28.8, cups: 83 },
+      { id: 'd29', temp: 29.2, cups: 77 },
+      { id: 'd30', temp: 29.8, cups: 86 },
+      { id: 'd31', temp: 30.4, cups: 81 },
+      { id: 'd32', temp: 31.0, cups: 92 },
+      { id: 'd33', temp: 31.6, cups: 87 },
+      { id: 'd34', temp: 32.2, cups: 98 },
+      { id: 'd35', temp: 32.7, cups: 91 },
+      { id: 'd36', temp: 33.3, cups: 103 },
+      { id: 'd37', temp: 33.9, cups: 96 },
+      { id: 'd38', temp: 34.5, cups: 108 },
+      { id: 'd39', temp: 35.1, cups: 104 },
+      { id: 'd40', temp: 35.8, cups: 114 }
+    ];
+
+    var WEEKEND_IDS = {
+      d03: 1, d08: 1, d14: 1, d19: 1,
+      d23: 1, d25: 1, d26: 1, d28: 1, d29: 1, d30: 1, d31: 1, d32: 1,
+      d33: 1, d34: 1, d35: 1, d36: 1, d37: 1, d38: 1, d39: 1
+    };
+
+    var DAYS = RAW_DAYS.map(function (d) {
+      return {
+        id: d.id,
+        temp: d.temp,
+        cups: d.cups,
+        soldOut: d.cups >= STOCK ? 1 : 0,
+        weekend: WEEKEND_IDS[d.id] ? 1 : 0
+      };
+    });
+
+    var DAY_BY_ID = {};
+    var DAY_INDEX_BY_ID = {};
+    for (var di0 = 0; di0 < DAYS.length; di0++) {
+      DAY_BY_ID[DAYS[di0].id] = DAYS[di0];
+      DAY_INDEX_BY_ID[DAYS[di0].id] = di0;
+    }
+
+    // ------------------------------------------------------------------
+    // 2. Real math: Gini search, single tree, sway tree, seeded forest
+    // ------------------------------------------------------------------
+    function groupStats(rows) {
+      var n = rows.length;
+      var yes = 0;
+      for (var i = 0; i < n; i++) yes += rows[i].soldOut;
+      var no = n - yes;
+      if (n === 0) {
+        return { n: 0, yes: 0, no: 0, pYes: 0, pNo: 0, gini: 0, pred: 0, predLabel: 'No', predPct: 0, mistakes: 0 };
+      }
+      var pYes = yes / n;
+      var pNo = no / n;
+      var gini = 1 - pYes * pYes - pNo * pNo;
+      var pred = yes > no ? 1 : 0;
+      var mistakes = pred === 1 ? no : yes;
+      var predPct = Math.round((pred === 1 ? pYes : pNo) * 100);
+      return {
+        n: n,
+        yes: yes,
+        no: no,
+        pYes: pYes,
+        pNo: pNo,
+        gini: gini,
+        pred: pred,
+        predLabel: pred === 1 ? 'Yes' : 'No',
+        predPct: predPct,
+        mistakes: mistakes
+      };
+    }
+
+    function evalTempCut(rows, cutTemp) {
+      var left = [];
+      var right = [];
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i].temp <= cutTemp) left.push(rows[i]);
+        else right.push(rows[i]);
+      }
+      var sL = groupStats(left);
+      var sR = groupStats(right);
+      var n = rows.length || 1;
+      var weightedGini = (sL.n / n) * sL.gini + (sR.n / n) * sR.gini;
+      return {
+        feature: 'temp',
+        threshold: cutTemp,
+        left: left,
+        right: right,
+        leftStats: sL,
+        rightStats: sR,
+        weightedGini: weightedGini,
+        mistakes: sL.mistakes + sR.mistakes
+      };
+    }
+
+    function findBestTempCut(rows) {
+      var temps = rows.map(function (r) { return r.temp; }).sort(function (a, b) { return a - b; });
+      var uniq = [];
+      for (var i = 0; i < temps.length; i++) {
+        if (i === 0 || temps[i] !== temps[i - 1]) uniq.push(temps[i]);
+      }
+      var best = null;
+      for (var j = 0; j < uniq.length - 1; j++) {
+        var mid = (uniq[j] + uniq[j + 1]) / 2;
+        var cand = evalTempCut(rows, mid);
+        if (!best || cand.weightedGini < best.weightedGini - 1e-12) {
+          best = cand;
+        }
+      }
+      return best;
+    }
+
+    function evalWeekendSplit(rows) {
+      var left = [];
+      var right = [];
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i].weekend === 1) left.push(rows[i]);
+        else right.push(rows[i]);
+      }
+      var sL = groupStats(left);
+      var sR = groupStats(right);
+      var n = rows.length || 1;
+      var weightedGini = (sL.n / n) * sL.gini + (sR.n / n) * sR.gini;
+      return {
+        feature: 'weekend',
+        threshold: 0.5,
+        left: left,
+        right: right,
+        leftStats: sL,
+        rightStats: sR,
+        weightedGini: weightedGini,
+        mistakes: sL.mistakes + sR.mistakes
+      };
+    }
+
+    function findBestSplit(rows) {
+      var bestTemp = findBestTempCut(rows);
+      var bestWknd = evalWeekendSplit(rows);
+      if (bestWknd.leftStats.n === 0 || bestWknd.rightStats.n === 0) return bestTemp;
+      if (!bestTemp) return bestWknd;
+      return bestWknd.weightedGini < bestTemp.weightedGini - 1e-12 ? bestWknd : bestTemp;
+    }
+
+    // Grow a small tree with up to 2 best Gini splits (same 2-split shape as decision-tree.html)
+    function growSmallTree(rows) {
+      var totalN = rows.length || 1;
+      var rootStats = groupStats(rows);
+      var rootSplit = rootStats.gini > 1e-12 ? findBestSplit(rows) : null;
+      var splits = [];
+
+      if (!rootSplit || rootSplit.weightedGini >= rootStats.gini - 1e-12) {
+        return {
+          root: { isLeaf: true, stats: rootStats, split: null, left: null, right: null },
+          splits: splits
+        };
+      }
+
+      var rootGain = rootStats.gini - rootSplit.weightedGini;
+      splits.push({
+        path: 'root',
+        rowsIds: rows.map(function (r) { return r.id; }),
+        feature: rootSplit.feature,
+        threshold: rootSplit.threshold,
+        weightedGini: rootSplit.weightedGini,
+        gain: rootGain
+      });
+
+      var leftNode = { isLeaf: true, stats: rootSplit.leftStats, split: null, left: null, right: null };
+      var rightNode = { isLeaf: true, stats: rootSplit.rightStats, split: null, left: null, right: null };
+
+      // Check best child split on each side; split the single child with larger weighted Gini gain
+      var leftCand = (rootSplit.leftStats.n >= 2 && rootSplit.leftStats.gini > 1e-12)
+        ? findBestSplit(rootSplit.left) : null;
+      var rightCand = (rootSplit.rightStats.n >= 2 && rootSplit.rightStats.gini > 1e-12)
+        ? findBestSplit(rootSplit.right) : null;
+
+      var leftGain = (leftCand && leftCand.weightedGini < rootSplit.leftStats.gini - 1e-12)
+        ? (rootSplit.leftStats.n / totalN) * (rootSplit.leftStats.gini - leftCand.weightedGini) : 0;
+      var rightGain = (rightCand && rightCand.weightedGini < rootSplit.rightStats.gini - 1e-12)
+        ? (rootSplit.rightStats.n / totalN) * (rootSplit.rightStats.gini - rightCand.weightedGini) : 0;
+
+      if (leftGain > 1e-12 || rightGain > 1e-12) {
+        var splitSide = rightGain > leftGain + 1e-12 ? 'right' : 'left';
+        var chosenCand = splitSide === 'right' ? rightCand : leftCand;
+        var chosenRows = splitSide === 'right' ? rootSplit.right : rootSplit.left;
+        var chosenGain = splitSide === 'right' ? rightGain : leftGain;
+        var childNode = {
+          isLeaf: false,
+          stats: splitSide === 'right' ? rootSplit.rightStats : rootSplit.leftStats,
+          split: {
+            feature: chosenCand.feature,
+            threshold: chosenCand.threshold,
+            weightedGini: chosenCand.weightedGini,
+            gain: chosenGain
+          },
+          left: { isLeaf: true, stats: chosenCand.leftStats, split: null, left: null, right: null },
+          right: { isLeaf: true, stats: chosenCand.rightStats, split: null, left: null, right: null }
+        };
+        if (splitSide === 'right') rightNode = childNode;
+        else leftNode = childNode;
+
+        splits.push({
+          path: splitSide,
+          rowsIds: chosenRows.map(function (r) { return r.id; }),
+          feature: chosenCand.feature,
+          threshold: chosenCand.threshold,
+          weightedGini: chosenCand.weightedGini,
+          gain: chosenGain
+        });
+      }
+
+      return {
+        root: {
+          isLeaf: false,
+          stats: rootStats,
+          split: {
+            feature: rootSplit.feature,
+            threshold: rootSplit.threshold,
+            weightedGini: rootSplit.weightedGini,
+            gain: rootGain
+          },
+          left: leftNode,
+          right: rightNode
+        },
+        splits: splits
+      };
+    }
+
+    function predictTree(rootNode, temp, isWeekend) {
+      var node = rootNode;
+      var path = ['root'];
+      while (!node.isLeaf && node.split) {
+        var goLeft = node.split.feature === 'temp'
+          ? (temp <= node.split.threshold)
+          : (!!isWeekend);
+        path.push(goLeft ? 'left' : 'right');
+        node = goLeft ? node.left : node.right;
+      }
+      return {
+        vote: node.stats.pred,
+        predLabel: node.stats.predLabel,
+        predPct: node.stats.predPct,
+        leafPath: path.join('-'),
+        path: path,
+        leafStats: node.stats
+      };
+    }
+
+    // Single tree from previous chapter (decision-tree.html)
+    var ROOT_STATS = groupStats(DAYS);
+    var SPLIT_1 = findBestSplit(DAYS);
+    var COOL_DAYS = SPLIT_1.left;
+    var WARM_DAYS = SPLIT_1.right;
+    var COOL_STATS = SPLIT_1.leftStats;
+    var WARM_STATS = SPLIT_1.rightStats;
+    var SPLIT_1_TEMP = SPLIT_1.threshold;
+
+    var SPLIT_2 = findBestSplit(WARM_DAYS);
+    var WKND_DAYS = SPLIT_2.left;
+    var WKDY_DAYS = SPLIT_2.right;
+    var WKND_STATS = SPLIT_2.leftStats;
+    var WKDY_STATS = SPLIT_2.rightStats;
+    var SINGLE_MISTAKES = COOL_STATS.mistakes + SPLIT_2.mistakes;
+
+    // Sway demo: leave out just 2 nearby days (d21, d22) and re-run the exact same Gini search
+    var DROPPED_IDS = ['d21', 'd22'];
+    var DROPPED_SET = { d21: 1, d22: 1 };
+    var SWAY_ROWS = DAYS.filter(function (d) { return !DROPPED_SET[d.id]; });
+    var SWAY_SPLIT_1 = findBestSplit(SWAY_ROWS);
+    var SWAY_COOL_DAYS = SWAY_SPLIT_1.left;
+    var SWAY_WARM_DAYS = SWAY_SPLIT_1.right;
+    var SWAY_COOL_STATS = SWAY_SPLIT_1.leftStats;
+    var SWAY_WARM_STATS = SWAY_SPLIT_1.rightStats;
+    var SWAY_SPLIT_1_TEMP = SWAY_SPLIT_1.threshold;
+    var SWAY_SPLIT_2 = findBestSplit(SWAY_WARM_DAYS);
+    var SWAY_WKND_DAYS = SWAY_SPLIT_2.left;
+    var SWAY_WKDY_DAYS = SWAY_SPLIT_2.right;
+    var SWAY_WKND_STATS = SWAY_SPLIT_2.leftStats;
+    var SWAY_WKDY_STATS = SWAY_SPLIT_2.rightStats;
+    var SWAY_MISTAKES = SWAY_COOL_STATS.mistakes + SWAY_SPLIT_2.mistakes;
+
+    // Lookup maps for the 40 persistent dots in #scene-single
+    var FULL_COOL_IDX = {};
+    var FULL_WKND_IDX = {};
+    var FULL_WKDY_IDX = {};
+    COOL_DAYS.forEach(function (d, i) { FULL_COOL_IDX[d.id] = i; });
+    WKND_DAYS.forEach(function (d, i) { FULL_WKND_IDX[d.id] = i; });
+    WKDY_DAYS.forEach(function (d, i) { FULL_WKDY_IDX[d.id] = i; });
+
+    var SWAY_COOL_IDX = {};
+    var SWAY_WKND_IDX = {};
+    var SWAY_WKDY_IDX = {};
+    SWAY_COOL_DAYS.forEach(function (d, i) { SWAY_COOL_IDX[d.id] = i; });
+    SWAY_WKND_DAYS.forEach(function (d, i) { SWAY_WKND_IDX[d.id] = i; });
+    SWAY_WKDY_DAYS.forEach(function (d, i) { SWAY_WKDY_IDX[d.id] = i; });
+
+    // Demo flip check between full 40-day tree and swayed 38-day tree
+    var SWAY_DEMO_TEMP = 25.8;
+    var SWAY_DEMO_WKND = 1;
+    function evalSingleTreeObj(temp, isWknd, s1Temp, coolSt, wkndSt, wkdySt) {
+      if (temp <= s1Temp) return { leafId: 'cool', stats: coolSt, prediction: coolSt.predLabel, pred: coolSt.pred };
+      if (isWknd) return { leafId: 'wknd', stats: wkndSt, prediction: wkndSt.predLabel, pred: wkndSt.pred };
+      return { leafId: 'wkdy', stats: wkdySt, prediction: wkdySt.predLabel, pred: wkdySt.pred };
+    }
+    var SWAY_FULL_DEMO = evalSingleTreeObj(SWAY_DEMO_TEMP, SWAY_DEMO_WKND, SPLIT_1_TEMP, COOL_STATS, WKND_STATS, WKDY_STATS);
+    var SWAY_DROP_DEMO = evalSingleTreeObj(SWAY_DEMO_TEMP, SWAY_DEMO_WKND, SWAY_SPLIT_1_TEMP, SWAY_COOL_STATS, SWAY_WKND_STATS, SWAY_WKDY_STATS);
+
+    // Fixed deterministic PRNG (Mulberry32) for the 7-tree forest
+    var NUM_TREES = 7;
+    var FOREST_SEED = 202604;
+    function mulberry32(seed) {
+      var a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    var rng = mulberry32(FOREST_SEED);
+    var FOREST = [];
+    for (var ti = 0; ti < NUM_TREES; ti++) {
+      var picks = [];
+      var sampleRows = [];
+      var counts = {};
+      for (var dIdx = 0; dIdx < DAYS.length; dIdx++) counts[DAYS[dIdx].id] = 0;
+      for (var pIdx = 0; pIdx < DAYS.length; pIdx++) {
+        var drawnIdx = Math.floor(rng() * DAYS.length);
+        var dayObj = DAYS[drawnIdx];
+        picks.push(dayObj.id);
+        sampleRows.push(dayObj);
+        counts[dayObj.id] += 1;
+      }
+      var uniqueCount = 0;
+      var repeatDaysCount = 0;
+      var leftOutCount = 0;
+      for (var kIdx = 0; kIdx < DAYS.length; kIdx++) {
+        var cVal = counts[DAYS[kIdx].id];
+        if (cVal === 0) leftOutCount += 1;
+        else {
+          uniqueCount += 1;
+          if (cVal >= 2) repeatDaysCount += 1;
+        }
+      }
+      var grown = growSmallTree(sampleRows);
+      FOREST.push({
+        index: ti,
+        id: 't' + (ti + 1),
+        label: 'Tree ' + (ti + 1),
+        shortLabel: 'T' + (ti + 1),
+        picks: picks,
+        counts: counts,
+        uniqueCount: uniqueCount,
+        repeatDaysCount: repeatDaysCount,
+        extraPicksCount: DAYS.length - uniqueCount,
+        leftOutCount: leftOutCount,
+        root: grown.root,
+        splits: grown.splits
+      });
+    }
+
+    function tallyForest(temp, isWknd) {
+      var votes = [];
+      var yes = 0;
+      var no = 0;
+      for (var i = 0; i < FOREST.length; i++) {
+        var predRes = predictTree(FOREST[i].root, temp, isWknd);
+        if (predRes.vote === 1) yes += 1;
+        else no += 1;
+        votes.push(predRes);
+      }
+      var majority = yes > no ? 1 : 0;
+      var winCount = majority === 1 ? yes : no;
+      var share = winCount / FOREST.length;
+      return {
+        votes: votes,
+        yes: yes,
+        no: no,
+        total: FOREST.length,
+        majority: majority,
+        majorityLabel: majority === 1 ? 'Yes' : 'No',
+        winCount: winCount,
+        share: share,
+        sharePct: Math.round(share * 100),
+        yesPct: Math.round((yes / FOREST.length) * 100),
+        noPct: Math.round((no / FOREST.length) * 100)
+      };
+    }
+
+    // Pick a deterministic default day where the 7 trees clearly disagree (so voting shines!)
+    var DEFAULT_TRY_TEMP = SWAY_DEMO_TEMP;
+    var DEFAULT_TRY_WKND = SWAY_DEMO_WKND;
+    var CANDIDATE_DEFAULTS = [
+      { temp: 25.8, weekend: 1 },
+      { temp: 27.5, weekend: 0 },
+      { temp: 26.8, weekend: 0 },
+      { temp: 26.0, weekend: 1 },
+      { temp: 25.5, weekend: 1 },
+      { temp: 28.0, weekend: 0 },
+      { temp: 27.0, weekend: 0 }
+    ];
+    for (var cd = 0; cd < CANDIDATE_DEFAULTS.length; cd++) {
+      var candTally = tallyForest(CANDIDATE_DEFAULTS[cd].temp, CANDIDATE_DEFAULTS[cd].weekend);
+      if (candTally.yes >= 1 && candTally.no >= 1) {
+        DEFAULT_TRY_TEMP = CANDIDATE_DEFAULTS[cd].temp;
+        DEFAULT_TRY_WKND = CANDIDATE_DEFAULTS[cd].weekend;
+        break;
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Timeline definition (6 plain steps, pure function of t)
+    // ------------------------------------------------------------------
+    var STEPS = [
+      { id: 'p1_single', part: 1, pIdx: 1, pTotal: 2, start: 0.0,  end: 4.5,  caption: 'One tree asks two yes-or-no questions to guess sold out.' },
+      { id: 'p1_sway',   part: 1, pIdx: 2, pTotal: 2, start: 4.5,  end: 10.5, caption: 'Drop just two nearby days and the first cut jumps from ' + SPLIT_1_TEMP.toFixed(1) + '\u00b0C to ' + SWAY_SPLIT_1_TEMP.toFixed(1) + '\u00b0C.' },
+      { id: 'p2_draw',   part: 2, pIdx: 1, pTotal: 4, start: 10.5, end: 17.5, caption: 'Draw 40 days with repeats: some picked twice, some left out.' },
+      { id: 'p2_grow',   part: 2, pIdx: 2, pTotal: 4, start: 17.5, end: 22.5, caption: 'Grow 7 small trees from 7 random draws using the same Gini search.' },
+      { id: 'p2_walk',   part: 2, pIdx: 3, pTotal: 4, start: 22.5, end: 28.0, caption: 'One new day walks down every tree. Each tree casts a vote.' },
+      { id: 'p2_vote',   part: 2, pIdx: 4, pTotal: 4, start: 28.0, end: 32.0, caption: 'Majority wins — try changing temperature or weekend.' }
+    ];
+    var DURATION = STEPS[STEPS.length - 1].end; // 32.0
+
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    function lerp(a, b, u) {
+      return a + (b - a) * u;
+    }
+
+    function easeOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      var inv = 1 - x;
+      return 1 - inv * inv * inv;
+    }
+
+    function easeInOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+
+    function progress(t, a, b) {
+      return clamp((t - a) / (b - a), 0, 1);
+    }
+
+    function findStep(t) {
+      for (var i = 0; i < STEPS.length; i++) {
+        if (t < STEPS[i].end || i === STEPS.length - 1) {
+          return { step: STEPS[i], index: i };
+        }
+      }
+      return { step: STEPS[0], index: 0 };
+    }
+
+    function computeState(rawT, userTemp, userWknd) {
+      var t = clamp(rawT, 0, DURATION);
+      var found = findStep(t);
+      var step = found.step;
+
+      var showSingle = t < 10.5;
+      var showDraw = t >= 10.5 && t < 17.5;
+      var showForest = t >= 17.5;
+
+      // Single tree sway animation (in Part 1)
+      var swayAlpha = easeInOutCubic(progress(t, 5.2, 7.6));
+      var swayActive = t >= 4.5 && t < 10.5;
+
+      // Bootstrap draw progress for Tree 1 (40 picks)
+      var drawCount = showDraw ? Math.min(40, Math.floor(progress(t, 10.7, 16.4) * 40.0001)) : 0;
+      var drawU = showDraw ? progress(t, 10.7, 16.4) : 0;
+
+      // Grow 7 trees one by one
+      var growProgress = showForest ? progress(t, 17.6, 21.8) : 0;
+
+      // Walk & vote progress
+      var hasUserTry = userTemp !== null || userWknd !== null;
+      var wTemp = userTemp !== null ? userTemp : DEFAULT_TRY_TEMP;
+      var wWknd = userWknd !== null ? userWknd : DEFAULT_TRY_WKND;
+      var singleRes = swayAlpha >= 0.5
+        ? evalSingleTreeObj(SWAY_DEMO_TEMP, SWAY_DEMO_WKND, SWAY_SPLIT_1_TEMP, SWAY_COOL_STATS, SWAY_WKND_STATS, SWAY_WKDY_STATS)
+        : evalSingleTreeObj(SWAY_DEMO_TEMP, SWAY_DEMO_WKND, SPLIT_1_TEMP, COOL_STATS, WKND_STATS, WKDY_STATS);
+      var fullTally = tallyForest(wTemp, wWknd);
+
+      var walkerVisible = t >= 22.5;
+      var walkU = walkerVisible ? (hasUserTry ? 1 : progress(t, 22.7, 27.6)) : 0;
+
+      // Per-tree staggered walk phase (0 = not started, 0.5 = mid, 1 = voted!)
+      var treeStates = [];
+      var votedYes = 0;
+      var votedNo = 0;
+      var votedCount = 0;
+      var visibleTrees = 0;
+      for (var i = 0; i < NUM_TREES; i++) {
+        var appear = showForest ? (hasUserTry || t >= 22.0 ? 1 : easeOutCubic(progress(t, 17.6 + i * 0.45, 18.2 + i * 0.45))) : 0;
+        if (appear > 0.05) visibleTrees += 1;
+        var treeWalk = 0;
+        if (walkerVisible) {
+          treeWalk = hasUserTry ? 1 : progress(walkU, i * 0.08, i * 0.08 + 0.44);
+        }
+        var voted = walkerVisible && (hasUserTry || t >= 27.8 || treeWalk >= 0.96);
+        var voteObj = fullTally.votes[i];
+        if (voted) {
+          votedCount += 1;
+          if (voteObj.vote === 1) votedYes += 1;
+          else votedNo += 1;
+        }
+        treeStates.push({
+          appear: appear,
+          walk: treeWalk,
+          voted: voted,
+          voteObj: voteObj
+        });
+      }
+
+      var curMajority = votedYes > votedNo ? 1 : 0;
+      var curWin = votedCount > 0 ? (curMajority === 1 ? votedYes : votedNo) : 0;
+      var curSharePct = votedCount > 0 ? Math.round((curWin / votedCount) * 100) : 0;
+      var curYesPct = votedCount > 0 ? Math.round((votedYes / votedCount) * 100) : 0;
+      var curNoPct = votedCount > 0 ? Math.round((votedNo / votedCount) * 100) : 0;
+
+      // Top formula bar & meter text
+      var formula = { modeLabel: '1 tree', yesText: '0/1', noText: '1/1', answerText: 'No (100%)' };
+      var meterLabel = 'Tree mistakes';
+      var meterPct = 0;
+      var meterText = '';
+      var meterValueText = '';
+      var stageNote = '70+ cups = sold out';
+
+      if (showSingle) {
+        var sYes = singleRes.pred === 1 ? 1 : 0;
+        var sNo = sYes ? 0 : 1;
+        formula = {
+          modeLabel: swayAlpha >= 0.5 ? '1 tree (38d)' : '1 tree (40d)',
+          yesText: sYes + '/1',
+          noText: sNo + '/1',
+          answerText: singleRes.prediction + ' (' + singleRes.stats.predPct + '%)'
+        };
+        var activeMistakes = swayAlpha >= 0.5 ? SWAY_MISTAKES : SINGLE_MISTAKES;
+        var activeTotal = swayAlpha >= 0.5 ? SWAY_ROWS.length : DAYS.length;
+        meterLabel = 'Tree mistakes';
+        meterPct = clamp((activeMistakes / activeTotal) * 100, 0, 100);
+        meterText = activeMistakes + '/' + activeTotal;
+        meterValueText = activeMistakes + ' of ' + activeTotal + ' mistakes';
+        stageNote = swayAlpha >= 0.5
+          ? 'Cut shifted to ' + SWAY_SPLIT_1_TEMP.toFixed(1) + '\u00b0C'
+          : 'Cut: ' + SPLIT_1_TEMP.toFixed(1) + '\u00b0C \u00b7 70+ cups = sold out';
+      } else if (showDraw) {
+        var t1 = FOREST[0];
+        formula = {
+          modeLabel: '7 trees',
+          yesText: '0/7',
+          noText: '0/7',
+          answerText: 'drawing\u2026'
+        };
+        meterLabel = 'Tree 1 draw';
+        meterPct = (drawCount / 40) * 100;
+        meterText = drawCount + '/40 picks';
+        meterValueText = drawCount + ' of 40 picks drawn';
+        stageNote = drawCount === 40
+          ? t1.uniqueCount + ' used \u00b7 ' + t1.repeatDaysCount + ' dup \u00b7 ' + t1.leftOutCount + ' out'
+          : 'Seed ' + FOREST_SEED + ' \u00b7 with repeats';
+      } else if (!walkerVisible) {
+        formula = {
+          modeLabel: '7 trees',
+          yesText: '0/7',
+          noText: '0/7',
+          answerText: 'ready to vote'
+        };
+        meterLabel = 'Trees grown';
+        meterPct = (visibleTrees / NUM_TREES) * 100;
+        meterText = visibleTrees + '/' + NUM_TREES;
+        meterValueText = visibleTrees + ' of ' + NUM_TREES + ' trees grown';
+        stageNote = 'Same best Gini search per tree';
+      } else {
+        var allVoted = votedCount === NUM_TREES;
+        formula = {
+          modeLabel: allVoted ? '7 trees' : (votedCount + '/7 voted'),
+          yesText: votedYes + '/7',
+          noText: votedNo + '/7',
+          answerText: allVoted
+            ? (fullTally.majorityLabel + ' (' + fullTally.sharePct + '%)')
+            : (votedCount > 0 ? 'voting\u2026' : 'walking\u2026')
+        };
+        meterLabel = 'Majority share';
+        meterPct = votedCount > 0 ? curSharePct : 0;
+        meterText = votedCount > 0 ? (curWin + '/' + votedCount + ' (' + curSharePct + '%)') : '0/7';
+        meterValueText = votedCount > 0 ? (curSharePct + '% majority share') : '0 of 7 votes cast';
+        stageNote = wTemp.toFixed(1) + '\u00b0C \u00b7 ' + (wWknd ? 'Weekend' : 'Weekday');
+      }
+
+      return {
+        t: t,
+        step: step,
+        stepIndex: found.index,
+        part: step.part,
+        showSingle: showSingle,
+        showDraw: showDraw,
+        showForest: showForest,
+        swayAlpha: swayAlpha,
+        swayActive: swayActive,
+        drawCount: drawCount,
+        drawU: drawU,
+        growProgress: growProgress,
+        walkerVisible: walkerVisible,
+        walkU: walkU,
+        wTemp: wTemp,
+        wWknd: wWknd,
+        singleRes: singleRes,
+        treeStates: treeStates,
+        fullTally: fullTally,
+        votedYes: votedYes,
+        votedNo: votedNo,
+        votedCount: votedCount,
+        curMajority: curMajority,
+        curMajorityLabel: curMajority === 1 ? 'Yes' : 'No',
+        curWin: curWin,
+        curSharePct: curSharePct,
+        curYesPct: curYesPct,
+        curNoPct: curNoPct,
+        formula: formula,
+        meterLabel: meterLabel,
+        meterPct: meterPct,
+        meterText: meterText,
+        meterValueText: meterValueText,
+        stageNote: stageNote,
+        showTryRow: t >= 28.0
+      };
+    }
+
+    // ------------------------------------------------------------------
+    // 4. DOM references
+    // ------------------------------------------------------------------
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs, parent) {
+      var el = document.createElementNS(SVG_NS, tag);
+      if (attrs) {
+        var keys = Object.keys(attrs);
+        for (var i = 0; i < keys.length; i++) {
+          el.setAttribute(keys[i], String(attrs[keys[i]]));
+        }
+      }
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+
+    function elHtml(tag, className, text, parent) {
+      var el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined && text !== null) el.textContent = text;
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+
+    var partBtn1 = document.getElementById('part-btn-1');
+    var partBtn2 = document.getElementById('part-btn-2');
+    var valModeLabel = document.getElementById('val-mode-label');
+    var valYes = document.getElementById('val-yes');
+    var valNo = document.getElementById('val-no');
+    var valAnswer = document.getElementById('val-answer');
+    var captionEl = document.getElementById('caption');
+    var stepMetaEl = document.getElementById('step-meta');
+
+    var meterLabel = document.getElementById('meter-label');
+    var meterBar = document.getElementById('meter-bar');
+    var meterFill = document.getElementById('meter-fill');
+    var meterNum = document.getElementById('meter-num');
+    var legendWknd = document.getElementById('legend-wknd');
+    var legendBad = document.getElementById('legend-bad');
+    var legendOut = document.getElementById('legend-out');
+    var legendRepeat = document.getElementById('legend-repeat');
+    var legendWalker = document.getElementById('legend-walker');
+    var stageNote = document.getElementById('stage-note');
+
+    var sceneSingleWrap = document.getElementById('scene-single-wrap');
+    var sceneSingle = document.getElementById('scene-single');
+    var swayBar = document.getElementById('sway-bar');
+    var swayFullChip = document.getElementById('sway-full-chip');
+    var swayDropChip = document.getElementById('sway-drop-chip');
+    var swayFlipChip = document.getElementById('sway-flip-chip');
+
+    var sceneDrawWrap = document.getElementById('scene-draw-wrap');
+    var sceneDraw = document.getElementById('scene-draw');
+
+    var forestPanel = document.getElementById('forest-panel');
+    var treesGrid = document.getElementById('trees-grid');
+    var tallyYesEl = document.getElementById('tally-yes');
+    var tallyNoEl = document.getElementById('tally-no');
+    var tallyWinnerEl = document.getElementById('tally-winner');
+    var tallySlotsEl = document.getElementById('tally-slots');
+
+    var btnPrev = document.getElementById('btn-prev');
+    var btnPlay = document.getElementById('btn-play');
+    var btnNext = document.getElementById('btn-next');
+    var btnRestart = document.getElementById('btn-restart');
+    var scrubber = document.getElementById('scrubber');
+    var timeLabel = document.getElementById('time-label');
+
+    var tryRow = document.getElementById('try-row');
+    var tempSlider = document.getElementById('temp-slider');
+    var btnWkdy = document.getElementById('btn-wkdy');
+    var btnWknd = document.getElementById('btn-wknd');
+    var tryReadout = document.getElementById('try-readout');
+
+    // Fill static sway comparison chips from real computed math
+    swayFullChip.textContent = 'All 40: cut ' + SPLIT_1_TEMP.toFixed(1) + '\u00b0C';
+    swayDropChip.textContent = 'Drop 2 days: cut ' + SWAY_SPLIT_1_TEMP.toFixed(1) + '\u00b0C';
+    swayFlipChip.textContent = SWAY_DEMO_TEMP.toFixed(1) + '\u00b0C Wknd: '
+      + SWAY_FULL_DEMO.prediction + ' \u2192 ' + SWAY_DROP_DEMO.prediction;
+
+    // ------------------------------------------------------------------
+    // 5. Scene A: Single tree + sway (#scene-single)
+    // ------------------------------------------------------------------
+    var singleTreeLayer = svgEl('g', { id: 'single-tree-layer' }, sceneSingle);
+    var br1Cool = svgEl('path', { fill: 'none', stroke: 'var(--mlm-branch)', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, singleTreeLayer);
+    var br1Warm = svgEl('path', { fill: 'none', stroke: 'var(--mlm-branch)', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, singleTreeLayer);
+    var br2Wknd = svgEl('path', { fill: 'none', stroke: 'var(--mlm-branch)', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, singleTreeLayer);
+    var br2Wkdy = svgEl('path', { fill: 'none', stroke: 'var(--mlm-branch)', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, singleTreeLayer);
+
+    var boxRoot = svgEl('rect', { id: 'box-root', rx: 11, ry: 11, fill: 'var(--site-surface)', stroke: 'var(--mlm-node-border)', 'stroke-width': 1.5 }, singleTreeLayer);
+    var rootTitle = svgEl('text', { id: 'root-title', 'font-family': 'var(--site-f-body)', 'font-weight': 700, fill: 'var(--site-ink)', 'text-anchor': 'middle' }, singleTreeLayer);
+    var rootSub = svgEl('text', { id: 'root-sub', 'font-family': 'var(--site-f-mono)', 'font-weight': 500, fill: 'var(--site-muted)', 'text-anchor': 'middle' }, singleTreeLayer);
+
+    var boxCool = svgEl('rect', { id: 'box-cool', rx: 12, ry: 12, fill: 'var(--site-surface)', stroke: 'var(--mlm-no-stroke)', 'stroke-width': 1.5 }, singleTreeLayer);
+    var coolTitle = svgEl('text', { id: 'cool-title', 'font-family': 'var(--site-f-body)', 'font-weight': 700, fill: 'var(--site-ink)' }, singleTreeLayer);
+    var coolBadgeBg = svgEl('rect', { id: 'badge-cool-bg', rx: 6, ry: 6, fill: 'var(--mlm-no-soft)' }, singleTreeLayer);
+    var coolBadgeText = svgEl('text', { id: 'badge-cool-text', 'font-family': 'var(--site-f-mono)', 'font-weight': 600, fill: 'var(--mlm-no)', 'text-anchor': 'middle' }, singleTreeLayer);
+    var coolSub = svgEl('text', { id: 'cool-sub', 'font-family': 'var(--site-f-mono)', 'font-weight': 500, fill: 'var(--site-muted)' }, singleTreeLayer);
+
+    var boxWarm = svgEl('rect', { id: 'box-warm', rx: 12, ry: 12, fill: 'var(--site-surface)', stroke: 'var(--mlm-yes-stroke)', 'stroke-width': 1.5 }, singleTreeLayer);
+    var warmTitle = svgEl('text', { id: 'warm-title', 'font-family': 'var(--site-f-body)', 'font-weight': 700, fill: 'var(--site-ink)', 'text-anchor': 'middle' }, singleTreeLayer);
+    warmTitle.textContent = 'Weekend?';
+    var warmSub = svgEl('text', { id: 'warm-sub', 'font-family': 'var(--site-f-mono)', 'font-weight': 500, fill: 'var(--site-muted)', 'text-anchor': 'middle' }, singleTreeLayer);
+
+    var boxWknd = svgEl('rect', { id: 'box-wknd', rx: 12, ry: 12, fill: 'var(--site-surface)', stroke: 'var(--mlm-yes-stroke)', 'stroke-width': 1.5 }, singleTreeLayer);
+    var wkndTitle = svgEl('text', { id: 'wknd-title', 'font-family': 'var(--site-f-body)', 'font-weight': 700, fill: 'var(--site-ink)' }, singleTreeLayer);
+    wkndTitle.textContent = 'Weekend';
+    var wkndBadgeBg = svgEl('rect', { id: 'badge-wknd-bg', rx: 6, ry: 6, fill: 'var(--mlm-yes-soft)' }, singleTreeLayer);
+    var wkndBadgeText = svgEl('text', { id: 'badge-wknd-text', 'font-family': 'var(--site-f-mono)', 'font-weight': 600, fill: 'var(--mlm-yes)', 'text-anchor': 'middle' }, singleTreeLayer);
+    var wkndSub = svgEl('text', { id: 'wknd-sub', 'font-family': 'var(--site-f-mono)', 'font-weight': 500, fill: 'var(--site-muted)' }, singleTreeLayer);
+
+    var boxWkdy = svgEl('rect', { id: 'box-wkdy', rx: 12, ry: 12, fill: 'var(--site-surface)', stroke: 'var(--mlm-no-stroke)', 'stroke-width': 1.5 }, singleTreeLayer);
+    var wkdyTitle = svgEl('text', { id: 'wkdy-title', 'font-family': 'var(--site-f-body)', 'font-weight': 700, fill: 'var(--site-ink)' }, singleTreeLayer);
+    wkdyTitle.textContent = 'Weekday';
+    var wkdyBadgeBg = svgEl('rect', { id: 'badge-wkdy-bg', rx: 6, ry: 6, fill: 'var(--mlm-no-soft)' }, singleTreeLayer);
+    var wkdyBadgeText = svgEl('text', { id: 'badge-wkdy-text', 'font-family': 'var(--site-f-mono)', 'font-weight': 600, fill: 'var(--mlm-no)', 'text-anchor': 'middle' }, singleTreeLayer);
+    var wkdySub = svgEl('text', { id: 'wkdy-sub', 'font-family': 'var(--site-f-mono)', 'font-weight': 500, fill: 'var(--site-muted)' }, singleTreeLayer);
+
+    // Persistent 40 rings + 40 dots inside #scene-single
+    var singleWkndRingsLayer = svgEl('g', { id: 'single-wknd-rings' }, sceneSingle);
+    var singleBadRingsLayer = svgEl('g', { id: 'single-bad-rings' }, sceneSingle);
+    var singleDotsLayer = svgEl('g', { id: 'dots-layer' }, sceneSingle);
+
+    var singleWkndRings = DAYS.map(function (d) {
+      return svgEl('circle', { class: 'wknd-ring', 'data-id': d.id, r: 7, fill: 'none', stroke: 'var(--mlm-wknd-ring)', 'stroke-width': 2 }, singleWkndRingsLayer);
+    });
+    var singleBadRings = DAYS.map(function (d) {
+      return svgEl('circle', { class: 'bad-ring', 'data-id': d.id, r: 7.5, fill: 'none', stroke: 'var(--mlm-bad)', 'stroke-width': 2, 'stroke-dasharray': '3 2' }, singleBadRingsLayer);
+    });
+    var singleDots = DAYS.map(function (d) {
+      var c = svgEl('circle', { class: 'dot', 'data-id': d.id, r: 5.2, 'stroke-width': 1.25 }, singleDotsLayer);
+      var title = svgEl('title', null, c);
+      title.textContent = 'Day ' + d.id.slice(1) + ': ' + d.temp.toFixed(1) + '\u00b0C, ' + d.cups + ' cups'
+        + (d.soldOut ? ' (sold out)' : '')
+        + (d.weekend ? ' \u00b7 weekend' : ' \u00b7 weekday');
+      return c;
+    });
+
+    // Branch pills painted above dots so dots never cover branch labels
+    var singlePillsLayer = svgEl('g', { id: 'single-pills-layer' }, sceneSingle);
+    var br1CoolBg = svgEl('rect', { rx: 6, ry: 6, fill: 'var(--site-surface)', stroke: 'var(--mlm-node-border)', 'stroke-width': 1 }, singlePillsLayer);
+    var br1CoolTxt = svgEl('text', { id: 'br1-cool-text', 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-ink)', 'text-anchor': 'middle' }, singlePillsLayer);
+    var br1WarmBg = svgEl('rect', { rx: 6, ry: 6, fill: 'var(--site-surface)', stroke: 'var(--mlm-node-border)', 'stroke-width': 1 }, singlePillsLayer);
+    var br1WarmTxt = svgEl('text', { id: 'br1-warm-text', 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-ink)', 'text-anchor': 'middle' }, singlePillsLayer);
+    var br2WkndBg = svgEl('rect', { rx: 6, ry: 6, fill: 'var(--site-surface)', stroke: 'var(--mlm-node-border)', 'stroke-width': 1 }, singlePillsLayer);
+    var br2WkndTxt = svgEl('text', { id: 'br2-wknd-text', 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--mlm-wknd)', 'text-anchor': 'middle' }, singlePillsLayer);
+    br2WkndTxt.textContent = 'Yes';
+    var br2WkdyBg = svgEl('rect', { rx: 6, ry: 6, fill: 'var(--site-surface)', stroke: 'var(--mlm-node-border)', 'stroke-width': 1 }, singlePillsLayer);
+    var br2WkdyTxt = svgEl('text', { id: 'br2-wkdy-text', 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'middle' }, singlePillsLayer);
+    br2WkdyTxt.textContent = 'No';
+
+    // ------------------------------------------------------------------
+    // 6. Scene B: Bootstrap draw with repeats (#scene-draw)
+    // ------------------------------------------------------------------
+    var drawPoolRect = svgEl('rect', { rx: 12, ry: 12, fill: 'var(--site-surface-2)', stroke: 'var(--site-line)', 'stroke-width': 1.2 }, sceneDraw);
+    var drawTrayRect = svgEl('rect', { rx: 12, ry: 12, fill: 'var(--site-surface-2)', stroke: 'var(--site-line)', 'stroke-width': 1.2 }, sceneDraw);
+    var drawPoolTitle = svgEl('text', { id: 'draw-pool-title', 'font-family': 'var(--site-f-body)', 'font-size': 12, 'font-weight': 700, fill: 'var(--site-ink)', 'text-anchor': 'start' }, sceneDraw);
+    drawPoolTitle.textContent = 'All 40 days';
+    var drawPoolSub = svgEl('text', { id: 'draw-pool-sub', 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 500, fill: 'var(--site-muted)', 'text-anchor': 'end' }, sceneDraw);
+    var drawTrayTitle = svgEl('text', { id: 'draw-tray-title', 'font-family': 'var(--site-f-body)', 'font-size': 12, 'font-weight': 700, fill: 'var(--site-ink)', 'text-anchor': 'start' }, sceneDraw);
+    drawTrayTitle.textContent = 'Tree 1 draw';
+    var drawTraySub = svgEl('text', { id: 'draw-tray-sub', 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 500, fill: 'var(--site-muted)', 'text-anchor': 'end' }, sceneDraw);
+
+    var drawArrowGroup = svgEl('g', { id: 'draw-arrow-group' }, sceneDraw);
+    var drawArrowLine = svgEl('line', { stroke: 'var(--site-accent)', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, drawArrowGroup);
+    var drawArrowHead = svgEl('path', { fill: 'none', stroke: 'var(--site-accent)', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, drawArrowGroup);
+    var drawArrowLbl = svgEl('text', { id: 'draw-arrow-lbl', 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-accent)', 'text-anchor': 'middle' }, drawArrowGroup);
+    drawArrowLbl.textContent = '40 picks';
+
+    var drawPoolDotsLayer = svgEl('g', { id: 'draw-pool-dots' }, sceneDraw);
+    var drawPoolBadgesLayer = svgEl('g', { id: 'draw-pool-badges' }, sceneDraw);
+    var drawTraySlotsLayer = svgEl('g', { id: 'draw-tray-slots' }, sceneDraw);
+
+    var poolDotItems = DAYS.map(function (d) {
+      var halo = svgEl('circle', { r: 10, fill: 'none', stroke: 'var(--site-accent)', 'stroke-width': 2 }, drawPoolDotsLayer);
+      var wk = svgEl('circle', { r: 8, fill: 'none', stroke: 'var(--mlm-wknd-ring)', 'stroke-width': 1.8 }, drawPoolDotsLayer);
+      var dot = svgEl('circle', { r: 6.5, 'stroke-width': 1.4 }, drawPoolDotsLayer);
+      var bg = svgEl('rect', { rx: 5, ry: 5, fill: 'var(--site-surface)', stroke: 'var(--site-accent)', 'stroke-width': 1 }, drawPoolBadgesLayer);
+      var txt = svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-accent)', 'text-anchor': 'middle' }, drawPoolBadgesLayer);
+      return { day: d, halo: halo, wk: wk, dot: dot, bg: bg, txt: txt };
+    });
+
+    var traySlotItems = [];
+    for (var ts = 0; ts < 40; ts++) {
+      var sHalo = svgEl('circle', { r: 9.5, fill: 'none', stroke: 'var(--site-accent)', 'stroke-width': 2 }, drawTraySlotsLayer);
+      var sDot = svgEl('circle', { r: 6, fill: 'var(--site-surface)', stroke: 'var(--mlm-node-border)', 'stroke-width': 1.2 }, drawTraySlotsLayer);
+      var sWk = svgEl('circle', { r: 8, fill: 'none', stroke: 'var(--mlm-wknd-ring)', 'stroke-width': 1.6 }, drawTraySlotsLayer);
+      traySlotItems.push({ halo: sHalo, dot: sDot, wk: sWk });
+    }
+
+    var drawFlyDot = svgEl('circle', { id: 'draw-fly-dot', r: 7, fill: 'var(--site-accent)', stroke: 'var(--site-surface)', 'stroke-width': 2 }, sceneDraw);
+
+    // ------------------------------------------------------------------
+    // 7. Scene C: Build 7 mini-tree cards & 7 tally slots in HTML + inline SVG lines
+    // ------------------------------------------------------------------
+    function fmtSplitQ(split) {
+      if (!split) return 'Leaf';
+      return split.feature === 'temp'
+        ? ('>' + split.threshold.toFixed(1) + '\u00b0?')
+        : 'Wknd?';
+    }
+
+    function fmtCond(split, side) {
+      if (split.feature === 'temp') {
+        return side === 'left'
+          ? ('\u2264' + split.threshold.toFixed(1) + '\u00b0')
+          : ('>' + split.threshold.toFixed(1) + '\u00b0');
+      }
+      return side === 'left' ? 'Wknd' : 'Wkdy';
+    }
+
+    function makeConnector(mode, splitSide) {
+      var svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', 'mlm-conn');
+      svg.setAttribute('viewBox', '0 0 100 18');
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.setAttribute('aria-hidden', 'true');
+      var sx = mode === 'top' ? 50 : (splitSide === 'left' ? 24.5 : 75.5);
+      var pL = svgEl('path', {
+        d: 'M' + sx + ',0 L' + sx + ',9 L24.5,9 L24.5,18',
+        fill: 'none',
+        stroke: 'var(--mlm-branch)',
+        'stroke-width': 1.8,
+        'vector-effect': 'non-scaling-stroke'
+      }, svg);
+      var pR = svgEl('path', {
+        d: 'M' + sx + ',0 L' + sx + ',9 L75.5,9 L75.5,18',
+        fill: 'none',
+        stroke: 'var(--mlm-branch)',
+        'stroke-width': 1.8,
+        'vector-effect': 'non-scaling-stroke'
+      }, svg);
+      return { svg: svg, left: pL, right: pR };
+    }
+
+    var treeCardRefs = [];
+    var tallySlotRefs = [];
+
+    for (var fi = 0; fi < FOREST.length; fi++) {
+      var tree = FOREST[fi];
+      var card = elHtml('article', 'mlm-tree-card', null, treesGrid);
+      card.setAttribute('data-tree', tree.id);
+
+      var head = elHtml('div', 'mlm-tree-head', null, card);
+      elHtml('span', 'mlm-tree-name', tree.label, head);
+      elHtml('span', 'mlm-tree-uniq', tree.uniqueCount + '/40', head);
+      var drawSummary = elHtml(
+        'div',
+        'mlm-tree-draw',
+        tree.leftOutCount + ' out \u00b7 ' + tree.repeatDaysCount + ' dup',
+        card
+      );
+      drawSummary.title = tree.uniqueCount + ' unique days, ' + tree.repeatDaysCount + ' repeated days, ' + tree.leftOutCount + ' left out';
+
+      var body = elHtml('div', 'mlm-tree-body', null, card);
+      var rootEl = elHtml('div', 'mlm-node', null, body);
+      elHtml('span', 'mlm-node-q', fmtSplitQ(tree.root.split), rootEl);
+
+      var conn1 = null;
+      var leftEl = null;
+      var rightEl = null;
+      var conn2 = null;
+      var grandLeftEl = null;
+      var grandRightEl = null;
+      var depth2Side = null;
+
+      if (!tree.root.isLeaf && tree.root.split) {
+        conn1 = makeConnector('top', null);
+        body.appendChild(conn1.svg);
+
+        var row1 = elHtml('div', 'mlm-node-row', null, body);
+
+        function buildChildBox(node, side, parentSplit) {
+          var box = elHtml('div', 'mlm-node', null, row1);
+          elHtml('span', 'mlm-node-cond', fmtCond(parentSplit, side), box);
+          if (node.isLeaf) {
+            box.classList.add(node.stats.pred === 1 ? 'is-leaf-yes' : 'is-leaf-no');
+            elHtml('span', 'mlm-node-pred', node.stats.predLabel + ' ' + node.stats.predPct + '%', box);
+            elHtml('span', 'mlm-node-cnt', node.stats.yes + 'Y\u00b7' + node.stats.no + 'N', box);
+          } else {
+            elHtml('span', 'mlm-node-q', fmtSplitQ(node.split), box);
+          }
+          return box;
+        }
+
+        leftEl = buildChildBox(tree.root.left, 'left', tree.root.split);
+        rightEl = buildChildBox(tree.root.right, 'right', tree.root.split);
+
+        if (!tree.root.left.isLeaf || !tree.root.right.isLeaf) {
+          depth2Side = !tree.root.left.isLeaf ? 'left' : 'right';
+          var splitNode = depth2Side === 'left' ? tree.root.left : tree.root.right;
+          conn2 = makeConnector('sub', depth2Side);
+          body.appendChild(conn2.svg);
+          var row2 = elHtml('div', 'mlm-node-row', null, body);
+
+          function buildGrandBox(gNode, side, gSplit) {
+            var box = elHtml('div', 'mlm-node ' + (gNode.stats.pred === 1 ? 'is-leaf-yes' : 'is-leaf-no'), null, row2);
+            elHtml('span', 'mlm-node-cond', fmtCond(gSplit, side), box);
+            elHtml('span', 'mlm-node-pred', gNode.stats.predLabel + ' ' + gNode.stats.predPct + '%', box);
+            elHtml('span', 'mlm-node-cnt', gNode.stats.yes + 'Y\u00b7' + gNode.stats.no + 'N', box);
+            return box;
+          }
+
+          grandLeftEl = buildGrandBox(splitNode.left, 'left', splitNode.split);
+          grandRightEl = buildGrandBox(splitNode.right, 'right', splitNode.split);
+        }
+      }
+
+      var voteEl = elHtml('div', 'mlm-tree-vote', 'Vote: \u2014', card);
+      voteEl.setAttribute('data-vote-tree', tree.id);
+
+      treeCardRefs.push({
+        card: card,
+        rootEl: rootEl,
+        conn1: conn1,
+        leftEl: leftEl,
+        rightEl: rightEl,
+        depth2Side: depth2Side,
+        conn2: conn2,
+        grandLeftEl: grandLeftEl,
+        grandRightEl: grandRightEl,
+        voteEl: voteEl
+      });
+
+      var slot = elHtml('div', 'mlm-vote-slot', null, tallySlotsEl);
+      slot.setAttribute('data-slot-tree', tree.id);
+      var sLbl = elHtml('span', 'mlm-vote-slot-lbl', tree.shortLabel, slot);
+      var sVal = elHtml('span', 'mlm-vote-slot-val', '\u2014', slot);
+      tallySlotRefs.push({ slot: slot, lbl: sLbl, val: sVal });
+    }
+
+    // ------------------------------------------------------------------
+    // 8. Responsive SVG geometry (scale always 1.0 so >= 11px is exact!)
+    // ------------------------------------------------------------------
+    var singleGeom = { w: 0, h: 0, compact: false, tree: null };
+    var drawGeom = { w: 0, h: 0, compact: false, poolPts: [], trayPts: [] };
+
+    function setRect(el, x, y, w, h) {
+      el.setAttribute('x', x.toFixed(1));
+      el.setAttribute('y', y.toFixed(1));
+      el.setAttribute('width', Math.max(0, w).toFixed(1));
+      el.setAttribute('height', Math.max(0, h).toFixed(1));
+    }
+
+    function gridPos(box, index, nCount, cols, dx, dy, topOffset) {
+      var col = index % cols;
+      var row = Math.floor(index / cols);
+      var rowStart = row * cols;
+      var inThisRow = Math.min(cols, nCount - rowStart);
+      var rowW = (inThisRow - 1) * dx;
+      var cx = box.x + box.w / 2 - rowW / 2 + col * dx;
+      var cy = box.y + topOffset + row * dy;
+      return { x: cx, y: cy };
+    }
+
+    function ensureSingleGeom() {
+      var rect = sceneSingleWrap.getBoundingClientRect();
+      var w = Math.round(rect.width);
+      var h = Math.round(rect.height);
+      if (w < 100 || h < 100) return;
+      if (w === singleGeom.w && h === singleGeom.h && singleGeom.tree) return;
+
+      var compact = w < 520;
+      singleGeom.w = w;
+      singleGeom.h = h;
+      singleGeom.compact = compact;
+
+      sceneSingle.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      sceneSingle.setAttribute('width', String(w));
+      sceneSingle.setAttribute('height', String(h));
+
+      var T;
+      if (compact) {
+        var root = { x: Math.round((w - 200) / 2), y: 10, w: 200, h: 44 };
+        var cool = { x: 10, y: 86, w: Math.round((w - 34) * 0.48), h: 104 };
+        var warmNode = { x: cool.x + cool.w + 14, y: 86, w: w - (cool.x + cool.w + 14) - 10, h: 46 };
+        var wkndW = Math.round((w - 34) * 0.59);
+        var wknd = { x: 10, y: 218, w: wkndW, h: 98 };
+        var wkdy = { x: wknd.x + wknd.w + 14, y: 218, w: w - (wknd.x + wknd.w + 14) - 10, h: 98 };
+        T = {
+          root: root, cool: cool, warmNode: warmNode, wknd: wknd, wkdy: wkdy,
+          dotR: 3.3,
+          coolGrid: { cols: 6, dx: 18, dy: 14, top: 50 },
+          wkndGrid: { cols: 6, dx: 20, dy: 14, top: 52 },
+          wkdyGrid: { cols: 2, dx: 24, dy: 13, top: 48 },
+          busY: 203
+        };
+      } else {
+        var sidePad = Math.max(24, Math.round(w * 0.04));
+        var innerW = w - sidePad * 2;
+        var rootW = clamp(Math.round(innerW * 0.25), 220, 280);
+        var rootH = 50;
+        var rootX = Math.round(w / 2 - rootW / 2);
+        var rootY = 12;
+        var row1Y = 92;
+        var boxH = Math.min(118, Math.max(106, Math.round((h - 132) * 0.5)));
+        var coolW = Math.round(innerW * 0.36);
+        var warmGap = Math.round(innerW * 0.06);
+        var warmW = Math.round(innerW * 0.38);
+        var pairW = coolW + warmGap + warmW;
+        var coolX = Math.round(w / 2 - pairW / 2);
+        var warmNodeH = 52;
+        var row2Y = Math.max(row1Y + warmNodeH + 46, h - boxH - 12);
+        var wkndW = Math.round(innerW * 0.33);
+        var wkdyW = Math.round(innerW * 0.23);
+        var leafGap = Math.max(22, Math.round(innerW * 0.025));
+        var wkndX = Math.max(coolX + coolW + 24, Math.min(coolX + coolW + 24, w - sidePad - wkndW - leafGap - wkdyW));
+        var wkdyX = wkndX + wkndW + leafGap;
+        if (wkdyX + wkdyW > w - sidePad) {
+          var scale = (w - sidePad - wkndX - leafGap) / (wkndW + wkdyW);
+          wkndW = Math.round(wkndW * scale);
+          wkdyW = Math.round(wkdyW * scale);
+          wkdyX = wkndX + wkndW + leafGap;
+        }
+        var warmCenter = (wkndX + wkdyX + wkdyW) / 2;
+        var warmNodeW = clamp(Math.round(innerW * 0.23), 205, 255);
+        var warmNodeX = Math.round(clamp(warmCenter - warmNodeW / 2, coolX + coolW + 24, w - sidePad - warmNodeW));
+        T = {
+          root: { x: rootX, y: rootY, w: rootW, h: rootH },
+          cool: { x: coolX, y: row1Y, w: coolW, h: boxH },
+          warmNode: { x: warmNodeX, y: row1Y, w: warmNodeW, h: warmNodeH },
+          wknd: { x: wkndX, y: row2Y, w: wkndW, h: boxH },
+          wkdy: { x: wkdyX, y: row2Y, w: wkdyW, h: boxH },
+          dotR: 5.2,
+          coolGrid: { cols: 11, dx: Math.min(24, (coolW - 44) / 10), dy: 20, top: 64 },
+          wkndGrid: { cols: 8, dx: Math.min(24, (wkndW - 44) / 7), dy: 20, top: 64 },
+          wkdyGrid: { cols: 4, dx: 24, dy: 20, top: 70 },
+          busY: Math.round((row1Y + warmNodeH + row2Y) / 2)
+        };
+      }
+      singleGeom.tree = T;
+
+      setRect(boxRoot, T.root.x, T.root.y, T.root.w, T.root.h);
+      rootTitle.setAttribute('font-size', compact ? 11.5 : 13);
+      rootTitle.setAttribute('x', T.root.x + T.root.w / 2);
+      rootTitle.setAttribute('y', T.root.y + (compact ? 18 : 21));
+      rootSub.setAttribute('font-size', 11);
+      rootSub.setAttribute('x', T.root.x + T.root.w / 2);
+      rootSub.setAttribute('y', T.root.y + (compact ? 35 : 39));
+
+      setRect(boxCool, T.cool.x, T.cool.y, T.cool.w, T.cool.h);
+      coolTitle.setAttribute('font-size', compact ? 11.5 : 13);
+      coolTitle.setAttribute('x', T.cool.x + (compact ? 10 : 14));
+      coolTitle.setAttribute('y', T.cool.y + (compact ? 19 : 22));
+      var cbW = compact ? 64 : 84;
+      setRect(coolBadgeBg, T.cool.x + T.cool.w - cbW - (compact ? 8 : 12), T.cool.y + (compact ? 6 : 8), cbW, 20);
+      coolBadgeText.setAttribute('font-size', 11);
+      coolBadgeText.setAttribute('x', T.cool.x + T.cool.w - cbW / 2 - (compact ? 8 : 12));
+      coolBadgeText.setAttribute('y', T.cool.y + (compact ? 20 : 22));
+      coolSub.setAttribute('font-size', 11);
+      coolSub.setAttribute('x', T.cool.x + (compact ? 10 : 14));
+      coolSub.setAttribute('y', T.cool.y + (compact ? 36 : 41));
+
+      setRect(boxWarm, T.warmNode.x, T.warmNode.y, T.warmNode.w, T.warmNode.h);
+      warmTitle.setAttribute('font-size', compact ? 11.5 : 13);
+      warmTitle.setAttribute('x', T.warmNode.x + T.warmNode.w / 2);
+      warmTitle.setAttribute('y', T.warmNode.y + (compact ? 18 : 22));
+      warmSub.setAttribute('font-size', 11);
+      warmSub.setAttribute('x', T.warmNode.x + T.warmNode.w / 2);
+      warmSub.setAttribute('y', T.warmNode.y + (compact ? 35 : 40));
+
+      setRect(boxWknd, T.wknd.x, T.wknd.y, T.wknd.w, T.wknd.h);
+      wkndTitle.setAttribute('font-size', compact ? 11.5 : 13);
+      wkndTitle.setAttribute('x', T.wknd.x + (compact ? 10 : 14));
+      wkndTitle.setAttribute('y', T.wknd.y + (compact ? 19 : 22));
+      var wbW = compact ? 74 : 90;
+      setRect(wkndBadgeBg, T.wknd.x + T.wknd.w - wbW - (compact ? 8 : 12), T.wknd.y + (compact ? 6 : 8), wbW, 20);
+      wkndBadgeText.setAttribute('font-size', 11);
+      wkndBadgeText.setAttribute('x', T.wknd.x + T.wknd.w - wbW / 2 - (compact ? 8 : 12));
+      wkndBadgeText.setAttribute('y', T.wknd.y + (compact ? 20 : 22));
+      wkndSub.setAttribute('font-size', 11);
+      wkndSub.setAttribute('x', T.wknd.x + (compact ? 10 : 14));
+      wkndSub.setAttribute('y', T.wknd.y + (compact ? 36 : 41));
+
+      setRect(boxWkdy, T.wkdy.x, T.wkdy.y, T.wkdy.w, T.wkdy.h);
+      wkdyTitle.setAttribute('font-size', compact ? 11.5 : 13);
+      wkdySub.setAttribute('font-size', 11);
+      wkdyBadgeText.setAttribute('font-size', 11);
+      if (compact) {
+        wkdyTitle.setAttribute('text-anchor', 'middle');
+        wkdyTitle.setAttribute('x', T.wkdy.x + T.wkdy.w / 2);
+        wkdyTitle.setAttribute('y', T.wkdy.y + 19);
+        wkdySub.setAttribute('text-anchor', 'middle');
+        wkdySub.setAttribute('x', T.wkdy.x + T.wkdy.w / 2);
+        wkdySub.setAttribute('y', T.wkdy.y + 35);
+        var dbW = 72;
+        setRect(wkdyBadgeBg, T.wkdy.x + (T.wkdy.w - dbW) / 2, T.wkdy.y + T.wkdy.h - 24, dbW, 19);
+        wkdyBadgeText.setAttribute('x', T.wkdy.x + T.wkdy.w / 2);
+        wkdyBadgeText.setAttribute('y', T.wkdy.y + T.wkdy.h - 11);
+      } else {
+        wkdyTitle.setAttribute('text-anchor', 'start');
+        wkdyTitle.setAttribute('x', T.wkdy.x + 14);
+        wkdyTitle.setAttribute('y', T.wkdy.y + 22);
+        var wdW = 76;
+        setRect(wkdyBadgeBg, T.wkdy.x + T.wkdy.w - wdW - 12, T.wkdy.y + 8, wdW, 20);
+        wkdyBadgeText.setAttribute('x', T.wkdy.x + T.wkdy.w - wdW / 2 - 12);
+        wkdyBadgeText.setAttribute('y', T.wkdy.y + 22);
+        wkdySub.setAttribute('text-anchor', 'start');
+        wkdySub.setAttribute('x', T.wkdy.x + 14);
+        wkdySub.setAttribute('y', T.wkdy.y + 41);
+      }
+
+      var rCx = T.root.x + T.root.w / 2;
+      var rBot = T.root.y + T.root.h;
+      var cCx = T.cool.x + T.cool.w / 2;
+      var wnCx = T.warmNode.x + T.warmNode.w / 2;
+      var wnBot = T.warmNode.y + T.warmNode.h;
+      var wkCx = T.wknd.x + T.wknd.w / 2;
+      var wdCx = T.wkdy.x + T.wkdy.w / 2;
+      var br1MidY = Math.round((rBot + T.cool.y) / 2);
+      br1Cool.setAttribute('d', 'M' + rCx + ',' + rBot + ' L' + rCx + ',' + br1MidY + ' L' + cCx + ',' + br1MidY + ' L' + cCx + ',' + T.cool.y);
+      br1Warm.setAttribute('d', 'M' + rCx + ',' + rBot + ' L' + rCx + ',' + br1MidY + ' L' + wnCx + ',' + br1MidY + ' L' + wnCx + ',' + T.warmNode.y);
+      br2Wknd.setAttribute('d', 'M' + wnCx + ',' + wnBot + ' L' + wnCx + ',' + T.busY + ' L' + wkCx + ',' + T.busY + ' L' + wkCx + ',' + T.wknd.y);
+      br2Wkdy.setAttribute('d', 'M' + wnCx + ',' + wnBot + ' L' + wnCx + ',' + T.busY + ' L' + wdCx + ',' + T.busY + ' L' + wdCx + ',' + T.wkdy.y);
+
+      var b1pW = compact ? 64 : 88;
+      var b1CoolPx = compact ? Math.round((cCx + rCx) / 2 - 4) : Math.round((cCx + rCx) / 2);
+      var b1WarmPx = compact ? Math.round((rCx + wnCx) / 2 + 4) : Math.round((rCx + wnCx) / 2);
+      setRect(br1CoolBg, b1CoolPx - b1pW / 2, br1MidY - 9, b1pW, 18);
+      br1CoolTxt.setAttribute('x', b1CoolPx);
+      br1CoolTxt.setAttribute('y', br1MidY + 4);
+      setRect(br1WarmBg, b1WarmPx - b1pW / 2, br1MidY - 9, b1pW, 18);
+      br1WarmTxt.setAttribute('x', b1WarmPx);
+      br1WarmTxt.setAttribute('y', br1MidY + 4);
+
+      var b2W = compact ? 42 : 48;
+      var b2WkndPx = compact ? Math.round((wkCx + wnCx) / 2 - 10) : Math.round((wkCx + wnCx) / 2);
+      var b2WkdyPx = compact ? wdCx : Math.round((wnCx + wdCx) / 2);
+      setRect(br2WkndBg, b2WkndPx - b2W / 2, T.busY - 9, b2W, 18);
+      br2WkndTxt.setAttribute('x', b2WkndPx);
+      br2WkndTxt.setAttribute('y', T.busY + 4);
+      setRect(br2WkdyBg, b2WkdyPx - b2W / 2, T.busY - 9, b2W, 18);
+      br2WkdyTxt.setAttribute('x', b2WkdyPx);
+      br2WkdyTxt.setAttribute('y', T.busY + 4);
+    }
+
+    function ensureDrawGeom() {
+      var rect = sceneDrawWrap.getBoundingClientRect();
+      var w = Math.round(rect.width);
+      var h = Math.round(rect.height);
+      if (w < 100 || h < 100) return;
+      if (w === drawGeom.w && h === drawGeom.h && drawGeom.poolPts.length === 40) return;
+
+      var compact = w < 640;
+      drawGeom.w = w;
+      drawGeom.h = h;
+      drawGeom.compact = compact;
+      sceneDraw.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      sceneDraw.setAttribute('width', String(w));
+      sceneDraw.setAttribute('height', String(h));
+
+      var cols = 8;
+      var rows = 5;
+      var poolPts = [];
+      var trayPts = [];
+      var i, col, row;
+
+      if (compact) {
+        var pw = w - 16;
+        var pRect = { x: 8, y: 26, w: pw, h: 138 };
+        var tRect = { x: 8, y: 194, w: pw, h: 126 };
+        setRect(drawPoolRect, pRect.x, pRect.y, pRect.w, pRect.h);
+        setRect(drawTrayRect, tRect.x, tRect.y, tRect.w, tRect.h);
+        drawPoolTitle.setAttribute('x', pRect.x + 2);
+        drawPoolTitle.setAttribute('y', 18);
+        drawPoolSub.setAttribute('x', pRect.x + pRect.w - 2);
+        drawPoolSub.setAttribute('y', 18);
+        drawTrayTitle.setAttribute('x', tRect.x + 2);
+        drawTrayTitle.setAttribute('y', 186);
+        drawTraySub.setAttribute('x', tRect.x + tRect.w - 2);
+        drawTraySub.setAttribute('y', 186);
+        drawArrowGroup.style.display = 'none';
+
+        var dx = Math.min(44, (pw - 48) / (cols - 1));
+        var xStart = pRect.x + (pw - dx * (cols - 1)) / 2 - 4;
+        var pDy = 25;
+        var pYStart = pRect.y + 21;
+        var tDy = 22.5;
+        var tYStart = tRect.y + 18;
+        for (i = 0; i < 40; i++) {
+          col = i % cols;
+          row = Math.floor(i / cols);
+          poolPts.push({ x: xStart + col * dx, y: pYStart + row * pDy });
+          trayPts.push({ x: pRect.x + (pw - dx * (cols - 1)) / 2 + col * dx, y: tYStart + row * tDy });
+        }
+      } else {
+        var padX = Math.max(20, Math.round(w * 0.025));
+        var midGap = Math.max(66, Math.round(w * 0.065));
+        var panelW = Math.round((w - padX * 2 - midGap) / 2);
+        var panelH = Math.min(286, h - 60);
+        var panelY = Math.round((h - panelH) / 2 + 8);
+        var pLeft = { x: padX, y: panelY, w: panelW, h: panelH };
+        var pRight = { x: padX + panelW + midGap, y: panelY, w: panelW, h: panelH };
+        setRect(drawPoolRect, pLeft.x, pLeft.y, pLeft.w, pLeft.h);
+        setRect(drawTrayRect, pRight.x, pRight.y, pRight.w, pRight.h);
+
+        drawPoolTitle.setAttribute('x', pLeft.x + 2);
+        drawPoolTitle.setAttribute('y', pLeft.y - 10);
+        drawPoolSub.setAttribute('x', pLeft.x + pLeft.w - 2);
+        drawPoolSub.setAttribute('y', pLeft.y - 10);
+        drawTrayTitle.setAttribute('x', pRight.x + 2);
+        drawTrayTitle.setAttribute('y', pRight.y - 10);
+        drawTraySub.setAttribute('x', pRight.x + pRight.w - 2);
+        drawTraySub.setAttribute('y', pRight.y - 10);
+
+        drawArrowGroup.style.display = '';
+        var ax1 = pLeft.x + pLeft.w + 10;
+        var ax2 = pRight.x - 12;
+        var ay = panelY + panelH / 2;
+        drawArrowLine.setAttribute('x1', ax1);
+        drawArrowLine.setAttribute('x2', ax2);
+        drawArrowLine.setAttribute('y1', ay);
+        drawArrowLine.setAttribute('y2', ay);
+        drawArrowHead.setAttribute('d', 'M' + (ax2 - 7) + ',' + (ay - 6) + ' L' + ax2 + ',' + ay + ' L' + (ax2 - 7) + ',' + (ay + 6));
+        drawArrowLbl.setAttribute('x', (ax1 + ax2) / 2);
+        drawArrowLbl.setAttribute('y', ay - 12);
+
+        var dDx = Math.min(64, (panelW - 68) / (cols - 1));
+        var dDy = Math.min(54, (panelH - 56) / (rows - 1));
+        var lpX0 = pLeft.x + (panelW - dDx * (cols - 1)) / 2;
+        var rpX0 = pRight.x + (panelW - dDx * (cols - 1)) / 2;
+        var py0 = panelY + (panelH - dDy * (rows - 1)) / 2;
+        for (i = 0; i < 40; i++) {
+          col = i % cols;
+          row = Math.floor(i / cols);
+          poolPts.push({ x: lpX0 + col * dDx, y: py0 + row * dDy });
+          trayPts.push({ x: rpX0 + col * dDx, y: py0 + row * dDy });
+        }
+      }
+
+      drawGeom.poolPts = poolPts;
+      drawGeom.trayPts = trayPts;
+
+      var dotR = compact ? 5.6 : 8.0;
+      var badgeW = compact ? 22 : 24;
+      var badgeH = compact ? 14 : 16;
+      var bxOff = compact ? 11 : 16;
+      var byOff = compact ? -8 : -11;
+
+      for (i = 0; i < 40; i++) {
+        var pp = poolPts[i];
+        var item = poolDotItems[i];
+        item.dot.setAttribute('cx', pp.x.toFixed(1));
+        item.dot.setAttribute('cy', pp.y.toFixed(1));
+        item.dot.setAttribute('r', dotR.toFixed(1));
+        item.wk.setAttribute('cx', pp.x.toFixed(1));
+        item.wk.setAttribute('cy', pp.y.toFixed(1));
+        item.wk.setAttribute('r', (dotR + 2.2).toFixed(1));
+        item.halo.setAttribute('cx', pp.x.toFixed(1));
+        item.halo.setAttribute('cy', pp.y.toFixed(1));
+        item.halo.setAttribute('r', (dotR + 4.0).toFixed(1));
+        setRect(item.bg, pp.x + bxOff - badgeW / 2, pp.y + byOff - badgeH / 2, badgeW, badgeH);
+        item.txt.setAttribute('x', (pp.x + bxOff).toFixed(1));
+        item.txt.setAttribute('y', (pp.y + byOff + 4).toFixed(1));
+
+        var tp = trayPts[i];
+        var slot = traySlotItems[i];
+        slot.dot.setAttribute('cx', tp.x.toFixed(1));
+        slot.dot.setAttribute('cy', tp.y.toFixed(1));
+        slot.dot.setAttribute('r', (compact ? 5.2 : 7.0).toFixed(1));
+        slot.wk.setAttribute('cx', tp.x.toFixed(1));
+        slot.wk.setAttribute('cy', tp.y.toFixed(1));
+        slot.wk.setAttribute('r', (compact ? 7.2 : 9.2).toFixed(1));
+        slot.halo.setAttribute('cx', tp.x.toFixed(1));
+        slot.halo.setAttribute('cy', tp.y.toFixed(1));
+        slot.halo.setAttribute('r', (compact ? 8.8 : 11.2).toFixed(1));
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 9. Palette & theme handling
+    // ------------------------------------------------------------------
+    var palette = {
+      yes: '#0a665f',
+      yesStroke: '#064e49',
+      no: '#475569',
+      noStroke: '#334155',
+      accent: '#6a4fd0',
+      branch: 'rgba(28, 26, 43, 0.26)',
+      surface: '#ffffff',
+      surface2: '#efedf5',
+      nodeBorder: 'rgba(28, 26, 43, 0.18)',
+      bad: '#b91c1c'
+    };
+
+    function refreshPalette() {
+      var cs = getComputedStyle(document.documentElement);
+      palette.yes = cs.getPropertyValue('--mlm-yes').trim() || palette.yes;
+      palette.yesStroke = cs.getPropertyValue('--mlm-yes-stroke').trim() || palette.yesStroke;
+      palette.no = cs.getPropertyValue('--mlm-no').trim() || palette.no;
+      palette.noStroke = cs.getPropertyValue('--mlm-no-stroke').trim() || palette.noStroke;
+      palette.accent = cs.getPropertyValue('--site-accent').trim() || palette.accent;
+      palette.branch = cs.getPropertyValue('--mlm-branch').trim() || palette.branch;
+      palette.surface = cs.getPropertyValue('--site-surface').trim() || palette.surface;
+      palette.surface2 = cs.getPropertyValue('--site-surface-2').trim() || palette.surface2;
+      palette.nodeBorder = cs.getPropertyValue('--mlm-node-border').trim() || palette.nodeBorder;
+      palette.bad = cs.getPropertyValue('--mlm-bad').trim() || palette.bad;
+    }
+
+    function getTheme() {
+      var dt = document.documentElement.getAttribute('data-theme');
+      if (dt === 'dark' || dt === 'light') return dt;
+      return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+
+    // ------------------------------------------------------------------
+    // 10. Render
+    // ------------------------------------------------------------------
+    var currentT = 0;
+    var playing = false;
+    var rafId = null;
+    var lastFrameTs = null;
+    var userTryTemp = null;
+    var userTryWknd = null;
+    var reducedMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var lastDotsCoords = [];
+    var lastRenderedState = null;
+
+    function isReducedMotion() {
+      return !!(reducedMq && reducedMq.matches);
+    }
+
+    function renderSingleTree(s) {
+      ensureSingleGeom();
+      var T = singleGeom.tree;
+      if (!T) return;
+      var compact = singleGeom.compact;
+      var sw = s.swayAlpha;
+      var useSway = sw >= 0.5;
+
+      var cutT = useSway ? SWAY_SPLIT_1_TEMP : SPLIT_1_TEMP;
+      var rSt = useSway ? groupStats(SWAY_ROWS) : ROOT_STATS;
+      var cSt = useSway ? SWAY_COOL_STATS : COOL_STATS;
+      var wSt = useSway ? SWAY_WARM_STATS : WARM_STATS;
+      var kSt = useSway ? SWAY_WKND_STATS : WKND_STATS;
+      var dSt = useSway ? SWAY_WKDY_STATS : WKDY_STATS;
+
+      rootTitle.textContent = 'Warmer than ' + cutT.toFixed(1) + '\u00b0C?';
+      rootSub.textContent = compact
+        ? rSt.n + 'd \u00b7 ' + rSt.yes + 'Y, ' + rSt.no + 'N'
+        : rSt.n + ' days \u00b7 ' + rSt.yes + ' Yes, ' + rSt.no + ' No';
+      boxRoot.setAttribute('stroke', useSway ? palette.bad : palette.nodeBorder);
+      boxRoot.setAttribute('stroke-width', useSway ? 2 : 1.5);
+
+      coolTitle.textContent = compact ? 'Cooler' : 'Cooler (\u2264 ' + cutT.toFixed(1) + '\u00b0C)';
+      coolBadgeText.textContent = cSt.predLabel.toUpperCase() + ' ' + cSt.predPct + '%';
+      coolSub.textContent = compact
+        ? cSt.n + 'd \u00b7 ' + cSt.yes + 'Y, ' + cSt.no + 'N'
+        : cSt.n + ' days \u00b7 ' + cSt.yes + ' Yes, ' + cSt.no + ' No';
+
+      warmSub.textContent = compact
+        ? wSt.n + 'd \u00b7 ' + wSt.yes + 'Y, ' + wSt.no + 'N'
+        : wSt.n + ' days \u00b7 ' + wSt.yes + ' Yes, ' + wSt.no + ' No';
+
+      wkndBadgeText.textContent = kSt.predLabel.toUpperCase() + ' ' + kSt.predPct + '%';
+      wkndSub.textContent = compact
+        ? kSt.n + 'd \u00b7 ' + kSt.yes + 'Y, ' + kSt.no + 'N'
+        : kSt.n + ' days \u00b7 ' + kSt.yes + ' Yes, ' + kSt.no + ' No';
+
+      wkdyBadgeText.textContent = dSt.predLabel.toUpperCase() + ' ' + dSt.predPct + '%';
+      wkdySub.textContent = compact
+        ? dSt.n + 'd \u00b7 ' + dSt.yes + 'Y, ' + dSt.no + 'N'
+        : dSt.n + ' days \u00b7 ' + dSt.yes + ' Yes, ' + dSt.no + ' No';
+
+      br1CoolTxt.textContent = compact ? ('\u2264 ' + cutT.toFixed(1) + '\u00b0') : ('\u2264 ' + cutT.toFixed(1) + '\u00b0C');
+      br1WarmTxt.textContent = compact ? ('> ' + cutT.toFixed(1) + '\u00b0') : ('above ' + cutT.toFixed(1) + '\u00b0C');
+
+      var coords = [];
+      for (var i = 0; i < DAYS.length; i++) {
+        var d = DAYS[i];
+        var isDropped = !!DROPPED_SET[d.id];
+        var fullPos, fullBox;
+        if (FULL_COOL_IDX[d.id] !== undefined) {
+          fullPos = gridPos(T.cool, FULL_COOL_IDX[d.id], COOL_STATS.n, T.coolGrid.cols, T.coolGrid.dx, T.coolGrid.dy, T.coolGrid.top);
+          fullBox = 'cool';
+        } else if (FULL_WKND_IDX[d.id] !== undefined) {
+          fullPos = gridPos(T.wknd, FULL_WKND_IDX[d.id], WKND_STATS.n, T.wkndGrid.cols, T.wkndGrid.dx, T.wkndGrid.dy, T.wkndGrid.top);
+          fullBox = 'wknd';
+        } else {
+          fullPos = gridPos(T.wkdy, FULL_WKDY_IDX[d.id], WKDY_STATS.n, T.wkdyGrid.cols, T.wkdyGrid.dx, T.wkdyGrid.dy, T.wkdyGrid.top);
+          fullBox = 'wkdy';
+        }
+
+        var swayPos = fullPos;
+        var activeBox = fullBox;
+        if (!isDropped) {
+          if (SWAY_COOL_IDX[d.id] !== undefined) {
+            swayPos = gridPos(T.cool, SWAY_COOL_IDX[d.id], SWAY_COOL_STATS.n, T.coolGrid.cols, T.coolGrid.dx, T.coolGrid.dy, T.coolGrid.top);
+            if (useSway) activeBox = 'cool';
+          } else if (SWAY_WKND_IDX[d.id] !== undefined) {
+            swayPos = gridPos(T.wknd, SWAY_WKND_IDX[d.id], SWAY_WKND_STATS.n, T.wkndGrid.cols, T.wkndGrid.dx, T.wkndGrid.dy, T.wkndGrid.top);
+            if (useSway) activeBox = 'wknd';
+          } else {
+            swayPos = gridPos(T.wkdy, SWAY_WKDY_IDX[d.id], SWAY_WKDY_STATS.n, T.wkdyGrid.cols, T.wkdyGrid.dx, T.wkdyGrid.dy, T.wkdyGrid.top);
+            if (useSway) activeBox = 'wkdy';
+          }
+        } else if (useSway) {
+          activeBox = 'dropped';
+        }
+
+        var cx = lerp(fullPos.x, swayPos.x, sw);
+        var cy = lerp(fullPos.y, swayPos.y, sw);
+        var dot = singleDots[i];
+        dot.setAttribute('cx', cx.toFixed(2));
+        dot.setAttribute('cy', cy.toFixed(2));
+        dot.setAttribute('r', T.dotR.toFixed(2));
+        if (isDropped && s.swayActive) {
+          dot.setAttribute('fill', palette.surface);
+          dot.setAttribute('stroke', palette.bad);
+          dot.setAttribute('fill-opacity', '1');
+          dot.style.opacity = lerp(1, 0.45, sw).toFixed(2);
+        } else {
+          dot.setAttribute('fill', d.soldOut ? palette.yes : palette.no);
+          dot.setAttribute('stroke', d.soldOut ? palette.yesStroke : palette.noStroke);
+          dot.setAttribute('fill-opacity', '0.9');
+          dot.style.opacity = '1';
+        }
+
+        var wr = singleWkndRings[i];
+        wr.setAttribute('cx', cx.toFixed(2));
+        wr.setAttribute('cy', cy.toFixed(2));
+        wr.setAttribute('r', (T.dotR + 2.2).toFixed(2));
+        wr.style.visibility = d.weekend ? 'visible' : 'hidden';
+        wr.style.opacity = d.weekend ? '1' : '0';
+
+        var br = singleBadRings[i];
+        br.setAttribute('cx', cx.toFixed(2));
+        br.setAttribute('cy', cy.toFixed(2));
+        br.setAttribute('r', (T.dotR + 2.5).toFixed(2));
+        var showBad = isDropped && s.swayActive;
+        br.style.visibility = showBad ? 'visible' : 'hidden';
+        br.style.opacity = showBad ? '1' : '0';
+
+        coords.push({ id: d.id, temp: d.temp, cups: d.cups, soldOut: d.soldOut, weekend: d.weekend, cx: cx, cy: cy, box: activeBox });
+      }
+      lastDotsCoords = coords;
+      swayBar.hidden = !s.swayActive;
+    }
+
+    function renderDraw(s) {
+      ensureDrawGeom();
+      if (drawGeom.poolPts.length !== 40) return;
+
+      var t1 = FOREST[0];
+      var liveCounts = {};
+      var i;
+      for (i = 0; i < DAYS.length; i++) liveCounts[DAYS[i].id] = 0;
+      for (i = 0; i < s.drawCount; i++) liveCounts[t1.picks[i]] += 1;
+
+      var uniq = 0;
+      var dupDays = 0;
+      var leftOut = 0;
+      for (i = 0; i < DAYS.length; i++) {
+        var c = liveCounts[DAYS[i].id];
+        if (c === 0) leftOut += 1;
+        else {
+          uniq += 1;
+          if (c >= 2) dupDays += 1;
+        }
+      }
+
+      drawPoolSub.textContent = s.drawCount + '/40 picked';
+      drawTraySub.textContent = uniq + ' used \u00b7 ' + dupDays + ' dup \u00b7 ' + leftOut + ' out';
+
+      for (i = 0; i < 40; i++) {
+        var d = DAYS[i];
+        var cnt = liveCounts[d.id];
+        var item = poolDotItems[i];
+        if (cnt === 0) {
+          item.dot.setAttribute('fill', palette.surface);
+          item.dot.setAttribute('stroke', palette.noStroke);
+          item.dot.setAttribute('stroke-dasharray', s.drawCount >= 10 ? '2.5 2' : 'none');
+          item.dot.style.opacity = s.drawCount === 40 ? '0.45' : '0.85';
+          item.wk.style.visibility = d.weekend && s.drawCount < 40 ? 'visible' : 'hidden';
+          item.halo.style.visibility = 'hidden';
+          item.bg.style.visibility = 'hidden';
+          item.txt.style.visibility = 'hidden';
+        } else {
+          item.dot.setAttribute('fill', d.soldOut ? palette.yes : palette.no);
+          item.dot.setAttribute('stroke', d.soldOut ? palette.yesStroke : palette.noStroke);
+          item.dot.setAttribute('stroke-dasharray', 'none');
+          item.dot.style.opacity = '1';
+          item.wk.style.visibility = d.weekend ? 'visible' : 'hidden';
+          var isDup = cnt >= 2;
+          item.halo.style.visibility = isDup ? 'visible' : 'hidden';
+          item.bg.style.visibility = isDup ? 'visible' : 'hidden';
+          item.txt.style.visibility = isDup ? 'visible' : 'hidden';
+          if (isDup) item.txt.textContent = '\u00d7' + cnt;
+        }
+      }
+
+      var seenInTray = {};
+      for (i = 0; i < 40; i++) {
+        var slot = traySlotItems[i];
+        if (i < s.drawCount) {
+          var pid = t1.picks[i];
+          var pd = DAY_BY_ID[pid];
+          seenInTray[pid] = (seenInTray[pid] || 0) + 1;
+          var repeatPick = seenInTray[pid] >= 2;
+          slot.dot.setAttribute('fill', pd.soldOut ? palette.yes : palette.no);
+          slot.dot.setAttribute('stroke', pd.soldOut ? palette.yesStroke : palette.noStroke);
+          slot.dot.setAttribute('stroke-dasharray', 'none');
+          slot.wk.style.visibility = pd.weekend ? 'visible' : 'hidden';
+          slot.halo.style.visibility = repeatPick ? 'visible' : 'hidden';
+        } else {
+          slot.dot.setAttribute('fill', palette.surface);
+          slot.dot.setAttribute('stroke', palette.nodeBorder);
+          slot.dot.setAttribute('stroke-dasharray', '2 2');
+          slot.wk.style.visibility = 'hidden';
+          slot.halo.style.visibility = 'hidden';
+        }
+      }
+
+      // Single calm flying dot for the active pick
+      var rawFloat = s.drawU * 40;
+      var flyIdx = Math.floor(rawFloat);
+      if (s.drawU > 0.001 && s.drawU < 0.999 && flyIdx >= 0 && flyIdx < 40) {
+        var localU = easeInOutCubic(rawFloat - flyIdx);
+        var srcIdx = DAY_INDEX_BY_ID[t1.picks[flyIdx]];
+        var src = drawGeom.poolPts[srcIdx];
+        var dst = drawGeom.trayPts[flyIdx];
+        drawFlyDot.setAttribute('cx', lerp(src.x, dst.x, localU).toFixed(1));
+        drawFlyDot.setAttribute('cy', lerp(src.y, dst.y, localU).toFixed(1));
+        var fd = DAYS[srcIdx];
+        drawFlyDot.setAttribute('fill', fd.soldOut ? palette.yes : palette.no);
+        drawFlyDot.style.visibility = 'visible';
+      } else {
+        drawFlyDot.style.visibility = 'hidden';
+      }
+    }
+
+    function setConnColor(pathEl, active) {
+      if (!pathEl) return;
+      pathEl.setAttribute('stroke', active ? palette.accent : palette.branch);
+      pathEl.setAttribute('stroke-width', active ? '2.8' : '1.8');
+      if (active && pathEl.parentNode) {
+        pathEl.parentNode.appendChild(pathEl);
+      }
+    }
+
+    function renderForest(s) {
+      var isCompactTally = window.innerWidth <= 720;
+      for (var i = 0; i < NUM_TREES; i++) {
+        var ts = s.treeStates[i];
+        var ref = treeCardRefs[i];
+        var voteObj = ts.voteObj;
+        var path = voteObj.path; // ['root', 'left'|'right', ('left'|'right')]
+
+        ref.card.style.opacity = ts.appear.toFixed(3);
+        ref.card.style.visibility = ts.appear > 0.02 ? 'visible' : 'hidden';
+        ref.card.classList.toggle('is-yes', ts.voted && voteObj.vote === 1);
+        ref.card.classList.toggle('is-no', ts.voted && voteObj.vote === 0);
+
+        var activeRoot = s.walkerVisible && ts.walk > 0.02;
+        var activeD1 = s.walkerVisible && ts.walk >= 0.34;
+        var activeD2 = s.walkerVisible && path.length === 3 && ts.walk >= 0.68;
+
+        ref.rootEl.classList.toggle('is-active', activeRoot);
+        if (ref.conn1) {
+          setConnColor(ref.conn1.left, activeD1 && path[1] === 'left');
+          setConnColor(ref.conn1.right, activeD1 && path[1] === 'right');
+        }
+        if (ref.leftEl) ref.leftEl.classList.toggle('is-active', activeD1 && path[1] === 'left');
+        if (ref.rightEl) ref.rightEl.classList.toggle('is-active', activeD1 && path[1] === 'right');
+        if (ref.conn2) {
+          setConnColor(ref.conn2.left, activeD2 && path[2] === 'left');
+          setConnColor(ref.conn2.right, activeD2 && path[2] === 'right');
+        }
+        if (ref.grandLeftEl) ref.grandLeftEl.classList.toggle('is-active', activeD2 && path[2] === 'left');
+        if (ref.grandRightEl) ref.grandRightEl.classList.toggle('is-active', activeD2 && path[2] === 'right');
+
+        ref.voteEl.classList.remove('is-yes', 'is-no', 'is-walking');
+        if (ts.voted) {
+          ref.voteEl.classList.add(voteObj.vote === 1 ? 'is-yes' : 'is-no');
+          ref.voteEl.textContent = 'Vote: ' + voteObj.predLabel;
+        } else if (activeRoot) {
+          ref.voteEl.classList.add('is-walking');
+          ref.voteEl.textContent = 'Walking\u2026';
+        } else {
+          ref.voteEl.textContent = 'Vote: \u2014';
+        }
+
+        // Vote tally slot
+        var slotRef = tallySlotRefs[i];
+        slotRef.slot.classList.remove('is-yes', 'is-no');
+        if (ts.voted) {
+          slotRef.slot.classList.add(voteObj.vote === 1 ? 'is-yes' : 'is-no');
+          slotRef.val.textContent = isCompactTally ? (voteObj.vote === 1 ? 'Y' : 'N') : voteObj.predLabel;
+        } else {
+          slotRef.val.textContent = '\u2014';
+        }
+      }
+
+      var tallyYesPct = s.votedCount > 0 ? Math.round((s.votedYes / NUM_TREES) * 100) : 0;
+      var tallyNoPct = s.votedCount > 0 ? Math.round((s.votedNo / NUM_TREES) * 100) : 0;
+      tallyYesEl.textContent = 'Yes votes: ' + s.votedYes + '/' + NUM_TREES + ' (' + tallyYesPct + '%)';
+      tallyNoEl.textContent = 'No votes: ' + s.votedNo + '/' + NUM_TREES + ' (' + tallyNoPct + '%)';
+
+      tallyWinnerEl.classList.remove('is-yes', 'is-no');
+      if (s.votedCount === NUM_TREES) {
+        tallyWinnerEl.classList.add(s.fullTally.majority === 1 ? 'is-yes' : 'is-no');
+        tallyWinnerEl.textContent = 'Forest: ' + s.fullTally.majorityLabel + ' (' + s.fullTally.winCount + '/7, ' + s.fullTally.sharePct + '%)';
+      } else if (s.votedCount > 0) {
+        tallyWinnerEl.textContent = 'Tallying: ' + s.votedCount + '/7';
+      } else {
+        tallyWinnerEl.textContent = 'Waiting for votes';
+      }
+    }
+
+    function render(t) {
+      currentT = clamp(t, 0, DURATION);
+      var s = computeState(currentT, userTryTemp, userTryWknd);
+      lastRenderedState = s;
+
+      partBtn1.setAttribute('aria-pressed', s.part === 1 ? 'true' : 'false');
+      partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
+
+      valModeLabel.textContent = s.formula.modeLabel;
+      valYes.textContent = s.formula.yesText;
+      valNo.textContent = s.formula.noText;
+      valAnswer.textContent = s.formula.answerText;
+
+      captionEl.textContent = s.step.caption;
+      stepMetaEl.textContent = 'Part ' + s.part + ' \u00b7 ' + s.step.pIdx + '/' + s.step.pTotal;
+
+      meterLabel.textContent = s.meterLabel;
+      meterFill.style.width = s.meterPct.toFixed(1) + '%';
+      meterBar.setAttribute('aria-valuenow', String(Math.round(s.meterPct)));
+      meterBar.setAttribute('aria-valuetext', s.meterValueText);
+      meterNum.textContent = s.meterText;
+      stageNote.textContent = s.stageNote;
+
+      legendWknd.hidden = s.showForest;
+      legendBad.hidden = !s.swayActive;
+      legendOut.hidden = !s.showDraw;
+      legendRepeat.hidden = !s.showDraw;
+      legendWalker.hidden = !s.showForest || !s.walkerVisible;
+
+      // Switch visible stage panel BEFORE measuring SVG geometry!
+      sceneSingleWrap.hidden = !s.showSingle;
+      swayBar.hidden = !s.swayActive;
+      sceneDrawWrap.hidden = !s.showDraw;
+      forestPanel.hidden = !s.showForest;
+
+      if (s.showSingle) renderSingleTree(s);
+      else if (s.showDraw) renderDraw(s);
+      else renderForest(s);
+
+      // Playback controls
+      scrubber.value = currentT.toFixed(2);
+      timeLabel.textContent = currentT.toFixed(1) + ' / ' + DURATION.toFixed(1) + 's';
+      btnPlay.textContent = playing ? 'Pause' : (currentT >= DURATION - 0.001 ? 'Replay' : 'Play');
+      btnPrev.disabled = s.stepIndex === 0 && currentT <= 0.01;
+      btnNext.disabled = s.stepIndex === STEPS.length - 1 && currentT >= DURATION - 0.01;
+
+      // Interactive new-day row
+      tryRow.hidden = !s.showTryRow;
+      if (s.showTryRow) {
+        if (document.activeElement !== tempSlider) {
+          tempSlider.value = String(s.wTemp);
+        }
+        btnWkdy.setAttribute('aria-pressed', s.wWknd ? 'false' : 'true');
+        btnWknd.setAttribute('aria-pressed', s.wWknd ? 'true' : 'false');
+        var prefix = s.wTemp.toFixed(1) + '\u00b0C \u00b7 ' + (s.wWknd ? 'Weekend' : 'Weekday');
+        tryReadout.textContent = prefix + ' \u2192 ' + s.fullTally.majorityLabel
+          + ' (' + s.fullTally.winCount + '/7, ' + s.fullTally.sharePct + '%)';
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 11. Playback engine & controls
+    // ------------------------------------------------------------------
+    function stopPlayback() {
+      playing = false;
+      lastFrameTs = null;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function tick(ts) {
+      if (!playing) return;
+      if (lastFrameTs === null) lastFrameTs = ts;
+      var dt = Math.min(0.05, Math.max(0, (ts - lastFrameTs) / 1000));
+      lastFrameTs = ts;
+      var nextT = currentT + dt;
+      if (nextT >= DURATION) {
+        nextT = DURATION;
+        stopPlayback();
+        render(nextT);
+        return;
+      }
+      render(nextT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startPlayback() {
+      if (currentT >= DURATION - 0.001) {
+        currentT = 0;
+        userTryTemp = null;
+        userTryWknd = null;
+      }
+      playing = true;
+      lastFrameTs = null;
+      render(currentT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function togglePlay() {
+      if (playing) {
+        stopPlayback();
+        render(currentT);
+      } else {
+        startPlayback();
+      }
+    }
+
+    function jumpTo(targetT) {
+      stopPlayback();
+      userTryTemp = null;
+      userTryWknd = null;
+      render(clamp(targetT, 0, DURATION));
+    }
+
+    function stepDelta(dir) {
+      stopPlayback();
+      userTryTemp = null;
+      userTryWknd = null;
+      var found = findStep(currentT);
+      var targetIdx = clamp(found.index + dir, 0, STEPS.length - 1);
+      if (dir < 0 && currentT > STEPS[found.index].start + 0.35 && !isReducedMotion()) {
+        targetIdx = found.index;
+      }
+      var dest = isReducedMotion() ? (STEPS[targetIdx].end - 0.05) : STEPS[targetIdx].start;
+      render(dest);
+    }
+
+    btnPlay.addEventListener('click', togglePlay);
+    btnPrev.addEventListener('click', function () { stepDelta(-1); });
+    btnNext.addEventListener('click', function () { stepDelta(1); });
+    btnRestart.addEventListener('click', function () {
+      userTryTemp = null;
+      userTryWknd = null;
+      if (isReducedMotion()) {
+        stopPlayback();
+        render(STEPS[0].end - 0.05);
+      } else {
+        currentT = 0;
+        startPlayback();
+      }
+    });
+
+    partBtn1.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[0].end - 0.05) : 0);
+    });
+    partBtn2.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[2].end - 0.05) : STEPS[2].start);
+    });
+
+    scrubber.addEventListener('input', function () {
+      jumpTo(parseFloat(scrubber.value) || 0);
+    });
+
+    tempSlider.addEventListener('input', function () {
+      if (currentT >= 28.0) {
+        stopPlayback();
+        userTryTemp = parseFloat(tempSlider.value);
+        if (userTryWknd === null) userTryWknd = DEFAULT_TRY_WKND;
+        render(currentT);
+      }
+    });
+
+    function setWeekendChoice(val) {
+      if (currentT >= 28.0) {
+        stopPlayback();
+        userTryWknd = val;
+        if (userTryTemp === null) userTryTemp = DEFAULT_TRY_TEMP;
+        render(currentT);
+      }
+    }
+    btnWkdy.addEventListener('click', function () { setWeekendChoice(0); });
+    btnWknd.addEventListener('click', function () { setWeekendChoice(1); });
+
+    document.addEventListener('keydown', function (e) {
+      var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepDelta(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepDelta(-1);
+      } else if (e.code === 'Space' || e.key === ' ') {
+        if (tag === 'button' || tag === 'a') return;
+        e.preventDefault();
+        togglePlay();
+      }
+    });
+
+    window.addEventListener('learn:theme', function () {
+      refreshPalette();
+      render(currentT);
+    });
+    if (window.matchMedia) {
+      var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (darkMq.addEventListener) {
+        darkMq.addEventListener('change', function () {
+          refreshPalette();
+          render(currentT);
+        });
+      }
+    }
+
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () {
+        render(currentT);
+      });
+      ro.observe(document.getElementById('stage-body'));
+    } else {
+      window.addEventListener('resize', function () {
+        render(currentT);
+      }, { passive: true });
+    }
+
+    // ------------------------------------------------------------------
+    // 12. Public deterministic test hook: window.mlTest
+    // ------------------------------------------------------------------
+    function packStats(st) {
+      return {
+        n: st.n,
+        yes: st.yes,
+        no: st.no,
+        pYes: st.pYes,
+        pNo: st.pNo,
+        gini: st.gini,
+        pred: st.pred,
+        predLabel: st.predLabel,
+        predPct: st.predPct,
+        mistakes: st.mistakes
+      };
+    }
+
+    function packNode(node) {
+      if (!node) return null;
+      return {
+        isLeaf: node.isLeaf,
+        stats: packStats(node.stats),
+        split: node.split ? {
+          feature: node.split.feature,
+          threshold: node.split.threshold,
+          weightedGini: node.split.weightedGini,
+          gain: node.split.gain
+        } : null,
+        left: packNode(node.left),
+        right: packNode(node.right)
+      };
+    }
+
+    function buildSnapshot() {
+      var s = lastRenderedState || computeState(currentT, userTryTemp, userTryWknd);
+      return {
+        t: Number(s.t.toFixed(6)),
+        playing: playing,
+        reducedMotion: isReducedMotion(),
+        part: s.part,
+        stepId: s.step.id,
+        stepIndex: s.stepIndex,
+        caption: s.step.caption,
+        stock: STOCK,
+        seed: FOREST_SEED,
+        theme: getTheme(),
+        formula: {
+          modeLabel: s.formula.modeLabel,
+          yesText: s.formula.yesText,
+          noText: s.formula.noText,
+          answerText: s.formula.answerText
+        },
+        singleTree: {
+          root: packStats(ROOT_STATS),
+          split1: { feature: SPLIT_1.feature, threshold: SPLIT_1.threshold, weightedGini: SPLIT_1.weightedGini, mistakes: SPLIT_1.mistakes },
+          cool: packStats(COOL_STATS),
+          warm: packStats(WARM_STATS),
+          split2: { feature: SPLIT_2.feature, threshold: SPLIT_2.threshold, weightedGini: SPLIT_2.weightedGini, mistakes: SPLIT_2.mistakes },
+          wknd: packStats(WKND_STATS),
+          wkdy: packStats(WKDY_STATS),
+          totalMistakesAfter2: SINGLE_MISTAKES
+        },
+        swayTree: {
+          droppedIds: DROPPED_IDS.slice(),
+          rowsCount: SWAY_ROWS.length,
+          split1: { feature: SWAY_SPLIT_1.feature, threshold: SWAY_SPLIT_1.threshold, weightedGini: SWAY_SPLIT_1.weightedGini },
+          split2: { feature: SWAY_SPLIT_2.feature, threshold: SWAY_SPLIT_2.threshold, weightedGini: SWAY_SPLIT_2.weightedGini },
+          demoFlip: {
+            temp: SWAY_DEMO_TEMP,
+            weekend: SWAY_DEMO_WKND,
+            fullPred: SWAY_FULL_DEMO.prediction,
+            swayPred: SWAY_DROP_DEMO.prediction
+          }
+        },
+        forest: FOREST.map(function (tr, idx) {
+          var ts = s.treeStates[idx];
+          return {
+            index: tr.index,
+            id: tr.id,
+            picks: tr.picks.slice(),
+            counts: Object.assign({}, tr.counts),
+            uniqueCount: tr.uniqueCount,
+            repeatDaysCount: tr.repeatDaysCount,
+            extraPicksCount: tr.extraPicksCount,
+            leftOutCount: tr.leftOutCount,
+            root: packNode(tr.root),
+            splits: tr.splits.map(function (sp) {
+              return {
+                path: sp.path,
+                rowsIds: sp.rowsIds.slice(),
+                feature: sp.feature,
+                threshold: sp.threshold,
+                weightedGini: sp.weightedGini,
+                gain: sp.gain
+              };
+            }),
+            vote: {
+              voted: ts.voted,
+              vote: ts.voteObj.vote,
+              predLabel: ts.voteObj.predLabel,
+              predPct: ts.voteObj.predPct,
+              leafPath: ts.voteObj.leafPath,
+              leafStats: packStats(ts.voteObj.leafStats)
+            }
+          };
+        }),
+        tally: {
+          yes: s.fullTally.yes,
+          no: s.fullTally.no,
+          total: s.fullTally.total,
+          votedCount: s.votedCount,
+          votedYes: s.votedYes,
+          votedNo: s.votedNo,
+          majority: s.fullTally.majority,
+          majorityLabel: s.fullTally.majorityLabel,
+          winCount: s.fullTally.winCount,
+          share: s.fullTally.share,
+          sharePct: s.fullTally.sharePct
+        },
+        walker: {
+          visible: s.walkerVisible,
+          u: s.walkU,
+          temp: s.wTemp,
+          weekend: s.wWknd,
+          singlePred: s.singleRes.prediction
+        },
+        dots: DAYS.map(function (d, idx) {
+          var coord = lastDotsCoords[idx] || { cx: 0, cy: 0, box: 'tree' };
+          return {
+            id: d.id,
+            temp: d.temp,
+            cups: d.cups,
+            soldOut: d.soldOut,
+            weekend: d.weekend,
+            cx: coord.cx,
+            cy: coord.cy,
+            box: coord.box
+          };
+        })
+      };
+    }
+
+    window.mlTest = {
+      duration: DURATION,
+      seed: FOREST_SEED,
+      steps: STEPS.map(function (st) {
+        return { id: st.id, part: st.part, start: st.start, end: st.end };
+      }),
+      seek: function (t) {
+        stopPlayback();
+        userTryTemp = null;
+        userTryWknd = null;
+        render(clamp(Number(t) || 0, 0, DURATION));
+        return buildSnapshot();
+      },
+      tryDay: function (temp, isWeekend) {
+        stopPlayback();
+        userTryTemp = clamp(Number(temp), 14, 36);
+        userTryWknd = isWeekend ? 1 : 0;
+        render(Math.max(currentT, 31.5));
+        return buildSnapshot();
+      },
+      snapshot: buildSnapshot
+    };
+
+    // ------------------------------------------------------------------
+    // 13. Initialize
+    // ------------------------------------------------------------------
+    refreshPalette();
+    if (isReducedMotion()) {
+      render(STEPS[0].end - 0.05);
+    } else {
+      render(0);
+      startPlayback();
+    }
+  })();
+  </script>
+</body>
+</html>
