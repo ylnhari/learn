@@ -603,7 +603,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 .act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 7px; margin-top: 8px; }
 .act-item {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px;
-  padding: 0 10px; min-height: 44px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-size: 13px;
+  padding: 6px 10px 8px; min-height: 44px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-size: 13px;
 }
 .act-item label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; flex: 1 1 130px; min-height: 44px; }
 .act-item input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
@@ -1201,10 +1201,10 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     showToast._t = setTimeout(function () { el.classList.remove("show"); }, 2800);
   }
 
-  /* Nearest working backup charger ahead, or at most 30 km behind */
+  /* Nearest working backup charger within 70 km ahead, or at most 30 km behind */
   function findBackupCharger(legId, chargerId, km) {
     var pool = (LEG_CHARGERS[legId] || []).filter(function (x) {
-      return x.c.id !== chargerId && x.c.status === "working" && x.e.km >= km - 30;
+      return x.c.id !== chargerId && x.c.status === "working" && x.e.km >= km - 30 && x.e.km <= km + 70;
     });
     if (!pool.length) return null;
     pool.sort(function (a, b) {
@@ -1217,7 +1217,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     return pool[0];
   }
   function fmtBackupShort(bk) {
-    if (!bk) return "No nearby backup listed: charge well before this stop";
+    if (!bk) return "No nearby backup listed: leave the previous stop with enough charge to skip this one.";
     var st = bk.c.status === "working" ? "working" : "check live";
     return bk.c.name + " (km " + bk.e.km + ", " + kwText(bk.c) + " · " + st + ")";
   }
@@ -1660,10 +1660,23 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
     var curT = driveStart;
     var curKm = 0;
+    var ghatEndKm = typeof leg.ghatEndKm === "number" ? leg.ghatEndKm : null;
+    var ghatEndT = null;
+    function checkGhatSegment(fromKm, toKm, segStartT, lunchAtT) {
+      if (ghatEndKm == null || ghatEndT != null) return;
+      if (ghatEndKm <= fromKm) { ghatEndT = segStartT; return; }
+      if (ghatEndKm <= toKm) {
+        var t = segStartT + (ghatEndKm - fromKm) / avgSpeed;
+        if (lunchAtT != null && t >= lunchAtT) t += LUNCH_DUR;
+        ghatEndT = t;
+      }
+    }
 
     routeEvents.forEach(function (ev) {
       var drvH = Math.max(0, ev.km - curKm) / avgSpeed;
       var arrT = curT + drvH;
+      var segStartT = curT;
+      var segLunchAtT = null;
 
       // Insert en-route lunch chronologically before this stop if crossing 12:45 pm
       if (needEnRouteLunch && !lunchInserted && arrT >= LUNCH_TARGET) {
@@ -1679,8 +1692,16 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
         lunchInserted = true;
         // If lunch happened during the drive segment (curT < lSt), shift ETA by +45 min;
         // if right after the previous stop (curT >= lSt), continue driving from lEn.
-        arrT = (curT < LUNCH_TARGET ? arrT + LUNCH_DUR : lEn + drvH);
+        if (curT < LUNCH_TARGET) {
+          segLunchAtT = LUNCH_TARGET;
+          arrT = arrT + LUNCH_DUR;
+        } else {
+          segStartT = lEn;
+          arrT = lEn + drvH;
+        }
       }
+
+      checkGhatSegment(curKm, ev.km, segStartT, segLunchAtT);
 
       var endT = arrT + ev.durMin / 60;
       curKm = ev.km;
@@ -1712,6 +1733,8 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
     var tailDrvH = Math.max(0, leg.km - curKm) / avgSpeed;
     var arrFinish = curT + tailDrvH;
+    var tailSegStartT = curT;
+    var tailLunchAtT = null;
 
     // En-route lunch falls during the final driving segment (after all chargers/sights)
     if (needEnRouteLunch && !lunchInserted) {
@@ -1725,13 +1748,20 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
         q: null
       });
       lunchInserted = true;
-      arrFinish = (curT < LUNCH_TARGET ? arrFinish + LUNCH_DUR : lEn2 + tailDrvH);
+      if (curT < LUNCH_TARGET) {
+        tailLunchAtT = LUNCH_TARGET;
+        arrFinish = arrFinish + LUNCH_DUR;
+      } else {
+        tailSegStartT = lEn2;
+        arrFinish = lEn2 + tailDrvH;
+      }
     }
 
-    var hasGhat = /ghat/i.test((leg.gap || "") + " " + (leg.summary || ""));
-    var ghatAfterDark = hasGhat && arrFinish >= 18.5;
+    checkGhatSegment(curKm, leg.km, tailSegStartT, tailLunchAtT);
+
+    var ghatAfterDark = ghatEndT != null && ghatEndT > 18.25;
     var endWarn = ghatAfterDark
-      ? "Crosses ghat after dark — arrives ~" + fmtClock(arrFinish) + ". Leave earlier to clear it in daylight."
+      ? "Still in ghat after ~6:15 pm (est. exit ~" + fmtClock(ghatEndT) + "; arrives ~" + fmtClock(arrFinish) + ")."
       : arrFinish >= 18.75 ? "Arrives after dark (~" + fmtClock(arrFinish) + ")" : "";
     timeline.push({
       kind: "end", time: fmtClock(arrFinish),
@@ -1782,7 +1812,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
     return {
       dep: userDep, effectiveDep: driveStart, arr: arrFinish, timeline: timeline,
-      gapInfo: gapInfo, ghatAfterDark: ghatAfterDark,
+      gapInfo: gapInfo, ghatAfterDark: ghatAfterDark, ghatEndT: ghatEndT,
       routeLinks: splitRouteLinks(leg.from, leg.to, waypoints, MAX_MOBILE_WP)
     };
   }
@@ -2298,7 +2328,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
               '<span class="arr-pill">' + esc(leg.startSoc || "Leave charged") + ' · Finish ≈ ' + fmtClock(tl.arr) + '</span>' +
             '</div>' +
             '<p style="font-size:13.5px;color:var(--ink)">' + esc(leg.summary) + '</p>' +
-            (tl.ghatAfterDark ? '<div class="callout warn"><div><strong>Ghat after dark:</strong> Current timing arrives around ' + esc(fmtClock(tl.arr)) + ', crossing the ghat after dark. Leave earlier or untick optional stops to clear it in daylight.</div></div>' : '') +
+            (tl.ghatAfterDark ? '<div class="callout warn"><div><strong>Ghat after dark:</strong> Estimated to exit the ghat around ' + esc(fmtClock(tl.ghatEndT)) + ' (after 6:15 pm). Leave earlier or untick optional stops if you want to finish the ghat before dark.</div></div>' : '') +
             gapWarningsHtml +
             (leg.gap ? '<div class="callout warn"><div><strong>EV gap note:</strong> ' + esc(leg.gap) + '</div></div>' : '') +
             (hasAlt ? '<div style="margin-top:9px"><button type="button" class="chip" data-tgl-alt="' + day.baseLegId + '" aria-pressed="' + (!!state.altLegs[day.baseLegId]) + '">' + (state.altLegs[day.baseLegId] ? "Switch back to Anmod route" : "Compare Yellapur–Karwar detour (+90 km)") + '</button></div>' : '') +

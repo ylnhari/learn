@@ -373,8 +373,8 @@ window.TRIP_DATA = {
           p: "Thin flow in late December (dam holds water back).",
           winStart: 7.5, winEnd: 21.5,
           placements: [
-            { legId: "cst-go-1", km: 403 },
-            { legId: "cst-bk-2", km: 77 }
+            { legId: "cst-go-1", km: 392 },
+            { legId: "cst-bk-2", km: 88 }
           ]
         },
         {
@@ -417,6 +417,7 @@ window.TRIP_DATA = {
       km: 596, driveH: 11.5, defaultDep: 5, startSoc: "Leave at ~100%", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Longest single day (596 km Google Maps Candolim route; 621 km in general route estimates). Leave early at 100%, charge over breakfast near Hiriyur and again near Hubballi.",
       gap: "Ramnagar → Candolim (≈110 km, Anmod ghat): no charger. Leave Hubballi at 95% or more.",
+      ghatStartKm: 486, ghatEndKm: 530,
       via: ["Anmod, Karnataka"]
     },
     "dir-bk-1": {
@@ -424,6 +425,7 @@ window.TRIP_DATA = {
       km: 596, driveH: 12.25, defaultDep: 5, startSoc: "Leave at ~100%", nightKey: null, departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Charge to 100% overnight before leaving. Two meal charging stops at Hubballi and Hiriyur get you to Bengaluru comfortably.",
       gap: "Candolim → Ramnagar (≈110 km, Anmod ghat): no charger. Leave Candolim at 100%.",
+      ghatStartKm: 66, ghatEndKm: 110,
       via: ["Anmod, Karnataka"]
     },
     "hmp-go-1": {
@@ -438,6 +440,7 @@ window.TRIP_DATA = {
       km: 335, driveH: 7.25, defaultDep: 9, startSoc: "Leave near full", nightKey: "goa", arrivalArea: "South Goa (Colva / Benaulim / Majorda)",
       summary: "Leave Hampi near full. Showroom chargers may be off on Sundays, so top up in Hosapete the evening before (or at Maitri Heritage). Charge to 95% in Hubballi. Charger km positions are approximate and aligned with the return leg (South/North Goa endpoints differ).",
       gap: "Dharwad → Benaulim (≈150 km, Anmod ghat): Mugad just past Dharwad and Swadisht at Ramnagar, then nothing for ≈115 km.",
+      ghatStartKm: 225, ghatEndKm: 269,
       via: ["Anmod, Karnataka"],
       altLegId: "hmp-go-2-alt"
     },
@@ -446,6 +449,7 @@ window.TRIP_DATA = {
       km: 425, driveH: 8.5, defaultDep: 9, startSoc: "Leave near full", nightKey: "goa", arrivalArea: "South Goa (Colva / Benaulim / Majorda)",
       summary: "≈90 km longer coastal detour. Oct 2026 reports called the Yellapur–Ankola ghat potholed and heavy with trucks.",
       gap: "Hubballi → Benaulim (≈260 km): Ankola (Jio-bp) and Karwar (Sterling) are both closed/under repair. Leave Hubballi at 100%.",
+      ghatStartKm: 240, ghatEndKm: 305,
       via: ["Yellapur, Karnataka", "Karwar, Karnataka"]
     },
     "hmp-bk-1": {
@@ -453,6 +457,7 @@ window.TRIP_DATA = {
       km: 335, driveH: 7.25, defaultDep: 7, startSoc: "Leave near full (~100%)", nightKey: "hampi", departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Leave Goa near full to reach Hemakuta Hill by sunset. Ask your Hampi stay for a 15A socket overnight. Distance is approximate (Candolim and Benaulim endpoints differ).",
       gap: "Candolim → Ramnagar (≈110 km, Anmod ghat): no charger. Leave Candolim at 100%.",
+      ghatStartKm: 66, ghatEndKm: 110,
       via: ["Anmod, Karnataka"]
     },
     "hmp-bk-2": {
@@ -467,6 +472,7 @@ window.TRIP_DATA = {
       km: 494, driveH: 9, defaultDep: 6, startSoc: "Leave at ~100%", nightKey: "gokarna",
       summary: "Long first day. Charge to 90%+ at Davanagere or Ranebennur before crossing Sirsi and the Devimane ghat. Ask your Gokarna stay for a 15A socket overnight.",
       gap: "Davanagere → Gokarna (≈245 km): only slow 30 kW chargers at Sirsi. Leave Davanagere at 90% or more.",
+      ghatStartKm: 394, ghatEndKm: 454,
       via: ["Sirsi, Karnataka"]
     },
     "gok-go-2": {
@@ -488,6 +494,7 @@ window.TRIP_DATA = {
       km: 494, driveH: 9, defaultDep: 8, startSoc: "Leave near full (15A overnight)", nightKey: null,
       summary: "Leave near full after an early temple visit if you like. Lunch + charge at Davanagere, then tea top-up at Hiriyur.",
       gap: "Gokarna → Davanagere (≈245 km): only slow 30 kW chargers at Sirsi. Leave Gokarna full.",
+      ghatStartKm: 40, ghatEndKm: 100,
       via: ["Sirsi, Karnataka"]
     },
     "dan-go-1": {
@@ -502,6 +509,7 @@ window.TRIP_DATA = {
       km: 139, driveH: 3.75, defaultDep: 8, startSoc: "15A overnight (~60%+ comfortable)", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Short forest drive via Ramnagar and Anmod (139 km uses ~35% battery). Slow going on rough stretches.",
       gap: "Ramnagar → Candolim (~110 km, Anmod ghat): no charger.",
+      ghatStartKm: 29, ghatEndKm: 73,
       via: ["Anmod, Karnataka"]
     },
     "dan-bk-1": {
@@ -509,6 +517,7 @@ window.TRIP_DATA = {
       km: 139, driveH: 3.75, defaultDep: 11, startSoc: "Leave near full (~100%)", nightKey: "dandeli", departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Easy half day for Kali river sunset. Leave Candolim full; 139 km uses about 35%.",
       gap: "No fast charger in Dandeli. Nearest is Statiq Ramnagar (~27 km back) or 7 kW AC in town.",
+      ghatStartKm: 66, ghatEndKm: 110,
       via: ["Anmod, Karnataka"]
     },
     "dan-bk-2": {
@@ -530,6 +539,7 @@ window.TRIP_DATA = {
       km: 342, driveH: 7.25, defaultDep: 10, startSoc: "Top up to ~100% in Shivamogga", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Top up to 100% in Shivamogga, stop at Jog Falls, lunch & charge in Honnavar, then cruise 4-lane NH66 into Goa.",
       gap: "Honnavar → Shivamogga (~160 km over Gersoppa ghat): few checked chargers in between.",
+      ghatStartKm: 97, ghatEndKm: 157,
       via: ["Jog Falls View Point, Kargal, Karnataka"]
     },
     "smg-bk-1": {
@@ -537,6 +547,7 @@ window.TRIP_DATA = {
       km: 342, driveH: 7.25, defaultDep: 6.5, startSoc: "Leave at ~100%", nightKey: "shimoga", departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Leave early at 100%. Lunch and charge to ~85% at Hotel Pumerai, Honnavar. Visit Jog Falls midday, then top up at The Fern before finishing in Shivamogga.",
       gap: "Charge well at Honnavar or Ankola before climbing the narrow Gersoppa ghat.",
+      ghatStartKm: 185, ghatEndKm: 245,
       via: ["Jog Falls View Point, Kargal, Karnataka"]
     },
     "smg-bk-2": {
@@ -558,6 +569,7 @@ window.TRIP_DATA = {
       km: 391, driveH: 8.5, defaultDep: 10.5, startSoc: "15A overnight (top up in Shivamogga)", nightKey: "goa", arrivalArea: "South Goa (Colva / Benaulim / Majorda)",
       summary: "Morning safari and kayaking first, then a longer ≈8½ h drive (≈391 km approx. — South/North Goa endpoints vary). Top up to full in Shivamogga (km ~38) before crossing the Devimane ghat and heading up NH66.",
       gap: "Shivamogga → Ankola (≈225 km): only slow 30 kW chargers at Sirsi. Leave Shivamogga at 95% or more.",
+      ghatStartKm: 175, ghatEndKm: 235,
       via: ["Sirsi, Karnataka"]
     },
     "bhd-bk-1": {
@@ -565,6 +577,7 @@ window.TRIP_DATA = {
       km: 391, driveH: 8.5, defaultDep: 5, startSoc: "Leave at ~100%", nightKey: "bhadra", departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Long day (≈391 km approx. — South/North Goa endpoints vary): leave by 5 am at 100% to make the 3:30 pm safari. Breakfast + charge at Ankola, top up again at Shivamogga.",
       gap: "Ankola → Shivamogga (≈225 km): only slow 30 kW chargers at Sirsi. Leave Ankola at 95%+.",
+      ghatStartKm: 155, ghatEndKm: 215,
       via: ["Sirsi, Karnataka"]
     },
     "bhd-bk-2": {
@@ -579,6 +592,7 @@ window.TRIP_DATA = {
       km: 480, driveH: 10, defaultDep: 6, startSoc: "Leave at ~100%", nightKey: "coast",
       summary: "Long day (~10 h, ≈480–483 km). Charge to 90%+ in Shivamogga before crossing the Gersoppa ghat to Honnavar and Murudeshwar. Charger positions past Shivamogga are approximate (aligned with the Shivamogga–Jog Falls route).",
       gap: "Shivamogga → Honnavar (≈160 km, Gersoppa ghat): no fast charger with recent reports. Leave Shivamogga at 90%+.",
+      ghatStartKm: 392, ghatEndKm: 445,
       via: ["Jog Falls View Point, Kargal, Karnataka"]
     },
     "cst-go-2": {
@@ -600,6 +614,7 @@ window.TRIP_DATA = {
       km: 480, driveH: 10, defaultDep: 6, startSoc: "Leave near ~80%", nightKey: null,
       summary: "Leave near 80%: reach Shivamogga around 30%, charge to 90%, then top up at KTC Hotel. Long ~10 h day with the Gersoppa ghat.",
       gap: "Honnavar → Shivamogga (≈160 km, Gersoppa ghat): no fast charger with recent reports.",
+      ghatStartKm: 35, ghatEndKm: 88,
       via: ["Jog Falls, Karnataka"]
     },
     "in-goa": {
@@ -998,9 +1013,9 @@ window.TRIP_DATA = {
       legs: [
         { legId: "smg-go-2", km: 157, planned: true, stopType: "meal", legNote: "Lunch · ≈60% → 85%" },
         { legId: "smg-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Lunch · ≈55% → 85%" },
-        { legId: "cst-go-1", km: 463 }, { legId: "cst-go-2", km: 35, planned: true, stopType: "topup", legNote: "Top-up before NH66" },
+        { legId: "cst-go-1", km: 445 }, { legId: "cst-go-2", km: 35, planned: true, stopType: "topup", legNote: "Top-up before NH66" },
         { legId: "cst-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Lunch · charge to 90%" },
-        { legId: "cst-bk-2", km: 17 }
+        { legId: "cst-bk-2", km: 35 }
       ]
     },
     {
@@ -1009,8 +1024,8 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "2 CCS2 guns opposite LIC; no check-ins found.",
       legs: [
         { legId: "smg-go-2", km: 154 }, { legId: "smg-bk-1", km: 188 },
-        { legId: "cst-go-1", km: 460 }, { legId: "cst-go-2", km: 33 },
-        { legId: "cst-bk-1", km: 187 }, { legId: "cst-bk-2", km: 20 }
+        { legId: "cst-go-1", km: 443 }, { legId: "cst-go-2", km: 33 },
+        { legId: "cst-bk-1", km: 187 }, { legId: "cst-bk-2", km: 37 }
       ]
     },
     {
@@ -1037,7 +1052,7 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: "2026-05", checkedSource: "Opening note (no check-ins)", note: "No check-ins found yet; useful buffer near Jog Falls.",
       legs: [
         { legId: "smg-go-2", km: 67 }, { legId: "smg-bk-1", km: 275, legNote: "Stop if below 35%" },
-        { legId: "cst-go-1", km: 373 }, { legId: "cst-bk-2", km: 107 }
+        { legId: "cst-go-1", km: 365 }, { legId: "cst-bk-2", km: 115 }
       ]
     },
     {
@@ -1046,7 +1061,7 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: null, checkedSource: "Owner reports", note: "Queues reported; backup at Shreekumar Residency, Karki (60 kW).",
       legs: [
         { legId: "smg-go-2", km: 70 }, { legId: "smg-bk-1", km: 278 },
-        { legId: "cst-go-1", km: 376 }, { legId: "cst-bk-2", km: 104 }
+        { legId: "cst-go-1", km: 368 }, { legId: "cst-bk-2", km: 112 }
       ]
     },
     {
@@ -1058,7 +1073,7 @@ window.TRIP_DATA = {
         { legId: "smg-bk-1", km: 330, offKm: 3 },
         { legId: "bhd-go-2", km: 41, offKm: 3 },
         { legId: "bhd-bk-1", km: 350, offKm: 3 },
-        { legId: "cst-go-1", km: 318, offKm: 3 }, { legId: "cst-bk-2", km: 162, offKm: 3 }
+        { legId: "cst-go-1", km: 316, offKm: 3 }, { legId: "cst-bk-2", km: 164, offKm: 3 }
       ]
     },
     {
@@ -1069,7 +1084,7 @@ window.TRIP_DATA = {
         { legId: "smg-go-2", km: 4, planned: true, stopType: "topup", legNote: "Top up to 100%" },
         { legId: "smg-bk-1", km: 338, planned: true, stopType: "topup", legNote: "Top-up · ≈40% → 90%" },
         { legId: "bhd-go-2", km: 38 }, { legId: "bhd-bk-1", km: 347 },
-        { legId: "cst-go-1", km: 310 }, { legId: "cst-bk-2", km: 170 }
+        { legId: "cst-go-1", km: 309 }, { legId: "cst-bk-2", km: 171 }
       ]
     },
     {
