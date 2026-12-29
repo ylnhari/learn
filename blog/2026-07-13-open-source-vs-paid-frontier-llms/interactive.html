@@ -117,8 +117,16 @@
      together span the same width as the panel below. */
   .masthead {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 20px 64px; align-items: end; margin: 0 0 34px;
+    gap: 12px 64px; align-items: end; margin: 0 0 18px;
   }
+  .snapshot-note {
+    grid-column: 1 / -1; margin: 2px 0 0;
+    font-size: 13px; line-height: 1.45; color: var(--ink-2);
+    max-width: 90ch;
+  }
+  .snapshot-note a { color: var(--paid); text-decoration: none; font-weight: 600; }
+  .snapshot-note a:hover { text-decoration: underline; }
+  .snapshot-note a:focus-visible { outline: 2px solid var(--paid); outline-offset: 2px; border-radius: 3px; }
   @media (max-width: 900px) {
     .masthead { grid-template-columns: 1fr; align-items: start; }
   }
@@ -155,6 +163,13 @@
   .dot { width: 11px; height: 11px; border-radius: 50%; }
   .dot.paid { background: var(--paid); box-shadow: 0 0 10px var(--paid-glow); }
   .dot.open { background: var(--open); box-shadow: 0 0 10px var(--open-glow); }
+
+  .glossary {
+    margin: 2px 0 10px; padding: 8px 0 10px; max-width: none;
+    border-bottom: 1px solid var(--hair);
+    font-size: 12.5px; line-height: 1.45; color: var(--ink-3s);
+  }
+  .glossary b { color: var(--ink-2); font-weight: 600; }
 
   .chart-holder { position: relative; }
   canvas#c { display: block; width: 100%; height: auto; touch-action: pan-y; border-radius: 10px; }
@@ -206,12 +221,14 @@
   .tip.below.on { transform: translate(-50%, 0) scale(1); }
   @media (max-width: 600px) {
     .wrap { padding: calc(var(--site-bar-h, 0px) + 20px) var(--site-gutter, clamp(14px, 2.5vw, 40px)) 44px; }
-    .masthead { gap: 14px; margin-bottom: 22px; }
+    .masthead { gap: 10px; margin-bottom: 14px; }
+    .snapshot-note { font-size: 12.5px; }
     .panel { padding: 14px 12px 10px; border-radius: 14px; }
     .controls { gap: 8px 12px; }
     .ctl-group { gap: 8px; }
     .segmented button { padding: 7px 10px; font-size: 12.5px; }
     .legend { margin-left: 0; flex-basis: 100%; gap: 16px; }
+    .glossary { font-size: 12px; margin: 2px 0 8px; padding: 6px 0 8px; }
     .tip { font-size: 11.5px; padding: 8px 10px; }
   }
   .tip b { font-size: 14px; }
@@ -234,26 +251,37 @@
   .foot a { color: var(--paid); text-decoration: none; font-weight: 600; }
   .foot a:hover { text-decoration: underline; }
 
-  /* Three columns rather than one wide measure: spanning 1500px as a single
-     paragraph gives ~190-character lines, which is unreadable. A grid of three
-     self-contained paragraphs rather than CSS `columns` — flowing one
-     paragraph through columns broke sentences (and bold phrases) across the
-     gutter, so each column is now its own complete thought. */
+  /* Compact summary band directly under the masthead: three self-contained
+     paragraphs side by side on wide screens so the answer sits above the fold
+     without spanning an unreadable line measure. */
   .takeaway {
-    margin: 34px 0 0; font-size: clamp(15px, 2vw, 16.5px); color: var(--ink-2);
-    max-width: none; display: grid; gap: 26px 0;
+    margin: 0 0 18px; padding: 12px 18px;
+    font-size: 13.5px; line-height: 1.45; color: var(--ink-2);
+    background: var(--panel);
+    border: 1px solid var(--panel-brd);
+    border-left: 3px solid var(--paid);
+    border-radius: 12px;
+    -webkit-backdrop-filter: blur(12px) saturate(1.15);
+    backdrop-filter: blur(12px) saturate(1.15);
+    max-width: none; display: grid; gap: 10px 0;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .takeaway p { margin: 0; padding: 0 28px; }
-  .takeaway p + p { border-left: 1px solid var(--hair); }
-  @media (max-width: 1180px) {
+  .takeaway p { margin: 0; padding: 0; }
+  @media (min-width: 1181px) {
+    .takeaway p { padding: 0 18px; }
+    .takeaway p:first-child { padding-left: 0; }
+    .takeaway p:last-child { padding-right: 0; }
+    .takeaway p + p { border-left: 1px solid var(--hair); }
+  }
+  @media (min-width: 701px) and (max-width: 1180px) {
     .takeaway { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .takeaway p:nth-child(3) { border-left: 0; }
+    .takeaway p:nth-child(1) { padding-right: 16px; }
+    .takeaway p:nth-child(2) { padding-left: 16px; border-left: 1px solid var(--hair); }
+    .takeaway p:nth-child(3) { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--hair); }
   }
   @media (max-width: 700px) {
-    .takeaway { grid-template-columns: 1fr; }
-    .takeaway p { padding: 0; }
-    .takeaway p + p { border-left: 0; }
+    .takeaway { grid-template-columns: 1fr; margin: 0 0 14px; padding: 11px 13px; gap: 8px; font-size: 13px; }
+    .takeaway p + p { padding-top: 8px; border-top: 1px solid var(--hair); }
   }
   .takeaway b { color: var(--ink); font-weight: 700; }
 
@@ -271,7 +299,10 @@
       <h1>The <span class="em">price</span> of intelligence</h1>
     </div>
     <p class="lede">The current frontier, plotted by how much a unit of intelligence costs against how capable it is. The horizontal axis is the cost of one Artificial Analysis Intelligence Index v5.1.1 task (read 29 Dec 2026), reasoning tokens included. Hover, tap, or use arrow keys on the chart (or select a row in the table below) for exact figures; toggle the axis to see what a dollar of task-cost buys.</p>
+    <p class="snapshot-note">The <a href="./">companion article</a> was written in July 2026 and describes the models of that time; this chart shows figures read on 29 Dec 2026.</p>
   </header>
+
+  <div class="takeaway" id="takeaway"></div>
 
   <div class="panel">
     <div class="controls">
@@ -295,6 +326,8 @@
         <span><i class="dot open"></i>Open weight</span>
       </div>
     </div>
+
+    <p class="glossary"><b>Intelligence Index:</b> a benchmark score from Artificial Analysis (higher is better). <b>Cost per task:</b> what one benchmark task costs in US dollars (lower is better). <b>Open weight:</b> model weights are downloadable. <b>Frontier line:</b> marks the best result at or below each cost.</p>
 
     <div class="chart-holder">
       <canvas id="c" tabindex="0" role="img" aria-label="Interactive scatter plot of frontier language models by cost per intelligence task and capability" aria-describedby="chart-kbd-hint"></canvas>
@@ -326,17 +359,15 @@
     </div>
 
     <div class="foot">
-      <p>Vertical: Artificial Analysis Intelligence Index v5.1.1. Horizontal: cost (USD) per Intelligence Index task, log scale &mdash; lower is better. Scores, task costs and token prices read from Artificial Analysis model pages on 29 Dec 2026.</p>
+      <p>Vertical: Intelligence shows the Artificial Analysis Intelligence Index v5.1.1; Value per $ shows Index points per task dollar. Horizontal: cost (USD) per Intelligence Index task, log scale &mdash; lower is better. Scores, task costs and token prices read from Artificial Analysis model pages on 29 Dec 2026.</p>
       <p>Method: x = each model's published cost per Intelligence Index task, at the reasoning setting Artificial Analysis shows by default. The Index was rebased again for v5.1.1, so these scores are not comparable with earlier readings.</p>
-      <p>Plotted: the models in Artificial Analysis's default comparison that publish an Index, a task cost, a run cost and token prices. K2 Horizon 375B A23B and Muse Wonder Full lack usable figures and are left out; any model outscored by at least 8 unrounded Index points by an equally cheap or cheaper model of the same type (paid or open-weight) is also omitted to keep the chart legible.</p>
+      <p>Plotted: the models in Artificial Analysis's default comparison that publish an Index, a task cost, a run cost and token prices. K2 Horizon 375B A23B and Muse Wonder Full lack usable figures and are left out; any model outscored by at least 8 unrounded Index points by an equally cheap or cheaper model of the same type (paid or open-weight) is also omitted to keep the chart legible. Because that rule uses unrounded Index values, it cannot be checked from the whole numbers on the chart.</p>
       <p class="foot-links">
         <a href="./">Back to July 2026 article</a>
         <a href="https://artificialanalysis.ai/models">Artificial Analysis model index</a>
       </p>
     </div>
   </div>
-
-  <div class="takeaway" id="takeaway"></div>
 </div>
 
 <script>
