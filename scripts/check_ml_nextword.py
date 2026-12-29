@@ -585,6 +585,27 @@ async def check_viewport_theme(
             for item in await page.evaluate(CHECK_CONTRAST_JS):
                 errors.append(f"[{label} @ {step_label}] {item}")
 
+            if width == 390 and height == 844 and step_label in ("split_start", "count", "train_mid", "softmax"):
+                ctrl_issues = await page.evaluate("""() => {
+                  const out = [];
+                  for (const sel of ['#btn-prev', '#btn-play', '#btn-next', '#scrubber']) {
+                    const el = document.querySelector(sel);
+                    if (!el) { out.push('missing ' + sel); continue; }
+                    const b = el.getBoundingClientRect().bottom;
+                    if (b > 844 + 1) out.push(sel + ' bottom ' + b.toFixed(1) + 'px > 844px');
+                  }
+                  return out;
+                }""")
+                for item in ctrl_issues:
+                    errors.append(f"[{label} @ {step_label}] {item}")
+                if step_label == "train_mid":
+                    spark_vis = await page.evaluate("""() => {
+                      const el = document.getElementById('mobile-spark-g');
+                      return Boolean(el && getComputedStyle(el).display !== 'none');
+                    }""")
+                    if not spark_vis:
+                        errors.append(f"[{label} @ {step_label}] mobile inline loss sparkline is hidden")
+
             if width == 1280 and height == 720 and step_label == "explore":
                 closing_bottom = await page.evaluate(
                     "() => document.querySelector('.nw-closing').getBoundingClientRect().bottom"
@@ -629,9 +650,64 @@ async def check_math_and_determinism(
             await page.goto(url, wait_until="load", timeout=30000)
             await page.wait_for_function("() => Boolean(window.mlTest && window.mlTest.snapshot)")
 
-            s_count = await page.evaluate("() => window.mlTest.seek(5.0)")
+            s_split = await page.evaluate("""() => {
+              const snap = window.mlTest.seek(0.0);
+              return {
+                snap,
+                lossText: document.getElementById('loss-num').textContent,
+                stepText: document.getElementById('step-val').textContent,
+                trainHidden: getComputedStyle(document.getElementById('train-group')).visibility === 'hidden',
+                sceneText: document.getElementById('scene').textContent || '',
+              };
+            }""")
+            s_count_dom = await page.evaluate("""() => {
+              const snap = window.mlTest.seek(5.0);
+              return {
+                snap,
+                p2Disabled: document.getElementById('sel-p2').disabled,
+                trainHidden: getComputedStyle(document.getElementById('train-group')).visibility === 'hidden',
+              };
+            }""")
+            s_ctx_dom = await page.evaluate("""() => {
+              const snap = window.mlTest.seek(9.0);
+              return {
+                snap,
+                lossText: document.getElementById('loss-num').textContent,
+                trainHidden: getComputedStyle(document.getElementById('train-group')).visibility === 'hidden',
+                cmpText: document.getElementById('compare-layer').textContent || '',
+              };
+            }""")
+            s_count = s_count_dom["snap"]
+
+            # Changing sel-p1 while in Step 2 (count) must stay in Step 2
+            await page.evaluate("() => { window.mlTest.seek(5.0); const sel = document.getElementById('sel-p1'); sel.value = 'cold'; sel.dispatchEvent(new Event('change')); }")
+            step_after_p1 = await page.evaluate("() => window.mlTest.snapshot().stepId")
+            await page.evaluate("() => { const sel = document.getElementById('sel-p1'); sel.value = 'day'; sel.dispatchEvent(new Event('change')); }")
+
             s_hot = await page.evaluate("() => { window.mlTest.seek(19.0); return window.mlTest.setContext('hot', 'day'); }")
             s_cool = await page.evaluate("() => window.mlTest.setContext('cool', 'day')")
+
+            # Step 6 auto-pick progression & Step 7 pulse
+            pick_probe = await page.evaluate("""() => {
+              window.mlTest.setContext('hot', 'day');
+              const p0 = window.mlTest.seek(21.6).displaySentence;
+              const p1 = window.mlTest.seek(23.0).displaySentence;
+              const hasNewChip = Boolean(document.querySelector('.nw-gen-chip-new'));
+              const p2 = window.mlTest.seek(24.5).displaySentence;
+              window.mlTest.seek(26.5);
+              const greedyPulsing = document.getElementById('mode-greedy').classList.contains('nw-pulse');
+              const hasLt1Pct = (document.body.textContent || '').includes('<1%');
+              const tips = {
+                greedy: document.getElementById('mode-greedy').getAttribute('title') || '',
+                random: document.getElementById('mode-random').getAttribute('title') || '',
+                loss: document.querySelector('.mlm-meter-wrap').getAttribute('title') || '',
+              };
+              return { p0, p1, hasNewChip, p2, greedyPulsing, hasLt1Pct, tips };
+            }""")
+
+            # stepWord() must clear manualStep set via Train slider
+            await page.evaluate("() => { window.mlTest.setContext('hot', 'day'); window.mlTest.setPickMode('greedy'); window.mlTest.setTrainStep(100); }")
+            s_step_from_manual = await page.evaluate("() => window.mlTest.stepWord()")
 
             # Step greedily from 'hot day'
             await page.evaluate("() => { window.mlTest.setContext('hot', 'day'); window.mlTest.setPickMode('greedy'); }")
@@ -642,16 +718,33 @@ async def check_math_and_determinism(
             await page.evaluate("() => { window.mlTest.setContext('hot', 'day'); window.mlTest.setPickMode('random'); }")
             s_rand = await page.evaluate("() => { window.mlTest.stepWord(); return window.mlTest.stepWord(); }")
 
+            # Verify .nw-gen-words wraps safely at 1000px width
+            await page.set_viewport_size({"width": 1000, "height": 720})
+            wrap_style = await page.evaluate("""() => {
+              const cs = getComputedStyle(document.querySelector('.nw-gen-words'));
+              return { flexWrap: cs.flexWrap, overflow: cs.overflow };
+            }""")
+            await page.set_viewport_size({"width": 1280, "height": 720})
+
             # Verify relative explainers link resolves
             href = await page.evaluate("() => { const a = document.querySelector('.nw-closing a'); return a ? a.getAttribute('href') : null; }")
 
-            return s_count, s_hot, s_cool, s_rand, greedy_seq, href
+            extras = {
+                "split": s_split,
+                "count_dom": s_count_dom,
+                "ctx_dom": s_ctx_dom,
+                "step_after_p1": step_after_p1,
+                "pick_probe": pick_probe,
+                "step_from_manual": s_step_from_manual,
+                "wrap_style": wrap_style,
+            }
+            return s_count, s_hot, s_cool, s_rand, greedy_seq, href, extras
         finally:
             await context.close()
 
     try:
-        c1, h1, k1, r1, g1, href = await load_and_probe()
-        c2, h2, k2, r2, g2, _href2 = await load_and_probe()
+        c1, h1, k1, r1, g1, href, extras = await load_and_probe()
+        c2, h2, k2, r2, g2, _href2, _extras2 = await load_and_probe()
     except Exception as exc:
         return errors + [f"[{label}] exception: {str(exc)[:240]}"]
 
@@ -695,15 +788,77 @@ async def check_math_and_determinism(
             errors.append(f"[{label}] bigram prob mismatch at word {vocab[j]}: got={got} vs ind={exp}")
             break
 
-    # Independent softmax verification on neural network outputs
+    # Independent softmax verification & true unshifted e^s / sum formula check
     for tag, snap in (("hot day", h1), ("cool day", k1), ("rand", r1)):
-        ind_probs = softmax_ind([float(s) for s in snap["scores"]])
+        scores_f = [float(s) for s in snap["scores"]]
+        ind_probs = softmax_ind(scores_f)
         if abs(sum(snap["probs"]) - 1.0) > 1e-9:
             errors.append(f"[{label} {tag}] softmax probs sum={sum(snap['probs'])} != 1.0")
         for j, (got, exp) in enumerate(zip(snap["probs"], ind_probs)):
             if abs(float(got) - exp) > 1e-9:
                 errors.append(f"[{label} {tag}] softmax mismatch at {vocab[j]}: got={got} vs ind={exp}")
                 break
+        if max(scores_f) <= 20.0:
+            top_i = argmax_ind(scores_f)
+            exp_top = math.exp(scores_f[top_i])
+            sum_exp = sum(math.exp(sv) for sv in scores_f)
+            tol_exp = 0.06 if exp_top >= 10.0 else 0.006
+            tol_sum = 0.06 if sum_exp >= 10.0 else 0.006
+            try:
+                got_exp = float(snap["formula"]["exp"])
+                got_sum = float(snap["formula"]["sum"])
+            except (TypeError, ValueError):
+                errors.append(f"[{label} {tag}] non-numeric formula e^s/sum: {snap['formula']}")
+            else:
+                if abs(got_exp - exp_top) > tol_exp:
+                    errors.append(f"[{label} {tag}] formula e^s={got_exp} != unshifted exp({scores_f[top_i]:.2f})={exp_top:.2f}")
+                if abs(got_sum - sum_exp) > tol_sum:
+                    errors.append(f"[{label} {tag}] formula sum={got_sum} != unshifted sum={sum_exp:.2f}")
+                if abs((got_exp / got_sum) - ind_probs[top_i]) > 0.002:
+                    errors.append(f"[{label} {tag}] formula e^s/sum ratio mismatch vs prob")
+
+    # Spoiler-free timeline, Step 1 architecture, Step 2 count/ignored [hot], Step 6-7 animations, bug fixes
+    sp = extras["split"]
+    if sp["lossText"] != "\u2014" or sp["stepText"] != "\u2014" or not sp["trainHidden"]:
+        errors.append(f"[{label}] Step 1 should hide/dash loss, train, formula: {sp['lossText']!r}, {sp['stepText']!r}, trainHidden={sp['trainHidden']}")
+    if sp["snap"]["formula"]["expr"] != "\u2014" or sp["snap"]["formula"]["exp"] != "\u2014":
+        errors.append(f"[{label}] Step 1 formula should show '\u2014', got {sp['snap']['formula']}")
+    if "Previous chapter" in sp["sceneText"]:
+        errors.append(f"[{label}] Step 1 SVG still mentions 'Previous chapter'")
+
+    cd = extras["count_dom"]
+    if cd["snap"]["formula"]["expr"] != "chance = count / total":
+        errors.append(f"[{label}] Step 2 should show 'chance = count / total', got {cd['snap']['formula']['expr']!r}")
+    if not cd["p2Disabled"]:
+        errors.append(f"[{label}] Step 2 should disable/ignore first word selector (#sel-p2)")
+    if not cd["trainHidden"]:
+        errors.append(f"[{label}] Step 2 should hide Train slider")
+    if extras["step_after_p1"] != "count":
+        errors.append(f"[{label}] changing #sel-p1 in Step 2 jumped to {extras['step_after_p1']!r}")
+
+    cx = extras["ctx_dom"]
+    if cx["lossText"] != "\u2014" or not cx["trainHidden"]:
+        errors.append(f"[{label}] Step 3 should dash loss and hide Train slider")
+    if "step 800" not in cx["cmpText"].lower():
+        errors.append(f"[{label}] Step 3 comparison should label trained step 800")
+
+    pp = extras["pick_probe"]
+    if len(pp["p0"]) != 2 or len(pp["p1"]) != 3 or len(pp["p2"]) != 4 or not pp["hasNewChip"]:
+        errors.append(f"[{label}] Step 6 auto-pick did not grow sentence cleanly: {pp}")
+    if not pp["greedyPulsing"]:
+        errors.append(f"[{label}] Step 7 did not pulse Greedy button")
+    if pp["hasLt1Pct"]:
+        errors.append(f"[{label}] found '<1%' instead of decimal percentage")
+    if not pp["tips"]["greedy"] or not pp["tips"]["random"] or "2.7" not in pp["tips"]["loss"]:
+        errors.append(f"[{label}] missing tooltips on Greedy/Random/Loss: {pp['tips']}")
+
+    sm = extras["step_from_manual"]
+    if sm["phase"] != "explore" or len(sm["sentence"]) != 3:
+        errors.append(f"[{label}] stepWord() did not clear manualStep: phase={sm['phase']!r}, sentence={sm['sentence']}")
+
+    ws = extras["wrap_style"]
+    if ws["flexWrap"] != "wrap" or ws["overflow"] == "hidden":
+        errors.append(f"[{label}] .nw-gen-words should wrap without overflow hidden at 1000px: {ws}")
 
     # Independent bigram eval & neural net eval across sampled training steps
     bg_loss, bg_correct, bg_acc = eval_bigram_ind(counts_ind, totals_ind, trigrams)
@@ -779,6 +934,9 @@ async def check_reduced_motion(
             errors.append(f"[{label}] page autoplayed with reduced motion enabled")
         if abs(float(s2["t"]) - float(s1["t"])) > 1e-6:
             errors.append(f"[{label}] timeline advanced automatically: {s1['t']} -> {s2['t']}")
+        pulse_count = await page.evaluate("() => { window.mlTest.seek(26.5); return document.querySelectorAll('.nw-pulse').length; }")
+        if pulse_count > 0:
+            errors.append(f"[{label}] found {pulse_count} pulsing element(s) with reduced motion enabled")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:

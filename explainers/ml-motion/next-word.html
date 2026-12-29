@@ -549,6 +549,83 @@
       color: var(--nw-top-ink);
     }
 
+    .nw-gen-chip-ignored {
+      color: var(--site-muted);
+      background: var(--site-surface);
+      border-style: dashed;
+      border-color: var(--site-line);
+      text-decoration: line-through;
+    }
+
+    .nw-val-active-score {
+      background: var(--nw-ctx-bg);
+      border-color: var(--nw-ctx-stroke);
+    }
+
+    .nw-val-active-score .mlm-val-k,
+    .nw-val-active-score .mlm-val-num {
+      color: var(--nw-ctx-ink);
+    }
+
+    .nw-val-active-exp {
+      background: var(--nw-ctx2-bg);
+      border-color: var(--nw-ctx2-stroke);
+    }
+
+    .nw-val-active-exp .mlm-val-k,
+    .nw-val-active-exp .mlm-val-num {
+      color: var(--nw-ctx2-ink);
+    }
+
+    .nw-val-active-share {
+      background: var(--nw-top-bg);
+      border-color: var(--nw-top-stroke);
+    }
+
+    .nw-val-active-share .mlm-val-k,
+    .nw-val-active-share .mlm-val-num {
+      color: var(--nw-top-ink);
+    }
+
+    @keyframes nw-pulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--site-accent) 0%, transparent);
+      }
+      50% {
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--site-accent) 55%, transparent);
+      }
+    }
+
+    .nw-pulse {
+      animation: nw-pulse 0.85s ease-in-out infinite;
+    }
+
+    .nw-diary-toggle {
+      display: none;
+      appearance: none;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .nw-diary-head-right {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mlm-train-hidden {
+      visibility: hidden;
+    }
+
     .nw-gen-note {
       font-family: var(--site-f-mono);
       font-size: 11px;
@@ -726,6 +803,14 @@
       cursor: pointer;
     }
 
+    .nw-select:disabled {
+      color: var(--site-muted);
+      background: var(--site-surface);
+      border-style: dashed;
+      border-color: var(--site-line);
+      cursor: default;
+    }
+
     .nw-seg {
       display: inline-flex;
       align-items: center;
@@ -899,12 +984,12 @@
         white-space: nowrap;
       }
       .nw-gen-bar {
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         padding: 3px 12px;
       }
       .nw-gen-words {
-        flex-wrap: nowrap;
-        overflow: hidden;
+        flex-wrap: wrap;
+        overflow: visible;
       }
       .mlm-svg-box {
         flex: 1 1 0;
@@ -944,36 +1029,80 @@
     /* Phone fit (<= 640px, including 390x844) */
     @media (max-width: 640px) {
       .mlm-page {
-        padding: 6px 12px 12px;
-        gap: 6px;
+        padding: 4px 10px 10px;
+        gap: 4px;
         min-height: 0;
       }
+      .mlm-head {
+        gap: 4px 8px;
+      }
       .mlm-title {
-        font-size: 17px;
+        font-size: 16px;
+      }
+      .mlm-badge {
+        display: none;
       }
       .mlm-part-btn {
-        padding: 4px 7px;
+        padding: 3px 6px;
         font-size: 11px;
       }
       .mlm-formula-card {
-        padding: 5px 10px;
-        gap: 4px 8px;
+        padding: 3px 8px;
+        gap: 2px 6px;
+        border-radius: 9px;
       }
       .mlm-formula {
-        font-size: 11.5px;
+        font-size: 11px;
+        line-height: 1.2;
+      }
+      .mlm-eq-note {
+        display: none;
+      }
+      .mlm-vals {
+        gap: 2px 4px;
+      }
+      .mlm-val-chip {
+        padding: 1px 4px;
+        gap: 3px;
+        border-radius: 5px;
+      }
+      .mlm-stage {
+        border-radius: 11px;
+      }
+      .mlm-stage-top {
+        padding: 3px 8px;
+        gap: 2px 8px;
+        min-height: 24px;
       }
       .mlm-caption-row {
         flex-wrap: nowrap;
         align-items: flex-start;
-        gap: 0 8px;
+        gap: 0 6px;
       }
       .mlm-caption {
         flex: 1 1 auto;
-        font-size: 12px;
-        line-height: 1.28;
+        font-size: 11.5px;
+        line-height: 1.22;
       }
       .mlm-step-meta {
         flex-shrink: 0;
+      }
+      .mlm-stage-metrics {
+        gap: 4px 8px;
+      }
+      .nw-diary-strip {
+        padding: 3px 8px;
+        gap: 2px;
+      }
+      .nw-diary-legend {
+        display: none;
+      }
+      .nw-diary-toggle {
+        display: inline-flex;
+        align-items: center;
+      }
+      .nw-diary-strip[data-collapsed="true"] .nw-diary-grid {
+        display: none;
       }
       .nw-diary-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -986,19 +1115,53 @@
       .nw-tok {
         padding: 1px 2px;
       }
+      .nw-gen-bar {
+        padding: 3px 8px;
+        gap: 3px 6px;
+      }
+      .nw-gen-chip {
+        padding: 1px 6px;
+        font-size: 11px;
+      }
       .nw-gen-note {
         margin-left: 0;
       }
       .mlm-svg-box {
-        height: 410px;
-        flex: 0 0 410px;
+        height: 356px;
+        flex: 0 0 356px;
+      }
+      .mlm-controls {
+        gap: 4px;
+        padding: 5px 8px;
+        border-radius: 10px;
+      }
+      .mlm-controls-main {
+        gap: 4px 6px;
+      }
+      .mlm-btn {
+        height: 28px;
+        padding: 0 7px;
+        font-size: 11px;
+      }
+      .mlm-btn-primary {
+        min-width: 56px;
       }
       .mlm-scrubber-wrap {
         flex: 1 1 100%;
       }
+      .mlm-range {
+        height: 20px;
+      }
+      .mlm-try-row {
+        padding-top: 4px;
+        gap: 4px 8px;
+      }
       .mlm-slider-group {
         max-width: none;
         flex: 1 1 100%;
+      }
+      .mlm-train-hidden {
+        display: none;
       }
     }
 
@@ -1007,6 +1170,9 @@
       .mlm-btn,
       .mlm-meter-fill {
         transition: none !important;
+      }
+      .nw-pulse {
+        animation: none !important;
       }
     }
   </style>
@@ -1026,30 +1192,28 @@
       </div>
     </header>
 
-    <section class="mlm-formula-card" aria-label="Softmax formula">
+    <section class="mlm-formula-card" aria-label="Prediction formula">
       <div class="mlm-formula" title="softmax turns every word score into a positive share summing to 100%">
-        <span class="mlm-eq-lhs">chance</span>
-        <span class="mlm-eq-op">=</span>
-        <span>softmax(score)</span>
-        <span class="mlm-eq-note" id="eq-note">all bars sum to 100%</span>
+        <span id="formula-expr" class="mlm-eq-lhs">&mdash;</span>
+        <span class="mlm-eq-note" id="eq-note">before training</span>
       </div>
       <div class="mlm-vals" aria-live="off">
-        <span class="mlm-val-chip mlm-val-top"><span class="mlm-val-k">top</span><span class="mlm-val-num" id="val-word">&mdash;</span></span>
-        <span class="mlm-val-chip"><span class="mlm-val-k">score</span><span class="mlm-val-num" id="val-score">&mdash;</span></span>
-        <span class="mlm-val-chip"><span class="mlm-val-k">e^s</span><span class="mlm-val-num" id="val-exp">&mdash;</span></span>
-        <span class="mlm-val-chip"><span class="mlm-val-k">sum</span><span class="mlm-val-num" id="val-sum">&mdash;</span></span>
-        <span class="mlm-val-chip mlm-val-top"><span class="mlm-val-k">chance</span><span class="mlm-val-num" id="val-chance">&mdash;</span></span>
+        <span class="mlm-val-chip mlm-val-top" id="chip-word"><span class="mlm-val-k">top</span><span class="mlm-val-num" id="val-word">&mdash;</span></span>
+        <span class="mlm-val-chip" id="chip-score"><span class="mlm-val-k" id="val-score-k">score</span><span class="mlm-val-num" id="val-score">&mdash;</span></span>
+        <span class="mlm-val-chip" id="chip-exp"><span class="mlm-val-k" id="val-exp-k">e^s</span><span class="mlm-val-num" id="val-exp">&mdash;</span></span>
+        <span class="mlm-val-chip" id="chip-sum"><span class="mlm-val-k" id="val-sum-k">sum</span><span class="mlm-val-num" id="val-sum">&mdash;</span></span>
+        <span class="mlm-val-chip mlm-val-top" id="chip-chance"><span class="mlm-val-k">chance</span><span class="mlm-val-num" id="val-chance">&mdash;</span></span>
       </div>
     </section>
 
     <section class="mlm-stage" aria-label="Next-word prediction stage">
       <div class="mlm-stage-top">
         <div class="mlm-caption-row">
-          <p class="mlm-caption" id="caption" aria-live="polite">Same neural network: its single Yes/No output splits into one output per word.</p>
+          <p class="mlm-caption" id="caption" aria-live="polite">Same idea: replace the single Yes/No output with one box per word.</p>
           <span class="mlm-step-meta" id="step-meta">Step 1/7</span>
         </div>
         <div class="mlm-stage-metrics">
-          <div class="mlm-meter-wrap" title="Cross-entropy loss on the 21 two-word predictions (lower is better)">
+          <div class="mlm-meter-wrap" title="Cross-entropy loss on all 21 pairs (lower is better; random guessing = ln(15) &asymp; 2.7)">
             <span class="mlm-meter-label">Loss</span>
             <div class="mlm-meter-track" role="progressbar" aria-label="Training loss" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loss-bar">
               <div class="mlm-meter-fill" id="loss-fill"></div>
@@ -1060,10 +1224,13 @@
         </div>
       </div>
 
-      <div class="nw-diary-strip" aria-label="Lemonade stall diary example text">
+      <div class="nw-diary-strip" id="diary-strip" data-collapsed="true" aria-label="Lemonade stall diary example text">
         <div class="nw-diary-head">
           <span class="nw-diary-tag">Example text &middot; lemonade stall diary</span>
-          <span class="nw-diary-legend" id="diary-legend">8 short sentences &middot; 15 different words</span>
+          <span class="nw-diary-head-right">
+            <span class="nw-diary-legend" id="diary-legend">8 short sentences &middot; 15 different words</span>
+            <button type="button" class="nw-diary-toggle" id="diary-toggle" aria-expanded="false" aria-controls="diary-grid">Show</button>
+          </span>
         </div>
         <div class="nw-diary-grid" id="diary-grid"></div>
       </div>
@@ -1071,11 +1238,11 @@
       <div class="nw-gen-bar" aria-label="Generated sentence">
         <span class="nw-gen-label">Sentence</span>
         <div class="nw-gen-words" id="gen-words"></div>
-        <span class="nw-gen-note" id="gen-note">ready</span>
+        <span class="nw-gen-note" id="gen-note">&mdash;</span>
       </div>
 
       <div class="mlm-svg-box" id="svg-box">
-        <svg id="scene" role="img" aria-label="Network splitting into 15 word outputs and softmax probability bars summing to 100 percent"></svg>
+        <svg id="scene" role="img" aria-label="Network replacing Yes/No with 15 word outputs and softmax probability bars summing to 100%"></svg>
       </div>
     </section>
 
@@ -1100,16 +1267,16 @@
           <select class="nw-select" id="sel-p2" aria-label="First starting word"></select>
           <select class="nw-select" id="sel-p1" aria-label="Second starting word"></select>
           <div class="nw-seg" role="group" aria-label="Word choice mode">
-            <button type="button" class="nw-seg-btn" id="mode-greedy" aria-pressed="true">Greedy</button>
-            <button type="button" class="nw-seg-btn" id="mode-random" aria-pressed="false">Random</button>
+            <button type="button" class="nw-seg-btn" id="mode-greedy" aria-pressed="true" title="Always pick the highest-chance word">Greedy</button>
+            <button type="button" class="nw-seg-btn" id="mode-random" aria-pressed="false" title="Sample randomly using each word's chance (reproducible seed)">Random</button>
           </div>
           <button type="button" class="mlm-btn mlm-btn-step" id="btn-step-word">Step word</button>
           <button type="button" class="mlm-btn" id="btn-reset-line">Reset line</button>
         </div>
-        <div class="mlm-slider-group">
+        <div class="mlm-slider-group mlm-train-hidden" id="train-group">
           <label class="mlm-try-label" for="step-slider">Train</label>
           <input class="mlm-range" id="step-slider" type="range" min="0" max="800" step="20" value="800" aria-label="Gradient descent training step">
-          <span class="mlm-slider-val" id="step-val">800 / 800</span>
+          <span class="mlm-slider-val" id="step-val">&mdash;</span>
         </div>
       </div>
     </section>
@@ -1196,6 +1363,7 @@
     var TOTAL_STEPS = 800;
     var SNAP_EVERY = 20;
     var MAX_GEN_WORDS = 8;
+    var NUM_PARAMS = V * V * 2 + V; // W1 (15x15) + W2 (15x15) + b (15) = 465
 
     function clamp(v, lo, hi) {
       return v < lo ? lo : (v > hi ? hi : v);
@@ -1241,7 +1409,25 @@
       for (var k = 0; k < scores.length; k++) {
         probs[k] = exps[k] / sumE;
       }
-      return { probs: probs, exps: exps, sumExp: sumE, shift: maxS };
+      var dispShift = maxS > 20 ? maxS : 0;
+      var dispExps = exps;
+      var dispSum = sumE;
+      if (dispShift === 0) {
+        dispExps = new Array(scores.length);
+        dispSum = 0;
+        for (var d = 0; d < scores.length; d++) {
+          var de = Math.exp(scores[d]);
+          dispExps[d] = de;
+          dispSum += de;
+        }
+      }
+      return {
+        probs: probs,
+        exps: dispExps,
+        sumExp: dispSum,
+        shift: dispShift,
+        shifted: dispShift !== 0
+      };
     }
 
     function bigramProbsFor(p1Idx) {
@@ -1431,13 +1617,13 @@
     // ------------------------------------------------------------------
     var STEPS = [
       { id: 'split',   part: 1, start: 0.0,  end: 3.6,  phase: 'split',
-        caption: 'Same neural network: its Yes/No output splits into one box per word.' },
+        caption: 'Same idea: replace the single Yes/No output with one box per word.' },
       { id: 'count',   part: 2, start: 3.6,  end: 7.4,  phase: 'count',
         caption: 'Count what follows one word ("day") for a first guess.' },
       { id: 'context', part: 3, start: 7.4,  end: 11.4, phase: 'context',
         caption: 'One word ("day") is unsure; two words ("hot day" vs "cool day") pick clearly.' },
       { id: 'train',   part: 3, start: 11.4, end: 17.6, phase: 'train',
-        caption: 'Gradient descent learns two-word weights from step 0 \u2014 loss drops below counting.' },
+        caption: 'Gradient descent learns 2-word weights from step 0 \u2014 loss crosses below counting (' + BIGRAM_EVAL.loss.toFixed(2) + ').' },
       { id: 'softmax', part: 4, start: 17.6, end: 21.4, phase: 'softmax',
         caption: 'Softmax turns every word score into chances summing to 100%.' },
       { id: 'pick',    part: 4, start: 21.4, end: 25.0, phase: 'pick',
@@ -1476,10 +1662,26 @@
       return r.toFixed(dec);
     }
 
+    function fmtExp(v) {
+      if (!isFinite(v)) return '\u221e';
+      if (v >= 100) return v.toFixed(1);
+      if (v >= 10) return v.toFixed(1);
+      return v.toFixed(2);
+    }
+
     function fmtPct(p) {
       var pct = p * 100;
-      if (pct > 0 && pct < 0.5) return '<1%';
-      return Math.round(pct) + '%';
+      if (pct <= 0) return '0%';
+      if (pct >= 1) return Math.round(pct) + '%';
+      if (pct >= 0.05) return pct.toFixed(1) + '%';
+      return '0.0%';
+    }
+
+    // Log-paced curve so Steps 0..160 (where loss crosses 0.76) unfold slowly
+    function paceTrainStep(u) {
+      var x = clamp(u, 0, 1);
+      var frac = (Math.pow(21, x) - 1) / 20;
+      return frac * TOTAL_STEPS;
     }
 
     // ------------------------------------------------------------------
@@ -1500,12 +1702,21 @@
 
     var svgBox = document.getElementById('svg-box');
     var svg = document.getElementById('scene');
+    var diaryStrip = document.getElementById('diary-strip');
+    var diaryToggle = document.getElementById('diary-toggle');
     var diaryGrid = document.getElementById('diary-grid');
     var diaryLegend = document.getElementById('diary-legend');
     var genWordsEl = document.getElementById('gen-words');
     var genNoteEl = document.getElementById('gen-note');
 
+    var formulaExprEl = document.getElementById('formula-expr');
     var eqNoteEl = document.getElementById('eq-note');
+    var chipScore = document.getElementById('chip-score');
+    var chipExp = document.getElementById('chip-exp');
+    var chipChance = document.getElementById('chip-chance');
+    var valScoreK = document.getElementById('val-score-k');
+    var valExpK = document.getElementById('val-exp-k');
+    var valSumK = document.getElementById('val-sum-k');
     var valWord = document.getElementById('val-word');
     var valScore = document.getElementById('val-score');
     var valExp = document.getElementById('val-exp');
@@ -1537,6 +1748,7 @@
     var modeRandomBtn = document.getElementById('mode-random');
     var btnStepWord = document.getElementById('btn-step-word');
     var btnResetLine = document.getElementById('btn-reset-line');
+    var trainGroup = document.getElementById('train-group');
     var stepSlider = document.getElementById('step-slider');
     var stepVal = document.getElementById('step-val');
 
@@ -1583,7 +1795,7 @@
     var compareLayer = svgEl('g', { id: 'compare-layer' }, svg);
     var barsLayer = svgEl('g', { id: 'bars-layer' }, svg);
 
-    // --- Layer A: Split from previous chapter ---
+    // --- Layer A: Replace 1 Yes/No output with 15 word outputs wired from hidden layer ---
     var splitHeader = svgEl('text', {
       'font-family': 'var(--site-f-body)',
       'font-size': 12,
@@ -1591,7 +1803,7 @@
       fill: 'var(--site-ink)',
       'text-anchor': 'start'
     }, splitLayer);
-    splitHeader.textContent = 'Previous chapter: 1 output (Yes / No)  \u2192  Now: 15 outputs (1 per word)';
+    splitHeader.textContent = 'From 1 output (Yes / No) to 15 outputs (1 per word)';
 
     var splitEdgesG = svgEl('g', null, splitLayer);
     var splitInEdges = [];
@@ -1612,12 +1824,14 @@
       }, splitEdgesG));
     }
     var splitFanEdges = [];
-    for (var fe = 0; fe < V; fe++) {
-      splitFanEdges.push(svgEl('line', {
-        stroke: 'var(--nw-bar)',
-        'stroke-width': 1.4,
-        opacity: '0.55'
-      }, splitEdgesG));
+    for (var fh = 0; fh < 3; fh++) {
+      for (var fe = 0; fe < V; fe++) {
+        splitFanEdges.push(svgEl('line', {
+          stroke: 'var(--nw-bar)',
+          'stroke-width': 1.0,
+          opacity: '0.28'
+        }, splitEdgesG));
+      }
     }
 
     function makeBoxNode(parent, label, strokeVar, fillVar, inkVar) {
@@ -1649,19 +1863,6 @@
       makeBoxNode(splitLayer, 'H3', 'var(--nw-top)', 'var(--site-surface)', 'var(--nw-top-ink)')
     ];
     var spOldOut = makeBoxNode(splitLayer, 'Yes / No', 'var(--nw-top)', 'var(--nw-top-bg)', 'var(--nw-top-ink)');
-    var spArrowBg = svgEl('rect', {
-      rx: 5, ry: 5,
-      fill: 'var(--site-surface)',
-      stroke: 'none'
-    }, splitLayer);
-    var spArrow = svgEl('text', {
-      'font-family': 'var(--site-f-mono)',
-      'font-size': 16,
-      'font-weight': 700,
-      fill: 'var(--nw-accent-ink)',
-      'text-anchor': 'middle'
-    }, splitLayer);
-    spArrow.textContent = '\u2192';
 
     var spWordBoxes = [];
     for (var sw = 0; sw < V; sw++) {
@@ -1685,12 +1886,12 @@
 
     var spBottomNote = svgEl('text', {
       'font-family': 'var(--site-f-body)',
-      'font-size': 11.5,
+      'font-size': 11,
       'font-weight': 600,
       fill: 'var(--site-muted)',
       'text-anchor': 'start'
     }, splitLayer);
-    spBottomNote.textContent = 'Numbers in \u2192 weights \u2192 squash into chances summing to 100%';
+    spBottomNote.textContent = 'Note: this demo skips the hidden layer and wires the 2 input words directly to 15 scores.';
 
     // --- Layer B: Main bars + optional left 2-word network & loss curve ---
     var netSubG = svgEl('g', { id: 'net-sub-g' }, barsLayer);
@@ -1745,7 +1946,47 @@
       fill: 'var(--site-ink)',
       'text-anchor': 'start'
     }, lossChartG);
-    lcTitle.textContent = 'Loss (lower is better)';
+    lcTitle.textContent = 'Loss \u00b7 ' + NUM_PARAMS + ' weights, ' + TRIGRAM_EX.length + ' pairs';
+    var lcAxisY = svgEl('line', {
+      stroke: 'var(--nw-axis)',
+      'stroke-width': 1
+    }, lossChartG);
+    var lcAxisX = svgEl('line', {
+      stroke: 'var(--nw-axis)',
+      'stroke-width': 1
+    }, lossChartG);
+    var lcYTopLbl = svgEl('text', {
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 500,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'end'
+    }, lossChartG);
+    lcYTopLbl.textContent = MAX_LOSS.toFixed(1);
+    var lcYBotLbl = svgEl('text', {
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 500,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'end'
+    }, lossChartG);
+    lcYBotLbl.textContent = '0';
+    var lcX0Lbl = svgEl('text', {
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 500,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'start'
+    }, lossChartG);
+    lcX0Lbl.textContent = '0';
+    var lcXEndLbl = svgEl('text', {
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 500,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'end'
+    }, lossChartG);
+    lcXEndLbl.textContent = String(TOTAL_STEPS);
     var lcBaseLine = svgEl('line', {
       stroke: 'var(--nw-warn)',
       'stroke-width': 1.5,
@@ -1756,9 +1997,9 @@
       'font-size': 11,
       'font-weight': 600,
       fill: 'var(--nw-warn-ink)',
-      'text-anchor': 'start'
+      'text-anchor': 'end'
     }, lossChartG);
-    lcBaseLbl.textContent = '1-word count';
+    lcBaseLbl.textContent = '1-word count (' + BIGRAM_EVAL.loss.toFixed(2) + ')';
     var lcPath = svgEl('path', {
       fill: 'none',
       stroke: 'var(--nw-bar)',
@@ -1780,6 +2021,64 @@
       'text-anchor': 'start'
     }, lossChartG);
 
+    // Compact inline loss sparkline shown on mobile during Step 4 (train)
+    var mobileSparkG = svgEl('g', { id: 'mobile-spark-g' }, barsLayer);
+    var msFrame = svgEl('rect', {
+      rx: 6, ry: 6,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-line)',
+      'stroke-width': 1
+    }, mobileSparkG);
+    var msTitle = svgEl('text', {
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'start'
+    }, mobileSparkG);
+    msTitle.textContent = 'Loss (' + NUM_PARAMS + ' wts, ' + TRIGRAM_EX.length + ' pairs)';
+    var msReadout = svgEl('text', {
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'end'
+    }, mobileSparkG);
+    var msAxisY = svgEl('line', {
+      stroke: 'var(--nw-axis)',
+      'stroke-width': 1
+    }, mobileSparkG);
+    var msAxisX = svgEl('line', {
+      stroke: 'var(--nw-axis)',
+      'stroke-width': 1
+    }, mobileSparkG);
+    var msBaseLine = svgEl('line', {
+      stroke: 'var(--nw-warn)',
+      'stroke-width': 1.3,
+      'stroke-dasharray': '3 3'
+    }, mobileSparkG);
+    var msBaseLbl = svgEl('text', {
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--nw-warn-ink)',
+      'text-anchor': 'end'
+    }, mobileSparkG);
+    msBaseLbl.textContent = '1-word ' + BIGRAM_EVAL.loss.toFixed(2);
+    var msPath = svgEl('path', {
+      fill: 'none',
+      stroke: 'var(--nw-bar)',
+      'stroke-width': 2,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    }, mobileSparkG);
+    var msDot = svgEl('circle', {
+      r: 3.5,
+      fill: 'var(--nw-top)',
+      stroke: 'var(--site-surface)',
+      'stroke-width': 1.2
+    }, mobileSparkG);
+
     // Bars table header + 15 rows + sum footer
     var colWordHdr = svgEl('text', {
       'font-family': 'var(--site-f-body)',
@@ -1798,6 +2097,15 @@
       'text-anchor': 'end'
     }, barsLayer);
     colScoreHdr.textContent = 'Score';
+
+    var colExpHdr = svgEl('text', {
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11,
+      'font-weight': 700,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'end'
+    }, barsLayer);
+    colExpHdr.textContent = 'e^s';
 
     var colBarHdr = svgEl('text', {
       'font-family': 'var(--site-f-body)',
@@ -1820,6 +2128,12 @@
     var barRows = [];
     for (var br = 0; br < V; br++) {
       var rg = svgEl('g', { 'data-word': VOCAB[br] }, barsLayer);
+      var scPill = svgEl('rect', { rx: 4, ry: 4, fill: 'var(--nw-ctx-bg)' }, rg);
+      var expPill = svgEl('rect', { rx: 4, ry: 4, fill: 'var(--nw-ctx2-bg)' }, rg);
+      var pctPill = svgEl('rect', { rx: 4, ry: 4, fill: 'var(--nw-top-bg)' }, rg);
+      scPill.style.display = 'none';
+      expPill.style.display = 'none';
+      pctPill.style.display = 'none';
       var lbl = svgEl('text', {
         'font-family': 'var(--site-f-mono)',
         'font-size': 11.5,
@@ -1829,6 +2143,13 @@
       }, rg);
       lbl.textContent = VOCAB[br];
       var scTxt = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        'font-weight': 500,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, rg);
+      var expTxt = svgEl('text', {
         'font-family': 'var(--site-f-mono)',
         'font-size': 11,
         'font-weight': 500,
@@ -1850,7 +2171,18 @@
         fill: 'var(--site-ink)',
         'text-anchor': 'end'
       }, rg);
-      barRows.push({ g: rg, lbl: lbl, scTxt: scTxt, track: track, fill: fill, pctTxt: pctTxt });
+      barRows.push({
+        g: rg,
+        scPill: scPill,
+        expPill: expPill,
+        pctPill: pctPill,
+        lbl: lbl,
+        scTxt: scTxt,
+        expTxt: expTxt,
+        track: track,
+        fill: fill,
+        pctTxt: pctTxt
+      });
     }
 
     var sumLine = svgEl('line', {
@@ -1873,6 +2205,15 @@
     }, barsLayer);
 
     // --- Layer C: 1-word vs 2-word side-by-side comparison ---
+    var cmpHeader = svgEl('text', {
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'start'
+    }, compareLayer);
+    cmpHeader.textContent = 'Trained 2-word net (step ' + TOTAL_STEPS + ') vs 1-word count';
+
     var cmpCards = [0, 1, 2].map(function () {
       var cg = svgEl('g', null, compareLayer);
       var box = svgEl('rect', {
@@ -1971,6 +2312,24 @@
       return { p2Idx: WORD_TO_IDX[p2], p1Idx: WORD_TO_IDX[p1], p2: p2, p1: p1 };
     }
 
+    function topTwoIndices(probs) {
+      var first = 0;
+      var second = 1;
+      if (probs[1] > probs[0]) {
+        first = 1;
+        second = 0;
+      }
+      for (var i = 2; i < probs.length; i++) {
+        if (probs[i] > probs[first]) {
+          second = first;
+          first = i;
+        } else if (probs[i] > probs[second]) {
+          second = i;
+        }
+      }
+      return [first, second];
+    }
+
     function computeState(rawT) {
       var t = clamp(rawT, 0, DURATION);
       var found = findStep(t);
@@ -1991,7 +2350,7 @@
         histSnap = getHistoryAtStep(manualStep);
         caption = 'Train ' + histSnap.step + ' of ' + TOTAL_STEPS + ' \u2014 ' + histSnap.correct + '/' + histSnap.total + ' right.';
       } else if (phase === 'split') {
-        histSnap = FINAL_SNAP;
+        histSnap = HISTORY[0];
         showNet = false;
       } else if (phase === 'count') {
         activeModel = 'bigram';
@@ -2002,8 +2361,7 @@
         histSnap = FINAL_SNAP;
         showNet = false;
       } else if (phase === 'train') {
-        var easedU = Math.pow(localU, 1.5);
-        histSnap = getHistoryAtStep(easedU * TOTAL_STEPS);
+        histSnap = getHistoryAtStep(paceTrainStep(localU));
         showNet = true;
         showScores = true;
       } else if (phase === 'softmax') {
@@ -2016,7 +2374,33 @@
         showScores = true;
       }
 
-      var ctx = activeContext();
+      // Deterministic auto-pick preview during Step 6 so scrubbing works cleanly
+      var displaySentence = sentence.slice();
+      var displayLastPickedIdx = lastPickedIdx;
+      var autoPickedCount = 0;
+      if (phase === 'pick' && !manualMode) {
+        autoPickedCount = localU < 0.25 ? 0 : (localU < 0.62 ? 1 : 2);
+        displaySentence = [startP2, startP1];
+        displayLastPickedIdx = -1;
+        for (var pk = 0; pk < autoPickedCount && displaySentence.length < MAX_GEN_WORDS; pk++) {
+          var pkP2 = WORD_TO_IDX[displaySentence[displaySentence.length - 2]];
+          var pkP1 = WORD_TO_IDX[displaySentence[displaySentence.length - 1]];
+          var pkSc = netScores(FINAL_SNAP.params, pkP2, pkP1);
+          var pkPr = softmaxDetails(pkSc).probs;
+          var pkChoice = argmax(pkPr);
+          displaySentence.push(VOCAB[pkChoice]);
+          displayLastPickedIdx = pkChoice;
+        }
+      }
+
+      var len = displaySentence.length;
+      var ctx = {
+        p2Idx: WORD_TO_IDX[displaySentence[len - 2]],
+        p1Idx: WORD_TO_IDX[displaySentence[len - 1]],
+        p2: displaySentence[len - 2],
+        p1: displaySentence[len - 1]
+      };
+
       var scores;
       var probs;
       var smDetails = null;
@@ -2028,6 +2412,16 @@
         scores = netScores(histSnap.params, ctx.p2Idx, ctx.p1Idx);
         smDetails = softmaxDetails(scores);
         probs = smDetails.probs;
+      }
+
+      var softmaxStage = null;
+      if (phase === 'softmax' && !manualMode) {
+        softmaxStage = localU < 0.33 ? 'score' : (localU < 0.66 ? 'exp' : 'share');
+      }
+
+      var pulseTarget = null;
+      if (phase === 'explore' && !manualMode && !isReducedMotion()) {
+        pulseTarget = localU < 0.28 ? 'start' : (localU < 0.56 ? 'greedy' : (localU < 0.88 ? 'step' : null));
       }
 
       return {
@@ -2048,7 +2442,13 @@
         scores: scores,
         probs: probs,
         smDetails: smDetails,
-        topIdx: argmax(probs)
+        topIdx: argmax(probs),
+        topTwo: topTwoIndices(probs),
+        displaySentence: displaySentence,
+        displayLastPickedIdx: displayLastPickedIdx,
+        autoPickedCount: autoPickedCount,
+        softmaxStage: softmaxStage,
+        pulseTarget: pulseTarget
       };
     }
 
@@ -2102,21 +2502,32 @@
 
     function renderSentenceBar(s) {
       genWordsEl.innerHTML = '';
-      var len = sentence.length;
+      var seq = s.displaySentence;
+      var len = seq.length;
+      var isCount = s.phase === 'count';
       for (var i = 0; i < len; i++) {
         var sp = document.createElement('span');
         var cls = 'nw-gen-chip';
-        if (i === len - 2) cls += ' nw-gen-chip-p2';
-        else if (i === len - 1) cls += ' nw-gen-chip-p1';
+        if (i === len - 2) {
+          cls += isCount ? ' nw-gen-chip-ignored' : ' nw-gen-chip-p2';
+        } else if (i === len - 1) {
+          cls += (s.displayLastPickedIdx >= 0 && len > 2) ? ' nw-gen-chip-new' : ' nw-gen-chip-p1';
+        }
         sp.className = cls;
-        sp.textContent = sentence[i];
+        sp.textContent = seq[i];
         genWordsEl.appendChild(sp);
       }
       var isFull = len >= MAX_GEN_WORDS;
-      genNoteEl.textContent = isFull
-        ? ('max ' + MAX_GEN_WORDS + ' words \u2014 Reset line')
-        : ('next: ' + VOCAB[s.topIdx] + ' (' + fmtPct(s.probs[s.topIdx]) + ')');
-      btnStepWord.disabled = isFull;
+      if (s.phase === 'split') {
+        genNoteEl.textContent = '\u2014';
+      } else if (s.phase === 'pick' && s.autoPickedCount > 0) {
+        genNoteEl.textContent = 'picked "' + seq[len - 1] + '" \u2192 next: ' + VOCAB[s.topIdx] + ' (' + fmtPct(s.probs[s.topIdx]) + ')';
+      } else if (isFull) {
+        genNoteEl.textContent = 'max ' + MAX_GEN_WORDS + ' words \u2014 Reset line';
+      } else {
+        genNoteEl.textContent = 'next: ' + VOCAB[s.topIdx] + ' (' + fmtPct(s.probs[s.topIdx]) + ')';
+      }
+      btnStepWord.disabled = sentence.length >= MAX_GEN_WORDS;
     }
 
     function renderSplitView(s) {
@@ -2124,28 +2535,30 @@
       var h = geom.h;
       var compact = geom.compact;
       var splitU = easeOutCubic(clamp(s.localU * 1.6, 0, 1));
+      var oldOpacity = clamp(1 - splitU * 2.2, 0, 1);
+      var showOld = oldOpacity > 0.04;
+      var fanVisible = splitU >= 0.45;
+      var fanOpacity = clamp((splitU - 0.12) / 0.52, 0, 1);
 
       splitHeader.setAttribute('x', compact ? '10' : '16');
-      splitHeader.setAttribute('y', compact ? '18' : '22');
+      splitHeader.setAttribute('y', compact ? '17' : '22');
       splitHeader.textContent = compact
-        ? '1 Yes/No output \u2192 15 words'
-        : 'Previous chapter: 1 output (Yes / No)  \u2192  Now: 15 outputs (1 per word)';
+        ? '1 Yes/No output \u2192 15 word scores'
+        : 'From 1 output (Yes / No) to 15 outputs (1 per word)';
 
-      var topY = 34;
-      var botY = h - (compact ? 26 : 30);
+      var topY = compact ? 28 : 34;
+      var botY = h - (compact ? 24 : 30);
       var midY = (topY + botY) / 2;
 
-      var xIn = Math.round(w * (compact ? 0.11 : 0.11));
-      var xHid = Math.round(w * (compact ? 0.30 : 0.27));
-      var xOld = Math.round(w * (compact ? 0.52 : 0.45));
-      var xArr = Math.round(w * (compact ? 0.68 : 0.58));
-      var xWord = Math.round(w * (compact ? 0.85 : 0.78));
+      var xIn = Math.round(w * 0.14);
+      var xHid = Math.round(w * 0.40);
+      var xOut = Math.round(w * (compact ? 0.78 : 0.76));
 
-      var inW = compact ? 50 : 62;
+      var inW = compact ? 54 : 68;
       var inH = 30;
-      var hidW = compact ? 38 : 52;
+      var hidW = compact ? 40 : 54;
       var hidH = 30;
-      var oldW = compact ? 64 : 84;
+      var oldW = compact ? 68 : 88;
       var oldH = 34;
 
       var inYs = [midY - 46, midY + 46];
@@ -2160,20 +2573,17 @@
         b.txt.setAttribute('y', (cy + 4).toFixed(1));
       }
 
+      spIn[0].txt.textContent = fanVisible ? '2 back' : 'temp';
+      spIn[1].txt.textContent = fanVisible ? '1 back' : 'cloud';
       placeBox(spIn[0], xIn, inYs[0], inW, inH);
       placeBox(spIn[1], xIn, inYs[1], inW, inH);
       for (var hi = 0; hi < 3; hi++) {
         placeBox(spHid[hi], xHid, hidYs[hi], hidW, hidH);
       }
-      placeBox(spOldOut, xOld, midY, oldW, oldH);
 
-      spArrowBg.setAttribute('x', String(xArr - 12));
-      spArrowBg.setAttribute('y', (midY - 12).toFixed(1));
-      spArrowBg.setAttribute('width', '24');
-      spArrowBg.setAttribute('height', '24');
-      spArrow.setAttribute('x', String(xArr));
-      spArrow.setAttribute('y', (midY + 6).toFixed(1));
-      spArrow.style.opacity = String(Math.max(0.45, splitU));
+      placeBox(spOldOut, xOut, midY, oldW, oldH);
+      spOldOut.g.style.display = showOld ? '' : 'none';
+      spOldOut.g.style.opacity = oldOpacity.toFixed(2);
 
       var idxE = 0;
       for (var ii = 0; ii < 2; ii++) {
@@ -2189,39 +2599,46 @@
         var oe = splitOldOutEdges[oh];
         oe.setAttribute('x1', String(xHid + hidW / 2));
         oe.setAttribute('y1', String(hidYs[oh]));
-        oe.setAttribute('x2', String(xOld - oldW / 2));
+        oe.setAttribute('x2', String(xOut - oldW / 2));
         oe.setAttribute('y2', String(midY));
+        oe.style.opacity = (oldOpacity * 0.78).toFixed(2);
       }
 
-      var wordW = compact ? 64 : 88;
-      var wordH = 18;
+      var wordW = compact ? 70 : 88;
+      var wordH = compact ? 15 : 18;
       var spanH = botY - topY;
       var pitch = spanH / V;
-      var fanTextVisible = splitU >= 0.62;
+      var feIdx = 0;
       for (var wi = 0; wi < V; wi++) {
         var targetY = topY + pitch * (wi + 0.5);
         var curY = lerp(midY, targetY, Math.max(0.05, splitU));
         var wb = spWordBoxes[wi];
-        wb.rect.setAttribute('x', (xWord - wordW / 2).toFixed(1));
+        wb.g.style.display = fanVisible ? '' : 'none';
+        wb.rect.setAttribute('x', (xOut - wordW / 2).toFixed(1));
         wb.rect.setAttribute('y', (curY - wordH / 2).toFixed(1));
         wb.rect.setAttribute('width', String(wordW));
         wb.rect.setAttribute('height', String(wordH));
-        wb.txt.setAttribute('x', String(xWord));
+        wb.txt.setAttribute('x', String(xOut));
         wb.txt.setAttribute('y', (curY + 4).toFixed(1));
-        wb.txt.style.display = fanTextVisible ? '' : 'none';
-
-        var fe = splitFanEdges[wi];
-        fe.setAttribute('x1', String(xOld + oldW / 2));
-        fe.setAttribute('y1', String(midY));
-        fe.setAttribute('x2', String(xWord - wordW / 2));
-        fe.setAttribute('y2', curY.toFixed(1));
+      }
+      // Wire all 15 word boxes directly from the hidden layer (replacing Yes/No)
+      for (var hIdx = 0; hIdx < 3; hIdx++) {
+        for (var wIdx = 0; wIdx < V; wIdx++) {
+          var fe = splitFanEdges[feIdx++];
+          var wy = lerp(midY, topY + pitch * (wIdx + 0.5), Math.max(0.05, splitU));
+          fe.setAttribute('x1', String(xHid + hidW / 2));
+          fe.setAttribute('y1', String(hidYs[hIdx]));
+          fe.setAttribute('x2', String(xOut - wordW / 2));
+          fe.setAttribute('y2', wy.toFixed(1));
+          fe.style.opacity = (fanOpacity * 0.30).toFixed(2);
+        }
       }
 
       spBottomNote.setAttribute('x', compact ? '10' : '16');
-      spBottomNote.setAttribute('y', String(h - 9));
+      spBottomNote.setAttribute('y', String(h - 8));
       spBottomNote.textContent = compact
-        ? 'Numbers in \u2192 weights \u2192 chances summing to 100%'
-        : 'Numbers in \u2192 weights \u2192 squash into chances summing to 100%';
+        ? 'Note: demo skips hidden layer (2 words \u2192 15 scores).'
+        : 'Note: this demo skips the hidden layer and wires the 2 input words directly to 15 scores.';
     }
 
     function renderCompareView() {
@@ -2233,41 +2650,51 @@
       var smHot = softmaxDetails(netScores(FINAL_SNAP.params, WORD_TO_IDX.hot, WORD_TO_IDX.day)).probs;
       var smCool = softmaxDetails(netScores(FINAL_SNAP.params, WORD_TO_IDX.cool, WORD_TO_IDX.day)).probs;
 
+      cmpHeader.setAttribute('x', compact ? '10' : '18');
+      cmpHeader.setAttribute('y', compact ? '17' : '22');
+      cmpHeader.textContent = compact
+        ? 'Trained 2-word (step ' + TOTAL_STEPS + ') vs 1-word'
+        : 'Trained 2-word net (step ' + TOTAL_STEPS + ') vs 1-word count';
+
       var specs = [
-        { title: '1 word: "day"', sub: 'Unsure \u2014 mixes hot, cool, rain, sun', probs: bgDay, topWords: ['close', 'sell', 'buy'], accent: 'var(--nw-warn)', ink: 'var(--nw-warn-ink)' },
-        { title: '2 words: "hot day"', sub: 'Clear guess: sell', probs: smHot, topWords: ['sell', 'close', 'buy'], accent: 'var(--nw-top)', ink: 'var(--nw-top-ink)' },
-        { title: '2 words: "cool day"', sub: 'Clear guess: close', probs: smCool, topWords: ['close', 'sell', 'buy'], accent: 'var(--nw-bar)', ink: 'var(--nw-accent-ink)' }
+        { title: '1 word: "day"', sub: 'Unsure \u2014 mixes hot, cool, rain, sun', probs: bgDay, topWords: ['close', 'sell', 'buy'], border: 'var(--nw-warn)', ink: 'var(--nw-warn-ink)' },
+        { title: '2 words: "hot day"', sub: 'Clear guess: sell', probs: smHot, topWords: ['sell', 'close', 'buy'], border: 'var(--nw-top)', ink: 'var(--nw-top-ink)' },
+        { title: '2 words: "cool day"', sub: 'Clear guess: close', probs: smCool, topWords: ['close', 'sell', 'buy'], border: 'var(--nw-top)', ink: 'var(--nw-top-ink)' }
       ];
 
-      var pad = compact ? 10 : 18;
-      var gap = compact ? 10 : 18;
-      var cols = compact ? 1 : 3;
+      var pad = compact ? 8 : 18;
+      var gap = compact ? 8 : 18;
+      var topY = compact ? 25 : 34;
+      var botY = h - (compact ? 8 : 18);
       var cardW = compact ? (w - pad * 2) : ((w - pad * 2 - gap * 2) / 3);
-      var cardH = compact ? Math.floor((h - pad * 2 - gap * 2) / 3) : Math.min(260, h - 70);
-      var startY = compact ? pad : Math.round((h - cardH) / 2);
+      var cardH = compact
+        ? Math.floor((botY - topY - gap * 2) / 3)
+        : Math.max(200, botY - topY);
 
       for (var i = 0; i < 3; i++) {
         var sp = specs[i];
         var cx = pad + (compact ? 0 : i * (cardW + gap));
-        var cy = startY + (compact ? i * (cardH + gap) : 0);
+        var cy = topY + (compact ? i * (cardH + gap) : 0);
         var card = cmpCards[i];
         card.box.setAttribute('x', cx.toFixed(1));
         card.box.setAttribute('y', cy.toFixed(1));
         card.box.setAttribute('width', cardW.toFixed(1));
         card.box.setAttribute('height', cardH.toFixed(1));
-        card.box.setAttribute('stroke', sp.accent);
+        card.box.setAttribute('stroke', sp.border);
 
         card.title.setAttribute('x', (cx + 12).toFixed(1));
-        card.title.setAttribute('y', (cy + (compact ? 22 : 28)).toFixed(1));
+        card.title.setAttribute('y', (cy + (compact ? 18 : 30)).toFixed(1));
         card.title.setAttribute('fill', sp.ink);
         card.title.textContent = sp.title;
 
         card.sub.setAttribute('x', (cx + 12).toFixed(1));
-        card.sub.setAttribute('y', (cy + (compact ? 39 : 48)).toFixed(1));
+        card.sub.setAttribute('y', (cy + (compact ? 33 : 52)).toFixed(1));
         card.sub.textContent = sp.sub;
 
-        var barTop = cy + (compact ? 52 : 76);
-        var barStep = compact ? 22 : 52;
+        var barTop = cy + (compact ? 41 : 82);
+        var availBarsH = Math.max(54, cardH - (barTop - cy) - (compact ? 8 : 22));
+        var barStep = compact ? Math.min(20, availBarsH / 3) : (availBarsH / 3);
+        var barH = compact ? 11 : clamp(Math.floor(barStep * 0.42), 18, 28);
         var lblW = 54;
         var pctW = 42;
         var trX = cx + 12 + lblW;
@@ -2279,22 +2706,23 @@
           var mb = card.miniBars[k];
           var ry = barTop + k * barStep;
           mb.wl.setAttribute('x', (cx + 12).toFixed(1));
-          mb.wl.setAttribute('y', (ry + 11).toFixed(1));
+          mb.wl.setAttribute('y', (ry + barH / 2 + 4).toFixed(1));
           mb.wl.textContent = word;
 
           mb.tr.setAttribute('x', trX.toFixed(1));
           mb.tr.setAttribute('y', ry.toFixed(1));
           mb.tr.setAttribute('width', trW.toFixed(1));
-          mb.tr.setAttribute('height', compact ? '12' : '18');
+          mb.tr.setAttribute('height', String(barH));
 
           mb.fl.setAttribute('x', trX.toFixed(1));
           mb.fl.setAttribute('y', ry.toFixed(1));
           mb.fl.setAttribute('width', Math.max(0, trW * prob).toFixed(1));
-          mb.fl.setAttribute('height', compact ? '12' : '18');
-          mb.fl.setAttribute('fill', k === 0 ? sp.accent : 'var(--nw-bar-muted)');
+          mb.fl.setAttribute('height', String(barH));
+          // Consistent highlight colors across all 3 cards: top = teal, rest = purple/muted
+          mb.fl.setAttribute('fill', k === 0 ? 'var(--nw-top)' : (prob > 0.02 ? 'var(--nw-bar)' : 'var(--nw-bar-muted)'));
 
           mb.pt.setAttribute('x', (cx + cardW - 12).toFixed(1));
-          mb.pt.setAttribute('y', (ry + (compact ? 11 : 13)).toFixed(1));
+          mb.pt.setAttribute('y', (ry + barH / 2 + 4).toFixed(1));
           mb.pt.textContent = fmtPct(prob);
         }
       }
@@ -2305,45 +2733,92 @@
       var h = geom.h;
       var compact = geom.compact;
       var showNetPanel = s.showNet && !compact;
+      var showExpCol = s.showNet && !compact;
+      var showSpark = compact && s.phase === 'train';
+      var sparkH = showSpark ? 54 : 0;
+      var sparkReserve = showSpark ? (sparkH + 6) : 0;
 
-      var topY = 24;
-      var footH = 26;
-      var rowsH = h - topY - footH;
+      var topY = compact ? 20 : 24;
+      var footH = compact ? 20 : 26;
+      var rowsH = Math.max(180, h - topY - footH - sparkReserve);
       var pitch = rowsH / V;
-      var barH = clamp(Math.floor(pitch * 0.58), 10, 15);
+      var barH = clamp(Math.floor(pitch * 0.56), 9, 15);
 
       var leftPanelW = showNetPanel ? clamp(Math.round(w * 0.34), 260, 400) : 0;
       var barStartX = showNetPanel ? (leftPanelW + 18) : (compact ? 8 : 16);
       var rightPad = compact ? 8 : 18;
-      var lblW = compact ? 56 : 64;
-      var scoreW = compact ? 38 : 54;
-      var pctW = compact ? 42 : 52;
+      var lblW = compact ? 52 : 62;
+      var scoreW = compact ? 36 : 48;
+      var expW = showExpCol ? 58 : 0;
+      var pctW = compact ? 44 : 52;
+      var gapCol = compact ? 8 : 12;
 
       var colScoreX = barStartX + lblW + scoreW;
-      var trX = colScoreX + 10;
+      var colExpX = showExpCol ? (colScoreX + gapCol + expW) : colScoreX;
+      var trX = colExpX + gapCol;
       var pctX = w - rightPad;
       var trW = Math.max(70, pctX - pctW - trX);
 
       // Headers
+      var hdrY = compact ? 14 : 16;
       colWordHdr.setAttribute('x', String(barStartX));
-      colWordHdr.setAttribute('y', '16');
+      colWordHdr.setAttribute('y', String(hdrY));
       colScoreHdr.setAttribute('x', String(colScoreX));
-      colScoreHdr.setAttribute('y', '16');
+      colScoreHdr.setAttribute('y', String(hdrY));
       colScoreHdr.textContent = s.activeModel === 'bigram' ? 'Count' : 'Score';
+      colExpHdr.style.display = showExpCol ? '' : 'none';
+      if (showExpCol) {
+        colExpHdr.setAttribute('x', String(colExpX));
+        colExpHdr.setAttribute('y', String(hdrY));
+        colExpHdr.textContent = (s.smDetails && s.smDetails.shifted) ? 'e^(s-m)' : 'e^s';
+      }
       colBarHdr.setAttribute('x', String(trX));
-      colBarHdr.setAttribute('y', '16');
-      colBarHdr.textContent = s.activeModel === 'bigram' ? '1-word guess share' : 'Chance (softmax)';
+      colBarHdr.setAttribute('y', String(hdrY));
+      colBarHdr.textContent = s.activeModel === 'bigram' ? '1-word count share' : 'Chance (softmax)';
       colPctHdr.setAttribute('x', String(pctX));
-      colPctHdr.setAttribute('y', '16');
+      colPctHdr.setAttribute('y', String(hdrY));
 
       var probSum = 0;
+      var topTwo = s.topTwo || [s.topIdx, (s.topIdx + 1) % V];
+      var smStage = s.softmaxStage;
       for (var i = 0; i < V; i++) {
         var row = barRows[i];
         var prob = s.probs[i];
         probSum += prob;
         var isTop = i === s.topIdx;
+        var isFocus = smStage !== null && (i === topTwo[0] || i === topTwo[1]);
         var cy = topY + pitch * (i + 0.5);
         var by = cy - barH / 2;
+        var pillH = Math.min(pitch - 2, 16);
+        var pillY = cy - pillH / 2;
+
+        var hlScore = isFocus && smStage === 'score';
+        var hlExp = isFocus && smStage === 'exp' && showExpCol;
+        var hlShare = isFocus && smStage === 'share';
+
+        row.scPill.style.display = hlScore ? '' : 'none';
+        if (hlScore) {
+          row.scPill.setAttribute('x', String(colScoreX - scoreW));
+          row.scPill.setAttribute('y', pillY.toFixed(1));
+          row.scPill.setAttribute('width', String(scoreW + 4));
+          row.scPill.setAttribute('height', pillH.toFixed(1));
+        }
+
+        row.expPill.style.display = hlExp ? '' : 'none';
+        if (hlExp) {
+          row.expPill.setAttribute('x', String(colExpX - expW));
+          row.expPill.setAttribute('y', pillY.toFixed(1));
+          row.expPill.setAttribute('width', String(expW + 4));
+          row.expPill.setAttribute('height', pillH.toFixed(1));
+        }
+
+        row.pctPill.style.display = hlShare ? '' : 'none';
+        if (hlShare) {
+          row.pctPill.setAttribute('x', String(pctX - pctW + 2));
+          row.pctPill.setAttribute('y', pillY.toFixed(1));
+          row.pctPill.setAttribute('width', String(pctW));
+          row.pctPill.setAttribute('height', pillH.toFixed(1));
+        }
 
         row.lbl.setAttribute('x', String(barStartX));
         row.lbl.setAttribute('y', (cy + 4).toFixed(1));
@@ -2352,14 +2827,28 @@
 
         row.scTxt.setAttribute('x', String(colScoreX));
         row.scTxt.setAttribute('y', (cy + 4).toFixed(1));
+        row.scTxt.setAttribute('fill', hlScore ? 'var(--nw-ctx-ink)' : 'var(--site-muted)');
+        row.scTxt.setAttribute('font-weight', hlScore ? '700' : '500');
         row.scTxt.textContent = s.activeModel === 'bigram'
           ? String(Math.round(s.scores[i]))
           : fmtNum(s.scores[i], 1);
 
+        row.expTxt.style.display = showExpCol ? '' : 'none';
+        if (showExpCol) {
+          row.expTxt.setAttribute('x', String(colExpX));
+          row.expTxt.setAttribute('y', (cy + 4).toFixed(1));
+          row.expTxt.setAttribute('fill', hlExp ? 'var(--nw-ctx2-ink)' : 'var(--site-muted)');
+          row.expTxt.setAttribute('font-weight', hlExp ? '700' : '500');
+          row.expTxt.textContent = s.smDetails ? fmtExp(s.smDetails.exps[i]) : '\u2014';
+        }
+
+        var isPicked = (i === s.displayLastPickedIdx && s.displaySentence.length > 2);
         row.track.setAttribute('x', String(trX));
         row.track.setAttribute('y', by.toFixed(1));
         row.track.setAttribute('width', String(trW));
         row.track.setAttribute('height', String(barH));
+        row.track.setAttribute('stroke', isPicked ? 'var(--nw-ctx-stroke)' : 'none');
+        row.track.setAttribute('stroke-width', isPicked ? '1.2' : '0');
 
         row.fill.setAttribute('x', String(trX));
         row.fill.setAttribute('y', by.toFixed(1));
@@ -2369,30 +2858,88 @@
 
         row.pctTxt.setAttribute('x', String(pctX));
         row.pctTxt.setAttribute('y', (cy + 4).toFixed(1));
-        row.pctTxt.setAttribute('fill', isTop ? 'var(--nw-top-ink)' : 'var(--site-ink)');
+        row.pctTxt.setAttribute('fill', hlShare ? 'var(--nw-top-ink)' : (isTop ? 'var(--nw-top-ink)' : 'var(--site-ink)'));
+        row.pctTxt.setAttribute('font-weight', '700');
         row.pctTxt.textContent = fmtPct(prob);
       }
 
-      var lineY = h - footH + 2;
+      var lineY = h - sparkReserve - footH + 2;
       sumLine.setAttribute('x1', String(barStartX));
       sumLine.setAttribute('x2', String(pctX));
       sumLine.setAttribute('y1', String(lineY));
       sumLine.setAttribute('y2', String(lineY));
 
       sumLeftLbl.setAttribute('x', String(barStartX));
-      sumLeftLbl.setAttribute('y', String(h - 7));
+      sumLeftLbl.setAttribute('y', String(h - sparkReserve - (compact ? 6 : 7)));
       if (s.activeModel === 'bigram') {
         sumLeftLbl.textContent = compact
-          ? ('1-word: ' + BIGRAM_EVAL.correct + '/' + BIGRAM_EVAL.total + ' right')
-          : ('1-word count ("' + s.ctx.p1 + '"): ' + BIGRAM_EVAL.correct + '/' + BIGRAM_EVAL.total + ' right');
+          ? ('1-word count (all ' + TRIGRAM_EX.length + ' pairs)')
+          : ('1-word count (all ' + TRIGRAM_EX.length + ' pairs) \u00b7 purple = 1 back \u00b7 teal = next');
+      } else if (s.phase === 'train') {
+        sumLeftLbl.textContent = compact
+          ? 'teal = next \u00b7 purple = other'
+          : 'teal = + \u00b7 amber = \u2212 (weights)';
       } else {
         sumLeftLbl.textContent = compact
-          ? ('2-word: ' + s.histSnap.correct + '/' + s.histSnap.total + ' right')
-          : ('2-word net ("' + s.ctx.p2 + ' ' + s.ctx.p1 + '"): ' + s.histSnap.correct + '/' + s.histSnap.total + ' right');
+          ? 'amber=2 back \u00b7 purple=1 back \u00b7 teal=next'
+          : 'amber = 2 back \u00b7 purple = 1 back \u00b7 teal = next';
       }
       sumRightLbl.setAttribute('x', String(pctX));
-      sumRightLbl.setAttribute('y', String(h - 7));
+      sumRightLbl.setAttribute('y', String(h - sparkReserve - (compact ? 6 : 7)));
       sumRightLbl.textContent = 'sum = ' + Math.round(probSum * 100) + '%';
+
+      // Mobile inline loss sparkline during Step 4 (train)
+      mobileSparkG.style.display = showSpark ? '' : 'none';
+      if (showSpark) {
+        var msX = 8;
+        var msY = h - sparkH - 2;
+        var msW = w - 16;
+        msFrame.setAttribute('x', String(msX));
+        msFrame.setAttribute('y', String(msY));
+        msFrame.setAttribute('width', String(msW));
+        msFrame.setAttribute('height', String(sparkH));
+
+        msTitle.setAttribute('x', String(msX + 8));
+        msTitle.setAttribute('y', String(msY + 13));
+        msReadout.setAttribute('x', String(msX + msW - 8));
+        msReadout.setAttribute('y', String(msY + 13));
+        msReadout.textContent = 'step ' + s.histSnap.step + ' \u00b7 ' + s.histSnap.loss.toFixed(2);
+
+        var mpx = msX + 8;
+        var mpw = msW - 16;
+        var mpy = msY + 18;
+        var mph = Math.max(24, sparkH - 23);
+
+        msAxisY.setAttribute('x1', String(mpx));
+        msAxisY.setAttribute('x2', String(mpx));
+        msAxisY.setAttribute('y1', String(mpy));
+        msAxisY.setAttribute('y2', String(mpy + mph));
+        msAxisX.setAttribute('x1', String(mpx));
+        msAxisX.setAttribute('x2', String(mpx + mpw));
+        msAxisX.setAttribute('y1', String(mpy + mph));
+        msAxisX.setAttribute('y2', String(mpy + mph));
+
+        function mx(step) { return mpx + (step / TOTAL_STEPS) * mpw; }
+        function my(loss) { return mpy + mph - clamp(loss / MAX_LOSS, 0, 1) * mph; }
+
+        var mby = my(BIGRAM_EVAL.loss);
+        msBaseLine.setAttribute('x1', String(mpx));
+        msBaseLine.setAttribute('x2', String(mpx + mpw));
+        msBaseLine.setAttribute('y1', mby.toFixed(1));
+        msBaseLine.setAttribute('y2', mby.toFixed(1));
+        msBaseLbl.setAttribute('x', String(mpx + mpw));
+        msBaseLbl.setAttribute('y', (mby - 4).toFixed(1));
+
+        var mdParts = [];
+        for (var mi = 0; mi < HISTORY.length; mi++) {
+          var mhp = HISTORY[mi];
+          if (mhp.step > s.histSnap.step) break;
+          mdParts.push((mi === 0 ? 'M' : 'L') + mx(mhp.step).toFixed(1) + ' ' + my(mhp.loss).toFixed(1));
+        }
+        msPath.setAttribute('d', mdParts.join(''));
+        msDot.setAttribute('cx', mx(s.histSnap.step).toFixed(1));
+        msDot.setAttribute('cy', my(s.histSnap.loss).toFixed(1));
+      }
 
       // Left 2-word network & loss curve (desktop only)
       netSubG.style.display = showNetPanel ? '' : 'none';
@@ -2452,11 +2999,11 @@
           l2.setAttribute('opacity', isTarget ? '0.95' : '0.65');
         }
 
-        // Loss curve box in bottom-left empty space
+        // Loss curve box in bottom-left using the freed horizontal width
         var lcX = 16;
-        var lcY = Math.round(topY + rowsH * 0.54);
-        var lcW = Math.max(150, leftPanelW - 108);
-        var lcH = Math.max(100, h - lcY - 12);
+        var lcY = Math.round(topY + rowsH * 0.52);
+        var lcW = Math.max(190, leftPanelW - 30);
+        var lcH = Math.max(116, h - lcY - 10);
 
         lcFrame.setAttribute('x', String(lcX));
         lcFrame.setAttribute('y', String(lcY));
@@ -2464,12 +3011,31 @@
         lcFrame.setAttribute('height', String(lcH));
 
         lcTitle.setAttribute('x', String(lcX + 10));
-        lcTitle.setAttribute('y', String(lcY + 17));
+        lcTitle.setAttribute('y', String(lcY + 15));
 
-        var plotX = lcX + 10;
-        var plotW = lcW - 20;
-        var plotY = lcY + 26;
-        var plotH = Math.max(40, lcH - 48);
+        var plotX = lcX + 30;
+        var plotW = lcW - 40;
+        var plotY = lcY + 30;
+        var plotH = Math.max(46, lcH - 68);
+
+        lcAxisY.setAttribute('x1', String(plotX));
+        lcAxisY.setAttribute('x2', String(plotX));
+        lcAxisY.setAttribute('y1', String(plotY));
+        lcAxisY.setAttribute('y2', String(plotY + plotH));
+        lcAxisX.setAttribute('x1', String(plotX));
+        lcAxisX.setAttribute('x2', String(plotX + plotW));
+        lcAxisX.setAttribute('y1', String(plotY + plotH));
+        lcAxisX.setAttribute('y2', String(plotY + plotH));
+
+        lcYTopLbl.setAttribute('x', String(plotX - 5));
+        lcYTopLbl.setAttribute('y', String(plotY + 4));
+        lcYBotLbl.setAttribute('x', String(plotX - 5));
+        lcYBotLbl.setAttribute('y', String(plotY + plotH + 1));
+
+        lcX0Lbl.setAttribute('x', String(plotX));
+        lcX0Lbl.setAttribute('y', String(plotY + plotH + 14));
+        lcXEndLbl.setAttribute('x', String(plotX + plotW));
+        lcXEndLbl.setAttribute('y', String(plotY + plotH + 14));
 
         var maxL = MAX_LOSS;
         function lx(step) { return plotX + (step / TOTAL_STEPS) * plotW; }
@@ -2480,7 +3046,8 @@
         lcBaseLine.setAttribute('x2', String(plotX + plotW));
         lcBaseLine.setAttribute('y1', byLine.toFixed(1));
         lcBaseLine.setAttribute('y2', byLine.toFixed(1));
-        lcBaseLbl.setAttribute('x', String(plotX));
+        // Right-aligned above dashed line, clear of the steep left curve
+        lcBaseLbl.setAttribute('x', String(plotX + plotW));
         lcBaseLbl.setAttribute('y', (byLine - 5).toFixed(1));
 
         var dParts = [];
@@ -2493,7 +3060,7 @@
         lcDot.setAttribute('cx', lx(s.histSnap.step).toFixed(1));
         lcDot.setAttribute('cy', ly(s.histSnap.loss).toFixed(1));
 
-        lcStepLbl.setAttribute('x', String(plotX));
+        lcStepLbl.setAttribute('x', String(lcX + 10));
         lcStepLbl.setAttribute('y', String(lcY + lcH - 7));
         lcStepLbl.textContent = 'step ' + s.histSnap.step + ' \u00b7 loss ' + s.histSnap.loss.toFixed(2);
       }
@@ -2504,23 +3071,48 @@
       var s = computeState(currentT);
       lastRenderedState = s;
 
-      // Formula bar live values for top word
+      // Formula bar: spoiler-free in Steps 1 and 3, count / total in Step 2, true unshifted e^s in Steps 4-7
       var topWord = VOCAB[s.topIdx];
       var topScore = s.scores[s.topIdx];
       var topProb = s.probs[s.topIdx];
-      if (s.activeModel === 'bigram') {
-        eqNoteEl.textContent = 'counting share (before softmax)';
+      var isSpoilerFree = (s.phase === 'split' || s.phase === 'context');
+
+      chipScore.className = 'mlm-val-chip' + (s.softmaxStage === 'score' ? ' nw-val-active-score' : '');
+      chipExp.className = 'mlm-val-chip' + (s.softmaxStage === 'exp' ? ' nw-val-active-exp' : '');
+      chipChance.className = 'mlm-val-chip mlm-val-top' + (s.softmaxStage === 'share' ? ' nw-val-active-share' : '');
+
+      if (isSpoilerFree) {
+        formulaExprEl.textContent = '\u2014';
+        eqNoteEl.textContent = s.phase === 'split' ? '1 output becomes 15' : 'trained comparison below';
+        valScoreK.textContent = 'score';
+        valExpK.textContent = 'e^s';
+        valSumK.textContent = 'sum';
+        valWord.textContent = '\u2014';
+        valScore.textContent = '\u2014';
+        valExp.textContent = '\u2014';
+        valSum.textContent = '\u2014';
+        valChance.textContent = '\u2014';
+      } else if (s.activeModel === 'bigram') {
+        formulaExprEl.textContent = 'chance = count / total';
+        eqNoteEl.textContent = '1-word count for "' + s.ctx.p1 + '"';
+        valScoreK.textContent = 'count';
+        valExpK.textContent = 'e^s';
+        valSumK.textContent = 'total';
         valWord.textContent = topWord;
         valScore.textContent = String(Math.round(topScore));
         valExp.textContent = '\u2014';
         valSum.textContent = String(BIGRAM_TOTALS[s.ctx.p1Idx]);
         valChance.textContent = fmtPct(topProb);
       } else {
+        formulaExprEl.textContent = 'chance = softmax(score)';
         eqNoteEl.textContent = 'all bars sum to 100%';
+        valScoreK.textContent = 'score';
+        valExpK.textContent = (s.smDetails && s.smDetails.shifted) ? 'e^(s-m)' : 'e^s';
+        valSumK.textContent = 'sum';
         valWord.textContent = topWord;
         valScore.textContent = fmtNum(topScore, 2);
-        valExp.textContent = s.smDetails ? s.smDetails.exps[s.topIdx].toFixed(2) : '\u2014';
-        valSum.textContent = s.smDetails ? s.smDetails.sumExp.toFixed(2) : '\u2014';
+        valExp.textContent = s.smDetails ? fmtExp(s.smDetails.exps[s.topIdx]) : '\u2014';
+        valSum.textContent = s.smDetails ? fmtExp(s.smDetails.sumExp) : '\u2014';
         valChance.textContent = fmtPct(topProb);
       }
 
@@ -2533,15 +3125,38 @@
         partBtns[pi].setAttribute('aria-pressed', s.part === pi + 1 ? 'true' : 'false');
       }
 
-      // Loss bar & status
-      var activeLoss = s.activeModel === 'bigram' ? BIGRAM_EVAL.loss : s.histSnap.loss;
-      var activeCorrect = s.activeModel === 'bigram' ? BIGRAM_EVAL.correct : s.histSnap.correct;
-      var pctLoss = clamp((activeLoss / MAX_LOSS) * 100, 0, 100);
-      lossFill.style.width = pctLoss.toFixed(1) + '%';
-      lossBar.setAttribute('aria-valuenow', String(Math.round(pctLoss)));
-      lossBar.setAttribute('aria-valuetext', activeLoss.toFixed(3));
-      lossNum.textContent = activeLoss.toFixed(2);
-      stageStatusEl.textContent = activeCorrect + '/' + TRIGRAM_EX.length + ' right (' + Math.round((activeCorrect / TRIGRAM_EX.length) * 100) + '%)';
+      // Loss bar & status (show — during Step 1 and Step 3)
+      if (isSpoilerFree) {
+        lossFill.style.width = '0%';
+        lossBar.setAttribute('aria-valuenow', '0');
+        lossBar.setAttribute('aria-valuetext', s.phase === 'split' ? 'not trained yet' : 'comparison');
+        lossNum.textContent = '\u2014';
+        stageStatusEl.textContent = s.phase === 'split' ? (V + ' words') : '2-word vs 1-word';
+      } else {
+        var activeLoss = s.activeModel === 'bigram' ? BIGRAM_EVAL.loss : s.histSnap.loss;
+        var activeCorrect = s.activeModel === 'bigram' ? BIGRAM_EVAL.correct : s.histSnap.correct;
+        var pctLoss = clamp((activeLoss / MAX_LOSS) * 100, 0, 100);
+        lossFill.style.width = pctLoss.toFixed(1) + '%';
+        lossBar.setAttribute('aria-valuenow', String(Math.round(pctLoss)));
+        lossBar.setAttribute('aria-valuetext', activeLoss.toFixed(3));
+        lossNum.textContent = activeLoss.toFixed(2);
+        stageStatusEl.textContent = activeCorrect + '/' + TRIGRAM_EX.length + ' right (' + Math.round((activeCorrect / TRIGRAM_EX.length) * 100) + '%)';
+      }
+
+      // Dim & ignore [hot] (first context word) during Step 2 counting
+      var ignoreP2 = s.phase === 'count';
+      selP2.disabled = ignoreP2;
+      selP2.title = ignoreP2 ? 'Ignored in 1-word counting' : 'First starting word (2 back)';
+
+      // Hide Train slider on Steps 1-3 so it does not spoil step 800
+      var hideTrain = (s.phase === 'split' || s.phase === 'count' || s.phase === 'context') && !s.manualMode;
+      trainGroup.classList.toggle('mlm-train-hidden', hideTrain);
+
+      // Step 7 gentle pulse cues on Start / Greedy / Step word
+      selP2.classList.toggle('nw-pulse', s.pulseTarget === 'start');
+      selP1.classList.toggle('nw-pulse', s.pulseTarget === 'start');
+      modeGreedyBtn.classList.toggle('nw-pulse', s.pulseTarget === 'greedy');
+      btnStepWord.classList.toggle('nw-pulse', s.pulseTarget === 'step');
 
       // Diary + sentence bar
       renderDiary(s);
@@ -2570,10 +3185,14 @@
       modeGreedyBtn.setAttribute('aria-pressed', pickMode === 'greedy' ? 'true' : 'false');
       modeRandomBtn.setAttribute('aria-pressed', pickMode === 'random' ? 'true' : 'false');
 
-      if (document.activeElement !== stepSlider) {
-        stepSlider.value = String(s.histSnap.step);
+      if (hideTrain) {
+        stepVal.textContent = '\u2014';
+      } else {
+        if (document.activeElement !== stepSlider) {
+          stepSlider.value = String(s.histSnap.step);
+        }
+        stepVal.textContent = s.histSnap.step + ' / ' + TOTAL_STEPS;
       }
-      stepVal.textContent = s.histSnap.step + ' / ' + TOTAL_STEPS;
     }
 
     // ------------------------------------------------------------------
@@ -2652,11 +3271,12 @@
     function stepWordAction() {
       if (sentence.length >= MAX_GEN_WORDS) return;
       stopPlayback();
-      var s = computeState(Math.max(currentT, STEPS[5].start));
+      manualStep = null;
+      var s = computeState(Math.max(currentT, STEPS[6].start));
       var chosen = pickMode === 'greedy' ? argmax(s.probs) : sampleFromProbs(s.probs);
       sentence.push(VOCAB[chosen]);
       lastPickedIdx = chosen;
-      if (currentT < STEPS[5].start) {
+      if (currentT < STEPS[6].start) {
         render(STEPS[6].end - 0.05);
       } else {
         render(currentT);
@@ -2693,17 +3313,22 @@
       render(STEPS[3].start);
     });
 
+    diaryToggle.addEventListener('click', function () {
+      var collapsed = diaryStrip.getAttribute('data-collapsed') === 'true';
+      diaryStrip.setAttribute('data-collapsed', collapsed ? 'false' : 'true');
+      diaryToggle.setAttribute('aria-expanded', collapsed ? 'true' : 'false');
+      diaryToggle.textContent = collapsed ? 'Hide' : 'Show';
+    });
+
     selP2.addEventListener('change', function () {
       stopPlayback();
       resetSentence(selP2.value, selP1.value);
-      if (currentT < STEPS[4].start) render(STEPS[6].end - 0.05);
-      else render(currentT);
+      render(currentT);
     });
     selP1.addEventListener('change', function () {
       stopPlayback();
       resetSentence(selP2.value, selP1.value);
-      if (currentT < STEPS[4].start) render(STEPS[6].end - 0.05);
-      else render(currentT);
+      render(currentT);
     });
 
     modeGreedyBtn.addEventListener('click', function () {
@@ -2813,9 +3438,17 @@
         scores: s.scores.slice(),
         probs: s.probs.slice(),
         probSum: sumP,
+        expShift: s.smDetails ? s.smDetails.shift : 0,
+        exps: s.smDetails ? s.smDetails.exps.slice() : null,
+        sumExp: s.smDetails ? s.smDetails.sumExp : null,
+        numParams: NUM_PARAMS,
+        numPairs: TRIGRAM_EX.length,
         pickMode: pickMode,
         sentence: sentence.slice(),
+        displaySentence: s.displaySentence.slice(),
+        lastPickedIdx: s.displayLastPickedIdx,
         formula: {
+          expr: formulaExprEl.textContent,
           word: valWord.textContent,
           score: valScore.textContent,
           exp: valExp.textContent,
