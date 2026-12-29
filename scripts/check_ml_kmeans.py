@@ -768,6 +768,30 @@ async def check_viewport_theme(
                     f"[{label}] Voronoi canvas resolution too low: {layout['canvasW']}px < 320px"
                 )
 
+            # In Part 3 (choose_k), elbow panel must be visible and clear of #plot-border
+            await page.evaluate("() => window.mlTest.setK(3)")
+            await page.wait_for_timeout(35)
+            elbow_layout = await page.evaluate(
+                """() => {
+                  const panel = document.getElementById('elbow-panel');
+                  const border = document.getElementById('plot-border');
+                  const pr = panel && !panel.hidden ? panel.getBoundingClientRect() : null;
+                  const br = border ? border.getBoundingClientRect() : null;
+                  return {
+                    visible: Boolean(pr && pr.width > 0 && pr.height > 0),
+                    panelLeft: pr ? pr.left : 0,
+                    plotRight: br ? br.right : 0
+                  };
+                }"""
+            )
+            if not elbow_layout["visible"]:
+                errors.append(f"[{label}] #elbow-panel not visible in Part 3 (choose_k)")
+            elif elbow_layout["panelLeft"] < elbow_layout["plotRight"] + 8:
+                errors.append(
+                    f"[{label}] #elbow-panel overlaps #plot-border: "
+                    f"panelLeft={elbow_layout['panelLeft']:.1f}px vs plotRight={elbow_layout['plotRight']:.1f}px"
+                )
+
         steps = await page.evaluate("() => window.mlTest.steps")
         sample_points: list[tuple[str, float]] = []
         for st in steps:
@@ -1026,7 +1050,7 @@ async def check_math_and_identity(
                 if b["tabindex"] != "0" or b["role"] != "button" or not b["ariaLabel"].strip():
                     errors.append(f"[{label}] centre-badge missing a11y attrs: {b}")
 
-        # Switched-dot spotlight rings & target crosshair checks
+        # Switched-dot spotlight rings, ring legend & target crosshair checks
         if "a_assign_1" in step_by_id:
             a1_mid = (float(step_by_id["a_assign_1"]["start"]) + float(step_by_id["a_assign_1"]["end"])) / 2.0
             a1_res = await page.evaluate(
@@ -1034,7 +1058,15 @@ async def check_math_and_identity(
                   const s = window.mlTest.seek(t);
                   const rings = Array.from(document.querySelectorAll('#spotlight-rings-layer circle.spotlight-ring'))
                     .filter(el => el.style.display !== 'none' && el.getAttribute('data-kind') === 'switched').length;
-                  return { switched: s.switchedIndices.length, rings, tempLabel: s.formula.tempLabel };
+                  const rn = document.getElementById('ring-note');
+                  const rt = document.getElementById('ring-note-text');
+                  return {
+                    switched: s.switchedIndices.length,
+                    rings,
+                    tempLabel: s.formula.tempLabel,
+                    ringNoteVisible: Boolean(rn && !rn.hidden),
+                    ringNoteText: rt ? rt.textContent.trim() : ''
+                  };
                 }""",
                 a1_mid,
             )
@@ -1045,6 +1077,10 @@ async def check_math_and_identity(
                 )
             if "avg" not in a1_res["tempLabel"]:
                 errors.append(f"[{label}] a_assign_1 expected 'avg' formula chip label, got {a1_res['tempLabel']!r}")
+            if not a1_res["ringNoteVisible"] or str(expected_changed) not in a1_res["ringNoteText"]:
+                errors.append(
+                    f"[{label}] a_assign_1 missing/wrong #ring-note legend: visible={a1_res['ringNoteVisible']} text={a1_res['ringNoteText']!r}"
+                )
 
         if "a_move_0" in step_by_id:
             m0_mid = (float(step_by_id["a_move_0"]["start"]) + float(step_by_id["a_move_0"]["end"])) / 2.0
@@ -1063,7 +1099,7 @@ async def check_math_and_identity(
             if "target" not in m0_res["tempLabel"]:
                 errors.append(f"[{label}] a_move_0 expected 'target' formula chip label, got {m0_res['tempLabel']!r}")
 
-        # Independent best-permutation A-vs-B diff ring verification + Part 2 Start A/B keeps ghost rings
+        # Independent best-permutation A-vs-B diff ring verification + legend + Part 2 Start A/B keeps ghost rings
         a_final = run_a["finalAssignments"]
         b_final = run_b["finalAssignments"]
         best_perm = min(
@@ -1078,7 +1114,17 @@ async def check_math_and_identity(
                   const s = window.mlTest.seek(t);
                   const rings = Array.from(document.querySelectorAll('#spotlight-rings-layer circle.spotlight-ring'))
                     .filter(el => el.style.display !== 'none' && el.getAttribute('data-kind') === 'diff').length;
-                  return { diffIdx: s.diffAbIndices, rings };
+                  const rn = document.getElementById('ring-note');
+                  const rt = document.getElementById('ring-note-text');
+                  const ep = document.getElementById('elbow-panel');
+                  return {
+                    diffIdx: s.diffAbIndices,
+                    rings,
+                    caption: s.caption,
+                    ringNoteVisible: Boolean(rn && !rn.hidden),
+                    ringNoteText: rt ? rt.textContent.trim() : '',
+                    elbowHidden: Boolean(ep && ep.hidden)
+                  };
                 }""",
                 de_mid,
             )
@@ -1086,15 +1132,112 @@ async def check_math_and_identity(
                 errors.append(
                     f"[{label}] diff_start_end diff rings mismatch: snap={de_res['diffIdx']} dom={de_res['rings']} expected={expected_diff_idx}"
                 )
-            # Clicking Start A and Start B while in Part 2 must keep part=2 and showGhost=true
+            if expected_diff_idx:
+                if not de_res["ringNoteVisible"] or str(len(expected_diff_idx)) not in de_res["ringNoteText"]:
+                    errors.append(
+                        f"[{label}] diff_start_end missing/wrong #ring-note legend: visible={de_res['ringNoteVisible']} text={de_res['ringNoteText']!r}"
+                    )
+                if "Solid rings" not in de_res["caption"] or str(len(expected_diff_idx)) not in de_res["caption"]:
+                    errors.append(
+                        f"[{label}] diff_start_end caption must explain solid rings and exact count ({len(expected_diff_idx)}): {de_res['caption']!r}"
+                    )
+            if not de_res["elbowHidden"]:
+                errors.append(f"[{label}] #elbow-panel should be hidden during Part 2 (diff_start_end)")
+            # Clicking Start A and Start B while in Part 2 must keep part=2, showGhost=true, and #ring-note visible
             await page.click("#btn-start-a")
-            snap_pa = await page.evaluate("() => window.mlTest.snapshot()")
+            snap_pa = await page.evaluate(
+                """() => ({
+                  ...window.mlTest.snapshot(),
+                  ringNoteHidden: document.getElementById('ring-note').hidden
+                })"""
+            )
             if snap_pa["part"] != 2 or not snap_pa["showGhost"] or snap_pa["startId"] != "A":
                 errors.append(f"[{label}] Part 2 Start A click lost compare mode: part={snap_pa['part']} showGhost={snap_pa['showGhost']}")
+            if expected_diff_idx and snap_pa["ringNoteHidden"]:
+                errors.append(f"[{label}] Part 2 Start A click hid #ring-note legend")
             await page.click("#btn-start-b")
-            snap_pb = await page.evaluate("() => window.mlTest.snapshot()")
+            snap_pb = await page.evaluate(
+                """() => ({
+                  ...window.mlTest.snapshot(),
+                  ringNoteHidden: document.getElementById('ring-note').hidden
+                })"""
+            )
             if snap_pb["part"] != 2 or not snap_pb["showGhost"] or snap_pb["startId"] != "B":
                 errors.append(f"[{label}] Part 2 Start B click lost compare mode: part={snap_pb['part']} showGhost={snap_pb['showGhost']}")
+            if expected_diff_idx and snap_pb["ringNoteHidden"]:
+                errors.append(f"[{label}] Part 2 Start B click hid #ring-note legend")
+
+            # Clicking Next -> from diff_start_end must advance to choose_k
+            await page.click("#btn-next")
+            snap_adv = await page.evaluate("() => window.mlTest.snapshot()")
+            if snap_adv["stepId"] != "choose_k":
+                errors.append(f"[{label}] Next from diff_start_end went to {snap_adv['stepId']!r} instead of 'choose_k'")
+
+        # Fault 1: Next -> / ArrowRight on final step (and manual explore) must be disabled / no-op
+        if "choose_k" in step_by_id:
+            ck_mid = (float(step_by_id["choose_k"]["start"]) + float(step_by_id["choose_k"]["end"])) / 2.0
+            await page.evaluate("(t) => window.mlTest.seek(t)", ck_mid)
+            next_state = await page.evaluate(
+                """() => ({
+                  disabled: document.getElementById('btn-next').disabled,
+                  t: window.mlTest.snapshot().t,
+                  stepIndex: window.mlTest.snapshot().stepIndex
+                })"""
+            )
+            if not next_state["disabled"]:
+                errors.append(f"[{label}] #btn-next must be disabled on final step (choose_k at t={ck_mid:.2f})")
+            await page.keyboard.press("ArrowRight")
+            after_key = await page.evaluate("() => window.mlTest.snapshot()")
+            if abs(float(after_key["t"]) - float(next_state["t"])) > 1e-6 or after_key["stepIndex"] != next_state["stepIndex"]:
+                errors.append(
+                    f"[{label}] ArrowRight moved on final step: t={next_state['t']}->{after_key['t']}, "
+                    f"stepIndex={next_state['stepIndex']}->{after_key['stepIndex']}"
+                )
+
+            # In manual explore (K=5), #btn-next stays disabled and ArrowRight does not reset K
+            await page.evaluate("() => window.mlTest.setK(5)")
+            manual_next_disabled = await page.evaluate("() => document.getElementById('btn-next').disabled")
+            if not manual_next_disabled:
+                errors.append(f"[{label}] #btn-next must be disabled in Part 3 manual explore (K=5)")
+            await page.keyboard.press("ArrowRight")
+            after_manual_key = await page.evaluate("() => window.mlTest.snapshot()")
+            if int(after_manual_key["k"]) != 5 or not after_manual_key["manualMode"]:
+                errors.append(
+                    f"[{label}] ArrowRight in manual mode reset state: k={after_manual_key['k']} manualMode={after_manual_key['manualMode']}"
+                )
+
+            # Fault 3: #elbow-panel shows exact dist^2 for K=2..5 on active Start and clicking switches K
+            elbow_check = await page.evaluate(
+                """() => {
+                  const panel = document.getElementById('elbow-panel');
+                  const btns = Array.from(document.querySelectorAll('#elbow-list button[data-elbow-k]'));
+                  const s = window.mlTest.snapshot();
+                  return {
+                    hidden: Boolean(panel && panel.hidden),
+                    startId: s.startId,
+                    rows: btns.map(b => ({
+                      k: Number(b.getAttribute('data-elbow-k')),
+                      val: (b.querySelector('.mlm-elbow-val') || {}).textContent || '',
+                      pressed: b.getAttribute('aria-pressed')
+                    }))
+                  };
+                }"""
+            )
+            if elbow_check["hidden"]:
+                errors.append(f"[{label}] #elbow-panel hidden on choose_k / manual mode")
+            if [r["k"] for r in elbow_check["rows"]] != [2, 3, 4, 5]:
+                errors.append(f"[{label}] #elbow-panel rows expected K=[2,3,4,5], got {elbow_check['rows']}")
+            for r in elbow_check["rows"]:
+                exp_run = await page.evaluate("([k, sid]) => window.mlTest.runKmeans(k, sid)", [r["k"], elbow_check["startId"]])
+                exp_val = f"{float(exp_run['finalSse']):.3f}"
+                if r["val"].strip() != exp_val:
+                    errors.append(
+                        f"[{label}] #elbow-panel K={r['k']} value={r['val']!r} != expected {exp_val!r}"
+                    )
+            await page.click('#elbow-list button[data-elbow-k="4"]')
+            snap_e4 = await page.evaluate("() => window.mlTest.snapshot()")
+            if int(snap_e4["k"]) != 4:
+                errors.append(f"[{label}] clicking #elbow-list K=4 button resulted in k={snap_e4['k']}")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:

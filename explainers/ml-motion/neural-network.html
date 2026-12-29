@@ -233,6 +233,15 @@
       color: var(--site-muted);
     }
 
+    .mlm-eq-note {
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--site-muted);
+      white-space: nowrap;
+      margin-left: 4px;
+    }
+
     .mlm-vals {
       display: flex;
       flex-wrap: wrap;
@@ -844,6 +853,10 @@
         font-size: 11.5px;
         gap: 2px 3px;
       }
+      .mlm-eq-note {
+        margin-left: 0;
+        flex-basis: 100%;
+      }
       .mlm-vals {
         width: 100%;
         gap: 4px 5px;
@@ -943,10 +956,11 @@
     </header>
 
     <section class="mlm-formula-card" aria-label="Selected neuron formula">
-      <div class="mlm-formula" id="formula-display" title="squash turns any score into a 0–100% probability (sigmoid)" aria-label="Neuron formula where squash maps any score to a 0–100% probability">
+      <div class="mlm-formula" id="formula-display" title="squash turns any score into a 0–100% probability (sigmoid). Inputs are scaled to 0–1: temp = (°C−12)/26, cloud = %/100." aria-label="Neuron formula where squash maps any score to a 0–100% probability and inputs are scaled to 0–1">
         <span class="mlm-eq-lhs" id="eq-lhs">neuron</span>
         <span class="mlm-eq-op">=</span>
         <span id="eq-rhs">squash(w1 &times; temp + w2 &times; cloud + b) &rarr; 0&ndash;100%</span>
+        <span class="mlm-eq-note" id="eq-note">inputs 0&ndash;1: (&deg;C&minus;12)/26, %/100</span>
       </div>
       <div class="mlm-vals" id="formula-vals" aria-live="off">
         <span class="mlm-val-chip"><span class="mlm-val-k" id="val-k0">w1</span><span class="mlm-val-num" id="val-v0">&mdash;</span></span>
@@ -1422,9 +1436,9 @@
       { id: 'h1_line',    part: 3, start: 15.8, end: 18.8, phase: 'h0',
         caption: 'Trained H1 draws a line: warm & clear?' },
       { id: 'h2_line',    part: 3, start: 18.8, end: 21.8, phase: 'h1',
-        caption: 'Trained H2 draws a line: not too hot & clear?' },
+        caption: 'Trained H2 draws a line: cool or cloudy? (OFF when hot & clear).' },
       { id: 'h3_line',    part: 3, start: 21.8, end: 24.8, phase: 'h2',
-        caption: 'Trained H3 draws a line: above cold?' },
+        caption: 'Trained H3 is ON on the cold side, then subtracted by out.' },
       { id: 'mix_out',    part: 3, start: 24.8, end: 29.0, phase: 'mix',
         caption: 'The output mixes trained H1, H2, and H3 into one bent region.' },
       { id: 'explore',    part: 3, start: 29.0, end: 33.0, phase: 'explore',
@@ -1616,6 +1630,12 @@
       if (manualMode && (selected === 'h0' || selected === 'h1' || selected === 'h2')) {
         regionMode = selected;
         showMistakes = false;
+        var mHIdx = Number(selected.charAt(1));
+        var mHN = histSnap.params.h[mHIdx];
+        var mV = histSnap.params.out.v[mHIdx];
+        var mEffect = mV < 0 ? 'subtracted by out' : 'added by out';
+        caption = 'Train ' + histSnap.step + ' of ' + TOTAL_STEPS + ' \u2014 H' + (mHIdx + 1)
+          + ' line (w1 ' + fmtNum(mHN.w1, 1) + ', w2 ' + fmtNum(mHN.w2, 1) + ', ' + mEffect + ').';
       } else if (!manualMode && selectedNeuronOverride !== null && phase !== 'intro' && phase !== 'single') {
         if (selected === 'h0' || selected === 'h1' || selected === 'h2') {
           regionMode = selected;
@@ -1688,6 +1708,7 @@
 
     var eqLhs = document.getElementById('eq-lhs');
     var eqRhs = document.getElementById('eq-rhs');
+    var eqNote = document.getElementById('eq-note');
     var valK0 = document.getElementById('val-k0');
     var valV0 = document.getElementById('val-v0');
     var valK1 = document.getElementById('val-k1');
@@ -2015,7 +2036,8 @@
         fill: 'var(--site-muted)',
         'text-anchor': 'middle'
       }, g);
-      return { id: id, g: g, halo: halo, body: body, lbl: lbl, sub: sub, pos: { x: 0, y: 0 } };
+      var title = svgEl('title', null, g);
+      return { id: id, g: g, halo: halo, body: body, lbl: lbl, sub: sub, title: title, pos: { x: 0, y: 0 } };
     }
 
     var nodeTemp = makeNetNode('temp', 'temp', false, null);
@@ -2037,6 +2059,16 @@
       'text-anchor': 'middle'
     }, netSubLayer);
     netTitleEl.textContent = 'Thick = bigger \u00b7 solid = + \u00b7 dashed = \u2212';
+
+    var netInCapEl = svgEl('text', {
+      id: 'net-in-cap',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 500,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'middle'
+    }, netSubLayer);
+    netInCapEl.textContent = '0\u20131';
 
     // ------------------------------------------------------------------
     // 7. Geometry (map >= 450px wide at 1280x720, crisp 1:1 net SVG)
@@ -2156,6 +2188,9 @@
 
       netTitleEl.setAttribute('x', String(Math.round(nw / 2)));
       netTitleEl.setAttribute('y', nCompact ? '14' : '22');
+
+      netInCapEl.setAttribute('x', String(xIn));
+      netInCapEl.setAttribute('y', String(netGeom.pos.cloud.y + (nCompact ? 33 : 38)));
 
       var nwIn = nCompact ? 52 : 58;
       var nhIn = nCompact ? 38 : 44;
@@ -2484,6 +2519,7 @@
         eqLhs.textContent = '1N';
         eqLhs.style.color = 'var(--site-ink)';
         eqRhs.textContent = 'squash(w1 \u00d7 temp + w2 \u00d7 cloud + b) \u2192 0\u2013100%';
+        eqNote.textContent = 'inputs 0\u20131: (\u00b0C\u221212)/26, %/100';
         valK0.textContent = 'w1';
         valV0.textContent = fmtNum(SINGLE.w1, 2);
         valK1.textContent = 'w2';
@@ -2495,6 +2531,7 @@
         eqLhs.textContent = 'out';
         eqLhs.style.color = pal.yesInkVar;
         eqRhs.textContent = 'squash(v1 \u00d7 H1 + v2 \u00d7 H2 + v3 \u00d7 H3 + b) \u2192 0\u2013100%';
+        eqNote.textContent = 'H1\u2013H3, inputs on 0\u20131';
         valK0.textContent = 'v1';
         valV0.textContent = fmtNum(s.params.out.v[0], 2);
         valK1.textContent = 'v2';
@@ -2510,6 +2547,7 @@
         eqLhs.textContent = 'H' + (hIdx + 1);
         eqLhs.style.color = pal.h[hIdx].inkVar;
         eqRhs.textContent = 'squash(w1 \u00d7 temp + w2 \u00d7 cloud + b) \u2192 0\u2013100%';
+        eqNote.textContent = 'inputs 0\u20131: (\u00b0C\u221212)/26, %/100';
         valK0.textContent = 'w1';
         valV0.textContent = fmtNum(hn.w1, 2);
         valK1.textContent = 'w2';
@@ -2650,19 +2688,46 @@
       cornerTagText.setAttribute('y', String(tagY - 1));
       var cornerRect = { x0: tagX, y0: tagY - 15, x1: tagX + tagW, y1: tagY + 5 };
 
-      // Draggable test day probe (dynamic 8-way pill avoids nearby dots)
-      var activeProbeP = s.mode === 'single' ? singleProbeP : pf.p;
-      probeChip.textContent = s.showProbe ? ('Day: ' + Math.round(activeProbeP * 100) + '%') : 'Day: \u2014';
+      // Draggable test day probe: match the currently displayed neuron/shading
+      var activeProbeP;
+      var activeProbeFill;
+      var activeProbeTxt;
+      var activeProbeChipTxt;
+      var activeProbeDesc;
+      if (s.mode === 'single') {
+        activeProbeP = singleProbeP;
+        activeProbeFill = activeProbeP >= 0.5 ? pal.yesVar : pal.noVar;
+        var spPct = Math.round(activeProbeP * 100);
+        activeProbeTxt = spPct + '% Yes';
+        activeProbeChipTxt = 'Day: ' + spPct + '%';
+        activeProbeDesc = spPct + '% Yes';
+      } else if (s.selected === 'h0' || s.selected === 'h1' || s.selected === 'h2') {
+        var pHIdx = Number(s.selected.charAt(1));
+        activeProbeP = pf.h[pHIdx];
+        activeProbeFill = activeProbeP >= 0.5 ? pal.h[pHIdx].fillVar : pal.noVar;
+        var hPct = Math.round(activeProbeP * 100);
+        activeProbeTxt = 'H' + (pHIdx + 1) + ': ' + hPct + '%';
+        activeProbeChipTxt = 'H' + (pHIdx + 1) + ': ' + hPct + '%';
+        activeProbeDesc = 'H' + (pHIdx + 1) + ' ' + hPct + '%';
+      } else {
+        activeProbeP = pf.p;
+        activeProbeFill = activeProbeP >= 0.5 ? pal.yesVar : pal.noVar;
+        var oPct = Math.round(activeProbeP * 100);
+        activeProbeTxt = oPct + '% Yes';
+        activeProbeChipTxt = 'Day: ' + oPct + '%';
+        activeProbeDesc = oPct + '% Yes';
+      }
+      probeChip.textContent = s.showProbe ? activeProbeChipTxt : 'Day: \u2014';
       var forbiddenRects = [cornerRect];
       if (s.showProbe) {
         probeLayer.style.visibility = 'visible';
         var ppx = px(probe.tx);
         var ppy = py(probe.cy);
         probeGroup.setAttribute('transform', 'translate(' + ppx.toFixed(1) + ',' + ppy.toFixed(1) + ')');
-        probeDot.setAttribute('fill', activeProbeP >= 0.5 ? pal.yesVar : pal.noVar);
-        probeGroup.setAttribute('aria-valuetext', fmtTemp(probe.tx) + ', ' + fmtCloud(probe.cy) + ' cloud, ' + Math.round(activeProbeP * 100) + '% Yes');
+        probeDot.setAttribute('fill', activeProbeFill);
+        probeGroup.setAttribute('aria-valuetext', fmtTemp(probe.tx) + ', ' + fmtCloud(probe.cy) + ' cloud, ' + activeProbeDesc);
 
-        var pTxt = Math.round(activeProbeP * 100) + '% Yes';
+        var pTxt = activeProbeTxt;
         probeLabelText.textContent = pTxt;
         var pw = Math.max(44, measureTextW(probeLabelText, pTxt, 6.8) + 12);
         var ph = 19;
@@ -2833,6 +2898,8 @@
       nodeCloud.body.setAttribute('stroke', 'var(--nn-axis)');
       nodeTemp.sub.textContent = probe.tx.toFixed(2);
       nodeCloud.sub.textContent = probe.cy.toFixed(2);
+      nodeTemp.title.textContent = fmtTemp(probe.tx) + ' \u2192 (' + (T_MIN + probe.tx * T_SPAN).toFixed(1) + ' \u2212 ' + T_MIN + ') / ' + T_SPAN + ' = ' + probe.tx.toFixed(2) + ' (0\u20131 scale)';
+      nodeCloud.title.textContent = fmtCloud(probe.cy) + ' \u2192 ' + Math.round(C_MIN + probe.cy * C_SPAN) + ' / ' + C_SPAN + ' = ' + probe.cy.toFixed(2) + ' (0\u20131 scale)';
       setNodeSubVisible(nodeTemp, s.showProbe);
       setNodeSubVisible(nodeCloud, s.showProbe);
 

@@ -432,79 +432,6 @@
       text-overflow: ellipsis;
     }
 
-    @media (min-width: 720px) {
-      .mlm-page {
-        padding: 4px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 6px;
-        gap: 4px;
-      }
-      .mlm-part-btn {
-        padding: 4px 10px;
-      }
-      .mlm-formula-card {
-        padding: 3px 12px;
-      }
-      .mlm-caption-row {
-        min-height: 19px;
-      }
-      .mlm-stage-top {
-        min-height: 26px;
-        padding: 3px 12px;
-      }
-      .mlm-svg-box {
-        height: clamp(510px, calc(100svh - var(--site-bar-h, 0px) - 162px), 640px);
-      }
-      .mlm-phone-top3 {
-        display: none !important;
-      }
-    }
-
-    @media (min-width: 1180px) {
-      .mlm-controls {
-        flex-direction: row;
-        align-items: center;
-        gap: 12px;
-        padding: 4px 12px;
-      }
-      .mlm-controls-main {
-        flex: 1 1 auto;
-        flex-wrap: nowrap;
-        gap: 8px;
-      }
-      .mlm-btn {
-        height: 28px;
-        padding: 0 9px;
-        font-size: 11.5px;
-      }
-      .mlm-btn-primary {
-        min-width: 66px;
-      }
-      .mlm-scrubber-wrap {
-        flex: 1 1 120px;
-        min-width: 100px;
-        gap: 6px;
-      }
-      .mlm-try-row {
-        flex: 0 0 auto;
-        flex-wrap: nowrap;
-        gap: 8px 10px;
-        padding-top: 0;
-        padding-left: 12px;
-        border-top: 0;
-        border-left: 1px solid var(--site-line);
-      }
-      .mlm-slider-group {
-        flex: 0 0 auto;
-        gap: 6px;
-      }
-      .mlm-slider-group .mlm-range {
-        width: 96px;
-        flex: 0 0 96px;
-      }
-      .mlm-star-readout {
-        margin-left: 0;
-      }
-    }
-
     /* Controls */
     .mlm-controls {
       display: flex;
@@ -680,6 +607,80 @@
       clip: rect(0, 0, 0, 0);
       white-space: nowrap;
       border: 0;
+    }
+
+    /* Desktop layout overrides declared AFTER base rules so cascade applies */
+    @media (min-width: 720px) {
+      .mlm-page {
+        padding: 4px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 6px;
+        gap: 4px;
+      }
+      .mlm-part-btn {
+        padding: 4px 10px;
+      }
+      .mlm-formula-card {
+        padding: 3px 12px;
+      }
+      .mlm-caption-row {
+        min-height: 19px;
+      }
+      .mlm-stage-top {
+        min-height: 26px;
+        padding: 3px 12px;
+      }
+      .mlm-svg-box {
+        height: clamp(504px, calc(100svh - var(--site-bar-h, 0px) - 170px), 640px);
+      }
+      .mlm-phone-top3 {
+        display: none !important;
+      }
+    }
+
+    @media (min-width: 1180px) {
+      .mlm-controls {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 4px 12px;
+      }
+      .mlm-controls-main {
+        flex: 1 1 auto;
+        flex-wrap: nowrap;
+        gap: 8px;
+      }
+      .mlm-btn {
+        height: 28px;
+        padding: 0 9px;
+        font-size: 11.5px;
+      }
+      .mlm-btn-primary {
+        min-width: 66px;
+      }
+      .mlm-scrubber-wrap {
+        flex: 1 1 120px;
+        min-width: 100px;
+        gap: 6px;
+      }
+      .mlm-try-row {
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        gap: 8px 10px;
+        padding-top: 0;
+        padding-left: 12px;
+        border-top: 0;
+        border-left: 1px solid var(--site-line);
+      }
+      .mlm-slider-group {
+        flex: 0 0 auto;
+        gap: 6px;
+      }
+      .mlm-slider-group .mlm-range {
+        width: 96px;
+        flex: 0 0 96px;
+      }
+      .mlm-star-readout {
+        margin-left: 0;
+      }
     }
 
     /* Phone fit (<= 640px, including 375px and 390x844) */
@@ -1165,10 +1166,10 @@
       var data = img.data;
       var grid = getRegionGrid(k);
 
-      // Clear distinct region tints + anti-aliased hairline boundary
-      var yesRGBA = theme === 'dark' ? [45, 212, 191, 56] : [10, 102, 95, 54];
-      var noRGBA = theme === 'dark' ? [148, 163, 184, 38] : [71, 85, 105, 42];
-      var edgeRGBA = theme === 'dark' ? [236, 233, 246, 165] : [28, 26, 43, 155];
+      // Distinct solid zone tints + softer harmonized boundary hairline
+      var yesRGBA = theme === 'dark' ? [45, 212, 191, 78] : [10, 102, 95, 76];
+      var noRGBA = theme === 'dark' ? [148, 163, 184, 42] : [71, 85, 105, 48];
+      var edgeRGBA = theme === 'dark' ? [203, 213, 225, 132] : [15, 76, 72, 128];
       var SUB = 3;
 
       for (var r = 0; r < GRID_N; r++) {
@@ -1394,7 +1395,7 @@
         showDistort = true;
         distortAlpha = Math.min(easeOutCubic(progress(t, 12.9, 13.5)), 1 - easeOutCubic(progress(t, 16.0, 16.5)));
         scaleNoteAlpha = distortAlpha;
-        scaleNoteText = scaledU < 0.5 ? '12\u201338\u00b0C (span 26) vs 0\u2013100%' : '12\u201338\u00b0C & 0\u2013100% \u2192 0\u20131';
+        scaleNoteText = scaledU < 0.98 ? '12\u201338\u00b0C (span 26) vs 0\u2013100%' : '12\u201338\u00b0C & 0\u2013100% \u2192 0\u20131';
         topTitle = scaledU >= 0.5 ? 'Cloud cover (0\u20131)' : 'Cloud cover (%)';
         xTitle = scaledU >= 0.5 ? 'Temperature (0\u20131 scaled)' : 'Temperature (\u00b0C)';
         topNote = scaledU >= 0.5 ? 'Same scale' : 'Raw spans differ';
@@ -1481,7 +1482,7 @@
           sweepCaption = 'K = 1 bends around unusual days (d20 and d27).';
         } else if (t < 37.1) {
           activeK = 5;
-          sweepCaption = 'K = 5 smooths out single unusual days.';
+          sweepCaption = 'K = 5 smooths unusual days, yet sparse corners pull far days.';
         } else {
           activeK = 15;
           sweepCaption = 'K = 15 averages broadly for a smooth boundary.';
@@ -2598,26 +2599,25 @@
         scaleNoteLayer.style.visibility = 'hidden';
       }
 
-      // Step 5 raw-vs-scaled unit box (5°C vs 5% morphing to 0.15 × 0.15 square)
+      // Step 5 exact 0.15 x 0.15 scaled box (3.9°C on 12–38°C, 15% on 0–100%)
+      // Labels switch from raw units (3.9°C, 15%) to 0.15 only once squared (scaledU >= 0.98).
       if (s.showDistort && s.distortAlpha > 0.02) {
         distortLayer.style.opacity = s.distortAlpha.toFixed(3);
         distortLayer.style.visibility = 'visible';
-        var rawW = (5 / T_SPAN) * geom.plotW;
-        var rawH = (5 / C_SPAN) * geom.plotH;
-        var sqSize = 0.15 * geom.plotW;
-        var boxW = lerp(rawW, sqSize, s.scaledU);
-        var boxH = lerp(rawH, sqSize, s.scaledU);
+        var boxW = 0.15 * geom.plotW;
+        var boxH = 0.15 * geom.plotH;
         var bx = geom.plotX + 0.07 * geom.plotW;
         var byBottom = geom.plotY + 0.87 * geom.plotH;
         var by = byBottom - boxH;
+        var isSquared = s.scaledU >= 0.98 && Math.abs(boxW - boxH) <= 2.0;
         distortBox.setAttribute('x', bx.toFixed(1));
         distortBox.setAttribute('y', by.toFixed(1));
         distortBox.setAttribute('width', boxW.toFixed(1));
         distortBox.setAttribute('height', boxH.toFixed(1));
-        distortLblX.textContent = s.scaledU < 0.5 ? '5\u00b0C' : '0.15';
+        distortLblX.textContent = isSquared ? '0.15' : '3.9\u00b0C';
         distortLblX.setAttribute('x', (bx + boxW / 2).toFixed(1));
         distortLblX.setAttribute('y', (byBottom + 13).toFixed(1));
-        distortLblY.textContent = s.scaledU < 0.5 ? '5%' : '0.15';
+        distortLblY.textContent = isSquared ? '0.15' : '15%';
         distortLblY.setAttribute('x', (bx + boxW + 6).toFixed(1));
         distortLblY.setAttribute('y', (by + boxH / 2 + 3.5).toFixed(1));
       } else {
@@ -2929,17 +2929,33 @@
       render(clamp(targetT, 0, DURATION));
     }
 
+    // Settled, caption-true timestamp for each step when manually stepping or jumping
+    var STEP_SETTLED_TIMES = [
+      2.2,  // 1: open_cups (all dots + 70-cup line visible)
+      4.5,  // 2: not_cups (warning pill visible)
+      7.5,  // 3: weekend_coarse (two clean flat rows)
+      11.8, // 4: cloud_map (cloud cover dots settled)
+      15.8, // 5: scale_axes (1:1 square + 0.15 x 0.15 box + span label)
+      19.5, // 6: star_lines (full star + all 40 lines)
+      22.8, // 7: distance_formula (#2 d19 triangle + pill)
+      26.8, // 8: k_nearest (circle + K=5 lit)
+      30.8, // 9: majority_vote (star colored + Majority wins)
+      33.2, // 10: sweep_k (shaded K=1 regions visible)
+      41.0  // 11: explore (K=5 interactive regions)
+    ];
+
+    function stepSettledTime(idx) {
+      var clampedIdx = clamp(idx, 0, STEPS.length - 1);
+      return STEP_SETTLED_TIMES[clampedIdx];
+    }
+
     function stepDelta(dir) {
       stopPlayback();
       userK = null;
       userStar = null;
       var found = findStep(currentT);
       var targetIdx = clamp(found.index + dir, 0, STEPS.length - 1);
-      if (dir < 0 && currentT > STEPS[found.index].start + 0.35 && !isReducedMotion()) {
-        targetIdx = found.index;
-      }
-      var dest = isReducedMotion() ? (STEPS[targetIdx].end - 0.05) : STEPS[targetIdx].start;
-      render(dest);
+      render(stepSettledTime(targetIdx));
     }
 
     btnPlay.addEventListener('click', togglePlay);
@@ -2950,7 +2966,7 @@
       userStar = null;
       if (isReducedMotion()) {
         stopPlayback();
-        render(STEPS[0].end - 0.05);
+        render(stepSettledTime(0));
       } else {
         currentT = 0;
         startPlayback();
@@ -2958,13 +2974,13 @@
     });
 
     partBtn1.addEventListener('click', function () {
-      jumpTo(isReducedMotion() ? (STEPS[0].end - 0.05) : 0);
+      jumpTo(stepSettledTime(0));
     });
     partBtn2.addEventListener('click', function () {
-      jumpTo(isReducedMotion() ? (STEPS[5].end - 0.05) : STEPS[5].start);
+      jumpTo(stepSettledTime(5));
     });
     partBtn3.addEventListener('click', function () {
-      jumpTo(isReducedMotion() ? (STEPS[10].end - 0.05) : STEPS[9].start);
+      jumpTo(isReducedMotion() ? stepSettledTime(10) : stepSettledTime(9));
     });
 
     scrubber.addEventListener('input', function () {

@@ -673,8 +673,10 @@ async def check_viewport_theme(
             ("p1_scurve", 1.5),
             ("p1_sweep_mid", 6.2),
             ("p1_stop", 12.0),
+            ("p1_branch1_mid", 14.7),
             ("p1_branch1", 17.5),
             ("p2_weekend", 21.5),
+            ("p2_split2_mid", 24.3),
             ("p2_split2", 26.5),
             ("p2_walk_mid", 28.5),
             ("p2_walk", 31.5),
@@ -688,6 +690,87 @@ async def check_viewport_theme(
                 errors.append(f"[{label} @ {step_label}] {item}")
             for item in await page.evaluate(CHECK_CONTRAST_JS):
                 errors.append(f"[{label} @ {step_label}] {item}")
+
+            # Formula card value and meter value must always match exactly
+            sync_chk = await page.evaluate(
+                """() => ({
+                  valGini: (document.getElementById('val-gini').textContent || '').trim(),
+                  giniNum: (document.getElementById('gini-num').textContent || '').trim(),
+                })"""
+            )
+            if sync_chk["valGini"] != sync_chk["giniNum"]:
+                errors.append(
+                    f"[{label} @ {step_label}] formula card gini {sync_chk['valGini']!r} "
+                    f"!= meter gini {sync_chk['giniNum']!r}"
+                )
+
+            if step_label == "p1_branch1_mid":
+                b1_issues = await page.evaluate(
+                    """() => {
+                      const issues = [];
+                      const coolBox = document.getElementById('box-cool').getBoundingClientRect();
+                      const warmBox = document.getElementById('box-warm').getBoundingClientRect();
+                      const dots = Array.from(document.querySelectorAll('#dots-layer circle.dot'));
+                      for (let i = 0; i < dots.length; i++) {
+                        const a = dots[i];
+                        const ar = a.getBoundingClientRect();
+                        const inCool = ar.left >= coolBox.left - 1 && ar.right <= coolBox.right + 1 && ar.top >= coolBox.top - 1 && ar.bottom <= coolBox.bottom + 1;
+                        const inWarm = ar.left >= warmBox.left - 1 && ar.right <= warmBox.right + 1 && ar.top >= warmBox.top - 1 && ar.bottom <= warmBox.bottom + 1;
+                        if (!inCool && !inWarm) {
+                          issues.push(`dot ${a.getAttribute('data-id')} outside Cooler/Warmer box at t=14.7`);
+                        }
+                        const ax = parseFloat(a.getAttribute('cx') || '0');
+                        const ay = parseFloat(a.getAttribute('cy') || '0');
+                        const ra = parseFloat(a.getAttribute('r') || '0');
+                        for (let j = i + 1; j < dots.length; j++) {
+                          const b = dots[j];
+                          const rb = parseFloat(b.getAttribute('r') || '0');
+                          const dist = Math.hypot(
+                            parseFloat(b.getAttribute('cx') || '0') - ax,
+                            parseFloat(b.getAttribute('cy') || '0') - ay
+                          );
+                          if (dist < ra + rb - 0.5) {
+                            issues.push(`dot overlap at t=14.7: ${a.getAttribute('data-id')} vs ${b.getAttribute('data-id')} (dist=${dist.toFixed(2)} < ${(ra + rb).toFixed(2)})`);
+                          }
+                        }
+                      }
+                      return issues;
+                    }"""
+                )
+                for item in b1_issues:
+                    errors.append(f"[{label} @ {step_label}] {item}")
+
+            if step_label == "p2_split2_mid":
+                s2_issues = await page.evaluate(
+                    """() => {
+                      const issues = [];
+                      const wkndBox = document.getElementById('box-wknd').getBoundingClientRect();
+                      const wkdyBox = document.getElementById('box-wkdy').getBoundingClientRect();
+                      const coolBox = document.getElementById('box-cool').getBoundingClientRect();
+                      const pills = ['br2-wknd-bg', 'br2-wkdy-bg']
+                        .map((id) => document.getElementById(id))
+                        .filter((el) => el && getComputedStyle(el).visibility !== 'hidden' && parseFloat(getComputedStyle(el).opacity) > 0.05)
+                        .map((el) => ({ id: el.id, r: el.getBoundingClientRect() }));
+                      const dots = Array.from(document.querySelectorAll('#dots-layer circle.dot'));
+                      for (const d of dots) {
+                        const dr = d.getBoundingClientRect();
+                        const inLeaf = (dr.left >= coolBox.left - 1 && dr.right <= coolBox.right + 1 && dr.top >= coolBox.top - 1 && dr.bottom <= coolBox.bottom + 1)
+                          || (dr.left >= wkndBox.left - 1 && dr.right <= wkndBox.right + 1 && dr.top >= wkndBox.top - 1 && dr.bottom <= wkndBox.bottom + 1)
+                          || (dr.left >= wkdyBox.left - 1 && dr.right <= wkdyBox.right + 1 && dr.top >= wkdyBox.top - 1 && dr.bottom <= wkdyBox.bottom + 1);
+                        if (!inLeaf) {
+                          issues.push(`dot ${d.getAttribute('data-id')} floating outside leaves at t=24.3`);
+                        }
+                        for (const p of pills) {
+                          if (dr.left < p.r.right && dr.right > p.r.left && dr.top < p.r.bottom && dr.bottom > p.r.top) {
+                            issues.push(`dot ${d.getAttribute('data-id')} collides with ${p.id} at t=24.3`);
+                          }
+                        }
+                      }
+                      return issues;
+                    }"""
+                )
+                for item in s2_issues:
+                    errors.append(f"[{label} @ {step_label}] {item}")
 
             if step_label == "p2_weekend":
                 ring_issues = await page.evaluate(
@@ -920,6 +1003,8 @@ async def check_math_and_identity(
               out.t0Caption = (document.getElementById('caption').textContent || '').trim();
               out.t0Note = (document.getElementById('stage-note').textContent || '').trim();
               out.t0MissHidden = document.getElementById('legend-miss').hidden;
+              out.t0MissRings = Array.from(document.querySelectorAll('#miss-rings-layer circle.miss-ring'))
+                .filter((el) => getComputedStyle(el).visibility !== 'hidden' && parseFloat(getComputedStyle(el).opacity) > 0.05).length;
               out.t0FormulaYes = (document.getElementById('formula-yes-tok').textContent || '').trim();
               out.t0FormulaNo = (document.getElementById('formula-no-tok').textContent || '').trim();
               out.t0ValueText = document.getElementById('gini-bar').getAttribute('aria-valuetext') || '';
@@ -927,17 +1012,35 @@ async def check_math_and_identity(
               window.mlTest.seek(6.2);
               out.t6MissHidden = document.getElementById('legend-miss').hidden;
               out.t6BarLabel = (document.getElementById('gini-bar-label').textContent || '').trim();
+              out.t6WeightedHidden = document.getElementById('formula-weighted').hidden;
               out.t6LeftCounts = (document.getElementById('sw-left-counts').textContent || '').trim();
               out.t6RightCounts = (document.getElementById('sw-right-counts').textContent || '').trim();
+
+              window.mlTest.seek(12.0);
+              out.t12Caption = (document.getElementById('caption').textContent || '').trim();
+              out.t12MissRings = Array.from(document.querySelectorAll('#miss-rings-layer circle.miss-ring'))
+                .filter((el) => getComputedStyle(el).visibility !== 'hidden' && parseFloat(getComputedStyle(el).opacity) > 0.05).length;
 
               window.mlTest.seek(17.5);
               out.t17MissHidden = document.getElementById('legend-miss').hidden;
               out.t17BarLabel = (document.getElementById('gini-bar-label').textContent || '').trim();
+              out.t17WeightedHidden = document.getElementById('formula-weighted').hidden;
 
               window.mlTest.seek(21.5);
               out.t21Note = (document.getElementById('stage-note').textContent || '').trim();
               out.t21FormulaYes = (document.getElementById('formula-yes-tok').textContent || '').trim();
               out.t21FormulaNo = (document.getElementById('formula-no-tok').textContent || '').trim();
+
+              window.mlTest.seek(23.2);
+              const pills2Visible = ['br2-wknd-bg', 'br2-wkdy-bg']
+                .filter((id) => {
+                  const el = document.getElementById(id);
+                  return el && getComputedStyle(el).visibility !== 'hidden' && parseFloat(getComputedStyle(el).opacity) > 0.05;
+                }).length;
+              out.t23Pills2Visible = pills2Visible;
+
+              window.mlTest.seek(26.5);
+              out.t26WeightedHidden = document.getElementById('formula-weighted').hidden;
 
               window.mlTest.seek(27.0);
               const rootRect = document.getElementById('box-root');
@@ -947,12 +1050,18 @@ async def check_math_and_identity(
 
               window.mlTest.seek(28.5);
               out.t28BarLabel = (document.getElementById('gini-bar-label').textContent || '').trim();
+              out.t28WeightedHidden = document.getElementById('formula-weighted').hidden;
               out.t28Readout = (document.getElementById('try-readout').textContent || '').trim();
 
               window.mlTest.seek(31.5);
               out.t31BarLabel = (document.getElementById('gini-bar-label').textContent || '').trim();
               out.t31Readout = (document.getElementById('try-readout').textContent || '').trim();
               out.t31ValueText = document.getElementById('gini-bar').getAttribute('aria-valuetext') || '';
+
+              // Verify weighted chips reappear when toggling weighted -> single -> weighted
+              window.mlTest.seek(17.5);
+              out.t17ReturnP1Hidden = document.getElementById('chip-p1').hidden;
+              out.t17ReturnP2Hidden = document.getElementById('chip-p2').hidden;
               return out;
             }"""
         )
@@ -964,12 +1073,22 @@ async def check_math_and_identity(
             errors.append(f"[{label}] #branch-pills-2 must be painted after #dots-layer")
         if ui_check["hasWordPercent"]:
             errors.append(f"[{label}] visible page text uses word 'percent' instead of '%'")
-        if "4 mistakes" not in ui_check["t0Caption"] or "(3)" not in ui_check["t0Caption"]:
-            errors.append(f"[{label}] opening caption missing 4 vs 3 mistakes comparison: {ui_check['t0Caption']!r}")
+        if "4 mistakes" not in ui_check["t0Caption"] or "probabilities" not in ui_check["t0Caption"]:
+            errors.append(f"[{label}] opening caption should show 4 mistakes and frame probability fit: {ui_check['t0Caption']!r}")
+        if ui_check["t0MissRings"] != 4:
+            errors.append(f"[{label}] expected 4 visible red mistake rings on opening S-curve, got {ui_check['t0MissRings']}")
+        if ui_check["t12MissRings"] != 3 or "3 mistakes" not in ui_check["t12Caption"] or "vs. 4" not in ui_check["t12Caption"]:
+            errors.append(f"[{label}] best-cut step should show 3 red rings and compare vs. 4: rings={ui_check['t12MissRings']}, caption={ui_check['t12Caption']!r}")
         if "70+ cups = sold out" not in ui_check["t0Note"]:
             errors.append(f"[{label}] step 1 stage-note missing '70+ cups = sold out': {ui_check['t0Note']!r}")
-        if not ui_check["t0MissHidden"] or ui_check["t6MissHidden"] or not ui_check["t17MissHidden"]:
-            errors.append(f"[{label}] #legend-miss visibility mismatch across sweep window: {ui_check}")
+        if ui_check["t0MissHidden"] or ui_check["t6MissHidden"] or not ui_check["t17MissHidden"]:
+            errors.append(f"[{label}] #legend-miss visibility mismatch (should show on S-curve and sweep, hide on tree): {ui_check}")
+        if ui_check["t6WeightedHidden"] or ui_check["t17WeightedHidden"] or ui_check["t26WeightedHidden"] or ui_check["t28WeightedHidden"]:
+            errors.append(f"[{label}] weighted Gini formula should be visible on multi-box steps")
+        if ui_check["t17ReturnP1Hidden"] or ui_check["t17ReturnP2Hidden"]:
+            errors.append(f"[{label}] weighted formula chips did not reappear after switching back from single-group mode")
+        if ui_check["t23Pills2Visible"] != 0:
+            errors.append(f"[{label}] #branch-pills-2 should stay hidden during mid-flight dot drop (t=23.2), saw {ui_check['t23Pills2Visible']}")
         if ui_check["t0FormulaYes"] != "0.425" or ui_check["t0FormulaNo"] != "0.575":
             errors.append(f"[{label}] t=0 live squared shares mismatch: {ui_check['t0FormulaYes']}, {ui_check['t0FormulaNo']}")
         if ui_check["t21FormulaYes"] != "0.889" or ui_check["t21FormulaNo"] != "0.111":
@@ -1079,6 +1198,39 @@ async def check_reduced_motion(
             errors.append(f"[{label}] page autoplayed with reduced motion enabled")
         if abs(float(s2["t"]) - float(s1["t"])) > 1e-6:
             errors.append(f"[{label}] timeline advanced automatically: {s1['t']} -> {s2['t']}")
+
+        # Step 1 under reduced motion must show the full opening S-curve, not a faded frame
+        rm_checks = await page.evaluate(
+            """() => {
+              const op = (id) => {
+                const el = document.getElementById(id);
+                if (!el) return 0;
+                const cs = getComputedStyle(el);
+                return cs.visibility === 'hidden' || cs.display === 'none' ? 0 : parseFloat(cs.opacity);
+              };
+              const res = {
+                s1Curve: op('scurve-layer'),
+                s1Zones: op('zones-layer'),
+                s1CutLbl: op('s-cut-label-layer'),
+                s1ProbTicks: op('y-prob-ticks'),
+              };
+              // Step 2 (sweep) and Step 3 (best cut) must also be at full opacity
+              document.getElementById('btn-next').click();
+              res.s2Sweep = op('sweep-line-layer');
+              document.getElementById('btn-next').click();
+              res.s3Sweep = op('sweep-line-layer');
+              res.s3Locked = window.mlTest.snapshot().sweep.locked;
+              // Part 1 button must return to visible opening S-curve
+              document.getElementById('part-btn-1').click();
+              res.p1ReturnCurve = op('scurve-layer');
+              return res;
+            }"""
+        )
+        for key in ("s1Curve", "s1Zones", "s1CutLbl", "s1ProbTicks", "s2Sweep", "s3Sweep", "p1ReturnCurve"):
+            if float(rm_checks[key]) < 0.99:
+                errors.append(f"[{label}] reduced-motion layer {key} not fully visible: opacity={rm_checks[key]}")
+        if not rm_checks["s3Locked"]:
+            errors.append(f"[{label}] reduced-motion Step 3 did not land on locked best cut")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:

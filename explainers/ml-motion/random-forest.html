@@ -1207,7 +1207,7 @@
         <span class="mlm-val-chip"><span class="mlm-val-k-box" id="val-mode-label">1 tree</span></span>
         <span class="mlm-val-chip"><span class="mlm-val-k-yes">yes</span><span class="mlm-val-num" id="val-yes">0/1</span></span>
         <span class="mlm-val-chip"><span class="mlm-val-k-no">no</span><span class="mlm-val-num" id="val-no">1/1</span></span>
-        <span class="mlm-val-chip is-answer"><span class="mlm-val-k-g">answer</span><span>=</span><span class="mlm-val-num" id="val-answer">No (95%)</span></span>
+        <span class="mlm-val-chip is-answer"><span class="mlm-val-k-g">answer</span><span>=</span><span class="mlm-val-num" id="val-answer">No (100%)</span></span>
       </div>
     </section>
 
@@ -1757,11 +1757,30 @@
         && Math.abs(tr.root.split.threshold - SPLIT_1_TEMP) < 0.05;
     });
     var otherTreeCount = NUM_TREES - jumpedTrees.length;
-    var voteSwayText = jumpedTrees.length === 1
-      ? (jumpedTrees[0].label + ' jumped to ' + fmtCut(jumpedTrees[0].root.split.threshold) + '\u00b0C like Part 1, while ' + otherTreeCount + (heldAtFull.length === otherTreeCount ? ' other trees held steady.' : ' other trees picked other splits.'))
-      : (jumpedTrees.length > 1
-        ? (jumpedTrees.length + ' of ' + NUM_TREES + ' trees jumped near ' + fmtCut(SWAY_SPLIT_1_TEMP) + '\u00b0C like Part 1; ' + otherTreeCount + ' picked other splits.')
-        : 'Try changing temperature or weekend.');
+    var shiftedOtherCount = otherTreeCount - heldAtFull.length;
+    var voteSwayText;
+    if (jumpedTrees.length === 1) {
+      var jumpHead = jumpedTrees[0].label + "'s first split jumped to "
+        + fmtCut(jumpedTrees[0].root.split.threshold) + '\u00b0C like Part 1; ';
+      if (heldAtFull.length === otherTreeCount) {
+        voteSwayText = jumpHead + 'the other ' + otherTreeCount + ' kept ' + fmtCut(SPLIT_1_TEMP) + '\u00b0C.';
+      } else if (heldAtFull.length > 0) {
+        voteSwayText = jumpHead + heldAtFull.length + ' kept ' + fmtCut(SPLIT_1_TEMP) + '\u00b0C, '
+          + (shiftedOtherCount === 1
+            ? '1 picked another first split.'
+            : (shiftedOtherCount + ' picked other first splits.'));
+      } else {
+        voteSwayText = jumpHead + 'the other ' + otherTreeCount + ' picked other first splits.';
+      }
+    } else if (jumpedTrees.length > 1) {
+      voteSwayText = jumpedTrees.length + ' trees jumped near ' + fmtCut(SWAY_SPLIT_1_TEMP)
+        + '\u00b0C on their first split; '
+        + (heldAtFull.length > 0
+          ? (heldAtFull.length + ' kept ' + fmtCut(SPLIT_1_TEMP) + '\u00b0C.')
+          : (otherTreeCount + ' picked other first splits.'));
+    } else {
+      voteSwayText = 'Try changing temperature or weekend.';
+    }
 
     // ------------------------------------------------------------------
     // 3. Timeline definition (6 plain steps, pure function of t)
@@ -1889,7 +1908,7 @@
           modeLabel: SWAY_DEMO_TEMP.toFixed(1) + '\u00b0C Wknd',
           yesText: sYes + '/1',
           noText: sNo + '/1',
-          answerText: singleRes.prediction + ' (' + singleRes.stats.predPct + '%)'
+          answerText: singleRes.prediction + ' (100%)'
         };
         var activeMistakes = swayAlpha >= 0.5 ? SWAY_MISTAKES : SINGLE_MISTAKES;
         var activeTotal = swayAlpha >= 0.5 ? SWAY_ROWS.length : DAYS.length;
@@ -2760,6 +2779,11 @@
       return !!(reducedMq && reducedMq.matches);
     }
 
+    function fmtSingleBadge(stats) {
+      if (stats.n > 0 && stats.yes === stats.no) return 'TIE \u2192 NO';
+      return stats.predLabel.toUpperCase() + ' ' + stats.predPct + '%';
+    }
+
     function renderSingleTree(s) {
       ensureSingleGeom();
       var T = singleGeom.tree;
@@ -2783,7 +2807,7 @@
       boxRoot.setAttribute('stroke-width', useSway ? 2 : 1.5);
 
       coolTitle.textContent = compact ? 'Cooler' : 'Cooler (\u2264 ' + fmtCut(cutT) + '\u00b0C)';
-      coolBadgeText.textContent = cSt.predLabel.toUpperCase() + ' ' + cSt.predPct + '%';
+      coolBadgeText.textContent = fmtSingleBadge(cSt);
       coolSub.textContent = compact
         ? cSt.n + 'd \u00b7 ' + cSt.yes + 'Y, ' + cSt.no + 'N'
         : cSt.n + ' days \u00b7 ' + cSt.yes + ' Yes, ' + cSt.no + ' No';
@@ -2792,12 +2816,12 @@
         ? wSt.n + 'd \u00b7 ' + wSt.yes + 'Y, ' + wSt.no + 'N'
         : wSt.n + ' days \u00b7 ' + wSt.yes + ' Yes, ' + wSt.no + ' No';
 
-      wkndBadgeText.textContent = kSt.predLabel.toUpperCase() + ' ' + kSt.predPct + '%';
+      wkndBadgeText.textContent = fmtSingleBadge(kSt);
       wkndSub.textContent = compact
         ? kSt.n + 'd \u00b7 ' + kSt.yes + 'Y, ' + kSt.no + 'N'
         : kSt.n + ' days \u00b7 ' + kSt.yes + ' Yes, ' + kSt.no + ' No';
 
-      wkdyBadgeText.textContent = dSt.predLabel.toUpperCase() + ' ' + dSt.predPct + '%';
+      wkdyBadgeText.textContent = fmtSingleBadge(dSt);
       wkdySub.textContent = compact
         ? dSt.n + 'd \u00b7 ' + dSt.yes + 'Y, ' + dSt.no + 'N'
         : dSt.n + ' days \u00b7 ' + dSt.yes + ' Yes, ' + dSt.no + ' No';
@@ -2985,9 +3009,9 @@
         } else {
           slot.dot.setAttribute('fill', palette.surface);
           slot.dot.setAttribute('stroke', palette.noStroke);
-          slot.dot.setAttribute('stroke-width', '1.5');
-          slot.dot.setAttribute('stroke-opacity', '0.72');
-          slot.dot.setAttribute('stroke-dasharray', '2 2');
+          slot.dot.setAttribute('stroke-width', '1.2');
+          slot.dot.setAttribute('stroke-opacity', '0.6');
+          slot.dot.setAttribute('stroke-dasharray', 'none');
           slot.wk.style.visibility = 'hidden';
           slot.halo.style.visibility = 'hidden';
         }
@@ -3140,7 +3164,7 @@
       legendNo.hidden = s.showForest;
       legendWknd.hidden = s.showForest;
       legendBad.hidden = !s.swayActive;
-      legendOut.hidden = !s.showDraw;
+      legendOut.hidden = !s.showDraw || s.drawCount < 40;
       legendRepeat.hidden = !s.showDraw;
       legendWalker.hidden = !s.showForest || !s.walkerVisible;
 

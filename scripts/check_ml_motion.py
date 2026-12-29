@@ -932,7 +932,7 @@ async def check_math_and_identity(
         sync_times = sorted(
             set(
                 [round(i * 0.5, 2) for i in range(int(duration * 2) + 1)]
-                + [3.4, 3.5, 15.0, 18.9, 19.0, 22.4, 23.0, 25.5, 27.4, 27.5, 30.8, 31.5, 31.8, 32.2, 33.8, 34.8, 35.0, 35.5, 38.3, 39.6]
+                + [3.4, 3.5, 14.4, 15.0, 18.9, 19.0, 22.4, 23.0, 25.0, 25.5, 26.4, 27.4, 27.5, 30.8, 31.5, 31.8, 32.2, 33.8, 34.8, 35.0, 35.5, 38.3, 39.6]
             )
         )
         for t in sync_times:
@@ -956,6 +956,10 @@ async def check_math_and_identity(
                     eqB: (document.getElementById('eq-b').textContent || '').trim(),
                     eqBHintHidden: hidden('eq-b-hint'),
                     eqBHint: (document.getElementById('eq-b-hint').textContent || '').trim(),
+                    eqPctHidden: hidden('eq-pct-mult'),
+                    eqPctText: (document.getElementById('eq-pct-mult').textContent || '').trim(),
+                    eqLinOpenHidden: hidden('eq-lin-open'),
+                    eqLinCloseHidden: hidden('eq-lin-close'),
                     eqPlainHidden: hidden('eq-plain'),
                     eqExprHidden: hidden('eq-expr'),
                     formulaText: (document.getElementById('formula-display').textContent || '').replace(/\\s+/g, ' ').trim(),
@@ -968,6 +972,8 @@ async def check_math_and_identity(
                     missHidden: hidden('miss-wrap'),
                     predHidden: hidden('predict-layer'),
                     pivotHidden: hidden('pivot-layer'),
+                    stockHidden: hidden('stock-layer'),
+                    probTicksHidden: hidden('y-prob-ticks'),
                     badTopHidden: hidden('bad-top-label'),
                     badBotHidden: hidden('bad-bot-label'),
                     badTopText: (document.getElementById('bad-top-label').textContent || '').trim(),
@@ -1021,10 +1027,22 @@ async def check_math_and_identity(
                             errors.append(f"[{label}] formula operator must be '\u2212' when b<0 at t={t:.2f}, got {res['eqBOp']!r}")
                         if any(bad in res["formulaText"] for bad in ("+ -", "+ \u2212", "+-", "+\u2212")):
                             errors.append(f"[{label}] bad sign pairing in formula at t={t:.2f}: {res['formulaText']!r}")
-                        if mode == "linear" and (res["eqBHintHidden"] or "0\u00b0c" not in res["eqBHint"].lower()):
-                            errors.append(f"[{label}] missing 'at 0°C' hint for negative Part 1 b at t={t:.2f}")
+                    # Show 'at 0°C' hint whenever Part 1 formula is shown (positive or negative b)
+                    if mode == "linear" and (res["eqBHintHidden"] or "0\u00b0c" not in res["eqBHint"].lower()):
+                        errors.append(f"[{label}] missing 'at 0°C' hint for Part 1 b at t={t:.2f} (b={sb:.2f})")
                     if mode != "linear" and not res["eqBHintHidden"]:
                         errors.append(f"[{label}] unexpected 'at 0°C' b hint in Part 2 at t={t:.2f}")
+                    # Part 2 formula must convert 0–1 output to 0%–100% with '× 100%' (and parens for linear)
+                    if mode == "linear":
+                        if not res["eqPctHidden"] or not res["eqLinOpenHidden"] or not res["eqLinCloseHidden"]:
+                            errors.append(f"[{label}] unexpected Part 2 '× 100%' / parens in Part 1 formula at t={t:.2f}")
+                    else:
+                        if res["eqPctHidden"] or "100%" not in res["eqPctText"]:
+                            errors.append(f"[{label}] Part 2 formula missing '× 100%' multiplier at t={t:.2f}: {res['formulaText']!r}")
+                        if mode == "logistic_linear" and (res["eqLinOpenHidden"] or res["eqLinCloseHidden"]):
+                            errors.append(f"[{label}] Part 2 linear formula missing parentheses around w*temp+b before '× 100%' at t={t:.2f}")
+                        if mode != "logistic_linear" and (not res["eqLinOpenHidden"] or not res["eqLinCloseHidden"]):
+                            errors.append(f"[{label}] unexpected inner parentheses inside sigmoid(...) at t={t:.2f}")
                     # Independently verify drawn curve sample matches active formula params
                     for pt in s["curveSample"]:
                         px = float(pt["temp"])
@@ -1060,6 +1078,9 @@ async def check_math_and_identity(
                     errors.append(f"[{label}] Part 1 prediction still visible in Part 2 rows at t={t:.2f}")
                 if t >= 27.5 and "cups" in res["badgeText"].lower():
                     errors.append(f"[{label}] stale Part 1 'cups' badge in Part 2 at t={t:.2f}: {res['badgeText']!r}")
+            # Cup-count stock line must never appear over the probability y-axis (or at/after t=25.0)
+            if not res["stockHidden"] and (not res["probTicksHidden"] or t >= 25.0):
+                errors.append(f"[{label}] cup stock line visible over probability axis at t={t:.2f}")
 
             # Impossible zone labels hide before bend (t >= 32.2) and never contain '?'
             if t >= 32.2 and (not res["badTopHidden"] or not res["badBotHidden"]):
@@ -1082,8 +1103,22 @@ async def check_math_and_identity(
             # Dynamic endpoint tags on p1_predict & p2_predict_cut
             if t == 22.4 and (res["predXTag"] != "29.0\u00b0" or res["predYTag"] != "79"):
                 errors.append(f"[{label}] unexpected p1_predict endpoint tags: x={res['predXTag']!r}, y={res['predYTag']!r}")
-            if t == 39.6 and (res["predXTag"] != "29.5\u00b0" or "%" not in res["predYTag"]):
-                errors.append(f"[{label}] unexpected p2_predict_cut endpoint tags: x={res['predXTag']!r}, y={res['predYTag']!r}")
+            if t == 39.6:
+                if res["predXTag"] != "29.5\u00b0" or "%" not in res["predYTag"]:
+                    errors.append(f"[{label}] unexpected p2_predict_cut endpoint tags: x={res['predXTag']!r}, y={res['predYTag']!r}")
+                else:
+                    try:
+                        dom_w_end = float(res["eqW"])
+                        dom_b_end = -float(res["eqB"]) if res["eqBOp"] == "\u2212" else float(res["eqB"])
+                        dom_pct_end = round(sigmoid(dom_w_end * 29.5 + dom_b_end) * 100.0)
+                        tag_pct_end = int(res["predYTag"].replace("%", "").strip())
+                    except ValueError:
+                        errors.append(f"[{label}] could not verify p2 formula vs endpoint tag at t=39.6")
+                    else:
+                        if abs(dom_pct_end - tag_pct_end) > 1:
+                            errors.append(
+                                f"[{label}] p2 formula*100% ({dom_pct_end}%) disagrees with y-tag ({tag_pct_end}%) at 29.5°C"
+                            )
 
             # Percentage signs must appear on every 0–100 range and on the 50% cut pill
             pct_texts = [
@@ -1105,6 +1140,10 @@ async def check_math_and_identity(
                     errors.append(f"[{label}] percentage range missing '%' in {field_name} at t={t:.2f}: {txt!r}")
 
         # Verify teaching copy requirements
+        s_sq = await page.evaluate("() => window.mlTest.seek(8.5)")
+        sq_cap = s_sq["caption"].lower()
+        if "each miss as a square" in sq_cap or not ("one day" in sq_cap and "miss\u00b2" in sq_cap and "40" in sq_cap):
+            errors.append(f"[{label}] p1_squares caption does not match stems + single labeled square: {s_sq['caption']!r}")
         s_tilt = await page.evaluate("() => window.mlTest.seek(15.0)")
         tilt_cap = s_tilt["caption"].lower()
         if not ("w" in tilt_cap and "b" in tilt_cap and "together" in tilt_cap and "cups per" in tilt_cap):

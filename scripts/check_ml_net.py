@@ -612,6 +612,78 @@ async def check_viewport_theme(
                 )
                 if ctrl_bottom > height + 2:
                     errors.append(f"[{label}] controls bottom {ctrl_bottom:.1f}px exceeds {height}px viewport")
+
+            # Reader-audit checks: probe pill & chip match formula.out, scaling is labeled,
+            # and H2/H3 captions match actual trained weights and side shading.
+            if step_label in ("one_neuron", "train_mid", "h1_line", "h2_line", "h3_line", "mix_out", "explore"):
+                dom_probe = await page.evaluate(
+                    """() => ({
+                        pill: (document.getElementById('probe-label-text') || {}).textContent || '',
+                        chip: (document.getElementById('probe-chip') || {}).textContent || '',
+                        eqNote: (document.getElementById('eq-note') || {}).textContent || '',
+                        netCap: (document.getElementById('net-in-cap') || {}).textContent || ''
+                    })"""
+                )
+                m_pill = re.search(r"(\d+%)", dom_probe["pill"])
+                m_chip = re.search(r"(\d+%)", dom_probe["chip"])
+                formula_out = snap["formula"]["out"]
+                sel = snap["selectedNeuron"]
+                if sel == "single":
+                    exp_p = float(snap["probe"]["singleP"])
+                elif sel in ("h0", "h1", "h2"):
+                    exp_p = float(snap["probe"]["h"][int(sel[1])])
+                else:
+                    exp_p = float(snap["probe"]["out"])
+                exp_pct = f"{math.floor(exp_p * 100.0 + 0.5)}%"
+                if formula_out != exp_pct:
+                    errors.append(
+                        f"[{label} @ {step_label}] formula.out={formula_out!r} != {sel} value {exp_pct!r}"
+                    )
+                if not m_pill or m_pill.group(1) != formula_out:
+                    errors.append(
+                        f"[{label} @ {step_label}] probe pill {dom_probe['pill']!r} != formula.out {formula_out!r}"
+                    )
+                if not m_chip or m_chip.group(1) != formula_out:
+                    errors.append(
+                        f"[{label} @ {step_label}] probe chip {dom_probe['chip']!r} != formula.out {formula_out!r}"
+                    )
+                if "0\u20131" not in dom_probe["eqNote"] or "0\u20131" not in dom_probe["netCap"]:
+                    errors.append(
+                        f"[{label} @ {step_label}] missing 0–1 input scaling label (eqNote={dom_probe['eqNote']!r}, netCap={dom_probe['netCap']!r})"
+                    )
+                if sel in ("single", "h0", "h1", "h2") and "(\u00b0C\u221212)/26" not in dom_probe["eqNote"]:
+                    errors.append(
+                        f"[{label} @ {step_label}] missing explicit temp scaling formula in eqNote={dom_probe['eqNote']!r}"
+                    )
+
+            if step_label == "h2_line":
+                h2 = snap["params"]["h"][1]
+                h2_hot_clear = forward_ind(snap["params"], 0.90, 0.10)[0][1]
+                h2_cool_cloudy = forward_ind(snap["params"], 0.20, 0.80)[0][1]
+                cap_l = snap["caption"].lower()
+                if not (h2["w1"] < 0 and h2["w2"] > 0):
+                    errors.append(f"[{label} @ h2_line] unexpected H2 weights: w1={h2['w1']}, w2={h2['w2']}")
+                if not (h2_hot_clear < 0.5 and h2_cool_cloudy > 0.5):
+                    errors.append(
+                        f"[{label} @ h2_line] H2 orientation mismatch: hot-clear={h2_hot_clear:.3f}, cool-cloudy={h2_cool_cloudy:.3f}"
+                    )
+                if "not too hot & clear" in cap_l or "cool" not in cap_l or "cloudy" not in cap_l:
+                    errors.append(f"[{label} @ h2_line] H2 caption contradicts weights: {snap['caption']!r}")
+
+            if step_label == "h3_line":
+                h3 = snap["params"]["h"][2]
+                v3 = float(snap["params"]["out"]["v"][2])
+                h3_warm = forward_ind(snap["params"], 0.72, 0.42)[0][2]
+                h3_cold = forward_ind(snap["params"], 0.15, 0.50)[0][2]
+                cap_l = snap["caption"].lower()
+                if not (h3["w1"] < 0 and v3 < 0):
+                    errors.append(f"[{label} @ h3_line] unexpected H3 weights: w1={h3['w1']}, v3={v3}")
+                if not (h3_warm < 0.5 and h3_cold > 0.5):
+                    errors.append(
+                        f"[{label} @ h3_line] H3 orientation mismatch: warm={h3_warm:.3f}, cold={h3_cold:.3f}"
+                    )
+                if "above cold" in cap_l or "cold" not in cap_l or "subtract" not in cap_l:
+                    errors.append(f"[{label} @ h3_line] H3 caption contradicts weights: {snap['caption']!r}")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:
@@ -658,6 +730,33 @@ async def check_math_and_determinism(
             s_h1 = await page.evaluate("() => window.mlTest.selectNeuron('h1')")
             if s_h1["selectedNeuron"] != "h1":
                 errors.append(f"[{label}] selectNeuron('h1') returned {s_h1['selectedNeuron']}")
+            cap_h1 = s_h1["caption"].lower()
+            if "mistake" in cap_h1:
+                errors.append(f"[{label}] stale mistake caption after scrubbing Train and selecting H2: {s_h1['caption']!r}")
+            exp_eff = "subtracted" if float(s_h1["params"]["out"]["v"][1]) < 0 else "added"
+            if "H2" not in s_h1["caption"] or exp_eff not in cap_h1:
+                errors.append(
+                    f"[{label}] manual-mode H2 caption mismatch ({exp_eff}): {s_h1['caption']!r}"
+                )
+            h1_dom = await page.evaluate(
+                """() => ({
+                    pill: (document.getElementById('probe-label-text') || {}).textContent || '',
+                    chip: (document.getElementById('probe-chip') || {}).textContent || ''
+                })"""
+            )
+            h1_pct = f"{math.floor(float(s_h1['probe']['h'][1]) * 100.0 + 0.5)}%"
+            m_h1_pill = re.search(r"(\d+%)", h1_dom["pill"])
+            m_h1_chip = re.search(r"(\d+%)", h1_dom["chip"])
+            if (
+                s_h1["formula"]["out"] != h1_pct
+                or not m_h1_pill
+                or m_h1_pill.group(1) != h1_pct
+                or not m_h1_chip
+                or m_h1_chip.group(1) != h1_pct
+            ):
+                errors.append(
+                    f"[{label}] manual-mode H2 probe mismatch: expected {h1_pct}, got formula={s_h1['formula']['out']!r}, pill={h1_dom['pill']!r}, chip={h1_dom['chip']!r}"
+                )
             s_probe = await page.evaluate("() => window.mlTest.setProbe(0.75, 0.40)")
             h_ind, p_ind = forward_ind(s_probe["params"], 0.75, 0.40)
             if abs(float(s_probe["probe"]["out"]) - p_ind) > 1e-9:

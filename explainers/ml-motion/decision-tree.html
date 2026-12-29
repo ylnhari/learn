@@ -218,6 +218,21 @@
       color: var(--site-muted);
     }
 
+    .mlm-formula-mode {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+    }
+
+    .mlm-formula-mode[hidden] {
+      display: none;
+    }
+
+    .mlm-val-chip[hidden] {
+      display: none;
+    }
+
     .mlm-tok-yes {
       color: var(--mlm-yes);
       font-weight: 600;
@@ -795,24 +810,30 @@
 
     <section class="mlm-formula-card" aria-label="Gini impurity formula">
       <div class="mlm-formula" id="formula-display">
-        <span class="mlm-eq-lhs">mixed</span>
-        <span class="mlm-eq-op">=</span>
-        <span>1</span>
-        <span class="mlm-eq-op">&minus;</span>
-        <span>(</span><span class="mlm-tok-yes" id="formula-yes-tok">0.425</span><span>)&sup2;</span>
-        <span class="mlm-eq-op">&minus;</span>
-        <span>(</span><span class="mlm-tok-no" id="formula-no-tok">0.575</span><span>)&sup2;</span>
+        <span class="mlm-formula-mode" id="formula-single">
+          <span class="mlm-eq-lhs">mixed</span>
+          <span class="mlm-eq-op">=</span>
+          <span>1</span>
+          <span class="mlm-eq-op">&minus;</span>
+          <span>(</span><span class="mlm-tok-yes" id="formula-yes-tok">0.425</span><span>)&sup2;</span>
+          <span class="mlm-eq-op">&minus;</span>
+          <span>(</span><span class="mlm-tok-no" id="formula-no-tok">0.575</span><span>)&sup2;</span>
+        </span>
+        <span class="mlm-formula-mode" id="formula-weighted" hidden></span>
       </div>
       <div class="mlm-vals" id="formula-vals" aria-live="off">
-        <span class="mlm-val-chip"><span class="mlm-val-k-box" id="val-box-label">All 40</span></span>
-        <span class="mlm-val-chip"><span class="mlm-val-k-yes">yes</span><span class="mlm-val-num" id="val-yes">17/40 (42.5%)</span></span>
-        <span class="mlm-val-chip"><span class="mlm-val-k-no">no</span><span class="mlm-val-num" id="val-no">23/40 (57.5%)</span></span>
-        <span class="mlm-val-chip is-gini"><span class="mlm-val-k-g">mixed</span><span>=</span><span class="mlm-val-num" id="val-gini">0.489</span></span>
+        <span class="mlm-val-chip" id="chip-box"><span class="mlm-val-k-box" id="val-box-label">All 40</span></span>
+        <span class="mlm-val-chip" id="chip-yes"><span class="mlm-val-k-yes">yes</span><span class="mlm-val-num" id="val-yes">17/40 (42.5%)</span></span>
+        <span class="mlm-val-chip" id="chip-no"><span class="mlm-val-k-no">no</span><span class="mlm-val-num" id="val-no">23/40 (57.5%)</span></span>
+        <span class="mlm-val-chip" id="chip-p1" hidden></span>
+        <span class="mlm-val-chip" id="chip-p2" hidden></span>
+        <span class="mlm-val-chip" id="chip-p3" hidden></span>
+        <span class="mlm-val-chip is-gini"><span class="mlm-val-k-g" id="val-gini-label">mixed</span><span>=</span><span class="mlm-val-num" id="val-gini">0.489</span></span>
       </div>
     </section>
 
     <div class="mlm-caption-row">
-      <p class="mlm-caption" id="caption" aria-live="polite">The S curve gives one smooth answer (4 mistakes). A tree asks yes or no (3).</p>
+      <p class="mlm-caption" id="caption" aria-live="polite">The S curve cuts at 26.8&deg;C (4 mistakes) to fit probabilities. Next, a tree tries a yes/no cut.</p>
       <span class="mlm-step-meta" id="step-meta">Part 1 &middot; 1/4</span>
     </div>
 
@@ -1145,15 +1166,16 @@
 
     // ------------------------------------------------------------------
     // 3. Timeline definition (7 plain steps, pure function of t)
+    //    stillT is a fully settled keyframe for prefers-reduced-motion.
     // ------------------------------------------------------------------
     var STEPS = [
-      { id: 'p1_scurve',  part: 1, pIdx: 1, pTotal: 4, start: 0.0,  end: 4.0,  caption: 'The S curve gives one smooth answer (' + LOGISTIC_MISTAKES + ' mistakes). A tree asks yes or no (' + SPLIT_1.mistakes + ').' },
-      { id: 'p1_sweep',   part: 1, pIdx: 2, pTotal: 4, start: 4.0,  end: 10.5, caption: 'Slide a cut line to find the cleanest split by Gini score.' },
-      { id: 'p1_stop',    part: 1, pIdx: 3, pTotal: 4, start: 10.5, end: 13.5, caption: 'Best cut: ' + SPLIT_1_TEMP.toFixed(1) + '\u00b0C \u2014 only ' + SPLIT_1.mistakes + ' mistakes left.' },
-      { id: 'p1_branch1', part: 1, pIdx: 4, pTotal: 4, start: 13.5, end: 18.0, caption: 'The two groups drop into boxes: the first branch of our tree.' },
-      { id: 'p2_weekend', part: 2, pIdx: 1, pTotal: 3, start: 18.0, end: 22.0, caption: 'Add a second fact (example data): weekend or weekday?' },
-      { id: 'p2_split2',  part: 2, pIdx: 2, pTotal: 3, start: 22.0, end: 27.0, caption: 'Split the warm box: weekends sold out, weekdays mostly did not.' },
-      { id: 'p2_walk',    part: 2, pIdx: 3, pTotal: 3, start: 27.0, end: 32.0, caption: 'Walk one new day down the tree to get its answer.' }
+      { id: 'p1_scurve',  part: 1, pIdx: 1, pTotal: 4, start: 0.0,  end: 4.0,  stillT: 1.5,  caption: 'The S curve cuts at ' + DECISION_TEMP.toFixed(1) + '\u00b0C (' + LOGISTIC_MISTAKES + ' mistakes) to fit probabilities. Next, a tree tries a yes/no cut.' },
+      { id: 'p1_sweep',   part: 1, pIdx: 2, pTotal: 4, start: 4.0,  end: 10.5, stillT: 6.2,  caption: 'Slide a cut line to find the cleanest split by Gini score.' },
+      { id: 'p1_stop',    part: 1, pIdx: 3, pTotal: 4, start: 10.5, end: 13.5, stillT: 12.0, caption: 'Best cut: ' + SPLIT_1_TEMP.toFixed(1) + '\u00b0C \u2014 ' + SPLIT_1.mistakes + ' mistakes (vs. ' + LOGISTIC_MISTAKES + ' at the S curve\u2019s ' + DECISION_TEMP.toFixed(1) + '\u00b0C).' },
+      { id: 'p1_branch1', part: 1, pIdx: 4, pTotal: 4, start: 13.5, end: 18.0, stillT: 17.5, caption: 'The two groups drop into boxes: the first branch of our tree.' },
+      { id: 'p2_weekend', part: 2, pIdx: 1, pTotal: 3, start: 18.0, end: 22.0, stillT: 21.5, caption: 'Add a second fact (example data): weekend or weekday?' },
+      { id: 'p2_split2',  part: 2, pIdx: 2, pTotal: 3, start: 22.0, end: 27.0, stillT: 26.5, caption: 'Split the warm box: weekends sold out, weekdays mostly did not.' },
+      { id: 'p2_walk',    part: 2, pIdx: 3, pTotal: 3, start: 27.0, end: 32.0, stillT: 31.5, caption: 'Walk one new day down the tree to get its answer.' }
     ];
     var DURATION = STEPS[STEPS.length - 1].end; // 32.0
 
@@ -1263,10 +1285,8 @@
 
       // Tree Layer 1 (Root + Cooler + Warmer) fades in right after axes clear
       var tree1Alpha = easeOutCubic(progress(t, 13.9, 14.6));
-      // Dots slide horizontally to their split side first, then drop into target boxes
-      var box1MorphX = easeInOutCubic(progress(t, 13.8, 15.0));
-      var box1MorphY = easeInOutCubic(progress(t, 14.1, 16.5));
-      var box1Morph = easeInOutCubic(progress(t, 13.8, 16.5));
+      // X and Y move together smoothly so dots never compress outside box borders
+      var box1Morph = easeOutCubic(progress(t, 13.8, 15.2));
 
       // Weekend fact revealed (rings + horizontal pre-sort inside Warmer box)
       var wkndRingAlpha = easeOutCubic(progress(t, 18.1, 19.2));
@@ -1279,10 +1299,12 @@
         );
       }
 
-      // Split 2: Warmer box shrinks into decision node, dots drop into Weekend & Weekday leaves
-      var warmShrink = easeInOutCubic(progress(t, 22.4, 23.6));
-      var tree2Alpha = easeOutCubic(progress(t, 23.2, 24.1));
-      var box2Morph = easeInOutCubic(progress(t, 23.4, 25.8));
+      // Split 2: leaf boxes appear, dots glide directly into leaves as Warmer shrinks,
+      // and branch pills fade in only after flying dots clear the branch bus line.
+      var tree2Alpha = easeOutCubic(progress(t, 22.4, 23.2));
+      var box2Morph = easeInOutCubic(progress(t, 22.4, 24.1));
+      var warmShrink = easeInOutCubic(progress(t, 22.5, 24.0));
+      var branchPills2Alpha = easeOutCubic(progress(t, 23.9, 24.5));
 
       // Walker state (interactive override snaps to final leaf)
       var walkerVisible = t >= 27.0;
@@ -1294,53 +1316,83 @@
       // Walk progress along path: 0..1 across 27.2..30.8
       var walkU = walkerVisible ? (hasUserTry ? 1 : progress(t, 27.2, 30.8)) : 0;
 
-      // Active formula readout (always true to the box/group being explained!)
+      // Active formula readout ALWAYS matches the meter value exactly
       var formulaBox = { label: 'All 40', stats: ROOT_STATS };
+      var formulaMode = 'single';
+      var formulaParts = null;
       var barLabel = 'Mixed (Gini)';
       var barValue = ROOT_STATS.gini;
       var stageNote = '70+ cups = sold out';
 
+      var leafParts3 = [
+        { key: 'Cool', stats: COOL_STATS, pred: COOL_STATS.pred },
+        { key: 'Wknd', stats: WKND_STATS, pred: WKND_STATS.pred },
+        { key: 'Wkdy', stats: WKDY_STATS, pred: WKDY_STATS.pred }
+      ];
+
       if (t < 4.0) {
         formulaBox = { label: 'All 40', stats: ROOT_STATS };
+        formulaMode = 'single';
         barLabel = 'Mixed (Gini)';
         barValue = ROOT_STATS.gini;
-        stageNote = '70+ cups = sold out \u00b7 S-curve 50%: ' + DECISION_TEMP.toFixed(1) + '\u00b0C';
+        stageNote = '70+ cups = sold out \u00b7 ' + LOGISTIC_MISTAKES + '/40 mistakes';
       } else if (t < 10.5) {
         formulaBox = { label: 'All 40', stats: ROOT_STATS };
+        formulaMode = 'weighted';
+        formulaParts = [
+          { key: 'Left', stats: sweepEval.leftStats, pred: sweepEval.leftStats.pred },
+          { key: 'Right', stats: sweepEval.rightStats, pred: sweepEval.rightStats.pred }
+        ];
         barLabel = 'Avg Gini';
         barValue = sweepEval.weightedGini;
         stageNote = 'Mistakes: ' + sweepEval.mistakes + '/40';
       } else if (t < 13.5) {
         formulaBox = { label: 'All 40', stats: ROOT_STATS };
+        formulaMode = 'weighted';
+        formulaParts = [
+          { key: 'Left', stats: SPLIT_1.leftStats, pred: SPLIT_1.leftStats.pred },
+          { key: 'Right', stats: SPLIT_1.rightStats, pred: SPLIT_1.rightStats.pred }
+        ];
         barLabel = 'Best Avg Gini';
         barValue = SPLIT_1.weightedGini;
         stageNote = 'Best cut: ' + SPLIT_1_TEMP.toFixed(1) + '\u00b0C \u00b7 ' + SPLIT_1.mistakes + ' mistakes';
       } else if (t < 18.0) {
-        formulaBox = { label: 'Warmer 18', stats: WARM_STATS };
+        formulaBox = { label: 'Split 1', stats: ROOT_STATS };
+        formulaMode = 'weighted';
+        formulaParts = [
+          { key: 'Cooler', stats: COOL_STATS, pred: COOL_STATS.pred },
+          { key: 'Warmer', stats: WARM_STATS, pred: WARM_STATS.pred }
+        ];
         barLabel = 'Avg Gini';
         barValue = SPLIT_1.weightedGini;
         stageNote = 'Mistakes: ' + SPLIT_1.mistakes + '/40';
       } else if (t < 22.0) {
         formulaBox = { label: 'Warmer 18', stats: WARM_STATS };
+        formulaMode = 'single';
         barLabel = 'Warm Gini';
         barValue = WARM_STATS.gini;
         stageNote = 'Cooler already ' + COOL_STATS.predPct + '% ' + COOL_STATS.predLabel;
       } else if (t < 27.0) {
-        formulaBox = { label: 'Warmer 18', stats: WARM_STATS };
+        formulaBox = { label: '3 leaves', stats: ROOT_STATS };
+        formulaMode = 'weighted';
+        formulaParts = leafParts3;
         barLabel = 'Avg Gini';
         barValue = TREE_WEIGHTED_GINI_AFTER_2;
         stageNote = 'Mistakes: ' + (COOL_STATS.mistakes + SPLIT_2.mistakes) + '/40';
       } else {
         var arrived = walkU >= 0.92;
-        var activeBoxLabel = arrived
-          ? (walkEval.leafLabel + ' ' + walkEval.stats.n)
-          : (walkU >= 0.45 && walkEval.leafId !== 'cool' ? 'Warmer ' + WARM_STATS.n : 'All 40');
-        var activeBoxStats = arrived
-          ? walkEval.stats
-          : (walkU >= 0.45 && walkEval.leafId !== 'cool' ? WARM_STATS : ROOT_STATS);
-        formulaBox = { label: activeBoxLabel, stats: activeBoxStats };
-        barLabel = arrived ? 'Leaf Gini' : 'Tree Gini';
-        barValue = arrived ? walkEval.stats.gini : TREE_WEIGHTED_GINI_AFTER_2;
+        if (arrived) {
+          formulaBox = { label: walkEval.leafLabel + ' ' + walkEval.stats.n, stats: walkEval.stats };
+          formulaMode = 'single';
+          barLabel = 'Leaf Gini';
+          barValue = walkEval.stats.gini;
+        } else {
+          formulaBox = { label: '3 leaves', stats: ROOT_STATS };
+          formulaMode = 'weighted';
+          formulaParts = leafParts3;
+          barLabel = 'Tree Gini';
+          barValue = TREE_WEIGHTED_GINI_AFTER_2;
+        }
         stageNote = 'Mistakes: ' + (COOL_STATS.mistakes + SPLIT_2.mistakes) + '/40';
       }
 
@@ -1358,24 +1410,25 @@
         cutTemp: cutTemp,
         sweepEval: sweepEval,
         tree1Alpha: tree1Alpha,
-        box1MorphX: box1MorphX,
-        box1MorphY: box1MorphY,
         box1Morph: box1Morph,
         wkndRingAlpha: wkndRingAlpha,
         warmPreSort: warmPreSort,
         warmSubAlpha: warmSubAlpha,
         warmShrink: warmShrink,
         tree2Alpha: tree2Alpha,
+        branchPills2Alpha: branchPills2Alpha,
         box2Morph: box2Morph,
         walkerVisible: walkerVisible,
         walkU: walkU,
         walkEval: walkEval,
         formulaBox: formulaBox,
+        formulaMode: formulaMode,
+        formulaParts: formulaParts,
         barLabel: barLabel,
         barValue: barValue,
         stageNote: stageNote,
         showTryRow: t >= 27.0,
-        showLegendMiss: t >= 4.2 && t <= 13.5,
+        showLegendMiss: t < 3.8 || (t >= 4.2 && t <= 13.5),
         showLegendWknd: t >= 18.0,
         showLegendWalker: t >= 27.0
       };
@@ -1400,12 +1453,24 @@
     var svg = document.getElementById('scene');
     var svgBox = document.getElementById('svg-box');
 
+    var formulaSingle = document.getElementById('formula-single');
+    var formulaWeighted = document.getElementById('formula-weighted');
     var formulaYesTok = document.getElementById('formula-yes-tok');
     var formulaNoTok = document.getElementById('formula-no-tok');
+    var chipBox = document.getElementById('chip-box');
+    var chipYes = document.getElementById('chip-yes');
+    var chipNo = document.getElementById('chip-no');
+    var chipParts = [
+      document.getElementById('chip-p1'),
+      document.getElementById('chip-p2'),
+      document.getElementById('chip-p3')
+    ];
     var valBoxLabel = document.getElementById('val-box-label');
     var valYes = document.getElementById('val-yes');
     var valNo = document.getElementById('val-no');
+    var valGiniLabel = document.getElementById('val-gini-label');
     var valGini = document.getElementById('val-gini');
+    var lastWeightedKey = '';
 
     var captionEl = document.getElementById('caption');
     var stepMetaEl = document.getElementById('step-meta');
@@ -2467,14 +2532,82 @@
       partBtn1.setAttribute('aria-pressed', s.part === 1 ? 'true' : 'false');
       partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
 
-      // Top Gini formula bar live values
-      var fStats = s.formulaBox.stats;
-      formulaYesTok.textContent = fStats.pYes.toFixed(3);
-      formulaNoTok.textContent = fStats.pNo.toFixed(3);
-      valBoxLabel.textContent = s.formulaBox.label;
-      valYes.textContent = fStats.yes + '/' + fStats.n + ' (' + fmtPct(fStats.pYes) + ')';
-      valNo.textContent = fStats.no + '/' + fStats.n + ' (' + fmtPct(fStats.pNo) + ')';
-      valGini.textContent = fmtGini(fStats.gini);
+      // Top Gini formula bar live values (always synced to meter value)
+      if (s.formulaMode === 'single') {
+        lastWeightedKey = '';
+        formulaSingle.hidden = false;
+        formulaWeighted.hidden = true;
+        chipBox.hidden = false;
+        chipYes.hidden = false;
+        chipNo.hidden = false;
+        for (var pc = 0; pc < chipParts.length; pc++) chipParts[pc].hidden = true;
+        var fStats = s.formulaBox.stats;
+        formulaYesTok.textContent = fStats.pYes.toFixed(3);
+        formulaNoTok.textContent = fStats.pNo.toFixed(3);
+        valBoxLabel.textContent = s.formulaBox.label;
+        valYes.textContent = fStats.yes + '/' + fStats.n + ' (' + fmtPct(fStats.pYes) + ')';
+        valNo.textContent = fStats.no + '/' + fStats.n + ' (' + fmtPct(fStats.pNo) + ')';
+        valGiniLabel.textContent = 'mixed';
+        valGini.textContent = fmtGini(s.barValue);
+      } else {
+        formulaSingle.hidden = true;
+        formulaWeighted.hidden = false;
+        chipBox.hidden = true;
+        chipYes.hidden = true;
+        chipNo.hidden = true;
+        var wParts = s.formulaParts || [];
+        var wKey = wParts.map(function (pt) {
+          return pt.key + ':' + pt.stats.n + ':' + fmtGini(pt.stats.gini) + ':' + pt.pred;
+        }).join('|');
+        if (wKey !== lastWeightedKey) {
+          lastWeightedKey = wKey;
+          while (formulaWeighted.firstChild) formulaWeighted.removeChild(formulaWeighted.firstChild);
+          var lhs = document.createElement('span');
+          lhs.className = 'mlm-eq-lhs';
+          lhs.textContent = 'avg';
+          formulaWeighted.appendChild(lhs);
+          var eq = document.createElement('span');
+          eq.className = 'mlm-eq-op';
+          eq.textContent = '=';
+          formulaWeighted.appendChild(eq);
+          for (var wpIdx = 0; wpIdx < wParts.length; wpIdx++) {
+            if (wpIdx > 0) {
+              var plus = document.createElement('span');
+              plus.className = 'mlm-eq-op';
+              plus.textContent = '+';
+              formulaWeighted.appendChild(plus);
+            }
+            var pt = wParts[wpIdx];
+            var fracSpan = document.createElement('span');
+            fracSpan.textContent = '(' + pt.stats.n + '/' + ROOT_STATS.n + ')\u00d7';
+            formulaWeighted.appendChild(fracSpan);
+            var gTok = document.createElement('span');
+            gTok.className = pt.pred === 1 ? 'mlm-tok-yes' : 'mlm-tok-no';
+            gTok.textContent = fmtGini(pt.stats.gini);
+            formulaWeighted.appendChild(gTok);
+          }
+          for (var cpIdx = 0; cpIdx < chipParts.length; cpIdx++) {
+            var chipEl = chipParts[cpIdx];
+            if (cpIdx < wParts.length) {
+              var cpt = wParts[cpIdx];
+              chipEl.hidden = false;
+              while (chipEl.firstChild) chipEl.removeChild(chipEl.firstChild);
+              var kSpan = document.createElement('span');
+              kSpan.className = 'mlm-val-k-box';
+              kSpan.textContent = cpt.key + ' ' + cpt.stats.n;
+              var nSpan = document.createElement('span');
+              nSpan.className = 'mlm-val-num';
+              nSpan.textContent = fmtGini(cpt.stats.gini);
+              chipEl.appendChild(kSpan);
+              chipEl.appendChild(nSpan);
+            } else {
+              chipEl.hidden = true;
+            }
+          }
+        }
+        valGiniLabel.textContent = 'avg';
+        valGini.textContent = fmtGini(s.barValue);
+      }
 
       // Caption & step meta
       captionEl.textContent = s.step.caption;
@@ -2588,7 +2721,7 @@
       setGroupAlpha(tree1Group, s.tree1Alpha);
       setGroupAlpha(tree2Group, s.tree2Alpha);
       setGroupAlpha(branchPills1, s.tree1Alpha);
-      setGroupAlpha(branchPills2, s.tree2Alpha);
+      setGroupAlpha(branchPills2, s.branchPills2Alpha);
 
       var T = geom.tree;
       var wBox = {
@@ -2675,12 +2808,13 @@
       br2Wkdy.setAttribute('stroke', hlWkdy ? palette.accent : palette.branch);
       br2Wkdy.setAttribute('stroke-width', hlWkdy ? 3.2 : 2);
 
+      var focusWarm = s.t >= 18.0 && s.t < 22.0;
       boxRoot.setAttribute('stroke', s.walkerVisible ? palette.accent : palette.nodeBorder);
       boxRoot.setAttribute('stroke-width', s.walkerVisible ? 2.2 : 1.5);
       boxCool.setAttribute('stroke', (arrivedLeaf && s.walkEval.leafId === 'cool') ? palette.accent : palette.noStroke);
       boxCool.setAttribute('stroke-width', (arrivedLeaf && s.walkEval.leafId === 'cool') ? 2.6 : 1.5);
-      boxWarm.setAttribute('stroke', hlWarm ? palette.accent : palette.yesStroke);
-      boxWarm.setAttribute('stroke-width', hlWarm ? 2.2 : 1.5);
+      boxWarm.setAttribute('stroke', (hlWarm || focusWarm) ? palette.accent : palette.yesStroke);
+      boxWarm.setAttribute('stroke-width', (hlWarm || focusWarm) ? 2.4 : 1.5);
       boxWknd.setAttribute('stroke', (arrivedLeaf && s.walkEval.leafId === 'wknd') ? palette.accent : palette.yesStroke);
       boxWknd.setAttribute('stroke-width', (arrivedLeaf && s.walkEval.leafId === 'wknd') ? 2.6 : 1.5);
       boxWkdy.setAttribute('stroke', (arrivedLeaf && s.walkEval.leafId === 'wkdy') ? palette.accent : palette.noStroke);
@@ -2713,8 +2847,8 @@
         }
 
         // Second-branch final leaf position (only Warm dots move!)
-        var targetX = lerp(xAxis, pos1.x, s.box1MorphX);
-        var targetY = lerp(yOnAxis, pos1.y, s.box1MorphY);
+        var targetX = lerp(xAxis, pos1.x, s.box1Morph);
+        var targetY = lerp(yOnAxis, pos1.y, s.box1Morph);
         if (WKND_SET[d.id] !== undefined) {
           var posWknd = gridPos(T.wknd, WKND_SET[d.id], T.wkndGrid.cols, T.wkndGrid.dx, T.wkndGrid.dy, T.wkndGrid.top);
           targetX = lerp(targetX, posWknd.x, s.box2Morph);
@@ -2735,18 +2869,24 @@
         dotEl.setAttribute('stroke', d.soldOut ? palette.yesStroke : palette.noStroke);
         dotEl.setAttribute('fill-opacity', '0.88');
 
-        // Mistake ring during sweep / stop
+        // Mistake ring during S-curve opening and sweep / stop
         var isMiss = false;
+        var mRingAlpha = 0;
         if (s.sweepAlpha > 0.01) {
           var predSide = d.temp <= s.cutTemp ? s.sweepEval.leftStats.pred : s.sweepEval.rightStats.pred;
           isMiss = predSide !== d.soldOut;
+          mRingAlpha = s.sweepAlpha * (s.sweepLocked ? 1 : 0.72);
+        } else if (s.sCurveAlpha > 0.01) {
+          var predS = d.temp <= DECISION_TEMP ? 0 : 1;
+          isMiss = predS !== d.soldOut;
+          mRingAlpha = s.sCurveAlpha * 0.9;
         }
         var mRing = missRingNodes[i];
         mRing.setAttribute('cx', targetX.toFixed(2));
         mRing.setAttribute('cy', targetY.toFixed(2));
         mRing.setAttribute('r', (dotR + 3.0).toFixed(2));
-        mRing.style.opacity = isMiss ? (s.sweepAlpha * (s.sweepLocked ? 1 : 0.72)).toFixed(3) : '0';
-        mRing.style.visibility = isMiss && s.sweepAlpha > 0.01 ? 'visible' : 'hidden';
+        mRing.style.opacity = isMiss && mRingAlpha > 0.01 ? mRingAlpha.toFixed(3) : '0';
+        mRing.style.visibility = isMiss && mRingAlpha > 0.01 ? 'visible' : 'hidden';
 
         // Weekend ring in Part 2
         var wRing = wkndRingNodes[i];
@@ -2848,7 +2988,7 @@
       if (dir < 0 && currentT > STEPS[found.index].start + 0.35 && !isReducedMotion()) {
         targetIdx = found.index;
       }
-      var dest = isReducedMotion() ? (STEPS[targetIdx].end - 0.05) : STEPS[targetIdx].start;
+      var dest = isReducedMotion() ? STEPS[targetIdx].stillT : STEPS[targetIdx].start;
       render(dest);
     }
 
@@ -2860,7 +3000,7 @@
       userTryWknd = null;
       if (isReducedMotion()) {
         stopPlayback();
-        render(STEPS[0].end - 0.05);
+        render(STEPS[0].stillT);
       } else {
         currentT = 0;
         startPlayback();
@@ -2868,10 +3008,10 @@
     });
 
     partBtn1.addEventListener('click', function () {
-      jumpTo(isReducedMotion() ? (STEPS[0].end - 0.05) : 0);
+      jumpTo(isReducedMotion() ? STEPS[0].stillT : 0);
     });
     partBtn2.addEventListener('click', function () {
-      jumpTo(isReducedMotion() ? (STEPS[4].end - 0.05) : STEPS[4].start);
+      jumpTo(isReducedMotion() ? STEPS[4].stillT : STEPS[4].start);
     });
 
     scrubber.addEventListener('input', function () {
@@ -2977,6 +3117,8 @@
           decisionTemp: DECISION_TEMP
         },
         formula: {
+          mode: s.formulaMode,
+          value: s.barValue,
           boxLabel: s.formulaBox.label,
           yes: s.formulaBox.stats.yes,
           no: s.formulaBox.stats.no,
@@ -3061,7 +3203,7 @@
     refreshPalette();
     updateGeometry();
     if (isReducedMotion()) {
-      render(STEPS[0].end - 0.05);
+      render(STEPS[0].stillT);
     } else {
       render(0);
       startPlayback();

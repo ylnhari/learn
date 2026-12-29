@@ -318,8 +318,16 @@
       white-space: nowrap;
     }
 
-    .mlm-eq-hint[hidden] {
+    .mlm-eq-hint[hidden],
+    .mlm-eq-op[hidden],
+    .mlm-eq-pct[hidden] {
       display: none;
+    }
+
+    .mlm-eq-pct {
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
     }
 
     .mlm-eq-plain {
@@ -745,6 +753,7 @@
           <span class="mlm-wrap" id="eq-wrap">
             <span class="mlm-sig-tok" id="eq-sig-open">sigmoid(</span>
             <span class="mlm-core">
+              <span class="mlm-eq-op" id="eq-lin-open" hidden>(</span>
               <span class="mlm-sym mlm-sym-w" id="eq-w" title="w = tilt">0.00</span>
               <span class="mlm-eq-hint" id="eq-w-unit">cups/&deg;C</span>
               <span class="mlm-eq-op">&times;</span>
@@ -752,9 +761,11 @@
               <span class="mlm-eq-op" id="eq-b-op">+</span>
               <span class="mlm-sym mlm-sym-b" id="eq-b" title="b = starting height">40.0</span>
               <span class="mlm-eq-hint" id="eq-b-hint" hidden>at 0&deg;C</span>
+              <span class="mlm-eq-op" id="eq-lin-close" hidden>)</span>
             </span>
             <span class="mlm-sig-tok" id="eq-sig-close">)</span>
           </span>
+          <span class="mlm-eq-pct" id="eq-pct-mult" hidden>&times; 100%</span>
         </span>
       </div>
     </section>
@@ -984,7 +995,7 @@
     var STEPS = [
       { id: 'p1_dots',        part: 1, pIdx: 1, pTotal: 6, start: 0.0,  end: 3.5,  caption: 'Each dot is one day at our lemonade stall \u2014 hotter days sell more cups.' },
       { id: 'p1_bad_line',    part: 1, pIdx: 2, pTotal: 6, start: 3.5,  end: 6.5,  caption: 'Start with a flat guess: 40 cups every day \u2014 tilt w is 0 and shift b is 40.' },
-      { id: 'p1_squares',     part: 1, pIdx: 3, pTotal: 6, start: 6.5,  end: 10.0, caption: 'Draw each miss as a square \u2014 add up the square areas so big misses count extra.' },
+      { id: 'p1_squares',     part: 1, pIdx: 3, pTotal: 6, start: 6.5,  end: 10.0, caption: 'Each line is a miss; the square on one day shows miss\u00b2 \u2014 sum all 40 squared misses so big misses count extra.' },
       { id: 'p1_lift_b',      part: 1, pIdx: 4, pTotal: 6, start: 10.0, end: 13.0, caption: 'First, shift height b up until the misses above and below balance out.' },
       { id: 'p1_tilt_w',      part: 1, pIdx: 5, pTotal: 6, start: 13.0, end: 19.0, caption: 'Tilt w (cups per \u00b0C) around the middle \u2014 w and b adjust together to shrink the total miss.' },
       { id: 'p1_predict',     part: 1, pIdx: 6, pTotal: 6, start: 19.0, end: 23.0, caption: 'Read one guess: trace up from temperature, then across to cups.' },
@@ -1095,13 +1106,12 @@
         missBarAlpha = Math.min(easeOutCubic(progress(t, 6.5, 7.2)), 1 - easeInOutCubic(progress(t, 18.4, 19.0)));
       }
 
-      // Stock line (stays faintly visible while dots split into No/Yes rows)
+      // Stock line fades out with the cups y-axis (strictly gone before probability axis appears at t~25.2s)
       var stockLineAlpha = 0;
-      if (t >= 23.0 && t < 27.0) {
+      if (t >= 23.0 && t < 25.0) {
         stockLineAlpha = Math.min(
-          easeOutCubic(progress(t, 23.0, 23.6)),
-          lerp(1, 0.42, easeInOutCubic(progress(t, 24.4, 25.4))),
-          1 - easeInOutCubic(progress(t, 26.2, 27.0))
+          easeOutCubic(progress(t, 23.0, 23.5)),
+          1 - easeInOutCubic(progress(t, 24.2, 25.0))
         );
       }
 
@@ -1280,11 +1290,14 @@
     var eqExpr = document.getElementById('eq-expr');
     var eqLhs = document.getElementById('eq-lhs');
     var eqWrap = document.getElementById('eq-wrap');
+    var eqLinOpen = document.getElementById('eq-lin-open');
+    var eqLinClose = document.getElementById('eq-lin-close');
     var eqW = document.getElementById('eq-w');
     var eqWUnit = document.getElementById('eq-w-unit');
     var eqBOp = document.getElementById('eq-b-op');
     var eqB = document.getElementById('eq-b');
     var eqBHint = document.getElementById('eq-b-hint');
+    var eqPctMult = document.getElementById('eq-pct-mult');
 
     var captionEl = document.getElementById('caption');
     var stepMetaEl = document.getElementById('step-meta');
@@ -2071,13 +2084,21 @@
       if (s.showParams) {
         var bDec = s.mode === 'linear' ? 1 : 2;
         var bIsNeg = s.activeB < -(s.mode === 'linear' ? 0.05 : 0.005);
+        var isPart2Lin = s.mode === 'logistic_linear';
+        var isPart2 = s.mode !== 'linear';
+        eqLinOpen.hidden = !isPart2Lin;
+        eqLinClose.hidden = !isPart2Lin;
+        eqPctMult.hidden = !isPart2;
         eqW.textContent = s.mode === 'linear' ? Math.abs(s.activeW).toFixed(2) : Math.abs(s.activeW).toFixed(3);
         eqWUnit.textContent = s.mode === 'linear' ? 'cups/\u00b0C' : '';
-        eqWUnit.hidden = s.mode !== 'linear';
+        eqWUnit.hidden = isPart2;
         eqBOp.textContent = bIsNeg ? '\u2212' : '+';
         eqB.textContent = Math.abs(s.activeB).toFixed(bDec);
-        eqBHint.hidden = !(s.mode === 'linear' && bIsNeg);
+        eqBHint.hidden = isPart2;
       } else {
+        eqLinOpen.hidden = true;
+        eqLinClose.hidden = true;
+        eqPctMult.hidden = true;
         eqW.textContent = 'w';
         eqWUnit.hidden = true;
         eqBOp.textContent = '+';

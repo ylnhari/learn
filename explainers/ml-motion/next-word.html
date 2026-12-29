@@ -1891,6 +1891,16 @@
     }, netSubG);
     netTitle.textContent = '2-word net';
 
+    var netEdgeLegend = svgEl('text', {
+      id: 'net-edge-legend',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11,
+      'font-weight': 500,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'start'
+    }, netSubG);
+    netEdgeLegend.textContent = 'lines: teal +, amber \u2212';
+
     var netEdgesG = svgEl('g', { id: 'net-edges-g' }, netSubG);
     var netEdgeW1 = [];
     var netEdgeW2 = [];
@@ -2508,8 +2518,12 @@
         genWordsEl.appendChild(sp);
       }
       var isFull = len >= MAX_GEN_WORDS;
-      if (s.phase === 'split') {
+      var bgTot = s.activeModel === 'bigram' ? BIGRAM_TOTALS[s.ctx.p1Idx] : 1;
+      var noFollow = (s.activeModel === 'bigram' && bgTot <= 0);
+      if (s.phase === 'split' || s.phase === 'context') {
         genNoteEl.textContent = '\u2014';
+      } else if (noFollow) {
+        genNoteEl.textContent = 'no word follows "' + s.ctx.p1 + '"';
       } else if (s.phase === 'pick' && s.autoPickedCount > 0) {
         genNoteEl.textContent = 'picked "' + seq[len - 1] + '" \u2192 next: ' + VOCAB[s.topIdx] + ' (' + fmtPct(s.probs[s.topIdx]) + ')';
       } else if (isFull) {
@@ -2517,7 +2531,19 @@
       } else {
         genNoteEl.textContent = 'next: ' + VOCAB[s.topIdx] + ' (' + fmtPct(s.probs[s.topIdx]) + ')';
       }
-      btnStepWord.disabled = sentence.length >= MAX_GEN_WORDS;
+      var stepDisabled = (sentence.length >= MAX_GEN_WORDS) || s.phase === 'split' || s.phase === 'context' || noFollow;
+      btnStepWord.disabled = stepDisabled;
+      if (s.phase === 'split' || s.phase === 'context') {
+        btnStepWord.title = 'Available in Count, Learn, and Write steps';
+      } else if (noFollow) {
+        btnStepWord.title = 'No word follows "' + s.ctx.p1 + '" in the diary';
+      } else if (s.phase === 'train') {
+        btnStepWord.title = 'Append a word using Train step ' + s.histSnap.step;
+      } else if (s.activeModel === 'bigram') {
+        btnStepWord.title = 'Append a word using 1-word counts';
+      } else {
+        btnStepWord.title = 'Append the next word';
+      }
     }
 
     function renderSplitView(s) {
@@ -2613,6 +2639,17 @@
         : 'Direct linear weights: 2 input words \u2192 15 scores (no middle layer).';
     }
 
+    function topNIndices(probs, n) {
+      var idxs = [];
+      for (var i = 0; i < probs.length; i++) idxs.push(i);
+      idxs.sort(function (a, b) {
+        var diff = probs[b] - probs[a];
+        if (Math.abs(diff) > 1e-12) return diff;
+        return a - b;
+      });
+      return idxs.slice(0, n);
+    }
+
     function renderCompareView() {
       var w = geom.w;
       var h = geom.h;
@@ -2625,13 +2662,24 @@
       cmpHeader.setAttribute('x', compact ? '10' : '18');
       cmpHeader.setAttribute('y', compact ? '17' : '22');
       cmpHeader.textContent = compact
-        ? 'Trained 2-word (step ' + TOTAL_STEPS + ') vs 1-word'
-        : 'Trained 2-word net (step ' + TOTAL_STEPS + ') vs 1-word count';
+        ? 'Finished net (step ' + TOTAL_STEPS + ') vs 1-word \u2014 train next'
+        : 'Preview from finished 2-word net (step ' + TOTAL_STEPS + ') vs 1-word count \u2014 training is next';
 
+      function makeCardSpec(title, prefix, probs, border, ink) {
+        var t3 = topNIndices(probs, 3);
+        var t3Sum = probs[t3[0]] + probs[t3[1]] + probs[t3[2]];
+        var topWords = [VOCAB[t3[0]], VOCAB[t3[1]], VOCAB[t3[2]]];
+        var sumTxt = t3Sum >= 0.995 ? '100%' : fmtPct(t3Sum);
+        var sub = prefix + ' (top 3: ' + sumTxt + ')';
+        return { title: title, sub: sub, probs: probs, topWords: topWords, border: border, ink: ink };
+      }
+
+      var hotTop = VOCAB[argmax(smHot)];
+      var coolTop = VOCAB[argmax(smCool)];
       var specs = [
-        { title: '1 word: "day"', sub: 'Unsure \u2014 mixes hot, cool, rain, sun', probs: bgDay, topWords: ['close', 'sell', 'buy'], border: 'var(--nw-warn)', ink: 'var(--nw-warn-ink)' },
-        { title: '2 words: "hot day"', sub: 'Clear guess: sell', probs: smHot, topWords: ['sell', 'close', 'buy'], border: 'var(--nw-top)', ink: 'var(--nw-top-ink)' },
-        { title: '2 words: "cool day"', sub: 'Clear guess: close', probs: smCool, topWords: ['close', 'sell', 'buy'], border: 'var(--nw-top)', ink: 'var(--nw-top-ink)' }
+        makeCardSpec('1 word: "day"', 'Unsure', bgDay, 'var(--nw-warn)', 'var(--nw-warn-ink)'),
+        makeCardSpec('2 words: "hot day"', 'Clear: ' + hotTop, smHot, 'var(--nw-top)', 'var(--nw-top-ink)'),
+        makeCardSpec('2 words: "cool day"', 'Clear: ' + coolTop, smCool, 'var(--nw-top)', 'var(--nw-top-ink)')
       ];
 
       var pad = compact ? 8 : 18;
@@ -2705,7 +2753,7 @@
       var h = geom.h;
       var compact = geom.compact;
       var showNetPanel = s.showNet && !compact;
-      var showExpCol = s.showNet && !compact;
+      var showExpCol = s.showNet;
       var showSpark = compact && s.phase === 'train';
       var sparkH = showSpark ? 54 : 0;
       var sparkReserve = showSpark ? (sparkH + 6) : 0;
@@ -2723,11 +2771,11 @@
       var rightPad = compact ? 8 : (showNetPanel ? 14 : 18);
 
       var barStartX = showNetPanel ? (netX + netW + 10) : (compact ? 8 : 16);
-      var lblW = compact ? 52 : (showNetPanel ? 58 : 62);
-      var scoreW = compact ? 36 : (showNetPanel ? 46 : 48);
-      var expW = showExpCol ? (showNetPanel ? 54 : 58) : 0;
-      var pctW = compact ? 44 : (showNetPanel ? 48 : 52);
-      var gapCol = compact ? 8 : (showNetPanel ? 10 : 12);
+      var lblW = compact ? 46 : (showNetPanel ? 58 : 62);
+      var scoreW = compact ? 34 : (showNetPanel ? 46 : 48);
+      var expW = showExpCol ? (compact ? 46 : (showNetPanel ? 54 : 58)) : 0;
+      var pctW = compact ? 38 : (showNetPanel ? 48 : 52);
+      var gapCol = compact ? 6 : (showNetPanel ? 10 : 12);
 
       var lcX = w - rightPad - lossColW;
       var pctX = showNetPanel ? (lcX - lossGap) : (w - rightPad);
@@ -2737,6 +2785,8 @@
       var trW = Math.max(70, pctX - pctW - trX);
 
       // Headers
+      var bgTot = s.activeModel === 'bigram' ? BIGRAM_TOTALS[s.ctx.p1Idx] : 1;
+      var noFollow = (s.activeModel === 'bigram' && bgTot <= 0);
       var hdrY = compact ? 14 : 16;
       colWordHdr.setAttribute('x', String(barStartX));
       colWordHdr.setAttribute('y', String(hdrY));
@@ -2751,7 +2801,11 @@
       }
       colBarHdr.setAttribute('x', String(trX));
       colBarHdr.setAttribute('y', String(hdrY));
-      colBarHdr.textContent = s.activeModel === 'bigram' ? '1-word count share' : 'Chance (softmax)';
+      if (s.activeModel === 'bigram') {
+        colBarHdr.textContent = noFollow ? ('No data (uniform 1/' + V + ')') : '1-word count share';
+      } else {
+        colBarHdr.textContent = compact ? 'Chance' : 'Chance (softmax)';
+      }
       colPctHdr.setAttribute('x', String(pctX));
       colPctHdr.setAttribute('y', String(hdrY));
 
@@ -2762,7 +2816,7 @@
         var row = barRows[i];
         var prob = s.probs[i];
         probSum += prob;
-        var isTop = i === s.topIdx;
+        var isTop = !noFollow && (i === s.topIdx);
         var isFocus = smStage !== null && (i === topTwo[0] || i === topTwo[1]);
         var cy = topY + pitch * (i + 0.5);
         var by = cy - barH / 2;
@@ -2799,6 +2853,7 @@
 
         row.lbl.setAttribute('x', String(barStartX));
         row.lbl.setAttribute('y', (cy + 4).toFixed(1));
+        row.lbl.setAttribute('font-size', compact ? '11' : '11.5');
         row.lbl.setAttribute('fill', isTop ? 'var(--nw-top-ink)' : 'var(--site-ink)');
         row.lbl.setAttribute('font-weight', isTop ? '700' : '600');
 
@@ -2819,13 +2874,12 @@
           row.expTxt.textContent = s.smDetails ? fmtExp(s.smDetails.exps[i]) : '\u2014';
         }
 
-        var isPicked = (i === s.displayLastPickedIdx && s.displaySentence.length > 2);
         row.track.setAttribute('x', String(trX));
         row.track.setAttribute('y', by.toFixed(1));
         row.track.setAttribute('width', String(trW));
         row.track.setAttribute('height', String(barH));
-        row.track.setAttribute('stroke', isPicked ? 'var(--nw-ctx-stroke)' : 'none');
-        row.track.setAttribute('stroke-width', isPicked ? '1.2' : '0');
+        row.track.setAttribute('stroke', 'none');
+        row.track.setAttribute('stroke-width', '0');
 
         row.fill.setAttribute('x', String(trX));
         row.fill.setAttribute('y', by.toFixed(1));
@@ -2849,17 +2903,17 @@
       sumLeftLbl.setAttribute('x', String(barStartX));
       sumLeftLbl.setAttribute('y', String(h - sparkReserve - (compact ? 6 : 7)));
       if (s.activeModel === 'bigram') {
-        sumLeftLbl.textContent = compact
-          ? ('1-word count (all ' + TRIGRAM_EX.length + ' pairs)')
-          : ('1-word count (all ' + TRIGRAM_EX.length + ' pairs) \u00b7 purple = 1 back \u00b7 teal = next');
-      } else if (s.phase === 'train') {
-        sumLeftLbl.textContent = compact
-          ? 'teal = next \u00b7 purple = other'
-          : 'teal = + \u00b7 amber = \u2212 (weights)';
+        if (noFollow) {
+          sumLeftLbl.textContent = compact
+            ? ('"' + s.ctx.p1 + '" ends lines: 0 total')
+            : ('"' + s.ctx.p1 + '" only ends lines (0 follow it) \u2192 uniform 1/' + V);
+        } else {
+          sumLeftLbl.textContent = compact
+            ? ('after "' + s.ctx.p1 + '": ' + bgTot + ' total')
+            : ('count sum after "' + s.ctx.p1 + '" = ' + bgTot + ' (loss & right: all ' + TRIGRAM_EX.length + ' pairs)');
+        }
       } else {
-        sumLeftLbl.textContent = compact
-          ? 'amber=2 back \u00b7 purple=1 back \u00b7 teal=next'
-          : 'amber = 2 back \u00b7 purple = 1 back \u00b7 teal = next';
+        sumLeftLbl.textContent = 'bars: teal = top \u00b7 purple = >2%';
       }
       sumRightLbl.setAttribute('x', String(pctX));
       sumRightLbl.setAttribute('y', String(h - sparkReserve - (compact ? 6 : 7)));
@@ -2924,6 +2978,8 @@
       if (showNetPanel) {
         netTitle.setAttribute('x', String(netX));
         netTitle.setAttribute('y', '16');
+        netEdgeLegend.setAttribute('x', String(netX));
+        netEdgeLegend.setAttribute('y', '33');
 
         var boxW = 70;
         var boxH = 30;
@@ -3066,7 +3122,9 @@
 
       if (isSpoilerFree) {
         formulaExprEl.textContent = '\u2014';
-        eqNoteEl.textContent = s.phase === 'split' ? '1 output becomes 15' : 'trained comparison below';
+        eqNoteEl.textContent = s.phase === 'split'
+          ? '1 output becomes 15'
+          : 'preview: finished 2-word net vs 1-word count';
         valScoreK.textContent = 'score';
         valExpK.textContent = 'e^s';
         valSumK.textContent = 'sum';
@@ -3076,16 +3134,30 @@
         valSum.textContent = '\u2014';
         valChance.textContent = '\u2014';
       } else if (s.activeModel === 'bigram') {
-        formulaExprEl.textContent = 'chance = count / total';
-        eqNoteEl.textContent = '1-word count for "' + s.ctx.p1 + '"';
-        valScoreK.textContent = 'count';
-        valExpK.textContent = 'e^s';
-        valSumK.textContent = 'total';
-        valWord.textContent = topWord;
-        valScore.textContent = String(Math.round(topScore));
-        valExp.textContent = '\u2014';
-        valSum.textContent = String(BIGRAM_TOTALS[s.ctx.p1Idx]);
-        valChance.textContent = fmtPct(topProb);
+        var bgTotBar = BIGRAM_TOTALS[s.ctx.p1Idx];
+        if (bgTotBar <= 0) {
+          formulaExprEl.textContent = 'no data \u2192 uniform 1/' + V;
+          eqNoteEl.textContent = '"' + s.ctx.p1 + '" never precedes a word';
+          valScoreK.textContent = 'count';
+          valExpK.textContent = 'e^s';
+          valSumK.textContent = 'total';
+          valWord.textContent = '\u2014';
+          valScore.textContent = '0';
+          valExp.textContent = '\u2014';
+          valSum.textContent = '0';
+          valChance.textContent = fmtPct(1 / V);
+        } else {
+          formulaExprEl.textContent = 'chance = count / total';
+          eqNoteEl.textContent = 'count / ' + bgTotBar + ' after "' + s.ctx.p1 + '"';
+          valScoreK.textContent = 'count';
+          valExpK.textContent = 'e^s';
+          valSumK.textContent = 'total';
+          valWord.textContent = topWord;
+          valScore.textContent = String(Math.round(topScore));
+          valExp.textContent = '\u2014';
+          valSum.textContent = String(bgTotBar);
+          valChance.textContent = fmtPct(topProb);
+        }
       } else {
         formulaExprEl.textContent = 'chance = softmax(score)';
         eqNoteEl.textContent = 'all bars sum to 100%';
@@ -3114,7 +3186,7 @@
         lossBar.setAttribute('aria-valuenow', '0');
         lossBar.setAttribute('aria-valuetext', s.phase === 'split' ? 'not trained yet' : 'comparison');
         lossNum.textContent = '\u2014';
-        stageStatusEl.textContent = s.phase === 'split' ? (V + ' words') : '2-word vs 1-word';
+        stageStatusEl.textContent = s.phase === 'split' ? (V + ' words') : ('preview (step ' + TOTAL_STEPS + ')');
       } else {
         var activeLoss = s.activeModel === 'bigram' ? BIGRAM_EVAL.loss : s.histSnap.loss;
         var activeCorrect = s.activeModel === 'bigram' ? BIGRAM_EVAL.correct : s.histSnap.correct;
@@ -3254,13 +3326,15 @@
     function stepWordAction() {
       if (sentence.length >= MAX_GEN_WORDS) return;
       stopPlayback();
-      manualStep = null;
-      var s = computeState(Math.max(currentT, STEPS[6].start));
+      var s = computeState(currentT);
+      if (s.phase === 'split' || s.phase === 'context') return;
+      if (s.activeModel === 'bigram' && BIGRAM_TOTALS[s.ctx.p1Idx] <= 0) return;
       var chosen = pickMode === 'greedy' ? argmax(s.probs) : sampleFromProbs(s.probs);
       sentence.push(VOCAB[chosen]);
       lastPickedIdx = chosen;
-      if (currentT < STEPS[6].start) {
-        render(STEPS[6].end - 0.05);
+      // Stay on the exact model/step on screen; only exit Step 6 preview into Step 7 (same step-800 model)
+      if (s.phase === 'pick' && !s.manualMode) {
+        render(STEPS[6].start);
       } else {
         render(currentT);
       }

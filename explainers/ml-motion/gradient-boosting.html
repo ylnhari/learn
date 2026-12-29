@@ -19,13 +19,13 @@
       --mlb-neg-soft: rgba(10, 102, 95, 0.13);
       --mlb-old: #64748b;
       --mlb-old-ink: #475569;
-      --mlb-tree: #6a4fd0;
-      --mlb-tree-soft: rgba(106, 79, 208, 0.14);
+      --mlb-tree: #1d5fa7;
+      --mlb-tree-soft: rgba(29, 95, 167, 0.14);
       --mlb-dot: #c9860a;
       --mlb-dot-stroke: #8f5c00;
       --mlb-grid: rgba(28, 26, 43, 0.08);
       --mlb-axis: rgba(28, 26, 43, 0.28);
-      --mlb-cut: rgba(106, 79, 208, 0.65);
+      --mlb-cut: rgba(29, 95, 167, 0.65);
       --mlb-meter: #c96f07;
       --mlb-shadow: 0 1px 2px rgba(18, 16, 30, 0.04), 0 8px 24px rgba(18, 16, 30, 0.05);
     }
@@ -40,13 +40,13 @@
         --mlb-neg-soft: rgba(45, 212, 191, 0.18);
         --mlb-old: #94a3b8;
         --mlb-old-ink: #b8c4d6;
-        --mlb-tree: #b7a3ff;
-        --mlb-tree-soft: rgba(183, 163, 255, 0.20);
+        --mlb-tree: #7cc4fa;
+        --mlb-tree-soft: rgba(124, 196, 250, 0.18);
         --mlb-dot: #f3c449;
         --mlb-dot-stroke: #a16207;
         --mlb-grid: rgba(236, 233, 246, 0.09);
         --mlb-axis: rgba(236, 233, 246, 0.30);
-        --mlb-cut: rgba(183, 163, 255, 0.72);
+        --mlb-cut: rgba(124, 196, 250, 0.72);
         --mlb-meter: #f59e0b;
         --mlb-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
       }
@@ -61,13 +61,13 @@
       --mlb-neg-soft: rgba(45, 212, 191, 0.18);
       --mlb-old: #94a3b8;
       --mlb-old-ink: #b8c4d6;
-      --mlb-tree: #b7a3ff;
-      --mlb-tree-soft: rgba(183, 163, 255, 0.20);
+      --mlb-tree: #7cc4fa;
+      --mlb-tree-soft: rgba(124, 196, 250, 0.18);
       --mlb-dot: #f3c449;
       --mlb-dot-stroke: #a16207;
       --mlb-grid: rgba(236, 233, 246, 0.09);
       --mlb-axis: rgba(236, 233, 246, 0.30);
-      --mlb-cut: rgba(183, 163, 255, 0.72);
+      --mlb-cut: rgba(124, 196, 250, 0.72);
       --mlb-meter: #f59e0b;
       --mlb-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
     }
@@ -224,7 +224,7 @@
 
     .mlm-eq-tree {
       font-weight: 600;
-      color: var(--site-accent);
+      color: var(--mlb-tree);
     }
 
     .mlm-vals {
@@ -256,7 +256,7 @@
     }
 
     .mlm-val-k-old { color: var(--mlb-old-ink); font-weight: 600; }
-    .mlm-val-k-tree { color: var(--site-accent); font-weight: 600; }
+    .mlm-val-k-tree { color: var(--mlb-tree); font-weight: 600; }
     .mlm-val-k-new { color: var(--site-accent); font-weight: 700; }
     .mlm-val-k-meta { color: var(--site-muted); font-weight: 600; }
     .mlm-val-num { color: var(--site-ink); font-weight: 600; }
@@ -382,6 +382,7 @@
     .mlm-legend-item.is-pos { color: var(--mlb-pos-ink); }
     .mlm-legend-item.is-neg { color: var(--mlb-neg-ink); }
     .mlm-legend-item.is-line { color: var(--site-accent); }
+    .mlm-legend-item.is-tree { color: var(--mlb-tree); }
 
     .mlm-legend-bar {
       display: inline-block;
@@ -410,6 +411,15 @@
       width: 14px;
       height: 0;
       border-top: 2px dashed var(--mlb-tree);
+      flex-shrink: 0;
+    }
+
+    .mlm-legend-slice {
+      display: inline-block;
+      width: 14px;
+      height: 8px;
+      border-top: 3px solid var(--mlb-tree);
+      background: var(--mlb-tree-soft);
       flex-shrink: 0;
     }
 
@@ -654,7 +664,7 @@
         flex: 1 1 100%;
         width: 100%;
         margin-left: 0;
-        gap: 4px 10px;
+        gap: 4px 8px;
       }
       .mlm-svg-box {
         height: 366px;
@@ -730,7 +740,7 @@
         <span class="mlm-val-chip"><span class="mlm-val-k-meta" id="val-round">R0</span><span class="mlm-val-num" id="val-temp">29.0&deg;C</span></span>
         <span class="mlm-val-chip"><span class="mlm-val-k-old">old</span><span class="mlm-val-num" id="val-old">61.5</span></span>
         <span class="mlm-val-chip"><span class="mlm-val-k-tree" id="val-tree-key">0.5&times;tree</span><span class="mlm-val-num" id="val-tree">+0.0</span></span>
-        <span class="mlm-val-chip is-answer"><span class="mlm-val-k-new">new</span><span>=</span><span class="mlm-val-num" id="val-new">61.5</span></span>
+        <span class="mlm-val-chip is-answer" id="val-new-chip"><span class="mlm-val-k-new">new</span><span>=</span><span class="mlm-val-num" id="val-new">61.5</span></span>
       </div>
     </section>
 
@@ -743,7 +753,7 @@
       <div class="mlm-stage-top">
         <div class="mlm-meter-wrap">
           <span class="mlm-meter-label">Squared miss</span>
-          <div class="mlm-meter-track" role="progressbar" aria-label="Total squared miss" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="miss-bar">
+          <div class="mlm-meter-track" role="progressbar" aria-label="Total squared miss on these 40 days" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="miss-bar">
             <div class="mlm-meter-fill" id="miss-fill"></div>
           </div>
           <span class="mlm-meter-num" id="miss-num">&mdash;</span>
@@ -752,7 +762,8 @@
           <span class="mlm-legend-item is-pos"><span class="mlm-legend-bar"></span>Too low</span>
           <span class="mlm-legend-item is-neg"><span class="mlm-legend-bar is-neg"></span>Too high</span>
           <span class="mlm-legend-item is-line"><span class="mlm-legend-solid"></span>Guess</span>
-          <span class="mlm-legend-item is-line"><span class="mlm-legend-dashed"></span>Full tree</span>
+          <span class="mlm-legend-item is-tree"><span class="mlm-legend-dashed"></span>Full tree</span>
+          <span class="mlm-legend-item is-tree"><span class="mlm-legend-slice"></span>Slice</span>
         </div>
       </div>
       <div class="mlm-svg-box" id="svg-box">
@@ -1023,7 +1034,7 @@
       { id: 'intro_flat', part: 1, start: 0.0,  end: 3.0,  caption: 'Start with one flat guess: the average, 61.5 cups.' },
       { id: 'r1_bars',    part: 1, start: 3.0,  end: 5.5,  caption: 'Each bar shows how far a day missed the flat guess.' },
       { id: 'r1_drop',    part: 1, start: 5.5,  end: 8.0,  caption: 'Drop those bars into their own small chart.' },
-      { id: 'r1_fit',     part: 1, start: 8.0,  end: 11.0, caption: 'Find one yes/no temp cut that best splits the miss bars.' },
+      { id: 'r1_fit',     part: 1, start: 8.0,  end: 11.0, caption: 'One yes/no cut splits the bars. Line checks 29.0\u00b0C (Temp).' },
       { id: 'r1_slice',   part: 1, start: 11.0, end: 14.0, caption: "Take half (0.5) so we don't overshoot; add it to the line." },
       { id: 'r1_shrink',  part: 1, start: 14.0, end: 16.5, caption: 'The miss bars shrink. Round 1 is done.' },
       { id: 'r2_fit',     part: 2, start: 16.5, end: 19.5, caption: 'Round 2: fit a new tiny tree to what is still wrong.' },
@@ -1031,7 +1042,7 @@
       { id: 'r3_fit',     part: 2, start: 22.5, end: 25.5, caption: 'Round 3: fix the leftover misses with one more cut.' },
       { id: 'r3_add',     part: 2, start: 25.5, end: 28.5, caption: 'Add 0.5 of tree 3. The steps hug the dots closer.' },
       { id: 'fast_run',   part: 3, start: 28.5, end: 35.5, caption: 'Rounds 4 to 30: repeat fast. Watch the miss meter drop.' },
-      { id: 'explore',    part: 3, start: 35.5, end: 38.0, caption: 'Round 30 hugs noise too\u2014try 6\u201312. Drag Rounds or Temp.' }
+      { id: 'explore',    part: 3, start: 35.5, end: 38.0, caption: 'Same 40 days: miss drops every round (no test days shown).' }
     ];
     var DURATION = STEPS[STEPS.length - 1].end; // 38.0
 
@@ -1394,7 +1405,9 @@
         step: step,
         stepIndex: found.index,
         part: step.part,
-        caption: step.caption,
+        caption: step.id === 'r1_fit'
+          ? ('One yes/no cut splits the bars. Line checks ' + probeTemp.toFixed(1) + '\u00b0C (Temp).')
+          : step.caption,
         manualRound: false,
         activeRound: activeRound,
         sliderRound: sliderRound,
@@ -1450,6 +1463,7 @@
     var valTreeKey = document.getElementById('val-tree-key');
     var valTree = document.getElementById('val-tree');
     var valNew = document.getElementById('val-new');
+    var valNewChip = document.getElementById('val-new-chip');
 
     var captionEl = document.getElementById('caption');
     var stepMetaEl = document.getElementById('step-meta');
@@ -1517,7 +1531,7 @@
       'font-family': 'var(--site-f-mono)',
       'font-size': 11,
       'font-weight': 600,
-      fill: 'var(--site-accent)',
+      fill: 'var(--mlb-tree)',
       'text-anchor': 'end'
     }, axesLayer);
 
@@ -1655,7 +1669,7 @@
     var stumpSlicePath = svgEl('path', {
       id: 'stump-slice-path',
       fill: 'none',
-      stroke: 'var(--site-accent)',
+      stroke: 'var(--mlb-tree)',
       'stroke-width': 3.2,
       'stroke-linecap': 'square'
     }, stumpLayer);
@@ -1667,7 +1681,7 @@
       rx: 5,
       ry: 5,
       fill: 'var(--site-surface)',
-      stroke: 'var(--site-accent)',
+      stroke: 'var(--mlb-tree)',
       'stroke-width': 1
     }, stumpLabelsLayer);
     var stumpLeftText = svgEl('text', {
@@ -1675,7 +1689,7 @@
       'font-family': 'var(--site-f-mono)',
       'font-size': 11,
       'font-weight': 600,
-      fill: 'var(--site-accent)',
+      fill: 'var(--mlb-tree)',
       'text-anchor': 'middle'
     }, stumpLabelsLayer);
     var stumpRightBg = svgEl('rect', {
@@ -1683,7 +1697,7 @@
       rx: 5,
       ry: 5,
       fill: 'var(--site-surface)',
-      stroke: 'var(--site-accent)',
+      stroke: 'var(--mlb-tree)',
       'stroke-width': 1
     }, stumpLabelsLayer);
     var stumpRightText = svgEl('text', {
@@ -1691,7 +1705,7 @@
       'font-family': 'var(--site-f-mono)',
       'font-size': 11,
       'font-weight': 600,
-      fill: 'var(--site-accent)',
+      fill: 'var(--mlb-tree)',
       'text-anchor': 'middle'
     }, stumpLabelsLayer);
 
@@ -2005,6 +2019,73 @@
       return null;
     }
 
+    function placeProbeBadge(prX, prY, bW, bH, evalTopFn) {
+      var minX = geom.padL + 8;
+      var maxX = geom.padL + geom.plotW - bW - 8;
+      var minY = geom.padT + 6;
+      var maxY = geom.topBottom - bH - 6;
+      if (maxX < minX) maxX = minX;
+      if (maxY < minY) maxY = minY;
+
+      var candidates = [
+        // Open plot corners first (diagonal scatter leaves upper-left & lower-right empty)
+        { x: minX, y: minY },
+        { x: maxX, y: maxY },
+        // Near-probe fallbacks
+        { x: clamp(prX - bW - 10, minX, maxX), y: clamp(prY - bH - 12, minY, maxY) },
+        { x: clamp(prX + 10, minX, maxX),      y: clamp(prY - bH - 12, minY, maxY) },
+        { x: clamp(prX - bW - 10, minX, maxX), y: clamp(prY + 12, minY, maxY) },
+        { x: clamp(prX + 10, minX, maxX),      y: clamp(prY + 12, minY, maxY) }
+      ];
+
+      var best = candidates[0];
+      var bestScore = Infinity;
+      var dotPad = 7;
+
+      for (var c = 0; c < candidates.length; c++) {
+        var cx = candidates[c].x;
+        var cy = candidates[c].y;
+        var score = 0;
+
+        for (var i = 0; i < lastDotsCoords.length; i++) {
+          var dc = lastDotsCoords[i];
+          if (
+            dc.cx >= cx - dotPad && dc.cx <= cx + bW + dotPad &&
+            dc.cy >= cy - dotPad && dc.cy <= cy + bH + dotPad
+          ) {
+            score += 1000;
+          }
+        }
+
+        var sxEnd = cx + bW + 2;
+        for (var sx = cx - 2; sx <= sxEnd; sx += 6) {
+          var tempAtX = X_MIN + ((Math.min(sx, sxEnd) - geom.padL) / geom.plotW) * (X_MAX - X_MIN);
+          var sy = pyTop(evalTopFn(clamp(tempAtX, X_MIN, X_MAX)));
+          if (sy >= cy - 4 && sy <= cy + bH + 4) {
+            score += 50;
+          }
+        }
+        var endTemp = X_MIN + ((sxEnd - geom.padL) / geom.plotW) * (X_MAX - X_MIN);
+        var endSy = pyTop(evalTopFn(clamp(endTemp, X_MIN, X_MAX)));
+        if (endSy >= cy - 4 && endSy <= cy + bH + 4) {
+          score += 50;
+        }
+
+        if (prX >= cx - 4 && prX <= cx + bW + 4) {
+          score += 200;
+        }
+
+        var dist = Math.hypot((cx + bW / 2) - prX, (cy + bH / 2) - prY);
+        score += dist * 0.05;
+
+        if (score < bestScore) {
+          bestScore = score;
+          best = candidates[c];
+        }
+      }
+      return best;
+    }
+
     function render(rawT) {
       currentT = clamp(rawT, 0, DURATION);
       var s = computeState(currentT, userRound, userTemp);
@@ -2017,11 +2098,13 @@
       if (s.isFitStep) {
         valTreeKey.textContent = 'tree';
         valTree.textContent = fmtSigned(s.treeVal, 1);
-        valNew.textContent = fmtNum(s.oldGuess, 1);
+        valNew.textContent = '\u2014';
+        valNewChip.setAttribute('title', 'Pending: next step adds 0.5\u00d7 of this tree');
       } else {
         valTreeKey.textContent = '0.5\u00d7tree';
         valTree.textContent = fmtSigned(s.contribution, 1);
         valNew.textContent = fmtNum(s.newGuess, 1);
+        valNewChip.removeAttribute('title');
       }
 
       // Update caption & meta
@@ -2182,6 +2265,8 @@
         var xL0 = geom.padL;
         var xR1 = geom.padL + geom.plotW;
 
+        var hasSlice = s.sliceU > 0.01;
+        // Dashed line ALWAYS represents the full unscaled tree (matches legend)
         stumpGhostPath.setAttribute(
           'd',
           'M ' + xL0.toFixed(1) + ' ' + fullYL.toFixed(1) +
@@ -2189,8 +2274,10 @@
           ' L ' + cutX.toFixed(1) + ' ' + fullYR.toFixed(1) +
           ' L ' + xR1.toFixed(1) + ' ' + fullYR.toFixed(1)
         );
-        stumpGhostPath.style.opacity = s.sliceU > 0.05 ? '0.72' : '0';
+        stumpGhostPath.style.opacity = hasSlice ? '0.72' : '1';
+        stumpGhostPath.setAttribute('stroke-width', hasSlice ? '2' : '2.6');
 
+        // Solid tree-colored line + soft band ONLY appear once the 0.5x slice begins
         stumpSlicePath.setAttribute(
           'd',
           'M ' + xL0.toFixed(1) + ' ' + sliceYL.toFixed(1) +
@@ -2198,19 +2285,20 @@
           ' L ' + cutX.toFixed(1) + ' ' + sliceYR.toFixed(1) +
           ' L ' + xR1.toFixed(1) + ' ' + sliceYR.toFixed(1)
         );
+        stumpSlicePath.style.opacity = hasSlice ? '1' : '0';
 
         // Soft shaded fill for the 0.5x active slice
         stumpSliceFillL.setAttribute('x', xL0.toFixed(1));
         stumpSliceFillL.setAttribute('y', Math.min(yZero, sliceYL).toFixed(1));
         stumpSliceFillL.setAttribute('width', Math.max(0, cutX - xL0).toFixed(1));
         stumpSliceFillL.setAttribute('height', Math.abs(sliceYL - yZero).toFixed(1));
-        stumpSliceFillL.style.opacity = s.sliceU > 0.05 ? '0.75' : '0';
+        stumpSliceFillL.style.opacity = hasSlice ? '0.75' : '0';
 
         stumpSliceFillR.setAttribute('x', cutX.toFixed(1));
         stumpSliceFillR.setAttribute('y', Math.min(yZero, sliceYR).toFixed(1));
         stumpSliceFillR.setAttribute('width', Math.max(0, xR1 - cutX).toFixed(1));
         stumpSliceFillR.setAttribute('height', Math.abs(sliceYR - yZero).toFixed(1));
-        stumpSliceFillR.style.opacity = s.sliceU > 0.05 ? '0.75' : '0';
+        stumpSliceFillR.style.opacity = hasSlice ? '0.75' : '0';
 
         // Mean pills checked independently for room & probe clearance, placed outside tallest bars
         if (s.stumpAlpha > 0.7) {
@@ -2317,12 +2405,14 @@
         probeTopLine.setAttribute('x2', prX.toFixed(1));
         probeTopLine.setAttribute('y1', String(geom.padT));
         probeTopLine.setAttribute('y2', String(geom.topBottom));
+        probeTopLine.setAttribute('stroke-dasharray', s.probeFull ? '4 4' : '2 3');
         probeTopLine.setAttribute('stroke-opacity', s.probeFull ? '0.65' : '0.32');
 
         probeBotLine.setAttribute('x1', prX.toFixed(1));
         probeBotLine.setAttribute('x2', prX.toFixed(1));
         probeBotLine.setAttribute('y1', String(geom.botTop));
         probeBotLine.setAttribute('y2', String(geom.botBottom));
+        probeBotLine.setAttribute('stroke-dasharray', s.probeFull ? '4 4' : '2 3');
         probeBotLine.setAttribute('stroke-opacity', s.probeFull ? '0.65' : '0.32');
 
         probeHitDot.setAttribute('cx', prX.toFixed(1));
@@ -2353,14 +2443,13 @@
         }
 
         if (s.probeFull) {
-          // Badge placement clear of curve & edges
+          // Badge placement in open plot space clear of dots, step line, and probe
           var bTxt = fmtNum(prVal, 1) + ' cups';
-          var bW = Math.max(76, bTxt.length * 7.2 + 14);
+          var bW = Math.max(76, bTxt.length * 6.9 + 14);
           var bH = 22;
-          var bX = prX > geom.padL + geom.plotW * 0.56 ? prX - bW - 10 : prX + 10;
-          bX = clamp(bX, geom.padL + 4, geom.padL + geom.plotW - bW - 4);
-          var bY = prY > geom.padT + geom.topH * 0.45 ? prY - bH - 12 : prY + 12;
-          bY = clamp(bY, geom.padT + 4, geom.topBottom - bH - 4);
+          var bp = placeProbeBadge(prX, prY, bW, bH, evalTop);
+          var bX = bp.x;
+          var bY = bp.y;
 
           probeBadgeBg.setAttribute('x', bX.toFixed(1));
           probeBadgeBg.setAttribute('y', bY.toFixed(1));

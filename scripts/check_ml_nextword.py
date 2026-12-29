@@ -605,14 +605,46 @@ async def check_viewport_theme(
                     }""")
                     if not spark_vis:
                         errors.append(f"[{label} @ {step_label}] mobile inline loss sparkline is hidden")
+                if step_label == "softmax":
+                    mob_exp = await page.evaluate("""() => {
+                      const bars = document.getElementById('bars-layer');
+                      if (!bars) return { ok: false, msg: 'missing bars-layer' };
+                      const hdrs = Array.from(bars.querySelectorAll(':scope > text'));
+                      const expHdr = hdrs.find((el) => (el.textContent || '').trim() === 'e^s' || (el.textContent || '').trim() === 'e^(s-m)');
+                      if (!expHdr || getComputedStyle(expHdr).display === 'none') {
+                        return { ok: false, msg: 'mobile e^s column header hidden in Step 5' };
+                      }
+                      const topWord = (document.getElementById('val-word').textContent || '').trim();
+                      const topExp = (document.getElementById('val-exp').textContent || '').trim();
+                      const row = bars.querySelector(`g[data-word="${topWord}"]`);
+                      const texts = row ? Array.from(row.querySelectorAll('text')) : [];
+                      const expCell = texts[2];
+                      if (!expCell || getComputedStyle(expCell).display === 'none') {
+                        return { ok: false, msg: `mobile e^s cell hidden for top word ${topWord}` };
+                      }
+                      if ((expCell.textContent || '').trim() !== topExp) {
+                        return { ok: false, msg: `mobile e^s cell "${(expCell.textContent || '').trim()}" != formula "${topExp}"` };
+                      }
+                      return { ok: true, msg: '' };
+                    }""")
+                    if not mob_exp["ok"]:
+                        errors.append(f"[{label} @ {step_label}] {mob_exp['msg']}")
 
             if width == 1280 and height == 720 and step_label in ("train_start", "train_mid", "softmax", "pick", "explore"):
                 overlap_issue = await page.evaluate("""() => {
                   const lc = document.getElementById('loss-chart-g');
                   const ne = document.getElementById('net-edges-g');
+                  const leg = document.getElementById('net-edge-legend');
                   if (!lc || !ne) return 'missing loss-chart-g or net-edges-g';
                   if (getComputedStyle(lc).display === 'none' || getComputedStyle(ne).display === 'none') {
                     return 'loss-chart-g or net-edges-g unexpectedly hidden';
+                  }
+                  if (!leg || getComputedStyle(leg).display === 'none') {
+                    return 'missing or hidden #net-edge-legend';
+                  }
+                  const legTxt = leg.textContent || '';
+                  if (!legTxt.includes('+') || !legTxt.includes('\u2212')) {
+                    return `network edge legend missing +/- signs: ${legTxt}`;
                   }
                   const a = lc.getBoundingClientRect();
                   const b = ne.getBoundingClientRect();
@@ -690,20 +722,38 @@ async def check_math_and_determinism(
               };
             }""")
             s_count_dom = await page.evaluate("""() => {
+              window.mlTest.setContext('hot', 'day');
               const snap = window.mlTest.seek(5.0);
+              const footerText = document.getElementById('bars-layer').textContent || '';
+              window.mlTest.setContext('hot', 'cups');
+              const cupsSnap = window.mlTest.snapshot();
+              const cupsFooter = document.getElementById('bars-layer').textContent || '';
+              const cupsStepDisabled = document.getElementById('btn-step-word').disabled;
+              window.mlTest.setContext('hot', 'day');
               return {
                 snap,
+                footerText,
+                cupsSnap,
+                cupsFooter,
+                cupsStepDisabled,
                 p2Disabled: document.getElementById('sel-p2').disabled,
                 trainHidden: getComputedStyle(document.getElementById('train-group')).visibility === 'hidden',
               };
             }""")
             s_ctx_dom = await page.evaluate("""() => {
               const snap = window.mlTest.seek(9.0);
+              const cmpLayer = document.getElementById('compare-layer');
+              const cards = Array.from(cmpLayer.querySelectorAll(':scope > g'));
+              const hotCard = cards[1] || null;
+              const hotTexts = hotCard ? Array.from(hotCard.querySelectorAll('text')).map((el) => (el.textContent || '').trim()) : [];
               return {
                 snap,
                 lossText: document.getElementById('loss-num').textContent,
+                genNote: document.getElementById('gen-note').textContent,
+                stepDisabled: document.getElementById('btn-step-word').disabled,
                 trainHidden: getComputedStyle(document.getElementById('train-group')).visibility === 'hidden',
-                cmpText: document.getElementById('compare-layer').textContent || '',
+                cmpText: cmpLayer.textContent || '',
+                hotTexts,
               };
             }""")
             s_count = s_count_dom["snap"]
@@ -723,6 +773,11 @@ async def check_math_and_determinism(
               const p1 = window.mlTest.seek(23.0).displaySentence;
               const hasNewChip = Boolean(document.querySelector('.nw-gen-chip-new'));
               const p2 = window.mlTest.seek(24.5).displaySentence;
+              const strokedTracks = Array.from(document.querySelectorAll('#bars-layer g[data-word] rect'))
+                .filter((r) => {
+                  const st = r.getAttribute('stroke');
+                  return st && st !== 'none';
+                }).length;
               window.mlTest.seek(26.5);
               const greedyPulsing = document.getElementById('mode-greedy').classList.contains('nw-pulse');
               const hasLt1Pct = (document.body.textContent || '').includes('<1%');
@@ -731,20 +786,31 @@ async def check_math_and_determinism(
                 random: document.getElementById('mode-random').getAttribute('title') || '',
                 loss: document.querySelector('.mlm-meter-wrap').getAttribute('title') || '',
               };
-              return { p0, p1, hasNewChip, p2, greedyPulsing, hasLt1Pct, tips };
+              return { p0, p1, hasNewChip, p2, strokedTracks, greedyPulsing, hasLt1Pct, tips };
             }""")
 
-            # stepWord() must clear manualStep set via Train slider
-            await page.evaluate("() => { window.mlTest.setContext('hot', 'day'); window.mlTest.setPickMode('greedy'); window.mlTest.setTrainStep(100); }")
-            s_step_from_manual = await page.evaluate("() => window.mlTest.stepWord()")
+            # stepWord() must respect the model on screen (Train slider step 100 and Step 2 count)
+            s_step_from_manual = await page.evaluate("""() => {
+              window.mlTest.setContext('hot', 'day');
+              window.mlTest.setPickMode('greedy');
+              const before = window.mlTest.setTrainStep(100);
+              const after = window.mlTest.stepWord();
+              return { beforeProbs: before.probs, beforeStep: before.trainStep, after };
+            }""")
+            s_step_from_count = await page.evaluate("""() => {
+              window.mlTest.setContext('hot', 'day');
+              window.mlTest.setPickMode('greedy');
+              window.mlTest.seek(5.0);
+              return window.mlTest.stepWord();
+            }""")
 
-            # Step greedily from 'hot day'
-            await page.evaluate("() => { window.mlTest.setContext('hot', 'day'); window.mlTest.setPickMode('greedy'); }")
+            # Step greedily from 'hot day' in Step 7 (explore)
+            await page.evaluate("() => { window.mlTest.seek(26.5); window.mlTest.setContext('hot', 'day'); window.mlTest.setPickMode('greedy'); }")
             s_step = await page.evaluate("() => window.mlTest.stepWord()")
             greedy_seq = s_step["sentence"]
 
-            # Step randomly deterministically from 'hot day'
-            await page.evaluate("() => { window.mlTest.setContext('hot', 'day'); window.mlTest.setPickMode('random'); }")
+            # Step randomly deterministically from 'hot day' in Step 7 (explore)
+            await page.evaluate("() => { window.mlTest.seek(26.5); window.mlTest.setContext('hot', 'day'); window.mlTest.setPickMode('random'); }")
             s_rand = await page.evaluate("() => { window.mlTest.stepWord(); return window.mlTest.stepWord(); }")
 
             # Verify .nw-gen-words wraps safely at 1000px width
@@ -765,6 +831,7 @@ async def check_math_and_determinism(
                 "step_after_p1": step_after_p1,
                 "pick_probe": pick_probe,
                 "step_from_manual": s_step_from_manual,
+                "step_from_count": s_step_from_count,
                 "wrap_style": wrap_style,
             }
             return s_count, s_hot, s_cool, s_rand, greedy_seq, href, extras
@@ -863,6 +930,14 @@ async def check_math_and_determinism(
     cd = extras["count_dom"]
     if cd["snap"]["formula"]["expr"] != "chance = count / total":
         errors.append(f"[{label}] Step 2 should show 'chance = count / total', got {cd['snap']['formula']['expr']!r}")
+    if 'count sum after "day" = 4' not in cd["footerText"]:
+        errors.append(f"[{label}] Step 2 footer should report count sum after 'day' = 4, got tail={cd['footerText'][-120:]!r}")
+    if "uniform" not in cd["cupsSnap"]["formula"]["expr"].lower() or cd["cupsSnap"]["formula"]["word"] != "\u2014":
+        errors.append(f"[{label}] Step 2 end-of-sentence word 'cups' should explain uniform fallback: {cd['cupsSnap']['formula']}")
+    if not cd["cupsStepDisabled"]:
+        errors.append(f"[{label}] Step 2 end-of-sentence word 'cups' should disable Step word")
+    if "0" not in cd["cupsFooter"]:
+        errors.append(f"[{label}] Step 2 'cups' footer should mention 0 follow count")
     if not cd["p2Disabled"]:
         errors.append(f"[{label}] Step 2 should disable/ignore first word selector (#sel-p2)")
     if not cd["trainHidden"]:
@@ -873,12 +948,25 @@ async def check_math_and_determinism(
     cx = extras["ctx_dom"]
     if cx["lossText"] != "\u2014" or not cx["trainHidden"]:
         errors.append(f"[{label}] Step 3 should dash loss and hide Train slider")
+    if cx["genNote"] != "\u2014":
+        errors.append(f"[{label}] Step 3 sentence note should not spoil next word: {cx['genNote']!r}")
+    if not cx["stepDisabled"]:
+        errors.append(f"[{label}] Step 3 should disable Step word button")
     if "step 800" not in cx["cmpText"].lower():
         errors.append(f"[{label}] Step 3 comparison should label trained step 800")
+    hot_top3_idx = sorted(range(len(vocab)), key=lambda i: (-float(h1["probs"][i]), i))[:3]
+    hot_top3_words = [vocab[i] for i in hot_top3_idx]
+    card_words = [cx["hotTexts"][k] for k in (2, 4, 6)] if len(cx["hotTexts"]) >= 8 else []
+    if card_words != hot_top3_words:
+        errors.append(f"[{label}] Step 3 'hot day' card words {card_words} != actual top 3 {hot_top3_words}")
+    if len(cx["hotTexts"]) < 2 or "top 3" not in cx["hotTexts"][1].lower():
+        errors.append(f"[{label}] Step 3 'hot day' subtitle should note top 3 subset: {cx['hotTexts'][:2]}")
 
     pp = extras["pick_probe"]
     if len(pp["p0"]) != 2 or len(pp["p1"]) != 3 or len(pp["p2"]) != 4 or not pp["hasNewChip"]:
         errors.append(f"[{label}] Step 6 auto-pick did not grow sentence cleanly: {pp}")
+    if pp["strokedTracks"] != 0:
+        errors.append(f"[{label}] Step 6 should not leave an unexplained border on a bar track (found {pp['strokedTracks']})")
     if not pp["greedyPulsing"]:
         errors.append(f"[{label}] Step 7 did not pulse Greedy button")
     if pp["hasLt1Pct"]:
@@ -886,9 +974,17 @@ async def check_math_and_determinism(
     if not pp["tips"]["greedy"] or not pp["tips"]["random"] or "2.7" not in pp["tips"]["loss"]:
         errors.append(f"[{label}] missing tooltips on Greedy/Random/Loss: {pp['tips']}")
 
-    sm = extras["step_from_manual"]
-    if sm["phase"] != "explore" or len(sm["sentence"]) != 3:
-        errors.append(f"[{label}] stepWord() did not clear manualStep: phase={sm['phase']!r}, sentence={sm['sentence']}")
+    sm_info = extras["step_from_manual"]
+    sm_after = sm_info["after"]
+    expected_sm_word = vocab[argmax_ind([float(p) for p in sm_info["beforeProbs"]])]
+    if sm_after["phase"] != "train" or sm_after["trainStep"] != sm_info["beforeStep"]:
+        errors.append(f"[{label}] stepWord() should stay on Train step {sm_info['beforeStep']}: got phase={sm_after['phase']!r}, step={sm_after['trainStep']}")
+    if sm_after["sentence"] != ["hot", "day", expected_sm_word]:
+        errors.append(f"[{label}] stepWord() on Train step 100 appended wrong word: {sm_after['sentence']} vs {expected_sm_word!r}")
+
+    sc_after = extras["step_from_count"]
+    if sc_after["stepId"] != "count" or sc_after["sentence"] != ["hot", "day", "close"]:
+        errors.append(f"[{label}] stepWord() in Step 2 should stay in count and pick bigram top 'close': step={sc_after['stepId']!r}, sentence={sc_after['sentence']}")
 
     ws = extras["wrap_style"]
     if ws["flexWrap"] != "wrap" or ws["overflow"] == "hidden":

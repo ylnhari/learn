@@ -706,6 +706,31 @@ async def check_viewport_theme(
                     errors.append(f"[{label} @ {step_label}] side panel should be hidden before vote steps")
                 if t >= 16.5 and not plot_check["panelVisible"]:
                     errors.append(f"[{label} @ {step_label}] side panel should be visible during vote/region steps")
+                controls_check = await page.evaluate(
+                    """() => {
+                      const controls = document.querySelector('.mlm-controls');
+                      const kSlider = document.getElementById('k-slider');
+                      const starReadout = document.getElementById('star-readout');
+                      return {
+                        flexDir: controls ? getComputedStyle(controls).flexDirection : '',
+                        kBottom: kSlider ? kSlider.getBoundingClientRect().bottom : 9999,
+                        sBottom: starReadout ? starReadout.getBoundingClientRect().bottom : 9999,
+                        vh: window.innerHeight,
+                      };
+                    }"""
+                )
+                if controls_check["flexDir"] != "row":
+                    errors.append(
+                        f"[{label} @ {step_label}] desktop .mlm-controls should be a single horizontal row, got flex-direction={controls_check['flexDir']!r}"
+                    )
+                if controls_check["kBottom"] > controls_check["vh"] + 2:
+                    errors.append(
+                        f"[{label} @ {step_label}] #k-slider cut off below viewport: bottom={controls_check['kBottom']:.1f}px > vh={controls_check['vh']}px"
+                    )
+                if controls_check["sBottom"] > controls_check["vh"] + 2:
+                    errors.append(
+                        f"[{label} @ {step_label}] #star-readout cut off below viewport: bottom={controls_check['sBottom']:.1f}px > vh={controls_check['vh']}px"
+                    )
             if width == 390 and height == 844:
                 tops = await page.evaluate(
                     """() => ({
@@ -764,8 +789,27 @@ async def check_viewport_theme(
                 out.push(`weekend_coarse at t=6.8 expected 2 flat rows, got ${distinctYs.size}`);
               }
 
-              // Step 5: exact 12–38°C scaling span in note pill
-              window.mlTest.seek(15.8);
+              // Step 5: exact 12–38°C scaling span and honest 0.15 x 0.15 unit box labels
+              function checkDistortBox(t, expectSq, label) {
+                window.mlTest.seek(t);
+                const box = document.getElementById('distort-box');
+                const lx = document.getElementById('distort-lbl-x')?.textContent || '';
+                const ly = document.getElementById('distort-lbl-y')?.textContent || '';
+                const bw = parseFloat(box?.getAttribute('width') || '0');
+                const bh = parseFloat(box?.getAttribute('height') || '0');
+                if ((lx === '0.15' || ly === '0.15') && Math.abs(bw - bh) > 2.0) {
+                  out.push(`${label}: unit box labeled 0.15 is not square (${bw.toFixed(1)}x${bh.toFixed(1)}px)`);
+                }
+                if (expectSq && (lx !== '0.15' || ly !== '0.15' || Math.abs(bw - bh) > 2.0)) {
+                  out.push(`${label}: expected squared 0.15 x 0.15 box, got "${lx}" / "${ly}" (${bw.toFixed(1)}x${bh.toFixed(1)}px)`);
+                }
+                if (!expectSq && (lx !== '3.9°C' || ly !== '15%')) {
+                  out.push(`${label}: expected raw equivalent labels 3.9°C / 15%, got "${lx}" / "${ly}"`);
+                }
+              }
+              checkDistortBox(13.5, false, 'scale_axes_raw');
+              checkDistortBox(15.1, false, 'scale_axes_mid');
+              checkDistortBox(15.8, true, 'scale_axes_settled');
               const snTxt = document.getElementById('scale-note-text')?.textContent || '';
               if (!snTxt.includes('12–38°C')) {
                 out.push(`scale_axes note pill missing 12–38°C span: "${snTxt}"`);
@@ -848,6 +892,73 @@ async def check_viewport_theme(
             }"""
         )
         for item in step_checks:
+            errors.append(f"[{label}] {item}")
+
+        # Verify manual stepping & section jumps land on settled, caption-true frames
+        nav_checks = await page.evaluate(
+            """() => {
+              const out = [];
+              const btnNext = document.getElementById('btn-next');
+              const btnPrev = document.getElementById('btn-prev');
+              const part1 = document.getElementById('part-btn-1');
+              const part2 = document.getElementById('part-btn-2');
+              const part3 = document.getElementById('part-btn-3');
+              const op = (id) => parseFloat(getComputedStyle(document.getElementById(id)).opacity || '0');
+
+              part1.click();
+              if (op('dots-layer') < 0.9 || op('stock-layer') < 0.9) {
+                out.push(`part-btn-1 landed on blank/faded frame (dots=${op('dots-layer')}, stock=${op('stock-layer')})`);
+              }
+
+              btnNext.click(); // Step 2
+              if (op('warn-layer') < 0.9) out.push(`Step 2 via Next missing warning pill (opacity=${op('warn-layer')})`);
+
+              btnNext.click(); // Step 3
+              const s3 = window.mlTest.snapshot();
+              if (new Set(s3.dots.map(d => d.cy.toFixed(1))).size !== 2) {
+                out.push('Step 3 via Next did not land on two flat weekend rows');
+              }
+
+              btnPrev.click(); // back to Step 2
+              if (window.mlTest.snapshot().stepId !== 'not_cups') {
+                out.push(`Prev from Step 3 should land on not_cups, got ${window.mlTest.snapshot().stepId}`);
+              }
+
+              btnNext.click(); // Step 3
+              btnNext.click(); // Step 4
+              if ((document.getElementById('top-title')?.textContent || '') !== 'Cloud cover (%)') {
+                out.push('Step 4 via Next did not show Cloud cover (%)');
+              }
+
+              part2.click(); // Step 6
+              if (op('star-layer') < 0.9 || op('lines-layer') < 0.9) {
+                out.push(`part-btn-2 landed before star/lines appeared (star=${op('star-layer')}, lines=${op('lines-layer')})`);
+              }
+
+              btnNext.click(); // Step 7
+              if (op('tri-layer') < 0.9) out.push(`Step 7 via Next missing triangle (opacity=${op('tri-layer')})`);
+
+              btnNext.click(); // Step 8
+              if (op('ring-layer') < 0.9 || op('k-lines-layer') < 0.9) {
+                out.push(`Step 8 via Next missing circle/lit rays (ring=${op('ring-layer')}, kLines=${op('k-lines-layer')})`);
+              }
+
+              btnNext.click(); // Step 9
+              if (window.innerWidth >= 720) {
+                const wt = document.getElementById('sp-winner-text')?.textContent || '';
+                if (!wt.includes('Majority wins')) out.push(`Step 9 via Next missing "Majority wins": "${wt}"`);
+              }
+
+              part3.click(); // Step 10 (check inline target opacity since #region-canvas has a 0.18s CSS transition)
+              const regOp = parseFloat(document.getElementById('region-canvas').style.opacity || '0');
+              if (regOp < 0.9) {
+                out.push(`part-btn-3 landed before shaded regions appeared (style.opacity=${regOp})`);
+              }
+
+              return out;
+            }"""
+        )
+        for item in nav_checks:
             errors.append(f"[{label}] {item}")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")

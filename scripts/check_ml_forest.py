@@ -753,12 +753,21 @@ async def check_viewport_theme(
                 errors.append(f"[{label} @ {step_label}] {item}")
 
             if step_label == "p1_single":
-                demo_txt = await page.evaluate("() => (document.getElementById('single-demo-txt')?.textContent || '').trim()")
-                if "25.8°C" not in demo_txt:
-                    errors.append(f"[{label} @ {step_label}] missing visible 25.8°C demo label: {demo_txt!r}")
+                p1_check = await page.evaluate(
+                    """() => ({
+                      demoTxt: (document.getElementById('single-demo-txt')?.textContent || '').trim(),
+                      valAns: (document.getElementById('val-answer')?.textContent || '').trim(),
+                      valYes: (document.getElementById('val-yes')?.textContent || '').trim(),
+                      valNo: (document.getElementById('val-no')?.textContent || '').trim(),
+                    })"""
+                )
+                if "25.8°C" not in p1_check["demoTxt"]:
+                    errors.append(f"[{label} @ {step_label}] missing visible 25.8°C demo label: {p1_check['demoTxt']!r}")
+                if "(100%)" not in p1_check["valAns"]:
+                    errors.append(f"[{label} @ {step_label}] single-tree vote share ({p1_check['valYes']} / {p1_check['valNo']}) should display 100%, got {p1_check['valAns']!r}")
 
             if step_label == "p1_sway":
-                cool_check = await page.evaluate(
+                sway_check = await page.evaluate(
                     """() => {
                       const box = document.getElementById('box-cool').getBoundingClientRect();
                       const dots = Array.from(document.querySelectorAll('#dots-layer circle.dot'));
@@ -768,24 +777,69 @@ async def check_viewport_theme(
                         const cy = r.top + r.height / 2;
                         return cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom;
                       }).map((d) => d.getAttribute('data-id'));
-                      return { count: inside.length, hasD21: inside.includes('d21'), hasD22: inside.includes('d22') };
+                      return {
+                        count: inside.length,
+                        hasD21: inside.includes('d21'),
+                        hasD22: inside.includes('d22'),
+                        valAns: (document.getElementById('val-answer')?.textContent || '').trim(),
+                        wkdyBadge: (document.getElementById('badge-wkdy-text')?.textContent || '').trim(),
+                      };
                     }"""
                 )
-                if cool_check["count"] != 19 or cool_check["hasD21"] or cool_check["hasD22"]:
-                    errors.append(f"[{label} @ {step_label}] Cooler box should hold exactly 19 dots without d21/d22: {cool_check}")
+                if sway_check["count"] != 19 or sway_check["hasD21"] or sway_check["hasD22"]:
+                    errors.append(f"[{label} @ {step_label}] Cooler box should hold exactly 19 dots without d21/d22: {sway_check}")
+                if "(100%)" not in sway_check["valAns"]:
+                    errors.append(f"[{label} @ {step_label}] single-tree sway vote share should display 100%, got {sway_check['valAns']!r}")
+                if "tie" not in sway_check["wkdyBadge"].lower() or "no" not in sway_check["wkdyBadge"].lower():
+                    errors.append(f"[{label} @ {step_label}] tied Weekday leaf badge should explain tie-break (e.g. TIE -> NO), got {sway_check['wkdyBadge']!r}")
+
+            if step_label == "p2_draw_mid":
+                mid_draw = await page.evaluate(
+                    """() => {
+                      const legendOut = document.getElementById('legend-out');
+                      const trayDots = Array.from(document.querySelectorAll('#draw-tray-slots circle'))
+                        .filter((_, idx) => idx % 3 === 1);
+                      const dashedTray = trayDots.filter((el) => {
+                        const da = el.getAttribute('stroke-dasharray');
+                        return da && da !== 'none';
+                      }).length;
+                      return {
+                        legendOutHidden: !!(legendOut && legendOut.hidden),
+                        dashedTray,
+                      };
+                    }"""
+                )
+                if not mid_draw["legendOutHidden"]:
+                    errors.append(f"[{label} @ {step_label}] #legend-out should stay hidden until pick 40 completes")
+                if mid_draw["dashedTray"] > 0:
+                    errors.append(f"[{label} @ {step_label}] unfilled tray slots must not use dashed 'Left out' style: dashedTray={mid_draw['dashedTray']}")
 
             if step_label == "p2_draw_end":
                 draw_check = await page.evaluate(
                     """() => {
                       const t1 = window.mlTest.snapshot().forest[0];
+                      const legendOut = document.getElementById('legend-out');
+                      const poolDots = Array.from(document.querySelectorAll('#draw-pool-dots circle'))
+                        .filter((_, idx) => idx % 3 === 2);
+                      const dashedPool = poolDots.filter((el) => {
+                        const da = el.getAttribute('stroke-dasharray');
+                        return da && da !== 'none';
+                      }).length;
                       return {
                         traySub: (document.getElementById('draw-tray-sub')?.textContent || '').trim(),
                         expected: `${t1.uniqueCount} unique + ${t1.extraPicksCount} repeats = 40`,
+                        legendOutHidden: !!(legendOut && legendOut.hidden),
+                        dashedPool,
+                        expectedLeftOut: t1.leftOutCount,
                       };
                     }"""
                 )
                 if draw_check["traySub"] != draw_check["expected"]:
                     errors.append(f"[{label} @ {step_label}] draw header mismatch: {draw_check['traySub']!r} != {draw_check['expected']!r}")
+                if draw_check["legendOutHidden"]:
+                    errors.append(f"[{label} @ {step_label}] #legend-out should be visible once pick 40 completes")
+                if draw_check["dashedPool"] != draw_check["expectedLeftOut"]:
+                    errors.append(f"[{label} @ {step_label}] dashed pool dots ({draw_check['dashedPool']}) != leftOutCount ({draw_check['expectedLeftOut']})")
 
             if step_label == "p2_vote" and width == 1280:
                 row_check = await page.evaluate(
@@ -1014,6 +1068,27 @@ async def check_math_and_invariants(
             errors.append(f"[{label}] visible page text uses word 'percent' instead of '%'")
         if ui["sliderLabel"] != "New day (°C):":
             errors.append(f"[{label}] slider label mismatch: {ui['sliderLabel']!r}")
+
+        # Verify step 6 caption explicitly specifies 'first split' and matches computed root splits
+        vote_cap = await page.evaluate("() => window.mlTest.seek(31.5).caption")
+        jumped_root = [
+            tr for tr in forest
+            if tr["root"]["split"]
+            and tr["root"]["split"]["feature"] == "temp"
+            and abs(float(tr["root"]["split"]["threshold"]) - float(sw["split1"]["threshold"])) < 0.05
+        ]
+        held_root = [
+            tr for tr in forest
+            if tr["root"]["split"]
+            and tr["root"]["split"]["feature"] == st["split1"]["feature"]
+            and abs(float(tr["root"]["split"]["threshold"]) - float(st["split1"]["threshold"])) < 0.05
+        ]
+        if jumped_root and "first split" not in vote_cap.lower():
+            errors.append(f"[{label}] step 6 caption should specify 'first split': {vote_cap!r}")
+        if len(jumped_root) == 1 and 0 < len(held_root) < len(forest) - 1:
+            expected_kept = f"{len(held_root)} kept"
+            if expected_kept not in vote_cap:
+                errors.append(f"[{label}] step 6 caption missing computed count {expected_kept!r}: {vote_cap!r}")
 
         # Fixed-seed reproducibility on fresh reload
         first_picks = [tr["picks"] for tr in forest]

@@ -505,6 +505,42 @@ CHECK_PHONE_STAGE_FILL_JS = r"""
 }
 """
 
+CHECK_PROBE_BADGE_JS = r"""
+() => {
+  const badge = document.getElementById('probe-badge-bg');
+  if (!badge || getComputedStyle(badge).visibility === 'hidden' || parseFloat(getComputedStyle(badge).opacity) < 0.05) {
+    return { hidden: true, dotHits: 0, lineHits: 0 };
+  }
+  const br = badge.getBoundingClientRect();
+  let dotHits = 0;
+  for (const dot of document.querySelectorAll('#dots-layer circle.dot')) {
+    const dr = dot.getBoundingClientRect();
+    const dcx = dr.left + dr.width / 2;
+    const dcy = dr.top + dr.height / 2;
+    const r = Math.max(dr.width, dr.height) / 2;
+    if (dcx + r > br.left && dcx - r < br.right && dcy + r > br.top && dcy - r < br.bottom) {
+      dotHits += 1;
+    }
+  }
+  const path = document.getElementById('model-step-path');
+  let lineHits = 0;
+  if (path && path.getTotalLength) {
+    const total = path.getTotalLength();
+    const ctm = path.getScreenCTM();
+    if (ctm && total > 0) {
+      const samples = 240;
+      for (let i = 0; i <= samples; i++) {
+        const p = path.getPointAtLength((total * i) / samples).matrixTransform(ctm);
+        if (p.x > br.left && p.x < br.right && p.y > br.top && p.y < br.bottom) {
+          lineHits += 1;
+        }
+      }
+    }
+  }
+  return { hidden: false, dotHits, lineHits };
+}
+"""
+
 
 def resolve_local_file(root: Path, url_path: str) -> Path | None:
     unquoted = unquote(url_path)
@@ -715,6 +751,10 @@ async def check_viewport_theme(
                 errors.append(f"[{label} @ {step_label}] {item}")
             for item in await page.evaluate(CHECK_CONTRAST_JS):
                 errors.append(f"[{label} @ {step_label}] {item}")
+            if step_label == "explore":
+                bc = await page.evaluate(CHECK_PROBE_BADGE_JS)
+                if bc["hidden"] or bc["dotHits"] > 0 or bc["lineHits"] > 0:
+                    errors.append(f"[{label} @ {step_label}] probe badge overlaps plot content: {bc}")
             if width == 390 and height == 844:
                 tops = await page.evaluate(
                     """() => ({
@@ -944,54 +984,71 @@ async def check_math_and_controls(
               const meterLbl = (document.querySelector('.mlm-meter-label').textContent || '').trim();
               const hasSolidSwatch = Boolean(document.querySelector('.mlm-legend .mlm-legend-solid'));
               const hasDashedSwatch = Boolean(document.querySelector('.mlm-legend .mlm-legend-dashed'));
+              const hasSliceSwatch = Boolean(document.querySelector('.mlm-legend .mlm-legend-slice'));
               const s1 = window.mlTest.seek(1.0);
               const s2 = window.mlTest.seek(4.5);
               const botPrompt2 = (document.getElementById('bot-prompt-text').textContent || '').trim();
+              const s3 = window.mlTest.seek(6.5);
               const s4 = window.mlTest.seek(10.2);
               const s4RoundVal = (document.getElementById('round-val').textContent || '').trim();
               const s4TopNote = (document.getElementById('top-note').textContent || '').trim();
               const s4BotNote = (document.getElementById('bot-note').textContent || '').trim();
               const s4Badge = (document.getElementById('probe-badge-text').textContent || '').trim();
+              const s4GhostOp = parseFloat(getComputedStyle(document.getElementById('stump-ghost-path')).opacity || '0');
+              const s4SliceOp = parseFloat(getComputedStyle(document.getElementById('stump-slice-path')).opacity || '0');
               const s5 = window.mlTest.seek(13.0);
               const s5BotNote = (document.getElementById('bot-note').textContent || '').trim();
+              const s5GhostOp = parseFloat(getComputedStyle(document.getElementById('stump-ghost-path')).opacity || '0');
+              const s5SliceOp = parseFloat(getComputedStyle(document.getElementById('stump-slice-path')).opacity || '0');
+              const s5SliceStroke = getComputedStyle(document.getElementById('stump-slice-path')).stroke;
+              const s5GuessStroke = getComputedStyle(document.getElementById('model-step-path')).stroke;
               const s6 = window.mlTest.seek(15.8);
               const s6StumpOp = parseFloat(getComputedStyle(document.getElementById('stump-layer')).opacity || '0');
               const s6BotTitle = (document.getElementById('bot-title').textContent || '').trim();
               const s7 = window.mlTest.seek(18.8);
               const s7RoundVal = (document.getElementById('round-val').textContent || '').trim();
               const s7TopNote = (document.getElementById('top-note').textContent || '').trim();
+              const s7GhostOp = parseFloat(getComputedStyle(document.getElementById('stump-ghost-path')).opacity || '0');
+              const s7SliceOp = parseFloat(getComputedStyle(document.getElementById('stump-slice-path')).opacity || '0');
               const s9 = window.mlTest.seek(24.8);
               const s9RoundVal = (document.getElementById('round-val').textContent || '').trim();
               const s9TopNote = (document.getElementById('top-note').textContent || '').trim();
+              const s9GhostOp = parseFloat(getComputedStyle(document.getElementById('stump-ghost-path')).opacity || '0');
+              const s9SliceOp = parseFloat(getComputedStyle(document.getElementById('stump-slice-path')).opacity || '0');
               const s11 = window.mlTest.seek(32.0);
               const s11StumpOp = parseFloat(getComputedStyle(document.getElementById('stump-layer')).opacity || '0');
               const s12 = window.mlTest.seek(37.0);
               const s12TopNote = (document.getElementById('top-note').textContent || '').trim();
               const s12StumpOp = parseFloat(getComputedStyle(document.getElementById('stump-layer')).opacity || '0');
               return {
-                meterLbl, hasSolidSwatch, hasDashedSwatch,
+                meterLbl, hasSolidSwatch, hasDashedSwatch, hasSliceSwatch,
                 c1: s1.caption, botPrompt2, c4: s4.caption, c5: s5.caption, c12: s12.caption,
-                s4, s4RoundVal, s4TopNote, s4BotNote, s4Badge,
-                s5, s5BotNote, s6, s6StumpOp, s6BotTitle,
-                s7, s7RoundVal, s7TopNote, s9, s9RoundVal, s9TopNote,
+                s1, s2, s3,
+                s4, s4RoundVal, s4TopNote, s4BotNote, s4Badge, s4GhostOp, s4SliceOp,
+                s5, s5BotNote, s5GhostOp, s5SliceOp, s5SliceStroke, s5GuessStroke,
+                s6, s6StumpOp, s6BotTitle,
+                s7, s7RoundVal, s7TopNote, s7GhostOp, s7SliceOp,
+                s9, s9RoundVal, s9TopNote, s9GhostOp, s9SliceOp,
                 s11StumpOp, s12TopNote, s12StumpOp,
               };
             }"""
         )
         if wording["meterLbl"] != "Squared miss":
             errors.append(f"[{label}] expected meter label 'Squared miss', got {wording['meterLbl']!r}")
-        if not wording["hasSolidSwatch"] or not wording["hasDashedSwatch"]:
-            errors.append(f"[{label}] legend must distinguish solid Guess and dashed Full tree swatches")
+        if not wording["hasSolidSwatch"] or not wording["hasDashedSwatch"] or not wording["hasSliceSwatch"]:
+            errors.append(f"[{label}] legend must distinguish solid Guess, dashed Full tree, and Slice swatches")
         if wording["c1"] != "Start with one flat guess: the average, 61.5 cups.":
             errors.append(f"[{label}] unexpected Step 1 caption: {wording['c1']!r}")
         if "gradient step" not in wording["botPrompt2"].lower():
             errors.append(f"[{label}] Step 2 should tie gradient to the bars: got {wording['botPrompt2']!r}")
-        if wording["c4"] != "Find one yes/no temp cut that best splits the miss bars.":
-            errors.append(f"[{label}] unexpected Step 4 caption: {wording['c4']!r}")
+        if wording["s1"]["probeVisible"] or wording["s2"]["probeVisible"] or wording["s3"]["probeVisible"]:
+            errors.append(f"[{label}] probe should stay hidden before Step 4")
+        if "29.0\u00b0C" not in wording["c4"] or "Temp" not in wording["c4"]:
+            errors.append(f"[{label}] Step 4 caption should explain the 29.0°C Temp probe line: got {wording['c4']!r}")
         if wording["c5"] != "Take half (0.5) so we don't overshoot; add it to the line.":
             errors.append(f"[{label}] unexpected Step 5 caption: {wording['c5']!r}")
-        if not wording["c12"].startswith("Round 30 hugs noise too\u2014try 6\u201312."):
-            errors.append(f"[{label}] unexpected Step 12 caption: {wording['c12']!r}")
+        if "no test days" not in wording["c12"].lower() or "hugs noise" in wording["c12"].lower() or "try 6" in wording["c12"].lower():
+            errors.append(f"[{label}] Step 12 caption must match the shown training miss without unsupported overfitting claim: {wording['c12']!r}")
         if wording["s4"]["formula"]["tempText"] != "29.0\u00b0C":
             errors.append(f"[{label}] expected val-temp '29.0°C', got {wording['s4']['formula']['tempText']!r}")
         for key, exp_slider in (("s4", 0), ("s7", 1), ("s9", 2)):
@@ -1002,6 +1059,14 @@ async def check_math_and_controls(
                 errors.append(f"[{label}] {key} top-note should drop 'Round r / 30': got {wording[f'{key}TopNote']!r}")
             if st["formula"]["treeKeyText"] != "tree":
                 errors.append(f"[{label}] {key} should show full 'tree' chip until slice step, got {st['formula']['treeKeyText']!r}")
+            exp_tree_num = float(st["probeValues"]["treeVal"])
+            shown_tree_num = float(st["formula"]["treeText"].replace("\u2212", "-").replace("+", ""))
+            if abs(shown_tree_num - exp_tree_num) > 0.11:
+                errors.append(f"[{label}] {key} tree chip value {st['formula']['treeText']!r} != full treeVal {exp_tree_num:.2f}")
+            if st["formula"]["newText"] != "\u2014":
+                errors.append(f"[{label}] {key} fit step should show pending '\u2014' instead of contradicting arithmetic (got new={st['formula']['newText']!r}, old={st['formula']['oldText']!r})")
+            if wording[f"{key}GhostOp"] < 0.5 or wording[f"{key}SliceOp"] > 0.05:
+                errors.append(f"[{label}] {key} fit step must draw dashed full tree (ghost={wording[f'{key}GhostOp']}) and hide solid slice (slice={wording[f'{key}SliceOp']})")
             if not st["probeVisible"] or st["probeFull"]:
                 errors.append(f"[{label}] {key} should show faint guide probe (visible=True, full=False)")
         if wording["s4Badge"] != "":
@@ -1010,6 +1075,14 @@ async def check_math_and_controls(
             errors.append(f"[{label}] Step 4 bot-note should show 'cut ≤ …°?', got {wording['s4BotNote']!r}")
         if wording["s5"]["formula"]["treeKeyText"] != "0.5\u00d7tree":
             errors.append(f"[{label}] Step 5 should switch chip to '0.5×tree', got {wording['s5']['formula']['treeKeyText']!r}")
+        s5_pv = wording["s5"]["probeValues"]
+        s5_new_shown = float(wording["s5"]["formula"]["newText"].replace("\u2212", "-"))
+        if abs(s5_new_shown - (float(s5_pv["oldGuess"]) + 0.5 * float(s5_pv["treeVal"]))) > 0.11:
+            errors.append(f"[{label}] Step 5 new chip {wording['s5']['formula']['newText']!r} disagrees with formula {s5_pv}")
+        if wording["s5GhostOp"] < 0.5 or wording["s5SliceOp"] < 0.5:
+            errors.append(f"[{label}] Step 5 must show both dashed full tree and solid slice (ghost={wording['s5GhostOp']}, slice={wording['s5SliceOp']})")
+        if wording["s5SliceStroke"] == wording["s5GuessStroke"]:
+            errors.append(f"[{label}] Step 5 solid slice stroke ({wording['s5SliceStroke']}) must differ from solid Guess stroke ({wording['s5GuessStroke']})")
         if "Tree slice" not in wording["s5BotNote"]:
             errors.append(f"[{label}] Step 5 bot-note should include 'Tree slice', got {wording['s5BotNote']!r}")
         if wording["s6StumpOp"] > 0.05:
@@ -1020,6 +1093,12 @@ async def check_math_and_controls(
             errors.append(f"[{label}] fast_run/explore should keep finished stump faded out")
         if "Round " in wording["s12TopNote"]:
             errors.append(f"[{label}] explore top-note should drop 'Round r / 30': got {wording['s12TopNote']!r}")
+
+        # Verify probe badge stays clear of data dots and the step line
+        await page.evaluate("() => window.mlTest.seek(37.0)")
+        bc_explore = await page.evaluate(CHECK_PROBE_BADGE_JS)
+        if bc_explore["hidden"] or bc_explore["dotHits"] > 0 or bc_explore["lineHits"] > 0:
+            errors.append(f"[{label}] Step 12 probe badge overlaps plot content: {bc_explore}")
 
         # Verify independent pill visibility when probe sits inside one stump half
         pill_ind = await page.evaluate(
@@ -1056,6 +1135,9 @@ async def check_math_and_controls(
             pv = res["probeValues"]
             if abs((float(pv["oldGuess"]) + 0.5 * float(pv["treeVal"])) - float(pv["newGuess"])) > 1e-9:
                 errors.append(f"[{label}] formula values inconsistent at temp={t_val}: {pv}")
+            bc_t = await page.evaluate(CHECK_PROBE_BADGE_JS)
+            if bc_t["hidden"] or bc_t["dotHits"] > 0 or bc_t["lineHits"] > 0:
+                errors.append(f"[{label}] probe badge overlaps plot content at temp={t_val}: {bc_t}")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:

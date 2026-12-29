@@ -54,6 +54,7 @@ Then run `python scripts/check_links.py` from `learn/` (exit `0`).
 - When a review finds a mistake that code can verify, add a rule or test case in `scripts/check_pages.py` or `scripts/check_links.py` in the same change.
 - Run `python scripts/check_links.py` and `python scripts/check_pages.py` before pushing (and `python scripts/test_check_pages.py` after changing `scripts/check_pages.py`).
 - Never add to `scripts/check_pages_baseline.json` to silence a new failure without the owner's OK.
+- ML chapter previews in explainers/ml-motion/ each have a check: run scripts/check_ml_motion.py, check_ml_tree.py, check_ml_forest.py, check_ml_boost.py, check_ml_knn.py, check_ml_kmeans.py, check_ml_net.py and check_ml_nextword.py after editing a chapter.
 - List review findings that cannot be checked automatically in the report.
 
 ## Pre-push hook
@@ -74,4 +75,3 @@ git config core.hooksPath .githooks
 | `tools/vllm-model-chooser/data.js` | Models and GPU facts | vLLM recipes and model configs (`node scripts/sync-data.mjs`) |
 | `blog/2026-12-28-bengaluru-goa-ev-road-trip/planner-data.js` | Mutable data: chargers (`checkedDate` + `checkedSource`, status, kW, food), drive times, `peakWindow`, and typical price ranges. Fixed reference data (`places`, `food`, `drinks`) lives at the bottom of the same file. Data-only edit; update ISO `lastChecked` (`YYYY-MM-DD`). The article beside it links to the planner for changing data (owner-approved edit 2026-12-29). | Charger network listings and apps, Google Maps |
 | Version-dependent pages under `explainers/` (quarterly) | vLLM, library and quantization behaviour described as current | Official docs of the tool named on the page |
-- ML chapter previews in explainers/ml-motion/ each have a check: run scripts/check_ml_motion.py, check_ml_tree.py, check_ml_forest.py, check_ml_boost.py, check_ml_knn.py, check_ml_kmeans.py, check_ml_net.py and check_ml_nextword.py after editing a chapter.
