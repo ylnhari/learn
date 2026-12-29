@@ -28,7 +28,7 @@ body { font-size: 16px; line-height: 1.65; }
 .wrap {
   width: 100%;
   max-width: var(--site-max-w, none);
-  grid-template-columns: 205px minmax(0, 1fr);
+  grid-template-columns: var(--site-rail-w, 208px) minmax(0, 1fr);
   gap: var(--site-rail-gap, clamp(24px, 2.5vw, 40px));
   padding: 0 var(--site-gutter, clamp(14px, 2.5vw, 40px)) 64px;
 }
@@ -331,7 +331,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 #est .stat { min-width: 0; padding: 11px 14px; }
 #est .stat b { overflow-wrap: anywhere; font-size: 16.5px; }
-#est-svg { min-width: 640px; margin-top: 12px; }
+#est-svg { min-width: 640px; max-height: none; margin-top: 12px; }
 @media (max-width: 560px) {
   #est .sd-est-row { grid-template-columns: 1fr; }
 }
@@ -362,8 +362,8 @@ pre.api { margin: 8px 0 0; font-size: 12px; line-height: 1.5; white-space: pre-w
   max-width: 100%;
   margin-top: 12px;
 }
-#arch-svg { display: block; width: 100%; min-width: 780px; height: auto; max-height: var(--site-fig-max-h, 72vh); margin-inline: auto; }
-#buildup-box svg, #bu-snap-04 svg, #bu-snap-05 svg, #bu-snap-07 svg, #bu-snap-08 svg { min-width: 780px; }
+#arch-svg { display: block; width: 100%; min-width: 780px; height: auto; max-height: none; margin-inline: auto; }
+#buildup-box svg, #bu-snap-04 svg, #bu-snap-05 svg, #bu-snap-07 svg, #bu-snap-08 svg { min-width: 780px; max-height: none; }
 #arch-svg text { opacity: 1 !important; }
 #arch-svg .arch-node-hit { cursor: pointer; }
 #arch-svg .arch-node-hit:focus-visible rect { stroke: var(--accent) !important; stroke-width: 3px !important; }
@@ -430,9 +430,9 @@ pre.api { margin: 8px 0 0; font-size: 12px; line-height: 1.5; white-space: pre-w
 @media (max-width: 1180px) {
   .ev-split { grid-template-columns: 1fr; }
 }
-#ev-svg { display: block; width: 100%; min-width: 640px; height: auto; }
+#ev-svg { display: block; width: 100%; min-width: 640px; height: auto; max-height: none; }
 @media (min-width: 1181px) {
-  #ev-svg { min-width: 0; }
+  #ev-svg { min-width: 0; max-height: var(--site-fig-max-h, max(72vh, 560px)); }
 }
 .ev-hit { cursor: pointer; }
 .ev-hit:focus-visible rect { stroke: var(--accent) !important; stroke-width: 2.5px !important; }
@@ -482,7 +482,7 @@ pre.api { margin: 8px 0 0; font-size: 12px; line-height: 1.5; white-space: pre-w
 .claim-tag.warn { color: var(--amber); border-color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, var(--surface)); }
 
 /* Simulation 3: Budget & Retry */
-#budget-svg { display: block; width: 100%; min-width: 660px; height: auto; max-height: var(--site-fig-max-h, 72vh); margin: 10px auto 0; }
+#budget-svg { display: block; width: 100%; min-width: 660px; height: auto; max-height: none; margin: 10px auto 0; }
 
 .tcard { margin-top: 18px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .tcard .badge { margin-bottom: 8px; }
@@ -501,7 +501,7 @@ details p { font-size: 14px; }
   overflow-wrap: anywhere;
   margin: 12px 0 6px;
 }
-#pace-svg { display: block; width: 100%; min-width: 640px; height: auto; max-height: var(--site-fig-max-h, 72vh); margin-inline: auto; }
+#pace-svg { display: block; width: 100%; min-width: 640px; height: auto; max-height: none; margin-inline: auto; }
 
 /* Glossary & Go Deeper */
 .gl-list { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
