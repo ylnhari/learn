@@ -1340,6 +1340,84 @@
     }
   });
 
+  /* ==================== SECTION 08.1: INFERENCE COST WATERFALL ==================== */
+  function drawCostWaterfall() {
+    const svg = q('#cost-waterfall-svg');
+    if (!svg) return;
+    clear(svg);
+    const W = 860, H = 330;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+    const ml = 62, mr = 166, mt = 32, mb = 78;
+    const pw = W - ml - mr, ph = H - mt - mb;
+    const maxV = 44000;
+    const yOf = v => mt + ph * (1 - v / maxV);
+
+    // Horizontal gridlines
+    [0, 10000, 20000, 30000, 40000].forEach(v => {
+      const y = yOf(v);
+      L(svg, ml, y, W - mr, y, 'stroke:var(--line);stroke-width:1');
+      T(svg, ml - 10, y + 4, v === 0 ? '$0' : `$${v / 1000}k`, { 'text-anchor': 'end', style: 'font-size:10.5px;fill:var(--muted)' });
+    });
+
+    // Waterfall bars
+    const bars = [
+      { label: 'Today', sub: '100k × $0.40', top: 40000, bot: 0, val: '$40,000', fill: 'color-mix(in srgb,var(--rose) 22%,var(--surface))', stroke: 'var(--rose)', tc: 'var(--rose)', kind: 'total' },
+      { label: 'Cache 90% repeats', sub: '54k free (−$21.6k)', top: 40000, bot: 18400, val: '−$21,600', fill: 'color-mix(in srgb,var(--blue) 22%,var(--surface))', stroke: 'var(--blue)', tc: 'var(--blue)', kind: 'drop' },
+      { label: 'Cache only', sub: '46k × $0.40 (−54%)', top: 18400, bot: 0, val: '$18,400', fill: 'color-mix(in srgb,var(--amber) 22%,var(--surface))', stroke: 'var(--amber)', tc: 'var(--amber)', kind: 'total' },
+      { label: 'Route 10k easy', sub: '$0.40 → $0.08', top: 18400, bot: 15200, val: '−$3,200', fill: 'var(--accent-soft)', stroke: 'var(--accent)', tc: 'var(--accent)', kind: 'drop-below' },
+      { label: 'New daily bill', sub: '36k big + 10k small', top: 15200, bot: 0, val: '$15,200', val2: '−62%', fill: 'color-mix(in srgb,var(--good) 24%,var(--surface))', stroke: 'var(--good)', tc: 'var(--good)', kind: 'total-in' }
+    ];
+
+    const step = pw / bars.length;
+    const bw = Math.min(96, step - 26);
+
+    // Connector lines behind bars
+    bars.forEach((b, i) => {
+      if (i < bars.length - 1) {
+        const x1 = ml + i * step + (step + bw) / 2;
+        const x2 = ml + (i + 1) * step + (step - bw) / 2;
+        const cy = yOf(b.kind.startsWith('total') ? b.top : b.bot);
+        L(svg, x1, cy, x2, cy, 'stroke:var(--muted);stroke-width:1.1;stroke-dasharray:3 3');
+      }
+    });
+
+    // Draw bars
+    bars.forEach((b, i) => {
+      const x = ml + i * step + (step - bw) / 2;
+      const y1 = yOf(b.top), y2 = yOf(b.bot);
+      const bh = Math.max(4, y2 - y1);
+      R(svg, x, y1, bw, bh, `fill:${b.fill};stroke:${b.stroke};stroke-width:1.8`, { rx: 6 });
+
+      if (b.kind === 'total-in') {
+        T(svg, x + bw / 2, y1 + 26, b.val, { 'text-anchor': 'middle', style: `font-size:11.5px;font-weight:800;fill:${b.tc}` });
+        T(svg, x + bw / 2, y1 + 43, b.val2, { 'text-anchor': 'middle', style: `font-size:10.5px;font-weight:700;fill:${b.tc}` });
+      } else if (b.kind === 'drop-below') {
+        T(svg, x + bw / 2, y2 + 16, b.val, { 'text-anchor': 'middle', style: `font-size:11px;font-weight:800;fill:${b.tc}` });
+      } else if (b.kind === 'drop') {
+        T(svg, x + bw / 2, y1 + bh / 2 + 4, b.val, { 'text-anchor': 'middle', style: `font-size:11px;font-weight:800;fill:${b.tc}` });
+      } else {
+        T(svg, x + bw / 2, y1 - 8, b.val, { 'text-anchor': 'middle', style: `font-size:11.5px;font-weight:800;fill:${b.tc}` });
+      }
+
+      T(svg, x + bw / 2, mt + ph + 20, b.label, { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:700;fill:var(--ink)' });
+      T(svg, x + bw / 2, mt + ph + 35, b.sub, { 'text-anchor': 'middle', style: 'font-size:9.5px;fill:var(--muted)' });
+    });
+
+    // 60% target line ($16,000) with right-margin callout (zero overlap with bars)
+    const ty = yOf(16000);
+    L(svg, ml, ty, W - mr + 6, ty, 'stroke:var(--rose);stroke-width:1.6;stroke-dasharray:6 4');
+    R(svg, W - mr + 8, ty - 20, 148, 38, 'fill:var(--surface);stroke:var(--rose);stroke-width:1.2', { rx: 8 });
+    T(svg, W - mr + 82, ty - 4, '60% target: $16k', { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:800;fill:var(--rose)' });
+    T(svg, W - mr + 82, ty + 11, 'all 60k repeats free', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+
+    // Bottom caption
+    T(svg, W / 2, H - 16, 'Caching alone stops above $16k at 90% hits ($18.4k); routing 10k easy calls reaches $15.2k (−62%).', {
+      'text-anchor': 'middle', style: 'font-size:11px;font-weight:700;fill:var(--muted)'
+    });
+  }
+  drawCostWaterfall();
+
   window.addEventListener('learn:theme', () => {
     arch.render();
     wireArchSvgNodes();
@@ -1349,6 +1427,7 @@
     renderEx();
     drawRagPipeline();
     drawAccessLayers();
+    drawCostWaterfall();
     renderTrace();
     drawPace();
     paintLadder();

@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Semantic Caching &amp; Cost · Banking Q&amp;A Chatbot Deep Dive</title>
+<meta name="description" content="Plain-English deep dive for the internal banking Q&amp;A chatbot: four LLM caches, how semantic caching works, interactive similarity threshold slider, expiry, entitlement scope, model routing, and cost math.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script src="../../../assets/site.js"></script>
+<link rel="stylesheet" href="../../assets/ds.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<a class="skip" href="#four-caches">Skip to deep dive</a>
+
+<div class="wrap">
+<nav class="rail" aria-label="Sections">
+  <ol>
+    <li><a href="../"><b>←</b>Core design</a></li>
+    <li class="grp">SEMANTIC CACHING</li>
+    <li><a href="#four-caches"><b>01</b>The four caches</a></li>
+    <li><a href="#how-it-works"><b>02</b>How semantic works</a></li>
+    <li><a href="#threshold"><b>03</b>Threshold slider</a></li>
+    <li><a href="#freshness-scope"><b>04</b>Expiry &amp; access scope</a></li>
+    <li><a href="#routing-math"><b>05</b>Routing &amp; cost maths</a></li>
+    <li><a href="#glossary"><b>REF</b>Sources &amp; glossary</a></li>
+    <li class="grp">OTHER DEEP DIVES</li>
+    <li><a href="../terms-and-metrics/"><b>↗</b>Terms &amp; metrics</a></li>
+    <li><a href="../skills/"><b>↗</b>Skills &amp; procedures</a></li>
+    <li><a href="../write-path-and-tools/"><b>↗</b>Write path &amp; tools</a></li>
+    <li><a href="../context-and-checkpointing/"><b>↗</b>Context &amp; checkpoints</a></li>
+    <li><a href="../evals/"><b>↗</b>Evals &amp; observability</a></li>
+  </ol>
+</nav>
+
+<main>
+<nav class="sd-back" aria-label="Breadcrumb">
+  <a href="../">← Back to Banking Q&amp;A overview</a>
+  <span aria-hidden="true">/</span>
+  <span>Semantic caching &amp; cost</span>
+</nav>
+
+<header class="dd-hero">
+  <p class="eyebrow">DEEP DIVE · <span class="sd-ext" style="margin-left:0">Extension</span></p>
+  <h1>Semantic caching &amp; cost</h1>
+  <p class="dek">Skip repeat work safely: compare the four caches, test similarity thresholds on banking questions, enforce access scope and expiry, and pair caching with cheaper-model routing.</p>
+</header>
+
+<!-- 01: FOUR CACHES -->
+<section id="four-caches">
+  <div class="sh"><span class="n">01 <span class="sd-ext">Extension</span></span><h2>The four caches, and what each saves</h2></div>
+  <p class="cap">Not all caching does the same job. Each layer saves a different kind of work inside a single question.</p>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-source">MAP</span>
+      <b>Where each of the four caches sits in one request</b>
+    </div>
+    <div class="svgbox no-swipe">
+      <div class="diag-wide"><svg id="caches-svg" role="img" aria-label="Request flow showing exact-answer cache and semantic cache before the model call; on a miss, prompt cache and KV cache both run inside every model call"></svg></div>
+      <div class="diag-narrow" id="caches-narrow">
+        <div class="nd-node"><b>User question</b><span>after login</span></div>
+        <div class="nd-arrow">↓</div>
+        <div class="nd-group is-accent">
+          <div class="nd-ghead"><b>BEFORE the model is called</b><span>Hit = skip the whole LLM call</span></div>
+          <div class="nd-node is-good"><b>1. Exact cache</b><span>same words / key</span></div>
+          <div class="nd-arrow">↓ miss</div>
+          <div class="nd-node is-accent"><b>2. Semantic cache</b><span>same meaning &amp; scope</span></div>
+        </div>
+        <div class="nd-arrow">↓ miss</div>
+        <div class="nd-group is-blue">
+          <div class="nd-ghead"><b>INSIDE every model call</b><span>Model runs; reuses past work</span></div>
+          <div class="nd-node is-blue"><b>3. Prompt cache</b><span>unchanged input prefix</span></div>
+          <div class="nd-node is-amber"><b>4. KV cache</b><span>earlier tokens, every call</span></div>
+        </div>
+        <p class="nd-note">Exact and semantic misses reach the model; prompt and KV caches run inside every model call.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="cache-grid" role="group" aria-label="Comparison of the four caches">
+    <article>
+      <span class="badge t-computed">1 · Exact-answer</span>
+      <h3>Exact same question</h3>
+      <p>Saves the whole model call when the exact text or key matches. Store only after output checks pass. Key personal items by <code>(metric_id, entity_id, as_of, entitlement_scope, user_id)</code> (<code>as_of</code> = data date); data numbers still run a tool this turn.</p>
+    </article>
+    <article>
+      <span class="badge t-derived">2 · Semantic</span>
+      <h3>Same meaning</h3>
+      <p>Saves the whole model call for rephrased questions. Safe <b>only</b> for policy or definition text tagged with its source version inside one entitlement scope.</p>
+    </article>
+    <article>
+      <span class="badge t-source">3 · Prompt</span>
+      <h3>Identical prefix</h3>
+      <p>Reuses an unchanged prompt start (system rules, tool definitions) across calls. Same output; saves input cost and time.</p>
+    </article>
+    <article>
+      <span class="badge t-illustrative">4 · KV cache</span>
+      <h3>Earlier tokens</h3>
+      <p>Runs inside every model call to save attention math on tokens already read. See <a href="../../../notebooks/kv-cache/">the KV-cache notebook →</a></p>
+    </article>
+  </div>
+
+  <div class="verified-box" role="group" aria-label="Verified prompt-caching facts">
+    <b>Prompt caching facts (does not cover semantic caching):</b>
+    <ul class="cap">
+      <li><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic prompt caching</a>: reuses an identical prompt prefix (100% identical segments) only within the cache lifetime (default 5 min, optional 1 hr); under Anthropic’s pricing, writes cost 1.25× (5 min) or 2× (1 hr) of the base input price and reads cost 0.1× or less depending on model; never shared across organizations; does not change output.</li>
+      <li><a href="https://developers.openai.com/api/docs/guides/prompt-caching">OpenAI prompt caching</a>: reuses saved key-value states for an unchanged prefix; on by default for supported models; cached input discounted up to 95%; minimum 1,024 tokens for GPT-5.6 and later.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 02: HOW SEMANTIC CACHING WORKS -->
+<section id="how-it-works">
+  <div class="sh"><span class="n">02 <span class="sd-ext">Extension</span></span><h2>How semantic caching works</h2></div>
+  <p class="cap">Instead of matching exact letters, it turns the question into a short list of numbers (an embedding) and checks how close it sits to past stored questions.</p>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-source">FLOW</span>
+      <b>From user question to cache hit or fresh model call</b>
+    </div>
+    <div class="svgbox no-swipe">
+      <div class="diag-wide"><svg id="sem-flow-svg" role="img" aria-label="Semantic cache flow: check entitlement scope, embed question, find nearest match in scope and source version, compare similarity score with exact checks. Hit returns policy or definition text tagged with source version; miss calls model and tools for data numbers, runs output checks, and stores only if checks pass"></svg></div>
+      <div class="diag-narrow" id="sem-flow-narrow">
+        <div class="nd-node is-rose"><b>1. Check scope</b><span>caller entitlement scope</span></div>
+        <div class="nd-arrow">↓</div>
+        <div class="nd-node"><b>2. Embed text</b><span>words → numbers</span></div>
+        <div class="nd-arrow">↓</div>
+        <div class="nd-node is-accent"><b>3. Nearest match</b><span>same scope &amp; source version</span></div>
+        <div class="nd-arrow">↓</div>
+        <div class="nd-node is-amber"><b>4. Score ≥ cutoff + exact checks</b><span>entity, date, access scope, action/negation</span></div>
+        <div class="nd-branches">
+          <div class="nd-node is-good"><b>YES → Hit</b><span>Return cached policy / definition text tagged with its source version. Data numbers still run a tool this turn and pass post-check.</span></div>
+          <div class="nd-node"><b>NO → Miss</b><span>Call model (and tools for any data numbers) → run output checks → save only if passed. Never cache a failure, denial, or error.</span></div>
+        </div>
+        <p class="nd-note">A cached answer is stored only after output checks pass. Never cache a failure, denial, or error.</p>
+      </div>
+    </div>
+    <div class="failure"><b>Consistency rule.</b> Store a cached answer only after it passes output checks—never cache a failure, denial, or error. Data numbers are still fetched by a tool this turn and post-checked, so the shared semantic cache serves <b>only</b> policy or definition text tagged with its source version.</div>
+  </div>
+</section>
+
+<!-- 03: INTERACTIVE THRESHOLD SLIDER -->
+<section id="threshold">
+  <div class="sh"><span class="n">03 <span class="sd-ext">Extension</span></span><h2>Interactive threshold slider</h2></div>
+  <p class="cap">Slide the cutoff to see the trade-off: a low bar reuses more answers but lets dangerous near-misses through; a high bar stays safe but sends more repeats back to the model.</p>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-illustrative">Illustrative · made-up pairs</span>
+      <b>Similarity cutoff vs. hits, misses, and wrong hits</b>
+      <button id="thr-reset" type="button">Reset (0.90)</button>
+    </div>
+
+    <div class="thr-ctl">
+      <label for="thr-range">
+        <span>Similarity threshold</span>
+        <output id="thr-val" for="thr-range">0.90</output>
+      </label>
+      <input id="thr-range" type="range" min="0.75" max="0.98" step="0.01" value="0.90" aria-label="Similarity threshold">
+    </div>
+
+    <div class="metric-grid" id="thr-stats" aria-live="polite"></div>
+    <div class="thr-scale-note">Score bars zoomed to 0.75–1.00 so differences stand out · dark tick = current cutoff</div>
+    <div class="thr-list" id="thr-list"></div>
+
+    <div class="failure"><b>Why a slider alone is never enough.</b> “Fund A” vs. “Fund B” scores <b>0.94</b>—nearly identical wording, completely different answer. Always pair similarity with an exact check of <b>entity</b>, <b>date</b>, <b>access scope</b>, and <b>action or negation</b> (for example, delete vs. read).</div>
+  </div>
+</section>
+
+<!-- 04: EXPIRY & ACCESS SCOPE -->
+<section id="freshness-scope">
+  <div class="sh"><span class="n">04 <span class="sd-ext">Extension</span></span><h2>Expiry, invalidation &amp; access scope</h2></div>
+  <p class="cap">A fast wrong answer is worse than a slow right one. Two rules stop stale or leaked cache hits: partition by entitlement scope (not division), and expire entries with a time to live (TTL) or flush them immediately on change.</p>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-source">SAFETY RULES</span>
+      <b>Never cross entitlement scopes · Clear answers when facts change</b>
+    </div>
+    <div class="svgbox no-swipe">
+      <div class="diag-wide"><svg id="scope-svg" role="img" aria-label="Two safety panels: first check caller entitlement and search only inside that scope (Scope A: AM, fund list 1 vs Scope B: AM, fund list 2); second expire cached answers via TTL and flush tags on policy version, as_of date, document permission, system prompt, or model change"></svg></div>
+      <div class="diag-narrow" id="scope-narrow">
+        <div class="nd-group">
+          <div class="nd-ghead is-rose"><b>1. Check access first, then search</b></div>
+          <div class="nd-node is-rose"><b>Caller SSO + entitlement</b><span>resolve exact scope before lookup</span></div>
+          <div class="nd-arrow">↓</div>
+          <div class="nd-node is-good"><b>Scope A: AM, fund list 1</b><span>Policy text · source version · Data #: tool this turn</span></div>
+          <div class="nd-wall">no match can cross the dashed wall</div>
+          <div class="nd-node is-amber"><b>Scope B: AM, fund list 2</b><span>Policy text · source version · Data #: tool this turn</span></div>
+        </div>
+        <div class="nd-group">
+          <div class="nd-ghead is-accent"><b>2. Expiry &amp; instant invalidation</b></div>
+          <div class="nd-node is-good"><b>Morning (v3)</b><span>tag: policy_v3 · TTL 24h</span></div>
+          <div class="nd-arrow is-rose">↓ Noon: v4 published — flush v3</div>
+          <div class="nd-node is-accent"><b>After flush (v4)</b><span>tag: policy_v4 · fresh</span></div>
+          <div class="nd-node">
+            <b>Clear cached answers when:</b>
+            <span>• TTL (time to live) runs out</span>
+            <span>• Policy/source version or <code>as_of</code> (data date) changes</span>
+            <span>• A document permission changes</span>
+            <span>• The system prompt or model changes</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 05: ROUTING & COST MATHS -->
+<section id="routing-math">
+  <div class="sh"><span class="n">05 <span class="sd-ext">Extension</span></span><h2>Model routing &amp; the cost maths</h2></div>
+  <p class="cap">Caching alone barely reaches a 60% cut in practice. Routing easy misses to a cheaper model finishes the job (<a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic · Building Effective Agents</a> cites routing easy questions to cheaper models as an example of routing).</p>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-illustrative">Illustrative assumptions</span>
+      <b>Step 1: Route easy misses to a cheaper model</b>
+    </div>
+    <div class="svgbox no-swipe">
+      <div class="diag-wide"><svg id="route-cost-svg" role="img" aria-label="46,000 remaining uncached queries split into 10,000 easy calls sent to a $0.08 model and 36,000 hard calls sent to the $0.40 model"></svg></div>
+      <div class="diag-narrow" id="route-cost-narrow">
+        <div class="nd-node"><b>46,000 misses / day</b><span>after 54,000 cache hits</span></div>
+        <div class="nd-branches">
+          <div class="nd-node is-good"><b>Easy / common · 10,000 calls</b><span>Smaller model ($0.08 each) = $800 / day</span></div>
+          <div class="nd-node is-accent"><b>Hard / unusual · 36,000 calls</b><span>More capable model ($0.40 each) = $14,400 / day</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-illustrative">Illustrative assumptions</span>
+      <b>Step 2: Full daily cost waterfall ($40,000 → $15,200)</b>
+    </div>
+    <div class="svgbox no-swipe">
+      <div class="diag-wide"><svg id="sc-waterfall-svg" role="img" aria-label="Cost waterfall chart from $40,000 today to $18,400 with 90% repeat caching (54% cut) to $15,200 after routing 10,000 easy queries to a $0.08 model (62% cut)"></svg></div>
+      <div class="diag-narrow wf-narrow" role="group" aria-label="Daily cost waterfall from $40,000 to $15,200">
+        <div class="wf-head">Scale: $0 – $44k/day · <span class="wf-tgt-lbl">dashed line = $16k (60% target)</span></div>
+        <div class="wf-row"><div class="wf-lbl"><b>Today</b><span>100k × $0.40</span></div><div class="wf-track"><span class="wf-tgt" aria-hidden="true"></span><i class="wf-bar is-rose" style="left:0%;width:90.9%"></i></div><div class="wf-val is-rose">$40,000</div></div>
+        <div class="wf-row"><div class="wf-lbl"><b>Cache 90% repeats</b><span>54k free</span></div><div class="wf-track"><span class="wf-tgt" aria-hidden="true"></span><i class="wf-bar is-blue" style="left:41.8%;width:49.1%"></i></div><div class="wf-val is-blue">−$21,600</div></div>
+        <div class="wf-row"><div class="wf-lbl"><b>Cache only</b><span>46k × $0.40 (−54%)</span></div><div class="wf-track"><span class="wf-tgt" aria-hidden="true"></span><i class="wf-bar is-amber" style="left:0%;width:41.8%"></i></div><div class="wf-val is-amber">$18,400</div></div>
+        <div class="wf-row"><div class="wf-lbl"><b>Route 10k easy</b><span>$0.40 → $0.08</span></div><div class="wf-track"><span class="wf-tgt" aria-hidden="true"></span><i class="wf-bar is-accent" style="left:34.5%;width:7.3%"></i></div><div class="wf-val is-accent">−$3,200</div></div>
+        <div class="wf-row is-win"><div class="wf-lbl"><b>New daily bill</b><span>36k big + 10k small</span></div><div class="wf-track"><span class="wf-tgt" aria-hidden="true"></span><i class="wf-bar is-good" style="left:0%;width:34.5%"></i></div><div class="wf-val is-good">$15,200 (−62%)</div></div>
+        <p class="nd-note">Caching alone stops above $16k at 90% hits ($18.4k); routing 10k easy calls reaches $15.2k (−62%).</p>
+      </div>
+    </div>
+    <div class="cost-math-strip" role="group" aria-label="Illustrative cost calculation summary">
+      <div><span>Today</span><b>$40,000 / day</b><small>100,000 × $0.40</small></div>
+      <div><span>60% target</span><b>≤ $16,000 / day</b><small>All 60,000 repeats free only just reaches 60%</small></div>
+      <div><span>90% repeats cached</span><b>$18,400 / day</b><small>54,000 cached · 46,000 × $0.40 (54% cut)</small></div>
+      <div class="is-win"><span>+ Route 10k easy</span><b>$15,200 / day</b><small>36,000 × $0.40 ($14,400) + 10,000 × $0.08 ($800) · 62% cut</small></div>
+    </div>
+    <p class="small cost-note"><b>Ignored here:</b> the small cost of embeddings, the router, checking hits and outputs, and refreshing expired answers.</p>
+    <div class="cost-prove" role="group" aria-label="How to prove users do not notice">
+      <span class="ev-lbl">How to prove users do not notice</span>
+      <div class="cost-prove-pills">
+        <span>Quality evals on sampled hits</span>
+        <span>Wrong-hit rate (sample hits → model → compare)</span>
+        <span>Thumbs down</span>
+        <span>Kill switch to turn cache off</span>
+        <span>Small rollout first</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- GLOSSARY & SOURCES -->
+<section id="glossary">
+  <div class="sh"><span class="n">REF</span><h2>Sources &amp; glossary</h2></div>
+  <ul class="cap sources">
+    <li><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic · Prompt caching</a> — identical prefix reuse only within the cache lifetime (5 min / 1 hr); under Anthropic’s pricing, 1.25× / 2× write and ≤0.1× read of the base input price, no cross-org sharing, unchanged output.</li>
+    <li><a href="https://developers.openai.com/api/docs/guides/prompt-caching">OpenAI · Prompt caching</a> — key-value state reuse for unchanged prefix, on by default on supported models, up to 95% cached input discount, 1,024-token minimum for GPT-5.6 and later.</li>
+    <li><a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic · Building Effective Agents</a> — cites routing easy or common questions to smaller models as an example of routing.</li>
+    <li><a href="../../../notebooks/kv-cache/">Learn · The KV-Cache notebook</a> — how decoding reuses earlier tokens’ keys and values inside one request.</li>
+  </ul>
+  <dl class="gl-list">
+    <div class="gl-i" id="g-exact-cache"><dt>Exact-answer cache</dt><dd>Returns a stored answer only when the exact question or structured key matches.</dd></div>
+    <div class="gl-i" id="g-semantic-cache"><dt>Semantic cache</dt><dd>Finds a stored question with similar meaning and reuses its answer—only safe within one access scope for policy or definition text.</dd></div>
+    <div class="gl-i" id="g-prompt-cache"><dt>Prompt cache</dt><dd>Provider-side reuse of an unchanged prompt start (system prompt, tools) across calls.</dd></div>
+    <div class="gl-i" id="g-kv-cache"><dt>KV cache</dt><dd>Saved attention states for earlier tokens inside every model call so decoding avoids recomputing them.</dd></div>
+    <div class="gl-i" id="g-embedding"><dt>Embedding</dt><dd>A short list of numbers capturing a question’s meaning so two questions can be scored for similarity.</dd></div>
+    <div class="gl-i" id="g-threshold"><dt>Similarity threshold</dt><dd>Minimum score needed before a semantic cache treats a new question as close enough to reuse an old answer.</dd></div>
+    <div class="gl-i" id="g-invalidation"><dt>Invalidation</dt><dd>Clearing stored cache entries early when a policy version, data date (<code>as_of</code>), document permission, system prompt, or model changes.</dd></div>
+    <div class="gl-i" id="g-entitlement"><dt>Pre-Query Entitlement</dt><dd>Checking what the caller is allowed to see before searching any cache, table, or document.</dd></div>
+  </dl>
+</section>
+
+<nav class="dd-foot-nav" aria-label="Deep dive navigation">
+  <a href="../#cost-cutting">← Back to Section 08.1: Cutting inference cost</a>
+  <a class="dd-next" href="../">Core overview →</a>
+</nav>
+</main>
+</div>
+
+<footer class="site-foot">Part of <a href="../../../#system-design">System Design</a> · <a href="../">Banking Q&amp;A Chatbot</a>. All example pairs and cost figures are illustrative.</footer>
+
+<script src="../../assets/kit.js"></script>
+<script src="../common.js"></script>
+<script src="./page.js"></script>
+</body>
+</html>

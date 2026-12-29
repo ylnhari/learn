@@ -39,6 +39,7 @@
     <li><a class="sub" href="#deep-dives"><b>07.6</b>Deep-dive sub-pages</a></li>
     <li class="grp">STRESS IT</li>
     <li><a href="#scaling"><b>08</b>Scaling &amp; bottlenecks</a></li>
+    <li><a class="sub" href="#cost-cutting"><b>08.1</b>Cutting inference cost</a></li>
     <li><a href="#failures"><b>09</b>Failures &amp; guardrails</a></li>
     <li><a href="#tradeoffs"><b>10</b>Trade-offs</a></li>
     <li class="grp">INTERVIEW</li>
@@ -71,8 +72,8 @@
 
   <div class="meta">
     <span>12 core sections</span>
-    <span>6 extensions (07.1–07.6)</span>
-    <span>5 deep-dive sub-pages</span>
+    <span>7 extensions (07.1–07.6, 08.1)</span>
+    <span>6 deep-dive sub-pages</span>
     <span>Hard · 45 min</span>
   </div>
 </header>
@@ -581,7 +582,7 @@ human_escalation(reason, context)     → ticket_id (HITL)</pre>
 <!-- 07.6: DEEP-DIVE SUB-PAGES -->
 <section id="deep-dives">
   <div class="sh"><span class="n">07.6</span><span class="sd-ext">Extension</span><h2>Deep-dive sub-pages</h2></div>
-  <p class="cap">Five standalone extensions split off from this core design—each keeps its own interactive labs and links back here.</p>
+  <p class="cap">Six standalone extensions split off from this core design—each keeps its own interactive labs and links back here.</p>
 
   <div class="dd-grid">
     <article class="dd-teaser" id="terminology">
@@ -671,6 +672,22 @@ human_escalation(reason, context)     → ticket_id (HITL)</pre>
       </div>
       <a class="dd-link" href="./evals/">Go deeper →</a>
     </article>
+
+    <article class="dd-teaser" id="semantic-caching-link">
+      <div class="dd-icon" aria-hidden="true">
+        <svg viewBox="0 0 58 34">
+          <rect x="3" y="6" width="12" height="22" rx="3" style="fill:color-mix(in srgb,var(--good) 24%,var(--surface));stroke:var(--good);stroke-width:1.2"/>
+          <rect x="18" y="10" width="12" height="18" rx="3" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+          <rect x="33" y="14" width="11" height="14" rx="3" style="fill:var(--g1);stroke:var(--line);stroke-width:1.1"/>
+          <rect x="47" y="18" width="8" height="10" rx="2.5" style="fill:var(--surface);stroke:var(--line);stroke-width:1.1"/>
+        </svg>
+      </div>
+      <div class="dd-body">
+        <div class="dd-title">Semantic caching &amp; cost <span class="sd-ext">Extension</span></div>
+        <p>The four caches, interactive similarity threshold lab, expiry, scoping, and model routing.</p>
+      </div>
+      <a class="dd-link" href="./semantic-caching/">Go deeper →</a>
+    </article>
   </div>
 </section>
 
@@ -698,6 +715,147 @@ human_escalation(reason, context)     → ticket_id (HITL)</pre>
   </div>
 
   <div id="anthropic-story"></div>
+</section>
+
+<!-- 08.1: CUTTING INFERENCE COST -->
+<section id="cost-cutting">
+  <div class="sh"><span class="n">08.1</span><span class="sd-ext">Extension</span><h2>Cutting inference cost</h2></div>
+  <p class="cap">Inference means running the model to answer a question.</p>
+  <p class="predict"><b>Question:</b> “An LLM in production costs $0.40 per query. At 100,000 queries a day that is $40,000. 60,000 of them are slight variations of the same 200 questions, and the model answers each one afresh. How do you cut inference cost by 60% without users noticing?”</p>
+
+  <div class="lab">
+    <div class="lab-head">
+      <span class="badge t-illustrative">Illustrative assumptions</span>
+      <b>Daily inference bill waterfall: caching + routing easy calls</b>
+      <a class="dd-link" href="./semantic-caching/">Deep dive: Semantic caching →</a>
+    </div>
+    <div class="svgbox no-swipe">
+      <div class="diag-wide"><svg id="cost-waterfall-svg" role="img" aria-label="Cost waterfall chart reducing daily inference cost from $40,000 to $15,200 (62% cut) using 90% repeat caching ($18,400, 54% cut) and routing 10,000 easy calls to a $0.08 model"></svg></div>
+      <div class="diag-narrow wf-narrow" role="group" aria-label="Daily cost waterfall from $40,000 to $15,200">
+        <div class="wf-head">Scale: $0 – $44k/day · <span class="wf-tgt-lbl">dashed line = $16k (60% target)</span></div>
+        <div class="wf-row"><div class="wf-lbl"><b>Today</b><span>100k × $0.40</span></div><div class="wf-track"><span class="wf-tgt" aria-hidden="true"></span><i class="wf-bar is-rose" style="left:0%;width:90.9%"></i></div><div class="wf-val is-rose">$40,000</div></div>
+        <div class="wf-row"><div class="wf-lbl"><b>Cache 90% repeats</b><span>54k free</span></div><div class="wf-track"><span class="wf-tgt" aria-hidden="true"></span><i class="wf-bar is-blue" style="left:41.8%;width:49.1%"></i></div><div class="wf-val is-blue">−$21,600</div></div>
+        <div class="wf-row"><div class="wf-lbl"><b>Cache only</b><span>46k × $0.40 (−54%)</span></div><div class="wf-track"><span class="wf-tgt" aria-hidden="true"></span><i class="wf-bar is-amber" style="left:0%;width:41.8%"></i></div><div class="wf-val is-amber">$18,400</div></div>
+        <div class="wf-row"><div class="wf-lbl"><b>Route 10k easy</b><span>$0.40 → $0.08</span></div><div class="wf-track"><span class="wf-tgt" aria-hidden="true"></span><i class="wf-bar is-accent" style="left:34.5%;width:7.3%"></i></div><div class="wf-val is-accent">−$3,200</div></div>
+        <div class="wf-row is-win"><div class="wf-lbl"><b>New daily bill</b><span>36k big + 10k small</span></div><div class="wf-track"><span class="wf-tgt" aria-hidden="true"></span><i class="wf-bar is-good" style="left:0%;width:34.5%"></i></div><div class="wf-val is-good">$15,200 (−62%)</div></div>
+        <p class="nd-note">Caching alone stops above $16k at 90% hits ($18.4k); routing 10k easy calls reaches $15.2k (−62%).</p>
+      </div>
+    </div>
+    <div class="cost-math-strip" role="group" aria-label="Illustrative cost calculation summary">
+      <div><span>Today</span><b>$40,000 / day</b><small>100,000 × $0.40</small></div>
+      <div><span>60% target</span><b>≤ $16,000 / day</b><small>All 60,000 repeats free only just reaches 60%</small></div>
+      <div><span>90% repeats cached</span><b>$18,400 / day</b><small>54,000 cached · 46,000 × $0.40 (54% cut)</small></div>
+      <div class="is-win"><span>+ Route 10k easy</span><b>$15,200 / day</b><small>36,000 × $0.40 ($14,400) + 10,000 × $0.08 ($800) · 62% cut</small></div>
+    </div>
+    <p class="small cost-note"><b>Ignored here:</b> the small cost of embeddings (lists of numbers that capture a question’s meaning), the router, checking hits and outputs, and refreshing expired answers. <b>Scope &amp; post-check rule:</b> store a cached answer only after output checks pass—never cache a failure, denial, or error. Data numbers are still fetched by a tool this turn and post-checked, so a shared semantic cache serves only policy or definition text tagged with its source version. Personal or entitled items keep the key <code>(metric_id, entity_id, as_of, entitlement_scope, user_id)</code>, where <code>as_of</code> is the data date.</p>
+    <div class="cost-prove" role="group" aria-label="How to prove users do not notice">
+      <span class="ev-lbl">How you prove users do not notice</span>
+      <div class="cost-prove-pills">
+        <span>Quality evals on sampled hits</span>
+        <span>Wrong-hit rate (sample hits → model → compare)</span>
+        <span>Thumbs down</span>
+        <span>Kill switch to turn cache off</span>
+        <span>Small rollout first</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cost-qa-head">
+    <span class="badge t-illustrative">More cost questions</span>
+    <b>Six short banking follow-ups (click to expand)</b>
+  </div>
+  <div class="qa cost-qa">
+    <details>
+      <summary>The long system prompt and tool definitions are resent on every call. What cuts that bill?</summary>
+      <div class="cost-qa-body">
+        <p><b>Prompt caching.</b> Keep the unchanging prefix (instructions, tool schemas—structured definitions of each tool’s name and inputs—and division glossary) first and put the user question last so the provider reuses the prefix. On <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic</a>, identical segments are reused only within the cache lifetime (default 5 min, optional 1 hr); under Anthropic’s pricing, writes cost 1.25× (5 min) or 2× (1 hr) of the base input price and reads cost 0.1× or less depending on the model, with identical output and no cross-org sharing. On <a href="https://developers.openai.com/api/docs/guides/prompt-caching">OpenAI</a>, it is on by default for supported models, cuts cached input by up to 95%, and requires at least 1,024 tokens for GPT-5.6 and later.</p>
+        <div class="cost-mini-fig" role="group" aria-label="Stable system prompt and tool schemas prefix stays cached while only the new user turn runs fresh">
+          <div class="cmf-bar">
+            <div class="cmf-seg is-accent"><b>System + tool schemas</b><span>cached prefix</span></div>
+            <div class="cmf-seg is-plain"><b>New user turn</b><span>fresh</span></div>
+          </div>
+          <div class="cmf-cap">Call 1: pay write once → Calls 2..N: cheap read within cache lifetime</div>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>Two divisions ask the exact same words, but may not see the same data. Can they share a cache?</summary>
+      <div class="cost-qa-body">
+        <p><b>No — check access first, then look only inside that entitlement scope.</b> Even within one division, callers can have different fund lists. A shared semantic cache serves only policy or definition text tagged with its source version; data numbers are fetched by a tool this turn and post-checked. Never cache a failure, denial, or error.</p>
+        <div class="cost-mini-fig" role="group" aria-label="Two isolated cache partitions: Scope A: AM, fund list 1 and Scope B: AM, fund list 2 separated by a barrier">
+          <div class="cmf-scopes">
+            <div class="cmf-box is-good"><b>Scope A: AM, fund list 1</b><span>Policy text · source ver.</span></div>
+            <div class="cmf-wall" aria-hidden="true"><span>no cross-scope hit</span></div>
+            <div class="cmf-box is-amber"><b>Scope B: AM, fund list 2</b><span>Policy text · source ver.</span></div>
+          </div>
+          <div class="cmf-cap">Data numbers still run a tool this turn and pass post-check.</div>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>A policy changes at noon and the cache still holds the morning answer. How do you fix it?</summary>
+      <div class="cost-qa-body">
+        <p><b>Tag every entry with version and <code>as_of</code> (data date), plus a time to live (TTL, an automatic expiry timer).</b> Flush affected tags right away on a policy version change, <code>as_of</code> change, document permission change, or system prompt or model change.</p>
+        <div class="cost-mini-fig" role="group" aria-label="Timeline showing v3 cached answers flushed at noon when v4 publishes">
+          <div class="cmf-time">
+            <div class="cmf-box is-good"><b>9:00–11:59</b><span>v3 valid</span></div>
+            <div class="cmf-pin"><span>12:00 · v4</span></div>
+            <div class="cmf-box is-accent"><b>After noon</b><span>Flush v3 → serve v4</span></div>
+          </div>
+          <div class="cmf-cap">Also flush on doc permission, system prompt, or model change.</div>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>Two questions look almost identical, differing only by a fund name or year. How do you stop a wrong cache hit?</summary>
+      <div class="cost-qa-body">
+        <p><b>High threshold plus exact checks.</b> Embeddings can score “Fund A 2024” and “Fund B 2025” as nearly identical. Match <b>entity</b>, <b>date</b>, <b>access scope</b>, and <b>action or negation</b> (delete vs. read) exactly before serving a hit. Try the <a href="./semantic-caching/#threshold">interactive threshold slider →</a></p>
+        <div class="cost-mini-fig" role="group" aria-label="High similarity score blocked because entity and year do not match">
+          <div class="cmf-pair">
+            <div class="cmf-box"><b>“Limit for Fund A 2024?”</b><span>entity: A · year: 2024</span></div>
+            <div class="cmf-neq" aria-hidden="true">≠</div>
+            <div class="cmf-box is-rose"><b>“Limit for Fund B 2025?”</b><span>Blocked by exact checks</span></div>
+          </div>
+          <div class="cmf-cap">Also check access scope and action/negation (delete vs. read).</div>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>Output tokens dominate the bill even when inputs are small. What do you change?</summary>
+      <div class="cost-qa-body">
+        <p><b>Cap verbosity and render tables outside the model.</b> Generated tokens take compute one token at a time and add latency. Return short prose, strict JSON schemas (fixed rules for the fields and types in a structured reply), and render big holdings tables directly from tool output instead of rewriting every row.</p>
+        <div class="cost-mini-fig" role="group" aria-label="Illustrative output token count comparison: 1,000 tokens for long prose and copied table versus 300 tokens for short summary and UI table">
+          <div class="cmf-cap is-top">Illustrative output tokens per answer (bar length = tokens)</div>
+          <div class="cmf-tok">
+            <div class="cmf-tok-head"><span>Long prose + copied table</span><b>~1,000 tokens</b></div>
+            <div class="cmf-tok-track"><i class="is-rose" style="width:100%"></i></div>
+          </div>
+          <div class="cmf-tok">
+            <div class="cmf-tok-head"><span>Short summary + UI table</span><b>~300 tokens</b></div>
+            <div class="cmf-tok-track"><i class="is-good" style="width:30%"></i></div>
+          </div>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>A multi-agent fan-out multiplies every question’s bill. How do you keep it bounded?</summary>
+      <div class="cost-qa-body">
+        <p><b>Default to one skill call; fan out only for cross-division questions.</b> Route easy or common lookups to a smaller model (cited as an example of routing in <a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic · Building Effective Agents</a>), cap parallel sub-agents per turn, and pass compact summaries back instead of raw rows.</p>
+        <div class="cost-mini-fig" role="group" aria-label="One single skill call compared to an orchestrator fanning out to four parallel sub-agents">
+          <div class="cmf-fan">
+            <div class="cmf-box is-good"><b>1 skill (default)</b><span>1 call</span></div>
+            <div class="cmf-vs">vs</div>
+            <div class="cmf-tree">
+              <div class="cmf-box cmf-orch"><b>Orch</b><span>4 calls</span></div>
+              <div class="cmf-agents">
+                <span>Agent 1</span><span>Agent 2</span><span>Agent 3</span><span>Agent 4</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </details>
+  </div>
 </section>
 
 <!-- 09: FAILURES & GUARDRAILS -->
