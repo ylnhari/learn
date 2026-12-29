@@ -441,6 +441,13 @@ body.public-course .ti .m { display:none; }
 body.public-course .si[aria-current="page"] { background:var(--accent-weak); font-weight:600; }
 body.public-course .practice-link { display:block; padding-left:18px; }
 body.public-course .continue { border-radius:4px; }
+body.public-course .lesson-page,
+body.public-course .lesson-page h1,
+body.public-course .lesson-page h2,
+body.public-course .lesson-page h3,
+body.public-course .lesson-page h4,
+body.public-course .lesson-resources { scroll-margin-top:var(--header-clearance); }
+body.public-course .lesson-ch-pos { display:none; }
 .lesson-page { padding:10px 0 24px; overflow-wrap:anywhere; }
 .lesson-page h1 { font-size:clamp(24px,3vw,32px); line-height:1.3; margin:8px 0 24px; }
 .lesson-chapter { font-size:13px; color:var(--ink-dim); margin:0; }
@@ -448,6 +455,12 @@ body.public-course .continue { border-radius:4px; }
 .lesson-copy > div { margin:0 0 24px; }
 .lesson-copy .cviz { margin:24px 0; }
 .lesson-copy .practice-sim { border-radius:4px; margin:24px 0; }
+@media(min-width:1200px) {
+  body.public-course .lesson-copy.has-diagram { display:grid; grid-template-columns:minmax(0,1fr) minmax(360px,44%); column-gap:clamp(24px,2.5vw,40px); align-items:start; }
+  body.public-course .lesson-copy.has-diagram > * { grid-column:1; min-width:0; }
+  body.public-course .lesson-copy.has-diagram > .cviz.diagram-primary { grid-column:2; grid-row:1 / span 12; position:sticky; top:var(--header-clearance); margin:0; }
+  body.public-course .lesson-copy.has-diagram.diagram-tall > .cviz.diagram-primary { position:static; }
+}
 .lesson-resources { border-top:1px solid var(--border); margin-top:28px; padding-top:18px; }
 .lesson-resources h2 { font-size:18px; }
 .lesson-resources a { display:block; margin:12px 0 4px; }
@@ -458,14 +471,14 @@ body.public-course .continue { border-radius:4px; }
 .lesson-completion { margin-top:28px; }
 body.public-course .chnav { border-top:1px solid var(--border); padding-top:20px; }
 body.public-course .navbtn { border:0; border-radius:4px; text-decoration:none; }
-@media(max-width:940px) { body.public-course .shell { grid-template-columns:minmax(0,1fr); gap:0; } body.public-course.menu-open .rail { top:var(--site-bar-h, 0px); max-height:calc(100dvh - var(--site-bar-h, 0px)); } }
+@media(max-width:940px) { body.public-course .shell { grid-template-columns:minmax(0,1fr); gap:0; } body.public-course.menu-open .rail { top:var(--site-bar-h, 0px); max-height:calc(100dvh - var(--site-bar-h, 0px)); } body.public-course .lesson-ch-title { display:none; } body.public-course .lesson-ch-pos { display:inline; } }
 @media(max-width:540px) { body.public-course .shell { padding:16px var(--site-gutter, clamp(14px, 2.5vw, 40px)); } .lesson-page h1 { font-size:24px; } }
 </style>
 
 
 <link rel="stylesheet" href="../assets/site.css">
 <script src="../assets/site.js"></script>
-<meta name="prep-source-revision" content="38fdda7b662419572495f209394156b56365ce67">
+<meta name="prep-source-revision" content="592650f23022297fd1d27c9dea77b54630e30dfa">
 </head>
 <body>
 <header class="top">
@@ -1954,6 +1967,53 @@ body.public-course .navbtn { border:0; border-radius:4px; text-decoration:none; 
   /* Helpers for extension files (engine/viz/*.js), which add more diagrams to V and C. */
   root.VIZLIB_HELPERS = { S: S, D: D, T: T, ML: ML, B: B, R: R, CY: CY, A: A, AP: AP, F: F, DT: DT, LN: LN, PG: PG, PL: PL, HD: HD, SQ: SQ, IX: IX, GROW: GROW, DXS: DXS, cls: cls, sty: sty };
 
+}(typeof window !== 'undefined' ? window : this));
+
+/* cache-layers: responsive stacked layers diagram for caching/cache-1 (lesson 14.2). */
+(function (root) {
+  'use strict';
+  var V = root.VIZLIB, C = root.VIZLIB_CAPTIONS;
+
+  /*
+   * Uses semantic HTML/CSS so all six layer labels remain readable at 14px both
+   * in the sticky side column on wide screens and on 375px phones without
+   * horizontal scrolling. Built strictly from the items in caching/cache-1.
+   */
+  V['cache-layers'] = function (u) {
+    var id = u + '-cache-layers';
+    var layers = [
+      ['Browser cache', 'On the user\'s device; Cache-Control and ETag; avoids the network round trip for that one user.'],
+      ['CDN (content delivery network)', 'Edge servers close to users; solves distance for content that is the same for everyone.'],
+      ['Gateway or reverse-proxy cache', 'In front of application servers (load balancer, API gateway, Varnish or NGINX); avoids running application code.'],
+      ['Application (in-process or local) cache', 'Inside process memory; no network hop; exists on one instance and disappears on restart.'],
+      ['Distributed cache', 'Separate shared service (Redis or Memcached); shared by every instance; costs a network hop.'],
+      ['Database cache (buffer pool, query cache)', 'Inside the database; solves disk I/O with recently used pages or query results in memory.']
+    ];
+    var items = '', i;
+    for (i = 0; i < layers.length; i++) {
+      items += '<li><strong class="cl-name">' + layers[i][0] + '</strong><span class="cl-detail">' + layers[i][1] + '</span></li>';
+    }
+    return '<section id="' + id + '" class="cache-layers" aria-labelledby="' + id + '-title">' +
+      '<style>' +
+      '#' + id + '{box-sizing:border-box;color:var(--ink);font-size:14px;line-height:1.22;max-width:100%;overflow-wrap:anywhere;}' +
+      '#' + id + ' *{box-sizing:border-box;min-width:0;}' +
+      '#' + id + ' h4{color:var(--ink);font-size:15px;line-height:1.2;margin:0 0 2px;}' +
+      '#' + id + ' .cl-summary{color:var(--ink-dim);font-size:14px;line-height:1.25;margin:0 0 6px;}' +
+      '#' + id + ' ol{counter-reset:cl-layer;list-style:none;margin:0;padding:0;display:grid;gap:7px;}' +
+      '#' + id + ' li{background:var(--surface);border:1px solid var(--border);border-radius:8px;counter-increment:cl-layer;margin:0;padding:5px 10px 5px 34px;position:relative;}' +
+      '#' + id + ' li:before{background:var(--accent-weak);border-radius:50%;color:var(--accent-ink);content:counter(cl-layer);font-size:14px;font-weight:700;height:20px;left:8px;line-height:20px;position:absolute;text-align:center;top:6px;width:20px;}' +
+      '#' + id + ' li:not(:last-child):after{border-left:2px solid var(--accent);bottom:-4px;content:"";height:3px;left:17px;position:absolute;}' +
+      '#' + id + ' li:not(:last-child) .cl-name:after{border-left:4px solid transparent;border-right:4px solid transparent;border-top:4px solid var(--accent);bottom:-8px;content:"";left:14px;position:absolute;}' +
+      '#' + id + ' .cl-name{color:var(--ink);display:block;font-size:14px;font-weight:600;line-height:1.2;}' +
+      '#' + id + ' .cl-detail{color:var(--ink-dim);display:block;font-size:14px;line-height:1.22;margin-top:1px;}' +
+      '@media (max-width:640px){#' + id + '{font-size:14px;}#' + id + ' li{padding:5px 10px 5px 34px;}#' + id + ' li:before{left:8px;top:6px;}#' + id + ' li:not(:last-child):after{left:17px;}#' + id + ' li:not(:last-child) .cl-name:after{left:14px;}}' +
+      '</style>' +
+      '<h4 id="' + id + '-title">Where caches live: request path layers</h4>' +
+      '<p class="cl-summary">Each layer removes load from a slower layer behind it.</p>' +
+      '<ol>' + items + '</ol>' +
+      '</section>';
+  };
+  C['cache-layers'] = 'Six cache layers from the user\'s device to inside the database. Each removes load from a slower layer behind it; a <b>hit</b> stops the request before it goes further.';
 }(typeof window !== 'undefined' ? window : this));
 
 /* Original learner-controlled models. No clock, network calls, autoplay or claimed capacity benchmark. */
@@ -12889,6 +12949,7 @@ Then I would confirm it with client-side numbers, because all of that is a hypot
         id: 'cache-1',
         part: 'field',
         title: 'Where caches live',
+        viz: 'cache-layers',
         body: `<p>A request can pass through several caches before it ever reaches a database, and each one exists to remove load from a different, slower thing behind it.</p>
 <p><b>Browser cache.</b> The user's own browser stores a response locally, controlled by HTTP headers like <code>Cache-Control</code> and <code>ETag</code>. It solves the round trip to the network entirely - a hit never leaves the device. It only helps that one user, and only for content that is safe to reuse across their own repeated visits.</p>
 <p><b>CDN (content delivery network).</b> A globally distributed set of edge servers, positioned close to users, that cache content on the network's behalf. It solves distance: a user in another country reads from a nearby edge location instead of crossing the ocean to the origin. It is shared across every user near that edge, which is why it works best for content that is the same for everyone - images, scripts, and API responses that do not depend on who is asking.</p>
@@ -20305,7 +20366,7 @@ window.PREP_IO = (function () {
     if (!publicCourse) return;
     var svgs = container.querySelectorAll('svg');
     Array.prototype.forEach.call(svgs, function (svg) {
-      var vb = (svg.getAttribute('viewBox') || '').split(/\s+/), width = Number(vb[2]) || 760, smallest = 14;
+      var vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/), width = Number(vb[2]) || 760, smallest = 14;
       Array.prototype.forEach.call(svg.querySelectorAll('text'), function (text) {
         var size = Number(text.getAttribute('font-size')) || 11;
         if (size > 0) smallest = Math.min(smallest, size);
@@ -20354,7 +20415,7 @@ window.PREP_IO = (function () {
     home.appendChild(txt('h2', null, 'See the mechanism. Test the decision.'));
     home.appendChild(txt('p', 'home-intro', 'Explore machine learning, AI and production systems through diagrams, failure cases and practical work. Skip ahead freely. Your saved progress records practice, not mastery or a credential.'));
     var actions = el('div', 'row'), next = resumeRoute() || nextUnfinished();
-    if (next) { var resume = txt('button', 'btn primary', 'Resume learning'); resume.addEventListener('click', function () { go(next.topic.id, next.section && next.section.id); }); actions.appendChild(resume); }
+    if (next) { var resume = txt('button', 'btn primary', overall() > 0 ? 'Resume learning' : 'Start'); resume.addEventListener('click', function () { go(next.topic.id, next.section && next.section.id); }); actions.appendChild(resume); }
     var practice = txt('button', 'btn', 'Open practical diagnostics'); practice.addEventListener('click', function () { go('coding-drills', 'cdr-diagnostic'); }); actions.appendChild(practice); home.appendChild(actions);
     home.appendChild(txt('h3', null, 'Choose a recommended path'));
     var paths = el('div', 'path-grid'); (C.paths || []).forEach(function (path) {
@@ -20410,6 +20471,22 @@ window.PREP_IO = (function () {
     });
     if (GLOSSARY.length) { var gl = el('div', 'toc'); var ga = el('button', 'ti gl' + (state.view === 'glossary' ? ' cur' : '')); ga.type = 'button'; ga.appendChild(el('span', 't', '<span>Glossary</span>')); ga.addEventListener('click', function () { go('glossary'); }); gl.appendChild(ga); rail.appendChild(gl); }
     var o = overall(); document.getElementById('ring').style.setProperty('--pct', o); document.getElementById('pct').textContent = o + '%';
+    scrollRailToActive(rail);
+  }
+  function scrollRailToActive(rail) {
+    if (!publicCourse || !rail || !rail.querySelector || !rail.getBoundingClientRect) return;
+    var cur = rail.querySelector('.ti.cur');
+    if (!cur || !cur.getBoundingClientRect) return;
+    var rRect = rail.getBoundingClientRect();
+    if (!rRect.height) return;
+    var cRect = cur.getBoundingClientRect(), pad = 12;
+    if (cRect.top < rRect.top + pad || cRect.bottom > rRect.bottom - pad) rail.scrollTop += cRect.top - rRect.top - pad;
+    var activeLesson = rail.querySelector('.si[aria-current="page"]');
+    if (activeLesson && activeLesson.getBoundingClientRect) {
+      var lRect = activeLesson.getBoundingClientRect();
+      if (lRect.top < rRect.top + pad) rail.scrollTop += lRect.top - rRect.top - pad;
+      else if (lRect.bottom > rRect.bottom - pad) rail.scrollTop += lRect.bottom - rRect.bottom + pad;
+    }
   }
   function rememberRoute(route) {
     var parts = String(route || '').split('/'), topicId = parts[0], topic = topicById(topicId);
@@ -20444,6 +20521,98 @@ window.PREP_IO = (function () {
   }
 
   // ---------- book: one view at a time ----------
+  function updateLessonLayout() {
+    if (!publicCourse || !book || !book.querySelector) return;
+    var prose = book.querySelector('.lesson-copy');
+    if (!prose || !prose.querySelector || !prose.classList || !prose.getBoundingClientRect) return;
+    var allViz = prose.querySelectorAll ? prose.querySelectorAll('.cviz') : [];
+    for (var v = 0; v < allViz.length; v++) {
+      if (allViz[v].classList) allViz[v].classList.remove('diagram-primary');
+    }
+    var cviz = null;
+    if (prose.children) {
+      for (var c = 0; c < prose.children.length; c++) {
+        var child = prose.children[c];
+        if (child.classList && child.classList.contains('cviz')) { cviz = child; break; }
+      }
+    }
+    if (!cviz || !cviz.getBoundingClientRect) {
+      prose.classList.remove('has-diagram');
+      prose.classList.remove('diagram-tall');
+      return;
+    }
+    var vw = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 0;
+    var containerW = prose.getBoundingClientRect().width;
+    var gap = Math.min(40, Math.max(24, vw * 0.025));
+    if (vw < 1200 || !containerW || containerW < 360 + gap + 360) {
+      prose.classList.remove('has-diagram');
+      prose.classList.remove('diagram-tall');
+      return;
+    }
+    var sideColW = Math.max(360, Math.min(containerW * 0.44, containerW - gap - 360));
+    var innerColW = sideColW - 32;
+    var svg = cviz.querySelector ? cviz.querySelector('svg') : null;
+    var fits = false;
+    if (svg) {
+      var minW = 0;
+      if (svg.style && svg.style.minWidth) minW = parseFloat(svg.style.minWidth) || 0;
+      if (svg.getAttribute) {
+        var vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/);
+        var vbW = Number(vb[2]) || 0;
+        if (vbW > minW) minW = vbW;
+      }
+      if (window.getComputedStyle) {
+        var cssMin = parseFloat(window.getComputedStyle(svg).minWidth) || 0;
+        if (cssMin > minW) minW = cssMin;
+      }
+      fits = minW > 0 && minW <= innerColW;
+    } else {
+      if (cviz.classList) cviz.classList.add('diagram-primary');
+      prose.classList.add('has-diagram');
+      var overflows = cviz.scrollWidth > cviz.clientWidth + 1;
+      if (!overflows && cviz.querySelectorAll) {
+        var blocks = cviz.querySelectorAll('section, ol, .rag-board, .ai-flow, .ai-grid, table, pre');
+        for (var i = 0; i < blocks.length; i++) {
+          var b = blocks[i];
+          if (b.scrollWidth > b.clientWidth + 1) { overflows = true; break; }
+          if (window.getComputedStyle) {
+            var gtc = window.getComputedStyle(b).gridTemplateColumns;
+            if (gtc && gtc !== 'none') {
+              var tracks = gtc.trim().split(/\s+/);
+              if (tracks.length > 1) {
+                for (var j = 0; j < tracks.length; j++) {
+                  var tw = parseFloat(tracks[j]);
+                  if (tw && tw < 180) { overflows = true; break; }
+                }
+                if (overflows) break;
+              }
+            }
+          }
+        }
+      }
+      fits = !overflows;
+    }
+    if (fits) {
+      if (cviz.classList) cviz.classList.add('diagram-primary');
+      prose.classList.add('has-diagram');
+      if (cviz.scrollWidth > cviz.clientWidth + 1) {
+        if (cviz.classList) cviz.classList.remove('diagram-primary');
+        prose.classList.remove('has-diagram');
+        prose.classList.remove('diagram-tall');
+        return;
+      }
+      var vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
+      var clearance = window.getComputedStyle ? (parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--header-clearance')) || 96) : 96;
+      var availH = vh - clearance - 20;
+      prose.classList.remove('diagram-tall');
+      var fullH = cviz.getBoundingClientRect().height;
+      prose.classList.toggle('diagram-tall', vh > 0 && fullH > availH);
+    } else {
+      if (cviz.classList) cviz.classList.remove('diagram-primary');
+      prose.classList.remove('has-diagram');
+      prose.classList.remove('diagram-tall');
+    }
+  }
   function renderBook() {
     book.innerHTML = '';
     var order = viewOrder(); if (!order.length) { book.appendChild(el('div', 'empty', 'This course has no chapters yet.')); return; }
@@ -20453,7 +20622,7 @@ window.PREP_IO = (function () {
     if (state.view === 'glossary') { book.appendChild(renderGlossary()); book.appendChild(renderNav('glossary')); return; }
     var t = topicById(state.view);
     var n = orderedTopics().indexOf(t) + 1;
-    if (publicCourse) { var lesson = selectedLesson(t); if (lesson) { book.appendChild(renderLesson(t, lesson)); book.appendChild(renderLessonNav(t, lesson)); } return; }
+    if (publicCourse) { var lesson = selectedLesson(t); if (lesson) { book.appendChild(renderLesson(t, lesson)); book.appendChild(renderLessonNav(t, lesson)); if (typeof updateLessonLayout === 'function') updateLessonLayout(); } return; }
     book.appendChild(renderChapter(t, n)); book.appendChild(renderNav(t.id));
   }
   // Public routes retain the chapter/section IDs used by progress and old links.
@@ -20481,17 +20650,29 @@ window.PREP_IO = (function () {
   function renderLesson(topic, lesson) {
     var page = el('article', 'lesson-page'), record = T(topic.id), activity = topic.learn.indexOf(lesson) < 0;
     page.id = 'sec-' + lesson.id;
-    page.appendChild(txt('p', 'lesson-chapter', 'Chapter ' + chapterNumber(topic.id) + ' \u00b7 ' + topic.title));
+    var chapterLine = el('p', 'lesson-chapter');
+    chapterLine.appendChild(txt('span', 'lesson-ch-num', 'Chapter ' + chapterNumber(topic.id)));
+    chapterLine.appendChild(txt('span', 'lesson-ch-title', ' \u00b7 ' + topic.title));
+    if (activity) {
+      var actList = topic.activities || [], actPos = actList.indexOf(lesson) + 1;
+      chapterLine.appendChild(txt('span', 'lesson-ch-pos', ' \u00b7 Practice ' + actPos + ' of ' + actList.length));
+    } else {
+      var learnPos = topic.learn.indexOf(lesson) + 1;
+      chapterLine.appendChild(txt('span', 'lesson-ch-pos', ' \u00b7 ' + learnPos + ' of ' + topic.learn.length));
+    }
+    page.appendChild(chapterLine);
     var heading = txt('h1', null, (activity ? 'Practice: ' : lessonNumber(topic, lesson) + ' ') + lesson.title); heading.id = 'lesson-title-' + lesson.id; page.appendChild(heading);
     page.setAttribute('aria-labelledby', heading.id);
+    var hasLessonViz = !!(lesson.viz && window.VIZLIB && window.VIZLIB[lesson.viz]);
+    var hasOverviewViz = !!(lesson === topic.learn[0] && VIZ[topic.id] && !lesson.viz);
     var prose = el('div', 'prose lesson-copy');
     if (lesson.link && lesson.link.url) prose.appendChild(extLink(lesson.link));
     prose.appendChild(el('div', null, activity ? lesson.prompt : lesson.body));
-    if (lesson.viz && window.VIZLIB && window.VIZLIB[lesson.viz]) {
+    if (hasLessonViz) {
       var diagram = el('figure', 'cviz'); diagram.innerHTML = window.VIZLIB[lesson.viz]('lesson-' + lesson.id) + (window.VIZLIB_CAPTIONS && window.VIZLIB_CAPTIONS[lesson.viz] ? '<figcaption class="cap">' + window.VIZLIB_CAPTIONS[lesson.viz] + '</figcaption>' : '');
       prepareDiagram(diagram, lesson.title); prose.appendChild(diagram);
     }
-    if (lesson === topic.learn[0] && VIZ[topic.id] && !lesson.viz) { var overview = el('figure', 'cviz'); overview.innerHTML = VIZ[topic.id].svg + '<figcaption class="cap">' + VIZ[topic.id].cap + '</figcaption>'; prepareDiagram(overview, lesson.title); prose.appendChild(overview); }
+    if (hasOverviewViz) { var overview = el('figure', 'cviz'); overview.innerHTML = VIZ[topic.id].svg + '<figcaption class="cap">' + VIZ[topic.id].cap + '</figcaption>'; prepareDiagram(overview, lesson.title); prose.appendChild(overview); }
     if (activity && lesson.model) prose.appendChild(el('div', 'worked-answer', lesson.model));
     if (!activity && lesson.deeper) prose.appendChild(el('div', null, lesson.deeper));
     if (!activity && window.PREP_AI_PRACTICE) window.PREP_AI_PRACTICE.mountLesson(prose, lesson.id);
@@ -20895,7 +21076,7 @@ window.PREP_IO = (function () {
   };
   document.addEventListener('click', anchorClickHandler);
   var menuBtn = document.getElementById('menu-btn');
-  var menuClickHandler = function () { var open = document.body.classList.toggle('menu-open'); menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { var first = document.querySelector('#rail button, #rail a'); if (first) first.focus(); } };
+  var menuClickHandler = function () { var open = document.body.classList.toggle('menu-open'); menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { scrollRailToActive(document.getElementById('rail')); var first = document.querySelector('#rail button, #rail a'); if (publicCourse) { var cur = document.querySelector('#rail .ti.cur'); if (cur) { cur.focus({ preventScroll: true }); return; } } if (first) first.focus(); } };
   menuBtn.addEventListener('click', menuClickHandler);
   var escapeHandler = function (ev) { if (ev.key === 'Escape' && document.body.classList.contains('menu-open')) { closeMenu(); menuBtn.focus(); } };
   document.addEventListener('keydown', escapeHandler);
@@ -21165,6 +21346,7 @@ window.PREP_IO = (function () {
   saveButton.addEventListener('click', saveButtonClickHandler);
   migrateButton.addEventListener('click', migrateGuestProgress);
   window.addEventListener('hashchange', hashHandler);
+  window.addEventListener('resize', updateLessonLayout);
   window.addEventListener('online', onlineHandler);
   window.addEventListener('offline', offlineHandler);
   document.addEventListener('visibilitychange', visibilityHandler);
@@ -21186,7 +21368,7 @@ window.PREP_IO = (function () {
     if (cloudUnwatch) { try { cloudUnwatch(); } catch (e) {} cloudUnwatch = null; }
     if (cloudClient) cloudClient.close();
     document.removeEventListener('click', anchorClickHandler); document.removeEventListener('keydown', escapeHandler);
-    window.removeEventListener('hashchange', hashHandler); window.removeEventListener('online', onlineHandler); window.removeEventListener('offline', offlineHandler); document.removeEventListener('visibilitychange', visibilityHandler);
+    window.removeEventListener('hashchange', hashHandler); window.removeEventListener('resize', updateLessonLayout); window.removeEventListener('online', onlineHandler); window.removeEventListener('offline', offlineHandler); document.removeEventListener('visibilitychange', visibilityHandler);
     cloudButton.removeEventListener('click', cloudButtonClickHandler); saveButton.removeEventListener('click', saveButtonClickHandler); migrateButton.removeEventListener('click', migrateGuestProgress);
     exportButton.removeEventListener('click', exportProgress); importButton.removeEventListener('click', importButtonHandler);
     importInput.removeEventListener('change', importChangeHandler); menuBtn.removeEventListener('click', menuClickHandler);
