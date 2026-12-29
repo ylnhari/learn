@@ -8,14 +8,16 @@
   HOW TO ADD A CHARGER:
     1. Append an object to `chargers` with a unique `id` (e.g. "my-stop").
     2. Set `status` to "working", "doubtful", or "closed".
-    3. Fill `checkedOn`, `kw` (number, or null if DC power unlisted),
-       `isAC` (true for AC Type-2), `network`, `app`, `food`, `washroom`,
-       `q` (Google Maps search text or lat,lng), and `note`.
+    3. Fill `checkedDate` (ISO "YYYY-MM-DD", "YYYY-MM", or null if undated),
+       `checkedSource` (where that status/date came from), `kw` (number, or
+       null if DC power unlisted), `isAC` (true for AC Type-2), `network`,
+       `app`, `food`, `washroom`, `q` (Google Maps search text or lat,lng),
+       and `note`.
     4. Add `{ legId, km, planned, stopType, offKm, legNote }` entries
        to `legs` for every route leg this charger serves.
 
   HOW TO RETIRE / MARK A CHARGER CLOSED:
-    - Set `status: "closed"` and update `checkedOn` and `note`.
+    - Set `status: "closed"` and update `checkedDate`, `checkedSource` and `note`.
       Closed chargers still show on strips with a warning, and the
       planner prevents selecting them.
     - To remove a charger completely, delete its entry from `chargers`.
@@ -23,11 +25,18 @@
   HOW TO UPDATE A ROUTE TIME, DISTANCE OR START CHARGE:
     - Edit the matching entry in `legs` (`km`, `driveH`, `startSoc`,
       `summary`, `gap`).
-    - Update `lastChecked` below when you refresh data.
+    - Update `lastChecked` (ISO "YYYY-MM-DD") below when you refresh data.
+
+  MUTABLE vs FIXED DATA SPLIT:
+    - Mutable (re-check regularly): `lastChecked`, `peakWindow`, `routes`
+      times/conditions, `legs`, `chargers`, `apps`, `stays`, `costs`,
+      `sources`, `caveats`.
+    - Fixed reference (rarely changes): `places`, `food`, `drinks` at the
+      bottom of this file (Goa sights, restaurants and local drinks).
 */
 
 window.TRIP_DATA = {
-  lastChecked: "December 2026",
+  lastChecked: "2026-12-28",
   rangeAssumptionKm: 400,
   mealChargeMin: 45,
   topupMin: 30,
@@ -39,12 +48,16 @@ window.TRIP_DATA = {
     "S-FS": 55, "FS-S": 55,
     "N-FS": 90, "FS-N": 90
   },
-  peakSeasonNote: "20 Dec–2 Jan",
+  peakWindow: {
+    startMonth: 12, startDay: 20,
+    endMonth: 1, endDay: 2,
+    label: "20 Dec–2 Jan"
+  },
 
   routes: [
     {
       id: "direct",
-      name: "Straight down NH48",
+      name: "Direct NH48",
       short: "Direct NH48",
       tag: "Fastest · 1 day",
       days: 1,
@@ -294,13 +307,13 @@ window.TRIP_DATA = {
     },
     {
       id: "bhadra",
-      name: "Via Bhadra (River Tern Lodge)",
+      name: "Via Bhadra Tiger Reserve",
       short: "Bhadra",
       tag: "Tiger-reserve lodge · 2 days",
       days: 2,
       nights: 1,
       stopKey: "bhadra",
-      stopLabel: "Bhadra (River Tern Lodge)",
+      stopLabel: "Bhadra Tiger Reserve",
       kmLabel: "677 km",
       calcKm: 677,
       hLabel: "13¾ h",
@@ -460,7 +473,7 @@ window.TRIP_DATA = {
       id: "gok-go-2", title: "Gokarna → Goa (115 km South / 155 km North)", dir: "go", from: "Gokarna, Karnataka", to: "Candolim Beach Road, Candolim, Goa",
       km: 155, driveH: 2.5, defaultDep: 8.5, startSoc: "Leave near full (15A overnight)", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Easy coastal drive up NH66 into Goa (115 km to Colva/South Goa, 155 km to Candolim/North Goa).",
-      gap: "Ankola (Jio-bp) and Karwar (Sterling) are under repair. Hotel Chandrika (WhatsApp) is the working Ankola stop.",
+      gap: "Ankola (Jio-bp) and Karwar (Sterling) are under repair. Hotel Chandrika (see the listing on PlugShare) is the working Ankola stop.",
       via: []
     },
     "gok-bk-1": {
@@ -603,7 +616,7 @@ window.TRIP_DATA = {
     {
       id: "srsh", name: "Statiq, S R S H Fuels, Halenijagallu (NH48)", q: "S R S H Fuels Station, Halenijagallu, Karnataka",
       kw: 120, isAC: false, network: "Statiq", app: "Statiq", food: "No restaurant listed", washroom: false,
-      status: "working", checkedOn: "Late Dec 2026", note: "4.8★ on Statiq (71 ratings).",
+      status: "working", checkedDate: "2026-12", checkedSource: "Statiq", note: "4.8★ on Statiq (71 ratings).",
       legs: [
         { legId: "dir-go-1", km: 56 }, { legId: "dir-bk-1", km: 540 },
         { legId: "smg-go-1", km: 56 }, { legId: "smg-bk-2", km: 250 },
@@ -614,7 +627,7 @@ window.TRIP_DATA = {
     {
       id: "nanj", name: "Charge_in & Zeon, Hotel Sri Nanjundeshwara, Tumakuru (NH48)", q: "Hotel Sri Nanjundeshwara, Kyathasandra, Tumakuru, Karnataka",
       kw: 180, isAC: false, network: "Mahindra Charge_in / Zeon", app: "Mahindra Me4U / Zeon", food: "Veg restaurant", washroom: true,
-      status: "working", checkedOn: "Jul 2026", note: "180 kW ×2 plus a 24 kW Zeon unit.",
+      status: "working", checkedDate: "2026-07", checkedSource: "Report", note: "180 kW ×2 plus a 24 kW Zeon unit.",
       legs: [
         { legId: "dir-go-1", km: 70 }, { legId: "dir-bk-1", km: 526 },
         { legId: "hmp-go-1", km: 70 }, { legId: "hmp-bk-2", km: 278 },
@@ -628,7 +641,7 @@ window.TRIP_DATA = {
     {
       id: "tum", name: "Tata Power, Swathi Delicacy, Tumakuru", q: "Swathi Delicacy, Tumakuru, Karnataka",
       kw: 25, isAC: false, network: "Tata Power", app: "Tata Power EZ Charge", food: "Breakfast restaurant", washroom: true,
-      status: "doubtful", checkedOn: "2026 EV guide", note: "Slow 25 kW breakfast stop; no dated PlugShare check-in.",
+      status: "doubtful", checkedDate: null, checkedSource: "2026 EV guide", note: "Slow 25 kW breakfast stop; no dated PlugShare check-in.",
       legs: [
         { legId: "dir-go-1", km: 70 }, { legId: "dir-bk-1", km: 526 },
         { legId: "smg-go-1", km: 70 }, { legId: "smg-bk-2", km: 236 },
@@ -639,7 +652,7 @@ window.TRIP_DATA = {
     {
       id: "a2b", name: "Zeon × TATA.ev, A2B, Sira (NH48)", q: "A2B Adyar Ananda Bhavan, Tavarekere, Sira, Karnataka",
       kw: 240, isAC: false, network: "Zeon × TATA.ev", app: "Zeon", food: "A2B veg restaurant", washroom: true,
-      status: "doubtful", checkedOn: "Listing only", note: "240 + 180 kW, 4 CCS2 guns; no check-ins found yet.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "240 + 180 kW, 4 CCS2 guns; no check-ins found yet.",
       legs: [
         { legId: "dir-go-1", km: 108 }, { legId: "dir-bk-1", km: 488 },
         { legId: "hmp-go-1", km: 108 }, { legId: "hmp-bk-2", km: 240 },
@@ -650,7 +663,7 @@ window.TRIP_DATA = {
     {
       id: "naivedya", name: "Charge_in, Hotel Naivedya Veg, Sira (NH48)", q: "Hotel Naivedya Veg, Sira, Karnataka",
       kw: 180, isAC: false, network: "Mahindra Charge_in", app: "Mahindra Me4U / Statiq", food: "Naivedya veg restaurant", washroom: true,
-      status: "working", checkedOn: "Late Dec 2026", note: "180 kW ×2; 4.8★ on Statiq (334 ratings).",
+      status: "working", checkedDate: "2026-12", checkedSource: "Statiq", note: "180 kW ×2; 4.8★ on Statiq (334 ratings).",
       legs: [
         { legId: "dir-go-1", km: 110 }, { legId: "dir-bk-1", km: 486 },
         { legId: "hmp-go-1", km: 110 }, { legId: "hmp-bk-2", km: 238 },
@@ -661,7 +674,7 @@ window.TRIP_DATA = {
     {
       id: "sira", name: "Paakashala, Sira", q: "Paakashala, Sira, Karnataka",
       kw: 60, isAC: false, network: "Zeon / Tata Power", app: "Zeon / Tata Power EZ Charge", food: "Paakashala veg restaurant", washroom: true,
-      status: "doubtful", checkedOn: "2026 EV guide", note: "No dated PlugShare check-in.",
+      status: "doubtful", checkedDate: null, checkedSource: "2026 EV guide", note: "No dated PlugShare check-in.",
       legs: [
         { legId: "dir-go-1", km: 120 }, { legId: "dir-bk-1", km: 476 },
         { legId: "hmp-go-1", km: 120 }, { legId: "hmp-bk-2", km: 228 },
@@ -672,7 +685,7 @@ window.TRIP_DATA = {
     {
       id: "aroma", name: "Hotel Aroma Veg, Javagondanahalli (Hiriyur, NH48)", q: "13.8392,76.7392",
       kw: 180, isAC: false, network: "Statiq × TATA.ev", app: "Statiq", food: "Veg restaurant & café", washroom: true,
-      status: "working", checkedOn: "13 Dec 2026", note: "2 CCS2 guns at 180 kW, ₹22/kWh, open 24h; second unit has 2×120 kW. 4.7★ (4,847 Statiq ratings).",
+      status: "working", checkedDate: "2026-12-13", checkedSource: "Statiq", note: "2 CCS2 guns at 180 kW, ₹22/kWh, open 24h; second unit has 2×120 kW. 4.7★ (4,847 Statiq ratings).",
       legs: [
         { legId: "dir-go-1", km: 165, planned: true, stopType: "meal", legNote: "Breakfast + charge" },
         { legId: "dir-bk-1", km: 431, planned: true, stopType: "meal", legNote: "Lunch + charge" },
@@ -687,7 +700,7 @@ window.TRIP_DATA = {
     {
       id: "aromaJbp", name: "Jio-bp Pulse, Hotel Aroma (Hiriyur)", q: "13.8392,76.7392",
       kw: 60, kwApprox: true, isAC: false, network: "Jio-bp Pulse", app: "Jio-bp pulse", food: "Hotel Aroma, same stop", washroom: true,
-      status: "working", checkedOn: "7 Nov 2026", note: "Working backup right at the Aroma stop.",
+      status: "working", checkedDate: "2026-11-07", checkedSource: "Report", note: "Working backup right at the Aroma stop.",
       legs: [
         { legId: "dir-go-1", km: 165, legNote: "Same stop" }, { legId: "dir-bk-1", km: 431, legNote: "Same stop" },
         { legId: "hmp-go-1", km: 165, legNote: "Same stop" }, { legId: "hmp-bk-2", km: 183, legNote: "Same stop" },
@@ -698,7 +711,7 @@ window.TRIP_DATA = {
     {
       id: "aromaCz", name: "ChargeZone, near Ashirwad Grand (Hiriyur)", q: "Ashirwad Grand, Hiriyur, Karnataka",
       kw: 60, isAC: false, network: "ChargeZone", app: "ChargeZone", food: "Ashirwad Grand / Aroma next door", washroom: true,
-      status: "doubtful", checkedOn: "Google listing", note: "4.4★ on Google; also a 30 kW ChargeZone unit at Aroma.",
+      status: "doubtful", checkedDate: null, checkedSource: "Google listing", note: "4.4★ on Google; also a 30 kW ChargeZone unit at Aroma.",
       legs: [
         { legId: "dir-go-1", km: 166 }, { legId: "dir-bk-1", km: 430 },
         { legId: "hmp-go-1", km: 166 }, { legId: "hmp-bk-2", km: 182 },
@@ -709,7 +722,7 @@ window.TRIP_DATA = {
     {
       id: "ctd", name: "Zeon, Mysore Cafe, Chitradurga", q: "Mysore Cafe, Chitradurga, Karnataka",
       kw: 50, isAC: false, network: "Zeon", app: "Zeon", food: "Restaurant (benne dosa)", washroom: true,
-      status: "doubtful", checkedOn: "2026 EV guide", note: "Listed in EV guide & owner blog; no dated PlugShare check-in.",
+      status: "doubtful", checkedDate: null, checkedSource: "2026 EV guide", note: "Listed in EV guide & owner blog; no dated PlugShare check-in.",
       legs: [
         { legId: "dir-go-1", km: 200 }, { legId: "dir-bk-1", km: 396 },
         { legId: "hmp-go-1", km: 200 }, { legId: "hmp-bk-2", km: 148 },
@@ -720,7 +733,7 @@ window.TRIP_DATA = {
     {
       id: "kyzeon", name: "Zeon, Hotel Guruprasad Veg, Kyadigere (Chitradurga)", q: "Hotel Guruprasad Veg, Kyadigere, Chitradurga, Karnataka",
       kw: 120, isAC: false, network: "Zeon", app: "Zeon", food: "Veg restaurant", washroom: true,
-      status: "doubtful", checkedOn: "Listing only", note: "120 kW, 4 guns; no check-ins found yet.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "120 kW, 4 guns; no check-ins found yet.",
       legs: [
         { legId: "dir-go-1", km: 205 }, { legId: "dir-bk-1", km: 391 },
         { legId: "hmp-go-1", km: 205 }, { legId: "hmp-bk-2", km: 143 },
@@ -731,7 +744,7 @@ window.TRIP_DATA = {
     {
       id: "kychin", name: "Charge_in, Kyadigere (Chitradurga, NH48)", q: "Charge_iN Kyadigere, NH48, Chitradurga, Karnataka",
       kw: 180, isAC: false, network: "Mahindra Charge_in", app: "Mahindra Me4U", food: "No restaurant listed", washroom: false,
-      status: "doubtful", checkedOn: "Listing only", note: "On Mahindra station list; no check-ins found.",
+      status: "doubtful", checkedDate: null, checkedSource: "Mahindra station list", note: "On Mahindra station list; no check-ins found.",
       legs: [
         { legId: "dir-go-1", km: 206 }, { legId: "dir-bk-1", km: 390 },
         { legId: "hmp-go-1", km: 206 }, { legId: "hmp-bk-2", km: 142 },
@@ -742,7 +755,7 @@ window.TRIP_DATA = {
     {
       id: "raastha", name: "Raastha Resto Bar, Shamanur (Davanagere, NH48)", q: "Raastha Resto Bar, Shamanur, Davanagere, Karnataka",
       kw: 240, isAC: false, network: "ChargeZone", app: "ChargeZone / Statiq", food: "Restaurant and bar", washroom: true,
-      status: "working", checkedOn: "28 Dec 2026", note: "240 + 120 kW; 4.5★ on Statiq (123 ratings). Check live before committing; Ranebennur ~35 km away is fallback.",
+      status: "working", checkedDate: "2026-12-28", checkedSource: "Statiq", note: "240 + 120 kW; 4.5★ on Statiq (123 ratings). Check live before committing; Ranebennur ~35 km away is fallback.",
       legs: [
         { legId: "dir-go-1", km: 250 }, { legId: "dir-bk-1", km: 346 },
         { legId: "gok-go-1", km: 250, planned: true, stopType: "meal", legNote: "Lunch · charge to 90%+" },
@@ -753,7 +766,7 @@ window.TRIP_DATA = {
     {
       id: "kahaani", name: "ChargeZone, Kahaani The Food Journey, Davanagere (NH48)", q: "Kahaani The Food Journey, NH48 bypass, Davanagere, Karnataka",
       kw: 240, isAC: false, network: "ChargeZone", app: "ChargeZone / Statiq", food: "Kahaani restaurant", washroom: true,
-      status: "working", checkedOn: "Active (Statiq)", note: "240 + 120 kW on NH48 bypass; 4.5★ on Statiq (111 ratings).",
+      status: "working", checkedDate: null, checkedSource: "Statiq", note: "240 + 120 kW on NH48 bypass; 4.5★ on Statiq (111 ratings).",
       legs: [
         { legId: "dir-go-1", km: 252 }, { legId: "dir-bk-1", km: 344 },
         { legId: "gok-go-1", km: 252 }, { legId: "gok-bk-2", km: 242 },
@@ -763,7 +776,7 @@ window.TRIP_DATA = {
     {
       id: "rnbJbp", name: "Jio-bp, Ranebennur", q: "Jio-bp, Ranebennur, Karnataka",
       kw: 60, isAC: false, network: "Jio-bp Pulse", app: "Jio-bp pulse", food: "Fuel station café", washroom: true,
-      status: "doubtful", checkedOn: "2026 EV guide", note: "No dated PlugShare check-in.",
+      status: "doubtful", checkedDate: null, checkedSource: "2026 EV guide", note: "No dated PlugShare check-in.",
       legs: [
         { legId: "dir-go-1", km: 285 }, { legId: "dir-bk-1", km: 311 },
         { legId: "gok-go-1", km: 285, legNote: "Last 60 kW before ghat" }, { legId: "gok-bk-2", km: 209 },
@@ -773,7 +786,7 @@ window.TRIP_DATA = {
     {
       id: "hpShira", name: "HP e-Charge, NH67 Shiraguppi (near Hubballi)", q: "15.36216,75.28720",
       kw: 60, isAC: false, network: "HP e-Charge", app: "HP e-Charge / ionage", food: "Fuel station snacks", washroom: false,
-      status: "working", checkedOn: "2 Aug 2026", note: "Verified working at 60 kW on PlugShare.",
+      status: "working", checkedDate: "2026-08-02", checkedSource: "PlugShare", note: "Verified working at 60 kW on PlugShare.",
       legs: [
         { legId: "dir-go-1", km: 396 }, { legId: "dir-bk-1", km: 200 },
         { legId: "hmp-go-2", km: 150 }, { legId: "hmp-go-2-alt", km: 150 }, { legId: "hmp-bk-1", km: 200 }
@@ -782,7 +795,7 @@ window.TRIP_DATA = {
     {
       id: "shellp", name: "Shell Recharge, Pale, Hubballi (NH48)", q: "Shell petrol pump, Pale, Hubballi, Karnataka",
       kw: 240, isAC: false, network: "Shell Recharge", app: "Shell Recharge / Statiq", food: "Café", washroom: true,
-      status: "working", checkedOn: "Late Dec 2026", note: "4.8★ on Statiq (97 ratings).",
+      status: "working", checkedDate: "2026-12", checkedSource: "Statiq", note: "4.8★ on Statiq (97 ratings).",
       legs: [
         { legId: "dir-go-1", km: 404 }, { legId: "dir-bk-1", km: 192 },
         { legId: "dan-go-1", km: 404 }, { legId: "dan-bk-2", km: 75 }
@@ -791,7 +804,7 @@ window.TRIP_DATA = {
     {
       id: "hub2", name: "Zeon, Ganesh Hotel, Hubballi", q: "Ganesh Hotel, Hubballi, Karnataka",
       kw: 50, isAC: false, network: "Zeon", app: "Zeon", food: "North Karnataka meals", washroom: true,
-      status: "doubtful", checkedOn: "2026 EV guide", note: "No dated PlugShare check-in.",
+      status: "doubtful", checkedDate: null, checkedSource: "2026 EV guide", note: "No dated PlugShare check-in.",
       legs: [
         { legId: "dir-go-1", km: 410 }, { legId: "dir-bk-1", km: 186 },
         { legId: "hmp-go-2", km: 166 }, { legId: "hmp-bk-1", km: 186 },
@@ -801,7 +814,7 @@ window.TRIP_DATA = {
     {
       id: "sai", name: "Sai Ganesh Restaurant, NH48 Adargunchi (Hubballi)", q: "Sai Ganesh Restaurant, NH Service Road, Adargunchi, Hubballi, Karnataka",
       kw: 150, isAC: false, network: "Statiq × Hyundai / ChargeZone", app: "Statiq / ChargeZone", food: "Sai Ganesh restaurant", washroom: true,
-      status: "working", checkedOn: "2 Dec 2026", note: "Open 24/7; 98 PlugShare check-ins, 4.7★ Statiq. ~90 kW/gun reported Oct 2026 (₹25/kWh) plus ChargeZone 150/60/30 kW.",
+      status: "working", checkedDate: "2026-12-02", checkedSource: "PlugShare", note: "Open 24/7; 98 PlugShare check-ins, 4.7★ Statiq. ~90 kW/gun reported Oct 2026 (₹25/kWh) plus ChargeZone 150/60/30 kW.",
       legs: [
         { legId: "dir-go-1", km: 411, planned: true, stopType: "meal", legNote: "Lunch · charge to 95%+" },
         { legId: "dir-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Breakfast + top-up" },
@@ -815,13 +828,13 @@ window.TRIP_DATA = {
     {
       id: "glida", name: "GLIDA, Hotel Hill View, Hubballi (NH67)", q: "GLIDA Hotel Hill View Charging Station, Hubballi, Karnataka",
       kw: 120, isAC: false, network: "GLIDA", app: "GLIDA / Statiq", food: "Hotel Hill View restaurant", washroom: true,
-      status: "doubtful", checkedOn: "Sep 2026 readings", note: "2 guns; no driver reports. Verify exact pin inside the app.",
+      status: "doubtful", checkedDate: "2026-09", checkedSource: "App readings", note: "2 guns; no driver reports. Verify exact pin inside the app.",
       legs: [{ legId: "dan-go-1", km: 412 }, { legId: "dan-bk-2", km: 67 }]
     },
     {
       id: "mishra", name: "Big Mishra Pedha, Hubballi–Dharwad road", q: "15.3944,75.0085",
       kw: 120, isAC: false, network: "Statiq", app: "Statiq", food: "Sweets & snacks", washroom: false,
-      status: "doubtful", checkedOn: "Listing conflict", note: "Statiq lists 120/240 kW; another listing says 30 kW.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing conflict (Statiq vs other)", note: "Statiq lists 120/240 kW; another listing says 30 kW.",
       legs: [
         { legId: "dir-go-1", km: 426 }, { legId: "dir-bk-1", km: 170 },
         { legId: "hmp-go-2", km: 185 }, { legId: "hmp-bk-1", km: 170 }
@@ -830,7 +843,7 @@ window.TRIP_DATA = {
     {
       id: "mugad", name: "Charge_in, Highway Tadka, Mugad (Dharwad–Goa road)", q: "Highway Tadka, Goa Road, Mugad, Dharwad, Karnataka",
       kw: 180, isAC: false, network: "Mahindra Charge_in", app: "Mahindra Me4U / Statiq", food: "Highway Tadka restaurant", washroom: true,
-      status: "working", checkedOn: "Active (Statiq)", note: "180 kW ×2; 4.7★ on Statiq (108 ratings).",
+      status: "working", checkedDate: null, checkedSource: "Statiq", note: "180 kW ×2; 4.7★ on Statiq (108 ratings).",
       legs: [
         { legId: "dir-go-1", km: 436 }, { legId: "dir-bk-1", km: 160 },
         { legId: "hmp-go-2", km: 198 }, { legId: "hmp-bk-1", km: 160 }
@@ -839,7 +852,7 @@ window.TRIP_DATA = {
     {
       id: "swad", name: "Statiq, Swadisht Family Restaurant, Ramnagar (Anmod road)", q: "Swadisht Family Restaurant, NH748, Ramnagar, Joida, Karnataka 581453",
       kw: 240, isAC: false, network: "Statiq", app: "Statiq", food: "Swadisht family restaurant", washroom: true,
-      status: "doubtful", checkedOn: "No dated report", note: "240 + 120 kW; 4.6★ (675 Statiq ratings). Check live before relying on it.",
+      status: "doubtful", checkedDate: null, checkedSource: "Statiq listing (no dated report)", note: "240 + 120 kW; 4.6★ (675 Statiq ratings). Check live before relying on it.",
       legs: [
         { legId: "dir-go-1", km: 486, legNote: "Check live before ghat" },
         { legId: "dir-bk-1", km: 110, legNote: "Check live after ghat" },
@@ -852,13 +865,13 @@ window.TRIP_DATA = {
     {
       id: "haliyal", name: "BPCL, Basarikatti Petroleum, Haliyal", q: "Basarikatti Petroleum BPCL, Haliyal, Karnataka",
       kw: 30, isAC: false, network: "BPCL HelloBPCL", app: "Statiq / HelloBPCL", food: "No restaurant listed", washroom: false,
-      status: "closed", checkedOn: "Statiq status", note: "CLOSED / FAULTED — single gun faulted; driver reviews report dropped sessions.",
+      status: "closed", checkedDate: null, checkedSource: "Statiq status", note: "CLOSED / FAULTED — single gun faulted; driver reviews report dropped sessions.",
       legs: [{ legId: "dan-go-1", km: 454 }, { legId: "dan-bk-2", km: 25 }]
     },
     {
       id: "dandac", name: "HPCL, Ambewadi Road, Dandeli (AC)", q: "HPCL petrol pump, Ambewadi Road, Dandeli, Karnataka",
       kw: 7, isAC: true, network: "HPCL", app: "HPCL", food: "No restaurant listed", washroom: false,
-      status: "doubtful", checkedOn: "Listing only", note: "7 kW AC (Type 2) only — slow overnight use.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "7 kW AC (Type 2) only — slow overnight use.",
       legs: [
         { legId: "dan-go-1", km: 477, legNote: "7 kW AC overnight" },
         { legId: "dan-go-2", km: 2, legNote: "7 kW AC overnight" },
@@ -868,25 +881,25 @@ window.TRIP_DATA = {
     {
       id: "hulik", name: "Statiq, Hotel Anand Vihar, Hulikere (NH50)", q: "Hotel Anand Vihar, Hulikere, Karnataka",
       kw: 60, isAC: false, network: "Statiq", app: "Statiq", food: "Hotel restaurant", washroom: true,
-      status: "doubtful", checkedOn: "Sep 2026 readings", note: "Free in 66% of Statiq readings (18–25 Sep 2026).",
+      status: "doubtful", checkedDate: "2026-09-25", checkedSource: "Statiq readings", note: "Free in 66% of Statiq readings (18–25 Sep 2026).",
       legs: [{ legId: "hmp-go-1", km: 250 }, { legId: "hmp-bk-2", km: 100 }]
     },
     {
       id: "kudlg", name: "Sri Panchamuki fuels, Kudligi (NH50)", q: "Sri Panchamuki fuel station, Kudligi, Karnataka",
       kw: 60, isAC: false, network: "Statiq", app: "Statiq", food: "No restaurant listed", washroom: false,
-      status: "doubtful", checkedOn: "18 Sep 2026", note: "Showed unavailable 18 Sep 2026; check live before stopping.",
+      status: "doubtful", checkedDate: "2026-09-18", checkedSource: "Statiq", note: "Showed unavailable 18 Sep 2026; check live before stopping.",
       legs: [{ legId: "hmp-go-1", km: 272 }, { legId: "hmp-bk-2", km: 76 }]
     },
     {
       id: "maitri", name: "Zeon × TATA.ev, Maitri Heritage, Haravanahalli (NH50)", q: "15.09169,76.35436",
       kw: 120, isAC: false, network: "Zeon × TATA.ev", app: "Zeon", food: "Restaurant, café & play area", washroom: true,
-      status: "doubtful", checkedOn: "VoltRoute listing", note: "4 CCS2 guns, open 24h, ~20 km south of Hosapete; no PlugShare check-ins yet.",
+      status: "doubtful", checkedDate: null, checkedSource: "VoltRoute listing", note: "4 CCS2 guns, open 24h, ~20 km south of Hosapete; no PlugShare check-ins yet.",
       legs: [{ legId: "hmp-go-1", km: 315, legNote: "20 km before Hosapete" }, { legId: "hmp-bk-2", km: 33 }]
     },
     {
       id: "anika", name: "Anika Hyundai, Hosapete", q: "15.25658,76.41839",
       kw: 120, isAC: false, network: "ChargeZone / Statiq", app: "ChargeZone / Statiq", food: "None at showroom; eat in Hosapete", washroom: false,
-      status: "working", checkedOn: "22 Oct 2026", note: "Park outside gate. Drops to 30 kW when shared; showroom chargers may be switched off on Sundays.",
+      status: "working", checkedDate: "2026-10-22", checkedSource: "PlugShare", note: "Park outside gate. Drops to 30 kW when shared; showroom chargers may be switched off on Sundays.",
       legs: [
         { legId: "hmp-go-1", km: 335, planned: true, stopType: "topup", legNote: "Top-up; lunch in Hampi" },
         { legId: "hmp-go-2", km: 13, legNote: "Top-up if needed" },
@@ -898,19 +911,19 @@ window.TRIP_DATA = {
     {
       id: "hsp", name: "ChargeZone, Ballari Road, Hosapete", q: "ChargeZone, Ballari Road, Hosapete, Karnataka",
       kw: null, isAC: false, network: "ChargeZone", app: "ChargeZone", food: "Eat in Hosapete", washroom: false,
-      status: "doubtful", checkedOn: "Operator site", note: "DC charger; kW not specified.",
+      status: "doubtful", checkedDate: null, checkedSource: "Operator site", note: "DC charger; kW not specified.",
       legs: [{ legId: "hmp-go-1", km: 336 }, { legId: "hmp-go-2", km: 14 }, { legId: "hmp-bk-1", km: 321 }]
     },
     {
       id: "hsp2", name: "Hotel Poorvi Residency, Hosapete", q: "Hotel Poorvi Residency, Hosapete, Karnataka",
       kw: null, isAC: false, network: "Directory listing", app: "Check on PlugShare", food: "Hotel restaurant", washroom: true,
-      status: "doubtful", checkedOn: "Directory only", note: "DC charger; kW not specified.",
+      status: "doubtful", checkedDate: null, checkedSource: "Directory listing", note: "DC charger; kW not specified.",
       legs: [{ legId: "hmp-go-1", km: 337 }, { legId: "hmp-go-2", km: 15 }, { legId: "hmp-bk-1", km: 320 }]
     },
     {
       id: "evb", name: "Evolve Back, Kamalapura (Hampi)", q: "Evolve Back, Kamalapura, Hampi, Karnataka",
       kw: 24, isAC: false, network: "Zeon / Sunfuel", app: "Zeon / Statiq", food: "Resort dining", washroom: true,
-      status: "doubtful", checkedOn: "Listing only", note: "24 kW DC + 7.4 kW AC; slow, best for overnight.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "24 kW DC + 7.4 kW AC; slow, best for overnight.",
       legs: [
         { legId: "hmp-go-1", km: 345, offKm: 5, legNote: "Slow / overnight" },
         { legId: "hmp-go-2", km: 3, offKm: 5, legNote: "Slow / overnight" },
@@ -922,16 +935,16 @@ window.TRIP_DATA = {
     {
       id: "yellTp", name: "Tata Power, TSS Super Market, Yellapur", q: "TSS Super Market, Yellapur, Karnataka",
       kw: 25, isAC: false, network: "Tata Power", app: "Tata Power EZ Charge", food: "Supermarket; eat in town", washroom: false,
-      status: "doubtful", checkedOn: "Listing only", note: "Slow 25 kW backup; no recent check-ins.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "Slow 25 kW backup; no recent check-ins.",
       legs: [{ legId: "hmp-go-2-alt", km: 240, legNote: "Slow 25 kW" }]
     },
     {
       id: "chandrika", name: "Hotel Chandrika, Ankola (highway)", q: "14.660529,74.312686",
-      kw: null, isAC: false, network: "VidyutYatraa", app: "WhatsApp “hi” to 6363910290", food: "Pure veg restaurant (4.6★)", washroom: true,
-      status: "working", checkedOn: "6 Nov 2026", note: "Main working stop near Ankola (not rechecked 13 Dec).",
+      kw: null, isAC: false, network: "VidyutYatraa", app: "see the listing on PlugShare", food: "Pure veg restaurant (4.6★)", washroom: true,
+      status: "working", checkedDate: "2026-11-06", checkedSource: "Report", note: "Main working stop near Ankola (not rechecked 13 Dec).",
       legs: [
-        { legId: "hmp-go-2-alt", km: 305, planned: true, stopType: "topup", legNote: "WhatsApp start" },
-        { legId: "gok-go-2", km: 25, planned: true, stopType: "topup", legNote: "Working · WhatsApp" },
+        { legId: "hmp-go-2-alt", km: 305, planned: true, stopType: "topup", legNote: "See listing on PlugShare" },
+        { legId: "gok-go-2", km: 25, planned: true, stopType: "topup", legNote: "Working · see PlugShare" },
         { legId: "gok-bk-1", km: 130, planned: true, stopType: "meal", legNote: "Lunch + charge" },
         { legId: "smg-go-2", km: 202 }, { legId: "smg-bk-1", km: 140 },
         { legId: "bhd-go-2", km: 260, planned: true, stopType: "meal", legNote: "Late lunch / tea" },
@@ -942,7 +955,7 @@ window.TRIP_DATA = {
     {
       id: "ankola", name: "Jio-bp, Hotel Ankola International, Ankola", q: "14.66663,74.3122",
       kw: 60, kwApprox: true, isAC: false, network: "Jio-bp Pulse", app: "Jio-bp pulse", food: "Hotel veg restaurant", washroom: true,
-      status: "closed", checkedOn: "13 Dec 2026", note: "CLOSED / UNDER REPAIR — PlugShare & Open Charge Map mark it down; last good charge 5 Apr 2026.",
+      status: "closed", checkedDate: "2026-12-13", checkedSource: "PlugShare & Open Charge Map", note: "CLOSED / UNDER REPAIR — PlugShare & Open Charge Map mark it down; last good charge 5 Apr 2026.",
       legs: [
         { legId: "hmp-go-2-alt", km: 305 }, { legId: "gok-go-2", km: 25 }, { legId: "gok-bk-1", km: 130 },
         { legId: "smg-go-2", km: 201 }, { legId: "smg-bk-1", km: 141 },
@@ -952,7 +965,7 @@ window.TRIP_DATA = {
     {
       id: "karwarSt", name: "ChargeZone, Sterling Karwar (Sadashivgad)", q: "Sterling Karwar, Sadashivgad, Karwar, Karnataka",
       kw: 180, isAC: false, network: "ChargeZone / Statiq", app: "ChargeZone / Statiq", food: "Resort restaurant", washroom: true,
-      status: "closed", checkedOn: "Dec 2026", note: "CLOSED / UNDER REPAIR — PlugShare & Statiq both show unavailable (listed 60–180 kW).",
+      status: "closed", checkedDate: "2026-12", checkedSource: "PlugShare & Statiq", note: "CLOSED / UNDER REPAIR — PlugShare & Statiq both show unavailable (listed 60–180 kW).",
       legs: [
         { legId: "hmp-go-2-alt", km: 340 }, { legId: "gok-go-2", km: 50 }, { legId: "gok-bk-1", km: 105 },
         { legId: "smg-go-2", km: 237 }, { legId: "smg-bk-1", km: 105 }
@@ -961,7 +974,7 @@ window.TRIP_DATA = {
     {
       id: "polem", name: "HP pump, Polem (Goa border)", q: "14.91657,74.08077",
       kw: null, isAC: false, network: "chargeMOD", app: "chargeMOD", food: "Fuel station; WiFi", washroom: true,
-      status: "working", checkedOn: "23 Sep 2026", note: "Worked Sep 2026 (failed Dec 2025). The Statiq 60 kW unit at the same pump shows faulted.",
+      status: "working", checkedDate: "2026-09-23", checkedSource: "Report", note: "Worked Sep 2026 (failed Dec 2025). The Statiq 60 kW unit at the same pump shows faulted.",
       legs: [
         { legId: "hmp-go-2-alt", km: 360 }, { legId: "gok-go-2", km: 70 }, { legId: "gok-bk-1", km: 85 },
         { legId: "smg-go-2", km: 247 }, { legId: "smg-bk-1", km: 95 },
@@ -972,7 +985,7 @@ window.TRIP_DATA = {
     {
       id: "karki", name: "ChargeZone, Shreekumar Residency, Karki (Honnavar)", q: "Shreekumar Residency, Karki, Honnavar, Karnataka",
       kw: 60, isAC: false, network: "ChargeZone", app: "ChargeZone", food: "Tea only (no restaurant)", washroom: true,
-      status: "working", checkedOn: "21 Nov 2026", note: "4.6★ on Statiq (91 ratings), just north of Honnavar.",
+      status: "working", checkedDate: "2026-11-21", checkedSource: "Statiq", note: "4.6★ on Statiq (91 ratings), just north of Honnavar.",
       legs: [
         { legId: "smg-go-2", km: 164 }, { legId: "smg-bk-1", km: 178 },
         { legId: "cst-go-2", km: 40 }, { legId: "cst-bk-1", km: 180 }
@@ -981,7 +994,7 @@ window.TRIP_DATA = {
     {
       id: "pumerai", name: "Zeon, Hotel Pumerai, NH66 Honnavar", q: "14.29041,74.44618",
       kw: 60, isAC: false, network: "Zeon", app: "Zeon", food: "Restaurant & café", washroom: true,
-      status: "working", checkedOn: "12 Dec 2026", note: "2 CCS2 guns, open 24/7, clean washrooms.",
+      status: "working", checkedDate: "2026-12-12", checkedSource: "Report", note: "2 CCS2 guns, open 24/7, clean washrooms.",
       legs: [
         { legId: "smg-go-2", km: 157, planned: true, stopType: "meal", legNote: "Lunch · ≈60% → 85%" },
         { legId: "smg-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Lunch · ≈55% → 85%" },
@@ -993,7 +1006,7 @@ window.TRIP_DATA = {
     {
       id: "sagarClassic", name: "Zeon, Sagar Classic Restaurant, NH66 Honnavar", q: "Sagar Classic Restaurant and Bar, NH 66, Honnavar, Karnataka",
       kw: 120, isAC: false, network: "Zeon", app: "Zeon", food: "Sagar Classic restaurant", washroom: true,
-      status: "doubtful", checkedOn: "Listing only", note: "2 CCS2 guns opposite LIC; no check-ins found.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "2 CCS2 guns opposite LIC; no check-ins found.",
       legs: [
         { legId: "smg-go-2", km: 154 }, { legId: "smg-bk-1", km: 188 },
         { legId: "cst-go-1", km: 444 }, { legId: "cst-go-2", km: 33 },
@@ -1003,7 +1016,7 @@ window.TRIP_DATA = {
     {
       id: "sirsi", name: "Tata Power, TSS market, Sirsi", q: "TSS Super Market, Sirsi, Karnataka",
       kw: 30, isAC: false, network: "Tata Power", app: "Tata Power EZ Charge", food: "Store; eat in Sirsi town", washroom: true,
-      status: "doubtful", checkedOn: "Listing only", note: "Slow 30 kW backup.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "Slow 30 kW backup.",
       legs: [
         { legId: "gok-go-1", km: 394 }, { legId: "gok-bk-2", km: 100 },
         { legId: "bhd-go-2", km: 175 }, { legId: "bhd-bk-1", km: 215 }
@@ -1012,7 +1025,7 @@ window.TRIP_DATA = {
     {
       id: "sirsi2", name: "EV Mithra, near Nayara pump, Sirsi", q: "Nayara petrol pump, Sirsi, Karnataka",
       kw: 30, isAC: false, network: "Statiq", app: "Statiq", food: "Eat in Sirsi town", washroom: false,
-      status: "doubtful", checkedOn: "Listing only", note: "Slow 30 kW backup.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "Slow 30 kW backup.",
       legs: [
         { legId: "gok-go-1", km: 395 }, { legId: "gok-bk-2", km: 101 },
         { legId: "bhd-go-2", km: 176 }, { legId: "bhd-bk-1", km: 216 }
@@ -1021,7 +1034,7 @@ window.TRIP_DATA = {
     {
       id: "aradhya", name: "Zeon, Aradhya Rashtrakuta, Sagara", q: "Aradhya Rashtrakuta Veg Restaurant, Sagara, Karnataka",
       kw: 120, isAC: false, network: "Zeon", app: "Zeon", food: "Veg restaurant", washroom: true,
-      status: "doubtful", checkedOn: "Opened May 2026", note: "No check-ins found yet; useful buffer near Jog Falls.",
+      status: "doubtful", checkedDate: "2026-05", checkedSource: "Opening note (no check-ins)", note: "No check-ins found yet; useful buffer near Jog Falls.",
       legs: [
         { legId: "smg-go-2", km: 67 }, { legId: "smg-bk-1", km: 275, legNote: "Stop if below 35%" },
         { legId: "cst-go-1", km: 358 }, { legId: "cst-bk-2", km: 122 }
@@ -1030,7 +1043,7 @@ window.TRIP_DATA = {
     {
       id: "sag", name: "Jio-bp, Hotel Sagar Residency, Sagara", q: "Hotel Sagar Residency, Sagara, Karnataka",
       kw: null, isAC: false, network: "Jio-bp", app: "Jio-bp pulse", food: "Hotel restaurant", washroom: true,
-      status: "doubtful", checkedOn: "Owner reports", note: "Queues reported; backup at Shreekumar Residency, Karki (60 kW).",
+      status: "doubtful", checkedDate: null, checkedSource: "Owner reports", note: "Queues reported; backup at Shreekumar Residency, Karki (60 kW).",
       legs: [
         { legId: "smg-go-2", km: 70 }, { legId: "smg-bk-1", km: 278 },
         { legId: "cst-go-1", km: 355 }, { legId: "cst-bk-2", km: 125 }
@@ -1039,7 +1052,7 @@ window.TRIP_DATA = {
     {
       id: "kimmane", name: "Kimmane Golf Resort, Sagar Road, Shivamogga", q: "Kimmane Golf Resort, Shivamogga, Karnataka",
       kw: 60, isAC: false, network: "Zeon / Statiq", app: "Zeon / Statiq", food: "Resort restaurant", washroom: true,
-      status: "doubtful", checkedOn: "2026 EV guide", note: "Not listed on PlugShare.",
+      status: "doubtful", checkedDate: null, checkedSource: "2026 EV guide", note: "Not listed on PlugShare.",
       legs: [
         { legId: "smg-go-2", km: 12, offKm: 3 },
         { legId: "smg-bk-1", km: 330, offKm: 3 },
@@ -1051,7 +1064,7 @@ window.TRIP_DATA = {
     {
       id: "fern", name: "Zeon & Relux, Harsha The Fern, Shivamogga", q: "Harsha The Fern, Sagara Road, Shivamogga, Karnataka",
       kw: 120, isAC: false, network: "Zeon / Relux", app: "Zeon / Relux", food: "Hotel restaurant", washroom: true,
-      status: "doubtful", checkedOn: "Dec 2025 note", note: "Relux 4.6★ on Google; 120 kW sometimes runs at 60 (tripped Dec 2025). An older directory shows a Tata Power 30 kW unit here closed.",
+      status: "doubtful", checkedDate: "2025-12", checkedSource: "Owner note / Google", note: "Relux 4.6★ on Google; 120 kW sometimes runs at 60 (tripped Dec 2025). An older directory shows a Tata Power 30 kW unit here closed.",
       legs: [
         { legId: "smg-go-2", km: 4, planned: true, stopType: "topup", legNote: "Top up to 100%" },
         { legId: "smg-bk-1", km: 338, planned: true, stopType: "topup", legNote: "Top-up · ≈40% → 90%" },
@@ -1062,7 +1075,7 @@ window.TRIP_DATA = {
     {
       id: "rahul", name: "ChargeZone, Rahul Hyundai, Shivamogga", q: "Rahul Hyundai, Shankar Mutt Road, Shivamogga, Karnataka",
       kw: 120, isAC: false, network: "ChargeZone", app: "ChargeZone / Statiq", food: "No restaurant listed", washroom: false,
-      status: "working", checkedOn: "Sep 2026 readings", note: "4.4★ on Statiq (34); guns reach outside showroom after hours.",
+      status: "working", checkedDate: "2026-09", checkedSource: "Statiq readings", note: "4.4★ on Statiq (34); guns reach outside showroom after hours.",
       legs: [
         { legId: "smg-go-1", km: 304 },
         { legId: "smg-go-2", km: 2 },
@@ -1077,7 +1090,7 @@ window.TRIP_DATA = {
     {
       id: "smgCz", name: "ChargeZone, Hyundai service centre, Sulebailu", q: "Hyundai Service Centre, Sulebailu, Shivamogga, Karnataka",
       kw: 60, isAC: false, network: "ChargeZone", app: "ChargeZone", food: "None at service centre", washroom: false,
-      status: "working", checkedOn: "11 Oct 2026", note: "18 PlugShare check-ins; park outside gate.",
+      status: "working", checkedDate: "2026-10-11", checkedSource: "PlugShare", note: "18 PlugShare check-ins; park outside gate.",
       legs: [
         { legId: "smg-go-1", km: 301, offKm: 1 },
         { legId: "smg-go-2", km: 5, offKm: 1 },
@@ -1090,7 +1103,7 @@ window.TRIP_DATA = {
     {
       id: "mahindra", name: "Mahindra Charge_in, Mahanth Motors, Shivamogga", q: "Mahindra Mahanth Motors - SUV & Commercial Vehicle Showroom, Shivamogga",
       kw: 180, isAC: false, network: "Mahindra Charge_in", app: "Mahindra Me4U", food: "None at showroom; eat in town", washroom: false,
-      status: "doubtful", checkedOn: "PlugShare listing", note: "2 CCS2 guns, ₹24/kWh, open 24/7; check car compatibility in Me4U.",
+      status: "doubtful", checkedDate: null, checkedSource: "PlugShare listing", note: "2 CCS2 guns, ₹24/kWh, open 24/7; check car compatibility in Me4U.",
       legs: [
         { legId: "smg-go-1", km: 300 },
         { legId: "smg-go-2", km: 6 },
@@ -1105,13 +1118,13 @@ window.TRIP_DATA = {
     {
       id: "tarik", name: "BPCL, BH Road, Tarikere", q: "BPCL petrol pump, BH Road, Tarikere, Karnataka",
       kw: 60, isAC: false, network: "BPCL HelloBPCL", app: "BPCL HelloBPCL", food: "No restaurant listed", washroom: false,
-      status: "doubtful", checkedOn: "Govt registry only", note: "In government charger registry only; no driver reports.",
+      status: "doubtful", checkedDate: null, checkedSource: "Govt registry only", note: "In government charger registry only; no driver reports.",
       legs: [{ legId: "smg-go-1", km: 264 }, { legId: "smg-bk-2", km: 42 }]
     },
     {
       id: "birur", name: "Tecell, IOCL pump, Birur", q: "IOCL petrol pump, Ajjampura Road, Birur, Karnataka",
       kw: 60, isAC: false, network: "Statiq", app: "Statiq", food: "No restaurant listed", washroom: true,
-      status: "doubtful", checkedOn: "7 Dec 2026", note: "Charged 7 Dec 2026; only 1 gun worked in Nov at 20–30 kW.",
+      status: "doubtful", checkedDate: "2026-12-07", checkedSource: "Report", note: "Charged 7 Dec 2026; only 1 gun worked in Nov at 20–30 kW.",
       legs: [
         { legId: "smg-go-1", km: 241 }, { legId: "smg-bk-2", km: 65 },
         { legId: "cst-go-1", km: 241 }, { legId: "cst-bk-2", km: 239 }
@@ -1120,7 +1133,7 @@ window.TRIP_DATA = {
     {
       id: "tipIocl", name: "Indian Oil, Tiptur (Channarayapatna road)", q: "Indian Oil petrol pump, Channarayapatna Road, Tiptur, Karnataka",
       kw: 30, isAC: false, network: "IOCL e-Charge", app: "IOCL e-Charge", food: "Fuel station snacks", washroom: false,
-      status: "working", checkedOn: "2 Oct 2026", note: "Slow 30 kW; use gun B.",
+      status: "working", checkedDate: "2026-10-02", checkedSource: "Report", note: "Slow 30 kW; use gun B.",
       legs: [
         { legId: "smg-go-1", km: 173 }, { legId: "smg-bk-2", km: 133 },
         { legId: "bhd-go-1", km: 172 }, { legId: "bhd-bk-2", km: 113 },
@@ -1130,7 +1143,7 @@ window.TRIP_DATA = {
     {
       id: "tipTp", name: "Tata Power, Sree Auto, Tiptur", q: "Sree Auto, Tiptur, Karnataka",
       kw: 30, isAC: false, network: "Tata Power", app: "Tata Power EZ Charge", food: "Eat in Tiptur town", washroom: false,
-      status: "doubtful", checkedOn: "Jun 2025", note: "Slow 30 kW; older check-in.",
+      status: "doubtful", checkedDate: "2025-06", checkedSource: "Older check-in", note: "Slow 30 kW; older check-in.",
       legs: [
         { legId: "smg-go-1", km: 172 }, { legId: "smg-bk-2", km: 134 },
         { legId: "bhd-go-1", km: 173 }, { legId: "bhd-bk-2", km: 114 },
@@ -1140,7 +1153,7 @@ window.TRIP_DATA = {
     {
       id: "ktc", name: "Zeon, KTC Hotel, Kibbanahalli Cross", q: "KTC Hotel Pure Veg, Seegepalya, Karnataka",
       kw: 60, isAC: false, network: "Zeon", app: "Zeon", food: "Pure veg (good breakfast)", washroom: true,
-      status: "working", checkedOn: "2 Oct 2026", note: "33 PlugShare check-ins, 4.4★ Google; dual-gun 60 kW.",
+      status: "working", checkedDate: "2026-10-02", checkedSource: "PlugShare", note: "33 PlugShare check-ins, 4.4★ Google; dual-gun 60 kW.",
       legs: [
         { legId: "smg-go-1", km: 138, planned: true, stopType: "meal", legNote: "Optional meal + top-up" },
         { legId: "smg-bk-2", km: 168, planned: true, stopType: "meal", legNote: "Lunch · ≈60% → 80%" },
@@ -1153,37 +1166,37 @@ window.TRIP_DATA = {
     {
       id: "fairfieldBen", name: "Statiq, Fairfield by Marriott, Benaulim", q: "Fairfield by Marriott, Benaulim, Goa",
       kw: 30, isAC: false, network: "Statiq", app: "Statiq", food: "Hotel restaurant", washroom: true,
-      status: "doubtful", checkedOn: "13 Dec 2026", note: "Free on Statiq 13 Dec 2026 (4.85★); South Goa backup.",
+      status: "doubtful", checkedDate: "2026-12-13", checkedSource: "Statiq", note: "Free on Statiq 13 Dec 2026 (4.85★); South Goa backup.",
       legs: [{ legId: "in-goa", km: 2, offKm: 1 }]
     },
     {
       id: "itcGoa", name: "Statiq, ITC Grand Goa, Cansaulim", q: "ITC Grand Goa, Cansaulim, Goa",
       kw: 240, isAC: false, network: "Statiq", app: "Statiq", food: "Resort restaurants", washroom: true,
-      status: "doubtful", checkedOn: "13 Dec 2026", note: "Free on Statiq 13 Dec 2026; fastest unit listed in Goa.",
+      status: "doubtful", checkedDate: "2026-12-13", checkedSource: "Statiq", note: "Free on Statiq 13 Dec 2026; fastest unit listed in Goa.",
       legs: [{ legId: "in-goa", km: 15, planned: true, stopType: "topup", offKm: 4 }]
     },
     {
       id: "glidaVerna", name: "GLIDA, Audi Goa, Verna", q: "Audi Goa, Verna, Goa",
       kw: 120, isAC: false, network: "GLIDA", app: "GLIDA", food: "Cafés on Verna highway", washroom: true,
-      status: "doubtful", checkedOn: "Listing only", note: "No dated check-in.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "No dated check-in.",
       legs: [{ legId: "in-goa", km: 20 }]
     },
     {
       id: "bloom", name: "Tata Power, Bloom Rooms, Candolim", q: "Bloom Rooms Candolim, Gaura Waddo, Calangute, Goa",
       kw: 60, isAC: false, network: "Tata Power", app: "Tata Power EZ Charge", food: "No restaurant listed", washroom: false,
-      status: "doubtful", checkedOn: "Govt registry only", note: "Registry listing only.",
+      status: "doubtful", checkedDate: null, checkedSource: "Govt registry only", note: "Registry listing only.",
       legs: [{ legId: "in-goa", km: 38 }, { legId: "smg-go-2", km: 342 }, { legId: "smg-bk-1", km: 0 }]
     },
     {
       id: "leMer", name: "ChargeZone, Le Méridien, Calangute", q: "Le Méridien Goa, Aguada Siolim Road, Calangute, Goa",
       kw: null, isAC: false, network: "ChargeZone", app: "ChargeZone", food: "Hotel restaurants", washroom: true,
-      status: "doubtful", checkedOn: "Statiq listing", note: "4.8★ on Statiq; kW unlisted.",
+      status: "doubtful", checkedDate: null, checkedSource: "Statiq listing", note: "4.8★ on Statiq; kW unlisted.",
       legs: [{ legId: "in-goa", km: 41, planned: true, stopType: "topup", offKm: 3 }, { legId: "smg-go-2", km: 342 }, { legId: "smg-bk-1", km: 0 }]
     },
     {
       id: "westin", name: "Statiq, The Westin Goa, Anjuna", q: "The Westin Goa, Anjuna, Goa",
       kw: 60, isAC: false, network: "Statiq", app: "Statiq", food: "Hotel restaurants", washroom: true,
-      status: "doubtful", checkedOn: "Listing only", note: "North Goa backup.",
+      status: "doubtful", checkedDate: null, checkedSource: "Listing only", note: "North Goa backup.",
       legs: [{ legId: "in-goa", km: 45, offKm: 8 }]
     }
   ],
@@ -1199,7 +1212,7 @@ window.TRIP_DATA = {
     ["Relux", "Harsha The Fern, Shivamogga (with Zeon)", "In app", "Backup app for The Fern."],
     ["Shell Recharge", "Shell Pale, Hubballi (240 kW)", "In app (also on Statiq)", "Fast NH48 backup."],
     ["GLIDA", "Audi Goa Verna (120 kW), Hotel Hill View Hubballi (120 kW)", "In app", "Backup app."],
-    ["VidyutYatraa", "Hotel Chandrika, Ankola", "WhatsApp “hi” to 6363910290", "No app download needed — key working Ankola stop."],
+    ["VidyutYatraa", "Hotel Chandrika, Ankola", "see the listing on PlugShare", "No app download needed — key working Ankola stop."],
     ["HP e-Charge / IOCL e-Charge / BPCL HelloBPCL / chargeMOD", "Shiraguppi, Tiptur, Tarikere & Polem (Goa border)", "In each app", "Install only if you want every coastal/highway fallback."]
   ],
 
@@ -1262,6 +1275,7 @@ window.TRIP_DATA = {
     }
   },
 
+  /* ── Fixed reference data (rarely changes): Goa sights, food & drinks ── */
   places: [
     { id: "p-aguada", n: "Fort Aguada & lighthouse", a: "N", zone: "N", loc: "Candolim", t: "fort", easy: false, pa: 50, durMin: 90, bestWin: [7, 10.5], hrs: "Go before 10 am", note: "17th-century fort and 1864 lighthouse overlooking the sea.", q: "Fort Aguada, Candolim, Goa" },
     { id: "p-sinq", n: "Sinquerim beach", a: "N", zone: "N", loc: "Candolim", t: "beach", easy: true, pa: 0, durMin: 75, isSunset: true, hrs: "Sunset (~5–6:15 pm)", note: "Quieter south end of the Candolim strip.", q: "Sinquerim Beach, Goa" },
@@ -1334,7 +1348,7 @@ window.TRIP_DATA = {
     { id: "f-gunp", n: "Gunpowder", a: "N", loc: "Assagao", pa: 800, durMin: 90, openH: 12, closeH: 23, hrs: "Lunch & dinner · book ahead", ord: "Malabar parotta, Kerala mutton curry, egg appam", note: "South Indian coastal food in a bungalow garden.", q: "Gunpowder, Assagao, Goa" },
     { id: "f-bomras", n: "Bomra’s", a: "N", loc: "Anjuna", pa: 1500, durMin: 105, openH: 13, closeH: 23, hrs: "1–11 pm · closed Wed", ord: "Tea-leaf salad, prawn curry rice, coconut panna cotta", note: "Burmese dishes on a shaded terrace.", q: "Bomra's, Anjuna, Goa" },
     { id: "f-vinayak", n: "Vinayak Family Restaurant", a: "N", loc: "Assagao", pa: 500, durMin: 75, openH: 12.25, closeH: 23, hrs: "12:15–4:30, 7:15–11 · closed Thu", ord: "Goan fish thali, crab masala, seradura", note: "Home-style Goan favourite.", q: "Vinayak Family Restaurant, Assagao, Goa" },
-    { id: "f-thal", n: "Thalassa", a: "N", loc: "Vagator", pa: 1500, durMin: 120, openH: 12, closeH: 23, isDinner: true, hrs: "Book sunset table", ord: "Greek mezze, grilled seafood", note: "Cliffside Greek food over Ozran beach.", q: "Thalassa, Vagator, Goa" },
+    { id: "f-thal", n: "Thalassa", a: "N", loc: "Siolim", pa: 1500, durMin: 120, openH: 12, closeH: 23, isDinner: true, hrs: "Book sunset table", ord: "Greek mezze, grilled seafood", note: "Greek restaurant (likely Siolim — verify current location before going).", q: "Thalassa, Siolim, Goa" },
     { id: "f-artjuna", n: "Artjuna", a: "N", loc: "Anjuna", pa: 500, durMin: 60, openH: 7, closeH: 22.5, hrs: "7 am–10:30 pm", ord: "Humshuka, smoothie bowls, egg croissant", note: "Garden café with kids' play area.", q: "Artjuna, Anjuna, Goa" },
     { id: "f-baba", n: "Baba au Rhum", a: "N", loc: "Badem, Vagator", pa: 600, durMin: 60, openH: 9, closeH: 21.5, hrs: "9 am–9:30 pm · closed Wed", ord: "Salted-caramel pancakes, pain au chocolat, pizza", note: "French bakery-café in a quiet garden.", q: "Baba au Rhum, Badem, Vagator, Goa" },
     { id: "f-chocol", n: "Cafe Chocolatti", a: "N", loc: "Candolim", pa: 400, durMin: 60, openH: 9, closeH: 19, hrs: "9 am–7 pm", ord: "Akuri on toast, pancakes, hot chocolate", note: "Garden breakfast café on Fort Aguada road.", q: "Cafe Chocolatti, Candolim, Goa" },
@@ -1394,11 +1408,10 @@ window.TRIP_DATA = {
   ],
 
   costs: {
-    tollsOneWay: { lo: 600, hi: 900, note: "Published estimates differ" },
+    tollsOneWay: { lo: 600, hi: 900, note: "NH48 estimate — published figures differ" },
     evPerKwh: { lo: 18, hi: 26 },
     evRefKm: 621,
     evRefKwh: { lo: 100, hi: 120 },
-    evRefCostOneWay: { lo: 2000, hi: 3000 },
     roadFoodPerMeal: { lo: 150, hi: 400, note: "Estimate" },
     goaFoodPerMeal: {
       local: { label: "Local / thali", lo: 150, hi: 350 },
@@ -1436,6 +1449,6 @@ window.TRIP_DATA = {
     "Road conditions are seasonal. Anmod, Chorla, Gersoppa and Yellapur–Ankola ghats can deteriorate rapidly during and after monsoon.",
     "Jog Falls and Goa's forest waterfalls run thin by late December. Galgibaga turtle nests are fenced, with hatchlings usually emerging mid-January. Urrak is seasonal (March–May).",
     "Road food (₹150–400/person/meal) and Shivamogga stays (₹1,500–4,000/room/night) are rough estimates with no single published source — check before booking.",
-    "Peak year-end dates (20 Dec–2 Jan) push Goa rates to 2–3× and Gokarna to ~2×. Following the Dec 2025 Arpora club fire, North Goa restricted fireworks at hotels, shacks and clubs — verify current local rules if visiting for New Year's Eve."
+    "Peak year-end dates ({PEAK_WINDOW}) push Goa rates to 2–3× and Gokarna to ~2×. Following the Dec 2025 Arpora club fire, North Goa restricted fireworks at hotels, shacks and clubs — verify current local rules if visiting for New Year's Eve."
   ]
 };

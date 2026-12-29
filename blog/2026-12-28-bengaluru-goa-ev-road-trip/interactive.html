@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bengaluru to Goa EV Trip Planner</title>
-<meta name="description" content="Build a custom Bengaluru to Goa EV road trip: pick dates, routes both ways, working fast chargers, per-night stays and Goa stops, view a live timeline with Google Maps links, and download or share your plan.">
+<meta name="description" content="Build a custom Bengaluru to Goa EV road trip: pick dates, car range, routes both ways, working fast chargers with backups, per-night stays and Goa stops, view a live timeline with Google Maps links, and download or share your plan.">
 <meta name="author" content="ylnhari">
 <meta property="og:title" content="Bengaluru to Goa EV Trip Planner">
-<meta property="og:description" content="Full interactive EV trip planner for Bengaluru to Goa with km-by-km charger strips, per-night stays, Goa sights & food, live timeline, cost ranges, download, print and share.">
+<meta property="og:description" content="Interactive EV trip planner for Bengaluru to Goa with km-by-km charger strips, backups, range gap warnings, per-night stays, Goa sights & food, live timeline, budget breakdown, download, print and share.">
 <meta property="og:image" content="https://raw.githubusercontent.com/ylnhari/learn/main/blog/2026-12-28-bengaluru-goa-ev-road-trip/images/cover.png">
 <link rel="stylesheet" href="../../assets/site.css">
 <script src="../../assets/site.js"></script>
@@ -43,7 +43,7 @@
   --bad: #b4232c;  --bad-bg: #fdebec; --bad-bd: #df8288;
 
   --shadow-sm: 0 1px 2px rgba(20,25,35,0.05);
-  --shadow-md: 0 8px 24px rgba(20,25,35,0.09);
+  --shadow-md: 0 8px 24px rgba(20,25,35,0.12);
   --r-sm: 8px; --r-md: 14px; --r-lg: 20px;
   --f-display: var(--site-f-display, "Bricolage Grotesque", system-ui, sans-serif);
   --f-body: var(--site-f-body, "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif);
@@ -66,7 +66,7 @@
     --warn: #f5ba5e; --warn-bg: #362610;
     --bad: #ff8a90;  --bad-bg: #38181b; --bad-bd: #8a363c;
     --shadow-sm: 0 1px 2px rgba(0,0,0,0.28);
-    --shadow-md: 0 10px 28px rgba(0,0,0,0.4);
+    --shadow-md: 0 10px 28px rgba(0,0,0,0.45);
   }
 }
 
@@ -85,11 +85,12 @@
   --warn: #f5ba5e; --warn-bg: #362610;
   --bad: #ff8a90;  --bad-bg: #38181b; --bad-bd: #8a363c;
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.28);
-  --shadow-md: 0 10px 28px rgba(0,0,0,0.4);
+  --shadow-md: 0 10px 28px rgba(0,0,0,0.45);
 }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--site-bar-h, 0px) + 64px); }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--site-bar-h, 0px) + 68px); }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 15px/1.55 var(--f-body); overflow-x: clip; -webkit-font-smoothing: antialiased;
@@ -103,35 +104,29 @@ button, select, input, textarea { font: inherit; color: inherit; }
 
 .wrap { width: 100%; max-width: var(--site-max-w, none); margin: 0 auto; padding-inline: var(--site-gutter, clamp(14px, 2.5vw, 40px)); }
 
-/* Hero */
+/* Hero — calm, focused, no tool-detail KPI tiles */
 .hero {
   background:
-    radial-gradient(90% 120% at 88% 0%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 58%),
-    radial-gradient(60% 90% at 10% 100%, color-mix(in srgb, var(--warm) 10%, transparent) 0%, transparent 60%),
+    radial-gradient(90% 120% at 88% 0%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 58%),
+    radial-gradient(60% 90% at 10% 100%, color-mix(in srgb, var(--warm) 9%, transparent) 0%, transparent 60%),
     var(--surface);
   border-bottom: 1px solid var(--line);
-  padding-block: clamp(20px, 3.2vw, 40px) clamp(16px, 2.4vw, 28px);
+  padding-block: clamp(20px, 3vw, 36px) clamp(16px, 2.4vw, 26px);
 }
-.hero-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 38px); align-items: center; }
+.hero-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .eyebrow {
   display: inline-flex; align-items: center; gap: 6px;
   font-family: var(--f-mono); font-size: 11.5px; font-weight: 600;
-  color: var(--accent); background: var(--accent-soft); padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+  color: var(--accent); background: var(--accent-soft); padding: 5px 11px; border-radius: 999px;
 }
-.hero h1 { font-size: clamp(26px, 4.4vw, 44px); font-weight: 800; line-height: 1.07; }
-.hero .dek { margin-top: 9px; font-size: clamp(14.5px, 1.4vw, 17px); color: var(--muted); max-width: 60ch; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.hero-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-.hkpi { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 11px 13px; }
-.hkpi .k { font-family: var(--f-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.hkpi .v { font-family: var(--f-display); font-size: clamp(18px, 2vw, 23px); font-weight: 700; margin-top: 2px; }
-.hkpi .s { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
-@media (max-width: 860px) { .hero-grid { grid-template-columns: minmax(0, 1fr); } }
+.hero h1 { font-size: clamp(26px, 4.4vw, 42px); font-weight: 800; line-height: 1.07; }
+.hero .dek { margin-top: 9px; font-size: clamp(14.5px, 1.4vw, 17px); color: var(--muted); max-width: 66ch; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
-/* Buttons */
+/* Buttons — 44px minimum tap target */
 .btn-primary, .btn-ghost {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 38px; padding: 7px 14px; border-radius: 999px;
+  min-height: 44px; min-width: 44px; padding: 8px 16px; border-radius: 999px;
   font-weight: 600; font-size: 13.5px; border: 1px solid transparent; cursor: pointer;
   transition: background 0.14s, border-color 0.14s; white-space: nowrap;
 }
@@ -139,66 +134,103 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .btn-primary:hover { background: var(--accent-hover); text-decoration: none; }
 .btn-ghost { background: var(--surface-2); color: var(--ink); border-color: var(--line); }
 .btn-ghost:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
-.btn-sm { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+.btn-sm { min-height: 44px; padding: 6px 12px; font-size: 12.5px; }
 .btn-danger { background: var(--bad-bg); color: var(--bad); border-color: var(--bad-bd); }
 
 /* Subnav */
 .subnav {
   position: sticky; top: var(--site-bar-h, 0px); z-index: 900;
-  background: color-mix(in srgb, var(--surface) 93%, transparent);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
-.subnav-inner { display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-block: 7px; }
+.subnav-inner { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-block: 6px; }
 .subnav-inner::-webkit-scrollbar { display: none; }
 .subnav a {
-  flex: none; white-space: nowrap; padding: 6px 12px; border-radius: 999px;
+  flex: none; white-space: nowrap; min-height: 44px; padding: 0 13px; border-radius: 999px;
+  display: inline-flex; align-items: center;
   font-size: 13px; font-weight: 600; color: var(--muted); border: 1px solid transparent;
 }
 .subnav a:hover { color: var(--ink); background: var(--surface-2); text-decoration: none; }
 .subnav a.active { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 
 /* Sections */
-section.sec { padding-block: clamp(22px, 3.4vw, 40px); border-bottom: 1px solid var(--line); }
+section.sec { padding-block: clamp(22px, 3.2vw, 38px); border-bottom: 1px solid var(--line); }
 section.sec:last-of-type { border-bottom: 0; }
+.step-kicker {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--f-mono); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--accent); margin-bottom: 4px;
+}
 .sec-head { margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; }
 .sec-head h2 { font-size: clamp(21px, 2.7vw, 30px); font-weight: 700; }
 .sec-head p { color: var(--muted); margin-top: 4px; max-width: 70ch; font-size: 14px; }
 
-/* Setup card — wider columns so selects never clip at 1440px */
+/* Setup card */
 .setup-card {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
-  padding: clamp(14px, 2vw, 20px); box-shadow: var(--shadow-sm); margin-bottom: 14px;
+  padding: clamp(14px, 2vw, 20px); box-shadow: var(--shadow-sm);
 }
-.setup-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 12px;
-}
+.setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
-.field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.field label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .field select, .field input[type="date"], .field input[type="number"], .field input[type="search"] {
-  width: 100%; min-height: 40px; padding: 6px 10px; border-radius: var(--r-sm);
-  border: 1px solid var(--line); background: var(--bg); font-size: 13.5px;
+  width: 100%; min-height: 44px; padding: 8px 11px; border-radius: var(--r-sm);
+  border: 1px solid var(--line); background: var(--bg); font-size: 14px;
 }
 
+/* Route preview cards (Step 2) */
+.route-pick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.route-card {
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md);
+  padding: 13px 14px; display: flex; flex-direction: column; gap: 7px;
+}
+.route-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.route-card h3 { font-size: 16px; font-weight: 700; }
+.route-card-meta { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.route-card p { font-size: 13px; color: var(--ink); line-height: 1.45; }
+
+/* Export Action Bar (placed AFTER plan) */
 .action-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 11px 14px; border-radius: var(--r-md);
-  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); margin-bottom: 14px;
+  padding: 13px 15px; border-radius: var(--r-md);
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); margin-top: 16px;
 }
 .action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .live-badge {
   font-family: var(--f-mono); font-size: 11.5px; color: var(--ok);
-  background: var(--ok-bg); padding: 4px 10px; border-radius: 999px; font-weight: 600;
+  background: var(--ok-bg); padding: 5px 10px; border-radius: 999px; font-weight: 600;
 }
 
-/* Summary KPIs */
+/* Sticky bottom export bar on phones */
+.mobile-export-bar { display: none; }
+@media (max-width: 720px) {
+  body { padding-bottom: 78px; }
+  .mobile-export-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 960;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line); box-shadow: 0 -4px 18px rgba(0,0,0,0.08);
+  }
+  .mobile-export-bar button {
+    min-height: 44px; padding: 6px 4px; border-radius: 10px; font-size: 12px; font-weight: 700;
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mobile-export-bar button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+}
+
+/* Summary KPIs (trip facts only — NO costs here so costs appear once!) */
 .summary-kpis {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; margin-bottom: 12px;
 }
 .skpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 11px 13px; }
-.skpi.primary { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
+.skpi.warn { border-color: var(--warn); background: color-mix(in srgb, var(--warn-bg) 55%, var(--surface)); }
+.skpi.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad-bg) 55%, var(--surface)); }
 .skpi .k { font-family: var(--f-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.skpi .v { font-family: var(--f-display); font-size: clamp(17px, 2vw, 22px); font-weight: 800; margin-top: 2px; }
+.skpi .v { font-family: var(--f-display); font-size: clamp(17px, 2vw, 21px); font-weight: 800; margin-top: 2px; }
 .skpi .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
 /* Day jump bar */
@@ -208,7 +240,7 @@ section.sec:last-of-type { border-bottom: 0; }
 }
 .day-jump::-webkit-scrollbar { display: none; }
 .day-jump button {
-  flex: none; white-space: nowrap; min-height: 36px; padding: 5px 12px; border-radius: 999px;
+  flex: none; white-space: nowrap; min-height: 44px; padding: 6px 13px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink);
   font-size: 12.5px; font-weight: 600; cursor: pointer;
 }
@@ -227,13 +259,21 @@ section.sec:last-of-type { border-bottom: 0; }
 .pill.warm { background: var(--warm-soft); color: var(--warm); }
 
 .callout {
-  display: flex; align-items: flex-start; gap: 10px; padding: 10px 13px;
+  display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px;
   border-radius: var(--r-sm); margin-top: 10px; font-size: 13.5px; line-height: 1.45;
   background: var(--surface-2); border-left: 3px solid var(--line-strong); max-width: none;
 }
 .callout.warn { background: var(--warn-bg); border-left-color: var(--warn); }
 .callout.bad { background: var(--bad-bg); border-left-color: var(--bad); }
 .callout.info { background: var(--accent-soft); border-left-color: var(--accent); }
+
+/* If a charger is down box */
+.down-box {
+  background: var(--surface); border: 1.5px solid var(--warn);
+  border-radius: var(--r-md); padding: 14px 16px; margin-top: 14px;
+}
+.down-box h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; color: var(--warn); }
+.down-box ol { margin: 0; padding-left: 19px; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 7px 18px; font-size: 13.5px; }
 
 /* Collapsible Day Card */
 details.day-acc {
@@ -245,7 +285,7 @@ details.day-acc.drive-go { border-left: 4px solid var(--k-fast); }
 details.day-acc.drive-back { border-left: 4px solid var(--warm); }
 
 details.day-acc > summary {
-  padding: clamp(12px, 1.8vw, 18px) clamp(14px, 2vw, 20px);
+  padding: clamp(12px, 1.8vw, 18px) clamp(14px, 2vw, 20px); min-height: 44px;
   cursor: pointer; list-style: none;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px;
 }
@@ -258,7 +298,7 @@ details.day-acc[open] > summary { border-bottom: 1px solid var(--line); backgrou
 .day-sum-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .day-chev {
   font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft);
-  padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  padding: 5px 11px; border-radius: 999px; white-space: nowrap;
 }
 details.day-acc[open] .day-chev::after { content: "Hide"; }
 details.day-acc:not([open]) .day-chev::after { content: "Open"; }
@@ -267,42 +307,44 @@ details.day-acc:not([open]) .day-chev::after { content: "Open"; }
 .day-controls-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .time-pick {
   display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2);
-  border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 12px; font-size: 13px; font-weight: 600; min-height: 36px;
+  border: 1px solid var(--line); border-radius: 999px; padding: 0 10px 0 14px; font-size: 13px; font-weight: 600; min-height: 44px;
 }
-.time-pick select { border: 0; background: transparent; font-family: var(--f-mono); font-size: 12.5px; font-weight: 600; min-height: 30px; cursor: pointer; }
+.time-pick select { border: 0; background: transparent; font-family: var(--f-mono); font-size: 13px; font-weight: 600; min-height: 44px; cursor: pointer; }
 .arr-pill {
   font-family: var(--f-mono); font-size: 12px; font-weight: 700;
-  color: var(--accent); background: var(--accent-soft); padding: 5px 10px; border-radius: 999px;
+  color: var(--accent); background: var(--accent-soft); padding: 6px 11px; border-radius: 999px;
 }
 
-/* Timeline — wide non-overlapping time column */
+/* Timeline */
 .tl-box {
   margin-top: 10px; background: var(--bg); border: 1px solid var(--line);
   border-radius: var(--r-md); padding: 12px 14px;
 }
 .tl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
 .tl-head h4 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--f-mono); color: var(--muted); }
-.tl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
 .tl-item {
   display: grid; grid-template-columns: minmax(134px, max-content) minmax(0, 1fr) auto;
   gap: 6px 14px; align-items: start; font-size: 13.5px;
-  padding-bottom: 8px; border-bottom: 1px dashed var(--line); max-width: none;
+  padding-bottom: 9px; border-bottom: 1px dashed var(--line); max-width: none;
 }
 .tl-item:last-child { padding-bottom: 0; border-bottom: 0; }
 .tl-time { font-family: var(--f-mono); font-size: 12px; font-weight: 600; color: var(--accent); white-space: nowrap; }
 .tl-body b { font-weight: 600; color: var(--ink); }
-.tl-sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
-.tl-warn { display: inline-block; margin-top: 3px; font-size: 11.5px; font-weight: 600; color: var(--bad); background: var(--bad-bg); padding: 2px 7px; border-radius: 6px; }
-.tl-acts { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: flex-end; }
+.tl-sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.38; }
+.tl-backup { font-size: 12px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; margin-top: 5px; display: inline-block; max-width: 100%; }
+.tl-backup strong { color: var(--accent); }
+.tl-warn { display: inline-block; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--bad); background: var(--bad-bg); padding: 2px 7px; border-radius: 6px; }
+.tl-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
 @media (max-width: 640px) {
-  .tl-item { grid-template-columns: minmax(0, 1fr); gap: 3px; }
-  .tl-acts { justify-content: flex-start; margin-top: 3px; }
+  .tl-item { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .tl-acts { justify-content: flex-start; margin-top: 2px; }
 }
 
-.gmaps-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 10px; }
+.gmaps-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 11px; }
 .gmaps-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  min-height: 36px; padding: 5px 12px; border-radius: 999px;
+  min-height: 44px; min-width: 44px; padding: 7px 14px; border-radius: 999px;
   border: 1px solid var(--accent); color: var(--accent); font-size: 12.5px; font-weight: 600; background: transparent;
 }
 .gmaps-btn:hover { background: var(--accent); color: var(--on-accent); text-decoration: none; }
@@ -313,18 +355,22 @@ details.day-acc:not([open]) .day-chev::after { content: "Open"; }
 .day-subgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
 .sub-box { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 13px; }
 .sub-box h4 { font-size: 13px; font-weight: 700; margin-bottom: 8px; color: var(--ink); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
-.check-list { display: flex; flex-direction: column; gap: 7px; }
-.check-row { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; cursor: pointer; }
-.check-row input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; cursor: pointer; }
+.check-list { display: flex; flex-direction: column; gap: 4px; }
+.check-row { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 13px; cursor: pointer; padding: 4px 0; }
+.check-row input { accent-color: var(--accent); width: 20px; height: 20px; flex: none; cursor: pointer; }
 .check-row small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
 
 .sel-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .sel-chip {
-  display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px 4px 10px;
-  border-radius: 999px; background: var(--accent-soft); color: var(--ink); font-size: 12px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 2px 0 12px;
+  border-radius: 999px; background: var(--accent-soft); color: var(--ink); font-size: 12.5px; font-weight: 600;
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
 }
-.sel-chip button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px; }
+.sel-chip button {
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font-size: 18px; line-height: 1; min-width: 44px; min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 999px;
+}
 .sel-chip button:hover { color: var(--bad); }
 
 /* Nested collapsible pickers */
@@ -332,7 +378,7 @@ details.picker-acc, details.charger-acc {
   margin-top: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); overflow: hidden;
 }
 details.picker-acc > summary, details.charger-acc > summary {
-  padding: 10px 13px; cursor: pointer; font-weight: 700; font-size: 13.5px; min-height: 42px;
+  padding: 10px 13px; cursor: pointer; font-weight: 700; font-size: 13.5px; min-height: 44px;
   display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none;
 }
 details.picker-acc > summary::-webkit-details-marker, details.charger-acc > summary::-webkit-details-marker { display: none; }
@@ -340,14 +386,14 @@ details.picker-acc[open] > summary, details.charger-acc[open] > summary { border
 .picker-body { padding: 12px; }
 .picker-items {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 7px;
-  max-height: 280px; overflow-y: auto; margin-top: 10px; padding-right: 4px;
+  max-height: 290px; overflow-y: auto; margin-top: 10px; padding-right: 4px;
 }
 .pk-item {
-  display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; min-height: 42px;
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; min-height: 44px;
   border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); font-size: 13px; cursor: pointer;
 }
 .pk-item.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 50%, var(--surface)); }
-.pk-item input { margin-top: 3px; accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
+.pk-item input { margin-top: 3px; accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
 .pk-item b { display: block; font-size: 13px; line-height: 1.25; }
 .pk-item span { display: block; font-size: 11.5px; color: var(--muted); }
 
@@ -360,20 +406,27 @@ details.picker-acc[open] > summary, details.charger-acc[open] > summary { border
 .leg-dot.std { background: var(--k-std); } .leg-dot.slow { background: var(--k-slow); }
 .leg-dot.dc { background: var(--k-dc); } .leg-dot.bad { background: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
 
-.strip-filters { display: flex; flex-wrap: wrap; gap: 5px; }
+.strip-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px;
-  padding: 5px 10px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer;
+  min-height: 44px; min-width: 44px; padding: 6px 13px;
+  font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer;
 }
 .chip:hover { color: var(--ink); border-color: var(--line-strong); }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 
+.empty-chargers {
+  background: var(--surface); border: 1px dashed var(--line-strong); border-radius: var(--r-md);
+  padding: 14px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 9px;
+  font-size: 13.5px; color: var(--muted);
+}
+
 .cstrip-wrap { position: relative; margin-top: 4px; }
 .cstrip-hint { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
-.cstrip-nav { display: flex; gap: 4px; }
+.cstrip-nav { display: flex; gap: 6px; }
 .cstrip-nav button {
-  width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line);
-  background: var(--surface); color: var(--ink); cursor: pointer; font-size: 15px; display: inline-grid; place-items: center;
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); cursor: pointer; font-size: 18px; display: inline-grid; place-items: center;
 }
 .cstrip {
   display: flex; flex-direction: row; align-items: stretch; gap: 11px;
@@ -383,7 +436,7 @@ details.picker-acc[open] > summary, details.charger-acc[open] > summary { border
 .cstrip::-webkit-scrollbar { height: 6px; }
 .cstrip::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
 
-.cs-node { flex: 0 0 264px; display: flex; flex-direction: column; scroll-snap-align: start; }
+.cs-node { flex: 0 0 272px; display: flex; flex-direction: column; scroll-snap-align: start; }
 .cs-endpoint { flex: 0 0 140px; display: flex; flex-direction: column; }
 .cs-axis { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
 .cs-axis::after { content: ""; flex: 1; height: 2px; background: var(--line-strong); }
@@ -414,8 +467,8 @@ details.picker-acc[open] > summary, details.charger-acc[open] > summary { border
 .kw-pill.slow  { background: var(--k-slow-bg);  color: var(--k-slow);  border-color: var(--k-slow-bd); }
 .kw-pill.dc    { background: var(--k-dc-bg);    color: var(--k-dc);    border-color: var(--k-dc-bd); }
 
-.cs-pick { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; cursor: pointer; }
-.cs-pick input { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
+.cs-pick { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 44px; padding-left: 6px; }
+.cs-pick input { accent-color: var(--accent); width: 18px; height: 18px; cursor: pointer; }
 .cs-pick input:disabled { cursor: not-allowed; }
 .cs-pick.disabled { color: var(--bad); cursor: not-allowed; }
 .cs-name { font-weight: 700; font-size: 13.5px; line-height: 1.28; }
@@ -425,13 +478,16 @@ details.picker-acc[open] > summary, details.charger-acc[open] > summary { border
 .cs-status.working { background: var(--ok-bg); color: var(--ok); }
 .cs-status.doubtful { background: var(--warn-bg); color: var(--warn); }
 .cs-status.closed { background: color-mix(in srgb, var(--bad-bg) 70%, var(--surface)); color: var(--bad); font-weight: 700; }
+.cs-backup { font-size: 11.5px; line-height: 1.35; padding: 5px 7px; border-radius: 6px; background: var(--surface-2); color: var(--ink); }
+.cs-backup b { color: var(--accent); }
 .cs-dur { display: flex; align-items: center; gap: 4px; background: var(--accent-soft); padding: 4px; border-radius: 8px; }
 .cs-dur button {
   border: 1px solid transparent; background: transparent; border-radius: 6px;
-  padding: 4px 7px; font-size: 11.5px; font-weight: 600; cursor: pointer; color: var(--muted); flex: 1;
+  min-height: 44px; padding: 4px 7px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--muted); flex: 1;
 }
 .cs-dur button[aria-pressed="true"] { background: var(--surface); color: var(--accent); border-color: var(--accent); }
 .cs-foot { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; font-size: 12px; align-items: center; }
+.cs-foot a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: flex-end; font-weight: 600; }
 .cs-note { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
 .print-stay-line { display: none; }
 
@@ -447,9 +503,9 @@ details.picker-acc[open] > summary, details.charger-acc[open] > summary { border
   .ch-mrow.is-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 35%, var(--surface)); }
   .ch-mrow.is-closed { border: 1px dashed var(--bad-bd); background: var(--bad-bg); }
   .ch-mrow-top {
-    display: flex; align-items: center; gap: 7px; min-height: 40px; cursor: pointer; font-size: 13px; flex-wrap: nowrap;
+    display: flex; align-items: center; gap: 7px; min-height: 44px; cursor: pointer; font-size: 13px; flex-wrap: nowrap;
   }
-  .ch-mrow-top input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+  .ch-mrow-top input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
   .ch-mrow-km { font-family: var(--f-mono); font-size: 12px; font-weight: 700; color: var(--ink); flex: none; }
   .ch-mrow-name { display: block; width: 100%; font-weight: 700; line-height: 1.3; font-size: 13.5px; color: var(--ink); margin-top: 1px; }
   .ch-mrow-pills { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -458,20 +514,15 @@ details.picker-acc[open] > summary, details.charger-acc[open] > summary { border
   .ch-mrow-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px dashed var(--line); padding-top: 4px; margin-top: 2px; font-size: 12px; color: var(--muted); }
   .ch-mrow-foot a, .gcard-foot a {
     display: inline-flex; align-items: center; justify-content: center;
-    min-height: 40px; min-width: 44px; padding: 6px 10px; font-size: 13px; font-weight: 600;
+    min-height: 44px; min-width: 44px; padding: 6px 10px; font-size: 13px; font-weight: 600;
   }
-  .ch-mrow .cs-dur button { min-height: 40px; font-size: 13px; }
-  .chip { min-height: 40px; font-size: 13px; padding: 6px 12px; }
-  .gmaps-btn { min-height: 40px; font-size: 13px; }
-  .time-pick { min-height: 40px; font-size: 13px; }
-  .quick-add-sel { min-height: 40px !important; font-size: 13px !important; padding: 4px 8px !important; }
 }
 
 /* Accordion, Tables, Explorer */
 .acc-list { display: flex; flex-direction: column; gap: 9px; }
 details.acc { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
 details.acc > summary {
-  padding: 12px 15px; cursor: pointer; list-style: none;
+  padding: 12px 15px; min-height: 44px; cursor: pointer; list-style: none;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-weight: 700; font-size: 14.5px;
 }
 details.acc > summary::-webkit-details-marker { display: none; }
@@ -501,15 +552,30 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 .panel h3 { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
 .tips-list { margin: 0; padding-left: 19px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 
+/* 5-step Your first charge + Glossary */
+.steps5-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.step5-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 13px; display: flex; flex-direction: column; gap: 5px; }
+.step5-num {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); font-family: var(--f-mono); font-size: 12.5px; font-weight: 700;
+}
+.step5-card b { font-size: 14px; line-height: 1.25; }
+.step5-card p { font-size: 13px; color: var(--muted); line-height: 1.4; }
+
+.glossary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 9px; margin: 0; }
+.gl-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 11px 12px; }
+.gl-card dt { font-family: var(--f-display); font-weight: 700; font-size: 14.5px; color: var(--accent); margin-bottom: 3px; }
+.gl-card dd { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.42; }
+
 /* Goa Explorer */
 .seg-group { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
 .seg-btn {
-  background: transparent; border: 0; border-radius: 8px; padding: 5px 11px; min-height: 34px;
+  background: transparent; border: 0; border-radius: 8px; padding: 6px 12px; min-height: 44px; min-width: 44px;
   font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer;
 }
 .seg-btn[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-sm); }
 .filter-bar { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin-bottom: 12px; }
-.search-in { flex: 1 1 200px; min-height: 38px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13.5px; }
+.search-in { flex: 1 1 200px; min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; }
 .goa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 11px; }
 .gcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 13px 14px; display: flex; flex-direction: column; gap: 6px; }
 .gcard-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -519,13 +585,13 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 .gcard .ord { font-size: 12px; background: var(--bg); padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); }
 .gcard .ord b { color: var(--accent); }
 .gcard-foot { margin-top: auto; padding-top: 7px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--muted); }
-.quick-add-sel { min-height: 30px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; }
+.quick-add-sel { min-height: 44px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .drinks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 9px; margin-top: 10px; }
 .drink-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 11px 12px; }
 .drink-card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
 .drink-card p { font-size: 12.5px; color: var(--muted); }
 
-/* Range bars & activities (no overflow!) */
+/* Range bars & activities */
 .range-bars { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
 .rbar-row { display: flex; flex-direction: column; gap: 3px; }
 .rbar-top { display: flex; justify-content: space-between; font-size: 13px; gap: 8px; }
@@ -537,10 +603,10 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 .act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 7px; margin-top: 8px; }
 .act-item {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px;
-  padding: 7px 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-size: 13px;
+  padding: 0 10px; min-height: 44px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-size: 13px;
 }
-.act-item label { display: flex; align-items: center; gap: 7px; cursor: pointer; font-weight: 500; flex: 1 1 120px; }
-.act-item input { accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
+.act-item label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; flex: 1 1 130px; min-height: 44px; }
+.act-item input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
 .act-item span { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 
 .toast {
@@ -550,18 +616,18 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
   opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 2000;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+@media (max-width: 720px) { .toast { bottom: 76px; } }
 
 .page-foot { padding-block: 22px 38px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
 
-/* Compact Print Stylesheet */
+/* Print Stylesheet */
 @media print {
-  .site-bar, .subnav, .action-bar, .hero-actions, .setup-card, .day-jump,
+  .site-bar, .subnav, .action-bar, .mobile-export-bar, .hero-actions, #trip, #route, .day-jump,
   .day-controls-bar, .day-subgrid, .sub-box, details.picker-acc, details.charger-acc,
-  #all-chargers, #apps, #goa, .toast, .day-chev, button, select, input { display: none !important; }
-  body { background: #fff !important; color: #111 !important; font-size: 9.5pt; line-height: 1.38; }
+  #all-chargers, #apps, #goa, .down-box, .toast, .day-chev, button, select, input { display: none !important; }
+  body { background: #fff !important; color: #111 !important; font-size: 9.5pt; line-height: 1.38; padding-bottom: 0 !important; }
   .hero { background: #fff !important; border-bottom: 1.5pt solid #111; padding: 8pt 0 !important; }
-  .hero-kpis { grid-template-columns: repeat(4, 1fr) !important; }
-  .hkpi, .skpi, .panel { box-shadow: none !important; border: 1px solid #bbb !important; padding: 6pt 8pt !important; }
+  .skpi, .panel { box-shadow: none !important; border: 1px solid #bbb !important; padding: 6pt 8pt !important; }
   section.sec { padding-block: 10pt !important; border-bottom: 0 !important; }
   details.day-acc { box-shadow: none !important; border: 1px solid #999 !important; border-radius: 6pt !important; margin-bottom: 8pt !important; break-inside: avoid; page-break-inside: avoid; }
   details.day-acc > summary { padding: 6pt 9pt !important; background: #f3f3f3 !important; border-bottom: 1px solid #ccc !important; }
@@ -579,41 +645,46 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 <body>
 
 <header class="hero">
-  <div class="wrap hero-grid">
-    <div>
+  <div class="wrap">
+    <div class="hero-badges">
       <span class="eyebrow">EV Trip Planner &middot; Last checked: <span id="hero-checked">—</span></span>
-      <h1>Bengaluru to Goa by EV</h1>
-      <p class="dek">Build your own day-by-day plan: pick dates, choose a different route each way, pick working chargers (closed ones are blocked), set per-night stays and Goa stops, and download or share a phone-ready itinerary.</p>
-      <div class="hero-actions">
-        <a class="btn-primary" href="#planner">Build your plan</a>
-        <a class="btn-ghost" href="#costs">Cost breakdown</a>
-        <a class="btn-ghost" href="./index.html">Read the article</a>
-      </div>
+      <span class="pill bad" id="hero-stale" hidden>Over 6 months old — verify live</span>
     </div>
-    <div class="hero-kpis" id="hero-kpis"></div>
+    <h1>Bengaluru to Goa by EV</h1>
+    <p class="dek">Set your trip dates and car range, pick a route each way, review every charging stop with a backup, and download a phone-ready plan.</p>
+    <div class="hero-actions">
+      <a class="btn-primary" href="#trip">Start planning</a>
+      <a class="btn-ghost" href="#costs">Jump to budget</a>
+      <a class="btn-ghost" href="./index.html">Read the guide</a>
+    </div>
   </div>
 </header>
 
-<nav class="subnav" aria-label="Guide sections">
+<nav class="subnav" aria-label="Planner sections">
   <div class="wrap subnav-inner" id="subnav-inner">
-    <a href="#planner" class="active">Trip Planner</a>
-    <a href="#costs">Cost Summary</a>
+    <a href="#trip" class="active">1. Trip</a>
+    <a href="#route">2. Route</a>
+    <a href="#plan">3. Plan</a>
+    <a href="#costs">4. Budget</a>
     <a href="#all-chargers">All Chargers</a>
-    <a href="#apps">EV Apps &amp; Tips</a>
+    <a href="#apps">Apps &amp; Basics</a>
     <a href="#goa">Goa Explorer</a>
-    <a href="#sources">Sources &amp; Caveats</a>
+    <a href="#sources">Sources</a>
   </div>
 </nav>
 
 <main>
-  <section class="sec" id="planner">
+  <!-- Step 1: Trip -->
+  <section class="sec" id="trip">
+    <span id="planner" aria-hidden="true"></span>
     <div class="wrap">
       <div class="sec-head">
         <div>
-          <h2>Build Your Day-by-Day Plan</h2>
-          <p>Loaded with a ready-to-use round trip. Changes update your schedule, Google Maps links, and estimated cost range live without wiping unrelated choices.</p>
+          <span class="step-kicker">Step 1 of 4</span>
+          <h2>Trip details</h2>
+          <p>Start with your dates, group size, and your car’s real highway range. Everything below updates live and saves locally in your browser.</p>
         </div>
-        <span class="pill ok">Last checked: <strong id="data-checked-pill">—</strong></span>
+        <span class="pill ok">Checked: <strong id="data-checked-pill">—</strong></span>
       </div>
 
       <div class="setup-card">
@@ -634,12 +705,13 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
             </select>
           </div>
           <div class="field">
-            <label for="s-go-route">Route going (BLR → Goa)</label>
-            <select id="s-go-route"></select>
-          </div>
-          <div class="field" id="s-back-wrap">
-            <label for="s-back-route">Route returning (Goa → BLR)</label>
-            <select id="s-back-route"></select>
+            <label for="s-range">Your EV’s highway range</label>
+            <select id="s-range">
+              <option value="250">~250 km</option>
+              <option value="300">~300 km</option>
+              <option value="350">~350 km</option>
+              <option value="400">400+ km</option>
+            </select>
           </div>
           <div class="field">
             <label for="s-people">Travellers</label>
@@ -650,78 +722,134 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
             <input type="number" id="s-rooms" min="1" max="6">
           </div>
           <div class="field">
-            <label for="s-season">Pricing season <span id="season-hint" style="font-weight:400">(per night)</span></label>
+            <label for="s-season">Pricing season <span id="season-hint" style="font-weight:400">(auto/night)</span></label>
             <select id="s-season">
-              <option value="auto">Auto by night (peak 20 Dec–2 Jan)</option>
+              <option value="auto" id="opt-season-auto">Auto by night</option>
               <option value="regular">Force regular rates</option>
-              <option value="peak">Force peak rates (20 Dec–2 Jan)</option>
+              <option value="peak" id="opt-season-peak">Force peak rates</option>
             </select>
           </div>
           <div class="field">
-            <label for="s-food">Goa meals style (3/day)</label>
+            <label for="s-food">Goa meals style (for Budget)</label>
             <select id="s-food"></select>
           </div>
         </div>
-        <div style="margin-top:12px">
-          <div style="font-size:12px;font-weight:600;color:var(--muted)">Optional activities (per person, included in cost estimate)</div>
+        <div style="margin-top:14px">
+          <div style="font-size:12.5px;font-weight:600;color:var(--muted)" id="acts-label">Optional activities (counted in Budget when applicable)</div>
           <div class="act-grid" id="s-acts"></div>
         </div>
         <div id="days-warning"></div>
       </div>
+    </div>
+  </section>
 
-      <div class="action-bar">
+  <!-- Step 2: Route -->
+  <section class="sec" id="route">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="step-kicker">Step 2 of 4</span>
+          <h2>Choose your route</h2>
+          <p>Defaults to a simple <strong>Direct NH48</strong> round trip. You can mix a different route going and returning — compare all seven on the <a href="./index.html#routes">route map &amp; table in the guide</a>.</p>
+        </div>
+      </div>
+
+      <div class="setup-card">
+        <div class="setup-grid" style="margin-bottom:14px">
+          <div class="field">
+            <label for="s-go-route">Route going (BLR → Goa)</label>
+            <select id="s-go-route"></select>
+          </div>
+          <div class="field" id="s-back-wrap">
+            <label for="s-back-route">Route returning (Goa → BLR)</label>
+            <select id="s-back-route"></select>
+          </div>
+        </div>
+        <div class="route-pick-grid" id="route-preview"></div>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:10px">We flag stretches longer than 70% of your chosen car range so you keep a safe reserve buffer for ghats, AC use, or a busy charger.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Step 3: Plan -->
+  <section class="sec" id="plan">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="step-kicker">Step 3 of 4</span>
+          <h2>Day-by-day plan</h2>
+          <p>Each driving stop shows a backup charger underneath. Longer days split into phone-friendly Google Maps links of at most 3 stops each.</p>
+        </div>
+        <a class="btn-ghost" href="#costs">See budget &darr;</a>
+      </div>
+
+      <div class="summary-kpis" id="summary-kpis"></div>
+      <div id="range-gap-banner"></div>
+
+      <div class="day-jump" id="day-jump" aria-label="Jump to day"></div>
+      <div id="days-container"></div>
+
+      <!-- If a charger is down box -->
+      <div class="down-box">
+        <h3>If a charger is down or busy</h3>
+        <ol>
+          <li><strong>Use the backup shown under that stop.</strong> Many highway stations share a site with a second operator or have one a few km away.</li>
+          <li><strong>Check PlugShare &amp; the operator app</strong> for live gun status and recent driver comments before driving to the next town.</li>
+          <li><strong>Try the other gun or restart.</strong> Unplug cleanly, wait 60 seconds, switch CCS2 guns, or use the helpline inside the app.</li>
+          <li><strong>Slow down to stretch range.</strong> Dropping to 60–70 km/h and easing AC gives extra km on low battery.</li>
+          <li><strong>Fall back to a slow DC or 15A socket.</strong> A fuel pump, hotel or homestay 15A wall plug adds enough reserve to reach the next fast charger.</li>
+          <li><strong>Never enter a ghat stretch low.</strong> Turn back to the previous town rather than risking Anmod, Chorla, Gersoppa or Sirsi–Kumta without margin.</li>
+        </ol>
+      </div>
+
+      <!-- Export buttons AFTER the plan -->
+      <div class="action-bar" id="export-bar">
         <div class="action-group">
           <button type="button" class="btn-primary" id="btn-download">Download plan (.html)</button>
           <button type="button" class="btn-ghost" id="btn-copy">Copy as text</button>
-          <button type="button" class="btn-ghost" id="btn-print">Print / save PDF</button>
+          <button type="button" class="btn-ghost" id="btn-print">Print / PDF</button>
           <button type="button" class="btn-ghost" id="btn-share">Copy share link</button>
         </div>
         <div class="action-group">
           <span class="live-badge" id="save-status">Saved locally</span>
-          <button type="button" class="btn-ghost btn-sm btn-danger" id="btn-reset">Reset default</button>
+          <button type="button" class="btn-ghost btn-danger" id="btn-reset">Reset default</button>
         </div>
       </div>
-
-      <div class="summary-kpis" id="summary-kpis"></div>
-
-      <div class="callout info" style="margin-bottom:10px">
-        <div><strong>Google Maps mobile rule:</strong> Mobile browsers accept <strong>at most 3 waypoints per link</strong> (desktop apps allow 9), so longer days split into consecutive route links of at most 3 stops each.</div>
-      </div>
-
-      <div class="day-jump" id="day-jump" aria-label="Jump to day"></div>
-      <div id="days-container"></div>
     </div>
   </section>
 
+  <!-- Step 4: Budget (Costs shown ONCE here) -->
   <section class="sec" id="costs">
     <div class="wrap">
       <div class="sec-head">
         <div>
-          <h2>Cost Breakdown (Estimated Ranges)</h2>
-          <p>Calculated live from your plan above. All numbers are <strong>typical published ranges and estimates</strong>, NOT anyone's actual spend. Peak rates (20 Dec–2 Jan) apply only to nights inside that window unless overridden.</p>
+          <span class="step-kicker">Step 4 of 4</span>
+          <h2>Estimated budget</h2>
+          <p id="costs-intro">Calculated live from your plan above. All numbers are <strong>typical published ranges and estimates</strong>, not live quotes.</p>
         </div>
       </div>
-      <div class="split">
-        <div class="panel">
-          <h3>Your live trip breakdown</h3>
-          <div class="range-bars" id="range-bars"></div>
-          <div class="table-wrap">
-            <table class="dt stack">
-              <thead>
-                <tr>
-                  <th scope="col">Item</th>
-                  <th scope="col">Basis / note</th>
-                  <th scope="col" class="num">Low</th>
-                  <th scope="col" class="num">High</th>
-                </tr>
-              </thead>
-              <tbody id="cost-tbody"></tbody>
-            </table>
-          </div>
-          <div id="cost-notes"></div>
+      <div class="panel">
+        <h3>Your trip estimate</h3>
+        <div class="range-bars" id="range-bars"></div>
+        <div class="table-wrap">
+          <table class="dt stack">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Basis / note</th>
+                <th scope="col" class="num">Low</th>
+                <th scope="col" class="num">High</th>
+              </tr>
+            </thead>
+            <tbody id="cost-tbody"></tbody>
+          </table>
         </div>
-        <div class="panel">
-          <h3>Published reference ranges</h3>
+        <div id="cost-notes"></div>
+      </div>
+
+      <details class="acc" style="margin-top:12px" data-acc-key="ref-rates">
+        <summary><span>Reference unit rates &amp; tariff notes</span><small>Snapshot</small></summary>
+        <div class="acc-body">
           <div class="table-wrap">
             <table class="dt stack">
               <thead>
@@ -731,54 +859,82 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
             </table>
           </div>
         </div>
-      </div>
+      </details>
     </div>
   </section>
 
+  <!-- All Chargers -->
   <section class="sec" id="all-chargers">
     <div class="wrap">
       <div class="sec-head">
         <div>
           <h2>All Routes Charger Reference</h2>
-          <p>Grouped by route (tap a route to inspect every leg in km order), including the North–South Goa spine and Hampi's Yellapur–Karwar detour. Closed chargers cannot be selected.</p>
+          <p>Defaults to <strong>Working</strong> chargers on each leg. Tap a route below to browse every leg in km order (including closed units, which cannot be selected). Switch filter to <strong>All</strong> to view unverified backups too.</p>
         </div>
+        <span class="pill bad" id="chargers-stale" hidden>Over 6 months old — verify live</span>
       </div>
       <div class="legend" style="margin-bottom:12px" id="global-legend"></div>
       <div class="acc-list" id="all-chargers-list"></div>
     </div>
   </section>
 
+  <!-- Apps & Basics -->
   <section class="sec" id="apps">
     <div class="wrap">
       <div class="sec-head">
         <div>
-          <h2>EV Charging Apps &amp; Practical Tips</h2>
-          <p>Public DC chargers on these corridors bill through mobile app wallets only — no cash at the station. Install the four core apps plus PlugShare on Wi-Fi before leaving.</p>
+          <h2>EV Charging Apps &amp; Beginner Basics</h2>
+          <p>New to highway EV charging? Start with the 5-step walkthrough and glossary, then install the four core apps plus PlugShare on Wi-Fi before leaving home.</p>
         </div>
       </div>
+
+      <h3 style="font-size:18px;font-weight:700;margin-bottom:10px">Your first charge in 5 steps</h3>
+      <div class="steps5-grid">
+        <div class="step5-card"><span class="step5-num">1</span><b>Park &amp; switch off</b><p>Pull close enough for the cable to reach without stretching. Put the car in Park, switch it off, and open the charge flap.</p></div>
+        <div class="step5-card"><span class="step5-num">2</span><b>Pick the station in app</b><p>Open the charger’s app (check the sticker on the machine), find this site, and pick the matching gun number.</p></div>
+        <div class="step5-card"><span class="step5-num">3</span><b>Plug in CCS2 firmly</b><p>Push the heavy gun straight into the socket until it clicks and locks. Most cars need the lower rubber flap removed for DC.</p></div>
+        <div class="step5-card"><span class="step5-num">4</span><b>Tap Start &amp; confirm</b><p>Tap Start in the app (paid from your app wallet). Wait 15–30 seconds until the dashboard shows charging and kW speed.</p></div>
+        <div class="step5-card"><span class="step5-num">5</span><b>Stop first, then unplug</b><p>When you’re ready (80–95% is plenty), tap Stop in the app first, wait for the click to unlock, pull out the gun, and hang it back.</p></div>
+      </div>
+
+      <h3 style="font-size:18px;font-weight:700;margin:18px 0 10px">Quick EV glossary</h3>
+      <dl class="glossary-grid" style="margin-bottom:20px">
+        <div class="gl-card"><dt>kW vs kWh</dt><dd><strong>kW</strong> is charging <em>speed</em> (how fast water flows from a tap). <strong>kWh</strong> is battery <em>energy</em> (how big the bucket is). A 60 kW charger adds ~60 kWh in an hour.</dd></div>
+        <div class="gl-card"><dt>DC / AC</dt><dd><strong>DC</strong> chargers are fast highway stops (20–60+ min). <strong>AC</strong> chargers are slow home/hotel units (several hours, great overnight).</dd></div>
+        <div class="gl-card"><dt>Gun</dt><dd>The heavy cable and plug hanging from the charger. Many fast stations have two guns (A/B) that may share power when both are busy.</dd></div>
+        <div class="gl-card"><dt>CCS2</dt><dd>The standard DC fast-charging plug used by most modern electric cars in India.</dd></div>
+        <div class="gl-card"><dt>15A</dt><dd>A regular large 3-pin wall socket found at hotels and homestays. Slow, reliable overnight charging using your portable cable.</dd></div>
+        <div class="gl-card"><dt>Ghat</dt><dd>A steep, winding hill road crossing the Western Ghats. Speeds drop, battery use climbs on uphill stretches, and fast chargers are sparse.</dd></div>
+        <div class="gl-card"><dt>% (charge level)</dt><dd>How full your battery is, like a fuel gauge from 0% to 100%. Aim to leave near 100% before ghats and reach stops with reserve.</dd></div>
+      </dl>
+
       <div class="split">
-        <div class="table-wrap">
-          <table class="dt stack">
-            <thead><tr><th scope="col">App / Network</th><th scope="col">Key stops covered</th><th scope="col">Payment</th><th scope="col">Setup note</th></tr></thead>
-            <tbody id="apps-tbody"></tbody>
-          </table>
+        <div>
+          <h3 style="font-size:18px;font-weight:700;margin-bottom:10px">Apps &amp; networks table</h3>
+          <div class="table-wrap">
+            <table class="dt stack">
+              <thead><tr><th scope="col">App / Network</th><th scope="col">Key stops covered</th><th scope="col">Payment</th><th scope="col">Setup note</th></tr></thead>
+              <tbody id="apps-tbody"></tbody>
+            </table>
+          </div>
         </div>
         <div class="panel">
-          <h3>Charging tips for this drive</h3>
+          <h3>Before you set off</h3>
           <ol class="tips-list">
-            <li><strong>Start at 100% where needed.</strong> Top up overnight before leaving Bengaluru or Goa, especially before ghat stretches where chargers thin out.</li>
-            <li><strong>Arrive with reserve.</strong> Keep one backup station in mind in case a gun is busy, slow or offline.</li>
-            <li><strong>Check live status the day before.</strong> Read the latest PlugShare check-ins and confirm guns are online in the operator app. Showroom chargers can be switched off on Sundays.</li>
-            <li><strong>Keep wallet balances small.</strong> Top up ₹500–1,000 in each core app (Statiq, Jio-bp pulse, ChargeZone, Zeon). Balances are usually non-refundable. Save a UPI ID or card before signal drops in the ghats.</li>
-            <li><strong>Ask your overnight stay for a 15A socket.</strong> Dandeli, Gokarna and Bhadra have few or no fast chargers nearby.</li>
+            <li><strong>Start at 100% where needed.</strong> Top up overnight before leaving Bengaluru or Goa, especially before ghat stretches.</li>
+            <li><strong>Arrive with reserve.</strong> Keep the backup station in mind in case a gun is busy, slow or offline.</li>
+            <li><strong>Check live status the evening before.</strong> Read recent PlugShare check-ins and confirm guns are online. Showroom chargers may switch off on Sundays.</li>
+            <li><strong>Keep wallet balances small.</strong> Top up ₹500–1,000 in each core app (Statiq, Jio-bp pulse, ChargeZone, Zeon). Balances are usually non-refundable.</li>
+            <li><strong>Ask your stay for a 15A socket.</strong> Dandeli, Gokarna and Bhadra have few or no fast chargers nearby.</li>
             <li><strong>Download offline maps.</strong> Save Google Maps offline areas for Anmod, Chorla and the Sirsi–Kumta road.</li>
-            <li><strong>No cash at the charger.</strong> BHIM UPI pay-by-QR charging is still rolling out — do not rely on it. Keep small cash for parking, food stalls or a stay's 15A plug.</li>
+            <li><strong>No cash at public DC chargers.</strong> UPI pay-by-QR charging is still rolling out — keep wallet balance and a little cash for parking or a stay’s 15A plug.</li>
           </ol>
         </div>
       </div>
     </div>
   </section>
 
+  <!-- Goa Explorer -->
   <section class="sec" id="goa">
     <div class="wrap">
       <div class="sec-head">
@@ -793,7 +949,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
           <button type="button" class="seg-btn" data-area="N" aria-pressed="false">North Goa</button>
           <button type="button" class="seg-btn" data-area="S" aria-pressed="false">South Goa</button>
         </div>
-        <select id="goa-kind" aria-label="Filter by kind" style="min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:13.5px;font-weight:500">
+        <select id="goa-kind" aria-label="Filter by kind" style="min-height:44px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:500">
           <option value="all">Places &amp; food</option>
           <option value="food">Food &amp; cafés only</option>
           <option value="beach">Beaches</option>
@@ -813,22 +969,23 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
       <div style="margin-top:24px">
         <h3 style="font-size:19px;font-weight:700;margin-bottom:4px">Local drinks to try in Goa</h3>
-        <p style="font-size:13.5px;color:var(--muted)">Non-alcoholic coolers alongside Goa's classic local pours. Never drink and drive.</p>
+        <p style="font-size:13.5px;color:var(--muted)">Non-alcoholic coolers alongside Goa’s classic local pours. Never drink and drive.</p>
         <div class="drinks-grid" id="drinks-grid"></div>
       </div>
 
       <div class="callout info" style="margin-top:16px">
-        <div><strong>Visiting a floating casino?</strong> Goa bars anyone under 21 from gaming areas. Learn the table rules in our <a href="../2026-12-25-goa-casino-games-guide/">simple first-timer's guide to Goa casino games</a>.</div>
+        <div><strong>Visiting a floating casino?</strong> Goa bars anyone under 21 from gaming areas. Learn the table rules in our <a href="../2026-12-25-goa-casino-games-guide/">simple first-timer’s guide to Goa casino games</a>.</div>
       </div>
     </div>
   </section>
 
+  <!-- Sources -->
   <section class="sec" id="sources">
     <div class="wrap">
       <div class="sec-head">
         <div>
           <h2>Sources &amp; Caveats</h2>
-          <p>Checked in <strong id="sources-checked">—</strong>. Verify live charger uptime, road closures and hotel rates before setting out.</p>
+          <p>Last checked <strong id="sources-checked">—</strong>. Verify live charger uptime, road closures and hotel rates before setting out.</p>
         </div>
       </div>
       <div class="split">
@@ -845,13 +1002,20 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
   </section>
 </main>
 
-<footer class="wrap page-foot">
+<div class="wrap page-foot">
   <div>By <strong>ylnhari</strong> &middot; Bengaluru to Goa EV Trip Planner &middot; Last checked <span id="foot-checked">—</span></div>
   <div style="display:flex;gap:14px;flex-wrap:wrap">
     <a href="./index.html">Article version</a>
     <a href="../../#blog">All blog posts</a>
   </div>
-</footer>
+</div>
+
+<div class="mobile-export-bar" aria-label="Export plan actions">
+  <button type="button" class="primary" id="m-btn-download">Download</button>
+  <button type="button" id="m-btn-copy">Copy</button>
+  <button type="button" id="m-btn-share">Share</button>
+  <button type="button" id="m-btn-print">Print</button>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -866,11 +1030,13 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     return;
   }
 
-  var STORE_KEY = "goa_ev_trip_planner_v2";
+  var STORE_KEY = "goa_ev_trip_planner_v3";
   var MAX_MOBILE_WP = 3;
+  var VALID_RANGES = [250, 300, 350, 400];
+  var MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var isMobile = function () { return window.innerWidth <= 720; };
 
-  /* ── Lookup maps built directly from TRIP_DATA ── */
+  /* ── Lookup maps ── */
   var ROUTE_BY_ID = {};
   D.routes.forEach(function (r) { ROUTE_BY_ID[r.id] = r; });
 
@@ -904,6 +1070,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
   function inr(n) { return "₹" + Math.round(n).toLocaleString("en-IN"); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
   function kwTier(c) {
     if (c.isAC || (c.kw != null && c.kw < 30)) return "slow";
     if (c.kw == null) return "dc";
@@ -930,6 +1097,54 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     var dt = new Date(p[0], p[1] - 1, p[2]);
     return dt.getFullYear() === p[0] && dt.getMonth() === p[1] - 1 && dt.getDate() === p[2];
   }
+  function fmtCheckedDate(val) {
+    if (!val) return "Undated";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+      var p = val.split("-").map(Number);
+      return p[2] + " " + MONTH_SHORT[p[1] - 1] + " " + p[0];
+    }
+    if (/^\d{4}-\d{2}$/.test(val)) {
+      var p2 = val.split("-").map(Number);
+      return MONTH_SHORT[p2[1] - 1] + " " + p2[0];
+    }
+    return String(val);
+  }
+  function fmtChargerCheck(c) {
+    var d = c.checkedDate ? fmtCheckedDate(c.checkedDate) : "Undated";
+    var src = c.checkedSource || "";
+    return src ? d + " · " + src : d;
+  }
+  function isOlderThan6Months(iso) {
+    if (!isValidIso(iso)) return false;
+    var p = iso.split("-").map(Number);
+    var dt = new Date(p[0], p[1] - 1, p[2]);
+    var diffDays = (Date.now() - dt.getTime()) / (1000 * 60 * 60 * 24);
+    return diffDays > 183;
+  }
+  function fmtPeakWindow() {
+    var pw = D.peakWindow;
+    if (!pw) return "Peak window";
+    if (pw.startMonth && pw.startDay && pw.endMonth && pw.endDay) {
+      return pw.startDay + " " + MONTH_SHORT[pw.startMonth - 1] + "–" + pw.endDay + " " + MONTH_SHORT[pw.endMonth - 1];
+    }
+    return pw.label || "Peak window";
+  }
+  var PEAK_LABEL = fmtPeakWindow();
+  var LAST_CHECKED_FMT = fmtCheckedDate(D.lastChecked);
+  var IS_DATA_STALE = isOlderThan6Months(D.lastChecked);
+
+  /* Single EV cost formula used everywhere */
+  function calcEvCost(km) {
+    var C = D.costs;
+    var kwhLo = Math.round((km / C.evRefKm) * C.evRefKwh.lo);
+    var kwhHi = Math.round((km / C.evRefKm) * C.evRefKwh.hi);
+    return {
+      kwhLo: kwhLo, kwhHi: kwhHi,
+      lo: Math.round(kwhLo * C.evPerKwh.lo),
+      hi: Math.round(kwhHi * C.evPerKwh.hi)
+    };
+  }
+
   function addDays(iso, offset) {
     var p = iso.split("-").map(Number);
     return new Date(p[0], p[1] - 1, p[2] + offset);
@@ -945,10 +1160,13 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     d.setDate(d.getDate() + 7);
     return toIso(d);
   }
-  /* Per-night peak check: 20 Dec–2 Jan */
   function isPeakNight(dt) {
-    var m = dt.getMonth() + 1, day = dt.getDate();
-    return (m === 12 && day >= 20) || (m === 1 && day <= 2);
+    var pw = D.peakWindow;
+    if (!pw) return false;
+    var val = (dt.getMonth() + 1) * 100 + dt.getDate();
+    var start = pw.startMonth * 100 + pw.startDay;
+    var end = pw.endMonth * 100 + pw.endDay;
+    return start <= end ? (val >= start && val <= end) : (val >= start || val <= end);
   }
   function gmapsSearch(q) {
     return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
@@ -983,38 +1201,89 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     showToast._t = setTimeout(function () { el.classList.remove("show"); }, 2800);
   }
 
-  /* ── State, validation & persistence ── */
+  /* Closest non-closed backup charger on the same leg */
+  function findBackupCharger(legId, chargerId, km) {
+    var list = (LEG_CHARGERS[legId] || []).filter(function (x) {
+      return x.c.id !== chargerId && x.c.status !== "closed";
+    });
+    if (!list.length) return null;
+    var workingNear = list.filter(function (x) { return x.c.status === "working" && Math.abs(x.e.km - km) <= 80; });
+    var pool = workingNear.length ? workingNear : list.filter(function (x) { return x.c.status === "working"; });
+    if (!pool.length) pool = list;
+    pool.sort(function (a, b) {
+      var da = Math.abs(a.e.km - km), db = Math.abs(b.e.km - km);
+      if (da !== db) return da - db;
+      return (b.c.kw || 0) - (a.c.kw || 0);
+    });
+    return pool[0];
+  }
+  function fmtBackupShort(bk) {
+    if (!bk) return "None listed on this leg — plan margin before entering.";
+    var st = bk.c.status === "working" ? "working" : "check live";
+    return bk.c.name + " (km " + bk.e.km + ", " + kwText(bk.c) + " · " + st + ")";
+  }
+
+  /* Gap detection against user's car range */
+  function computeLegGaps(leg, selectedEvents, rangeKm) {
+    var pts = [{ km: 0, label: leg.from.split(",")[0] }];
+    selectedEvents.forEach(function (ev) {
+      if (ev.kind === "charger") pts.push({ km: ev.km, label: ev.c.name.split(",")[0] });
+    });
+    pts.push({ km: leg.km, label: leg.to.split(",")[0] });
+
+    var warnKm = Math.round(rangeKm * 0.70);
+    var badKm = Math.round(rangeKm * 0.85);
+    var maxGap = 0, maxFrom = "", maxTo = "";
+    var flagged = [];
+    for (var i = 0; i < pts.length - 1; i++) {
+      var gap = Math.max(0, pts[i + 1].km - pts[i].km);
+      if (gap > maxGap) { maxGap = gap; maxFrom = pts[i].label; maxTo = pts[i + 1].label; }
+      if (gap > warnKm) {
+        flagged.push({
+          km: gap, from: pts[i].label, to: pts[i + 1].label,
+          level: gap > badKm ? "bad" : "warn"
+        });
+      }
+    }
+    return { maxGap: maxGap, maxFrom: maxFrom, maxTo: maxTo, flagged: flagged, warnKm: warnKm, badKm: badKm };
+  }
+
+  /* ── Default state: simple Direct NH48 round trip, all route sights default-ticked ── */
+  function allDefaultLegSights() {
+    var map = {};
+    D.routes.forEach(function (r) {
+      map[r.id] = (r.sights || []).map(function (s) { return s.id; });
+    });
+    return map;
+  }
+
   function buildDefaultState() {
     return {
       startDate: defaultStartDate(),
-      totalDays: 6,
+      totalDays: 4, // 1 go (Direct) + 2 full Goa days + 1 back (Direct)
       direction: "round",
-      goRoute: "hampi",
-      backRoute: "shimoga",
+      goRoute: "direct",
+      backRoute: "direct",
+      evRangeKm: D.rangeAssumptionKm || 400,
       people: 2,
       rooms: 1,
       roomsManual: false,
-      seasonMode: "auto",   // "auto" | "regular" | "peak"
+      seasonMode: "auto",
       foodTier: "shack",
       acts: { dolphin: true, cruise: true },
       altLegs: {},
       depTimes: {},
       chargerPicks: {},
-      legSights: {
-        hampi: ["rs-virupaksha", "rs-hemakuta", "rs-vittala"],
-        shimoga: ["rs-jog", "rs-sakrebyle"]
-      },
+      legSights: allDefaultLegSights(),
       stays: {
-        "go-hampi": { tier: "home", area: D.stays.hampi.areas[0] },
-        "back-shimoga": { tier: "est", area: D.stays.shimoga.areas[0] },
-        "goa-0": { tier: "mid", area: D.stays.goa.areas[2] }, // Hampi arrives South Goa (Benaulim)
-        "goa-1": { tier: "mid", area: D.stays.goa.areas[2] }, // Goa Day 1: South Goa
-        "goa-2": { tier: "mid", area: D.stays.goa.areas[0] }  // Goa Day 2: North Goa (before Candolim return)
+        "goa-0": { tier: "mid", area: D.stays.goa.areas[0] },
+        "goa-1": { tier: "mid", area: D.stays.goa.areas[0] },
+        "goa-2": { tier: "mid", area: D.stays.goa.areas[0] }
       },
       stayAreaManual: {},
       goaDays: {
-        0: { area: "S", start: 10, items: ["p-southb", "f-martin", "p-palo"] },
-        1: { area: "N", start: 8.5, items: ["p-aguada", "p-font", "f-ritz", "p-sinq"] }
+        0: { area: "N", start: 9, items: ["p-aguada", "p-font", "f-ritz", "p-sinq"] },
+        1: { area: "S", start: 10, items: ["p-southb", "f-martin", "p-palo"] }
       },
       arrivalGoaItems: {}
     };
@@ -1029,13 +1298,14 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     out.direction = (src.direction === "go" || src.direction === "round") ? src.direction : def.direction;
     out.goRoute = (typeof src.goRoute === "string" && ROUTE_BY_ID[src.goRoute]) ? src.goRoute : def.goRoute;
     out.backRoute = (typeof src.backRoute === "string" && ROUTE_BY_ID[src.backRoute]) ? src.backRoute : def.backRoute;
+    var rg = Number(src.evRangeKm);
+    out.evRangeKm = VALID_RANGES.indexOf(rg) >= 0 ? rg : def.evRangeKm;
     var ppl = Number(src.people);
     out.people = (Number.isFinite(ppl) && ppl >= 1 && ppl <= 12) ? Math.round(ppl) : def.people;
     out.roomsManual = !!src.roomsManual;
     var rms = Number(src.rooms);
     out.rooms = (Number.isFinite(rms) && rms >= 1 && rms <= 6) ? Math.round(rms) : Math.max(1, Math.ceil(out.people / 2));
     if (src.seasonMode === "auto" || src.seasonMode === "regular" || src.seasonMode === "peak") out.seasonMode = src.seasonMode;
-    else if (src.season === "peak" || src.season === "regular") out.seasonMode = src.season;
     out.foodTier = (typeof src.foodTier === "string" && D.costs.goaFoodPerMeal[src.foodTier]) ? src.foodTier : def.foodTier;
 
     if (isPlainObj(src.acts)) {
@@ -1068,7 +1338,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       });
     }
     if (isPlainObj(src.legSights)) {
-      out.legSights = {};
+      out.legSights = allDefaultLegSights();
       Object.keys(src.legSights).forEach(function (rid) {
         if (!ROUTE_BY_ID[rid] || !Array.isArray(src.legSights[rid])) return;
         var validIds = ROUTE_BY_ID[rid].sights.map(function (s) { return s.id; });
@@ -1152,11 +1422,14 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     try { history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) {}
   }
 
+  var initialHash = window.location.hash || "";
+
   function loadInitialState() {
     var def = buildDefaultState();
-    if (window.location.hash && window.location.hash.indexOf("#plan=") === 0) {
-      var parsed = decodeState(window.location.hash.slice(6));
+    if (initialHash.indexOf("#plan=") === 0) {
+      var parsed = decodeState(initialHash.slice(6));
       clearHash();
+      initialHash = "";
       if (parsed) {
         var st = sanitizeState(parsed, def);
         try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch (e) {}
@@ -1180,7 +1453,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
   var stripFilters = {};
   var goaExplorer = { area: "all", kind: "all", easy: false, q: "", limit: isMobile() ? 12 : 24 };
   var pickerFilter = {};
-  var openAccKeys = {}; // tracks user-toggled <details data-acc-key>
+  var openAccKeys = {};
 
   function ensureLegDefaults(legId) {
     if (!isPlainObj(state.chargerPicks[legId])) {
@@ -1220,7 +1493,6 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     return cur;
   }
 
-  /* ── Build schedule with per-night stay keys ── */
   function getActiveLegId(route, baseLegId) {
     if (route.altGoLegs && route.altGoLegs[baseLegId] && state.altLegs[baseLegId]) return route.altGoLegs[baseLegId];
     return baseLegId;
@@ -1241,7 +1513,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     var goaNightIdx = 0;
     var lastGoaStay = null;
 
-    goLegObjs.forEach(function (obj, i) {
+    goLegObjs.forEach(function (obj) {
       ensureLegDefaults(obj.leg.id);
       var nightType = obj.leg.nightKey;
       var stayKey = null;
@@ -1294,7 +1566,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     };
   }
 
-  /* ── Explicit data-driven driving day timeline (zero regexes / factors!) ── */
+  /* ── Drive day timeline with backups, gap warnings & Day 1 lunch slot ── */
   function computeDriveTimeline(day) {
     var leg = day.leg;
     var userDep = state.depTimes[leg.id] != null ? Number(state.depTimes[leg.id]) : leg.defaultDep;
@@ -1302,18 +1574,14 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     var avgSpeed = leg.km / Math.max(0.5, leg.driveH);
 
     var selSightIds = state.legSights[day.route.id] || [];
-    var beforeSights = [];
-    var onRouteSights = [];
-    var afterSights = [];
+    var beforeSights = [], onRouteSights = [], afterSights = [];
 
     day.route.sights.forEach(function (s) {
       if (selSightIds.indexOf(s.id) < 0) return;
       var pl = (s.placements || []).filter(function (p) { return p.legId === leg.id; })[0];
       if (!pl) return;
       var merged = {
-        s: s,
-        km: pl.km,
-        at: pl.at,
+        s: s, km: pl.km, at: pl.at,
         startH: pl.startH != null ? pl.startH : s.startH,
         winStart: pl.winStart != null ? pl.winStart : s.winStart,
         winEnd: pl.winEnd != null ? pl.winEnd : s.winEnd
@@ -1323,14 +1591,12 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       else if (typeof pl.km === "number") onRouteSights.push(merged);
     });
 
-    // Sort morning sights by startH, afternoon/evening by startH (sunset last)
     beforeSights.sort(function (a, b) { return (a.startH || 7) - (b.startH || 7); });
     afterSights.sort(function (a, b) { return (a.startH || 14) - (b.startH || 14); });
 
     var timeline = [];
     var driveStart = userDep;
 
-    // Schedule morning sights BEFORE departure; shift departure after them if needed!
     if (beforeSights.length) {
       var cursor = Math.min(userDep, beforeSights[0].startH != null ? beforeSights[0].startH : userDep);
       beforeSights.forEach(function (m) {
@@ -1349,36 +1615,78 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     }
 
     var startSub = leg.startSoc || "Leave charged";
-    if (beforeSights.length && driveStart > userDep) {
-      startSub += " (shifted after morning visit)";
-    }
+    if (beforeSights.length && driveStart > userDep) startSub += " (shifted after morning visit)";
     timeline.push({ kind: "start", time: fmtClock(driveStart), title: "Depart: " + leg.from.split(",")[0], sub: startSub, q: leg.from });
 
-    // Merge chosen chargers + on-route sights strictly by km
     var routeEvents = [];
     (LEG_CHARGERS[leg.id] || []).forEach(function (x) {
       var mode = picks[x.c.id];
       if (!mode || x.c.status === "closed") return;
       var durMin = mode === "meal" ? D.mealChargeMin : D.topupMin;
-      routeEvents.push({ kind: "charger", km: x.e.km, durMin: durMin, mode: mode, c: x.c, q: x.c.q });
+      routeEvents.push({ kind: "charger", km: x.e.km, durMin: durMin, mode: mode, c: x.c, e: x.e, q: x.c.q });
     });
     onRouteSights.forEach(function (m) {
       routeEvents.push({ kind: "sight", km: m.km, durMin: m.s.durMin || 45, s: m.s, m: m, q: m.s.q });
     });
     routeEvents.sort(function (a, b) { return a.km - b.km; });
 
+    var gapInfo = computeLegGaps(leg, routeEvents, state.evRangeKm);
+
+    // Pre-check whether any selected charger already serves as a midday/lunch stop
+    var simT = driveStart, simKm = 0, hasLunchStop = false;
+    routeEvents.forEach(function (ev) {
+      simT += Math.max(0, ev.km - simKm) / avgSpeed;
+      var ln = (ev.e && ev.e.legNote) ? ev.e.legNote.toLowerCase() : "";
+      if (ev.kind === "charger" && ((ln.indexOf("lunch") >= 0 || ln.indexOf("brunch") >= 0) || (ev.mode === "meal" && simT >= 11.5 && simT <= 15.0))) {
+        hasLunchStop = true;
+      }
+      simKm = ev.km;
+      simT += ev.durMin / 60;
+    });
+    var simArrFinish = simT + Math.max(0, leg.km - simKm) / avgSpeed;
+    var needLunch = !hasLunchStop && (day.dayNum === 1 || (driveStart < 13.0 && simArrFinish > 12.25));
+    var needEnRouteLunch = needLunch && simArrFinish > 13.75;
+    var LUNCH_TARGET = 12.75; // 12:45 pm
+    var LUNCH_DUR = 0.75;     // 45 min
+    var lunchInserted = false;
+
     var curT = driveStart;
     var curKm = 0;
+
     routeEvents.forEach(function (ev) {
-      curT += Math.max(0, ev.km - curKm) / avgSpeed;
-      var arrT = curT;
+      var drvH = Math.max(0, ev.km - curKm) / avgSpeed;
+      var arrT = curT + drvH;
+
+      // Insert en-route lunch chronologically before this stop if crossing 12:45 pm
+      if (needEnRouteLunch && !lunchInserted && arrT >= LUNCH_TARGET) {
+        var lSt = curT < LUNCH_TARGET ? LUNCH_TARGET : curT;
+        var lEn = lSt + LUNCH_DUR;
+        timeline.push({
+          kind: "meal",
+          time: fmtClock(lSt) + "–" + fmtClock(lEn),
+          title: "Lunch slot",
+          sub: "Plan ~45 min for lunch en route (no midday lunch charger selected; time included in ETAs below)",
+          q: null
+        });
+        lunchInserted = true;
+        // If lunch happened during the drive segment (curT < lSt), shift ETA by +45 min;
+        // if right after the previous stop (curT >= lSt), continue driving from lEn.
+        arrT = (curT < LUNCH_TARGET ? arrT + LUNCH_DUR : lEn + drvH);
+      }
+
       var endT = arrT + ev.durMin / 60;
       curKm = ev.km;
       if (ev.kind === "charger") {
+        var ln2 = (ev.e && ev.e.legNote) ? ev.e.legNote.toLowerCase() : "";
+        var isLunchCharger = (ln2.indexOf("lunch") >= 0 || ln2.indexOf("brunch") >= 0) || (ev.mode === "meal" && arrT >= 11.5 && arrT <= 15.0);
+        var mealTag = ln2.indexOf("breakfast") >= 0 ? "Breakfast · " : isLunchCharger ? "Lunch · " : "";
+        var bk = findBackupCharger(leg.id, ev.c.id, ev.km);
         timeline.push({
-          kind: "charger", time: fmtClock(arrT) + "–" + fmtClock(endT),
+          kind: "charger",
+          time: fmtClock(arrT) + "–" + fmtClock(endT),
           title: ev.c.name,
-          sub: kwText(ev.c) + " · " + ev.c.app + " · " + ev.c.food + " · " + (ev.mode === "meal" ? D.mealChargeMin + " min meal & charge" : D.topupMin + " min top-up"),
+          sub: mealTag + kwText(ev.c) + " · " + ev.c.app + " · " + ev.c.food + " · " + (ev.mode === "meal" ? D.mealChargeMin + " min meal & charge" : D.topupMin + " min top-up"),
+          backup: fmtBackupShort(bk),
           q: ev.c.q, c: ev.c
         });
       } else {
@@ -1394,8 +1702,24 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       curT = endT;
     });
 
-    curT += Math.max(0, leg.km - curKm) / avgSpeed;
-    var arrFinish = curT;
+    var tailDrvH = Math.max(0, leg.km - curKm) / avgSpeed;
+    var arrFinish = curT + tailDrvH;
+
+    // En-route lunch falls during the final driving segment (after all chargers/sights)
+    if (needEnRouteLunch && !lunchInserted) {
+      var lSt2 = curT < LUNCH_TARGET ? LUNCH_TARGET : curT;
+      var lEn2 = lSt2 + LUNCH_DUR;
+      timeline.push({
+        kind: "meal",
+        time: fmtClock(lSt2) + "–" + fmtClock(lEn2),
+        title: "Lunch slot",
+        sub: "Plan ~45 min for lunch en route (no midday lunch charger selected; time included in arrival ETA)",
+        q: null
+      });
+      lunchInserted = true;
+      arrFinish = (curT < LUNCH_TARGET ? arrFinish + LUNCH_DUR : lEn2 + tailDrvH);
+    }
+
     timeline.push({
       kind: "end", time: fmtClock(arrFinish),
       title: "Arrive: " + leg.to.split(",")[0],
@@ -1404,7 +1728,18 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       q: leg.to
     });
 
-    // Afternoon / sunset sights AFTER arrival
+    // Legs arriving by ~1:45 pm get a clear lunch slot right after arrival
+    if (needLunch && !lunchInserted) {
+      var lStart = Math.max(12.25, arrFinish);
+      timeline.push({
+        kind: "meal", time: fmtClock(lStart) + "–" + fmtClock(lStart + LUNCH_DUR),
+        title: "Lunch slot",
+        sub: "45 min lunch in " + leg.to.split(",")[0] + " (no lunch charging stop scheduled en route)",
+        q: leg.to
+      });
+      lunchInserted = true;
+    }
+
     var postCursor = arrFinish;
     afterSights.forEach(function (m) {
       var s = m.s;
@@ -1419,14 +1754,12 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       postCursor = en;
     });
 
-    // Optional Goa arrival stops
     var arrGoaIds = (day.nightType === "goa" && state.arrivalGoaItems[leg.id]) || [];
     var arrGoaObjs = arrGoaIds.map(function (id) { return GOA_BY_ID[id]; }).filter(Boolean);
     arrGoaObjs.forEach(function (item) {
       timeline.push({ kind: item.kind, time: "After arrival", title: item.n, sub: item.loc + (item.hrs ? " · " + item.hrs : ""), q: item.q });
     });
 
-    // Maps waypoints in exact order: beforeSights -> routeEvents (chargers + on-route sights) -> arrival Goa stops
     var waypoints = [];
     beforeSights.forEach(function (m) { waypoints.push(m.s.q); });
     routeEvents.forEach(function (ev) { waypoints.push(ev.q); });
@@ -1435,11 +1768,12 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
     return {
       dep: userDep, effectiveDep: driveStart, arr: arrFinish, timeline: timeline,
+      gapInfo: gapInfo,
       routeLinks: splitRouteLinks(leg.from, leg.to, waypoints, MAX_MOBILE_WP)
     };
   }
 
-  /* ── Goa day stop timeline: ordered daytime -> sunset -> dinner, respects opening hours & bestWin! ── */
+  /* ── Goa day stop timeline & combined route link helper ── */
   function goaSlotRank(x) {
     if (x.isDinner) return 4;
     if (x.isSunset) return 3;
@@ -1469,17 +1803,9 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       var durMin = x.durMin || 75;
       var st = curT;
       var freeNote = "";
-      if (x.isSunset && st < 17) {
-        freeNote = "Relax / break until 5:00 pm";
-        st = 17;
-      } else if (x.isDinner && st < (x.openH || 19)) {
-        var dOpen = x.openH || 19;
-        freeNote = "Wait until opening (" + fmtClock(dOpen) + ")";
-        st = dOpen;
-      } else if (x.openH != null && st < x.openH) {
-        freeNote = "Opens at " + fmtClock(x.openH);
-        st = x.openH;
-      }
+      if (x.isSunset && st < 17) { freeNote = "Relax / break until 5:00 pm"; st = 17; }
+      else if (x.isDinner && st < (x.openH || 19)) { var dOpen = x.openH || 19; freeNote = "Wait until opening (" + fmtClock(dOpen) + ")"; st = dOpen; }
+      else if (x.openH != null && st < x.openH) { freeNote = "Opens at " + fmtClock(x.openH); st = x.openH; }
       var en = st + durMin / 60;
       var warn = "";
       if (x.isSunset && st >= 18.25) warn = "Past sunset (" + (x.hrs || "Sunset") + ")";
@@ -1494,10 +1820,17 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       curT = en;
       prevZone = zone;
     });
-    return { rows: rows, finishT: curT, objs: objs };
+    var routeLinks = null;
+    if (objs.length >= 2) {
+      var gOrigin = objs[0].q;
+      var gDest = objs[objs.length - 1].q;
+      var gWps = objs.length > 2 ? objs.slice(1, -1).map(function (x) { return x.q; }) : [];
+      routeLinks = splitRouteLinks(gOrigin, gDest, gWps, MAX_MOBILE_WP);
+    }
+    return { rows: rows, finishT: curT, objs: objs, routeLinks: routeLinks };
   }
 
-  /* ── Cost calculation (per-night peak!) ── */
+  /* ── Cost calculation: single EV formula + NO Goa meals/activities when 0 Goa days ── */
   function computeCosts(sched) {
     var ways = state.direction === "round" ? 2 : 1;
     var people = Math.max(1, Number(state.people) || 2);
@@ -1507,15 +1840,12 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     var totalKm = 0, driveDaysCount = 0;
     sched.days.forEach(function (d) { if (d.type === "drive") { totalKm += d.leg.km; driveDaysCount++; } });
 
-    var kwhLo = Math.round((totalKm / C.evRefKm) * C.evRefKwh.lo);
-    var kwhHi = Math.round((totalKm / C.evRefKm) * C.evRefKwh.hi);
-    var chgLo = Math.round((totalKm / C.evRefKm) * C.evRefCostOneWay.lo);
-    var chgHi = Math.round((totalKm / C.evRefKm) * C.evRefCostOneWay.hi);
+    var ev = calcEvCost(totalKm);
     var tollLo = C.tollsOneWay.lo * ways, tollHi = C.tollsOneWay.hi * ways;
 
     var lines = [
-      { label: "EV DC charging", basis: totalKm + " km · ~" + kwhLo + "–" + kwhHi + " kWh @ ₹" + C.evPerKwh.lo + "–" + C.evPerKwh.hi + "/kWh", lo: chgLo, hi: chgHi },
-      { label: "Highway tolls", basis: inr(C.tollsOneWay.lo) + "–" + inr(C.tollsOneWay.hi) + " one way × " + ways, lo: tollLo, hi: tollHi }
+      { label: "EV DC charging", basis: totalKm + " km · ~" + ev.kwhLo + "–" + ev.kwhHi + " kWh @ ₹" + C.evPerKwh.lo + "–" + C.evPerKwh.hi + "/kWh", lo: ev.lo, hi: ev.hi },
+      { label: "Highway tolls (NH48 estimate)", basis: inr(C.tollsOneWay.lo) + "–" + inr(C.tollsOneWay.hi) + " one way × " + ways, lo: tollLo, hi: tollHi }
     ];
     var notes = [];
     var dayStayCosts = [];
@@ -1543,7 +1873,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
         dayStayCosts[i] = {
           label: stayDef.label + " stay", area: chosen.area, tierLabel: tier.label,
           lo: sLo, hi: sHi, isPeak: isPeak,
-          basis: (tier.perPerson ? people + (people === 1 ? " person" : " people") : rooms + (rooms === 1 ? " room" : " rooms")) + (isPeak && loMul > 1 ? " · peak " + loMul + (hiMul !== loMul ? "–" + hiMul : "") + "×" : "") + (tier.isEstimate ? " · estimate" : "")
+          basis: (tier.perPerson ? plural(people, "person", "people") : plural(rooms, "room")) + (isPeak && loMul > 1 ? " · peak " + loMul + (hiMul !== loMul ? "–" + hiMul : "") + "×" : "") + (tier.isEstimate ? " · estimate" : "")
         };
         if (tier.isEstimate) {
           var estMsg = stayDef.label + " stays: roughly " + inr(tier.lo) + "–" + inr(tier.hi) + "/room/night (estimate, check before booking).";
@@ -1552,7 +1882,6 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       }
     });
 
-    // Aggregate stays per line label cleanly
     var stayAgg = {};
     dayStayCosts.forEach(function (sc) {
       if (!sc || sc.unknown) return;
@@ -1562,17 +1891,19 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     });
     Object.keys(stayAgg).forEach(function (k) {
       var a = stayAgg[k];
-      lines.push({ label: a.label + " × " + a.nights + (a.nights === 1 ? " night" : " nights"), basis: a.basis, lo: a.lo, hi: a.hi });
+      lines.push({ label: a.label + " × " + plural(a.nights, "night"), basis: a.basis, lo: a.lo, hi: a.hi });
     });
 
     var roadMeals = driveDaysCount * 2;
-    lines.push({ label: "Road food", basis: roadMeals + " meals × " + people + " @ " + inr(C.roadFoodPerMeal.lo) + "–" + inr(C.roadFoodPerMeal.hi) + " (est.)", lo: roadMeals * people * C.roadFoodPerMeal.lo, hi: roadMeals * people * C.roadFoodPerMeal.hi });
+    lines.push({ label: "Road food", basis: plural(roadMeals, "meal") + " × " + people + " @ " + inr(C.roadFoodPerMeal.lo) + "–" + inr(C.roadFoodPerMeal.hi) + " (est.)", lo: roadMeals * people * C.roadFoodPerMeal.lo, hi: roadMeals * people * C.roadFoodPerMeal.hi });
 
-    var goaNights = sched.days.filter(function (d) { return d.nightType === "goa"; }).length;
-    var fTier = C.goaFoodPerMeal[state.foodTier] || C.goaFoodPerMeal.shack;
-    if (goaNights > 0) {
-      var gMeals = goaNights * 3;
-      lines.push({ label: "Goa food (" + fTier.label + ")", basis: gMeals + " meals × " + people + " @ " + inr(fTier.lo) + "–" + inr(fTier.hi), lo: gMeals * people * fTier.lo, hi: gMeals * people * fTier.hi });
+    var hasGoaDays = sched.goaDaysCount > 0;
+    if (hasGoaDays) {
+      var fTier = C.goaFoodPerMeal[state.foodTier] || C.goaFoodPerMeal.shack;
+      var gMeals = sched.goaDaysCount * 3;
+      lines.push({ label: "Goa food (" + fTier.label + ")", basis: plural(gMeals, "meal") + " × " + people + " @ " + inr(fTier.lo) + "–" + inr(fTier.hi), lo: gMeals * people * fTier.lo, hi: gMeals * people * fTier.hi });
+    } else {
+      notes.push("Goa meals and Goa activities are excluded because this trip has 0 full Goa days.");
     }
 
     var routeIds = [state.goRoute];
@@ -1580,21 +1911,22 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     var actLo = 0, actHi = 0, actNames = [];
     C.activities.forEach(function (a) {
       if (a.onlyRoute && routeIds.indexOf(a.onlyRoute) < 0) return;
+      if (!a.onlyRoute && !hasGoaDays) return;
       if (!state.acts[a.id]) return;
       actLo += a.lo * people; actHi += a.hi * people; actNames.push(a.label);
     });
     if (actNames.length) lines.push({ label: "Activities", basis: actNames.join(", ") + " × " + people, lo: actLo, hi: actHi });
 
     return {
-      totalKm: totalKm, kwhLo: kwhLo, kwhHi: kwhHi,
-      chgLo: chgLo, chgHi: chgHi, tollLo: tollLo, tollHi: tollHi,
+      totalKm: totalKm, kwhLo: ev.kwhLo, kwhHi: ev.kwhHi,
+      chgLo: ev.lo, chgHi: ev.hi, tollLo: tollLo, tollHi: tollHi,
       lines: lines, notes: notes, dayStayCosts: dayStayCosts, peakNightsCount: peakNightsCount,
       totLo: lines.reduce(function (s, l) { return s + l.lo; }, 0),
       totHi: lines.reduce(function (s, l) { return s + l.hi; }, 0)
     };
   }
 
-  /* ── Preserve open state, scrollLeft, scrollY, and focus across re-renders ── */
+  /* ── Preserve UI state across re-renders ── */
   function rerenderKeepView(focusSel) {
     var scrollY = window.scrollY;
     var stripScrolls = {};
@@ -1617,7 +1949,6 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     }
     window.scrollTo({ top: scrollY, behavior: "instant" });
   }
-
   function isAccOpen(key, defaultOpen) {
     return openAccKeys[key] != null ? openAccKeys[key] : defaultOpen;
   }
@@ -1634,7 +1965,8 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
   function renderChargerPicker(leg, prefix, interactive) {
     var list = LEG_CHARGERS[leg.id] || [];
-    var filt = stripFilters[leg.id] || "all";
+    var workingCount = list.filter(function (x) { return x.c.status === "working"; }).length;
+    var filt = stripFilters[leg.id] || "working";
     var shown = list.filter(function (x) {
       if (filt === "working") return x.c.status === "working";
       if (filt === "60") return x.c.kw != null && x.c.kw >= 60;
@@ -1647,15 +1979,21 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     var toolbar = '<div class="strip-toolbar">' +
       '<div class="legend">' + legendHtml() + '</div>' +
       '<div class="strip-filters">' +
+        '<button type="button" class="chip" data-sf-leg="' + leg.id + '" data-sf-val="working" aria-pressed="' + (filt === "working") + '">Working (' + workingCount + ')</button>' +
         '<button type="button" class="chip" data-sf-leg="' + leg.id + '" data-sf-val="all" aria-pressed="' + (filt === "all") + '">All (' + list.length + ')</button>' +
-        '<button type="button" class="chip" data-sf-leg="' + leg.id + '" data-sf-val="working" aria-pressed="' + (filt === "working") + '">Working</button>' +
         '<button type="button" class="chip" data-sf-leg="' + leg.id + '" data-sf-val="60" aria-pressed="' + (filt === "60") + '">≥60 kW</button>' +
         '<button type="button" class="chip" data-sf-leg="' + leg.id + '" data-sf-val="open" aria-pressed="' + (filt === "open") + '">Hide closed</button>' +
       '</div></div>';
 
-    // Desktop horizontal strip
+    if (!shown.length) {
+      return toolbar + '<div class="empty-chargers">' +
+        '<div>No chargers marked <strong>working</strong> on this leg yet (' + plural(list.length, "listing") + ' to check live or closed).</div>' +
+        '<button type="button" class="btn-ghost" data-sf-leg="' + leg.id + '" data-sf-val="all">Show all (' + list.length + ')</button>' +
+      '</div>';
+    }
+
     var strip = '<div class="cstrip-wrap">' +
-      '<div class="cstrip-hint"><span>' + shown.length + ' charger' + (shown.length === 1 ? '' : 's') + ' in km order' + (interactive ? ' · tick to add to timeline' : '') + '</span>' +
+      '<div class="cstrip-hint"><span>' + plural(shown.length, "charger") + ' in km order' + (interactive ? ' · tick to add to timeline' : '') + '</span>' +
       '<span class="cstrip-nav"><button type="button" data-scroll="' + domId + '" data-dir="-1" aria-label="Scroll left">‹</button><button type="button" data-scroll="' + domId + '" data-dir="1" aria-label="Scroll right">›</button></span></div>' +
       '<div class="cstrip" id="' + domId + '">';
 
@@ -1666,6 +2004,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       var c = x.c, e = x.e, tier = kwTier(c), isClosed = c.status === "closed";
       var mode = !isClosed ? picks[c.id] : null, isSel = !!mode;
       var statusLabel = isClosed ? "Closed" : c.status === "working" ? "Working" : "Check live";
+      var bk = !isClosed ? findBackupCharger(leg.id, c.id, e.km) : null;
 
       strip += '<div class="cs-node"><div class="cs-axis"><span class="cs-km' + (isClosed ? " closed" : isSel ? " selected" : "") + '">' + e.km + ' km</span></div>' +
         '<div class="cs-card' + (isClosed ? " is-closed" : isSel ? " is-selected" : "") + '">' +
@@ -1680,7 +2019,8 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
           '</div>' +
           (interactive && isSel ? '<div class="cs-dur"><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="meal" aria-pressed="' + (mode === "meal") + '">' + D.mealChargeMin + 'm meal</button><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="topup" aria-pressed="' + (mode === "topup") + '">' + D.topupMin + 'm top-up</button></div>' : '') +
           '<div class="cs-meta"><div><b>Network:</b> ' + esc(c.network) + '</div><div><b>App:</b> ' + esc(c.app) + '</div><div><b>Food:</b> ' + esc(c.food) + ' · ' + (c.washroom ? 'Washroom' : 'No washroom') + '</div></div>' +
-          '<div class="cs-status ' + c.status + '">' + esc(statusLabel) + ' · ' + esc(c.checkedOn) + '</div>' +
+          '<div class="cs-status ' + c.status + '">' + esc(statusLabel) + ' · ' + esc(fmtChargerCheck(c)) + '</div>' +
+          (!isClosed ? '<div class="cs-backup"><b>Backup:</b> ' + esc(fmtBackupShort(bk)) + '</div>' : '') +
           (c.note ? '<div class="cs-note">' + esc(c.note) + '</div>' : '') +
           '<div class="cs-foot"><span style="color:var(--muted)">km ' + e.km + '</span><a href="' + gmapsSearch(c.q) + '" target="_blank" rel="noopener">Maps ↗</a></div>' +
         '</div></div>';
@@ -1689,12 +2029,12 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     strip += '<div class="cs-endpoint"><div class="cs-axis"><span class="cs-km">' + leg.km + ' km</span></div>' +
       '<div class="cs-card"><span class="pill ok">Finish</span><b style="font-size:13px">' + esc(leg.to.split(",")[0]) + '</b><span style="font-size:11.5px;color:var(--muted)">' + leg.km + ' km</span></div></div></div></div>';
 
-    // Compact mobile rows (<=720px) — name on its own full-width line, full details visible
     var mList = '<div class="ch-mobile-list">' + shown.map(function (x) {
       var c = x.c, e = x.e, tier = kwTier(c), isClosed = c.status === "closed";
       var mode = !isClosed ? picks[c.id] : null, isSel = !!mode;
       var stTone = isClosed ? "bad" : c.status === "working" ? "ok" : "warn";
       var stWord = isClosed ? "Closed" : c.status === "working" ? "Working" : "Check live";
+      var bk = !isClosed ? findBackupCharger(leg.id, c.id, e.km) : null;
       return '<div class="ch-mrow' + (isClosed ? " is-closed" : isSel ? " is-selected" : "") + '">' +
         '<label class="ch-mrow-top">' +
           (interactive ? '<input type="checkbox" data-ch-leg="' + leg.id + '" data-ch-id="' + c.id + '"' + (isSel ? " checked" : "") + (isClosed ? " disabled" : "") + '>' : '') +
@@ -1709,9 +2049,10 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
           (e.legNote ? '<span class="pill warm">' + esc(e.legNote) + '</span>' : '') +
         '</div>' +
         '<div class="ch-mrow-sub"><span><b>Network:</b> ' + esc(c.network) + '</span><span><b>App:</b> ' + esc(c.app) + '</span><span><b>Food:</b> ' + esc(c.food) + ' · ' + (c.washroom ? 'Washroom' : 'No washroom') + '</span></div>' +
+        (!isClosed ? '<div class="cs-backup"><b>Backup:</b> ' + esc(fmtBackupShort(bk)) + '</div>' : '') +
         (c.note ? '<div class="cs-note">' + esc(c.note) + '</div>' : '') +
-        '<div class="ch-mrow-foot"><span>' + esc(stWord) + ' · ' + esc(c.checkedOn) + '</span><a href="' + gmapsSearch(c.q) + '" target="_blank" rel="noopener">Maps ↗</a></div>' +
-        (interactive && isSel ? '<div class="cs-dur"><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="meal" aria-pressed="' + (mode === "meal") + '">' + D.mealChargeMin + 'm meal &amp; charge</button><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="topup" aria-pressed="' + (mode === "topup") + '">' + D.topupMin + 'm top-up</button></div>' : '') +
+        '<div class="ch-mrow-foot"><span>' + esc(stWord) + ' · ' + esc(fmtChargerCheck(c)) + '</span><a href="' + gmapsSearch(c.q) + '" target="_blank" rel="noopener">Maps ↗</a></div>' +
+        (interactive && isSel ? '<div class="cs-dur"><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="meal" aria-pressed="' + (mode === "meal") + '">' + D.mealChargeMin + 'm meal</button><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="topup" aria-pressed="' + (mode === "topup") + '">' + D.topupMin + 'm top-up</button></div>' : '') +
       '</div>';
     }).join("") + '</div>';
 
@@ -1730,7 +2071,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       '<select data-stay-area="' + stayKey + '" data-stay-type="' + stayTypeKey + '">' +
       def.areas.map(function (a) { return '<option value="' + esc(a) + '"' + (a === cur.area ? " selected" : "") + '>' + esc(a) + '</option>'; }).join("") +
       '</select></div>' +
-      (showApplyAllGoa ? '<button type="button" class="btn-ghost btn-sm" style="margin-top:8px" data-apply-all-goa="' + stayKey + '">Apply to all Goa nights</button>' : '');
+      (showApplyAllGoa ? '<button type="button" class="btn-ghost" style="margin-top:8px" data-apply-all-goa="' + stayKey + '">Apply to all Goa nights</button>' : '');
   }
 
   function renderGoaPicker(dayKey, selectedIds, defaultArea, label) {
@@ -1754,14 +2095,14 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       '<div class="picker-body">' +
         (chips ? '<div class="sel-chips" style="margin-bottom:8px">' + chips + '</div>' : '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">No spots added yet.</div>') +
         '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
-          '<input type="search" class="search-in" style="min-height:38px;flex:1 1 160px" placeholder="Search…" value="' + esc(pf.q) + '" data-pf-q="' + dayKey + '">' +
-          '<select data-pf-area="' + dayKey + '" style="min-height:38px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:13px">' +
+          '<input type="search" class="search-in" style="flex:1 1 160px" placeholder="Search…" value="' + esc(pf.q) + '" data-pf-q="' + dayKey + '">' +
+          '<select data-pf-area="' + dayKey + '" style="min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:13.5px">' +
             '<option value="all"' + (pf.area === "all" ? " selected" : "") + '>All Goa</option>' +
             '<option value="N"' + (pf.area === "N" ? " selected" : "") + '>North Goa</option>' +
             '<option value="S"' + (pf.area === "S" ? " selected" : "") + '>South Goa</option>' +
           '</select>' +
-          '<select data-pf-kind="' + dayKey + '" style="min-height:38px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:13px">' +
-            '<option value="all"' + (pf.kind === "all" ? " selected" : "") + '>Places & food</option>' +
+          '<select data-pf-kind="' + dayKey + '" style="min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-size:13.5px">' +
+            '<option value="all"' + (pf.kind === "all" ? " selected" : "") + '>Places &amp; food</option>' +
             '<option value="place"' + (pf.kind === "place" ? " selected" : "") + '>Sights only</option>' +
             '<option value="food"' + (pf.kind === "food" ? " selected" : "") + '>Food only</option>' +
           '</select>' +
@@ -1784,24 +2125,32 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
   /* ── Main render ── */
   function renderAll() {
-    document.getElementById("hero-checked").textContent = D.lastChecked;
-    document.getElementById("data-checked-pill").textContent = D.lastChecked;
-    document.getElementById("sources-checked").textContent = D.lastChecked;
-    document.getElementById("foot-checked").textContent = D.lastChecked;
+    document.getElementById("hero-checked").textContent = LAST_CHECKED_FMT;
+    document.getElementById("data-checked-pill").textContent = LAST_CHECKED_FMT;
+    document.getElementById("sources-checked").textContent = LAST_CHECKED_FMT;
+    document.getElementById("foot-checked").textContent = LAST_CHECKED_FMT;
+    document.getElementById("hero-stale").hidden = !IS_DATA_STALE;
+    document.getElementById("chargers-stale").hidden = !IS_DATA_STALE;
     document.getElementById("global-legend").innerHTML = legendHtml();
+
+    document.getElementById("opt-season-auto").textContent = "Auto by night (peak " + PEAK_LABEL + ")";
+    document.getElementById("opt-season-peak").textContent = "Force peak rates (" + PEAK_LABEL + ")";
+    document.getElementById("costs-intro").innerHTML = "Calculated live from your plan above. All numbers are <strong>typical published ranges and estimates</strong>, not live quotes. Peak rates (" + esc(PEAK_LABEL) + ") apply per night unless overridden.";
 
     document.getElementById("s-start").value = state.startDate;
     document.getElementById("s-days").value = state.totalDays;
     document.getElementById("s-dir").value = state.direction;
     document.getElementById("s-back-wrap").style.display = state.direction === "round" ? "flex" : "none";
+    document.getElementById("s-range").value = String(state.evRangeKm);
     document.getElementById("s-people").value = state.people;
     document.getElementById("s-rooms").value = state.rooms;
     document.getElementById("rooms-hint").textContent = state.roomsManual ? "(manual)" : "(auto)";
     document.getElementById("s-season").value = state.seasonMode;
     document.getElementById("season-hint").textContent = state.seasonMode === "auto" ? "(auto/night)" : "(manual)";
 
+    // Canonical route names matching the article!
     var rOpts = D.routes.map(function (r) {
-      return '<option value="' + r.id + '">' + esc(r.short) + ' (' + r.days + (r.days === 1 ? ' day' : ' days') + ' · ' + esc(r.kmLabel) + ')</option>';
+      return '<option value="' + r.id + '">' + esc(r.name) + ' (' + plural(r.days, "day") + ' · ' + esc(r.kmLabel) + ')</option>';
     }).join("");
     document.getElementById("s-go-route").innerHTML = rOpts; document.getElementById("s-go-route").value = state.goRoute;
     document.getElementById("s-back-route").innerHTML = rOpts; document.getElementById("s-back-route").value = state.backRoute;
@@ -1813,47 +2162,86 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     }).join("");
     fSel.value = state.foodTier;
 
+    var sched = buildSchedule();
+    var hasGoaDays = sched.goaDaysCount > 0;
+    document.getElementById("acts-label").textContent = hasGoaDays
+      ? "Optional activities (per person, counted in Budget)"
+      : "Optional activities (Goa activities excluded while there are 0 Goa days)";
+
     var routeIds = [state.goRoute];
     if (state.direction === "round") routeIds.push(state.backRoute);
     document.getElementById("s-acts").innerHTML = D.costs.activities.filter(function (a) {
       return !a.onlyRoute || routeIds.indexOf(a.onlyRoute) >= 0;
     }).map(function (a) {
       var rng = a.lo === a.hi ? "≈" + inr(a.lo) : inr(a.lo) + "–" + inr(a.hi);
-      return '<div class="act-item"><label><input type="checkbox" data-act="' + a.id + '"' + (state.acts[a.id] ? " checked" : "") + '>' + esc(a.label) + '</label><span>' + rng + '</span></div>';
+      var note = (!a.onlyRoute && !hasGoaDays) ? " (needs Goa day)" : "";
+      return '<div class="act-item"><label><input type="checkbox" data-act="' + a.id + '"' + (state.acts[a.id] ? " checked" : "") + '>' + esc(a.label) + esc(note) + '</label><span>' + rng + '</span></div>';
     }).join("");
 
-    var sched = buildSchedule();
+    // Route preview cards (Step 2)
+    var previewRoutes = [{ role: "Going (BLR → Goa)", r: sched.goR }];
+    if (sched.backR) previewRoutes.push({ role: "Return (Goa → BLR)", r: sched.backR });
+    document.getElementById("route-preview").innerHTML = previewRoutes.map(function (pr) {
+      var r = pr.r;
+      return '<div class="route-card">' +
+        '<div class="route-card-head"><span class="pill accent">' + esc(pr.role) + '</span><span class="pill ' + esc(r.evTone) + '">EV: ' + esc(r.evLabel) + '</span></div>' +
+        '<h3>' + esc(r.name) + '</h3>' +
+        '<div class="route-card-meta"><span>' + plural(r.days, "day") + '</span><span>' + esc(r.kmLabel) + '</span><span>' + esc(r.hLabel) + '</span></div>' +
+        '<p>' + esc(r.road) + '</p>' +
+        '<div><span class="pill ' + (r.ghatGood ? "ok" : "warn") + '">' + esc(r.ghatWarn) + '</span></div>' +
+      '</div>';
+    }).join("");
+
     var costs = computeCosts(sched);
 
     document.getElementById("days-warning").innerHTML = sched.requestedDays < sched.minDriveDays
-      ? '<div class="callout warn" style="margin-top:10px"><div>These routes need at least <strong>' + sched.minDriveDays + ' driving days</strong>, so the plan expanded to ' + sched.effectiveTotal + ' days. Pick a 1-day direct route or one-way trip to shorten it.</div></div>'
+      ? '<div class="callout warn" style="margin-top:10px"><div>These routes need at least <strong>' + plural(sched.minDriveDays, "driving day") + '</strong>, so the plan expanded to ' + plural(sched.effectiveTotal, "day") + '. Pick Direct NH48 or a one-way trip to shorten it.</div></div>'
       : '';
 
-    document.getElementById("hero-kpis").innerHTML =
-      '<div class="hkpi"><div class="k">Routes</div><div class="v">' + D.routes.length + ' options</div><div class="s">Mix going &amp; return freely</div></div>' +
-      '<div class="hkpi"><div class="k">Chargers tracked</div><div class="v">' + D.chargers.length + ' stations</div><div class="s">Working, doubtful &amp; closed marked</div></div>' +
-      '<div class="hkpi"><div class="k">Range basis</div><div class="v">~' + D.rangeAssumptionKm + ' km</div><div class="s">Real-world highway EV range</div></div>' +
-      '<div class="hkpi"><div class="k">Mobile map links</div><div class="v">≤ ' + MAX_MOBILE_WP + ' stops</div><div class="s">Auto-split for phone browsers</div></div>';
+    // Precompute drive timelines once to surface longest range gap across the trip
+    var driveTimelines = {};
+    var worstGap = { km: 0, from: "", to: "", level: "ok", dayNum: 0 };
+    var totalFlagged = 0;
+    sched.days.forEach(function (d) {
+      if (d.type === "drive") {
+        var tl = computeDriveTimeline(d);
+        driveTimelines[d.dayNum] = tl;
+        if (tl.gapInfo.maxGap > worstGap.km) {
+          worstGap = {
+            km: tl.gapInfo.maxGap, from: tl.gapInfo.maxFrom, to: tl.gapInfo.maxTo,
+            level: tl.gapInfo.maxGap > tl.gapInfo.badKm ? "bad" : (tl.gapInfo.maxGap > tl.gapInfo.warnKm ? "warn" : "ok"),
+            dayNum: d.dayNum
+          };
+        }
+        totalFlagged += tl.gapInfo.flagged.length;
+      }
+    });
 
+    // Summary KPIs — trip facts ONLY (NO rupee totals here; costs live once in Budget!)
+    var gapClass = worstGap.level === "bad" ? " bad" : worstGap.level === "warn" ? " warn" : "";
+    var rangeLbl = state.evRangeKm >= 400 ? "400+ km" : "~" + state.evRangeKm + " km";
     document.getElementById("summary-kpis").innerHTML =
-      '<div class="skpi primary"><div class="k">Estimated total</div><div class="v">' + inr(costs.totLo) + ' – ' + inr(costs.totHi) + '</div><div class="s">' + state.people + (state.people === 1 ? ' person' : ' people') + ' · ' + sched.effectiveTotal + (sched.effectiveTotal === 1 ? ' day' : ' days') + '</div></div>' +
-      '<div class="skpi"><div class="k">Per person</div><div class="v">' + inr(costs.totLo / state.people) + ' – ' + inr(costs.totHi / state.people) + '</div><div class="s">' + (costs.peakNightsCount ? costs.peakNightsCount + ' peak ' + (costs.peakNightsCount === 1 ? 'night' : 'nights') : 'Regular rates') + '</div></div>' +
-      '<div class="skpi"><div class="k">Total drive</div><div class="v">' + costs.totalKm + ' km</div><div class="s">' + sched.goaDaysCount + ' full Goa ' + (sched.goaDaysCount === 1 ? 'day' : 'days') + '</div></div>' +
-      '<div class="skpi"><div class="k">EV + tolls</div><div class="v">' + inr(costs.chgLo + costs.tollLo) + ' – ' + inr(costs.chgHi + costs.tollHi) + '</div><div class="s">~' + costs.kwhLo + '–' + costs.kwhHi + ' kWh charging</div></div>';
+      '<div class="skpi"><div class="k">Total drive</div><div class="v">' + costs.totalKm + ' km</div><div class="s">' + (state.direction === "round" ? "Round trip" : "One way") + '</div></div>' +
+      '<div class="skpi"><div class="k">Trip length</div><div class="v">' + plural(sched.effectiveTotal, "day") + '</div><div class="s">' + plural(sched.goaDaysCount, "full Goa day") + '</div></div>' +
+      '<div class="skpi"><div class="k">Group</div><div class="v">' + plural(state.people, "traveller") + '</div><div class="s">' + plural(state.rooms, "room") + ' · ' + (costs.peakNightsCount ? plural(costs.peakNightsCount, "peak night") : "Regular season") + '</div></div>' +
+      '<div class="skpi' + gapClass + '"><div class="k">Longest charger gap</div><div class="v">≈' + worstGap.km + ' km</div><div class="s">' + (worstGap.level === "ok" ? "Fits " + rangeLbl + " range" : "Tight for " + rangeLbl + " (Day " + worstGap.dayNum + ")") + '</div></div>';
 
-    // Day jump bar
+    document.getElementById("range-gap-banner").innerHTML = totalFlagged > 0
+      ? '<div class="callout ' + (worstGap.level === "bad" ? "bad" : "warn") + '" style="margin-bottom:10px"><div><strong>Range check (' + esc(rangeLbl) + '):</strong> ' + plural(totalFlagged, "stretch") + ' exceed 70% of your chosen car range. Longest: <strong>' + esc(worstGap.from) + ' → ' + esc(worstGap.to) + ' (≈' + worstGap.km + ' km on Day ' + worstGap.dayNum + ')</strong>. Open that day to add a working charger in between, or leave at 95–100%.</div></div>'
+      : '';
+
     document.getElementById("day-jump").innerHTML = sched.days.map(function (d) {
       var lbl = d.type === "drive" ? "Day " + d.dayNum + " · " + d.route.short : "Day " + d.dayNum + " · Goa";
       return '<button type="button" data-jump-day="day-' + d.dayNum + '">' + esc(lbl) + '</button>';
     }).join("");
 
-    renderDays(sched, costs);
+    renderDays(sched, costs, driveTimelines);
     renderCostsSection(costs);
     renderGoaExplorer(sched.goaDaysCount);
     saveLocal();
   }
 
-  function renderDays(sched, costs) {
+  function renderDays(sched, costs, driveTimelines) {
     var defaultDayOpen = !isMobile();
     var html = sched.days.map(function (day, idx) {
       var dateStr = fmtDate(day.date);
@@ -1861,11 +2249,10 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       var dayAccKey = "day-" + day.dayNum;
       var stayAreaShort = stayCost && stayCost.area ? stayCost.area.split("(")[0].trim() : "";
       var stayTag = !day.nightType ? "Finish in Bengaluru"
-        : stayCost && stayCost.unknown ? "Check live stay rate"
-        : stayCost ? stayAreaShort + " ≈ " + inr(stayCost.lo) + "–" + inr(stayCost.hi) + (stayCost.isPeak ? " (peak)" : "") : "";
+        : stayCost ? stayAreaShort + (stayCost.isPeak ? " (peak)" : "") : "";
 
       if (day.type === "drive") {
-        var tl = computeDriveTimeline(day);
+        var tl = driveTimelines[day.dayNum];
         var leg = day.leg;
         var hasAlt = !!(day.route.altGoLegs && day.route.altGoLegs[day.baseLegId]);
         var arrGoaKey = "arr-" + leg.id;
@@ -1874,12 +2261,20 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
         var chCount = Object.keys(state.chargerPicks[leg.id] || {}).length;
         var chAccKey = "ch-" + leg.id;
 
+        var gapWarningsHtml = tl.gapInfo.flagged.map(function (fg) {
+          var cls = fg.level === "bad" ? "bad" : "warn";
+          var msg = fg.level === "bad"
+            ? "Very long gap (" + fg.km + " km): " + fg.from + " → " + fg.to + " is over 85% of your ~" + state.evRangeKm + " km range. Add a charger in between."
+            : "Tight gap (" + fg.km + " km): " + fg.from + " → " + fg.to + " is over 70% of your ~" + state.evRangeKm + " km range. Leave near 95–100%.";
+          return '<div class="callout ' + cls + '"><div><strong>Range warning:</strong> ' + esc(msg) + '</div></div>';
+        }).join("");
+
         return '<details class="day-acc ' + (day.kind === "go" ? "drive-go" : "drive-back") + '" id="day-' + day.dayNum + '" data-acc-key="' + dayAccKey + '"' + (isAccOpen(dayAccKey, defaultDayOpen) ? " open" : "") + '>' +
           '<summary>' +
             '<div class="day-sum-main">' +
-              '<div class="day-kicker"><span class="pill ' + (day.kind === "go" ? "accent" : "warm") + '">Day ' + day.dayNum + ' · ' + (day.kind === "go" ? "Going" : "Return") + '</span><span>' + esc(dateStr) + '</span>' + (stayCost && stayCost.isPeak ? '<span class="pill bad">Peak night</span>' : '') + '</div>' +
+              '<div class="day-kicker"><span class="pill ' + (day.kind === "go" ? "accent" : "warm") + '">Day ' + day.dayNum + ' · ' + (day.kind === "go" ? "Going" : "Return") + '</span><span>' + esc(dateStr) + '</span>' + (stayCost && stayCost.isPeak ? '<span class="pill bad">Peak night</span>' : '') + (tl.gapInfo.flagged.length ? '<span class="pill bad">Long gap</span>' : '') + '</div>' +
               '<div class="day-title">' + esc(leg.title) + '</div>' +
-              '<div class="day-meta">' + leg.km + ' km · ' + fmtDrive(leg.driveH) + ' drive · ' + chCount + ' charger' + (chCount === 1 ? '' : 's') + ' · Finish ≈ ' + fmtClock(tl.arr) + ' · ' + esc(stayTag) + '</div>' +
+              '<div class="day-meta">' + leg.km + ' km · ' + fmtDrive(leg.driveH) + ' drive · ' + plural(chCount, "charger") + ' · Finish ≈ ' + fmtClock(tl.arr) + ' · ' + esc(stayTag) + '</div>' +
             '</div>' +
             '<div class="day-sum-right"><span class="day-chev"></span></div>' +
           '</summary>' +
@@ -1889,6 +2284,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
               '<span class="arr-pill">' + esc(leg.startSoc || "Leave charged") + ' · Finish ≈ ' + fmtClock(tl.arr) + '</span>' +
             '</div>' +
             '<p style="font-size:13.5px;color:var(--ink)">' + esc(leg.summary) + '</p>' +
+            gapWarningsHtml +
             (leg.gap ? '<div class="callout warn"><div><strong>EV gap note:</strong> ' + esc(leg.gap) + '</div></div>' : '') +
             (hasAlt ? '<div style="margin-top:9px"><button type="button" class="chip" data-tgl-alt="' + day.baseLegId + '" aria-pressed="' + (!!state.altLegs[day.baseLegId]) + '">' + (state.altLegs[day.baseLegId] ? "Switch back to Anmod route" : "Compare Yellapur–Karwar detour (+90 km)") + '</button></div>' : '') +
 
@@ -1896,16 +2292,20 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
               '<div class="tl-head"><h4>Live timeline</h4><span style="font-size:11.5px;color:var(--muted)">' + D.mealChargeMin + 'm meal &amp; charge · ' + D.topupMin + 'm top-up</span></div>' +
               '<ul class="tl-list">' + tl.timeline.map(function (it) {
                 return '<li class="tl-item"><span class="tl-time">' + esc(it.time) + '</span>' +
-                  '<div class="tl-body"><b>' + esc(it.title) + '</b><div class="tl-sub">' + esc(it.sub) + '</div>' + (it.warn ? '<span class="tl-warn">⚠ ' + esc(it.warn) + '</span>' : '') + '</div>' +
+                  '<div class="tl-body"><b>' + esc(it.title) + '</b><div class="tl-sub">' + esc(it.sub) + '</div>' +
+                    (it.backup ? '<div class="tl-backup"><strong>Backup:</strong> ' + esc(it.backup) + '</div>' : '') +
+                    (it.warn ? '<div><span class="tl-warn">⚠ ' + esc(it.warn) + '</span></div>' : '') +
+                  '</div>' +
                   '<div class="tl-acts">' +
                     (it.c ? '<span class="kw-pill ' + kwTier(it.c) + '">' + esc(kwText(it.c)) + '</span>' : '') +
-                    '<a class="gmaps-btn alt" style="padding:3px 9px;font-size:11.5px" href="' + gmapsSearch(it.q) + '" target="_blank" rel="noopener">Maps ↗</a>' +
+                    (it.q ? '<a class="gmaps-btn alt" href="' + gmapsSearch(it.q) + '" target="_blank" rel="noopener">Maps ↗</a>' : '') +
                   '</div></li>';
               }).join("") + '</ul>' +
               '<div class="gmaps-row">' + tl.routeLinks.urls.map(function (u, i) {
+                var stopLbl = plural(u.wpCount, "stop");
                 var lbl = tl.routeLinks.urls.length > 1
-                  ? "Route part " + (i + 1) + "/" + tl.routeLinks.urls.length + " (" + u.wpCount + " stop" + (u.wpCount === 1 ? "" : "s") + ") ↗"
-                  : "Open day in Google Maps (" + u.wpCount + " stop" + (u.wpCount === 1 ? "" : "s") + ") ↗";
+                  ? "Route part " + (i + 1) + "/" + tl.routeLinks.urls.length + " (" + stopLbl + ") ↗"
+                  : "Open day in Google Maps (" + stopLbl + ") ↗";
                 return '<a class="gmaps-btn" href="' + u.url + '" target="_blank" rel="noopener">' + lbl + '</a>';
               }).join("") + '</div>' +
             '</div>' +
@@ -1931,17 +2331,13 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
             '</details>' +
 
             (day.nightType === "goa" ? renderGoaPicker(arrGoaKey, arrGoaIds, "all", "Optional Goa spots after arrival") : '') +
-            (stayCost ? '<div class="print-stay-line"><strong>Stay tonight:</strong> ' + esc(stayCost.unknown ? stayCost.label + " · " + stayCost.area + " (" + stayCost.note + ")" : stayCost.tierLabel + " — " + stayCost.area + " (est. " + inr(stayCost.lo) + "–" + inr(stayCost.hi) + (stayCost.isPeak ? ", peak" : "") + ")") + '</div>' : '') +
+            (stayCost ? '<div class="print-stay-line"><strong>Stay tonight:</strong> ' + esc(stayCost.unknown ? stayCost.label + " · " + stayCost.area + " (" + stayCost.note + ")" : stayCost.tierLabel + " — " + stayCost.area + (stayCost.isPeak ? " (peak)" : "")) + '</div>' : '') +
           '</div></details>';
       } else {
         var gDay = ensureGoaDay(day.goaIdx);
         var gTl = computeGoaTimeline(gDay);
         var gObjs = gTl.objs;
-        var gOrigin = gObjs.length ? gObjs[0].q : (gDay.area === "S" ? "Benaulim, Goa" : "Candolim, Goa");
-        var gDest = gObjs.length > 1 ? gObjs[gObjs.length - 1].q : gOrigin;
-        var gWps = gObjs.length > 2 ? gObjs.slice(1, -1).map(function (x) { return x.q; }) : [];
-        var gLinks = gObjs.length >= 2 ? splitRouteLinks(gOrigin, gDest, gWps, MAX_MOBILE_WP) : null;
-        var estEntry = gObjs.reduce(function (s, x) { return s + (x.pa || 0); }, 0);
+        var gLinks = gTl.routeLinks;
         var areaTitle = gDay.area === "S" ? "South Goa" : "North Goa";
 
         return '<details class="day-acc goa-day" id="day-' + day.dayNum + '" data-acc-key="' + dayAccKey + '"' + (isAccOpen(dayAccKey, defaultDayOpen) ? " open" : "") + '>' +
@@ -1949,38 +2345,38 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
             '<div class="day-sum-main">' +
               '<div class="day-kicker"><span class="pill ok">Day ' + day.dayNum + ' · Goa</span><span>' + esc(dateStr) + '</span>' + (stayCost && stayCost.isPeak ? '<span class="pill bad">Peak night</span>' : '') + '</div>' +
               '<div class="day-title">Goa Day ' + (day.goaIdx + 1) + ' — ' + areaTitle + '</div>' +
-              '<div class="day-meta">' + gObjs.length + ' stop' + (gObjs.length === 1 ? '' : 's') + (gObjs.length ? ' · ' + fmtClock(gDay.start) + '–' + fmtClock(gTl.finishT) : '') + ' · ' + esc(stayTag) + '</div>' +
+              '<div class="day-meta">' + plural(gObjs.length, "stop") + (gObjs.length ? ' · ' + fmtClock(gDay.start) + '–' + fmtClock(gTl.finishT) : '') + ' · ' + esc(stayTag) + '</div>' +
             '</div>' +
             '<div class="day-sum-right"><span class="day-chev"></span></div>' +
           '</summary>' +
           '<div class="day-body">' +
             '<div class="day-controls-bar">' +
               '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
-                '<select data-gday-area="' + day.goaIdx + '" aria-label="Area focus" style="min-height:38px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);font-size:13px;font-weight:600">' +
+                '<select data-gday-area="' + day.goaIdx + '" aria-label="Area focus" style="min-height:44px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);font-size:13.5px;font-weight:600">' +
                   '<option value="N"' + (gDay.area === "N" ? " selected" : "") + '>North Goa day</option>' +
                   '<option value="S"' + (gDay.area === "S" ? " selected" : "") + '>South Goa day</option>' +
                 '</select>' +
                 '<label class="time-pick">Start <select data-gday-start="' + day.goaIdx + '">' + timeOptions(gDay.start || 9) + '</select></label>' +
               '</div>' +
-              (estEntry ? '<span class="pill accent">Est. entries/meals ~' + inr(estEntry) + '/person</span>' : '') +
             '</div>' +
 
             '<div class="tl-box">' +
-              '<div class="tl-head"><h4>Live Goa timeline</h4><span style="font-size:11.5px;color:var(--muted)">Includes zone-based drive times (~20–90m)</span></div>' +
+              '<div class="tl-head"><h4>Live Goa timeline</h4><span style="font-size:11.5px;color:var(--muted)">Includes zone drive times (~20–90m)</span></div>' +
               (gTl.rows.length
                 ? '<ul class="tl-list">' + gTl.rows.map(function (r) {
                     var x = r.item;
                     return '<li class="tl-item"><span class="tl-time">' + esc(r.time) + '</span>' +
-                      '<div class="tl-body"><b>' + esc(x.n) + '</b><div class="tl-sub">' + esc(x.loc) + ' · ~' + r.durMin + 'm' + (r.xferLabel ? ' · ' + esc(r.xferLabel) : '') + (x.hrs ? ' · ' + esc(x.hrs) : '') + (r.freeNote ? ' · ' + esc(r.freeNote) : '') + (x.ord ? ' · Try: ' + esc(x.ord) : '') + '</div>' + (r.warn ? '<span class="tl-warn">⚠ ' + esc(r.warn) + '</span>' : '') + (x.warn ? '<span class="tl-warn">⚠ ' + esc(x.warn) + '</span>' : '') + '</div>' +
+                      '<div class="tl-body"><b>' + esc(x.n) + '</b><div class="tl-sub">' + esc(x.loc) + ' · ~' + r.durMin + 'm' + (r.xferLabel ? ' · ' + esc(r.xferLabel) : '') + (x.hrs ? ' · ' + esc(x.hrs) : '') + (r.freeNote ? ' · ' + esc(r.freeNote) : '') + (x.ord ? ' · Try: ' + esc(x.ord) : '') + '</div>' + (r.warn ? '<div><span class="tl-warn">⚠ ' + esc(r.warn) + '</span></div>' : '') + (x.warn ? '<div><span class="tl-warn">⚠ ' + esc(x.warn) + '</span></div>' : '') + '</div>' +
                       '<div class="tl-acts">' +
-                        '<a class="gmaps-btn alt" style="padding:3px 9px;font-size:11.5px" href="' + gmapsSearch(x.q) + '" target="_blank" rel="noopener">Maps ↗</a>' +
-                        '<button type="button" class="btn-ghost btn-sm" data-rm-goa-key="gday-' + day.goaIdx + '" data-rm-goa-id="' + x.id + '" aria-label="Remove">×</button>' +
+                        '<a class="gmaps-btn alt" href="' + gmapsSearch(x.q) + '" target="_blank" rel="noopener">Maps ↗</a>' +
+                        '<button type="button" class="btn-ghost" data-rm-goa-key="gday-' + day.goaIdx + '" data-rm-goa-id="' + x.id + '" aria-label="Remove">×</button>' +
                       '</div></li>';
                   }).join("") + '</ul>'
-                : '<p style="font-size:13px;color:var(--muted)">No stops selected yet — open the picker below or use "+ Add to day" in the Goa Explorer.</p>') +
+                : '<p style="font-size:13px;color:var(--muted)">No stops selected yet — open the picker below or use “+ Add to day” in the Goa Explorer.</p>') +
               (gLinks ? '<div class="gmaps-row">' + gLinks.urls.map(function (u, i) {
+                var stopLbl = plural(u.wpCount, "stop");
                 var lbl = gLinks.urls.length > 1
-                  ? "Goa route part " + (i + 1) + "/" + gLinks.urls.length + " (" + u.wpCount + " stop" + (u.wpCount === 1 ? "" : "s") + ") ↗"
+                  ? "Goa route part " + (i + 1) + "/" + gLinks.urls.length + " (" + stopLbl + ") ↗"
                   : "Open day in Google Maps ↗";
                 return '<a class="gmaps-btn" href="' + u.url + '" target="_blank" rel="noopener">' + lbl + '</a>';
               }).join("") + '</div>' : '') +
@@ -1991,7 +2387,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
             '<div class="sub-box" style="margin-top:12px"><h4>Stay tonight (' + esc(dateStr) + ')' + (stayCost && stayCost.isPeak ? ' <span class="pill bad">Peak</span>' : '') + '</h4>' +
               renderStaySelect(day.stayKey, "goa", true) +
             '</div>' +
-            (stayCost ? '<div class="print-stay-line"><strong>Stay tonight:</strong> ' + esc(stayCost.tierLabel + " — " + stayCost.area + " (est. " + inr(stayCost.lo) + "–" + inr(stayCost.hi) + (stayCost.isPeak ? ", peak" : "") + ")") + '</div>' : '') +
+            (stayCost ? '<div class="print-stay-line"><strong>Stay tonight:</strong> ' + esc(stayCost.tierLabel + " — " + stayCost.area + (stayCost.isPeak ? " (peak)" : "")) + '</div>' : '') +
           '</div></details>';
       }
     }).join("");
@@ -2010,7 +2406,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     document.getElementById("cost-tbody").innerHTML = costs.lines.map(function (l) {
       return '<tr><th scope="row">' + esc(l.label) + '</th><td data-l="Basis">' + esc(l.basis) + '</td><td class="num" data-l="Low">' + inr(l.lo) + '</td><td class="num" data-l="High">' + inr(l.hi) + '</td></tr>';
     }).join("") +
-    '<tr style="background:var(--surface-2);font-weight:700"><th scope="row">Total estimate</th><td data-l="Note">Estimates only — not live quotes</td><td class="num" data-l="Low">' + inr(costs.totLo) + '</td><td class="num" data-l="High">' + inr(costs.totHi) + '</td></tr>';
+    '<tr style="background:var(--surface-2);font-weight:700"><th scope="row">Total estimate</th><td data-l="Note">Estimates only · ' + inr(costs.totLo / state.people) + '–' + inr(costs.totHi / state.people) + ' / person</td><td class="num" data-l="Low">' + inr(costs.totLo) + '</td><td class="num" data-l="High">' + inr(costs.totHi) + '</td></tr>';
 
     document.getElementById("cost-notes").innerHTML = costs.notes.map(function (n) {
       return '<div class="callout warn" style="margin-top:8px"><div>' + esc(n) + '</div></div>';
@@ -2019,20 +2415,21 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
   function renderStaticSections() {
     var C = D.costs;
+    var evRef = calcEvCost(C.evRefKm);
     var stayFmt = function (key) { return D.stays[key].tiers.map(function (t) { return t.label; }).join(" · "); };
     var actFmt = C.activities.filter(function (a) { return !a.onlyRoute; }).map(function (a) { return a.label + " " + (a.lo === a.hi ? "≈" + inr(a.lo) : inr(a.lo) + "–" + inr(a.hi)); }).join(" · ");
     var danActFmt = C.activities.filter(function (a) { return a.onlyRoute === "dandeli"; }).map(function (a) { return a.label + " " + (a.lo === a.hi ? "≈" + inr(a.lo) : inr(a.lo) + "–" + inr(a.hi)); }).join(" · ");
     var foodFmt = Object.keys(C.goaFoodPerMeal).map(function (k) { var f = C.goaFoodPerMeal[k]; return f.label + " " + inr(f.lo) + "–" + inr(f.hi); }).join(" · ");
     var refRows = [
-      ["Tolls (car, one way)", inr(C.tollsOneWay.lo) + "–" + inr(C.tollsOneWay.hi), C.tollsOneWay.note],
-      ["EV DC charging", inr(C.evPerKwh.lo) + "–" + inr(C.evPerKwh.hi) + " / kWh", C.evRefKm + " km ≈ " + C.evRefKwh.lo + "–" + C.evRefKwh.hi + " kWh (~" + inr(C.evRefCostOneWay.lo) + "–" + inr(C.evRefCostOneWay.hi) + " one way)"],
+      ["Tolls (NH48 estimate, one way)", inr(C.tollsOneWay.lo) + "–" + inr(C.tollsOneWay.hi), C.tollsOneWay.note],
+      ["EV DC charging", inr(C.evPerKwh.lo) + "–" + inr(C.evPerKwh.hi) + " / kWh", C.evRefKm + " km ≈ " + evRef.kwhLo + "–" + evRef.kwhHi + " kWh (~" + inr(evRef.lo) + "–" + inr(evRef.hi) + " one way)"],
       ["Road food", inr(C.roadFoodPerMeal.lo) + "–" + inr(C.roadFoodPerMeal.hi) + " / meal", "Per person, " + C.roadFoodPerMeal.note.toLowerCase()],
       ["Hampi stays", stayFmt("hampi"), "Per room/night"],
-      ["Gokarna stays", stayFmt("gokarna"), "About 2× during " + D.peakSeasonNote],
+      ["Gokarna stays", stayFmt("gokarna"), "About 2× during " + PEAK_LABEL],
       ["Dandeli", stayFmt("dandeli") + " · " + danActFmt, "Per person"],
       ["Shivamogga stays", stayFmt("shimoga"), "Estimate, check before booking"],
       ["Bhadra & Murudeshwar", stayFmt("bhadra") + " · " + stayFmt("coast"), "No single published range"],
-      ["Goa stays (regular)", stayFmt("goa"), "Often 2–3× during " + D.peakSeasonNote],
+      ["Goa stays (regular)", stayFmt("goa"), "Often 2–3× during " + PEAK_LABEL],
       ["Goa food (per meal)", foodFmt, "Per person"],
       ["Goa activities", actFmt, "Per person"]
     ];
@@ -2053,12 +2450,13 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     document.getElementById("sources-list").innerHTML = D.sources.map(function (s) {
       return '<li><a href="' + s.url + '" target="_blank" rel="noopener">' + esc(s.label) + '</a></li>';
     }).join("");
-    document.getElementById("caveats-list").innerHTML = D.caveats.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join("");
+    document.getElementById("caveats-list").innerHTML = D.caveats.map(function (c) {
+      return '<li>' + esc(String(c).replace("{PEAK_WINDOW}", PEAK_LABEL)) + '</li>';
+    }).join("");
 
     renderAllChargers();
   }
 
-  /* Collapsed PER ROUTE (8 compact rows instead of 28) */
   function renderAllChargers() {
     var groups = [{ key: "r-ingoa", title: "Inside Goa (Benaulim ↔ Candolim)", meta: D.legs["in-goa"].km + " km", legIds: ["in-goa"] }];
     D.routes.forEach(function (r) {
@@ -2068,7 +2466,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
         if (r.altGoLegs && r.altGoLegs[lid]) lids.push(r.altGoLegs[lid]);
       });
       r.backLegs.forEach(function (lid) { lids.push(lid); });
-      groups.push({ key: "r-" + r.id, title: r.name, meta: r.kmLabel + " · " + lids.length + (lids.length === 1 ? " leg" : " legs"), legIds: lids });
+      groups.push({ key: "r-" + r.id, title: r.name, meta: r.kmLabel + " · " + plural(lids.length, "leg"), legIds: lids });
     });
 
     document.getElementById("all-chargers-list").innerHTML = groups.map(function (g) {
@@ -2098,7 +2496,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     });
     var visible = filtered.slice(0, goaExplorer.limit);
     var remaining = filtered.length - visible.length;
-    document.getElementById("goa-count").textContent = "Showing " + visible.length + " of " + filtered.length + " spots";
+    document.getElementById("goa-count").textContent = "Showing " + visible.length + " of " + plural(filtered.length, "spot");
     document.getElementById("goa-grid").innerHTML = visible.map(function (x) {
       var addBtn = goaDaysCount > 0
         ? '<select class="quick-add-sel" data-quick-add="' + x.id + '" aria-label="Add to Goa day"><option value="">+ Add to day</option>' +
@@ -2121,15 +2519,17 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
     document.getElementById("goa-more-wrap").innerHTML = remaining > 0
       ? '<button type="button" class="btn-ghost" id="btn-goa-more">Show more (' + remaining + ' left)</button>'
-      : (filtered.length > (isMobile() ? 12 : 24) ? '<button type="button" class="btn-ghost btn-sm" id="btn-goa-less">Show fewer</button>' : '');
+      : (filtered.length > (isMobile() ? 12 : 24) ? '<button type="button" class="btn-ghost" id="btn-goa-less">Show fewer</button>' : '');
   }
 
-  /* ── Exports (Text + Download HTML) ── */
+  /* ── Exports (Text + Download HTML) with fixed spacing, plurals & Goa route links ── */
   function buildPlainText() {
     var sched = buildSchedule(), costs = computeCosts(sched), lines = [];
+    var rangeLbl = state.evRangeKm >= 400 ? "400+ km" : "~" + state.evRangeKm + " km";
     lines.push("BENGALURU TO GOA EV ROAD TRIP PLAN");
-    lines.push("Start: " + state.startDate + " · " + sched.effectiveTotal + " days · " + state.people + " travellers · " + (state.direction === "round" ? "Round trip" : "One way"));
-    lines.push("Last checked: " + D.lastChecked + " (assumes ~" + D.rangeAssumptionKm + " km real EV range)");
+    lines.push("Start: " + state.startDate + " · " + plural(sched.effectiveTotal, "day") + " · " + plural(state.people, "traveller") + " · " + (state.direction === "round" ? "Round trip" : "One way"));
+    lines.push("Last checked: " + LAST_CHECKED_FMT + " (car range: " + rangeLbl + ")");
+    if (IS_DATA_STALE) lines.push("WARNING: Data is over 6 months old — verify chargers live before driving.");
     lines.push("Estimated total: " + inr(costs.totLo) + " – " + inr(costs.totHi) + " (estimates only)");
     lines.push("");
 
@@ -2139,29 +2539,48 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       if (d.type === "drive") {
         var tl = computeDriveTimeline(d);
         lines.push(d.leg.title + " (" + d.leg.km + " km, " + fmtDrive(d.leg.driveH) + " driving)");
+        tl.gapInfo.flagged.forEach(function (fg) {
+          var prefix = fg.level === "bad" ? "WARNING — Very long gap" : "Range warning — Tight gap";
+          var advice = fg.level === "bad"
+            ? "over 85% of your ~" + state.evRangeKm + " km range. Add a charger in between."
+            : "over 70% of your ~" + state.evRangeKm + " km range. Leave near 95–100%.";
+          lines.push("  " + prefix + ": " + fg.from + " → " + fg.to + " (" + fg.km + " km) — " + advice);
+        });
+        if (d.leg.gap) lines.push("  EV gap: " + d.leg.gap);
         tl.timeline.forEach(function (it) {
           lines.push("  " + it.time + " — " + it.title + " | " + it.sub + (it.warn ? " [⚠ " + it.warn + "]" : ""));
-          lines.push("    Map: " + gmapsSearch(it.q));
+          if (it.backup) lines.push("    Backup: " + it.backup);
+          if (it.q) lines.push("    Map: " + gmapsSearch(it.q));
         });
-        tl.routeLinks.urls.forEach(function (u, i) { lines.push("  Route link " + (i + 1) + "/" + tl.routeLinks.urls.length + ": " + u.url); });
+        tl.routeLinks.urls.forEach(function (u, i) {
+          var rl = tl.routeLinks.urls.length > 1 ? "Route link " + (i + 1) + "/" + tl.routeLinks.urls.length : "Route link";
+          lines.push("  " + rl + " (" + plural(u.wpCount, "stop") + "): " + u.url);
+        });
       } else {
         var gDay = ensureGoaDay(d.goaIdx), gTl = computeGoaTimeline(gDay);
         lines.push("Goa Day " + (d.goaIdx + 1) + " — " + (gDay.area === "S" ? "South Goa" : "North Goa"));
         gTl.rows.forEach(function (r) {
           lines.push("  " + r.time + " — " + r.item.n + " (" + r.item.loc + ")" + (r.item.hrs ? " · " + r.item.hrs : "") + (r.warn ? " [⚠ " + r.warn + "]" : "") + " — " + gmapsSearch(r.item.q));
         });
+        if (gTl.routeLinks) {
+          gTl.routeLinks.urls.forEach(function (u, i) {
+            var grl = gTl.routeLinks.urls.length > 1 ? "Goa route link " + (i + 1) + "/" + gTl.routeLinks.urls.length : "Goa combined route link";
+            lines.push("  " + grl + " (" + plural(u.wpCount, "stop") + "): " + u.url);
+          });
+        }
       }
       if (stay) lines.push("  Stay: " + stay.label + " · " + stay.area + (stay.unknown ? " (" + stay.note + ")" : " (~" + inr(stay.lo) + "–" + inr(stay.hi) + (stay.isPeak ? ", peak" : "") + ")"));
       lines.push("");
     });
 
-    lines.push("COST BREAKDOWN (ESTIMATES)");
+    lines.push("BUDGET BREAKDOWN (ESTIMATES)");
     costs.lines.forEach(function (l) { lines.push("  - " + l.label + ": " + inr(l.lo) + " – " + inr(l.hi) + " (" + l.basis + ")"); });
     return lines.join("\n");
   }
 
   function buildDownloadHtml() {
     var sched = buildSchedule(), costs = computeCosts(sched);
+    var rangeLbl = state.evRangeKm >= 400 ? "400+ km" : "~" + state.evRangeKm + " km";
     var body = sched.days.map(function (d, idx) {
       var stay = costs.dayStayCosts[idx];
       var stayLine = !stay ? "Finish in Bengaluru" : stay.unknown
@@ -2170,18 +2589,38 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
       if (d.type === "drive") {
         var tl = computeDriveTimeline(d);
+        var dlGapWarnings = tl.gapInfo.flagged.map(function (fg) {
+          var cls = fg.level === "bad" ? "bad" : "warn";
+          var msg = fg.level === "bad"
+            ? "Very long gap (" + fg.km + " km): " + fg.from + " → " + fg.to + " is over 85% of your ~" + state.evRangeKm + " km range. Add a charger in between."
+            : "Tight gap (" + fg.km + " km): " + fg.from + " → " + fg.to + " is over 70% of your ~" + state.evRangeKm + " km range. Leave near 95–100%.";
+          return '<div class="' + cls + '"><strong>Range warning:</strong> ' + esc(msg) + '</div>';
+        }).join("");
+        var routeBtns = tl.routeLinks.urls.map(function (u, i) {
+          var stopLbl = plural(u.wpCount, "stop");
+          var lbl = tl.routeLinks.urls.length > 1
+            ? "Route " + (i + 1) + "/" + tl.routeLinks.urls.length + " (" + stopLbl + ") ↗"
+            : "Route (" + stopLbl + ") ↗";
+          return '<a class="btn" href="' + u.url + '" target="_blank" rel="noopener">' + lbl + '</a>';
+        }).join(" ");
         return '<section class="card"><div class="kicker">Day ' + d.dayNum + ' · ' + esc(fmtDate(d.date)) + ' · ' + (d.kind === "go" ? "Going" : "Return") + '</div>' +
           '<h2>' + esc(d.leg.title) + '</h2><p class="muted">' + d.leg.km + ' km · ' + fmtDrive(d.leg.driveH) + ' driving</p>' +
+          dlGapWarnings +
           (d.leg.gap ? '<div class="warn"><strong>EV gap:</strong> ' + esc(d.leg.gap) + '</div>' : '') +
           '<ul>' + tl.timeline.map(function (it) {
-            return '<li><strong>' + esc(it.time) + '</strong> — ' + esc(it.title) + (it.warn ? ' <em>[⚠ ' + esc(it.warn) + ']</em>' : '') + '<br><small>' + esc(it.sub) + '</small> · <a href="' + gmapsSearch(it.q) + '" target="_blank" rel="noopener">Maps ↗</a></li>';
+            return '<li><strong>' + esc(it.time) + '</strong> — ' + esc(it.title) + (it.warn ? ' <em>[⚠ ' + esc(it.warn) + ']</em>' : '') + '<br><small>' + esc(it.sub) + '</small>' + (it.backup ? '<br><small><strong>Backup:</strong> ' + esc(it.backup) + '</small>' : '') + (it.q ? ' · <a href="' + gmapsSearch(it.q) + '" target="_blank" rel="noopener">Maps ↗</a>' : '') + '</li>';
           }).join("") + '</ul>' +
-          '<p>' + tl.routeLinks.urls.map(function (u, i) {
-            return '<a class="btn" href="' + u.url + '" target="_blank" rel="noopener">Route ' + (tl.routeLinks.urls.length > 1 ? (i + 1) + '/' + tl.routeLinks.urls.length : '') + ' (' + u.wpCount + ' stops) ↗</a>';
-          }).join(" ") + '</p>' +
+          '<p>' + routeBtns + '</p>' +
           '<p class="stay"><strong>Stay:</strong> ' + esc(stayLine) + '</p></section>';
       } else {
         var gDay = ensureGoaDay(d.goaIdx), gTl = computeGoaTimeline(gDay);
+        var goaRouteBtns = gTl.routeLinks ? gTl.routeLinks.urls.map(function (u, i) {
+          var stopLbl = plural(u.wpCount, "stop");
+          var lbl = gTl.routeLinks.urls.length > 1
+            ? "Goa route " + (i + 1) + "/" + gTl.routeLinks.urls.length + " (" + stopLbl + ") ↗"
+            : "Goa route (" + stopLbl + ") ↗";
+          return '<a class="btn" href="' + u.url + '" target="_blank" rel="noopener">' + lbl + '</a>';
+        }).join(" ") : "";
         return '<section class="card"><div class="kicker">Day ' + d.dayNum + ' · ' + esc(fmtDate(d.date)) + ' · Goa</div>' +
           '<h2>Goa Day ' + (d.goaIdx + 1) + ' — ' + (gDay.area === "S" ? "South" : "North") + ' Goa</h2>' +
           (gTl.rows.length
@@ -2190,6 +2629,7 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
                 return '<li><strong>' + esc(r.time) + '</strong> — ' + esc(x.n) + ' (' + esc(x.loc) + ')' + (r.warn ? ' <em>[⚠ ' + esc(r.warn) + ']</em>' : '') + '<br><small>' + esc(x.hrs || x.note || "") + (r.freeNote ? " · " + esc(r.freeNote) : "") + (x.ord ? " · Try: " + esc(x.ord) : "") + '</small> · <a href="' + gmapsSearch(x.q) + '" target="_blank" rel="noopener">Maps ↗</a></li>';
               }).join("") + '</ul>'
             : '<p class="muted">Free day in Goa.</p>') +
+          (goaRouteBtns ? '<p>' + goaRouteBtns + '</p>' : '') +
           '<p class="stay"><strong>Stay:</strong> ' + esc(stayLine) + '</p></section>';
       }
     }).join("");
@@ -2204,15 +2644,17 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
       'h1{margin:0 0 6px;font-size:24px}h2{margin:4px 0;font-size:18px}.muted{color:#586173;font-size:13.5px;margin:0 0 8px}' +
       '.card{background:#fff;border:1px solid #dad8cd;border-radius:12px;padding:14px;margin:12px 0}.kicker{font-size:11.5px;font-weight:700;color:#0b6e69;text-transform:uppercase}' +
       '.warn{background:#fdf0d8;border-left:3px solid #945200;padding:7px 9px;border-radius:6px;font-size:12.5px;margin:8px 0}' +
-      'ul{padding-left:18px;margin:8px 0}li{margin-bottom:7px;font-size:13.5px}small{color:#586173}a{color:#0b6e69}' +
-      '.btn{display:inline-block;padding:5px 10px;border:1px solid #0b6e69;border-radius:999px;text-decoration:none;font-size:12.5px;font-weight:600;margin:4px 4px 0 0}' +
+      '.bad{background:#fdebec;border-left:3px solid #b4232c;padding:7px 9px;border-radius:6px;font-size:12.5px;margin:8px 0}' +
+      'ul{padding-left:18px;margin:8px 0}li{margin-bottom:8px;font-size:13.5px}small{color:#586173}a{color:#0b6e69}' +
+      '.btn{display:inline-block;padding:8px 12px;border:1px solid #0b6e69;border-radius:999px;text-decoration:none;font-size:12.5px;font-weight:600;margin:4px 4px 0 0}' +
       '.stay{border-top:1px solid #ecebe4;padding-top:7px;margin:8px 0 0;font-size:13px}' +
       'table{width:100%;border-collapse:collapse;font-size:13.5px}td{padding:7px 4px;border-bottom:1px solid #ecebe4}' +
-      '@media(prefers-color-scheme:dark){body{background:#0f141b;color:#eef2f7}.card{background:#161e28;border-color:#293545}.muted,small{color:#9aa7b8}.warn{background:#362610;color:#eef2f7}a{color:#45c4bc}.btn{border-color:#45c4bc}td,.stay{border-color:#293545}}</style></head><body>' +
+      '@media(prefers-color-scheme:dark){body{background:#0f141b;color:#eef2f7}.card{background:#161e28;border-color:#293545}.muted,small{color:#9aa7b8}.warn{background:#362610;color:#eef2f7}.bad{background:#38181b;color:#eef2f7}a{color:#45c4bc}.btn{border-color:#45c4bc}td,.stay{border-color:#293545}}</style></head><body>' +
       '<h1>Bengaluru to Goa EV Plan</h1>' +
-      '<p class="muted">' + esc(state.startDate) + ' · ' + sched.effectiveTotal + ' days · ' + state.people + ' travellers · Est. ' + inr(costs.totLo) + '–' + inr(costs.totHi) + ' · Last checked ' + esc(D.lastChecked) + '</p>' +
+      '<p class="muted">' + esc(state.startDate) + ' · ' + plural(sched.effectiveTotal, "day") + ' · ' + plural(state.people, "traveller") + ' · Car range: ' + esc(rangeLbl) + ' · Last checked ' + esc(LAST_CHECKED_FMT) + '</p>' +
+      (IS_DATA_STALE ? '<div class="warn"><strong>Note:</strong> Data is over 6 months old — verify chargers live before driving.</div>' : '') +
       body +
-      '<section class="card"><h2>Estimated cost breakdown</h2><table>' + costRows +
+      '<section class="card"><h2>Estimated budget</h2><table>' + costRows +
       '<tr><td><strong>Total estimate</strong></td><td style="text-align:right"><strong>' + inr(costs.totLo) + ' – ' + inr(costs.totHi) + '</strong></td></tr></table>' +
       '<p class="muted" style="margin-top:8px">Always check charger uptime in PlugShare and operator apps the evening before driving.</p></section>' +
       '<p class="muted">By ylnhari · Bengaluru to Goa EV Trip Planner</p></body></html>';
@@ -2231,6 +2673,27 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     document.body.removeChild(ta);
   }
 
+  function doDownload() {
+    var blob = new Blob([buildDownloadHtml()], { type: "text/html;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "goa-plan-" + state.startDate + ".html";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    showToast("Downloaded goa-plan-" + state.startDate + ".html");
+  }
+  function doCopy() { copyText(buildPlainText(), "Plan copied as text"); }
+  function doPrint() { window.print(); }
+  function doShare() {
+    var base = window.location.href.split("#")[0];
+    var url = base + "#plan=" + encodeState(state);
+    if (window.location.protocol === "file:") {
+      copyText(url, "Share link copied (local file:// — only works on this device)");
+    } else {
+      copyText(url, "Share link copied");
+    }
+  }
+
   /* ── Events ── */
   document.getElementById("s-start").addEventListener("change", function (e) {
     if (isValidIso(e.target.value)) { state.startDate = e.target.value; rerenderKeepView(); }
@@ -2239,6 +2702,10 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     state.totalDays = Math.max(1, Math.min(14, Number(e.target.value) || 1)); rerenderKeepView();
   });
   document.getElementById("s-dir").addEventListener("change", function (e) { state.direction = e.target.value; rerenderKeepView(); });
+  document.getElementById("s-range").addEventListener("change", function (e) {
+    var v = Number(e.target.value);
+    if (VALID_RANGES.indexOf(v) >= 0) { state.evRangeKm = v; rerenderKeepView(); }
+  });
   document.getElementById("s-go-route").addEventListener("change", function (e) { state.goRoute = e.target.value; rerenderKeepView(); });
   document.getElementById("s-back-route").addEventListener("change", function (e) { state.backRoute = e.target.value; rerenderKeepView(); });
   document.getElementById("s-people").addEventListener("change", function (e) {
@@ -2255,27 +2722,20 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
   document.getElementById("s-season").addEventListener("change", function (e) { state.seasonMode = e.target.value; rerenderKeepView(); });
   document.getElementById("s-food").addEventListener("change", function (e) { state.foodTier = e.target.value; rerenderKeepView(); });
 
-  document.getElementById("btn-download").addEventListener("click", function () {
-    var blob = new Blob([buildDownloadHtml()], { type: "text/html;charset=utf-8" });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "goa-plan-" + state.startDate + ".html";
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    showToast("Downloaded goa-plan-" + state.startDate + ".html");
-  });
-  document.getElementById("btn-copy").addEventListener("click", function () { copyText(buildPlainText(), "Plan copied as text"); });
-  document.getElementById("btn-print").addEventListener("click", function () { window.print(); });
-  /* Share link: copy ONLY, do NOT write hash into current URL! */
-  document.getElementById("btn-share").addEventListener("click", function () {
-    var url = window.location.origin + window.location.pathname + "#plan=" + encodeState(state);
-    copyText(url, "Share link copied");
-  });
+  document.getElementById("btn-download").addEventListener("click", doDownload);
+  document.getElementById("btn-copy").addEventListener("click", doCopy);
+  document.getElementById("btn-print").addEventListener("click", doPrint);
+  document.getElementById("btn-share").addEventListener("click", doShare);
+  document.getElementById("m-btn-download").addEventListener("click", doDownload);
+  document.getElementById("m-btn-copy").addEventListener("click", doCopy);
+  document.getElementById("m-btn-share").addEventListener("click", doShare);
+  document.getElementById("m-btn-print").addEventListener("click", doPrint);
+
   document.getElementById("btn-reset").addEventListener("click", function () {
-    state = buildDefaultState(); openAccKeys = {};
+    state = buildDefaultState(); openAccKeys = {}; stripFilters = {};
     clearHash();
     try { localStorage.removeItem(STORE_KEY); } catch (e) {}
-    renderAll(); showToast("Reset to default trip plan");
+    renderAll(); renderAllChargers(); showToast("Reset to Direct NH48 round trip");
   });
 
   window.addEventListener("hashchange", function () {
@@ -2291,7 +2751,6 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     }
   });
 
-  // Track <details> toggles so re-renders preserve user choice
   document.addEventListener("toggle", function (e) {
     var d = e.target;
     if (d && d.hasAttribute && d.hasAttribute("data-acc-key")) {
@@ -2299,20 +2758,14 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
     }
   }, true);
 
-  // Open all day cards for printing, restore afterwards
   var printSaved = null;
   window.addEventListener("beforeprint", function () {
     printSaved = {};
-    document.querySelectorAll("details.day-acc").forEach(function (d) {
-      printSaved[d.id] = d.open;
-      d.open = true;
-    });
+    document.querySelectorAll("details.day-acc").forEach(function (d) { printSaved[d.id] = d.open; d.open = true; });
   });
   window.addEventListener("afterprint", function () {
     if (!printSaved) return;
-    document.querySelectorAll("details.day-acc").forEach(function (d) {
-      if (printSaved[d.id] != null) d.open = printSaved[d.id];
-    });
+    document.querySelectorAll("details.day-acc").forEach(function (d) { if (printSaved[d.id] != null) d.open = printSaved[d.id]; });
     printSaved = null;
   });
 
@@ -2475,7 +2928,6 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
   document.getElementById("goa-easy").addEventListener("click", function (e) { goaExplorer.easy = !goaExplorer.easy; e.currentTarget.setAttribute("aria-pressed", goaExplorer.easy ? "true" : "false"); renderGoaExplorer(buildSchedule().goaDaysCount); });
   document.getElementById("goa-search").addEventListener("input", function (e) { goaExplorer.q = e.target.value; goaExplorer.limit = isMobile() ? 12 : 24; renderGoaExplorer(buildSchedule().goaDaysCount); });
 
-  // Subnav scroll highlight + horizontal scroll active pill into center without vertical jump
   var navInner = document.getElementById("subnav-inner");
   var navLinks = Array.from(navInner.querySelectorAll("a"));
   if ("IntersectionObserver" in window) {
@@ -2497,6 +2949,19 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
   renderStaticSections();
   renderAll();
+
+  /* Ensure direct-load anchors (#all-chargers, #costs, #goa, etc.) land accurately after JS render */
+  if (initialHash && initialHash.length > 1) {
+    var anchorTarget = document.getElementById(initialHash.slice(1));
+    if (anchorTarget) {
+      var scrollToAnchor = function () {
+        if (anchorTarget.tagName === "DETAILS") anchorTarget.open = true;
+        anchorTarget.scrollIntoView({ behavior: "auto", block: "start" });
+      };
+      requestAnimationFrame(scrollToAnchor);
+      setTimeout(scrollToAnchor, 60);
+    }
+  }
 })();
 </script>
 </body>
