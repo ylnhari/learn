@@ -80,6 +80,30 @@
   function gmapsSearch(q) {
     return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(String(q || "Goa"));
   }
+  function fuelStationMapsInfo(leg) {
+    var from = (leg && leg.from ? leg.from : "Bengaluru").split(",")[0].trim();
+    var to = (leg && leg.to ? leg.to : "Goa").split(",")[0].trim();
+    var noun = state.vehicleType === "cng" ? "CNG stations"
+      : state.vehicleType === "diesel" ? "diesel pumps"
+      : "petrol pumps";
+    var label = state.vehicleType === "cng" ? "Find CNG stations on Maps ↗"
+      : state.vehicleType === "diesel" ? "Find diesel pumps on Maps ↗"
+      : "Find petrol pumps on Maps ↗";
+    return {
+      label: label,
+      url: gmapsSearch(noun + " on the way from " + from + " to " + to)
+    };
+  }
+  function countRouteChargers(route) {
+    var seen = {};
+    var legs = route.goLegs.slice();
+    route.goLegs.forEach(function (lid) { if (route.altGoLegs && route.altGoLegs[lid]) legs.push(route.altGoLegs[lid]); });
+    route.backLegs.forEach(function (lid) { legs.push(lid); });
+    legs.forEach(function (lid) {
+      getLegChargers(lid, false).forEach(function (x) { seen[x.c.id] = true; });
+    });
+    return Object.keys(seen).length;
+  }
   function splitRouteLinks(origin, dest, waypoints, maxWp) {
     var lim = maxWp || MAX_MOBILE_WP;
     var e = encodeURIComponent;
@@ -213,13 +237,30 @@
     if (!Number.isFinite(ws) || !Number.isFinite(we) || we <= ws) return false;
     return stH < we && enH > ws;
   }
-  function showToast(msg) {
+  function showToast(msg, undoLabel, undoFn) {
     var el = document.getElementById("toast");
     if (!el) return;
-    el.textContent = msg;
+    el.innerHTML = "";
+    var span = document.createElement("span");
+    span.textContent = msg;
+    el.appendChild(span);
+    if (undoLabel && typeof undoFn === "function") {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "toast-undo";
+      btn.textContent = undoLabel;
+      btn.addEventListener("click", function () { hideToast(); undoFn(); });
+      el.appendChild(btn);
+    }
     el.classList.add("show");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(function () { el.classList.remove("show"); }, 3000);
+    showToast._t = setTimeout(hideToast, undoFn ? 5000 : 2800);
+  }
+  function hideToast() {
+    var el = document.getElementById("toast");
+    if (!el) return;
+    clearTimeout(showToast._t);
+    el.classList.remove("show");
   }
   function copyText(txt, okMsg) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -447,12 +488,14 @@
   var ui = {
     view: "home",
     routeTab: "picker",      // picker | all-chargers | apps
+    routeChargersId: null,   // route id when viewing #chargers-<id>
     setupOpen: false,
     placeFilter: { area: "all", kind: "all", easy: false, q: "", showHidden: false },
     foodFilter: { area: "all", q: "", showHidden: false },
     eventFilter: { q: "", showHidden: false },
     stayFilter: { showHidden: false },
     stripFilters: {},
+    foodStopShowHidden: {},
     ledgerFilter: { cat: "all" },
     openAccKeys: {},
     flashId: null,
@@ -467,7 +510,12 @@
     if (h.indexOf("plan=") === 0) return { sharePayload: h.slice(5) };
     if (h === "trip") return { view: "home", openSetup: true };
     if (h === "route") return { view: "route", routeTab: "picker" };
-    if (h === "all-chargers") return { view: "route", routeTab: "all-chargers" };
+    if (h === "all-chargers") return { view: "route", routeTab: "all-chargers", routeChargersId: null };
+    if (h.indexOf("chargers-") === 0) {
+      var crid = h.slice(9);
+      if (ROUTE_BY_ID[crid]) return { view: "route", routeTab: "all-chargers", routeChargersId: crid };
+      return { view: "route", routeTab: "all-chargers", routeChargersId: null };
+    }
     if (h === "apps") return { view: "route", routeTab: "apps" };
     if (h === "goa" || h === "places") return { view: "places" };
     if (h === "restaurants") return { view: "restaurants" };
@@ -509,16 +557,25 @@
     var parsed = parseHash(window.location.hash);
     ui.view = parsed.view || "home";
     if (parsed.routeTab) ui.routeTab = parsed.routeTab;
+    ui.routeChargersId = parsed.routeChargersId || null;
+    if (ui.routeChargersId) state.vehicleType = "ev";
     if (parsed.openSetup) ui.setupOpen = true;
   }
   applyInitialHash();
 
   function goToView(view, opts) {
     opts = opts || {};
+    hideToast();
     ui.view = view;
     if (opts.routeTab) ui.routeTab = opts.routeTab;
+    if (Object.prototype.hasOwnProperty.call(opts, "routeChargersId")) {
+      ui.routeChargersId = opts.routeChargersId || null;
+    } else if (view !== "route" || ui.routeTab !== "all-chargers") {
+      ui.routeChargersId = null;
+    }
     if (opts.openSetup) ui.setupOpen = true;
-    var hash = view === "route" && ui.routeTab === "all-chargers" ? "#all-chargers"
+    var hash = view === "route" && ui.routeTab === "all-chargers"
+      ? (ui.routeChargersId ? "#chargers-" + ui.routeChargersId : "#all-chargers")
       : view === "route" && ui.routeTab === "apps" ? "#apps"
       : "#" + view;
     try {
@@ -563,11 +620,13 @@
         p = p.parentElement ? p.parentElement.closest("details") : null;
       }
       if (el.tagName === "DETAILS") el.open = true;
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.classList.remove("is-flash");
-      void el.offsetWidth;
-      el.classList.add("is-flash");
-    }, 60);
+      requestAnimationFrame(function () {
+        el.scrollIntoView({ behavior: "instant", block: "center" });
+        el.classList.remove("is-flash");
+        void el.offsetWidth;
+        el.classList.add("is-flash");
+      });
+    }, 50);
   }
 
   /* ── Data Accessors (Built-in + Overrides + Custom + Order + Hidden) ── */
@@ -636,39 +695,62 @@
   }
 
   function cleanFoodStopName(rawName) {
-    // Strip EV network prefixes so non-EV drivers only see the actual restaurant / hotel / café!
+    // Strip EV network prefixes and NH numbers so non-EV drivers only see the actual restaurant / hotel / café!
     var s = String(rawName || "")
       .replace(/^(Statiq|Charge_in\s*&\s*Zeon|Charge_in|Zeon\s*×\s*TATA\.ev|Zeon\s*&\s*Relux|Zeon|Tata Power|ChargeZone|Jio-bp Pulse|Jio-bp|GLIDA|Shell Recharge|Mahindra Charge_in|Relux|HP e-Charge|BPCL|HPCL|Tecell|EV Mithra|Indian Oil),?\s*/i, "")
-      .replace(/\s*\(NH\d+\)/gi, "")
+      .replace(/,\s*NH\s*\d+\b/gi, "")
+      .replace(/\s*\(\s*NH\s*\d+\s*\)/gi, "")
+      .replace(/\bNH\s*\d+\s+/gi, "")
       .replace(/\s*\(AC\)/gi, "")
+      .replace(/\s{2,}/g, " ")
+      .replace(/,\s*\)/g, ")")
       .trim();
     return s || rawName;
   }
 
   function getLegFoodStops(legId, includeHidden) {
-    var seen = {};
-    var out = [];
+    var seenKeys = {};
+    var seenCoords = {};
+    var candidates = [];
     D.chargers.forEach(function (c) {
       if (!isRealFoodText(c.food)) return;
       (c.legs || []).forEach(function (e) {
         if (e.legId !== legId) return;
-        var cleanN = cleanFoodStopName(c.name);
-        var dedupeKey = cleanN.toLowerCase().slice(0, 18) + "-" + Math.round(e.km / 5);
-        if (seen[dedupeKey]) return;
-        seen[dedupeKey] = true;
-        out.push({
-          id: "fs-" + c.id,
-          name: cleanN,
-          km: e.km,
-          food: c.food,
-          washroom: !!c.washroom,
-          q: c.q,
-          planned: !!e.planned,
-          stopType: e.stopType === "meal" ? "meal" : "break",
-          note: e.legNote ? e.legNote.replace(/charge[^·,]*|top-up|\d+%[^·,]*/gi, "").replace(/^[·\s]+|[·\s]+$/g, "").trim() : "",
-          isCustom: false,
-          hidden: !!state.hiddenFoodStops["fs-" + c.id]
-        });
+        candidates.push({ c: c, e: e });
+      });
+    });
+    // Prefer planned primary entries & non-secondary ("same stop" / "next door") entries first
+    candidates.sort(function (a, b) {
+      var aSec = /same stop|next door/i.test(a.c.food || "") ? 1 : 0;
+      var bSec = /same stop|next door/i.test(b.c.food || "") ? 1 : 0;
+      if (aSec !== bSec) return aSec - bSec;
+      var aPlan = a.e.planned ? 0 : 1, bPlan = b.e.planned ? 0 : 1;
+      if (aPlan !== bPlan) return aPlan - bPlan;
+      return a.e.km - b.e.km;
+    });
+    var out = [];
+    candidates.forEach(function (item) {
+      var c = item.c, e = item.e;
+      var cleanN = cleanFoodStopName(c.name);
+      var qKey = String(c.q || "").trim().toLowerCase();
+      if (qKey && seenCoords[qKey]) return;
+      if (/same stop|next door/i.test(c.food || "") && out.some(function (x) { return Math.abs(x.km - e.km) <= 3; })) return;
+      var dedupeKey = cleanN.toLowerCase().slice(0, 18) + "-" + Math.round(e.km / 5);
+      if (seenKeys[dedupeKey]) return;
+      if (qKey) seenCoords[qKey] = true;
+      seenKeys[dedupeKey] = true;
+      out.push({
+        id: "fs-" + c.id,
+        name: cleanN,
+        km: e.km,
+        food: c.food,
+        washroom: !!c.washroom,
+        q: c.q,
+        planned: !!e.planned,
+        stopType: e.stopType === "meal" ? "meal" : "break",
+        note: "",
+        isCustom: false,
+        hidden: !!state.hiddenFoodStops["fs-" + c.id]
       });
     });
     (state.customFoodStops || []).forEach(function (fs) {
@@ -682,6 +764,9 @@
 
   function getAllPlaces(includeHidden) {
     var list = [];
+    (state.customPlaces || []).forEach(function (p) {
+      list.push(Object.assign({ kind: "place", isCustom: true, isRouteSight: false }, p, { hidden: !!state.hiddenPlaces[p.id] }));
+    });
     D.places.forEach(function (p) {
       var ov = state.placeOverrides[p.id] || {};
       list.push(Object.assign({ kind: "place", isCustom: false, isRouteSight: false }, p, ov, { hidden: !!state.hiddenPlaces[p.id] }));
@@ -690,20 +775,18 @@
       var ov = state.placeOverrides[s.id] || {};
       list.push(Object.assign({ kind: "place", isCustom: false, isRouteSight: true }, s, ov, { hidden: !!state.hiddenPlaces[s.id] }));
     });
-    (state.customPlaces || []).forEach(function (p) {
-      list.push(Object.assign({ kind: "place", isCustom: true, isRouteSight: false }, p, { hidden: !!state.hiddenPlaces[p.id] }));
-    });
     list = applyOrder(list, state.placeOrder);
     return includeHidden ? list : list.filter(function (x) { return !x.hidden; });
   }
 
   function getAllRestaurants(includeHidden) {
-    var list = D.food.map(function (f) {
-      var ov = state.foodOverrides[f.id] || {};
-      return Object.assign({ kind: "food", t: "food", easy: true, isCustom: false }, f, ov, { hidden: !!state.hiddenFood[f.id] });
-    });
+    var list = [];
     (state.customFood || []).forEach(function (f) {
       list.push(Object.assign({ kind: "food", t: "food", easy: true, isCustom: true }, f, { hidden: !!state.hiddenFood[f.id] }));
+    });
+    D.food.forEach(function (f) {
+      var ov = state.foodOverrides[f.id] || {};
+      list.push(Object.assign({ kind: "food", t: "food", easy: true, isCustom: false }, f, ov, { hidden: !!state.hiddenFood[f.id] }));
     });
     list = applyOrder(list, state.foodOrder);
     return includeHidden ? list : list.filter(function (x) { return !x.hidden; });
@@ -750,7 +833,7 @@
   /* ── Backup & Gap Helpers (EV mode) ── */
   function findBackupCharger(legId, chargerId, km) {
     var pool = getLegChargers(legId, false).filter(function (x) {
-      return x.c.id !== chargerId && x.c.status === "working" && x.e.km >= km - 30 && x.e.km <= km + 70;
+      return x.c.id !== chargerId && x.c.status === "working" && x.e.km >= km - 70 && x.e.km <= km + 70;
     });
     if (!pool.length) return null;
     pool.sort(function (a, b) {
@@ -762,9 +845,14 @@
     });
     return pool[0];
   }
-  function fmtBackupShort(bk) {
+  function fmtBackupShort(bk, fromKm) {
     if (!bk) return "No nearby backup listed: leave the previous stop with enough charge to skip this one.";
-    return bk.c.name + " (km " + bk.e.km + ", " + kwText(bk.c) + " · working)";
+    var distTag = "";
+    if (typeof fromKm === "number") {
+      var diff = Math.round(bk.e.km - fromKm);
+      if (diff !== 0) distTag = " · " + Math.abs(diff) + " km " + (diff > 0 ? "ahead" : "behind");
+    }
+    return bk.c.name + " (km " + bk.e.km + ", " + kwText(bk.c) + " · working" + distTag + ")";
   }
   function computeLegGaps(leg, selectedEvents, rangeKm) {
     if (!isEV()) return { maxGap: 0, maxFrom: "", maxTo: "", flagged: [], warnKm: 9999, badKm: 9999 };
@@ -781,7 +869,11 @@
       var gap = Math.max(0, pts[i + 1].km - pts[i].km);
       if (gap > maxGap) { maxGap = gap; maxFrom = pts[i].label; maxTo = pts[i + 1].label; }
       if (gap > warnKm) {
-        flagged.push({ km: gap, from: pts[i].label, to: pts[i + 1].label, level: gap > badKm ? "bad" : "warn" });
+        flagged.push({
+          km: gap, from: pts[i].label, to: pts[i + 1].label,
+          fromKm: pts[i].km, toKm: pts[i + 1].km,
+          level: gap > badKm ? "bad" : "warn"
+        });
       }
     }
     return { maxGap: maxGap, maxFrom: maxFrom, maxTo: maxTo, flagged: flagged, warnKm: warnKm, badKm: badKm };
@@ -1003,25 +1095,26 @@
 
     var gapInfo = computeLegGaps(leg, routeEvents, state.evRangeKm);
 
-    function isLunchEvent(ev, arrT) {
-      if (arrT < 11.5 || arrT > 15.0) return false;
-      if (ev.kind === "charger") {
+    function isLunchEvent(ev, arrT, endT) {
+      if (ev.kind === "charger" || ev.kind === "foodstop") {
         var ln = (ev.e && ev.e.legNote) ? ev.e.legNote.toLowerCase() : "";
-        return ev.mode === "meal" || ln.indexOf("lunch") >= 0 || ln.indexOf("brunch") >= 0;
+        if (ln.indexOf("lunch") >= 0 || ln.indexOf("brunch") >= 0) return true;
+        if (ev.mode === "meal" && endT >= 11.75 && arrT <= 15.5) return true;
       }
-      if (ev.kind === "foodstop") return ev.mode === "meal";
       return false;
     }
 
-    var simT = driveStart, simKm = 0, hasLunchStop = false;
+    var simT = driveStart, simKm = 0, hasLunchStop = false, mealStopCount = 0;
     routeEvents.forEach(function (ev) {
       simT += Math.max(0, ev.km - simKm) / avgSpeed;
-      if (isLunchEvent(ev, simT)) hasLunchStop = true;
+      var simEnd = simT + ev.durMin / 60;
+      if ((ev.kind === "charger" || ev.kind === "foodstop") && ev.mode === "meal") mealStopCount++;
+      if (isLunchEvent(ev, simT, simEnd)) hasLunchStop = true;
       simKm = ev.km;
-      simT += ev.durMin / 60;
+      simT = simEnd;
     });
     var simArrFinish = simT + Math.max(0, leg.km - simKm) / avgSpeed;
-    var needLunch = !hasLunchStop && (day.dayNum === 1 || (driveStart < 13.0 && simArrFinish > 12.25));
+    var needLunch = !hasLunchStop && mealStopCount < 2 && (day.dayNum === 1 || (driveStart < 13.0 && simArrFinish > 12.25));
     var needEnRouteLunch = needLunch && simArrFinish > 13.75;
     var LUNCH_TARGET = 12.75, LUNCH_DUR = 0.75, lunchInserted = false;
 
@@ -1058,13 +1151,13 @@
 
       if (ev.kind === "charger") {
         var ln2 = (ev.e && ev.e.legNote) ? ev.e.legNote.toLowerCase() : "";
-        var mealTag = ln2.indexOf("breakfast") >= 0 && arrT < 11.5 ? "Breakfast · " : isLunchEvent(ev, arrT) ? "Lunch · " : "";
+        var mealTag = ln2.indexOf("breakfast") >= 0 && arrT < 11.5 ? "Breakfast · " : isLunchEvent(ev, arrT, endT) ? "Lunch · " : "";
         var bk = findBackupCharger(leg.id, ev.c.id, ev.km);
         timeline.push({
           kind: "charger", time: fmtClock(arrT) + "–" + fmtClock(endT), stH: arrT, enH: endT,
           title: ev.c.name,
           sub: mealTag + kwText(ev.c) + " · " + ev.c.app + " · " + ev.c.food + " · " + ev.durMin + "m",
-          backup: fmtBackupShort(bk), workWarn: overlapsWorkHours(arrT, endT), q: ev.c.q, c: ev.c
+          backup: fmtBackupShort(bk, ev.km), workWarn: overlapsWorkHours(arrT, endT), q: ev.c.q, c: ev.c
         });
       } else if (ev.kind === "foodstop") {
         var fTag = ev.mode === "meal" ? (arrT < 11.25 ? "Breakfast" : arrT < 15.5 ? "Lunch" : "Meal stop") : "Quick break";
@@ -1113,7 +1206,7 @@
     timeline.push({
       kind: "end", time: fmtClock(arrFinish), stH: arrFinish, enH: arrFinish,
       title: "Arrive: " + leg.to.split(",")[0], sub: leg.km + " km · " + fmtDrive(leg.driveH) + " driving",
-      warn: endWarn, workWarn: overlapsWorkHours(driveStart, arrFinish), q: leg.to
+      warn: endWarn, workWarn: overlapsWorkHours(arrFinish, arrFinish + 0.01), q: leg.to
     });
 
     var postCursor = arrFinish;
@@ -1217,8 +1310,10 @@
       var en = st + durMin / 60;
       var warn = "";
       if (x.isSunset && st >= 18.25) warn = "Past sunset (" + (x.hrs || "Sunset") + ")";
+      else if (x.isSunset && en < 16.5) warn = "Early for sunset (" + (x.hrs || "Sunset") + ")";
       else if (x.openH != null && x.closeH != null && (st >= x.closeH - 0.01 || en > x.closeH + 0.01)) warn = "Past closing (" + (x.hrs || fmtClock(x.closeH)) + ")";
       else if (x.bestWin && (st < x.bestWin[0] - 0.5 || st >= x.bestWin[1])) warn = "Outside best hours (" + (x.hrs || "") + ")";
+      else if (x.hrs && /afternoon|evening/i.test(x.hrs) && en < 12.0) warn = "Earlier than suggested (" + x.hrs + ")";
       else if (!x.isSunset && !x.isDinner && x.kind !== "food" && x.kind !== "event" && st >= 18) warn = "After dark — better in daylight";
 
       rows.push({
@@ -1305,7 +1400,7 @@
         fuelNeedsInput = true;
         lines.push({
           label: vLbl + " fuel cost",
-          basis: "Enter your car's mileage (km/" + u + ") and fuel price (₹/" + u + ") below to include",
+          basis: "Enter your car's mileage (km/" + u + ") and fuel price (₹/" + u + ") in the calculator above to include",
           lo: 0, hi: 0, missingInput: true
         });
         notes.push("Fuel cost is not calculated yet — enter your mileage and fuel price so no price is guessed.");
@@ -1513,20 +1608,78 @@
     });
     if (foodHits.length) groups.push({ label: "Restaurants & Drinks", items: foodHits.slice(0, 8) });
 
-    // 4. Chargers (EV mode ONLY!)
+    // 4. Chargers (EV mode) or Highway Food / Break Stops (non-EV mode)
     if (isEV()) {
+      var legToRoute = {};
+      D.routes.forEach(function (r) {
+        r.goLegs.forEach(function (lid) {
+          legToRoute[lid] = r;
+          if (r.altGoLegs && r.altGoLegs[lid]) legToRoute[r.altGoLegs[lid]] = r;
+        });
+        r.backLegs.forEach(function (lid) { legToRoute[lid] = r; });
+      });
       var chHits = [];
       getAllChargers(true).forEach(function (c) {
         var hay = (c.name + " " + (c.network || "") + " " + (c.app || "") + " " + (c.food || "") + " " + (c.note || "")).toLowerCase();
         if (hay.indexOf(q) >= 0) {
+          var legsArr = c.legs || [];
+          var firstLeg = legsArr[0] || { legId: "in-goa" };
+          var firstRoute = legToRoute[firstLeg.legId] || null;
+          var rNames = [];
+          legsArr.forEach(function (le) {
+            var rn = le.legId === "in-goa" ? "Inside Goa" : (legToRoute[le.legId] ? legToRoute[le.legId].short : "");
+            if (rn && rNames.indexOf(rn) < 0) rNames.push(rn);
+          });
+          var stLbl = c.status === "closed" ? "Closed" : c.status === "working" ? "Working" : "Check live";
           chHits.push({
-            view: "route", routeTab: "all-chargers", id: "ref-charger-" + c.id, hidden: c.hidden,
+            view: "route", routeTab: "all-chargers",
+            routeId: firstRoute ? firstRoute.id : "ingoa",
+            legId: firstLeg.legId,
+            chargerId: c.id,
+            id: "ref-charger-" + firstLeg.legId + "-" + c.id,
+            hidden: c.hidden,
             title: c.name + (c.hidden ? " (hidden)" : ""),
-            sub: kwText(c) + " · " + c.status + " · " + (c.network || "")
+            sub: kwText(c) + " · " + stLbl + " · " + (c.network || "") + (rNames.length ? " · " + rNames.slice(0, 3).join(", ") + (rNames.length > 3 ? " +" + (rNames.length - 3) : "") : "")
           });
         }
       });
       if (chHits.length) groups.push({ label: "Chargers", items: chHits.slice(0, 8) });
+    } else {
+      var fsHits = [];
+      var fsSeen = {};
+      var activeLegSet = {};
+      sched.days.forEach(function (d) { if (d.type === "drive") activeLegSet[d.leg.id] = d.dayNum; });
+      D.routes.forEach(function (r) {
+        r.goLegs.concat(r.backLegs).forEach(function (lid) {
+          getLegFoodStops(lid, true).forEach(function (fs) {
+            var hay = (fs.name + " " + (fs.food || "")).toLowerCase();
+            if (hay.indexOf(q) < 0) return;
+            var key = fs.name.toLowerCase();
+            if (fsSeen[key] && !activeLegSet[lid]) return;
+            if (fsSeen[key] && activeLegSet[fsSeen[key].legId]) return;
+            fsSeen[key] = { legId: lid };
+            var activeDay = activeLegSet[lid];
+            fsHits.push({
+              view: activeDay ? "plan" : "route",
+              routeTab: activeDay ? undefined : "all-chargers",
+              routeId: r.id,
+              legId: lid,
+              id: activeDay ? ("day-card-" + activeDay) : ("ref-fs-acc-" + r.id),
+              hidden: fs.hidden,
+              title: fs.name + (fs.hidden ? " (hidden)" : ""),
+              sub: (activeDay ? "Day " + activeDay + " · " : r.short + " · ") + "km " + fs.km + " · " + fs.food
+            });
+          });
+        });
+      });
+      var uniqueFs = [];
+      var pushedNames = {};
+      fsHits.sort(function (a, b) { return (a.view === "plan" ? 0 : 1) - (b.view === "plan" ? 0 : 1); });
+      fsHits.forEach(function (h) {
+        var k = h.title.toLowerCase();
+        if (!pushedNames[k]) { pushedNames[k] = true; uniqueFs.push(h); }
+      });
+      if (uniqueFs.length) groups.push({ label: "Food / Break Stops", items: uniqueFs.slice(0, 8) });
     }
 
     // 5. Events
@@ -1616,17 +1769,16 @@
     } else if (it.view === "stays" && it.hidden) {
       ui.stayFilter.showHidden = true;
     } else if (it.view === "route" && it.routeTab === "all-chargers") {
-      // Expand all route groups briefly so target charger card is guaranteed in DOM & scrolled
-      D.routes.forEach(function (r) { ui.openAccKeys["ref-" + r.id] = true; });
-      ui.openAccKeys["ref-ingoa"] = true;
-      D.routes.forEach(function (r) {
-        r.goLegs.forEach(function (l) {
-          ui.stripFilters["ref-" + l] = "all";
-          if (r.altGoLegs && r.altGoLegs[l]) ui.stripFilters["ref-" + r.altGoLegs[l]] = "all";
-        });
-        r.backLegs.forEach(function (l) { ui.stripFilters["ref-" + l] = "all"; });
-      });
-      ui.stripFilters["ref-in-goa"] = "all";
+      ui.routeChargersId = null;
+      if (it.routeId && it.legId) {
+        var accKey = it.routeId === "ingoa" ? "ref-ingoa" : (isEV() ? "ref-" + it.routeId : "ref-fs-" + it.routeId);
+        ui.openAccKeys[accKey] = true;
+        if (isEV()) {
+          ui.stripFilters["ref-" + it.legId] = { base: "all", fast60: false, hideClosed: false };
+        }
+      }
+    } else if (it.view === "plan" && it.legId) {
+      ui.openAccKeys["stops-" + it.legId] = true;
     }
     goToView(it.view, { routeTab: it.routeTab, flashId: it.id });
   }
@@ -1642,7 +1794,7 @@
       '</div>' +
       (isEV()
         ? '<span class="pill ok">EV mode · Chargers, range gaps &amp; backup stops shown</span>'
-        : '<span class="pill warm">' + esc(VEHICLE_LABELS[state.vehicleType]) + ' mode · Chargers &amp; EV costs hidden; normal food stops shown</span>') +
+        : '<span class="pill warm">' + esc(VEHICLE_LABELS[state.vehicleType]) + ' mode · Road food &amp; break stops shown</span>') +
     '</div>';
   }
 
@@ -1654,12 +1806,12 @@
     return '<div class="setup-grid">' +
       '<div class="field"><label for="f-start">Start date</label><input type="date" id="f-start" data-bind="startDate" value="' + esc(state.startDate) + '"></div>' +
       '<div class="field"><label for="f-days">Total trip days</label><input type="number" id="f-days" data-bind="totalDays" min="1" max="14" value="' + esc(state.totalDays) + '"></div>' +
-      '<div class="field"><label for="f-dir">Journey</label><select id="f-dir" data-bind="direction">' +
+      '<div class="field field-wide"><label for="f-dir">Journey</label><select id="f-dir" data-bind="direction">' +
         '<option value="round"' + (state.direction === "round" ? " selected" : "") + '>Round trip (BLR → Goa → BLR)</option>' +
         '<option value="go"' + (state.direction === "go" ? " selected" : "") + '>One way (BLR → Goa)</option>' +
       '</select></div>' +
-      '<div class="field"><label for="f-go-route">Route going</label><select id="f-go-route" data-bind="goRoute">' + rOpts.replace('value="' + state.goRoute + '"', 'value="' + state.goRoute + '" selected') + '</select></div>' +
-      (state.direction === "round" ? '<div class="field"><label for="f-back-route">Route returning</label><select id="f-back-route" data-bind="backRoute">' + rOpts.replace('value="' + state.backRoute + '"', 'value="' + state.backRoute + '" selected') + '</select></div>' : '') +
+      '<div class="field field-wide"><label for="f-go-route">Route going</label><select id="f-go-route" data-bind="goRoute">' + rOpts.replace('value="' + state.goRoute + '"', 'value="' + state.goRoute + '" selected') + '</select></div>' +
+      (state.direction === "round" ? '<div class="field field-wide"><label for="f-back-route">Route returning</label><select id="f-back-route" data-bind="backRoute">' + rOpts.replace('value="' + state.backRoute + '"', 'value="' + state.backRoute + '" selected') + '</select></div>' : '') +
       (isEV()
         ? '<div class="field"><label for="f-range">EV highway range</label><select id="f-range" data-bind="evRangeKm">' +
             VALID_RANGES.map(function (rg) { return '<option value="' + rg + '"' + (state.evRangeKm === rg ? " selected" : "") + '>' + (rg >= 400 ? "400+ km" : "~" + rg + " km") + '</option>'; }).join("") +
@@ -1741,7 +1893,15 @@
     var customStaysCount = getAllCustomStays(false).length;
     var ledgerCount = (state.ledger || []).length;
     var ledgerSum = (state.ledger || []).reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
-    var workingChargers = getAllChargers(false).filter(function (c) { return c.status === "working"; }).length;
+    var activeRouteChargers = {};
+    sched.days.forEach(function (d) {
+      if (d.type === "drive") {
+        getLegChargers(d.leg.id, false).forEach(function (x) {
+          if (x.c.status === "working") activeRouteChargers[x.c.id] = true;
+        });
+      }
+    });
+    var workingChargers = Object.keys(activeRouteChargers).length;
 
     var budgetText = costs.fuelNeedsInput
       ? "Enter fuel details"
@@ -1752,7 +1912,7 @@
       : VEHICLE_LABELS[state.vehicleType];
     var gapTileSub = isEV()
       ? (summary.totalFlagged ? plural(summary.totalFlagged, "gap") + " over 70% range" : "Fits " + (state.evRangeKm >= 400 ? "400+" : state.evRangeKm) + " km range")
-      : "No charging needed";
+      : "Fuel car mode";
     var gapClass = isEV() ? (summary.worstGap.level === "bad" ? " bad" : summary.worstGap.level === "warn" ? " warn" : "") : "";
 
     var tiles = [
@@ -1765,7 +1925,7 @@
       },
       {
         view: "route", cls: "tile-blue", icon: ICONS.route,
-        title: isEV() ? "Route & Chargers" : "Route & Fuel Stops",
+        title: isEV() ? "Route & Chargers" : "Route & Break Stops",
         desc: isEV()
           ? "Compare all 7 routes, pick working fast chargers with backups, view range gaps, ghat warnings, and EV basics."
           : "Compare all 7 routes, check ghat warnings, and pick normal food & washroom stops along your drive.",
@@ -1851,9 +2011,17 @@
 
     (ui.setupOpen
       ? '<section class="hub-section" id="trip-setup-panel" style="padding-bottom:0"><div class="wrap"><div class="panel">' +
-          '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">' +
-            '<h3>Trip Dates, Route, Car &amp; Working Hours</h3>' +
-            '<button type="button" class="btn btn-ghost btn-sm" data-toggle-setup>Done</button>' +
+          '<div style="display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">' +
+            '<h3 style="margin:0;font-size:17px">Trip Dates, Route, Car &amp; Working Hours</h3>' +
+            '<button type="button" class="btn btn-ghost btn-sm" style="flex:none" data-toggle-setup>Done</button>' +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' +
+            '<span class="pill accent">' + plural(sched.goaDaysCount, "full Goa day") + '</span>' +
+            (isEV()
+              ? (summary.totalFlagged
+                  ? '<span class="pill warn">' + plural(summary.totalFlagged, "range warning") + ' (over 70% of ~' + state.evRangeKm + ' km)</span>'
+                  : '<span class="pill ok">Fits ~' + (state.evRangeKm >= 400 ? "400+" : state.evRangeKm) + ' km range</span>')
+              : '<span class="pill">' + esc(VEHICLE_LABELS[state.vehicleType]) + ' mode</span>') +
           '</div>' +
           renderTripSetupForm(false) +
           (sched.requestedDays < sched.minDriveDays ? '<div class="callout warn"><div>These routes need at least <strong>' + plural(sched.minDriveDays, "driving day") + '</strong>, so your plan expanded to ' + plural(sched.effectiveTotal, "day") + '.</div></div>' : '') +
@@ -1917,37 +2085,60 @@
       '<span class="leg-item"><span class="leg-dot bad"></span>Closed</span>';
   }
 
-  function renderChargerPicker(leg, prefix, interactive, includeHidden) {
+  function getStripFilterObj(filterKey, defaultBase, workingCount) {
+    var raw = ui.stripFilters[filterKey];
+    if (raw && typeof raw === "object") return raw;
+    if (typeof raw === "string") {
+      return {
+        base: raw === "working" ? "working" : "all",
+        fast60: raw === "60",
+        hideClosed: raw === "open"
+      };
+    }
+    var base = defaultBase || (workingCount === 0 ? "all" : "working");
+    return { base: base, fast60: false, hideClosed: false, autoFallback: !defaultBase && workingCount === 0 };
+  }
+
+  function applyStripFilter(list, fObj) {
+    return list.filter(function (x) {
+      if (fObj.base === "working" && x.c.status !== "working") return false;
+      if (fObj.fast60 && !(x.c.kw != null && x.c.kw >= 60)) return false;
+      if (fObj.hideClosed && x.c.status === "closed") return false;
+      return true;
+    });
+  }
+
+  function renderChargerPicker(leg, prefix, interactive, includeHidden, defaultFilter) {
     var list = getLegChargers(leg.id, !!includeHidden);
     var workingCount = list.filter(function (x) { return x.c.status === "working" && !x.c.hidden; }).length;
     var filterKey = prefix + "-" + leg.id;
-    var filt = ui.stripFilters[filterKey] || "working";
-    var shown = list.filter(function (x) {
-      if (x.c.hidden && !includeHidden) return false;
-      if (filt === "working") return x.c.status === "working";
-      if (filt === "60") return x.c.kw != null && x.c.kw >= 60;
-      if (filt === "open") return x.c.status !== "closed";
-      return true;
-    });
+    var fObj = getStripFilterObj(filterKey, defaultFilter, workingCount);
+    var shown = applyStripFilter(list, fObj);
+    var cntWorking = applyStripFilter(list, { base: "working", fast60: fObj.fast60, hideClosed: fObj.hideClosed }).length;
+    var cntAll = applyStripFilter(list, { base: "all", fast60: fObj.fast60, hideClosed: fObj.hideClosed }).length;
+    var cnt60 = applyStripFilter(list, { base: fObj.base, fast60: true, hideClosed: fObj.hideClosed }).length;
+    var cntOpen = applyStripFilter(list, { base: fObj.base, fast60: fObj.fast60, hideClosed: true }).length;
     var picks = state.chargerPicks[leg.id] || {};
     var domId = "strip-" + prefix + "-" + leg.id;
 
     var toolbar = '<div class="strip-toolbar">' +
       '<div class="legend">' + legendHtml() + '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:5px">' +
-        '<button type="button" class="chip" data-sf-key="' + filterKey + '" data-sf-val="working" aria-pressed="' + (filt === "working") + '">Working (' + workingCount + ')</button>' +
-        '<button type="button" class="chip" data-sf-key="' + filterKey + '" data-sf-val="all" aria-pressed="' + (filt === "all") + '">All (' + list.length + ')</button>' +
-        '<button type="button" class="chip" data-sf-key="' + filterKey + '" data-sf-val="60" aria-pressed="' + (filt === "60") + '">≥60 kW</button>' +
-        '<button type="button" class="chip" data-sf-key="' + filterKey + '" data-sf-val="open" aria-pressed="' + (filt === "open") + '">Hide closed</button>' +
-      '</div></div>';
+      '<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">' +
+        '<button type="button" class="chip" data-sf-base="' + filterKey + '" data-sf-val="working" aria-pressed="' + (fObj.base === "working") + '">Working (' + cntWorking + ')</button>' +
+        '<button type="button" class="chip" data-sf-base="' + filterKey + '" data-sf-val="all" aria-pressed="' + (fObj.base === "all") + '">All (' + cntAll + ')</button>' +
+        '<button type="button" class="chip" data-sf-toggle="' + filterKey + '" data-sf-flag="fast60" data-cur-base="' + fObj.base + '" aria-pressed="' + (!!fObj.fast60) + '">≥60 kW (' + cnt60 + ')</button>' +
+        '<button type="button" class="chip" data-sf-toggle="' + filterKey + '" data-sf-flag="hideClosed" data-cur-base="' + fObj.base + '" aria-pressed="' + (!!fObj.hideClosed) + '">Hide closed (' + cntOpen + ')</button>' +
+        '<span style="font-size:11.5px;color:var(--muted);margin-left:2px">Showing ' + shown.length + ' of ' + list.length + '</span>' +
+      '</div></div>' +
+      (fObj.autoFallback && list.length ? '<div class="callout info" style="margin:0 0 8px"><div>No chargers on this leg are recently confirmed working — showing all listings so you can check live status.</div></div>' : '');
 
     if (!shown.length) {
       return toolbar + '<div class="empty-state" style="padding:18px"><p>No chargers match this filter on this leg (' + plural(list.length, "listing") + ' total).</p>' +
-        '<button type="button" class="btn btn-ghost" data-sf-key="' + filterKey + '" data-sf-val="all">Show all (' + list.length + ')</button></div>';
+        '<button type="button" class="btn btn-ghost" data-sf-reset="' + filterKey + '">Reset filters (' + list.length + ')</button></div>';
     }
 
     var strip = '<div class="cstrip-wrap">' +
-      '<div class="cstrip-hint"><span>' + plural(shown.length, "charger") + ' in order' + (interactive ? " · tick to include in timeline" : "") + '</span>' +
+      '<div class="cstrip-hint"><span>' + plural(shown.length, "charger") + ' in order' + (interactive ? " · tick to include in timeline" : "") + ' · scroll sideways to see all</span>' +
       '<span class="cstrip-nav"><button type="button" data-scroll="' + domId + '" data-dir="-1" aria-label="Scroll left">‹</button><button type="button" data-scroll="' + domId + '" data-dir="1" aria-label="Scroll right">›</button></span></div>' +
       '<div class="cstrip" id="' + domId + '">' +
       '<div class="cs-endpoint"><div class="cs-axis"><span class="cs-km">0 km</span></div><div class="cs-card"><span class="pill accent">Start</span><b style="font-size:13px">' + esc(leg.from.split(",")[0]) + '</b><span style="font-size:11.5px;color:var(--muted)">' + esc(leg.startSoc || "Leave charged") + '</span></div></div>';
@@ -1957,7 +2148,7 @@
       var mode = (!isClosed && !c.hidden) ? picks[c.id] : null, isSel = !!mode;
       var statusLabel = isClosed ? "Closed" : c.status === "working" ? "Working" : "Check live";
       var bk = !isClosed ? findBackupCharger(leg.id, c.id, e.km) : null;
-      var cardIdAttr = prefix === "ref" ? ' id="ref-charger-' + esc(c.id) + '"' : '';
+      var cardIdAttr = prefix === "ref" ? ' id="ref-charger-' + esc(leg.id) + '-' + esc(c.id) + '"' : '';
 
       strip += '<div class="cs-node"' + cardIdAttr + '><div class="cs-axis"><span class="cs-km' + (isClosed ? " closed" : isSel ? " selected" : "") + '">' + e.km + ' km</span></div>' +
         '<div class="cs-card' + (isClosed ? " is-closed" : isSel ? " is-selected" : "") + (c.hidden ? " is-hidden" : "") + '">' +
@@ -1974,7 +2165,7 @@
           (interactive && isSel ? '<div class="cs-dur"><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="meal" aria-pressed="' + (mode === "meal") + '">' + D.mealChargeMin + 'm meal</button><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="topup" aria-pressed="' + (mode === "topup") + '">' + D.topupMin + 'm top-up</button></div>' : '') +
           '<div class="cs-meta"><div><b>Network:</b> ' + esc(c.network || "—") + '</div><div><b>App:</b> ' + esc(c.app || "—") + '</div><div><b>Food:</b> ' + esc(c.food || "—") + ' · ' + (c.washroom ? "Washroom" : "No washroom") + '</div></div>' +
           '<div class="cs-status ' + esc(c.status) + '">' + esc(statusLabel) + ' · ' + esc(fmtChargerCheck(c)) + '</div>' +
-          (!isClosed ? '<div class="cs-backup"><b>Backup:</b> ' + esc(fmtBackupShort(bk)) + '</div>' : '') +
+          (!isClosed ? '<div class="cs-backup"><b>Backup:</b> ' + esc(fmtBackupShort(bk, e.km)) + '</div>' : '') +
           (c.note ? '<div class="cs-note">' + esc(c.note) + '</div>' : '') +
           '<div class="cs-foot">' +
             '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
@@ -1996,22 +2187,30 @@
       var stTone = isClosed ? "bad" : c.status === "working" ? "ok" : "warn";
       var stWord = isClosed ? "Closed" : c.status === "working" ? "Working" : "Check live";
       var bk = !isClosed ? findBackupCharger(leg.id, c.id, e.km) : null;
-      var mIdAttr = prefix === "ref" ? ' id="ref-charger-' + esc(c.id) + '-m"' : '';
-      return '<div class="ch-mrow' + (isClosed ? " is-closed" : isSel ? " is-selected" : "") + '"' + mIdAttr + '>' +
+      var mIdAttr = prefix === "ref" ? ' id="ref-charger-' + esc(leg.id) + '-' + esc(c.id) + '-m"' : '';
+      return '<div class="ch-mrow' + (isClosed ? " is-closed" : isSel ? " is-selected" : "") + (c.hidden ? " is-hidden" : "") + '"' + mIdAttr + '>' +
         '<label class="ch-mrow-top">' +
           (interactive ? '<input type="checkbox" data-ch-leg="' + leg.id + '" data-ch-id="' + c.id + '"' + (isSel ? " checked" : "") + (isClosed ? " disabled" : "") + '>' : '') +
           '<span class="ch-mrow-km">' + e.km + ' km</span>' +
-          '<span class="kw-pill ' + tier + '">' + esc(kwText(c).replace("DC kW n/a", "DC")) + '</span>' +
+          '<span class="kw-pill ' + tier + '">' + esc(kwText(c).replace("DC kW n/a", "DC n/a")) + '</span>' +
           '<span class="pill ' + stTone + '" style="margin-left:auto">' + stWord + '</span>' +
         '</label>' +
         '<div class="ch-mrow-name">' + esc(c.name) + '</div>' +
-        '<div class="ch-mrow-sub"><span><b>Net:</b> ' + esc(c.network || "—") + '</span><span><b>App:</b> ' + esc(c.app || "—") + '</span><span><b>Food:</b> ' + esc(c.food || "—") + '</span></div>' +
-        (!isClosed ? '<div class="cs-backup"><b>Backup:</b> ' + esc(fmtBackupShort(bk)) + '</div>' : '') +
+        '<div style="display:flex;flex-wrap:wrap;gap:4px">' +
+          (c.isCustom ? '<span class="pill accent">Custom</span>' : '') +
+          (c.hidden ? '<span class="pill bad">Hidden</span>' : '') +
+          (e.planned ? '<span class="pill accent">Suggested</span>' : '<span class="pill">Backup</span>') +
+          (e.offKm ? '<span class="pill warn">≈' + e.offKm + ' km off</span>' : '') +
+        '</div>' +
+        '<div class="ch-mrow-sub"><span><b>Net:</b> ' + esc(c.network || "—") + '</span><span><b>App:</b> ' + esc(c.app || "—") + '</span><span><b>Food:</b> ' + esc(c.food || "—") + ' · ' + (c.washroom ? "Washroom" : "No washroom") + '</span></div>' +
+        '<div class="cs-status ' + esc(c.status) + '">' + esc(stWord) + ' · ' + esc(fmtChargerCheck(c)) + '</div>' +
+        (!isClosed ? '<div class="cs-backup"><b>Backup:</b> ' + esc(fmtBackupShort(bk, e.km)) + '</div>' : '') +
+        (c.note ? '<div class="cs-note">' + esc(c.note) + '</div>' : '') +
         (interactive && isSel ? '<div class="cs-dur"><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="meal" aria-pressed="' + (mode === "meal") + '">' + D.mealChargeMin + 'm meal</button><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="topup" aria-pressed="' + (mode === "topup") + '">' + D.topupMin + 'm top-up</button></div>' : '') +
         '<div class="ch-mrow-foot">' +
           '<div style="display:flex;gap:4px">' +
             '<button type="button" class="btn-icon" data-edit-charger="' + esc(c.id) + '" aria-label="Edit">✎</button>' +
-            '<button type="button" class="btn-icon" data-hide-charger="' + esc(c.id) + '" aria-label="Hide">' + (c.hidden ? "👁" : "✕") + '</button>' +
+            '<button type="button" class="btn-icon" data-hide-charger="' + esc(c.id) + '" aria-label="' + (c.hidden ? "Show" : "Hide") + '">' + (c.hidden ? "👁" : "✕") + '</button>' +
           '</div>' +
           '<a class="gmaps-btn alt" href="' + gmapsSearch(c.q) + '" target="_blank" rel="noopener">Maps ↗</a>' +
         '</div>' +
@@ -2022,28 +2221,34 @@
   }
 
   function renderFoodStopPicker(leg) {
-    var list = getLegFoodStops(leg.id, false);
+    var allList = getLegFoodStops(leg.id, true);
+    var hiddenCount = allList.filter(function (x) { return x.hidden; }).length;
+    var showHidden = !!ui.foodStopShowHidden[leg.id];
+    var list = allList.filter(function (x) { return !x.hidden || showHidden; });
     var picks = state.foodStopPicks[leg.id] || {};
+    var fMap = fuelStationMapsInfo(leg);
     var addBtn = '<div style="margin-bottom:10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">' +
-      '<span style="font-size:12.5px;color:var(--muted)">Normal restaurant, café, and break stops along this leg (no EV charging needed).</span>' +
-      '<button type="button" class="btn btn-ghost btn-sm" data-open-add-foodstop="' + esc(leg.id) + '">+ Add food / fuel stop</button>' +
+      '<span style="font-size:12.5px;color:var(--muted)">Food &amp; break stops along this leg. Fuel pumps are not listed — use Maps to find one.</span>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">' +
+        (hiddenCount ? '<button type="button" class="chip" data-toggle-fs-hidden="' + esc(leg.id) + '" aria-pressed="' + showHidden + '">Hidden (' + hiddenCount + ')</button>' : '') +
+        '<a class="gmaps-btn alt" href="' + fMap.url + '" target="_blank" rel="noopener">' + esc(fMap.label) + '</a>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-open-add-foodstop="' + esc(leg.id) + '">+ Add food / break stop</button>' +
+      '</div>' +
     '</div>';
     if (!list.length) {
-      return addBtn + '<div class="empty-state" style="padding:18px"><p>No food stops listed for this leg yet. Add your own stop above.</p></div>';
+      return addBtn + '<div class="empty-state" style="padding:18px"><p>No food or break stops shown for this leg.' + (hiddenCount ? ' Toggle Hidden (' + hiddenCount + ') above to restore hidden stops.' : ' Add your own stop or use Maps above.') + '</p></div>';
     }
     return addBtn + '<div class="cards-grid">' + list.map(function (fs) {
-      var mode = picks[fs.id];
-      return '<div class="item-card' + (fs.isCustom ? " is-custom" : "") + '" style="padding:11px 12px">' +
+      var mode = !fs.hidden ? picks[fs.id] : null;
+      return '<div class="item-card' + (fs.isCustom ? " is-custom" : "") + (fs.hidden ? " is-hidden" : "") + '" style="padding:11px 12px">' +
         '<div class="item-card-top">' +
-          '<label class="check-row" style="min-height:44px;margin:0"><input type="checkbox" data-fs-leg="' + esc(leg.id) + '" data-fs-id="' + esc(fs.id) + '"' + (mode ? " checked" : "") + '>' +
-          '<span><b style="display:block;font-size:13.5px">' + esc(fs.name) + '</b><small>km ' + fs.km + ' · ' + esc(fs.food) + (fs.washroom ? " · Washroom" : "") + '</small></span></label>' +
+          '<label class="check-row" style="min-height:44px;margin:0"><input type="checkbox" data-fs-leg="' + esc(leg.id) + '" data-fs-id="' + esc(fs.id) + '"' + (mode ? " checked" : "") + (fs.hidden ? " disabled" : "") + '>' +
+          '<span><b style="display:block;font-size:13.5px">' + esc(fs.name) + (fs.hidden ? ' <span class="pill bad">Hidden</span>' : '') + '</b><small>km ' + fs.km + ' · ' + esc(fs.food) + (fs.washroom ? " · Washroom" : "") + '</small></span></label>' +
         '</div>' +
         (mode ? '<div class="cs-dur"><button type="button" data-fs-dur-leg="' + esc(leg.id) + '" data-fs-dur-id="' + esc(fs.id) + '" data-fs-dur="meal" aria-pressed="' + (mode === "meal") + '">45m meal</button><button type="button" data-fs-dur-leg="' + esc(leg.id) + '" data-fs-dur-id="' + esc(fs.id) + '" data-fs-dur="break" aria-pressed="' + (mode === "break") + '">20m break</button></div>' : '') +
-        '<div class="item-card-foot">' +
-          '<div class="item-actions">' +
-            '<button type="button" class="btn-icon" data-hide-fs="' + esc(fs.id) + '" title="Hide stop" aria-label="Hide stop">✕</button>' +
-            '<a class="gmaps-btn alt" href="' + gmapsSearch(fs.q) + '" target="_blank" rel="noopener">Maps ↗</a>' +
-          '</div>' +
+        '<div class="food-stop-foot">' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-hide-fs="' + esc(fs.id) + '" data-fs-name="' + esc(fs.name) + '">' + (fs.hidden ? "Restore" : "Hide") + '</button>' +
+          '<a class="gmaps-btn alt" href="' + gmapsSearch(fs.q) + '" target="_blank" rel="noopener">Maps ↗</a>' +
         '</div>' +
       '</div>';
     }).join("") + '</div>';
@@ -2055,11 +2260,11 @@
     if (!isEV() && tab === "apps") tab = "picker";
 
     var header = viewHeader(
-      isEV() ? "Route & Chargers" : "Route & Fuel Stops",
+      isEV() ? "Route & Chargers" : "Route & Break Stops",
       isEV() ? "Routes, Charging Stops & Backups" : "Routes & Road Food Stops",
       isEV()
         ? "Choose your going and returning routes, compare all seven options, browse every charger in km order, and check EV apps &amp; beginner basics."
-        : "Showing <strong>" + esc(VEHICLE_LABELS[state.vehicleType]) + " mode</strong>: EV chargers, charging stops, range gaps, and EV apps are hidden. Ghat warnings and real food stops stay.",
+        : "Showing <strong>" + esc(VEHICLE_LABELS[state.vehicleType]) + " mode</strong>: compare all seven routes, check ghat warnings, and pick road food &amp; break stops. Fuel pumps are not listed — use Maps on each leg to find one.",
       "var(--blue)",
       isEV()
         ? '<button type="button" class="btn btn-primary" data-open-add-charger>+ Add charger</button>'
@@ -2068,7 +2273,7 @@
 
     var tabs = '<div class="view-tabs" role="tablist">' +
       '<button type="button" class="chip" role="tab" data-route-tab="picker" aria-pressed="' + (tab === "picker") + '">Compare &amp; Pick Route</button>' +
-      '<button type="button" class="chip" role="tab" id="tab-all-chargers" data-route-tab="all-chargers" aria-pressed="' + (tab === "all-chargers") + '">' + (isEV() ? "All Chargers Reference" : "All Road Food Stops") + '</button>' +
+      '<button type="button" class="chip" role="tab" id="tab-all-chargers" data-route-tab="all-chargers" aria-pressed="' + (tab === "all-chargers") + '">' + (isEV() ? "All Chargers Reference" : "Food & Break Stops") + '</button>' +
       (isEV() ? '<button type="button" class="chip" role="tab" data-route-tab="apps" aria-pressed="' + (tab === "apps") + '">Apps &amp; Basics</button>' : '') +
     '</div>';
 
@@ -2090,6 +2295,7 @@
         '</div>' +
         '<div class="route-pick-grid">' + D.routes.map(function (r) {
           var isGo = state.goRoute === r.id, isBk = state.direction === "round" && state.backRoute === r.id;
+          var chCount = isEV() ? countRouteChargers(r) : 0;
           return '<div class="route-card' + (isGo || isBk ? " is-selected" : "") + '">' +
             '<div class="route-card-head"><h3>' + esc(r.name) + '</h3>' +
               (isEV() ? '<span class="pill ' + esc(r.evTone) + '">EV: ' + esc(r.evLabel) + '</span>' : '<span class="pill">' + plural(r.days, "day") + '</span>') +
@@ -2100,6 +2306,7 @@
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px">' +
               '<button type="button" class="btn ' + (isGo ? "btn-primary" : "btn-ghost") + ' btn-sm" data-pick-go="' + r.id + '">' + (isGo ? "✓ Going" : "Use Going") + '</button>' +
               (state.direction === "round" ? '<button type="button" class="btn ' + (isBk ? "btn-primary" : "btn-ghost") + ' btn-sm" data-pick-bk="' + r.id + '">' + (isBk ? "✓ Return" : "Use Return") + '</button>' : '') +
+              (isEV() ? '<a class="btn btn-outline btn-sm" href="#chargers-' + esc(r.id) + '" data-open-route-chargers="' + esc(r.id) + '">Chargers (' + chCount + ')</a>' : '') +
             '</div>' +
           '</div>';
         }).join("") + '</div>' +
@@ -2107,11 +2314,11 @@
       '<div class="callout info"><div>Want to customize every leg\'s distance, drive time, departure hour, or stops? Open <button type="button" class="btn btn-outline btn-sm" style="margin-left:6px" data-nav-view="plan">Day-by-Day Plan &rarr;</button></div></div>';
     } else if (tab === "all-chargers") {
       if (!isEV()) {
-        content = '<div class="callout warn" style="margin-bottom:14px"><div><strong>EV chargers are hidden</strong> because your car is set to <strong>' + esc(VEHICLE_LABELS[state.vehicleType]) + '</strong>. Below are normal road food stops instead. <button type="button" class="btn btn-ghost btn-sm" style="margin-left:6px" data-set-vehicle="ev">Switch to EV to see chargers</button></div></div>' +
+        content = '<div class="callout info" style="margin-bottom:14px"><div><strong>Food &amp; break stops</strong> for your <strong>' + esc(VEHICLE_LABELS[state.vehicleType]) + '</strong> drive. Fuel pumps are not listed — use the Google Maps link on each leg to find one.</div></div>' +
           '<div class="acc-list">' + D.routes.map(function (r) {
             var lids = r.goLegs.concat(r.backLegs);
             var ak = "ref-fs-" + r.id;
-            return '<details class="acc" data-acc-key="' + ak + '"' + (ui.openAccKeys[ak] ? " open" : "") + '>' +
+            return '<details class="acc" id="ref-fs-acc-' + esc(r.id) + '" data-acc-key="' + ak + '"' + (ui.openAccKeys[ak] ? " open" : "") + '>' +
               '<summary><span>' + esc(r.name) + '</span><small>' + esc(r.kmLabel) + '</small></summary>' +
               '<div class="acc-body">' + lids.map(function (lid) {
                 var l = getEffectiveLeg(lid);
@@ -2119,25 +2326,66 @@
               }).join("") + '</div></details>';
           }).join("") + '</div>';
       } else {
-        var groups = [{ key: "ref-ingoa", title: "Inside Goa (Benaulim ↔ Candolim)", meta: getEffectiveLeg("in-goa").km + " km", legIds: ["in-goa"] }];
-        D.routes.forEach(function (r) {
-          var lids = [];
-          r.goLegs.forEach(function (lid) { lids.push(lid); if (r.altGoLegs && r.altGoLegs[lid]) lids.push(r.altGoLegs[lid]); });
-          r.backLegs.forEach(function (lid) { lids.push(lid); });
-          groups.push({ key: "ref-" + r.id, title: r.name, meta: r.kmLabel + " · " + plural(lids.length, "leg"), legIds: lids });
-        });
-        content = (IS_DATA_STALE ? '<div class="callout bad" style="margin-bottom:12px"><div>Charger snapshot is over 6 months old — check PlugShare and operator apps live before driving.</div></div>' : '') +
-          '<div class="acc-list">' + groups.map(function (g, idx) {
-            var isOpen = ui.openAccKeys[g.key] != null ? ui.openAccKeys[g.key] : (idx === 1);
-            return '<details class="acc" data-acc-key="' + g.key + '"' + (isOpen ? " open" : "") + '>' +
-              '<summary><span>' + esc(g.title) + '</span><small>' + esc(g.meta) + '</small></summary>' +
-              '<div class="acc-body">' + g.legIds.map(function (lid) {
-                var l = getEffectiveLeg(lid);
-                return '<div class="acc-leg-box"><h4>' + esc(l.dir === "go" ? "Going · " : l.dir === "back" ? "Return · " : "") + esc(l.title) + ' (' + l.km + ' km)</h4>' +
-                  (l.gap ? '<div class="callout warn" style="margin:6px 0 8px"><div><strong>Range gap:</strong> ' + esc(l.gap) + '</div></div>' : '') +
-                  renderChargerPicker(l, "ref", true, true) + '</div>';
-              }).join("") + '</div></details>';
-          }).join("") + '</div>';
+        var focusedRoute = ui.routeChargersId && ROUTE_BY_ID[ui.routeChargersId] ? ROUTE_BY_ID[ui.routeChargersId] : null;
+        var routeNavBar = '<nav class="route-charger-nav" aria-label="Chargers by route">' +
+          '<span class="route-charger-nav-lbl">Chargers by route</span>' +
+          '<a class="chip' + (!focusedRoute ? " active" : "") + '" href="#all-chargers" data-open-all-chargers>All routes</a>' +
+          D.routes.map(function (r) {
+            return '<a class="chip' + (focusedRoute && focusedRoute.id === r.id ? " active" : "") + '" href="#chargers-' + esc(r.id) + '" data-open-route-chargers="' + esc(r.id) + '">' + esc(r.name) + '</a>';
+          }).join("") +
+        '</nav>';
+
+        if (focusedRoute) {
+          var flids = [];
+          focusedRoute.goLegs.forEach(function (lid) { flids.push(lid); if (focusedRoute.altGoLegs && focusedRoute.altGoLegs[lid]) flids.push(focusedRoute.altGoLegs[lid]); });
+          focusedRoute.backLegs.forEach(function (lid) { flids.push(lid); });
+          var isGoF = state.goRoute === focusedRoute.id, isBkF = state.direction === "round" && state.backRoute === focusedRoute.id;
+          content = routeNavBar +
+            (IS_DATA_STALE ? '<div class="callout bad" style="margin-bottom:12px"><div>Charger snapshot is over 6 months old — check PlugShare and operator apps live before driving.</div></div>' : '') +
+            '<section class="focused-route-head" aria-label="' + esc(focusedRoute.name) + ' chargers">' +
+              '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">' +
+                '<h2>' + esc(focusedRoute.name) + ' — Chargers (both directions)</h2>' +
+                '<span class="pill ' + esc(focusedRoute.evTone) + '">EV: ' + esc(focusedRoute.evLabel) + '</span>' +
+              '</div>' +
+              '<div class="focused-route-meta"><span>' + esc(focusedRoute.kmLabel) + '</span><span>' + esc(focusedRoute.hLabel) + '</span><span>' + plural(flids.length, "leg") + '</span><span>' + esc(focusedRoute.ghatWarn) + '</span></div>' +
+              '<p style="font-size:13.5px;color:var(--ink)">' + esc(focusedRoute.road) + '</p>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+                '<a class="btn btn-ghost btn-sm" href="#all-chargers" data-open-all-chargers>&larr; All routes</a>' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-copy-route-chargers-url="' + esc(focusedRoute.id) + '">Copy direct link</button>' +
+                '<button type="button" class="btn ' + (isGoF ? "btn-primary" : "btn-outline") + ' btn-sm" data-pick-go="' + esc(focusedRoute.id) + '">' + (isGoF ? "✓ Selected Going" : "Use Going") + '</button>' +
+                (state.direction === "round" ? '<button type="button" class="btn ' + (isBkF ? "btn-primary" : "btn-outline") + ' btn-sm" data-pick-bk="' + esc(focusedRoute.id) + '">' + (isBkF ? "✓ Selected Return" : "Use Return") + '</button>' : '') +
+              '</div>' +
+            '</section>' +
+            '<div style="display:flex;flex-direction:column;gap:14px">' + flids.map(function (lid) {
+              var l = getEffectiveLeg(lid);
+              return '<section class="acc-leg-box"><h4>' + esc(l.dir === "go" ? "Going · " : l.dir === "back" ? "Return · " : "") + esc(l.title) + ' (' + l.km + ' km)</h4>' +
+                (l.gap ? '<div class="callout warn" style="margin:6px 0 8px"><div><strong>Range gap:</strong> ' + esc(l.gap) + '</div></div>' : '') +
+                renderChargerPicker(l, "ref", true, true, "all") + '</section>';
+            }).join("") + '</div>';
+        } else {
+          var groups = [{ key: "ref-ingoa", title: "Inside Goa (Benaulim ↔ Candolim)", meta: getEffectiveLeg("in-goa").km + " km", legIds: ["in-goa"] }];
+          D.routes.forEach(function (r) {
+            var lids = [];
+            r.goLegs.forEach(function (lid) { lids.push(lid); if (r.altGoLegs && r.altGoLegs[lid]) lids.push(r.altGoLegs[lid]); });
+            r.backLegs.forEach(function (lid) { lids.push(lid); });
+            groups.push({ key: "ref-" + r.id, routeId: r.id, title: r.name, meta: r.kmLabel + " · " + plural(lids.length, "leg"), legIds: lids });
+          });
+          content = routeNavBar +
+            (IS_DATA_STALE ? '<div class="callout bad" style="margin-bottom:12px"><div>Charger snapshot is over 6 months old — check PlugShare and operator apps live before driving.</div></div>' : '') +
+            '<div class="acc-list">' + groups.map(function (g, idx) {
+              var isOpen = ui.openAccKeys[g.key] != null ? ui.openAccKeys[g.key] : (idx === 1);
+              return '<details class="acc" data-acc-key="' + g.key + '"' + (isOpen ? " open" : "") + '>' +
+                '<summary><span>' + esc(g.title) + '</span><small>' + esc(g.meta) + '</small></summary>' +
+                '<div class="acc-body">' +
+                  (g.routeId ? '<div><a class="btn btn-outline btn-sm" href="#chargers-' + esc(g.routeId) + '" data-open-route-chargers="' + esc(g.routeId) + '">Open just ' + esc(g.title) + ' chargers &rarr;</a></div>' : '') +
+                  g.legIds.map(function (lid) {
+                    var l = getEffectiveLeg(lid);
+                    return '<div class="acc-leg-box"><h4>' + esc(l.dir === "go" ? "Going · " : l.dir === "back" ? "Return · " : "") + esc(l.title) + ' (' + l.km + ' km)</h4>' +
+                      (l.gap ? '<div class="callout warn" style="margin:6px 0 8px"><div><strong>Range gap:</strong> ' + esc(l.gap) + '</div></div>' : '') +
+                      renderChargerPicker(l, "ref", true, true) + '</div>';
+                  }).join("") + '</div></details>';
+            }).join("") + '</div>';
+        }
       }
     } else if (tab === "apps" && isEV()) {
       content = '<h3 style="font-size:19px;margin-bottom:10px">Your first charge in 5 steps</h3>' +
@@ -2156,6 +2404,7 @@
           '<div class="gl-card"><dt>CCS2</dt><dd>Standard DC fast-charging connector for most modern EVs in India.</dd></div>' +
           '<div class="gl-card"><dt>15A</dt><dd>Large 3-pin wall socket at hotels/homestays for slow overnight top-ups.</dd></div>' +
           '<div class="gl-card"><dt>Ghat</dt><dd>Steep winding Western Ghats hill road where speeds drop and chargers thin out.</dd></div>' +
+          '<div class="gl-card"><dt>DC (n/a)</dt><dd>Fast charger whose exact kW rating is unlisted — check PlugShare for speed and leave extra time.</dd></div>' +
         '</dl>' +
         '<div class="split">' +
           '<div class="table-wrap"><table class="dt stack"><thead><tr><th>App / Network</th><th>Stops covered</th><th>Payment</th><th>Setup note</th></tr></thead><tbody>' +
@@ -2205,7 +2454,14 @@
     }
 
     var jumpHtml = '<div class="day-jump">' + sched.days.map(function (d) {
-      var lbl = d.type === "drive" ? "Day " + d.dayNum + " · " + d.route.short : "Day " + d.dayNum + " · Goa";
+      var lbl;
+      if (d.type === "drive") {
+        if (d.kind === "go" && d.nightType === "goa") lbl = "Day " + d.dayNum + " · To Goa";
+        else if (d.kind === "back" && !d.nightType) lbl = "Day " + d.dayNum + " · Return";
+        else lbl = "Day " + d.dayNum + " · " + d.route.short;
+      } else {
+        lbl = "Day " + d.dayNum + " · Goa";
+      }
       return '<button type="button" data-jump-day="day-card-' + d.dayNum + '">' + esc(lbl) + '</button>';
     }).join("") + '</div>';
 
@@ -2248,17 +2504,25 @@
                 '<span class="arr-pill">Finish ≈ ' + fmtClock(tl.arr) + '</span>' +
               '</div>' +
             '</div>' +
-            '<p style="font-size:13.5px;color:var(--ink)">' + esc(leg.summary) + (dayMeta.note ? ' <br><strong>Your note:</strong> ' + esc(dayMeta.note) : '') + '</p>' +
+            '<p style="font-size:13.5px;color:var(--ink)">' + esc(isEV() ? leg.summary : (leg.summaryNonEv || "")) + (state.legOverrides[leg.id] ? ' <span class="pill warn" style="margin-left:4px">Baseline description · overridden to ' + leg.km + ' km / ' + fmtDrive(leg.driveH) + '</span>' : '') + (dayMeta.note ? ' <br><strong>Your note:</strong> ' + esc(dayMeta.note) : '') + '</p>' +
             (tl.ghatAfterDark ? '<div class="callout warn"><div><strong>Ghat after dark:</strong> Estimated exit around ' + fmtClock(tl.ghatEndT) + ' (after 6:15 pm). Leave earlier or skip optional stops to finish in daylight.</div></div>' : '') +
             (isEV() ? tl.gapInfo.flagged.map(function (fg) {
-              return '<div class="callout ' + (fg.level === "bad" ? "bad" : "warn") + '"><div><strong>Range warning (' + fg.km + ' km):</strong> ' + esc(fg.from) + ' → ' + esc(fg.to) + ' exceeds ' + (fg.level === "bad" ? "85%" : "70%") + ' of your ~' + state.evRangeKm + ' km range.</div></div>';
+              var inGap = getLegChargers(leg.id, false).filter(function (x) {
+                return x.c.status === "working" && x.e.km > fg.fromKm && x.e.km < fg.toKm;
+              }).sort(function (a, b) { return (b.c.kw || 0) - (a.c.kw || 0); });
+              var sug = inGap[0] || null;
+              return '<div class="callout ' + (fg.level === "bad" ? "bad" : "warn") + '"><div><strong>Range warning (' + fg.km + ' km):</strong> ' + esc(fg.from) + ' → ' + esc(fg.to) + ' exceeds ' + (fg.level === "bad" ? "85%" : "70%") + ' of your ~' + state.evRangeKm + ' km range.' +
+                '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
+                  (sug ? '<button type="button" class="btn btn-primary btn-sm" data-quick-add-gap-charger="' + esc(leg.id) + '" data-charger-id="' + esc(sug.c.id) + '">+ Add ' + esc(sug.c.name.split(",")[0]) + ' (km ' + sug.e.km + ', ' + esc(kwText(sug.c)) + ')</button>' : '') +
+                  '<button type="button" class="btn btn-ghost btn-sm" data-open-gap-picker="' + esc(leg.id) + '">Pick charger in gap</button>' +
+                '</div></div></div>';
             }).join("") : '') +
             (isEV() && leg.gap ? '<div class="callout warn"><div><strong>EV gap note:</strong> ' + esc(leg.gap) + '</div></div>' : '') +
             (!isEV() && !day.route.ghatGood ? '<div class="callout warn"><div><strong>Ghat note:</strong> ' + esc(day.route.ghatWarn) + '</div></div>' : '') +
             (hasAlt ? '<div style="margin-top:8px"><button type="button" class="chip" data-tgl-alt="' + day.baseLegId + '" aria-pressed="' + (!!state.altLegs[day.baseLegId]) + '">' + (state.altLegs[day.baseLegId] ? "Switch back to Anmod route" : "Compare Yellapur–Karwar detour (+90 km)") + '</button></div>' : '') +
 
             '<div class="tl-box">' +
-              '<div class="tl-head"><h4>Estimated timeline</h4><span style="font-size:11.5px;color:var(--muted)">' + (isEV() ? D.mealChargeMin + "m meal &amp; charge · " + D.topupMin + "m top-up" : "Normal drive &amp; meal stops") + '</span></div>' +
+              '<div class="tl-head"><h4>Estimated timeline</h4><span style="font-size:11.5px;color:var(--muted)">' + (isEV() ? "Meal stop " + D.mealChargeMin + "m / Top-up " + D.topupMin + "m" : "Normal drive &amp; meal stops") + '</span></div>' +
               '<ul class="tl-list">' + tl.timeline.map(function (it) {
                 return '<li class="tl-item"><span class="tl-time">' + esc(it.time) + '</span>' +
                   '<div class="tl-body"><b>' + esc(it.title) + '</b><div class="tl-sub">' + esc(it.sub) + '</div>' +
@@ -2273,11 +2537,14 @@
                   '</div></li>';
               }).join("") + '</ul>' +
               '<div class="gmaps-row">' + tl.routeLinks.urls.map(function (u, i) {
+                var stopTxt = u.wpCount > 0 ? plural(u.wpCount, "stop") : "final stretch";
                 var lbl = tl.routeLinks.urls.length > 1
-                  ? "Route part " + (i + 1) + "/" + tl.routeLinks.urls.length + " (" + plural(u.wpCount, "stop") + ") ↗"
-                  : "Open day in Google Maps (" + plural(u.wpCount, "stop") + ") ↗";
+                  ? "Route part " + (i + 1) + "/" + tl.routeLinks.urls.length + " (" + stopTxt + ") ↗"
+                  : "Open day in Google Maps (" + stopTxt + ") ↗";
                 return '<a class="gmaps-btn" href="' + u.url + '" target="_blank" rel="noopener">' + lbl + '</a>';
-              }).join("") + '</div>' +
+              }).join("") +
+              (!isEV() ? (function () { var fm = fuelStationMapsInfo(leg); return '<a class="gmaps-btn alt" href="' + fm.url + '" target="_blank" rel="noopener">' + esc(fm.label) + '</a>'; })() : '') +
+              '</div>' +
             '</div>' +
 
             '<div class="day-subgrid">' +
@@ -2533,10 +2800,20 @@
 
     var grid = visible.length
       ? '<div class="cards-grid">' + visible.map(function (p, i) {
-          var addSel = sched.goaDaysCount > 0 && !p.hidden && p.a !== "R"
-            ? '<select class="quick-add-sel" data-quick-add="' + esc(p.id) + '" aria-label="Add to Goa day"><option value="">+ Day</option>' +
-                Array.from({ length: sched.goaDaysCount }).map(function (_, di) { return '<option value="' + di + '">Goa Day ' + (di + 1) + '</option>'; }).join("") + '</select>'
-            : '';
+          var addSel = "";
+          if (!p.hidden && p.a !== "R" && sched.goaDaysCount > 0) {
+            addSel = '<select class="quick-add-sel" data-quick-add="' + esc(p.id) + '" aria-label="Add to Goa day"><option value="">+ Day</option>' +
+              Array.from({ length: sched.goaDaysCount }).map(function (_, di) { return '<option value="' + di + '">Goa Day ' + (di + 1) + '</option>'; }).join("") + '</select>';
+          } else if (!p.hidden && p.isRouteSight && p.routeId) {
+            var inRoute = (state.legSights[p.routeId] || []).indexOf(p.id) >= 0;
+            addSel = '<button type="button" class="btn ' + (inRoute ? "btn-primary" : "btn-outline") + ' btn-sm" style="padding:0 8px;min-width:0;font-size:11.5px" data-toggle-route-sight="' + esc(p.id) + '" data-sight-route-id="' + esc(p.routeId) + '">' + (inRoute ? "✓ " + esc(p.routeName || "Route") : "+ " + esc(p.routeName || "Route")) + '</button>';
+          } else if (!p.hidden && p.a === "R") {
+            var driveDays = sched.days.filter(function (d) { return d.type === "drive"; });
+            if (driveDays.length) {
+              addSel = '<select class="quick-add-sel" data-quick-add-enroute="' + esc(p.id) + '" aria-label="Add to drive day"><option value="">+ Day</option>' +
+                driveDays.map(function (d) { return '<option value="' + esc(d.dayKey) + '">Day ' + d.dayNum + ' · ' + esc(d.route.short) + '</option>'; }).join("") + '</select>';
+            }
+          }
           var locBadge = p.a === "R" ? esc(p.routeName || "En route") : ((p.a === "N" ? "North" : "South") + " · " + esc(p.loc || ""));
           return '<article class="item-card' + (p.hidden ? " is-hidden" : "") + (p.isCustom ? " is-custom" : "") + '" id="place-card-' + esc(p.id) + '">' +
             '<div class="item-card-top"><h3>' + esc(p.n) + '</h3><span class="loc">' + locBadge + '</span></div>' +
@@ -2722,7 +2999,7 @@
     var fuelBox = !isEV()
       ? '<div class="panel" style="margin-bottom:16px">' +
           '<h3>' + esc(VEHICLE_LABELS[state.vehicleType]) + ' fuel calculator</h3>' +
-          '<p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">EV charging costs are hidden. Enter your own car’s highway mileage and current fuel price to calculate fuel cost (no prices are guessed).</p>' +
+          '<p style="font-size:13.5px;color:var(--muted);margin-bottom:12px">Enter your own car’s highway mileage and current fuel price to calculate fuel cost (no prices are guessed).</p>' +
           '<div class="setup-grid">' +
             '<div class="field"><label for="c-mileage">Mileage (km/' + u + ')</label><input type="number" id="c-mileage" data-bind="fuelMileage" step="0.5" min="1" max="60" placeholder="e.g. 16" value="' + esc(state.fuelMileage) + '"></div>' +
             '<div class="field"><label for="c-fprice">Fuel price (₹/' + u + ')</label><input type="number" id="c-fprice" data-bind="fuelPrice" step="0.5" min="1" max="300" placeholder="e.g. 102" value="' + esc(state.fuelPrice) + '"></div>' +
@@ -2755,15 +3032,17 @@
           '<option value="regular"' + (state.seasonMode === "regular" ? " selected" : "") + '>Regular</option>' +
           '<option value="peak"' + (state.seasonMode === "peak" ? " selected" : "") + '>Peak</option>' +
         '</select></div>' +
-        '<div class="field"><label for="c-food">Goa meals style</label><select id="c-food" data-bind="foodTier">' +
+        '<div class="field"><label for="c-food">Goa meals style' + (sched.goaDaysCount === 0 ? ' <span class="field-hint">(no full Goa days)</span>' : '') + '</label><select id="c-food" data-bind="foodTier"' + (sched.goaDaysCount === 0 ? ' disabled' : '') + '>' +
           Object.keys(D.costs.goaFoodPerMeal).map(function (k) {
             var f = D.costs.goaFoodPerMeal[k];
             return '<option value="' + k + '"' + (state.foodTier === k ? " selected" : "") + '>' + esc(f.label) + '</option>';
           }).join("") +
         '</select></div>' +
       '</div>' +
+      (sched.goaDaysCount === 0 ? '<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">Add a full Goa day in Trip Setup to enable Goa meals and Goa-only activities.</p>' : '') +
       '<div class="act-grid">' + D.costs.activities.filter(function (a) { return !a.onlyRoute || routeIds.indexOf(a.onlyRoute) >= 0; }).map(function (a) {
-        return '<div class="act-item"><label><input type="checkbox" data-act="' + a.id + '"' + (state.acts[a.id] ? " checked" : "") + '>' + esc(a.label) + '</label><span>' + (a.lo === a.hi ? "≈" + inr(a.lo) : inr(a.lo) + "–" + inr(a.hi)) + '</span></div>';
+        var dis = !a.onlyRoute && sched.goaDaysCount === 0;
+        return '<div class="act-item"' + (dis ? ' style="opacity:0.55"' : '') + '><label><input type="checkbox" data-act="' + a.id + '"' + (state.acts[a.id] ? " checked" : "") + (dis ? " disabled" : "") + '>' + esc(a.label) + '</label><span>' + (a.lo === a.hi ? "≈" + inr(a.lo) : inr(a.lo) + "–" + inr(a.hi)) + '</span></div>';
       }).join("") + '</div>' +
       ((state.customCosts || []).length
         ? '<div style="margin-top:14px"><h4>Custom cost items</h4><div class="check-list">' +
@@ -2911,12 +3190,21 @@
 
   /* ── VIEW 10: SOURCES & CAVEATS ── */
   function renderSourcesView() {
-    var header = viewHeader("References", "Sources & Caveats", "Snapshot last checked <strong>" + esc(LAST_CHECKED_FMT) + "</strong>. Always verify live charger status, road conditions, and prices before travelling.", "var(--muted)");
+    var dek = isEV()
+      ? "Snapshot last checked <strong>" + esc(LAST_CHECKED_FMT) + "</strong>. Always verify live charger status, road conditions, and prices before travelling."
+      : "Snapshot last checked <strong>" + esc(LAST_CHECKED_FMT) + "</strong>. Always verify live road conditions, timings, and prices before travelling.";
+    var sourcesList = isEV() ? D.sources : D.sources.filter(function (s) {
+      return !/statiq|jio-bp|ev auto/i.test(s.label);
+    });
+    var caveatsList = isEV() ? D.caveats : D.caveats.filter(function (c) {
+      return !/^charger uptime|^closed chargers/i.test(c);
+    });
+    var header = viewHeader("References", "Sources & Caveats", dek, "var(--muted)");
     return header + '<div class="wrap view-body"><div class="split-even">' +
-      '<div class="panel"><h3>Published sources</h3><ul class="tips-list">' + D.sources.map(function (s) {
+      '<div class="panel"><h3>Published sources</h3><ul class="tips-list">' + sourcesList.map(function (s) {
         return '<li><a href="' + s.url + '" target="_blank" rel="noopener">' + esc(s.label) + '</a></li>';
       }).join("") + '</ul></div>' +
-      '<div class="panel"><h3>Important caveats</h3><ul class="tips-list">' + D.caveats.map(function (c) {
+      '<div class="panel"><h3>Important caveats</h3><ul class="tips-list">' + caveatsList.map(function (c) {
         return '<li>' + esc(String(c).replace("{PEAK_WINDOW}", PEAK_LABEL)) + '</li>';
       }).join("") + '</ul></div>' +
     '</div></div>';
@@ -3059,7 +3347,7 @@
               (it.backup ? '<br><small><strong>Backup:</strong> ' + esc(it.backup) + '</small>' : '') +
               (it.q ? ' · <a href="' + gmapsSearch(it.q) + '" target="_blank" rel="noopener">Maps ↗</a>' : '') + '</li>';
           }).join("") + '</ul>' +
-          '<p>' + tl.routeLinks.urls.map(function (u, i) { return '<a class="btn" href="' + u.url + '" target="_blank" rel="noopener">Route ' + (tl.routeLinks.urls.length > 1 ? (i + 1) + "/" + tl.routeLinks.urls.length : "") + ' (' + plural(u.wpCount, "stop") + ') ↗</a>'; }).join(" ") + '</p>' +
+          '<p>' + tl.routeLinks.urls.map(function (u, i) { var stxt = u.wpCount > 0 ? plural(u.wpCount, "stop") : "final stretch"; return '<a class="btn" href="' + u.url + '" target="_blank" rel="noopener">Route ' + (tl.routeLinks.urls.length > 1 ? (i + 1) + "/" + tl.routeLinks.urls.length : "") + ' (' + stxt + ') ↗</a>'; }).join(" ") + '</p>' +
           '<p class="stay"><strong>Stay:</strong> ' + esc(stayLine) + '</p></section>';
       } else {
         var gDay = ensureGoaDay(d.goaIdx), gTl = computeGoaTimeline(d);
@@ -3167,6 +3455,7 @@
   var modalSubmitHandler = null;
 
   function openModal(title, bodyHtml, footHtml, onSubmit) {
+    hideToast();
     modalSubmitHandler = onSubmit || null;
     modalRoot.innerHTML = '<div class="modal-backdrop" data-modal-backdrop>' +
       '<div class="modal-sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
@@ -3195,11 +3484,39 @@
     );
   }
 
+  function findDuplicateMatches(kind, name, excludeId) {
+    var q = String(name || "").trim().toLowerCase();
+    if (q.length < 3) return [];
+    var pool = kind === "food" ? getAllRestaurants(true) : getAllPlaces(true);
+    return pool.filter(function (x) {
+      if (excludeId && x.id === excludeId) return false;
+      var xn = String(x.n || "").trim().toLowerCase();
+      return xn === q || xn.indexOf(q) >= 0 || q.indexOf(xn) >= 0;
+    }).slice(0, 3);
+  }
+
+  function wireModalDupCheck(kind, excludeId) {
+    var inp = modalRoot.querySelector('input[name="n"]');
+    var warn = modalRoot.querySelector('#modal-dup-warn');
+    if (!inp || !warn) return;
+    function update() {
+      var hits = findDuplicateMatches(kind, inp.value, excludeId);
+      if (!hits.length) { warn.hidden = true; warn.innerHTML = ""; return; }
+      var h = hits[0];
+      warn.hidden = false;
+      warn.innerHTML = '<div><strong>Possible duplicate:</strong> “' + esc(h.n) + '”' + (h.loc ? ' (' + esc(h.loc) + ')' : '') + ' is already listed. ' +
+        '<button type="button" class="btn btn-ghost btn-sm" style="margin-left:6px" data-edit-' + kind + '="' + esc(h.id) + '">Edit existing</button></div>';
+    }
+    inp.addEventListener("input", update);
+    update();
+  }
+
   /* ── Add / Edit Modals for every section ── */
   function openPlaceModal(editId) {
     var existing = editId ? getAllPlaces(true).filter(function (p) { return p.id === editId; })[0] : null;
-    var p = existing || { n: "", a: "N", loc: "", t: "beach", easy: true, pa: 0, durMin: 90, hrs: "", note: "", q: "" };
+    var p = existing || { n: "", a: "N", loc: "", t: "custom", easy: false, pa: 0, durMin: 90, hrs: "", note: "", q: "" };
     openModal(existing ? "Edit place" : "Add place / sight",
+      '<div class="callout warn" id="modal-dup-warn" hidden style="margin:0"></div>' +
       '<div class="form-grid-2">' +
         '<div class="field"><label>Name *</label><input type="text" name="n" required value="' + esc(p.n) + '"></div>' +
         '<div class="field"><label>Area</label><select name="a"><option value="N"' + (p.a === "N" ? " selected" : "") + '>North Goa</option><option value="S"' + (p.a === "S" ? " selected" : "") + '>South Goa</option><option value="R"' + (p.a === "R" ? " selected" : "") + '>En Route</option></select></div>' +
@@ -3232,17 +3549,21 @@
           var idx = state.customPlaces.findIndex(function (x) { return x.id === existing.id; });
           if (idx >= 0) state.customPlaces[idx] = Object.assign({ id: existing.id }, obj);
         } else {
-          state.customPlaces.unshift(Object.assign({ id: uid("cp") }, obj));
+          var newPid = uid("cp");
+          state.customPlaces.unshift(Object.assign({ id: newPid }, obj));
+          if (state.placeOrder && state.placeOrder.length) state.placeOrder.unshift(newPid);
         }
         closeModal(); render(); showToast(existing ? "Place updated" : "Place added");
       }
     );
+    wireModalDupCheck("place", existing ? existing.id : null);
   }
 
   function openFoodModal(editId) {
     var existing = editId ? getAllRestaurants(true).filter(function (f) { return f.id === editId; })[0] : null;
     var f = existing || { n: "", a: "N", loc: "", pa: 0, durMin: 75, hrs: "", ord: "", note: "", q: "" };
     openModal(existing ? "Edit restaurant" : "Add restaurant / café",
+      '<div class="callout warn" id="modal-dup-warn" hidden style="margin:0"></div>' +
       '<div class="form-grid-2">' +
         '<div class="field"><label>Name *</label><input type="text" name="n" required value="' + esc(f.n) + '"></div>' +
         '<div class="field"><label>Area</label><select name="a"><option value="N"' + (f.a === "N" ? " selected" : "") + '>North Goa</option><option value="S"' + (f.a === "S" ? " selected" : "") + '>South Goa</option></select></div>' +
@@ -3268,10 +3589,15 @@
         else if (existing && existing.isCustom) {
           var idx = state.customFood.findIndex(function (x) { return x.id === existing.id; });
           if (idx >= 0) state.customFood[idx] = Object.assign({ id: existing.id }, obj);
-        } else state.customFood.unshift(Object.assign({ id: uid("cf") }, obj));
+        } else {
+          var newFid = uid("cf");
+          state.customFood.unshift(Object.assign({ id: newFid }, obj));
+          if (state.foodOrder && state.foodOrder.length) state.foodOrder.unshift(newFid);
+        }
         closeModal(); render(); showToast(existing ? "Restaurant updated" : "Restaurant added");
       }
     );
+    wireModalDupCheck("food", existing ? existing.id : null);
   }
 
   function openEventModal(editId) {
@@ -3350,10 +3676,22 @@
 
   function openChargerModal(editId) {
     var existing = editId ? getChargerById(editId) : null;
-    var legOptions = Object.keys(D.legs).map(function (lid) {
-      return '<option value="' + esc(lid) + '">' + esc(D.legs[lid].title) + '</option>';
-    }).join("");
-    var c = existing || { name: "", network: "", app: "", kw: 60, food: "", washroom: true, status: "working", q: "", note: "" };
+    var legOptionsArr = [];
+    D.routes.forEach(function (r) {
+      r.goLegs.forEach(function (lid) {
+        if (D.legs[lid]) legOptionsArr.push('<option value="' + esc(lid) + '">' + esc(r.name) + ' · Going · ' + esc(D.legs[lid].title) + '</option>');
+        if (r.altGoLegs && r.altGoLegs[lid] && D.legs[r.altGoLegs[lid]]) {
+          var alid = r.altGoLegs[lid];
+          legOptionsArr.push('<option value="' + esc(alid) + '">' + esc(r.name) + ' · Going (Alt) · ' + esc(D.legs[alid].title) + '</option>');
+        }
+      });
+      r.backLegs.forEach(function (lid) {
+        if (D.legs[lid]) legOptionsArr.push('<option value="' + esc(lid) + '">' + esc(r.name) + ' · Return · ' + esc(D.legs[lid].title) + '</option>');
+      });
+    });
+    if (D.legs["in-goa"]) legOptionsArr.push('<option value="in-goa">Inside Goa · ' + esc(D.legs["in-goa"].title) + '</option>');
+    var legOptions = legOptionsArr.join("");
+    var c = existing || { name: "", network: "", app: "", kw: 60, isAC: false, food: "", washroom: true, status: "working", q: "", note: "" };
     var firstLeg = existing && existing.legs && existing.legs[0] ? existing.legs[0] : { legId: "dir-go-1", km: 100 };
 
     openModal(existing ? "Edit charger" : "Add custom charger",
@@ -3364,11 +3702,13 @@
           '<option value="doubtful"' + (c.status === "doubtful" ? " selected" : "") + '>Check live</option>' +
           '<option value="closed"' + (c.status === "closed" ? " selected" : "") + '>Closed</option>' +
         '</select></div>' +
-        '<div class="field"><label>Power (kW)</label><input type="number" name="kw" min="1" value="' + esc(c.kw != null ? c.kw : "") + '"></div>' +
+        '<div class="field"><label>Power (kW) <span class="field-hint">(leave blank for DC kW n/a)</span></label><input type="number" name="kw" min="1" value="' + esc(c.kw != null ? c.kw : "") + '"></div>' +
         '<div class="field"><label>Network / App</label><input type="text" name="app" value="' + esc(c.app || "") + '"></div>' +
-        (!existing ? '<div class="field"><label>Route leg</label><select name="legId">' + legOptions + '</select></div>' +
-                     '<div class="field"><label>Position (km)</label><input type="number" name="km" min="0" value="' + esc(firstLeg.km) + '"></div>' : '') +
+        (!existing ? '<div class="field field-wide"><label>Route leg</label><select name="legId">' + legOptions + '</select></div>' +
+                     '<div class="field"><label>Position (km)</label><input type="number" name="km" min="0" value="' + esc(firstLeg.km) + '"></div>' +
+                     '<div class="field" style="justify-content:center"><label class="check-row"><input type="checkbox" name="addReturn"> Also add to matching return/reverse leg</label></div>' : '') +
       '</div>' +
+      '<label class="check-row"><input type="checkbox" name="isAC"' + (c.isAC ? " checked" : "") + '> AC (Type-2) slow charger</label>' +
       '<div class="field"><label>Food nearby</label><input type="text" name="food" value="' + esc(c.food || "") + '"></div>' +
       '<div class="field"><label>Google Maps query / coordinates</label><input type="text" name="q" value="' + esc(c.q || "") + '"></div>' +
       '<div class="field"><label>Note</label><textarea name="note">' + esc(c.note || "") + '</textarea></div>' +
@@ -3379,6 +3719,7 @@
         var obj = {
           name: String(fd.get("name") || "").trim(), status: String(fd.get("status") || "working"),
           kw: fd.get("kw") ? Number(fd.get("kw")) : null,
+          isAC: fd.get("isAC") === "on",
           app: String(fd.get("app") || "").trim(), network: String(fd.get("app") || "").trim(),
           food: String(fd.get("food") || "").trim(), washroom: fd.get("washroom") === "on",
           q: String(fd.get("q") || "").trim() || String(fd.get("name") || "").trim(),
@@ -3392,10 +3733,28 @@
           if (idx >= 0) state.customChargers[idx] = Object.assign({}, state.customChargers[idx], obj);
         } else {
           var newId = uid("cch");
+          var chosenLegId = String(fd.get("legId") || "dir-go-1");
+          var chosenKm = Number(fd.get("km")) || 0;
+          var legsList = [{ legId: chosenLegId, km: chosenKm, planned: false }];
+          if (fd.get("addReturn") === "on") {
+            var revMap = {
+              "dir-go-1": "dir-bk-1", "dir-bk-1": "dir-go-1",
+              "hmp-go-1": "hmp-bk-2", "hmp-bk-2": "hmp-go-1", "hmp-go-2": "hmp-bk-1", "hmp-bk-1": "hmp-go-2",
+              "gok-go-1": "gok-bk-2", "gok-bk-2": "gok-go-1", "gok-go-2": "gok-bk-1", "gok-bk-1": "gok-go-2",
+              "dan-go-1": "dan-bk-2", "dan-bk-2": "dan-go-1", "dan-go-2": "dan-bk-1", "dan-bk-1": "dan-go-2",
+              "smg-go-1": "smg-bk-2", "smg-bk-2": "smg-go-1", "smg-go-2": "smg-bk-1", "smg-bk-1": "smg-go-2",
+              "bhd-go-1": "bhd-bk-2", "bhd-bk-2": "bhd-go-1", "bhd-go-2": "bhd-bk-1", "bhd-bk-1": "bhd-go-2",
+              "cst-go-1": "cst-bk-2", "cst-bk-2": "cst-go-1", "cst-go-2": "cst-bk-1", "cst-bk-1": "cst-go-2"
+            };
+            var revId = revMap[chosenLegId];
+            if (revId && D.legs[revId]) {
+              legsList.push({ legId: revId, km: Math.max(0, Math.round(D.legs[revId].km - chosenKm)), planned: false });
+            }
+          }
           obj.id = newId;
           obj.checkedDate = toIso(new Date());
           obj.checkedSource = "Added by you";
-          obj.legs = [{ legId: String(fd.get("legId") || "dir-go-1"), km: Number(fd.get("km")) || 0, planned: false }];
+          obj.legs = legsList;
           state.customChargers.push(obj);
         }
         closeModal(); render(); showToast(existing ? "Charger updated" : "Charger added");
@@ -3404,9 +3763,9 @@
   }
 
   function openAddFoodStopModal(legId) {
-    openModal("Add road food / fuel stop",
+    openModal("Add road food / break stop",
       '<div class="form-grid-2">' +
-        '<div class="field"><label>Stop name *</label><input type="text" name="name" required placeholder="e.g. Highway café or fuel pump"></div>' +
+        '<div class="field"><label>Stop name *</label><input type="text" name="name" required placeholder="e.g. Highway café or dhaba"></div>' +
         '<div class="field"><label>Position on leg (km)</label><input type="number" name="km" min="0" value="150"></div>' +
       '</div>' +
       '<div class="field"><label>Food / facility note</label><input type="text" name="food" placeholder="e.g. Breakfast, clean washrooms"></div>' +
@@ -3636,6 +3995,8 @@
     }
     ui.view = parsed.view || "home";
     if (parsed.routeTab) ui.routeTab = parsed.routeTab;
+    ui.routeChargersId = parsed.routeChargersId || null;
+    if (ui.routeChargersId) state.vehicleType = "ev";
     if (parsed.openSetup) ui.setupOpen = true;
     render();
   });
@@ -3671,7 +4032,17 @@
     if (navBtn) { goToView(navBtn.getAttribute("data-nav-view")); return; }
 
     if (el.closest("[data-open-modal='export']")) { openExportModal(); return; }
-    if (el.closest("[data-toggle-setup]")) { ui.setupOpen = !ui.setupOpen; render(); return; }
+    if (el.closest("[data-toggle-setup]")) {
+      ui.setupOpen = !ui.setupOpen;
+      render();
+      if (ui.setupOpen) {
+        requestAnimationFrame(function () {
+          var sp = document.getElementById("trip-setup-panel");
+          if (sp) sp.scrollIntoView({ behavior: "instant", block: "start" });
+        });
+      }
+      return;
+    }
 
     var vehBtn = el.closest("[data-set-vehicle]");
     if (vehBtn) {
@@ -3687,8 +4058,31 @@
 
     var rtTab = el.closest("[data-route-tab]");
     if (rtTab) {
-      ui.routeTab = rtTab.getAttribute("data-route-tab");
-      render();
+      goToView("route", { routeTab: rtTab.getAttribute("data-route-tab"), routeChargersId: null });
+      return;
+    }
+
+    var openRouteCh = el.closest("[data-open-route-chargers]");
+    if (openRouteCh) {
+      e.preventDefault();
+      var rcid = openRouteCh.getAttribute("data-open-route-chargers");
+      state.vehicleType = "ev";
+      goToView("route", { routeTab: "all-chargers", routeChargersId: rcid });
+      return;
+    }
+
+    var openAllCh = el.closest("[data-open-all-chargers]");
+    if (openAllCh) {
+      e.preventDefault();
+      goToView("route", { routeTab: "all-chargers", routeChargersId: null });
+      return;
+    }
+
+    var copyChUrl = el.closest("[data-copy-route-chargers-url]");
+    if (copyChUrl) {
+      var crid2 = copyChUrl.getAttribute("data-copy-route-chargers-url");
+      var baseUrl = window.location.href.split("#")[0];
+      copyText(baseUrl + "#chargers-" + crid2, "Direct link copied");
       return;
     }
 
@@ -3697,13 +4091,34 @@
     var pickBk = el.closest("[data-pick-bk]");
     if (pickBk) { state.backRoute = pickBk.getAttribute("data-pick-bk"); render(); showToast("Return route updated"); return; }
 
-    var sf = el.closest("[data-sf-key]");
-    if (sf) { ui.stripFilters[sf.getAttribute("data-sf-key")] = sf.getAttribute("data-sf-val"); rerenderPreserveFocus(); return; }
+    var sfBase = el.closest("[data-sf-base]");
+    if (sfBase) {
+      var sfk = sfBase.getAttribute("data-sf-base");
+      var curF = getStripFilterObj(sfk, null, 1);
+      ui.stripFilters[sfk] = { base: sfBase.getAttribute("data-sf-val"), fast60: !!curF.fast60, hideClosed: !!curF.hideClosed };
+      rerenderPreserveFocus(); return;
+    }
+    var sfTog = el.closest("[data-sf-toggle]");
+    if (sfTog) {
+      var sfk2 = sfTog.getAttribute("data-sf-toggle");
+      var flag = sfTog.getAttribute("data-sf-flag");
+      var curBase = sfTog.getAttribute("data-cur-base") || "working";
+      var curF2 = getStripFilterObj(sfk2, curBase, 1);
+      var nextF2 = { base: curF2.base, fast60: !!curF2.fast60, hideClosed: !!curF2.hideClosed };
+      nextF2[flag] = !nextF2[flag];
+      ui.stripFilters[sfk2] = nextF2;
+      rerenderPreserveFocus(); return;
+    }
+    var sfRst = el.closest("[data-sf-reset]");
+    if (sfRst) {
+      ui.stripFilters[sfRst.getAttribute("data-sf-reset")] = { base: "all", fast60: false, hideClosed: false };
+      rerenderPreserveFocus(); return;
+    }
 
     var sc = el.closest("[data-scroll]");
     if (sc) {
       var sEl = document.getElementById(sc.getAttribute("data-scroll"));
-      if (sEl) sEl.scrollBy({ left: Number(sc.getAttribute("data-dir")) * 290, behavior: "smooth" });
+      if (sEl) sEl.scrollBy({ left: Number(sc.getAttribute("data-dir")) * Math.max(290, sEl.clientWidth - 60), behavior: "smooth" });
       return;
     }
 
@@ -3729,7 +4144,44 @@
     var jmp = el.closest("[data-jump-day]");
     if (jmp) {
       var target = document.getElementById(jmp.getAttribute("data-jump-day"));
-      if (target) { target.open = true; ui.openAccKeys[target.id] = true; target.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      if (target) {
+        target.open = true;
+        ui.openAccKeys[target.id] = true;
+        requestAnimationFrame(function () { target.scrollIntoView({ behavior: "instant", block: "start" }); });
+      }
+      return;
+    }
+
+    var qag = el.closest("[data-quick-add-gap-charger]");
+    if (qag) {
+      var glid = qag.getAttribute("data-quick-add-gap-charger"), gcid = qag.getAttribute("data-charger-id");
+      if (!state.chargerPicks[glid]) state.chargerPicks[glid] = {};
+      state.chargerPicks[glid][gcid] = "meal";
+      var gch = getChargerById(gcid);
+      rerenderPreserveFocus();
+      showToast("Added " + (gch ? gch.name.split(",")[0] : "charger") + " to timeline");
+      return;
+    }
+    var ogp = el.closest("[data-open-gap-picker]");
+    if (ogp) {
+      var plid = ogp.getAttribute("data-open-gap-picker");
+      ui.openAccKeys["stops-" + plid] = true;
+      rerenderPreserveFocus();
+      requestAnimationFrame(function () {
+        var box = document.querySelector('[data-acc-key="stops-' + plid + '"]');
+        if (box) { box.open = true; box.scrollIntoView({ behavior: "instant", block: "start" }); }
+      });
+      return;
+    }
+    var trs = el.closest("[data-toggle-route-sight]");
+    if (trs) {
+      var sId = trs.getAttribute("data-toggle-route-sight"), rId = trs.getAttribute("data-sight-route-id");
+      var sArr = state.legSights[rId] ? state.legSights[rId].slice() : [];
+      var sIdx = sArr.indexOf(sId);
+      if (sIdx >= 0) { sArr.splice(sIdx, 1); showToast("Removed from route plan"); }
+      else { sArr.push(sId); showToast("Added to route plan"); }
+      state.legSights[rId] = sArr;
+      render();
       return;
     }
 
@@ -3817,7 +4269,24 @@
     }
 
     var addFs = el.closest("[data-open-add-foodstop]"); if (addFs) { openAddFoodStopModal(addFs.getAttribute("data-open-add-foodstop")); return; }
-    var hideFs = el.closest("[data-hide-fs]"); if (hideFs) { var fsid = hideFs.getAttribute("data-hide-fs"); state.hiddenFoodStops[fsid] = true; render(); showToast("Food stop hidden"); return; }
+    var tfsH = el.closest("[data-toggle-fs-hidden]"); if (tfsH) { var hleg = tfsH.getAttribute("data-toggle-fs-hidden"); ui.foodStopShowHidden[hleg] = !ui.foodStopShowHidden[hleg]; rerenderPreserveFocus(); return; }
+    var hideFs = el.closest("[data-hide-fs]"); if (hideFs) {
+      var fsid = hideFs.getAttribute("data-hide-fs");
+      var fsName = hideFs.getAttribute("data-fs-name") || "Stop";
+      if (state.hiddenFoodStops[fsid]) {
+        delete state.hiddenFoodStops[fsid];
+        rerenderPreserveFocus();
+        showToast("Restored " + fsName);
+      } else {
+        state.hiddenFoodStops[fsid] = true;
+        rerenderPreserveFocus();
+        showToast("Hidden " + fsName, "Undo", function () {
+          delete state.hiddenFoodStops[fsid];
+          rerenderPreserveFocus();
+        });
+      }
+      return;
+    }
 
     var ed = el.closest("[data-edit-day]"); if (ed) { openDayEditModal(ed.getAttribute("data-edit-day"), ed.getAttribute("data-edit-day-title"), ed.getAttribute("data-edit-leg-id")); return; }
     var ads = el.closest("[data-add-day-stop]"); if (ads) { openAddDayStopModal(ads.getAttribute("data-add-day-stop"), ads.getAttribute("data-is-drive") === "1"); return; }
@@ -3953,6 +4422,21 @@
       t.value = "";
       saveLocal(false);
       showToast("Added " + (item ? item.n : "spot") + " to Goa Day " + (gi + 1));
+      return;
+    }
+    if (t.hasAttribute("data-quick-add-enroute") && t.value !== "") {
+      var dkeyEn = t.value, pidEn = t.getAttribute("data-quick-add-enroute");
+      var pEn = getAllPlaces(true).filter(function (x) { return x.id === pidEn; })[0];
+      if (pEn) {
+        if (!state.customDayStops[dkeyEn]) state.customDayStops[dkeyEn] = [];
+        state.customDayStops[dkeyEn].push({
+          id: uid("cds"), name: pEn.n, durMin: Number(pEn.durMin) || 60,
+          at: "enroute", km: 150, q: pEn.q || pEn.n, note: pEn.note || ""
+        });
+        saveLocal(false);
+        showToast("Added " + pEn.n + " to drive day");
+      }
+      t.value = "";
       return;
     }
     if (t.id === "place-kind") { ui.placeFilter.kind = t.value; ui.placeLimit = PAGE_BATCH; render(); return; }

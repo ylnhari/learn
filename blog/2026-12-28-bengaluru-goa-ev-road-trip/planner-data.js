@@ -321,7 +321,7 @@ window.TRIP_DATA = {
       evTone: "ok",
       ghatWarn: "Avoids Anmod & Chorla ghats",
       ghatGood: true,
-      road: "4-lane NH66 down the coast to Kumta, rebuilt Devimane ghat to Sirsi, then 2-lane roads via Soraba and Shivamogga.",
+      road: "Good roads to Shivamogga, then 2-lane roads via Soraba and Sirsi, the rebuilt Devimane ghat down to Kumta, and 4-lane NH66 north along the coast into Goa.",
       goLegs: ["bhd-go-1", "bhd-go-2"],
       backLegs: ["bhd-bk-1", "bhd-bk-2"],
       sights: [
@@ -416,6 +416,7 @@ window.TRIP_DATA = {
       id: "dir-go-1", title: "Bengaluru → Goa (Candolim)", dir: "go", from: "Bengaluru", to: "Candolim Beach Road, Candolim, Goa",
       km: 596, driveH: 11.5, defaultDep: 5, startSoc: "Leave at ~100%", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Longest single day (596 km Google Maps Candolim route; 621 km in general route estimates). Leave early at 100%, charge over breakfast near Hiriyur and again near Hubballi.",
+      summaryNonEv: "Longest single day (596 km Google Maps Candolim route; 621 km in general route estimates). Leave early for breakfast near Hiriyur and lunch near Hubballi, and clear the Anmod ghat in daylight.",
       gap: "Ramnagar → Candolim (≈110 km, Anmod ghat): no charger. Leave Hubballi at 95% or more.",
       ghatStartKm: 486, ghatEndKm: 530,
       via: ["Anmod, Karnataka"]
@@ -424,6 +425,7 @@ window.TRIP_DATA = {
       id: "dir-bk-1", title: "Goa (Candolim) → Bengaluru", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "Bengaluru",
       km: 596, driveH: 12.25, defaultDep: 5, startSoc: "Leave at ~100%", nightKey: null, departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Charge to 100% overnight before leaving. Two meal charging stops at Hubballi and Hiriyur get you to Bengaluru comfortably.",
+      summaryNonEv: "Leave early to clear the Anmod ghat in daylight. Two meal stops at Hubballi and Hiriyur break up the drive back to Bengaluru comfortably.",
       gap: "Candolim → Ramnagar (≈110 km, Anmod ghat): no charger. Leave Candolim at 100%.",
       ghatStartKm: 66, ghatEndKm: 110,
       via: ["Anmod, Karnataka"]
@@ -432,6 +434,7 @@ window.TRIP_DATA = {
       id: "hmp-go-1", title: "Bengaluru → Hampi", dir: "go", from: "Bengaluru", to: "Hampi, Karnataka",
       km: 348, driveH: 6.25, defaultDep: 6, startSoc: "Leave at ~100%", nightKey: "hampi",
       summary: "Leave at 100%. Arrive Hiriyur around 60%, charge to 90%, reach Hosapete around 45% for a top-up before Hampi.",
+      summaryNonEv: "Smooth four-lane NH48 and NH50 drive to Hampi. Good breakfast stop near Hiriyur; arrive with the afternoon free for Virupaksha temple and Hemakuta Hill.",
       gap: "",
       via: []
     },
@@ -439,6 +442,7 @@ window.TRIP_DATA = {
       id: "hmp-go-2", title: "Hampi → South Goa (Benaulim) via Anmod", dir: "go", from: "Hampi, Karnataka", to: "Benaulim, Goa",
       km: 335, driveH: 7.25, defaultDep: 9, startSoc: "Leave near full", nightKey: "goa", arrivalArea: "South Goa (Colva / Benaulim / Majorda)",
       summary: "Leave Hampi near full. Showroom chargers may be off on Sundays, so top up in Hosapete the evening before (or at Maitri Heritage). Charge to 95% in Hubballi. Charger km positions are approximate and aligned with the return leg (South/North Goa endpoints differ).",
+      summaryNonEv: "Drive west via Hubballi and the Anmod ghat into South Goa (South/North Goa endpoints differ). Plan lunch around Hubballi before heading into the ghat.",
       gap: "Dharwad → Benaulim (≈150 km, Anmod ghat): Mugad just past Dharwad and Swadisht at Ramnagar, then nothing for ≈115 km.",
       ghatStartKm: 225, ghatEndKm: 269,
       via: ["Anmod, Karnataka"],
@@ -448,6 +452,7 @@ window.TRIP_DATA = {
       id: "hmp-go-2-alt", title: "Hampi → South Goa via Yellapur & Karwar (Alt)", dir: "go", from: "Hampi, Karnataka", to: "Benaulim, Goa",
       km: 425, driveH: 8.5, defaultDep: 9, startSoc: "Leave near full", nightKey: "goa", arrivalArea: "South Goa (Colva / Benaulim / Majorda)",
       summary: "≈90 km longer coastal detour. Oct 2026 reports called the Yellapur–Ankola ghat potholed and heavy with trucks.",
+      summaryNonEv: "≈90 km longer coastal detour. Oct 2026 reports called the Yellapur–Ankola ghat potholed and heavy with trucks.",
       gap: "Hubballi → Benaulim (≈260 km): Ankola (Jio-bp) and Karwar (Sterling) are both closed/under repair. Leave Hubballi at 100%.",
       ghatStartKm: 240, ghatEndKm: 305,
       via: ["Yellapur, Karnataka", "Karwar, Karnataka"]
@@ -456,6 +461,7 @@ window.TRIP_DATA = {
       id: "hmp-bk-1", title: "North Goa (Candolim) → Hampi", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "Hampi, Karnataka",
       km: 335, driveH: 7.25, defaultDep: 7, startSoc: "Leave near full (~100%)", nightKey: "hampi", departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Leave Goa near full to reach Hemakuta Hill by sunset. Ask your Hampi stay for a 15A socket overnight. Distance is approximate (Candolim and Benaulim endpoints differ).",
+      summaryNonEv: "Leave early enough to clear Anmod ghat comfortably and reach Hemakuta Hill by sunset. Distance is approximate (Candolim and Benaulim endpoints differ).",
       gap: "Candolim → Ramnagar (≈110 km, Anmod ghat): no charger. Leave Candolim at 100%.",
       ghatStartKm: 66, ghatEndKm: 110,
       via: ["Anmod, Karnataka"]
@@ -464,6 +470,7 @@ window.TRIP_DATA = {
       id: "hmp-bk-2", title: "Hampi → Bengaluru", dir: "back", from: "Hampi, Karnataka", to: "Bengaluru",
       km: 348, driveH: 6.25, defaultDep: 9, startSoc: "Leave near full", nightKey: null,
       summary: "Visit Vittala temple early (7–9:30 am), then drive NH50 and NH48 back to Bengaluru.",
+      summaryNonEv: "Visit Vittala temple early (7–9:30 am), then drive NH50 and NH48 back to Bengaluru with a lunch break near Hiriyur.",
       gap: "",
       via: []
     },
@@ -471,14 +478,16 @@ window.TRIP_DATA = {
       id: "gok-go-1", title: "Bengaluru → Gokarna", dir: "go", from: "Bengaluru", to: "Gokarna, Karnataka",
       km: 494, driveH: 9, defaultDep: 6, startSoc: "Leave at ~100%", nightKey: "gokarna",
       summary: "Long first day. Charge to 90%+ at Davanagere or Ranebennur before crossing Sirsi and the Devimane ghat. Ask your Gokarna stay for a 15A socket overnight.",
+      summaryNonEv: "Long first day (~9 h). Take breakfast near Hiriyur and lunch near Davanagere before crossing Sirsi and the rebuilt Devimane ghat into Gokarna.",
       gap: "Davanagere → Gokarna (≈245 km): only slow 30 kW chargers at Sirsi. Leave Davanagere at 90% or more.",
       ghatStartKm: 394, ghatEndKm: 454,
       via: ["Sirsi, Karnataka"]
     },
     "gok-go-2": {
-      id: "gok-go-2", title: "Gokarna → Goa (≈115 km South / ≈155 km North)", dir: "go", from: "Gokarna, Karnataka", to: "Candolim Beach Road, Candolim, Goa",
+      id: "gok-go-2", title: "Gokarna → Goa (Candolim)", dir: "go", from: "Gokarna, Karnataka", to: "Candolim Beach Road, Candolim, Goa",
       km: 155, driveH: 2.5, defaultDep: 8.5, startSoc: "Leave near full (15A overnight)", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Easy coastal drive up NH66 into Goa (≈115 km to Colva/South Goa, ≈155 km to Candolim/North Goa; drive time is approximate and varies by destination — check Maps). Hotel Chandrika (see the listing on PlugShare) is the working Ankola stop.",
+      summaryNonEv: "Easy coastal drive up four-lane NH66 into Goa (≈115 km to Colva/South Goa, ≈155 km to Candolim/North Goa; drive time is approximate — check Maps). Hotel Chandrika near Ankola is a convenient food stop.",
       gap: "Ankola (Jio-bp) and Karwar (Sterling) are under repair. Hotel Chandrika (see the listing on PlugShare) is the working Ankola stop.",
       via: []
     },
@@ -486,6 +495,7 @@ window.TRIP_DATA = {
       id: "gok-bk-1", title: "North Goa (Candolim) → Gokarna", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "Gokarna, Karnataka",
       km: 155, driveH: 2.75, defaultDep: 10, startSoc: "Leave near full", nightKey: "gokarna", departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Short half day to reach Om Beach for sunset. Ask your Gokarna stay for a 15A socket overnight.",
+      summaryNonEv: "Short coastal half-day down NH66 with time to reach Om Beach for sunset. Hotel Chandrika near Ankola is a handy lunch stop.",
       gap: "Ankola (Jio-bp) and Karwar (Sterling) are under repair.",
       via: []
     },
@@ -493,6 +503,7 @@ window.TRIP_DATA = {
       id: "gok-bk-2", title: "Gokarna → Bengaluru", dir: "back", from: "Gokarna, Karnataka", to: "Bengaluru",
       km: 494, driveH: 9, defaultDep: 8, startSoc: "Leave near full (15A overnight)", nightKey: null,
       summary: "Leave near full after an early temple visit if you like. Lunch + charge at Davanagere, then tea top-up at Hiriyur.",
+      summaryNonEv: "Leave after an early temple visit if you like. Climb the Devimane ghat past Sirsi, stop for lunch around Davanagere, and take tea near Hiriyur.",
       gap: "Gokarna → Davanagere (≈245 km): only slow 30 kW chargers at Sirsi. Leave Gokarna full.",
       ghatStartKm: 40, ghatEndKm: 100,
       via: ["Sirsi, Karnataka"]
@@ -501,6 +512,7 @@ window.TRIP_DATA = {
       id: "dan-go-1", title: "Bengaluru → Dandeli", dir: "go", from: "Bengaluru", to: "Dandeli, Karnataka",
       km: 479, driveH: 8.75, defaultDep: 6, startSoc: "Leave at ~100%", nightKey: "dandeli",
       summary: "Long first day. Charge to 90%+ in Hubballi because Dandeli has no confirmed fast charger.",
+      summaryNonEv: "Long first day on NH48 to Hubballi, then two-lane forest road into Dandeli. Stop for breakfast near Hiriyur and lunch in Hubballi.",
       gap: "Hubballi → Dandeli: Haliyal 30 kW is closed/faulted and Dandeli only has a 7 kW AC unit. Leave Hubballi at 90%+ and ask your stay for a 15A socket.",
       via: ["Haliyal, Karnataka"]
     },
@@ -508,6 +520,7 @@ window.TRIP_DATA = {
       id: "dan-go-2", title: "Dandeli → Goa (Candolim)", dir: "go", from: "Dandeli, Karnataka", to: "Candolim Beach Road, Candolim, Goa",
       km: 139, driveH: 3.75, defaultDep: 8, startSoc: "15A overnight (~60%+ comfortable)", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Short forest drive via Ramnagar and Anmod (139 km uses ~35% battery). Slow going on rough stretches.",
+      summaryNonEv: "Short forest drive via Ramnagar and Anmod (139 km, ~3¾ h). Slow going on rough stretches through the ghat.",
       gap: "Ramnagar → Candolim (~110 km, Anmod ghat): no charger.",
       ghatStartKm: 29, ghatEndKm: 73,
       via: ["Anmod, Karnataka"]
@@ -516,6 +529,7 @@ window.TRIP_DATA = {
       id: "dan-bk-1", title: "Goa (Candolim) → Dandeli", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "Dandeli, Karnataka",
       km: 139, driveH: 3.75, defaultDep: 11, startSoc: "Leave near full (~100%)", nightKey: "dandeli", departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Easy half day for Kali river sunset. Leave Candolim full; 139 km uses about 35%.",
+      summaryNonEv: "Easy half-day forest drive (~3¾ h) via Anmod and Ramnagar to reach Kali river in time for sunset.",
       gap: "No fast charger in Dandeli. Nearest is Statiq Ramnagar (~27 km back) or 7 kW AC in town.",
       ghatStartKm: 66, ghatEndKm: 110,
       via: ["Anmod, Karnataka"]
@@ -524,6 +538,7 @@ window.TRIP_DATA = {
       id: "dan-bk-2", title: "Dandeli → Bengaluru", dir: "back", from: "Dandeli, Karnataka", to: "Bengaluru",
       km: 479, driveH: 8.75, defaultDep: 8, startSoc: "15A overnight (~70%+ recommended)", nightKey: null,
       summary: "Charge over brunch in Hubballi and lunch around Hiriyur or Davanagere.",
+      summaryNonEv: "Drive out to Hubballi for brunch, then cruise four-lane NH48 back to Bengaluru with a lunch or tea stop around Davanagere or Hiriyur.",
       gap: "",
       via: ["Haliyal, Karnataka"]
     },
@@ -531,6 +546,7 @@ window.TRIP_DATA = {
       id: "smg-go-1", title: "Bengaluru → Shivamogga", dir: "go", from: "Bengaluru", to: "Shivamogga, Karnataka",
       km: 306, driveH: 5.75, defaultDep: 8.5, startSoc: "Leave at ~100%", nightKey: "shimoga",
       summary: "Leave Bengaluru full. Without a stop you reach Shivamogga at ~25%; KTC Hotel is the optional breakfast or lunch stop for margin.",
+      summaryNonEv: "Comfortable half-day drive (306 km, ~5¾ h) to Shivamogga. KTC Hotel at Kibbanahalli Cross makes an easy breakfast or lunch stop.",
       gap: "",
       via: []
     },
@@ -538,6 +554,7 @@ window.TRIP_DATA = {
       id: "smg-go-2", title: "Shivamogga → Jog Falls → Goa (Candolim)", dir: "go", from: "Shivamogga, Karnataka", to: "Candolim Beach Road, Candolim, Goa",
       km: 342, driveH: 7.25, defaultDep: 10, startSoc: "Top up to ~100% in Shivamogga", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Top up to 100% in Shivamogga, stop at Jog Falls, lunch & charge in Honnavar, then cruise 4-lane NH66 into Goa.",
+      summaryNonEv: "Cross the narrow Gersoppa ghat past Jog Falls, stop for lunch in Honnavar, then cruise four-lane NH66 north into Goa.",
       gap: "Honnavar → Shivamogga (~160 km over Gersoppa ghat): few checked chargers in between.",
       ghatStartKm: 97, ghatEndKm: 157,
       via: ["Jog Falls View Point, Kargal, Karnataka"]
@@ -546,6 +563,7 @@ window.TRIP_DATA = {
       id: "smg-bk-1", title: "Goa (Candolim) → Jog Falls → Shivamogga", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "Shivamogga, Karnataka",
       km: 342, driveH: 7.25, defaultDep: 6.5, startSoc: "Leave at ~100%", nightKey: "shimoga", departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Leave early at 100%. Lunch and charge to ~85% at Hotel Pumerai, Honnavar. Visit Jog Falls midday, then top up at The Fern before finishing in Shivamogga.",
+      summaryNonEv: "Leave early down NH66, stop for lunch at Hotel Pumerai in Honnavar, visit Jog Falls midday, and finish in Shivamogga via the Gersoppa ghat.",
       gap: "Charge well at Honnavar or Ankola before climbing the narrow Gersoppa ghat.",
       ghatStartKm: 185, ghatEndKm: 245,
       via: ["Jog Falls View Point, Kargal, Karnataka"]
@@ -554,6 +572,7 @@ window.TRIP_DATA = {
       id: "smg-bk-2", title: "Shivamogga → Bengaluru", dir: "back", from: "Shivamogga, Karnataka", to: "Bengaluru",
       km: 306, driveH: 5.75, defaultDep: 10, startSoc: "Top up to ~100% in Shivamogga", nightKey: null,
       summary: "Morning option: Sakrebyle elephant camp (8:30–11 am). Top up to 100% in Shivamogga; from full you reach Bengaluru at ~25%, with KTC as a meal buffer.",
+      summaryNonEv: "Morning option: Sakrebyle elephant camp (8:30–11 am), then an easy drive back to Bengaluru with a lunch stop at KTC Hotel.",
       gap: "",
       via: []
     },
@@ -561,6 +580,7 @@ window.TRIP_DATA = {
       id: "bhd-go-1", title: "Bengaluru → River Tern Lodge (Bhadra)", dir: "go", from: "Bengaluru", to: "The River Tern Lodge, Jungle Lodges, Bhadra",
       km: 286, driveH: 5.25, defaultDep: 7, startSoc: "Leave at ~100%", nightKey: "bhadra",
       summary: "Easy 5¼ h direct drive to make lunch and the afternoon safari. Top up at KTC Hotel (km 138, the last working fast stop on this direct route) — the lodge has no charger listed, so ask for a 15A socket overnight and top up in Shivamogga on Day 2.",
+      summaryNonEv: "Easy 5¼ h direct drive to make lunch and the afternoon safari at River Tern Lodge. KTC Hotel (km 138) is a handy breakfast stop along the way.",
       gap: "River Tern Lodge has no charger listed — ask for a 15A socket overnight.",
       via: []
     },
@@ -568,6 +588,7 @@ window.TRIP_DATA = {
       id: "bhd-go-2", title: "River Tern Lodge → Goa (Benaulim, ≈391 km)", dir: "go", from: "The River Tern Lodge, Jungle Lodges, Bhadra", to: "Benaulim, Goa",
       km: 391, driveH: 8.5, defaultDep: 10.5, startSoc: "15A overnight (top up in Shivamogga)", nightKey: "goa", arrivalArea: "South Goa (Colva / Benaulim / Majorda)",
       summary: "Morning safari and kayaking first, then a longer ≈8½ h drive (≈391 km approx. — South/North Goa endpoints vary). Top up to full in Shivamogga (km ~38) before crossing the Devimane ghat and heading up NH66.",
+      summaryNonEv: "Morning safari and kayaking first, then a longer ≈8½ h drive (≈391 km approx. — South/North Goa endpoints vary) via Shivamogga, Sirsi, the Devimane ghat, and NH66.",
       gap: "Shivamogga → Ankola (≈225 km): only slow 30 kW chargers at Sirsi. Leave Shivamogga at 95% or more.",
       ghatStartKm: 175, ghatEndKm: 235,
       via: ["Sirsi, Karnataka"]
@@ -576,6 +597,7 @@ window.TRIP_DATA = {
       id: "bhd-bk-1", title: "North Goa (Candolim) → River Tern Lodge (≈391 km)", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "The River Tern Lodge, Jungle Lodges, Bhadra",
       km: 391, driveH: 8.5, defaultDep: 5, startSoc: "Leave at ~100%", nightKey: "bhadra", departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Long day (≈391 km approx. — South/North Goa endpoints vary): leave by 5 am at 100% to make the 3:30 pm safari. Breakfast + charge at Ankola, top up again at Shivamogga.",
+      summaryNonEv: "Long day (≈391 km approx. — South/North Goa endpoints vary): leave early (~5 am) to make the 3:30 pm safari. Stop for breakfast around Ankola and a quick break near Shivamogga.",
       gap: "Ankola → Shivamogga (≈225 km): only slow 30 kW chargers at Sirsi. Leave Ankola at 95%+.",
       ghatStartKm: 155, ghatEndKm: 215,
       via: ["Sirsi, Karnataka"]
@@ -584,6 +606,7 @@ window.TRIP_DATA = {
       id: "bhd-bk-2", title: "River Tern Lodge → Bengaluru", dir: "back", from: "The River Tern Lodge, Jungle Lodges, Bhadra", to: "Bengaluru",
       km: 286, driveH: 5.25, defaultDep: 10.5, startSoc: "15A overnight (KTC backup)", nightKey: null,
       summary: "Morning safari and breakfast, checkout 10:30 am, easy drive back via KTC Hotel. Tumakuru has 30+ chargers if you need extra.",
+      summaryNonEv: "Morning safari and breakfast, checkout 10:30 am, and an easy 5¼ h drive back to Bengaluru via KTC Hotel and Tumakuru.",
       gap: "",
       via: []
     },
@@ -591,6 +614,7 @@ window.TRIP_DATA = {
       id: "cst-go-1", title: "Bengaluru → Shivamogga → Jog Falls → Murudeshwar", dir: "go", from: "Bengaluru", to: "Murudeshwar, Karnataka",
       km: 480, driveH: 10, defaultDep: 6, startSoc: "Leave at ~100%", nightKey: "coast",
       summary: "Long day (~10 h, ≈480–483 km). Charge to 90%+ in Shivamogga before crossing the Gersoppa ghat to Honnavar and Murudeshwar. Charger positions past Shivamogga are approximate (aligned with the Shivamogga–Jog Falls route).",
+      summaryNonEv: "Long day (~10 h, ≈480–483 km). Good roads to Shivamogga, then the narrow Gersoppa ghat past Jog Falls down to Honnavar and Murudeshwar.",
       gap: "Shivamogga → Honnavar (≈160 km, Gersoppa ghat): no fast charger with recent reports. Leave Shivamogga at 90%+.",
       ghatStartKm: 392, ghatEndKm: 445,
       via: ["Jog Falls View Point, Kargal, Karnataka"]
@@ -599,6 +623,7 @@ window.TRIP_DATA = {
       id: "cst-go-2", title: "Murudeshwar → Gokarna → Goa (Candolim)", dir: "go", from: "Murudeshwar, Karnataka", to: "Candolim Beach Road, Candolim, Goa",
       km: 220, driveH: 5, defaultDep: 8.5, startSoc: "Leave near ~80%+", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Relaxed coastal drive (~200 km to South Goa, ~220 km to Candolim). Honnavar's Hotel Pumerai is checked working.",
+      summaryNonEv: "Relaxed coastal drive along NH66 (~200 km to South Goa, ~220 km to Candolim) with optional stops at Gokarna and Karwar.",
       gap: "Do not count on Ankola (Jio-bp) or Karwar (Sterling) — both closed/under repair.",
       via: ["Gokarna, Karnataka"]
     },
@@ -606,6 +631,7 @@ window.TRIP_DATA = {
       id: "cst-bk-1", title: "North Goa (Candolim) → Gokarna → Murudeshwar", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "Murudeshwar, Karnataka",
       km: 220, driveH: 5, defaultDep: 10, startSoc: "Leave at ~90%+", nightKey: "coast", departArea: "North Goa (Candolim / Calangute / Anjuna)",
       summary: "Leave Candolim at 90%+; reach Honnavar around 45% and charge to 90% there so the next morning starts near 80%. Ask your Murudeshwar hotel for a 15A socket.",
+      summaryNonEv: "Relaxed coastal drive down NH66 (~220 km, ~5 h). Stop for lunch in Honnavar or Ankola and reach Murudeshwar temple by sunset.",
       gap: "Do not count on Ankola (Jio-bp) or Karwar (Sterling) — both closed/under repair.",
       via: ["Gokarna, Karnataka"]
     },
@@ -613,6 +639,7 @@ window.TRIP_DATA = {
       id: "cst-bk-2", title: "Murudeshwar → Bengaluru", dir: "back", from: "Murudeshwar, Karnataka", to: "Bengaluru",
       km: 480, driveH: 10, defaultDep: 6, startSoc: "Leave near ~80%", nightKey: null,
       summary: "Leave near 80%: reach Shivamogga around 30%, charge to 90%, then top up at KTC Hotel. Long ~10 h day with the Gersoppa ghat.",
+      summaryNonEv: "Long ~10 h return day over the narrow Gersoppa ghat past Jog Falls. Plan lunch around Shivamogga and a tea break at KTC Hotel.",
       gap: "Honnavar → Shivamogga (≈160 km, Gersoppa ghat): no fast charger with recent reports.",
       ghatStartKm: 35, ghatEndKm: 88,
       via: ["Jog Falls, Karnataka"]
@@ -621,6 +648,7 @@ window.TRIP_DATA = {
       id: "in-goa", title: "Inside Goa · Benaulim (South) ↔ Candolim (North)", dir: "goa", from: "Benaulim, Goa", to: "Candolim Beach Road, Candolim, Goa",
       km: 45, driveH: 1.5, defaultDep: 10, startSoc: "Any charge (45 km hop)", nightKey: "goa",
       summary: "Short ~45 km hop between South and North Goa. Use these stations if your stay only has a slow wall socket.",
+      summaryNonEv: "Short ~45 km hop between South and North Goa.",
       gap: "",
       via: []
     }
@@ -956,7 +984,7 @@ window.TRIP_DATA = {
     {
       id: "chandrika", name: "Hotel Chandrika, Ankola (highway)", q: "14.660529,74.312686",
       kw: null, isAC: false, network: "VidyutYatraa", app: "see the listing on PlugShare", food: "Pure veg restaurant (4.6★)", washroom: true,
-      status: "working", checkedDate: "2026-11-06", checkedSource: "Report", note: "Main working stop near Ankola (not rechecked 13 Dec).",
+      status: "working", checkedDate: "2026-11-06", checkedSource: "Report", note: "Main working stop near Ankola (not rechecked 13 Dec). Power (kW) unlisted — check PlugShare for kW and start/payment method, and leave extra time.",
       legs: [
         { legId: "hmp-go-2-alt", km: 305, planned: true, stopType: "topup", legNote: "See listing on PlugShare" },
         { legId: "gok-go-2", km: 25, planned: true, stopType: "topup", legNote: "Working · see PlugShare" },
@@ -1003,7 +1031,9 @@ window.TRIP_DATA = {
       status: "working", checkedDate: "2026-11-21", checkedSource: "Statiq", note: "4.6★ on Statiq (91 ratings), just north of Honnavar.",
       legs: [
         { legId: "smg-go-2", km: 164 }, { legId: "smg-bk-1", km: 178 },
-        { legId: "cst-go-2", km: 40 }, { legId: "cst-bk-1", km: 180 }
+        { legId: "cst-go-1", km: 445, offKm: 7, legNote: "≈7 km north of Honnavar (backup)" },
+        { legId: "cst-go-2", km: 40 }, { legId: "cst-bk-1", km: 180 },
+        { legId: "cst-bk-2", km: 35, offKm: 7, legNote: "≈7 km north of Honnavar (backup)" }
       ]
     },
     {
@@ -1083,7 +1113,7 @@ window.TRIP_DATA = {
       legs: [
         { legId: "smg-go-2", km: 4, planned: true, stopType: "topup", legNote: "Top up to 100%" },
         { legId: "smg-bk-1", km: 338, planned: true, stopType: "topup", legNote: "Top-up · ≈40% → 90%" },
-        { legId: "bhd-go-2", km: 38 }, { legId: "bhd-bk-1", km: 347 },
+        { legId: "bhd-go-2", km: 40 }, { legId: "bhd-bk-1", km: 347 },
         { legId: "cst-go-1", km: 309 }, { legId: "cst-bk-2", km: 171 }
       ]
     },
@@ -1110,7 +1140,7 @@ window.TRIP_DATA = {
         { legId: "smg-go-2", km: 5, offKm: 1 },
         { legId: "smg-bk-1", km: 342, offKm: 1 },
         { legId: "smg-bk-2", km: 5, offKm: 1 },
-        { legId: "bhd-go-2", km: 38, offKm: 1 }, { legId: "bhd-bk-1", km: 357, offKm: 1 },
+        { legId: "bhd-go-2", km: 37, offKm: 1 }, { legId: "bhd-bk-1", km: 357, offKm: 1 },
         { legId: "cst-go-1", km: 301, offKm: 1 }, { legId: "cst-bk-2", km: 179, offKm: 1 }
       ]
     },
@@ -1225,7 +1255,7 @@ window.TRIP_DATA = {
     ["Relux", "Harsha The Fern, Shivamogga (with Zeon)", "In app", "Backup app for The Fern."],
     ["Shell Recharge", "Shell Pale, Hubballi (240 kW)", "In app (also on Statiq)", "Fast NH48 backup."],
     ["GLIDA", "Audi Goa Verna (120 kW), Hotel Hill View Hubballi (120 kW)", "In app", "Backup app."],
-    ["VidyutYatraa", "Hotel Chandrika, Ankola", "see the listing on PlugShare", "No app download needed — key working Ankola stop."],
+    ["VidyutYatraa", "Hotel Chandrika, Ankola", "Check PlugShare listing for payment", "Key working Ankola stop — verify current start/payment method and kW on PlugShare before relying on it."],
     ["HP e-Charge / IOCL e-Charge / BPCL HelloBPCL / chargeMOD", "Shiraguppi, Tiptur, Tarikere & Polem (Goa border)", "In each app", "Install only if you want every coastal/highway fallback."]
   ],
 
