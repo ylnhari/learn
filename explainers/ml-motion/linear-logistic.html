@@ -13,23 +13,25 @@
     :root {
       --mlm-w: #6a4fd0;
       --mlm-w-soft: rgba(106, 79, 208, 0.14);
-      --mlm-b: #0d9488;
-      --mlm-b-soft: rgba(13, 148, 136, 0.14);
-      --mlm-sig: #7c3aed;
-      --mlm-sig-soft: rgba(124, 58, 237, 0.14);
+      --mlm-b: #0a665f;
+      --mlm-b-soft: rgba(10, 102, 95, 0.12);
+      --mlm-sig: #6d28d9;
+      --mlm-sig-soft: rgba(109, 40, 217, 0.12);
       --mlm-miss: #c96f07;
-      --mlm-miss-soft: rgba(217, 119, 6, 0.13);
-      --mlm-miss-stroke: rgba(201, 111, 7, 0.42);
+      --mlm-miss-soft: rgba(217, 119, 6, 0.055);
+      --mlm-miss-stroke: rgba(201, 111, 7, 0.26);
+      --mlm-miss-ex-soft: rgba(217, 119, 6, 0.11);
+      --mlm-miss-ex-stroke: rgba(201, 111, 7, 0.85);
       --mlm-dot: #c9860a;
       --mlm-dot-stroke: #8f5c00;
-      --mlm-yes: #0d9488;
-      --mlm-yes-stroke: #08635b;
-      --mlm-no: #64748b;
-      --mlm-no-stroke: #475569;
-      --mlm-bad: #dc2626;
-      --mlm-bad-soft: rgba(220, 38, 38, 0.08);
-      --mlm-yes-zone: rgba(13, 148, 136, 0.06);
-      --mlm-no-zone: rgba(100, 116, 139, 0.06);
+      --mlm-yes: #0a665f;
+      --mlm-yes-stroke: #064e49;
+      --mlm-no: #475569;
+      --mlm-no-stroke: #334155;
+      --mlm-bad: #b91c1c;
+      --mlm-bad-soft: rgba(185, 28, 28, 0.07);
+      --mlm-yes-zone: rgba(10, 102, 95, 0.055);
+      --mlm-no-zone: rgba(71, 85, 105, 0.055);
       --mlm-grid: rgba(28, 26, 43, 0.08);
       --mlm-axis: rgba(28, 26, 43, 0.24);
       --mlm-predict: #1c1a2b;
@@ -45,8 +47,10 @@
         --mlm-sig: #c4b5fd;
         --mlm-sig-soft: rgba(196, 181, 253, 0.20);
         --mlm-miss: #f59e0b;
-        --mlm-miss-soft: rgba(245, 158, 11, 0.15);
-        --mlm-miss-stroke: rgba(245, 158, 11, 0.48);
+        --mlm-miss-soft: rgba(245, 158, 11, 0.07);
+        --mlm-miss-stroke: rgba(245, 158, 11, 0.30);
+        --mlm-miss-ex-soft: rgba(245, 158, 11, 0.14);
+        --mlm-miss-ex-stroke: rgba(245, 158, 11, 0.85);
         --mlm-dot: #f3c449;
         --mlm-dot-stroke: #a16207;
         --mlm-yes: #2dd4bf;
@@ -54,7 +58,7 @@
         --mlm-no: #94a3b8;
         --mlm-no-stroke: #475569;
         --mlm-bad: #f87171;
-        --mlm-bad-soft: rgba(248, 113, 113, 0.12);
+        --mlm-bad-soft: rgba(248, 113, 113, 0.11);
         --mlm-yes-zone: rgba(45, 212, 191, 0.08);
         --mlm-no-zone: rgba(148, 163, 184, 0.08);
         --mlm-grid: rgba(236, 233, 246, 0.08);
@@ -72,8 +76,10 @@
       --mlm-sig: #c4b5fd;
       --mlm-sig-soft: rgba(196, 181, 253, 0.20);
       --mlm-miss: #f59e0b;
-      --mlm-miss-soft: rgba(245, 158, 11, 0.15);
-      --mlm-miss-stroke: rgba(245, 158, 11, 0.48);
+      --mlm-miss-soft: rgba(245, 158, 11, 0.07);
+      --mlm-miss-stroke: rgba(245, 158, 11, 0.30);
+      --mlm-miss-ex-soft: rgba(245, 158, 11, 0.14);
+      --mlm-miss-ex-stroke: rgba(245, 158, 11, 0.85);
       --mlm-dot: #f3c449;
       --mlm-dot-stroke: #a16207;
       --mlm-yes: #2dd4bf;
@@ -81,7 +87,7 @@
       --mlm-no: #94a3b8;
       --mlm-no-stroke: #475569;
       --mlm-bad: #f87171;
-      --mlm-bad-soft: rgba(248, 113, 113, 0.12);
+      --mlm-bad-soft: rgba(248, 113, 113, 0.11);
       --mlm-yes-zone: rgba(45, 212, 191, 0.08);
       --mlm-no-zone: rgba(148, 163, 184, 0.08);
       --mlm-grid: rgba(236, 233, 246, 0.08);
@@ -304,11 +310,17 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px 14px;
+      gap: 6px 12px;
       font-family: var(--site-f-mono);
-      font-size: clamp(12px, 1.15vw, 13.5px);
+      font-size: clamp(11.5px, 1.1vw, 13px);
       font-variant-numeric: tabular-nums;
       color: var(--site-muted);
+      transition: opacity 0.2s ease;
+    }
+
+    .mlm-vals.is-hidden {
+      opacity: 0;
+      visibility: hidden;
     }
 
     .mlm-val-chip {
@@ -337,6 +349,7 @@
     .mlm-val-k-w { color: var(--mlm-w); font-weight: 600; }
     .mlm-val-k-b { color: var(--mlm-b); font-weight: 600; }
     .mlm-val-num { color: var(--site-ink); font-weight: 600; }
+    .mlm-val-unit { color: var(--site-muted); font-weight: 500; }
 
     /* One short sentence at a time */
     .mlm-caption-row {
@@ -627,44 +640,76 @@
     /* Mobile fit (<= 640px, including 375px and 390x844) */
     @media (max-width: 640px) {
       .mlm-page {
-        padding-top: 10px;
-        gap: 8px;
+        padding-top: 8px;
+        padding-bottom: 10px;
+        gap: 6px;
+      }
+      .mlm-head {
+        gap: 6px 12px;
       }
       .mlm-formula-card {
-        padding: 9px 12px;
-        gap: 6px 12px;
+        padding: 7px 10px;
+        gap: 5px 10px;
       }
       .mlm-vals {
         width: 100%;
         justify-content: flex-start;
+        gap: 5px 8px;
+      }
+      .mlm-val-chip {
+        padding: 2px 6px;
+        gap: 3px;
+      }
+      .mlm-caption-row {
+        min-height: 22px;
+        gap: 2px 10px;
+      }
+      .mlm-caption {
+        font-size: 13.5px;
+        line-height: 1.32;
       }
       .mlm-stage {
-        min-height: 330px;
+        min-height: 290px;
         max-height: none;
       }
       .mlm-svg-box {
-        height: 330px;
-        flex: 0 0 330px;
+        height: 292px;
+        flex: 0 0 292px;
+        min-height: 292px;
       }
       .mlm-stage-top {
-        padding: 7px 12px;
+        min-height: 30px;
+        padding: 5px 12px;
+        gap: 4px 10px;
+      }
+      .mlm-miss-wrap.is-hidden {
+        display: none;
       }
       .mlm-stage-note {
         margin-left: 0;
       }
       .mlm-controls {
-        padding: 9px 12px;
+        padding: 8px 12px;
+        gap: 6px;
+      }
+      .mlm-controls-main {
+        gap: 6px 10px;
       }
       .mlm-btn {
-        height: 34px;
+        height: 32px;
         padding: 0 9px;
         font-size: 12px;
       }
       .mlm-btn-primary {
-        min-width: 74px;
+        min-width: 72px;
       }
       .mlm-scrubber-wrap {
         flex: 1 1 100%;
+      }
+      .mlm-try-row {
+        padding-top: 6px;
+        gap: 6px 10px;
+        font-size: 12.5px;
       }
       .mlm-try-readout {
         margin-left: 0;
@@ -706,15 +751,15 @@
             <span class="mlm-sym mlm-sym-w" id="eq-w">w</span>
             <span class="mlm-eq-op">&times;</span>
             <span>temp</span>
-            <span class="mlm-eq-op">+</span>
+            <span class="mlm-eq-op" id="eq-b-op">+</span>
             <span class="mlm-sym mlm-sym-b" id="eq-b">b</span>
           </span>
           <span class="mlm-sig-tok" id="eq-sig-close">)</span>
         </span>
       </div>
-      <div class="mlm-vals" aria-live="off">
-        <span class="mlm-val-chip is-w" id="chip-w"><span class="mlm-val-k-w">w</span><span>=</span><span class="mlm-val-num" id="val-w">0.00</span></span>
-        <span class="mlm-val-chip is-b" id="chip-b"><span class="mlm-val-k-b">b</span><span>=</span><span class="mlm-val-num" id="val-b">40.0</span></span>
+      <div class="mlm-vals is-hidden" id="formula-vals" aria-live="off" aria-hidden="true">
+        <span class="mlm-val-chip is-w" id="chip-w"><span class="mlm-val-k-w">w tilt</span><span>=</span><span class="mlm-val-num" id="val-w">0.00</span><span class="mlm-val-unit" id="unit-w">cups/&deg;C</span></span>
+        <span class="mlm-val-chip is-b" id="chip-b"><span class="mlm-val-k-b">b shift</span><span>=</span><span class="mlm-val-num" id="val-b">40.0</span></span>
       </div>
     </section>
 
@@ -934,21 +979,22 @@
     var PROB_MAX = 1.35;
 
     var DEFAULT_PRED_P1 = 29.0;
-    var DEFAULT_PRED_P2 = 28.0;
+    var DEFAULT_PRED_P2 = 29.5;
+    var EXAMPLE_SQ_ID = 'd25';
 
     // ------------------------------------------------------------------
     // 3. Timeline definition (10 plain steps, pure function of t)
     // ------------------------------------------------------------------
     var STEPS = [
       { id: 'p1_dots',        part: 1, pIdx: 1, pTotal: 6, start: 0.0,  end: 3.5,  caption: 'Each dot is one day at our lemonade stall \u2014 hotter days sell more cups.' },
-      { id: 'p1_bad_line',    part: 1, pIdx: 2, pTotal: 6, start: 3.5,  end: 6.5,  caption: 'Start with a rough flat guess: 40 cups every day, no matter the weather.' },
-      { id: 'p1_squares',     part: 1, pIdx: 3, pTotal: 6, start: 6.5,  end: 10.0, caption: 'Draw each miss as a square \u2014 big squares mean big misses.' },
-      { id: 'p1_lift_b',      part: 1, pIdx: 4, pTotal: 6, start: 10.0, end: 13.0, caption: 'First, lift b up until the misses balance out.' },
-      { id: 'p1_tilt_w',      part: 1, pIdx: 5, pTotal: 6, start: 13.0, end: 19.0, caption: 'Now tilt w step by step to shrink the total miss as small as it gets.' },
+      { id: 'p1_bad_line',    part: 1, pIdx: 2, pTotal: 6, start: 3.5,  end: 6.5,  caption: 'Start with a flat guess: 40 cups every day (w tilt = 0, b shift = 40).' },
+      { id: 'p1_squares',     part: 1, pIdx: 3, pTotal: 6, start: 6.5,  end: 10.0, caption: 'Draw each miss as a square \u2014 add up the square areas so big misses count extra.' },
+      { id: 'p1_lift_b',      part: 1, pIdx: 4, pTotal: 6, start: 10.0, end: 13.0, caption: 'First, shift height b up until the misses above and below balance out.' },
+      { id: 'p1_tilt_w',      part: 1, pIdx: 5, pTotal: 6, start: 13.0, end: 19.0, caption: 'Tilt w (cups per \u00b0C) around the middle \u2014 w and b adjust together to shrink the total miss.' },
       { id: 'p1_predict',     part: 1, pIdx: 6, pTotal: 6, start: 19.0, end: 23.0, caption: 'Read one guess: trace up from temperature, then across to cups.' },
-      { id: 'p2_rows',        part: 2, pIdx: 1, pTotal: 4, start: 23.0, end: 27.5, caption: 'New question: did we sell out? The same 40 dots glide to No or Yes.' },
+      { id: 'p2_rows',        part: 2, pIdx: 1, pTotal: 4, start: 23.0, end: 27.5, caption: '70 cups means sold out \u2014 the same 40 dots glide to No or Yes.' },
       { id: 'p2_linear_fail', part: 2, pIdx: 2, pTotal: 4, start: 27.5, end: 31.5, caption: 'A straight line fails here \u2014 it predicts below 0% and above 100%.' },
-      { id: 'p2_bend',        part: 2, pIdx: 3, pTotal: 4, start: 31.5, end: 35.5, caption: 'Wrap the same formula in \u03c3(\u2026) so it bends into an S-curve between 0% and 100%.' },
+      { id: 'p2_bend',        part: 2, pIdx: 3, pTotal: 4, start: 31.5, end: 35.5, caption: 'Wrap a linear rule in \u03c3(\u2026) and refit w and b so it hugs the dots between 0 and 100.' },
       { id: 'p2_predict_cut', part: 2, pIdx: 4, pTotal: 4, start: 35.5, end: 40.0, caption: 'Read a percent chance \u2014 the 50% cut splits Yes from No.' }
     ];
     var DURATION = STEPS[STEPS.length - 1].end; // 40.0
@@ -1018,6 +1064,7 @@
         wLin = lerp(0, OLS_LINEAR.w, uTilt);
         bLin = OLS_LINEAR.my - wLin * OLS_LINEAR.mx;
         hlW = true;
+        hlB = true;
       } else if (t >= 19.0) {
         wLin = OLS_LINEAR.w;
         bLin = OLS_LINEAR.b;
@@ -1027,24 +1074,32 @@
 
       // Visibility / morphing scalars
       var dotsBaseAlpha = t < 3.5 ? progress(t, 0.0, 2.2) : 1;
-      var lineAlpha = easeOutCubic(progress(t, 3.5, 4.6));
+
+      // Part 1 line appears at t=3.5, fades out before t=23.0;
+      // fresh Part 2 binary line fades in at t=27.5 so formula & line are always synced.
+      var lineAlpha = 0;
+      if (t >= 3.5 && t < 23.0) {
+        lineAlpha = Math.min(easeOutCubic(progress(t, 3.5, 4.6)), 1 - easeInOutCubic(progress(t, 22.65, 23.0)));
+      } else if (t >= 27.5) {
+        lineAlpha = easeOutCubic(progress(t, 27.5, 28.4));
+      }
+
+      // Miss squares fade out cleanly to 0 at t=19.0 (p1_predict)
       var sqAlpha = 0;
-      if (t >= 6.5 && t < 23.0) {
+      if (t >= 6.5 && t < 19.0) {
         sqAlpha = easeOutCubic(progress(t, 6.5, 8.2));
-        if (t >= 19.0) {
-          sqAlpha *= 1 - 0.55 * easeInOutCubic(progress(t, 19.0, 20.0));
+        if (t >= 18.4) {
+          sqAlpha *= 1 - easeInOutCubic(progress(t, 18.4, 19.0));
         }
-      } else if (t >= 23.0 && t < 24.0) {
-        sqAlpha = 0.45 * (1 - easeInOutCubic(progress(t, 23.0, 23.9)));
       }
 
-      // Miss bar shows during squares + lift + tilt + P1 predict
+      // Miss bar shows during squares + lift + tilt + P1 predict, cleared strictly at t=23.0
       var missBarAlpha = 0;
-      if (t >= 6.5 && t < 23.8) {
-        missBarAlpha = Math.min(easeOutCubic(progress(t, 6.5, 7.2)), 1 - easeInOutCubic(progress(t, 23.0, 23.8)));
+      if (t >= 6.5 && t < 23.0) {
+        missBarAlpha = Math.min(easeOutCubic(progress(t, 6.5, 7.2)), 1 - easeInOutCubic(progress(t, 22.65, 23.0)));
       }
 
-      // Stock line (Part 1 end -> start of Part 2 row glide)
+      // Stock line (Part 2 row glide start)
       var stockLineAlpha = 0;
       if (t >= 23.0 && t < 26.2) {
         stockLineAlpha = Math.min(
@@ -1057,36 +1112,42 @@
       var rowMorph = easeInOutCubic(progress(t, 23.9, 26.3));
       var colorMorph = easeInOutCubic(progress(t, 23.2, 24.8));
 
-      // Line morph from Part 1 OLS line to Part 2 straight OLS line on {0,1}
-      // During p2_rows, the line smoothly glides into the Part 2 OLS straight line
-      var lineToBinMorph = easeInOutCubic(progress(t, 25.2, 28.8));
+      // Impossible zones (>100%, <0%): appear with straight binary line, hide completely by t=35.0
       var badZoneAlpha = 0;
-      if (t >= 27.5 && t < 35.5) {
+      if (t >= 27.5 && t < 35.0) {
         badZoneAlpha = Math.min(
-          easeOutCubic(progress(t, 27.8, 29.0)),
-          1 - 0.55 * easeInOutCubic(progress(t, 32.0, 35.0))
+          easeOutCubic(progress(t, 27.8, 28.8)),
+          1 - easeInOutCubic(progress(t, 31.8, 35.0))
         );
-      } else if (t >= 35.5) {
-        badZoneAlpha = 0.45 * (1 - easeInOutCubic(progress(t, 35.5, 36.2)));
       }
 
-      // S-curve bend: 0 = straight line (OLS binary), 1 = exact logistic sigmoid
-      var bend = easeInOutCubic(progress(t, 31.8, 34.8));
-      var wrapped = t >= 31.6;
+      // S-curve wrap & refit:
+      // At t=31.8, sigma(...) wraps the midpoint-matched linear rule
+      //   z = 4 * (OLS_BINARY.w * x + OLS_BINARY.b - 0.5)
+      // (whose Taylor expansion at 50% has exact same midpoint and slope as OLS_BINARY!),
+      // then refits (w, b) smoothly to exact logistic MLE by t=34.8.
+      // Thus the drawn curve ALWAYS equals sigmoid(activeW * x + activeB) exactly!
+      var SIG_START_W = 4 * OLS_BINARY.w;
+      var SIG_START_B = 4 * (OLS_BINARY.b - 0.5);
+      var wrapped = t >= 31.8;
+      var bend = wrapped ? easeInOutCubic(progress(t, 31.8, 34.8)) : 0;
       var hlSig = t >= 31.5 && t < 35.5;
 
-      // Active formula parameters & mode
+      // Active formula parameters & mode (always matches the drawn line/curve 1:1)
       var mode = 'linear';
       var activeW = wLin;
       var activeB = bLin;
-      if (t >= 27.5 && t < 31.5) {
+      var showParams = t >= 3.5 && !(t >= 23.0 && t < 27.5);
+      if (t >= 27.5 && t < 31.8) {
         mode = 'logistic_linear';
-        activeW = lerp(OLS_LINEAR.w, OLS_BINARY.w, lineToBinMorph);
-        activeB = lerp(OLS_LINEAR.b, OLS_BINARY.b, lineToBinMorph);
-      } else if (t >= 31.5 && t < 35.5) {
+        activeW = OLS_BINARY.w;
+        activeB = OLS_BINARY.b;
+      } else if (t >= 31.8 && t < 35.5) {
         mode = 'logistic_bend';
-        activeW = lerp(OLS_BINARY.w, LOGISTIC.w, bend);
-        activeB = lerp(OLS_BINARY.b, LOGISTIC.b, bend);
+        activeW = lerp(SIG_START_W, LOGISTIC.w, bend);
+        activeB = lerp(SIG_START_B, LOGISTIC.b, bend);
+        hlW = bend > 0.01 && bend < 0.99;
+        hlB = bend > 0.01 && bend < 0.99;
       } else if (t >= 35.5) {
         mode = 'logistic';
         activeW = LOGISTIC.w;
@@ -1102,23 +1163,23 @@
         horizU: 0,
         numAlpha: 0,
         value: 0,
-        shownText: ''
+        shownText: '',
+        opacity: 0
       };
 
       var cutAlpha = 0;
 
-      if (t >= 19.0 && t < 23.3) {
+      if (t >= 19.0 && t < 23.0) {
         var useUserP1 = sliderOverrideP1 !== null;
         var pTemp1 = useUserP1 ? sliderOverrideP1 : DEFAULT_PRED_P1;
         var pVal1 = OLS_LINEAR.w * pTemp1 + OLS_LINEAR.b;
-        var fadeOut1 = 1 - easeInOutCubic(progress(t, 23.0, 23.3));
+        var fadeOut1 = 1 - easeInOutCubic(progress(t, 22.65, 23.0));
         pred.visible = true;
         pred.part = 1;
         pred.temp = pTemp1;
         pred.vertU = useUserP1 ? 1 : easeOutCubic(progress(t, 19.2, 20.4));
         pred.horizU = useUserP1 ? 1 : easeOutCubic(progress(t, 20.4, 21.4));
         pred.numAlpha = (useUserP1 ? 1 : easeOutCubic(progress(t, 21.4, 22.1))) * fadeOut1;
-        pred.vertU *= fadeOut1 > 0.001 ? 1 : 0;
         pred.value = pVal1;
         pred.shownText = Math.round(pVal1) + ' cups';
         pred.opacity = fadeOut1;
@@ -1139,27 +1200,20 @@
         cutAlpha = useUserP2 ? 1 : easeOutCubic(progress(t, 38.1, 39.4));
       }
 
-      // Compute normalized y in [0..1] screen fraction of plot height for morphing
-      // Using a unified virtual y coordinate mapped linearly between Cups and Prob frames
-      var curveEvalNorm = function (x) {
-        var yCups = wLin * x + bLin;
-        var normCups = (yCups - CUPS_MIN) / (CUPS_MAX - CUPS_MIN);
-        var yBinLin = OLS_BINARY.w * x + OLS_BINARY.b;
-        var yLog = sigmoid(LOGISTIC.w * x + LOGISTIC.b);
-        var yPart2 = lerp(yBinLin, yLog, bend);
-        var normProb = (yPart2 - PROB_MIN) / (PROB_MAX - PROB_MIN);
-        return lerp(normCups, normProb, lineToBinMorph);
+      // Exact curve evaluator: matches activeW/activeB identically at every timestamp!
+      var curveEvalData = function (x) {
+        if (mode === 'linear' || mode === 'logistic_linear') {
+          return activeW * x + activeB;
+        }
+        return sigmoid(activeW * x + activeB);
       };
 
-      var curveEvalData = function (x) {
-        if (t < 27.5) {
-          if (lineToBinMorph < 0.001) return wLin * x + bLin;
-          var norm = curveEvalNorm(x);
-          return lerp(CUPS_MIN + norm * (CUPS_MAX - CUPS_MIN), PROB_MIN + norm * (PROB_MAX - PROB_MIN), rowMorph);
+      var curveEvalNorm = function (x) {
+        var val = curveEvalData(x);
+        if (t < 23.0) {
+          return (val - CUPS_MIN) / (CUPS_MAX - CUPS_MIN);
         }
-        var yBinLin = OLS_BINARY.w * x + OLS_BINARY.b;
-        var yLog = sigmoid(LOGISTIC.w * x + LOGISTIC.b);
-        return lerp(yBinLin, yLog, bend);
+        return (val - PROB_MIN) / (PROB_MAX - PROB_MIN);
       };
 
       return {
@@ -1172,6 +1226,7 @@
         bLin: bLin,
         activeW: activeW,
         activeB: activeB,
+        showParams: showParams,
         hlW: hlW,
         hlB: hlB,
         hlSig: hlSig,
@@ -1184,7 +1239,6 @@
         stockLineAlpha: stockLineAlpha,
         rowMorph: rowMorph,
         colorMorph: colorMorph,
-        lineToBinMorph: lineToBinMorph,
         badZoneAlpha: badZoneAlpha,
         bend: bend,
         cutAlpha: cutAlpha,
@@ -1218,10 +1272,13 @@
     var eqLhs = document.getElementById('eq-lhs');
     var eqWrap = document.getElementById('eq-wrap');
     var eqW = document.getElementById('eq-w');
+    var eqBOp = document.getElementById('eq-b-op');
     var eqB = document.getElementById('eq-b');
+    var formulaVals = document.getElementById('formula-vals');
     var chipW = document.getElementById('chip-w');
     var chipB = document.getElementById('chip-b');
     var valW = document.getElementById('val-w');
+    var unitW = document.getElementById('unit-w');
     var valB = document.getElementById('val-b');
 
     var captionEl = document.getElementById('caption');
@@ -1257,29 +1314,32 @@
     var axesLayer = svgEl('g', { id: 'axes-layer' }, svg);
 
     // Impossible bands (>100% and <0%)
-    var badTopRect = svgEl('rect', { fill: 'var(--mlm-bad-soft)' }, zonesLayer);
-    var badBotRect = svgEl('rect', { fill: 'var(--mlm-bad-soft)' }, zonesLayer);
+    var badTopRect = svgEl('rect', { id: 'bad-top-rect', fill: 'var(--mlm-bad-soft)' }, zonesLayer);
+    var badBotRect = svgEl('rect', { id: 'bad-bot-rect', fill: 'var(--mlm-bad-soft)' }, zonesLayer);
     var badTopLabel = svgEl('text', {
-      'font-family': 'var(--site-f-mono)',
-      'font-size': 12,
-      'font-weight': 600,
-      fill: 'var(--mlm-bad)',
-      'text-anchor': 'end'
-    }, zonesLayer);
-    badTopLabel.textContent = 'Above 100% (impossible)';
-    var badBotLabel = svgEl('text', {
+      id: 'bad-top-label',
       'font-family': 'var(--site-f-mono)',
       'font-size': 12,
       'font-weight': 600,
       fill: 'var(--mlm-bad)',
       'text-anchor': 'start'
     }, zonesLayer);
+    badTopLabel.textContent = 'Above 100% (impossible)';
+    var badBotLabel = svgEl('text', {
+      id: 'bad-bot-label',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 12,
+      'font-weight': 600,
+      fill: 'var(--mlm-bad)',
+      'text-anchor': 'end'
+    }, zonesLayer);
     badBotLabel.textContent = 'Below 0% (impossible)';
 
     // Decision split zones (50% cut)
-    var noZoneRect = svgEl('rect', { fill: 'var(--mlm-no-zone)' }, zonesLayer);
-    var yesZoneRect = svgEl('rect', { fill: 'var(--mlm-yes-zone)' }, zonesLayer);
+    var noZoneRect = svgEl('rect', { id: 'no-zone-rect', fill: 'var(--mlm-no-zone)' }, zonesLayer);
+    var yesZoneRect = svgEl('rect', { id: 'yes-zone-rect', fill: 'var(--mlm-yes-zone)' }, zonesLayer);
     var noZoneText = svgEl('text', {
+      id: 'no-zone-text',
       'font-family': 'var(--site-f-body)',
       'font-size': 12,
       'font-weight': 600,
@@ -1288,6 +1348,7 @@
     }, zonesLayer);
     noZoneText.textContent = 'Predict: No';
     var yesZoneText = svgEl('text', {
+      id: 'yes-zone-text',
       'font-family': 'var(--site-f-body)',
       'font-size': 12,
       'font-weight': 600,
@@ -1299,11 +1360,13 @@
     // Stock line
     var stockLayer = svgEl('g', { id: 'stock-layer' }, svg);
     var stockLine = svgEl('line', {
+      id: 'stock-line',
       stroke: 'var(--mlm-yes)',
       'stroke-width': 1.75,
       'stroke-dasharray': '6 5'
     }, stockLayer);
     var stockTagBg = svgEl('rect', {
+      id: 'stock-tag-bg',
       rx: 6,
       ry: 6,
       fill: 'var(--site-surface)',
@@ -1311,6 +1374,7 @@
       'stroke-width': 1
     }, stockLayer);
     var stockTag = svgEl('text', {
+      id: 'stock-tag',
       'font-family': 'var(--site-f-mono)',
       'font-size': 12,
       'font-weight': 600,
@@ -1318,54 +1382,44 @@
     }, stockLayer);
     stockTag.textContent = 'Stock: 70 cups';
 
-    // 50% decision cut lines
+    // 50% decision cut dashed lines (pill sits in cutLabelLayer above all dashed lines)
     var cutLayer = svgEl('g', { id: 'cut-layer' }, svg);
     var cutHLine = svgEl('line', {
+      id: 'cut-h-line',
       stroke: 'var(--site-accent)',
       'stroke-width': 1.5,
       'stroke-dasharray': '5 5'
     }, cutLayer);
     var cutVLine = svgEl('line', {
+      id: 'cut-v-line',
       stroke: 'var(--site-accent)',
       'stroke-width': 1.75,
       'stroke-dasharray': '5 5'
     }, cutLayer);
     var cutDot = svgEl('circle', {
+      id: 'cut-dot',
       r: 5,
       fill: 'var(--site-surface)',
       stroke: 'var(--site-accent)',
       'stroke-width': 2.25
     }, cutLayer);
-    var cutLabelBg = svgEl('rect', {
-      rx: 6,
-      ry: 6,
-      fill: 'var(--site-surface)',
-      stroke: 'var(--site-accent)',
-      'stroke-width': 1
-    }, cutLayer);
-    var cutLabel = svgEl('text', {
-      'font-family': 'var(--site-f-mono)',
-      'font-size': 11.5,
-      'font-weight': 600,
-      fill: 'var(--site-accent)',
-      'text-anchor': 'middle'
-    }, cutLayer);
 
     // Persistent miss squares layer (40 rects + 40 vertical gap lines)
     var squaresLayer = svgEl('g', { id: 'squares-layer', 'clip-path': 'url(#plot-clip)' }, svg);
     var sqNodes = DAYS.map(function (d) {
+      var isEx = d.id === EXAMPLE_SQ_ID;
       var rect = svgEl('rect', {
-        class: 'miss-sq',
+        class: isEx ? 'miss-sq miss-sq-example' : 'miss-sq',
         'data-id': d.id,
-        fill: 'var(--mlm-miss-soft)',
-        stroke: 'var(--mlm-miss-stroke)',
-        'stroke-width': 1
+        fill: isEx ? 'var(--mlm-miss-ex-soft)' : 'var(--mlm-miss-soft)',
+        stroke: isEx ? 'var(--mlm-miss-ex-stroke)' : 'var(--mlm-miss-stroke)',
+        'stroke-width': isEx ? 1.5 : 0.9
       }, squaresLayer);
       var stem = svgEl('line', {
         class: 'miss-stem',
         stroke: 'var(--mlm-miss)',
-        'stroke-width': 1.1,
-        'stroke-opacity': 0.55
+        'stroke-width': isEx ? 1.6 : 1.15,
+        'stroke-opacity': isEx ? 0.9 : 0.62
       }, squaresLayer);
       return { rect: rect, stem: stem };
     });
@@ -1398,11 +1452,13 @@
     // Prediction overlay (guide lines first, readout pill second)
     var predictLayer = svgEl('g', { id: 'predict-layer' }, svg);
     var predVLine = svgEl('line', {
+      id: 'pred-v-line',
       stroke: 'var(--mlm-predict)',
       'stroke-width': 1.8,
       'stroke-dasharray': '5 4'
     }, predictLayer);
     var predHLine = svgEl('line', {
+      id: 'pred-h-line',
       stroke: 'var(--mlm-predict)',
       'stroke-width': 1.8,
       'stroke-dasharray': '5 4'
@@ -1415,6 +1471,7 @@
       'stroke-width': 2
     }, predictLayer);
     var predBadgeBg = svgEl('rect', {
+      id: 'pred-badge-bg',
       rx: 8,
       ry: 8,
       fill: 'var(--site-ink)'
@@ -1427,6 +1484,25 @@
       fill: 'var(--site-surface)',
       'text-anchor': 'middle'
     }, predictLayer);
+
+    // 50% cut pill layer drawn ABOVE all dashed lines so no line crosses the pill
+    var cutLabelLayer = svgEl('g', { id: 'cut-label-layer' }, svg);
+    var cutLabelBg = svgEl('rect', {
+      id: 'cut-label-bg',
+      rx: 6,
+      ry: 6,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1
+    }, cutLabelLayer);
+    var cutLabel = svgEl('text', {
+      id: 'cut-label',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11.5,
+      'font-weight': 600,
+      fill: 'var(--site-accent)',
+      'text-anchor': 'middle'
+    }, cutLabelLayer);
 
     // Axis title & dynamic ticks container
     var xTicksGroup = svgEl('g', { id: 'x-ticks' }, axesLayer);
@@ -1593,10 +1669,10 @@
         yProbEls[k].line.setAttribute('y1', py);
         yProbEls[k].line.setAttribute('y2', py);
         yProbEls[k].lbl.setAttribute('x', geom.padL - 8);
-        yProbEls[k].lbl.setAttribute('y', yProbEls[k].subLbl ? py - 1 : py + 4);
+        yProbEls[k].lbl.setAttribute('y', yProbEls[k].subLbl ? py - 5 : py + 4);
         if (yProbEls[k].subLbl) {
           yProbEls[k].subLbl.setAttribute('x', geom.padL - 8);
-          yProbEls[k].subLbl.setAttribute('y', py + 12);
+          yProbEls[k].subLbl.setAttribute('y', py + 14);
         }
       }
 
@@ -1613,11 +1689,11 @@
       badBotRect.setAttribute('width', geom.plotW);
       badBotRect.setAttribute('height', Math.max(0, yBottom - yZero));
 
-      badTopLabel.setAttribute('x', geom.padL + geom.plotW - 8);
+      badTopLabel.setAttribute('x', geom.padL + 8);
       badTopLabel.setAttribute('y', geom.padT + (yOne - geom.padT) / 2 + 4);
       badTopLabel.textContent = compact ? '> 100% ?' : 'Above 100% (impossible)';
 
-      badBotLabel.setAttribute('x', geom.padL + 8);
+      badBotLabel.setAttribute('x', geom.padL + geom.plotW - 8);
       badBotLabel.setAttribute('y', yZero + (yBottom - yZero) / 2 + 4);
       badBotLabel.textContent = compact ? '< 0% ?' : 'Below 0% (impossible)';
 
@@ -1634,9 +1710,9 @@
       yesZoneRect.setAttribute('height', Math.max(0, yZero - yOne));
 
       noZoneText.setAttribute('x', geom.padL + 10);
-      noZoneText.setAttribute('y', pyProb(0.5) - 8);
+      noZoneText.setAttribute('y', pyProb(0.5) - 10);
       yesZoneText.setAttribute('x', geom.padL + geom.plotW - 10);
-      yesZoneText.setAttribute('y', pyProb(0.5) - 8);
+      yesZoneText.setAttribute('y', pyProb(0.5) - 10);
 
       // Stock line at 70 cups
       var yStock = pyCups(STOCK);
@@ -1653,7 +1729,7 @@
       stockTag.setAttribute('y', yStock - 11.5);
       stockTag.textContent = compact ? 'Stock: 70' : 'Stock: 70 cups';
 
-      // 50% cut static positions
+      // 50% cut static positions (pill placed to the LEFT of cutX, clear of prediction line)
       var yHalf = pyProb(0.5);
       cutHLine.setAttribute('x1', geom.padL);
       cutHLine.setAttribute('x2', cutX);
@@ -1666,10 +1742,11 @@
       cutDot.setAttribute('cx', cutX);
       cutDot.setAttribute('cy', yHalf);
 
-      var cutTxt = compact ? (DECISION_TEMP.toFixed(1) + '\u00b0') : ('50% cut \u2248 ' + DECISION_TEMP.toFixed(1) + '\u00b0C');
-      var cutW = compact ? 56 : 128;
-      var cutLabelX = clamp(cutX, geom.padL + cutW / 2 + 4, geom.padL + geom.plotW - cutW / 2 - 4);
-      cutLabelBg.setAttribute('x', cutLabelX - cutW / 2);
+      var cutTxt = '50: ' + DECISION_TEMP.toFixed(1) + '\u00b0C';
+      var cutW = compact ? 84 : 90;
+      var cutLeft = clamp(cutX - cutW - 8, geom.padL + 4, geom.padL + geom.plotW - cutW - 4);
+      var cutLabelX = cutLeft + cutW / 2;
+      cutLabelBg.setAttribute('x', cutLeft);
       cutLabelBg.setAttribute('y', yBottom - 26);
       cutLabelBg.setAttribute('width', cutW);
       cutLabelBg.setAttribute('height', 20);
@@ -1761,13 +1838,15 @@
     }
 
     function formatW(w, mode) {
-      if (mode === 'linear') return w.toFixed(2);
-      return w.toFixed(3);
+      var dec = mode === 'linear' ? 2 : 3;
+      if (Math.abs(w) < (mode === 'linear' ? 0.005 : 0.0005)) return (0).toFixed(dec);
+      return (w > 0 ? '+' : '\u2212') + Math.abs(w).toFixed(dec);
     }
 
     function formatB(b, mode) {
-      if (mode === 'linear') return b.toFixed(1);
-      return b.toFixed(2);
+      var dec = mode === 'linear' ? 1 : 2;
+      if (Math.abs(b) < (mode === 'linear' ? 0.05 : 0.005)) return (0).toFixed(dec);
+      return (b < 0 ? '\u2212' : '') + Math.abs(b).toFixed(dec);
     }
 
     var lastDotsCoords = [];
@@ -1786,12 +1865,36 @@
       // Formula bar
       eqLhs.textContent = s.part === 1 ? 'cups' : (s.wrapped ? 'p' : 'chance');
       eqWrap.classList.toggle('is-wrapped', s.wrapped);
+      if (s.wrapped) {
+        eqWrap.setAttribute('title', 'S-curve squasher (0 to 100)');
+        eqWrap.setAttribute('aria-label', 'S-curve squasher (0 to 100)');
+      } else {
+        eqWrap.removeAttribute('title');
+        eqWrap.removeAttribute('aria-label');
+      }
       eqW.classList.toggle('is-active', s.hlW);
       eqB.classList.toggle('is-active', s.hlB);
       chipW.classList.toggle('is-active', s.hlW);
       chipB.classList.toggle('is-active', s.hlB);
-      valW.textContent = formatW(s.activeW, s.mode);
-      valB.textContent = formatB(s.activeB, s.mode);
+
+      formulaVals.classList.toggle('is-hidden', !s.showParams);
+      formulaVals.setAttribute('aria-hidden', s.showParams ? 'false' : 'true');
+
+      if (s.showParams) {
+        var bDec = s.mode === 'linear' ? 1 : 2;
+        var bIsNeg = s.activeB < -(s.mode === 'linear' ? 0.05 : 0.005);
+        eqW.textContent = s.mode === 'linear' ? Math.abs(s.activeW).toFixed(2) : Math.abs(s.activeW).toFixed(3);
+        eqBOp.textContent = bIsNeg ? '\u2212' : '+';
+        eqB.textContent = Math.abs(s.activeB).toFixed(bDec);
+        valW.textContent = formatW(s.activeW, s.mode);
+        valB.textContent = formatB(s.activeB, s.mode);
+        unitW.textContent = s.mode === 'linear' ? 'cups/\u00b0C' : '';
+      } else {
+        eqW.textContent = 'w';
+        eqBOp.textContent = '+';
+        eqB.textContent = 'b';
+        unitW.textContent = '';
+      }
 
       // Caption & step meta
       captionEl.textContent = s.step.caption;
@@ -1799,22 +1902,24 @@
 
       // Stage header: total-miss bar (Part 1) or calm status note (Part 2)
       var missPct = clamp((s.sse / SSE_START) * 100, 0, 100);
+      var missVisible = s.missBarAlpha > 0.01;
       missWrap.style.opacity = s.missBarAlpha.toFixed(3);
-      missWrap.style.visibility = s.missBarAlpha > 0.01 ? 'visible' : 'hidden';
+      missWrap.style.visibility = missVisible ? 'visible' : 'hidden';
+      missWrap.classList.toggle('is-hidden', !missVisible);
       missFill.style.width = missPct.toFixed(2) + '%';
       missBar.setAttribute('aria-valuenow', String(Math.round(missPct)));
       missNum.textContent = Math.round(s.sse).toLocaleString('en-US');
 
       if (s.part === 1) {
-        stageNote.textContent = s.t >= 19.0 ? 'Least-squares fit' : 'Example stall data';
+        stageNote.textContent = s.t >= 19.0 ? 'Linear regression fit' : 'Example stall data';
       } else if (s.t < 27.5) {
-        stageNote.textContent = 'Stock: 70 cups/day';
-      } else if (s.t < 31.5) {
-        stageNote.textContent = 'Straight line escapes 0%\u2013100%';
+        stageNote.textContent = '70+ cups = sold out';
+      } else if (s.t < 31.8) {
+        stageNote.textContent = 'Straight line escapes 0\u2013100';
       } else if (s.t < 35.5) {
-        stageNote.textContent = 'Sigmoid keeps range 0%\u2013100%';
+        stageNote.textContent = '\u03c3(\u2026) S-curve squasher (0\u2013100)';
       } else {
-        stageNote.textContent = '50% cut: ' + DECISION_TEMP.toFixed(1) + '\u00b0C';
+        stageNote.textContent = 'Logistic S-curve: 0\u2013100';
       }
 
       // Controls state
@@ -1842,35 +1947,55 @@
         }
       }
 
-      // Axis cross-fade
-      var cupsAxisAlpha = 1 - s.rowMorph;
-      var probAxisAlpha = s.rowMorph;
+      // Axis fade-out then fade-in (prevents overlapping cups & probability tick labels)
+      var cupsAxisAlpha = 1 - easeInOutCubic(progress(s.rowMorph, 0.0, 0.40));
+      var probAxisAlpha = easeInOutCubic(progress(s.rowMorph, 0.55, 1.0));
       yCupsTicksGroup.style.opacity = cupsAxisAlpha.toFixed(3);
       yCupsGridGroup.style.opacity = cupsAxisAlpha.toFixed(3);
+      yCupsTicksGroup.style.visibility = cupsAxisAlpha > 0.01 ? 'visible' : 'hidden';
+      yCupsGridGroup.style.visibility = cupsAxisAlpha > 0.01 ? 'visible' : 'hidden';
       yProbTicksGroup.style.opacity = probAxisAlpha.toFixed(3);
       yProbGridGroup.style.opacity = probAxisAlpha.toFixed(3);
+      yProbTicksGroup.style.visibility = probAxisAlpha > 0.01 ? 'visible' : 'hidden';
+      yProbGridGroup.style.visibility = probAxisAlpha > 0.01 ? 'visible' : 'hidden';
       yAxisTitle.textContent = s.rowMorph < 0.5 ? 'Cups sold' : 'Chance of selling out';
 
       // Impossible zones & decision split zones
       zonesLayer.style.opacity = '1';
+      var badVis = s.badZoneAlpha > 0.01 ? 'visible' : 'hidden';
       badTopRect.style.opacity = s.badZoneAlpha.toFixed(3);
       badBotRect.style.opacity = s.badZoneAlpha.toFixed(3);
       badTopLabel.style.opacity = s.badZoneAlpha.toFixed(3);
       badBotLabel.style.opacity = s.badZoneAlpha.toFixed(3);
+      badTopRect.style.visibility = badVis;
+      badBotRect.style.visibility = badVis;
+      badTopLabel.style.visibility = badVis;
+      badBotLabel.style.visibility = badVis;
 
+      var cutVis = s.cutAlpha > 0.01 ? 'visible' : 'hidden';
       noZoneRect.style.opacity = s.cutAlpha.toFixed(3);
       yesZoneRect.style.opacity = s.cutAlpha.toFixed(3);
       noZoneText.style.opacity = s.cutAlpha.toFixed(3);
       yesZoneText.style.opacity = s.cutAlpha.toFixed(3);
+      noZoneRect.style.visibility = cutVis;
+      yesZoneRect.style.visibility = cutVis;
+      noZoneText.style.visibility = cutVis;
+      yesZoneText.style.visibility = cutVis;
 
       // Stock line
       stockLayer.style.opacity = s.stockLineAlpha.toFixed(3);
+      stockLayer.style.visibility = s.stockLineAlpha > 0.01 ? 'visible' : 'hidden';
 
-      // 50% cut line
+      // 50% cut line & pill (pill in cutLabelLayer above dashed lines)
       cutLayer.style.opacity = s.cutAlpha.toFixed(3);
+      cutLayer.style.visibility = cutVis;
+      cutLabelLayer.style.opacity = s.cutAlpha.toFixed(3);
+      cutLabelLayer.style.visibility = cutVis;
 
-      // Miss squares (Part 1)
+      // Miss squares (Part 1, strictly faded to 0 at t=19.0)
+      var sqVis = s.sqAlpha > 0.005 ? 'visible' : 'hidden';
       squaresLayer.style.opacity = s.sqAlpha.toFixed(3);
+      squaresLayer.style.visibility = sqVis;
       if (s.sqAlpha > 0.005) {
         for (var i = 0; i < DAYS.length; i++) {
           var d = DAYS[i];
@@ -1893,6 +2018,7 @@
 
       // Single persistent model path
       curveLayer.style.opacity = s.lineAlpha.toFixed(3);
+      curveLayer.style.visibility = s.lineAlpha > 0.005 ? 'visible' : 'hidden';
       var samples = 80;
       var dStr = '';
       var cSample = [];
@@ -1934,8 +2060,8 @@
         dotNodes[j].setAttribute('stroke-opacity', dotAppear.toFixed(3));
 
         var plottedDataY = s.rowMorph < 0.5
-          ? lerp(day.cups, day.soldOut * 125, s.rowMorph)
-          : lerp(day.cups / 125, day.soldOut, s.rowMorph);
+          ? CUPS_MIN + normDot * (CUPS_MAX - CUPS_MIN)
+          : PROB_MIN + normDot * (PROB_MAX - PROB_MIN);
         dotCoords.push({
           id: day.id,
           temp: day.temp,
@@ -1951,6 +2077,7 @@
       // Prediction guide lines & badge (guide lines first, number second)
       if (s.pred.visible && s.pred.opacity > 0.01) {
         predictLayer.style.opacity = s.pred.opacity.toFixed(3);
+        predictLayer.style.visibility = 'visible';
         var pX = px(s.pred.temp);
         var yAxisBottom = geom.padT + geom.plotH;
         var pY = s.pred.part === 1 ? pyCups(s.pred.value) : pyProb(s.pred.value);
@@ -1977,11 +2104,16 @@
         var txt = s.pred.shownText;
         var badgeW = Math.max(82, txt.length * 8.1 + 18);
         var badgeH = 26;
-        var bx = clamp(pX + 12, geom.padL + 6, geom.padL + geom.plotW - badgeW - 6);
-        if (pX > geom.padL + geom.plotW - badgeW - 22) {
-          bx = clamp(pX - badgeW - 12, geom.padL + 6, geom.padL + geom.plotW - badgeW - 6);
+        // Prefer top-left quadrant (always clear of monotonically rising line/S-curve),
+        // falling back to bottom-right if too close to left or top plot edges.
+        var bx = pX - badgeW - 12;
+        var by = pY - badgeH - 12;
+        if (bx < geom.padL + 6 || by < geom.padT + 4) {
+          bx = pX + 12;
+          by = pY + 12;
         }
-        var by = clamp(pY - badgeH - 12, geom.padT + 4, yAxisBottom - badgeH - 6);
+        bx = clamp(bx, geom.padL + 6, geom.padL + geom.plotW - badgeW - 6);
+        by = clamp(by, geom.padT + 4, yAxisBottom - badgeH - 6);
 
         predBadgeBg.style.opacity = s.pred.numAlpha.toFixed(3);
         predBadgeText.style.opacity = s.pred.numAlpha.toFixed(3);
@@ -1994,6 +2126,8 @@
         predBadgeText.textContent = txt;
       } else {
         predictLayer.style.opacity = '0';
+        predictLayer.style.visibility = 'hidden';
+        predBadgeText.textContent = '';
       }
     }
 
@@ -2100,11 +2234,11 @@
       if (currentT >= 19.0 && currentT < 23.0) {
         stopPlayback();
         sliderOverrideP1 = val;
-        render(Math.max(currentT, 22.2));
+        render(currentT);
       } else if (currentT >= 35.5) {
         stopPlayback();
         sliderOverrideP2 = val;
-        render(Math.max(currentT, 39.5));
+        render(currentT);
       }
     });
 
@@ -2173,6 +2307,8 @@
           mode: s.mode,
           w: s.activeW,
           b: s.activeB,
+          showParams: s.showParams,
+          rowMorph: s.rowMorph,
           bend: s.bend,
           olsLinear: { w: OLS_LINEAR.w, b: OLS_LINEAR.b },
           olsBinary: { w: OLS_BINARY.w, b: OLS_BINARY.b },

@@ -156,6 +156,311 @@ CHECK_LAYOUT_AND_TEXT_JS = r"""
 """
 
 
+CHECK_CONTRAST_JS = r"""
+() => {
+  const issues = [];
+
+  function parseColor(str) {
+    if (!str) return null;
+    const s = str.trim().toLowerCase();
+    if (s === 'transparent' || s === 'none') return [0, 0, 0, 0];
+    let m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/);
+    if (m) {
+      return [
+        Math.max(0, Math.min(255, parseFloat(m[1]))),
+        Math.max(0, Math.min(255, parseFloat(m[2]))),
+        Math.max(0, Math.min(255, parseFloat(m[3]))),
+        m[4] === undefined ? 1 : Math.max(0, Math.min(1, parseFloat(m[4])))
+      ];
+    }
+    m = s.match(/^color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\s*\)$/);
+    if (m) {
+      return [
+        Math.max(0, Math.min(255, parseFloat(m[1]) * 255)),
+        Math.max(0, Math.min(255, parseFloat(m[2]) * 255)),
+        Math.max(0, Math.min(255, parseFloat(m[3]) * 255)),
+        m[4] === undefined ? 1 : Math.max(0, Math.min(1, parseFloat(m[4])))
+      ];
+    }
+    m = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+    if (m) {
+      const h = m[1];
+      if (h.length === 3) {
+        return [parseInt(h[0]+h[0], 16), parseInt(h[1]+h[1], 16), parseInt(h[2]+h[2], 16), 1];
+      }
+      return [parseInt(h.slice(0,2), 16), parseInt(h.slice(2,4), 16), parseInt(h.slice(4,6), 16), 1];
+    }
+    return null;
+  }
+
+  function blend(fg, bg) {
+    const a = fg[3];
+    const oa = a + bg[3] * (1 - a);
+    if (oa <= 0) return [0, 0, 0, 0];
+    return [
+      (fg[0] * a + bg[0] * bg[3] * (1 - a)) / oa,
+      (fg[1] * a + bg[1] * bg[3] * (1 - a)) / oa,
+      (fg[2] * a + bg[2] * bg[3] * (1 - a)) / oa,
+      oa
+    ];
+  }
+
+  function effectiveOpacity(el, stopAt) {
+    let op = 1;
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      const cs = getComputedStyle(cur);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
+      op *= parseFloat(cs.opacity);
+      if (op < 0.05) return 0;
+      if (cur === stopAt) break;
+      cur = cur.parentElement;
+    }
+    return op;
+  }
+
+  function luminance(c) {
+    const ch = [c[0], c[1], c[2]].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+
+  function contrast(c1, c2) {
+    const l1 = luminance(c1);
+    const l2 = luminance(c2);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+
+  function htmlEffectiveBg(el) {
+    const chain = [];
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      const cs = getComputedStyle(cur);
+      const col = parseColor(cs.backgroundColor);
+      if (col && col[3] > 0.001) chain.push(col);
+      if (col && col[3] >= 0.999) break;
+      cur = cur.parentElement;
+    }
+    let acc = [255, 255, 255, 1];
+    for (let i = chain.length - 1; i >= 0; i--) {
+      acc = blend(chain[i], acc);
+    }
+    return acc;
+  }
+
+  // HTML visible text inside <main>
+  const main = document.querySelector('main') || document.body;
+  const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    const txt = (node.nodeValue || '').replace(/\s+/g, ' ').trim();
+    if (!txt) continue;
+    const el = node.parentElement;
+    if (!el || el.closest('svg, script, style, .mlm-sr')) continue;
+    if (effectiveOpacity(el, main) < 0.05) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    const fg = parseColor(getComputedStyle(el).color);
+    if (!fg || fg[3] < 0.05) continue;
+    const bg = htmlEffectiveBg(el);
+    const ratio = contrast(blend(fg, bg), bg);
+    if (ratio < 4.5) {
+      issues.push(`low html contrast ${ratio.toFixed(2)}:1 (< 4.5) on "${txt.slice(0, 28)}"`);
+    }
+  }
+
+  // SVG visible text (composite over stage bg + underlying SVG rects)
+  for (const svg of document.querySelectorAll('svg')) {
+    if (effectiveOpacity(svg, document.body) < 0.05) continue;
+    const baseBg = htmlEffectiveBg(svg.parentElement || svg);
+    const rects = Array.from(svg.querySelectorAll('rect')).filter((rect) => {
+      if (rect.closest('defs, clipPath, mask, pattern, symbol')) return false;
+      if (effectiveOpacity(rect, svg) < 0.05) return false;
+      const fill = parseColor(getComputedStyle(rect).fill);
+      return fill && fill[3] > 0.001;
+    }).map((rect) => {
+      const r = rect.getBoundingClientRect();
+      const fill = parseColor(getComputedStyle(rect).fill);
+      const op = effectiveOpacity(rect, svg);
+      return { el: rect, rect: r, color: [fill[0], fill[1], fill[2], fill[3] * op] };
+    });
+
+    for (const el of svg.querySelectorAll('text')) {
+      if (el.closest('defs, clipPath, mask, pattern, symbol')) continue;
+      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!txt) continue;
+      if (effectiveOpacity(el, svg) < 0.05) continue;
+      const tr = el.getBoundingClientRect();
+      if (tr.width < 1 || tr.height < 1) continue;
+      const fgRaw = parseColor(getComputedStyle(el).fill);
+      if (!fgRaw || fgRaw[3] < 0.05) continue;
+      const cx = tr.left + tr.width / 2;
+      const cy = tr.top + tr.height / 2;
+      let bg = baseBg;
+      for (const item of rects) {
+        // Only count rects painted before this text node in DOM order
+        const pos = item.el.compareDocumentPosition(el);
+        if (!(pos & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+        if (cx >= item.rect.left && cx <= item.rect.right && cy >= item.rect.top && cy <= item.rect.bottom) {
+          bg = blend(item.color, bg);
+        }
+      }
+      const fg = blend([fgRaw[0], fgRaw[1], fgRaw[2], fgRaw[3]], bg);
+      const ratio = contrast(fg, bg);
+      if (ratio < 4.5) {
+        issues.push(`low svg contrast ${ratio.toFixed(2)}:1 (< 4.5) on "${txt.slice(0, 28)}"`);
+      }
+    }
+  }
+
+  return issues;
+}
+"""
+
+CHECK_LABEL_OVERLAPS_JS = r"""
+() => {
+  const issues = [];
+  const svg = document.getElementById('scene');
+  if (!svg) return issues;
+
+  function isVisible(el) {
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      const cs = getComputedStyle(cur);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) {
+        return false;
+      }
+      if (cur === svg) break;
+      cur = cur.parentElement;
+    }
+    return true;
+  }
+
+  function boxesOverlap(a, b, pad = -0.5) {
+    return (
+      a.left < b.right + pad &&
+      a.right > b.left - pad &&
+      a.top < b.bottom + pad &&
+      a.bottom > b.top - pad
+    );
+  }
+
+  function segIntersectsBox(x1, y1, x2, y2, box) {
+    let t0 = 0;
+    let t1 = 1;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const checks = [
+      [-dx, x1 - box.left],
+      [ dx, box.right - x1],
+      [-dy, y1 - box.top],
+      [ dy, box.bottom - y1],
+    ];
+    for (const [p, q] of checks) {
+      if (Math.abs(p) < 1e-9) {
+        if (q < 0) return false;
+      } else {
+        const r = q / p;
+        if (p < 0) {
+          if (r > t1) return false;
+          if (r > t0) t0 = r;
+        } else {
+          if (r < t0) return false;
+          if (r < t1) t1 = r;
+        }
+      }
+    }
+    return t0 <= t1;
+  }
+
+  // Gather visible SVG labels (use pill bg box when paired)
+  const pillMap = {
+    'cut-label': 'cut-label-bg',
+    'pred-badge-text': 'pred-badge-bg',
+    'stock-tag': 'stock-tag-bg',
+  };
+  const labels = [];
+  for (const el of svg.querySelectorAll('text')) {
+    if (el.closest('defs, clipPath, mask, pattern, symbol')) continue;
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!txt || !isVisible(el)) continue;
+    let r = el.getBoundingClientRect();
+    const bgId = pillMap[el.id];
+    if (bgId) {
+      const bgEl = document.getElementById(bgId);
+      if (bgEl && isVisible(bgEl)) r = bgEl.getBoundingClientRect();
+    }
+    if (r.width < 1 || r.height < 1) continue;
+    labels.push({ id: el.id || txt, txt, rect: r });
+  }
+
+  // 1) Pairwise label-label overlap
+  for (let i = 0; i < labels.length; i++) {
+    for (let j = i + 1; j < labels.length; j++) {
+      if (boxesOverlap(labels[i].rect, labels[j].rect)) {
+        issues.push(`label overlap: "${labels[i].txt}" vs "${labels[j].txt}"`);
+      }
+    }
+  }
+
+  // 2) Label vs key visible lines (skip faint gridlines and miss stems)
+  const lineIds = ['stock-line', 'cut-h-line', 'cut-v-line', 'pred-v-line', 'pred-h-line'];
+  const segs = [];
+  for (const id of lineIds) {
+    const ln = document.getElementById(id);
+    if (!ln || !isVisible(ln)) continue;
+    const ctm = ln.getScreenCTM();
+    if (!ctm) continue;
+    const p1 = new DOMPoint(parseFloat(ln.getAttribute('x1') || '0'), parseFloat(ln.getAttribute('y1') || '0')).matrixTransform(ctm);
+    const p2 = new DOMPoint(parseFloat(ln.getAttribute('x2') || '0'), parseFloat(ln.getAttribute('y2') || '0')).matrixTransform(ctm);
+    if (Math.hypot(p2.x - p1.x, p2.y - p1.y) < 1) continue;
+    segs.push({ name: id, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y });
+  }
+
+  // Also sample #model-curve polyline
+  const curve = document.getElementById('model-curve');
+  if (curve && isVisible(curve) && typeof curve.getTotalLength === 'function') {
+    const ctm = curve.getScreenCTM();
+    const len = curve.getTotalLength();
+    if (ctm && len > 1) {
+      const steps = 60;
+      let prev = null;
+      for (let k = 0; k <= steps; k++) {
+        const pt = curve.getPointAtLength((len * k) / steps);
+        const sp = new DOMPoint(pt.x, pt.y).matrixTransform(ctm);
+        if (prev) {
+          segs.push({ name: 'model-curve', x1: prev.x, y1: prev.y, x2: sp.x, y2: sp.y });
+        }
+        prev = sp;
+      }
+    }
+  }
+
+  for (const lbl of labels) {
+    const insetBox = {
+      left: lbl.rect.left + 1.5,
+      right: lbl.rect.right - 1.5,
+      top: lbl.rect.top + 1.5,
+      bottom: lbl.rect.bottom - 1.5,
+    };
+    const hitLines = new Set();
+    for (const s of segs) {
+      if (s.name === 'stock-line' && lbl.id === 'stock-tag') continue;
+      if (segIntersectsBox(s.x1, s.y1, s.x2, s.y2, insetBox)) {
+        hitLines.add(s.name);
+      }
+    }
+    for (const name of hitLines) {
+      issues.push(`label-line overlap: "${lbl.txt}" overlaps ${name}`);
+    }
+  }
+
+  return issues;
+}
+"""
+
 def resolve_local_file(root: Path, url_path: str) -> Path | None:
     """Map a fake-origin URL path safely to a file under root."""
     unquoted = unquote(url_path)
@@ -359,11 +664,13 @@ async def check_viewport_theme(
         if active_theme != theme:
             errors.append(f"[{label}] expected theme={theme!r}, got {active_theme!r}")
 
-        # Check key steps for overflow, SVG font size >= 11px, HTML font size >= 11px, and SVG clipping.
+        # Check key steps for overflow, SVG/HTML font size >= 11px, clipping, contrast, and label overlaps.
         sample_times = [
-            ("p1_squares", 9.5),
+            ("p1_squares", 8.5),
             ("p1_predict", 22.4),
+            ("p2_rows", 25.0),
             ("p2_linear_fail", 30.8),
+            ("p2_bend", 33.8),
             ("p2_predict_cut", 39.6),
         ]
         for step_label, t in sample_times:
@@ -372,6 +679,27 @@ async def check_viewport_theme(
             issues = await page.evaluate(CHECK_LAYOUT_AND_TEXT_JS)
             for item in issues:
                 errors.append(f"[{label} @ {step_label}] {item}")
+
+            overlap_issues = await page.evaluate(CHECK_LABEL_OVERLAPS_JS)
+            for item in overlap_issues:
+                errors.append(f"[{label} @ {step_label}] {item}")
+
+            if width == 1280 and height == 720:
+                contrast_issues = await page.evaluate(CHECK_CONTRAST_JS)
+                for item in contrast_issues:
+                    errors.append(f"[{label} @ {step_label}] {item}")
+
+            if width == 390 and height == 844:
+                if step_label in ("p2_rows", "p2_linear_fail", "p2_bend", "p2_predict_cut"):
+                    miss_disp = await page.evaluate("() => getComputedStyle(document.getElementById('miss-wrap')).display")
+                    if miss_disp != "none":
+                        errors.append(f"[{label} @ {step_label}] expected #miss-wrap display:none on mobile, got {miss_disp!r}")
+                if step_label in ("p1_predict", "p2_predict_cut"):
+                    try_bottom = await page.evaluate(
+                        "() => { const el = document.getElementById('try-row'); return el.hidden ? 0 : el.getBoundingClientRect().bottom; }"
+                    )
+                    if try_bottom > height + 2:
+                        errors.append(f"[{label} @ {step_label}] #try-row bottom {try_bottom:.1f}px exceeds {height}px viewport")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:
@@ -542,6 +870,144 @@ async def check_math_and_identity(
                 )
             if not (0 <= shown_pct <= 100):
                 errors.append(f"[{label}] percentage out of [0,100]: {shown_pct}%")
+
+        # Verify formula numbers always match the drawn curve, negative b uses minus sign,
+        # no stale Part 1 marks appear in Part 2, and teaching captions match requirements.
+        sync_times = sorted(
+            set(
+                [round(i * 0.5, 2) for i in range(int(duration * 2) + 1)]
+                + [3.4, 3.5, 18.9, 19.0, 22.4, 23.0, 25.5, 27.4, 27.5, 30.8, 31.5, 31.8, 33.8, 34.8, 35.0, 35.5, 39.6]
+            )
+        )
+        for t in sync_times:
+            res = await page.evaluate(
+                """(t) => {
+                  const s = window.mlTest.seek(t);
+                  const hidden = (id) => {
+                    const el = document.getElementById(id);
+                    if (!el) return true;
+                    const cs = getComputedStyle(el);
+                    return cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.01;
+                  };
+                  return {
+                    snap: s,
+                    valW: (document.getElementById('val-w').textContent || '').trim(),
+                    valB: (document.getElementById('val-b').textContent || '').trim(),
+                    eqW: (document.getElementById('eq-w').textContent || '').trim(),
+                    eqBOp: (document.getElementById('eq-b-op').textContent || '').trim(),
+                    eqB: (document.getElementById('eq-b').textContent || '').trim(),
+                    formulaText: (document.getElementById('formula-display').textContent || '').replace(/\\s+/g, ' ').trim(),
+                    badgeText: (document.getElementById('pred-badge-text').textContent || '').trim(),
+                    valsHidden: hidden('formula-vals'),
+                    curveHidden: hidden('curve-layer'),
+                    squaresHidden: hidden('squares-layer'),
+                    missHidden: hidden('miss-wrap'),
+                    predHidden: hidden('predict-layer'),
+                    badTopHidden: hidden('bad-top-label'),
+                    badBotHidden: hidden('bad-bot-label'),
+                  };
+                }""",
+                t,
+            )
+            s = res["snap"]
+            mode = s["params"]["mode"]
+            sw = float(s["params"]["w"])
+            sb = float(s["params"]["b"])
+            show_params = bool(s["params"]["showParams"])
+
+            # Hidden chips & curve before step 2 and during Part 2 row transition
+            if t < 3.5 or (23.0 <= t < 27.5):
+                if not res["valsHidden"]:
+                    errors.append(f"[{label}] formula chips visible at t={t:.2f} (expected hidden)")
+                if not res["curveHidden"]:
+                    errors.append(f"[{label}] curve visible at t={t:.2f} (expected hidden)")
+            elif show_params:
+                try:
+                    dom_w = float(res["valW"].replace("\u2212", "-"))
+                    dom_b = float(res["valB"].replace("\u2212", "-"))
+                except ValueError:
+                    errors.append(f"[{label}] unparseable formula chips at t={t:.2f}: w={res['valW']!r}, b={res['valB']!r}")
+                else:
+                    w_tol = 0.011 if mode == "linear" else 0.0015
+                    b_tol = 0.11 if mode == "linear" else 0.015
+                    if abs(dom_w - sw) > w_tol or abs(dom_b - sb) > b_tol:
+                        errors.append(
+                            f"[{label}] chip mismatch at t={t:.2f}: dom=({dom_w}, {dom_b}) vs params=({sw:.4f}, {sb:.4f})"
+                        )
+                    # Check negative b uses Unicode minus sign and formula never pairs + with -
+                    if sb < -(0.05 if mode == "linear" else 0.005):
+                        if "\u2212" not in res["valB"] or "-" in res["valB"]:
+                            errors.append(f"[{label}] negative b must use minus sign '\u2212' at t={t:.2f}, got {res['valB']!r}")
+                        if res["eqBOp"] != "\u2212":
+                            errors.append(f"[{label}] formula operator must be '\u2212' when b<0 at t={t:.2f}, got {res['eqBOp']!r}")
+                        if any(bad in res["formulaText"] for bad in ("+ -", "+ \u2212", "+-", "+\u2212")):
+                            errors.append(f"[{label}] bad sign pairing in formula at t={t:.2f}: {res['formulaText']!r}")
+                    # Independently verify drawn curve sample matches active formula params
+                    for pt in s["curveSample"]:
+                        px = float(pt["temp"])
+                        py = float(pt["y"])
+                        expected_y = (sw * px + sb) if mode in ("linear", "logistic_linear") else sigmoid(sw * px + sb)
+                        if abs(py - expected_y) > 1e-6:
+                            errors.append(
+                                f"[{label}] curve/formula mismatch at t={t:.2f}, temp={px:.1f}: "
+                                f"curve={py:.6f}, formula={expected_y:.6f} (mode={mode})"
+                            )
+                            break
+
+            # No stale squares at/after t=19.0
+            if t >= 19.0 and not res["squaresHidden"]:
+                errors.append(f"[{label}] squares still visible at t={t:.2f} (must fade to 0 by 19.0s)")
+
+            # No stale Part 1 marks in Part 2
+            if t >= 23.0:
+                if not res["missHidden"]:
+                    errors.append(f"[{label}] miss bar still visible in Part 2 at t={t:.2f}")
+                if t < 27.5 and not res["predHidden"]:
+                    errors.append(f"[{label}] Part 1 prediction still visible in Part 2 rows at t={t:.2f}")
+                if t >= 27.5 and "cups" in res["badgeText"].lower():
+                    errors.append(f"[{label}] stale Part 1 'cups' badge in Part 2 at t={t:.2f}: {res['badgeText']!r}")
+
+            # Impossible zone labels must be hidden once bend finishes (t >= 35.0)
+            if t >= 35.0 and (not res["badTopHidden"] or not res["badBotHidden"]):
+                errors.append(f"[{label}] impossible-zone labels still visible at t={t:.2f} (must hide by 35.0s)")
+
+        # Verify teaching copy requirements
+        s_tilt = await page.evaluate("() => window.mlTest.seek(15.0)")
+        tilt_cap = s_tilt["caption"].lower()
+        if not ("w" in tilt_cap and "b" in tilt_cap and "together" in tilt_cap and "cups per" in tilt_cap):
+            errors.append(f"[{label}] tilt step caption missing plain-words w / together note: {s_tilt['caption']!r}")
+        s_p2 = await page.evaluate("() => window.mlTest.seek(24.0)")
+        p2_cap = s_p2["caption"].lower()
+        if not ("70" in p2_cap and "sold out" in p2_cap):
+            errors.append(f"[{label}] Part 2 intro caption missing '70 cups means sold out': {s_p2['caption']!r}")
+        s_bend = await page.evaluate("() => window.mlTest.seek(33.0)")
+        if "wrap a linear rule" not in s_bend["caption"].lower():
+            errors.append(f"[{label}] bend caption missing 'Wrap a linear rule': {s_bend['caption']!r}")
+
+        # Verify dataY aligns with PROB_MIN..PROB_MAX during rowMorph >= 0.5
+        s_morph = await page.evaluate("() => window.mlTest.seek(25.5)")
+        rm = float(s_morph["params"]["rowMorph"])
+        if rm >= 0.5:
+            for d in s_morph["dots"]:
+                dy = float(d["dataY"])
+                if not (-0.35 - 1e-6 <= dy <= 1.35 + 1e-6):
+                    errors.append(f"[{label}] dot {d['id']} dataY={dy:.3f} outside PROB_MIN..PROB_MAX during rowMorph={rm:.2f}")
+                    break
+
+        # Verify tempSlider does not mutate currentT unexpectedly
+        for base_t, val in ((20.5, 22.0), (37.0, 32.0)):
+            after = await page.evaluate(
+                """([t, v]) => {
+                  window.mlTest.seek(t);
+                  const el = document.getElementById('temp-slider');
+                  el.value = String(v);
+                  el.dispatchEvent(new Event('input', { bubbles: true }));
+                  return window.mlTest.snapshot();
+                }""",
+                [base_t, val],
+            )
+            if abs(float(after["t"]) - base_t) > 1e-6:
+                errors.append(f"[{label}] tempSlider mutated currentT from {base_t} to {after['t']}")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:
@@ -593,7 +1059,47 @@ async def check_reduced_motion(
     return errors
 
 
-async def run_all(root: Path) -> list[str]:
+async def capture_audit_screenshots(
+    browser,
+    root_resolved: Path,
+    file_cache: dict[Path, bytes],
+    out_dir: Path,
+) -> None:
+    """Capture _audit/ screenshots including p1_squares (~8.5s)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    url = f"{FAKE_ORIGIN}/{quote(PAGE_REL, safe='/')}"
+    shots = [
+        ("p-2-squares.png", 390, 844, "light", 8.5),
+        ("d-2-squares.png", 1280, 720, "light", 8.5),
+        ("p-9-cut.png", 390, 844, "light", 39.6),
+        ("d-9-cut.png", 1280, 720, "light", 39.6),
+        ("k-9-cut.png", 1280, 720, "dark", 39.6),
+    ]
+    for fname, width, height, theme, t in shots:
+        errors: list[str] = []
+        closing = [False]
+        context = await browser.new_context(
+            viewport={"width": width, "height": height},
+            color_scheme=theme,
+            reduced_motion="no-preference",
+            device_scale_factor=1,
+        )
+        page = await context.new_page()
+        try:
+            handler = attach_routes_and_errors(context, page, root_resolved, file_cache, errors, fname, closing)
+            await context.route("**/*", handler)
+            await page.goto(url, wait_until="load", timeout=30000)
+            await page.wait_for_function("() => Boolean(window.mlTest && window.mlTest.seek)")
+            await page.evaluate(f"() => {{ if (window.LearnTheme) window.LearnTheme.setTheme({theme!r}); }}")
+            await page.evaluate("(t) => window.mlTest.seek(t)", t)
+            await page.wait_for_timeout(80)
+            await page.screenshot(path=str(out_dir / fname))
+        finally:
+            closing[0] = True
+            await context.close()
+
+
+async def run_all(root: Path, capture_audit: bool = False) -> list[str]:
     try:
         from playwright.async_api import async_playwright
     except ImportError:
@@ -631,6 +1137,10 @@ async def run_all(root: Path) -> list[str]:
 
             errors.extend(await check_math_and_identity(browser, root_resolved, file_cache))
             errors.extend(await check_reduced_motion(browser, root_resolved, file_cache))
+            if capture_audit:
+                await capture_audit_screenshots(
+                    browser, root_resolved, file_cache, root_resolved / "explainers/ml-motion/_audit"
+                )
         finally:
             await browser.close()
 
@@ -645,6 +1155,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=ROOT,
         help="Root directory of the site (default: repo root).",
     )
+    parser.add_argument(
+        "--capture-audit",
+        action="store_true",
+        help="Save _audit/ screenshots including p1_squares (~8.5s).",
+    )
     return parser.parse_args(argv)
 
 
@@ -655,7 +1170,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
     args = parse_args(argv)
-    errors = asyncio.run(run_all(args.root))
+    errors = asyncio.run(run_all(args.root, capture_audit=args.capture_audit))
     if errors:
         print(f"FAILED: {len(errors)} issue(s) found:", file=sys.stderr)
         for err in errors:
@@ -664,8 +1179,9 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"OK: {PAGE_REL} passed all checks "
-        f"(viewports={VIEWPORTS}, themes={THEMES}, dot/curve identity, OLS & SSE monotonicity, "
-        f"logistic MLE & bounds & percentages, font >= 11px, reduced motion)."
+        f"(viewports={VIEWPORTS}, themes={THEMES}, dot/curve identity, formula/curve sync, "
+        f"negative b minus sign, no stale Part 1 marks, label overlaps, contrast >= 4.5, "
+        f"OLS & SSE monotonicity, logistic MLE & bounds & percentages, font >= 11px, reduced motion)."
     )
     return 0
 
