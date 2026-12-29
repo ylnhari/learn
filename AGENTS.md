@@ -58,3 +58,7 @@ Then run `python scripts/check_links.py` from `learn/` (exit `0`).
 | `tools/vllm-model-chooser/data.js` | Models and GPU facts | vLLM recipes and model configs (`node scripts/sync-data.mjs`) |
 | `blog/2026-12-28-bengaluru-goa-ev-road-trip/planner-data.js` | Mutable data: chargers (`checkedDate` + `checkedSource`, status, kW, food), drive times, `peakWindow`, and typical price ranges. Fixed reference data (`places`, `food`, `drinks`) lives at the bottom of the same file. Data-only edit; update ISO `lastChecked` (`YYYY-MM-DD`). The article beside it links to the planner for changing data (owner-approved edit 2026-12-29). | Charger network listings and apps, Google Maps |
 | Version-dependent pages under `explainers/` (quarterly) | vLLM, library and quantization behaviour described as current | Official docs of the tool named on the page |
+
+## Turn review findings into checks
+
+- After changing `explainers/kv-cache/motion.html`, run `python scripts/check_kv_motion.py` (exit code must be `0`).
