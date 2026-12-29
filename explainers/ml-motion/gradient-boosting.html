@@ -1,0 +1,2501 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gradient Boosting — Learn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script src="../../assets/site.js"></script>
+  <style>
+    :root {
+      --mlb-pos: #c96f07;
+      --mlb-pos-ink: #8f4700;
+      --mlb-pos-soft: rgba(201, 111, 7, 0.14);
+      --mlb-neg: #0a665f;
+      --mlb-neg-ink: #0a665f;
+      --mlb-neg-soft: rgba(10, 102, 95, 0.13);
+      --mlb-old: #64748b;
+      --mlb-old-ink: #475569;
+      --mlb-tree: #6a4fd0;
+      --mlb-tree-soft: rgba(106, 79, 208, 0.14);
+      --mlb-dot: #c9860a;
+      --mlb-dot-stroke: #8f5c00;
+      --mlb-grid: rgba(28, 26, 43, 0.08);
+      --mlb-axis: rgba(28, 26, 43, 0.28);
+      --mlb-cut: rgba(106, 79, 208, 0.65);
+      --mlb-meter: #c96f07;
+      --mlb-shadow: 0 1px 2px rgba(18, 16, 30, 0.04), 0 8px 24px rgba(18, 16, 30, 0.05);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --mlb-pos: #f59e0b;
+        --mlb-pos-ink: #fbbf24;
+        --mlb-pos-soft: rgba(245, 158, 11, 0.20);
+        --mlb-neg: #2dd4bf;
+        --mlb-neg-ink: #2dd4bf;
+        --mlb-neg-soft: rgba(45, 212, 191, 0.18);
+        --mlb-old: #94a3b8;
+        --mlb-old-ink: #b8c4d6;
+        --mlb-tree: #b7a3ff;
+        --mlb-tree-soft: rgba(183, 163, 255, 0.20);
+        --mlb-dot: #f3c449;
+        --mlb-dot-stroke: #a16207;
+        --mlb-grid: rgba(236, 233, 246, 0.09);
+        --mlb-axis: rgba(236, 233, 246, 0.30);
+        --mlb-cut: rgba(183, 163, 255, 0.72);
+        --mlb-meter: #f59e0b;
+        --mlb-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --mlb-pos: #f59e0b;
+      --mlb-pos-ink: #fbbf24;
+      --mlb-pos-soft: rgba(245, 158, 11, 0.20);
+      --mlb-neg: #2dd4bf;
+      --mlb-neg-ink: #2dd4bf;
+      --mlb-neg-soft: rgba(45, 212, 191, 0.18);
+      --mlb-old: #94a3b8;
+      --mlb-old-ink: #b8c4d6;
+      --mlb-tree: #b7a3ff;
+      --mlb-tree-soft: rgba(183, 163, 255, 0.20);
+      --mlb-dot: #f3c449;
+      --mlb-dot-stroke: #a16207;
+      --mlb-grid: rgba(236, 233, 246, 0.09);
+      --mlb-axis: rgba(236, 233, 246, 0.30);
+      --mlb-cut: rgba(183, 163, 255, 0.72);
+      --mlb-meter: #f59e0b;
+      --mlb-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--site-bg);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    .mlm-page {
+      width: 100%;
+      max-width: var(--site-max-w, 2400px);
+      min-height: calc(100svh - var(--site-bar-h, 0px));
+      margin: 0 auto;
+      padding: 10px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Header row */
+    .mlm-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      min-width: 0;
+    }
+
+    .mlm-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 12px;
+      min-width: 0;
+    }
+
+    .mlm-title {
+      margin: 0;
+      font-family: var(--site-f-display);
+      font-size: clamp(18px, 2vw, 22px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--site-ink);
+    }
+
+    .mlm-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      color: var(--site-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .mlm-parts {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+    }
+
+    .mlm-part-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--site-muted);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .mlm-part-btn:hover {
+      color: var(--site-ink);
+    }
+
+    .mlm-part-btn[aria-pressed="true"] {
+      background: var(--site-surface);
+      color: var(--site-accent);
+      box-shadow: 0 1px 2px rgba(18, 16, 30, 0.08);
+    }
+
+    /* Formula bar — one formula at the top with live values */
+    .mlm-formula-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 16px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--mlm-shadow);
+      min-width: 0;
+    }
+
+    .mlm-formula {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+      font-family: var(--site-f-mono);
+      font-size: clamp(12.5px, 1.35vw, 15px);
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--site-ink);
+      min-width: 0;
+    }
+
+    .mlm-eq-lhs {
+      font-weight: 700;
+      color: var(--site-accent);
+    }
+
+    .mlm-eq-op {
+      color: var(--site-muted);
+    }
+
+    .mlm-eq-old {
+      font-weight: 600;
+      color: var(--mlb-old-ink);
+    }
+
+    .mlm-eq-lr {
+      font-weight: 700;
+      color: var(--site-ink);
+    }
+
+    .mlm-eq-tree {
+      font-weight: 600;
+      color: var(--site-accent);
+    }
+
+    .mlm-vals {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px 7px;
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-muted);
+    }
+
+    .mlm-val-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-val-chip.is-answer {
+      border-color: color-mix(in srgb, var(--site-accent) 45%, var(--site-line));
+      background: var(--site-accent-soft);
+    }
+
+    .mlm-val-k-old { color: var(--mlb-old-ink); font-weight: 600; }
+    .mlm-val-k-tree { color: var(--site-accent); font-weight: 600; }
+    .mlm-val-k-new { color: var(--site-accent); font-weight: 700; }
+    .mlm-val-k-meta { color: var(--site-muted); font-weight: 600; }
+    .mlm-val-num { color: var(--site-ink); font-weight: 600; }
+
+    /* One short plain sentence at a time */
+    .mlm-caption-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 2px 14px;
+      min-height: 24px;
+      padding-inline: 2px;
+    }
+
+    .mlm-caption {
+      margin: 0;
+      font-size: clamp(14px, 1.4vw, 16px);
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--site-ink);
+      max-width: 72ch;
+    }
+
+    .mlm-step-meta {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      color: var(--site-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main visual stage */
+    .mlm-stage {
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--mlm-shadow);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .mlm-stage-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      min-height: 34px;
+      padding: 5px 14px;
+      border-bottom: 1px solid var(--site-line);
+      background: color-mix(in srgb, var(--site-surface-2) 52%, var(--site-surface));
+      font-size: 11.5px;
+      color: var(--site-muted);
+    }
+
+    .mlm-meter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 200px;
+      min-width: 0;
+    }
+
+    .mlm-meter-label {
+      white-space: nowrap;
+      font-weight: 600;
+      color: var(--site-muted);
+      font-size: 11.5px;
+    }
+
+    .mlm-meter-track {
+      position: relative;
+      flex: 1 1 100px;
+      max-width: 220px;
+      min-width: 70px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--site-surface-2);
+      border: 1px solid var(--site-line);
+      overflow: hidden;
+    }
+
+    .mlm-meter-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--mlb-meter);
+      transition: width 0.06s linear;
+    }
+
+    .mlm-meter-num {
+      font-family: var(--site-f-mono);
+      font-weight: 600;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+      margin-left: auto;
+    }
+
+    .mlm-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .mlm-legend-item.is-pos { color: var(--mlb-pos-ink); }
+    .mlm-legend-item.is-neg { color: var(--mlb-neg-ink); }
+    .mlm-legend-item.is-line { color: var(--site-accent); }
+
+    .mlm-legend-bar {
+      display: inline-block;
+      width: 4px;
+      height: 11px;
+      border-radius: 2px;
+      background: var(--mlb-pos);
+      flex-shrink: 0;
+    }
+
+    .mlm-legend-bar.is-neg {
+      background: var(--mlb-neg);
+    }
+
+    .mlm-legend-dash {
+      display: inline-block;
+      width: 13px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--site-accent);
+      flex-shrink: 0;
+    }
+
+    .mlm-svg-box {
+      position: relative;
+      width: 100%;
+      height: clamp(340px, calc(100svh - var(--site-bar-h, 0px) - 310px), 520px);
+      min-width: 0;
+    }
+
+    #scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+    }
+
+    /* Controls */
+    .mlm-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--mlm-shadow);
+      min-width: 0;
+    }
+
+    .mlm-controls-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+
+    .mlm-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mlm-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mlm-btn:hover:not(:disabled) {
+      border-color: var(--site-accent);
+      color: var(--site-accent);
+    }
+
+    .mlm-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .mlm-btn-primary {
+      background: var(--site-accent);
+      border-color: var(--site-accent);
+      color: var(--site-on-accent);
+      min-width: 76px;
+    }
+
+    .mlm-btn-primary:hover:not(:disabled) {
+      color: var(--site-on-accent);
+      filter: brightness(1.06);
+    }
+
+    .mlm-btn:focus-visible,
+    .mlm-part-btn:focus-visible,
+    .mlm-range:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: 2px;
+    }
+
+    .mlm-scrubber-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    .mlm-range {
+      width: 100%;
+      min-width: 0;
+      height: 24px;
+      margin: 0;
+      accent-color: var(--site-accent);
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .mlm-time {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      color: var(--site-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Interactive rounds + temperature sliders */
+    .mlm-try-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 20px;
+      padding-top: 8px;
+      border-top: 1px solid var(--site-line);
+      min-width: 0;
+    }
+
+    .mlm-slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mlm-try-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-slider-val {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-accent);
+      background: var(--site-accent-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Phone fit (<= 640px, including 375px and 390x844) */
+    @media (max-width: 640px) {
+      .mlm-page {
+        padding-top: 8px;
+        padding-bottom: 10px;
+        gap: 6px;
+        min-height: 0;
+      }
+      .mlm-head {
+        gap: 5px 10px;
+      }
+      .mlm-part-btn {
+        padding: 5px 8px;
+        font-size: 11.5px;
+      }
+      .mlm-formula-card {
+        padding: 7px 10px;
+        gap: 5px 8px;
+      }
+      .mlm-formula {
+        font-size: 12px;
+        gap: 3px 4px;
+      }
+      .mlm-vals {
+        width: 100%;
+        gap: 4px 5px;
+        font-size: 11px;
+      }
+      .mlm-val-chip {
+        padding: 2px 6px;
+        font-size: 11px;
+      }
+      .mlm-caption-row {
+        min-height: 22px;
+        gap: 2px 8px;
+      }
+      .mlm-caption {
+        font-size: 13.5px;
+        line-height: 1.3;
+      }
+      .mlm-stage-top {
+        padding: 5px 10px;
+        min-height: 32px;
+        gap: 4px 8px;
+      }
+      .mlm-meter-wrap {
+        flex: 1 1 auto;
+        gap: 6px;
+      }
+      .mlm-meter-label,
+      .mlm-meter-num {
+        font-size: 11px;
+      }
+      .mlm-legend {
+        margin-left: 0;
+        gap: 4px 9px;
+      }
+      .mlm-svg-box {
+        height: 366px;
+        flex: 0 0 366px;
+      }
+      .mlm-controls {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .mlm-controls-main {
+        gap: 6px 8px;
+      }
+      .mlm-btn {
+        height: 32px;
+        padding: 0 9px;
+        font-size: 11.5px;
+      }
+      .mlm-btn-primary {
+        min-width: 68px;
+      }
+      .mlm-scrubber-wrap {
+        flex: 1 1 100%;
+      }
+      .mlm-try-row {
+        grid-template-columns: 1fr;
+        gap: 5px;
+        padding-top: 6px;
+      }
+      .mlm-try-label {
+        font-size: 11.5px;
+        min-width: 52px;
+      }
+      .mlm-slider-val {
+        font-size: 11px;
+        padding: 2px 7px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mlm-meter-fill,
+      .mlm-part-btn,
+      .mlm-btn {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="mlm-page">
+    <header class="mlm-head">
+      <div class="mlm-title-group">
+        <h1 class="mlm-title">Gradient Boosting</h1>
+        <span class="mlm-badge">Example data &middot; 40 days &middot; 30 rounds</span>
+      </div>
+      <div class="mlm-parts" role="group" aria-label="Jump to section">
+        <button type="button" class="mlm-part-btn" id="part-btn-1" aria-pressed="true">1 &middot; Round 1</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-2" aria-pressed="false">2 &middot; Rounds 2&ndash;3</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-3" aria-pressed="false">3 &middot; Up to 30</button>
+      </div>
+    </header>
+
+    <section class="mlm-formula-card" aria-label="Boosting update formula">
+      <div class="mlm-formula" id="formula-display">
+        <span class="mlm-eq-lhs">new guess</span>
+        <span class="mlm-eq-op">=</span>
+        <span class="mlm-eq-old">old guess</span>
+        <span class="mlm-eq-op">+</span>
+        <span class="mlm-eq-lr">0.5</span>
+        <span class="mlm-eq-op">&times;</span>
+        <span class="mlm-eq-tree">small tree</span>
+      </div>
+      <div class="mlm-vals" id="formula-vals" aria-live="off">
+        <span class="mlm-val-chip"><span class="mlm-val-k-meta" id="val-round">R0</span><span class="mlm-val-num" id="val-temp">29&deg;C</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k-old">old</span><span class="mlm-val-num" id="val-old">61.5</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k-tree">0.5&times;tree</span><span class="mlm-val-num" id="val-tree">+0.0</span></span>
+        <span class="mlm-val-chip is-answer"><span class="mlm-val-k-new">new</span><span>=</span><span class="mlm-val-num" id="val-new">61.5</span></span>
+      </div>
+    </section>
+
+    <div class="mlm-caption-row">
+      <p class="mlm-caption" id="caption" aria-live="polite">A forest votes side by side. Boosting starts flat at 61.5 cups.</p>
+      <span class="mlm-step-meta" id="step-meta">Step 1/12</span>
+    </div>
+
+    <section class="mlm-stage" aria-label="Gradient boosting step-by-step chart">
+      <div class="mlm-stage-top">
+        <div class="mlm-meter-wrap">
+          <span class="mlm-meter-label">Total miss</span>
+          <div class="mlm-meter-track" role="progressbar" aria-label="Total squared miss" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="miss-bar">
+            <div class="mlm-meter-fill" id="miss-fill"></div>
+          </div>
+          <span class="mlm-meter-num" id="miss-num">&mdash;</span>
+        </div>
+        <div class="mlm-legend" aria-hidden="true">
+          <span class="mlm-legend-item is-pos"><span class="mlm-legend-bar"></span>Too low</span>
+          <span class="mlm-legend-item is-neg"><span class="mlm-legend-bar is-neg"></span>Too high</span>
+          <span class="mlm-legend-item is-line"><span class="mlm-legend-dash"></span>Guess</span>
+        </div>
+      </div>
+      <div class="mlm-svg-box" id="svg-box">
+        <svg id="scene" role="img" aria-label="Temperature versus cups sold above, and residual miss bars fitted by one-question trees below"></svg>
+      </div>
+    </section>
+
+    <section class="mlm-controls" aria-label="Playback and exploration controls">
+      <div class="mlm-controls-main">
+        <div class="mlm-btns">
+          <button type="button" class="mlm-btn" id="btn-prev" aria-label="Previous step">&larr; Prev</button>
+          <button type="button" class="mlm-btn mlm-btn-primary" id="btn-play">Play</button>
+          <button type="button" class="mlm-btn" id="btn-next" aria-label="Next step">Next &rarr;</button>
+          <button type="button" class="mlm-btn" id="btn-restart" aria-label="Restart">Restart</button>
+        </div>
+        <div class="mlm-scrubber-wrap">
+          <label class="mlm-sr" for="scrubber">Timeline position</label>
+          <input class="mlm-range" id="scrubber" type="range" min="0" max="38" step="0.05" value="0">
+          <span class="mlm-time" id="time-label">0.0 / 38.0s</span>
+        </div>
+      </div>
+
+      <div class="mlm-try-row" id="try-row">
+        <div class="mlm-slider-group">
+          <label class="mlm-try-label" for="round-slider">Rounds</label>
+          <input class="mlm-range" id="round-slider" type="range" min="0" max="30" step="1" value="0">
+          <span class="mlm-slider-val" id="round-val">0 / 30</span>
+        </div>
+        <div class="mlm-slider-group">
+          <label class="mlm-try-label" for="temp-slider">Temp</label>
+          <input class="mlm-range" id="temp-slider" type="range" min="14" max="36" step="0.2" value="29">
+          <span class="mlm-slider-val" id="temp-val">29.0&deg;C</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ------------------------------------------------------------------
+    // 1. Exact same 40 lemonade stall days as linear-logistic.html,
+    //    decision-tree.html, and random-forest.html
+    // ------------------------------------------------------------------
+    var STOCK = 70;
+    var RAW_DAYS = [
+      { id: 'd01', temp: 14.0, cups: 14 },
+      { id: 'd02', temp: 14.8, cups: 11 },
+      { id: 'd03', temp: 15.5, cups: 22 },
+      { id: 'd04', temp: 16.2, cups: 18 },
+      { id: 'd05', temp: 16.9, cups: 27 },
+      { id: 'd06', temp: 17.4, cups: 23 },
+      { id: 'd07', temp: 18.0, cups: 31 },
+      { id: 'd08', temp: 18.6, cups: 26 },
+      { id: 'd09', temp: 19.3, cups: 38 },
+      { id: 'd10', temp: 19.8, cups: 32 },
+      { id: 'd11', temp: 20.5, cups: 42 },
+      { id: 'd12', temp: 21.1, cups: 36 },
+      { id: 'd13', temp: 21.7, cups: 48 },
+      { id: 'd14', temp: 22.3, cups: 44 },
+      { id: 'd15', temp: 22.8, cups: 52 },
+      { id: 'd16', temp: 23.4, cups: 46 },
+      { id: 'd17', temp: 23.9, cups: 57 },
+      { id: 'd18', temp: 24.4, cups: 54 },
+      { id: 'd19', temp: 24.9, cups: 63 },
+      { id: 'd20', temp: 25.4, cups: 72 },
+      { id: 'd21', temp: 25.8, cups: 58 },
+      { id: 'd22', temp: 26.2, cups: 66 },
+      { id: 'd23', temp: 26.6, cups: 75 },
+      { id: 'd24', temp: 27.0, cups: 64 },
+      { id: 'd25', temp: 27.4, cups: 74 },
+      { id: 'd26', temp: 27.9, cups: 79 },
+      { id: 'd27', temp: 28.3, cups: 68 },
+      { id: 'd28', temp: 28.8, cups: 83 },
+      { id: 'd29', temp: 29.2, cups: 77 },
+      { id: 'd30', temp: 29.8, cups: 86 },
+      { id: 'd31', temp: 30.4, cups: 81 },
+      { id: 'd32', temp: 31.0, cups: 92 },
+      { id: 'd33', temp: 31.6, cups: 87 },
+      { id: 'd34', temp: 32.2, cups: 98 },
+      { id: 'd35', temp: 32.7, cups: 91 },
+      { id: 'd36', temp: 33.3, cups: 103 },
+      { id: 'd37', temp: 33.9, cups: 96 },
+      { id: 'd38', temp: 34.5, cups: 108 },
+      { id: 'd39', temp: 35.1, cups: 104 },
+      { id: 'd40', temp: 35.8, cups: 114 }
+    ];
+
+    var DAYS = RAW_DAYS.map(function (d) {
+      return {
+        id: d.id,
+        temp: d.temp,
+        cups: d.cups,
+        soldOut: d.cups >= STOCK ? 1 : 0
+      };
+    });
+
+    var LR = 0.5;
+    var MAX_ROUNDS = 30;
+    var DEFAULT_TEMP = 29.0;
+
+    // Plot domains
+    var X_MIN = 12;
+    var X_MAX = 38;
+    var CUPS_MIN = 0;
+    var CUPS_MAX = 125;
+    var RES_MIN = -60;
+    var RES_MAX = 60;
+
+    // ------------------------------------------------------------------
+    // 2. Exact gradient boosting with exhaustive best-stump search
+    // ------------------------------------------------------------------
+    function meanArr(arr) {
+      var s = 0;
+      for (var i = 0; i < arr.length; i++) s += arr[i];
+      return arr.length ? s / arr.length : 0;
+    }
+
+    function sumSq(arr) {
+      var s = 0;
+      for (var i = 0; i < arr.length; i++) s += arr[i] * arr[i];
+      return s;
+    }
+
+    function findBestStump(rows, residuals) {
+      var temps = rows.map(function (r) { return r.temp; }).sort(function (a, b) { return a - b; });
+      var uniq = [];
+      for (var i = 0; i < temps.length; i++) {
+        if (i === 0 || temps[i] !== temps[i - 1]) uniq.push(temps[i]);
+      }
+
+      var best = null;
+      for (var j = 0; j < uniq.length - 1; j++) {
+        var mid = (uniq[j] + uniq[j + 1]) / 2;
+        var sumL = 0;
+        var sumR = 0;
+        var nL = 0;
+        var nR = 0;
+        for (var k = 0; k < rows.length; k++) {
+          if (rows[k].temp <= mid) {
+            sumL += residuals[k];
+            nL += 1;
+          } else {
+            sumR += residuals[k];
+            nR += 1;
+          }
+        }
+        if (nL === 0 || nR === 0) continue;
+        var mL = sumL / nL;
+        var mR = sumR / nR;
+        var sse = 0;
+        for (var m = 0; m < rows.length; m++) {
+          var diff = residuals[m] - (rows[m].temp <= mid ? mL : mR);
+          sse += diff * diff;
+        }
+        if (!best || sse < best.stumpSSE - 1e-12) {
+          best = {
+            threshold: mid,
+            leftMean: mL,
+            rightMean: mR,
+            leftCount: nL,
+            rightCount: nR,
+            stumpSSE: sse
+          };
+        }
+      }
+      return best;
+    }
+
+    var BASE_PRED = meanArr(DAYS.map(function (d) { return d.cups; }));
+    var ROUNDS = [];
+
+    (function buildBoosting() {
+      var preds0 = DAYS.map(function () { return BASE_PRED; });
+      var res0 = DAYS.map(function (d, i) { return d.cups - preds0[i]; });
+      var sse0 = sumSq(res0);
+
+      ROUNDS.push({
+        r: 0,
+        threshold: null,
+        leftMean: 0,
+        rightMean: 0,
+        leftCount: DAYS.length,
+        rightCount: 0,
+        stumpSSE: sse0,
+        oldPreds: preds0.slice(),
+        newPreds: preds0.slice(),
+        oldRes: res0.slice(),
+        newRes: res0.slice(),
+        oldSSE: sse0,
+        newSSE: sse0
+      });
+
+      var curPreds = preds0.slice();
+      var curRes = res0.slice();
+      var curSSE = sse0;
+
+      for (var r = 1; r <= MAX_ROUNDS; r++) {
+        var stump = findBestStump(DAYS, curRes);
+        var nextPreds = [];
+        var nextRes = [];
+        for (var i = 0; i < DAYS.length; i++) {
+          var treeVal = DAYS[i].temp <= stump.threshold ? stump.leftMean : stump.rightMean;
+          var pNew = curPreds[i] + LR * treeVal;
+          nextPreds.push(pNew);
+          nextRes.push(DAYS[i].cups - pNew);
+        }
+        var nextSSE = sumSq(nextRes);
+        ROUNDS.push({
+          r: r,
+          threshold: stump.threshold,
+          leftMean: stump.leftMean,
+          rightMean: stump.rightMean,
+          leftCount: stump.leftCount,
+          rightCount: stump.rightCount,
+          stumpSSE: stump.stumpSSE,
+          oldPreds: curPreds.slice(),
+          newPreds: nextPreds.slice(),
+          oldRes: curRes.slice(),
+          newRes: nextRes.slice(),
+          oldSSE: curSSE,
+          newSSE: nextSSE
+        });
+        curPreds = nextPreds;
+        curRes = nextRes;
+        curSSE = nextSSE;
+      }
+    })();
+
+    var SSE_START = ROUNDS[0].newSSE;
+    var SSE_FINAL = ROUNDS[MAX_ROUNDS].newSSE;
+
+    function stumpValue(rec, temp) {
+      if (!rec || rec.threshold === null) return 0;
+      return temp <= rec.threshold ? rec.leftMean : rec.rightMean;
+    }
+
+    function evalModelAtRound(roundIdx, temp) {
+      var rClamped = clampInt(roundIdx, 0, MAX_ROUNDS);
+      var val = BASE_PRED;
+      for (var k = 1; k <= rClamped; k++) {
+        val += LR * stumpValue(ROUNDS[k], temp);
+      }
+      return val;
+    }
+
+    function collectThresholds(maxRound) {
+      var list = [];
+      for (var k = 1; k <= maxRound; k++) {
+        var th = ROUNDS[k].threshold;
+        if (th !== null) list.push(th);
+      }
+      list.sort(function (a, b) { return a - b; });
+      var uniq = [];
+      for (var i = 0; i < list.length; i++) {
+        if (i === 0 || Math.abs(list[i] - list[i - 1]) > 1e-9) {
+          uniq.push(list[i]);
+        }
+      }
+      return uniq;
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Timeline (12 short plain steps, pure function of t)
+    // ------------------------------------------------------------------
+    var STEPS = [
+      { id: 'intro_flat', part: 1, start: 0.0,  end: 3.0,  caption: 'A forest votes side by side. Boosting starts flat at 61.5 cups.' },
+      { id: 'r1_bars',    part: 1, start: 3.0,  end: 5.5,  caption: 'Each bar shows how far a day missed the flat guess.' },
+      { id: 'r1_drop',    part: 1, start: 5.5,  end: 8.0,  caption: 'Drop those bars into their own small chart.' },
+      { id: 'r1_fit',     part: 1, start: 8.0,  end: 11.0, caption: 'Fit one tiny tree to the bars by least squared error.' },
+      { id: 'r1_slice',   part: 1, start: 11.0, end: 14.0, caption: 'Add half of it (0.5) to the line. It becomes a step.' },
+      { id: 'r1_shrink',  part: 1, start: 14.0, end: 16.5, caption: 'The miss bars shrink. Round 1 is done.' },
+      { id: 'r2_fit',     part: 2, start: 16.5, end: 19.5, caption: 'Round 2: fit a new tiny tree to what is still wrong.' },
+      { id: 'r2_add',     part: 2, start: 19.5, end: 22.5, caption: 'Add 0.5 of tree 2. The step splits and bars shrink.' },
+      { id: 'r3_fit',     part: 2, start: 22.5, end: 25.5, caption: 'Round 3: fix the leftover misses with one more cut.' },
+      { id: 'r3_add',     part: 2, start: 25.5, end: 28.5, caption: 'Add 0.5 of tree 3. The steps hug the dots closer.' },
+      { id: 'fast_run',   part: 3, start: 28.5, end: 35.5, caption: 'Rounds 4 to 30: repeat fast. Watch the miss meter drop.' },
+      { id: 'explore',    part: 3, start: 35.5, end: 38.0, caption: 'Drag Rounds or Temp to check any step live.' }
+    ];
+    var DURATION = STEPS[STEPS.length - 1].end; // 38.0
+
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    function clampInt(v, lo, hi) {
+      var n = Math.round(v);
+      return n < lo ? lo : (n > hi ? hi : n);
+    }
+
+    function lerp(a, b, u) {
+      return a + (b - a) * u;
+    }
+
+    function progress(t, a, b) {
+      return clamp((t - a) / (b - a), 0, 1);
+    }
+
+    function easeOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      var inv = 1 - x;
+      return 1 - inv * inv * inv;
+    }
+
+    function easeInOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+
+    function findStep(t) {
+      for (var i = 0; i < STEPS.length; i++) {
+        if (t < STEPS[i].end || i === STEPS.length - 1) {
+          return { step: STEPS[i], index: i };
+        }
+      }
+      return { step: STEPS[0], index: 0 };
+    }
+
+    function fmtNum(v, decimals) {
+      var d = decimals === undefined ? 1 : decimals;
+      var rounded = Number(v.toFixed(d));
+      if (Object.is(rounded, -0) || Math.abs(rounded) < Math.pow(10, -d) / 2) {
+        return (0).toFixed(d);
+      }
+      return rounded.toFixed(d);
+    }
+
+    function fmtSigned(v, decimals) {
+      var d = decimals === undefined ? 1 : decimals;
+      var rounded = Number(v.toFixed(d));
+      if (Object.is(rounded, -0) || Math.abs(rounded) < Math.pow(10, -d) / 2) {
+        return '+' + (0).toFixed(d);
+      }
+      return (rounded > 0 ? '+' : '\u2212') + Math.abs(rounded).toFixed(d);
+    }
+
+    function fmtCut(val) {
+      return (Math.floor(val * 10 + 0.5 + 1e-9) / 10).toFixed(1);
+    }
+
+    function fmtSSE(val) {
+      return Math.round(val).toLocaleString('en-US');
+    }
+
+    function getTheme() {
+      var explicit = document.documentElement.getAttribute('data-theme');
+      if (explicit === 'dark' || explicit === 'light') return explicit;
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
+      return 'light';
+    }
+
+    function isReducedMotion() {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Compute pure rendering state for time t (+ optional user overrides)
+    // ------------------------------------------------------------------
+    function computeState(rawT, userRound, userTemp) {
+      var t = clamp(rawT, 0, DURATION);
+      var found = findStep(t);
+      var step = found.step;
+      var probeTemp = userTemp !== null ? clamp(userTemp, 14, 36) : DEFAULT_TEMP;
+
+      // Direct round inspection when the user drags the Rounds slider
+      if (userRound !== null) {
+        var ur = clampInt(userRound, 0, MAX_ROUNDS);
+        var urec = ROUNDS[ur];
+        var oldG = ur === 0 ? BASE_PRED : evalModelAtRound(ur - 1, probeTemp);
+        var treeV = ur === 0 ? 0 : stumpValue(urec, probeTemp);
+        var contrib = LR * treeV;
+        var newG = oldG + contrib;
+        return {
+          t: t,
+          step: step,
+          stepIndex: found.index,
+          part: ur <= 1 ? 1 : (ur <= 3 ? 2 : 3),
+          caption: ur === 0
+            ? 'Round 0: flat average guess of 61.5 cups. Drag Rounds right to boost.'
+            : ('Round ' + ur + ': add 0.5 of tree ' + ur + ' to cut remaining misses.'),
+          manualRound: true,
+          activeRound: ur,
+          displayRound: ur,
+          blendAdd: ur === 0 ? 0 : 1,
+          dotsAlpha: 1,
+          lineAlpha: 1,
+          topBarsAlpha: 1,
+          topBarUseNew: true,
+          dropU: 1,
+          botBarsAlpha: 1,
+          botBarShrinkU: 0,
+          botBarUseRound: ur,
+          botPromptAlpha: 0,
+          stumpAlpha: ur > 0 ? 1 : 0,
+          sliceU: ur > 0 ? 1 : 0,
+          botRightNote: ur > 0 ? ('cut \u2264 ' + fmtCut(urec.threshold) + '\u00b0?') : 'initial bars',
+          topRightNote: ur === 0 ? 'Flat avg: 61.5' : ('Round ' + ur + ' of 30'),
+          sse: urec.newSSE,
+          probeVisible: true,
+          probeTemp: probeTemp,
+          oldGuess: oldG,
+          treeVal: treeV,
+          contribution: contrib,
+          newGuess: newG
+        };
+      }
+
+      // Timeline-driven state
+      var activeRound = 0;
+      var displayRound = 0;
+      var blendAdd = 0;
+      var dotsAlpha = 1;
+      var lineAlpha = 1;
+      var topBarsAlpha = 0;
+      var topBarUseNew = false;
+      var dropU = 0;
+      var botBarsAlpha = 0;
+      var botBarShrinkU = 0;
+      var botBarUseRound = 0;
+      var botPromptAlpha = 0;
+      var stumpAlpha = 0;
+      var sliceU = 0;
+      var botRightNote = '';
+      var topRightNote = 'Flat avg: 61.5';
+      var sse = SSE_START;
+      var probeVisible = false;
+
+      if (t < 3.0) {
+        // Step 1: intro_flat
+        dotsAlpha = easeOutCubic(progress(t, 0.0, 1.0));
+        lineAlpha = easeOutCubic(progress(t, 0.7, 1.9));
+        botPromptAlpha = easeOutCubic(progress(t, 0.5, 1.2));
+        activeRound = 0;
+        displayRound = 0;
+        sse = SSE_START;
+      } else if (t < 5.5) {
+        // Step 2: r1_bars
+        topBarsAlpha = easeOutCubic(progress(t, 3.0, 4.3));
+        botPromptAlpha = 1;
+        activeRound = 0;
+        displayRound = 0;
+        sse = SSE_START;
+      } else if (t < 8.0) {
+        // Step 3: r1_drop
+        topBarsAlpha = 1;
+        dropU = easeInOutCubic(progress(t, 5.5, 7.3));
+        botBarsAlpha = dropU > 0.02 ? 1 : 0;
+        botPromptAlpha = 1 - easeOutCubic(progress(t, 5.5, 6.2));
+        botRightNote = dropU > 0.65 ? '40 miss bars' : '';
+        activeRound = 0;
+        displayRound = 0;
+        sse = SSE_START;
+      } else if (t < 11.0) {
+        // Step 4: r1_fit
+        topBarsAlpha = 1;
+        dropU = 1;
+        botBarsAlpha = 1;
+        botBarUseRound = 1;
+        stumpAlpha = easeOutCubic(progress(t, 8.2, 9.7));
+        sliceU = 0;
+        activeRound = 1;
+        displayRound = 0;
+        topRightNote = 'Round 1 / 30';
+        botRightNote = 'cut \u2264 ' + fmtCut(ROUNDS[1].threshold) + '\u00b0?';
+        sse = SSE_START;
+      } else if (t < 14.0) {
+        // Step 5: r1_slice
+        topBarsAlpha = 1;
+        dropU = 1;
+        botBarsAlpha = 1;
+        botBarUseRound = 1;
+        stumpAlpha = 1;
+        sliceU = easeInOutCubic(progress(t, 11.2, 12.6));
+        blendAdd = easeInOutCubic(progress(t, 11.9, 13.5));
+        activeRound = 1;
+        displayRound = 1;
+        topRightNote = 'Round 1 / 30';
+        botRightNote = '0.5\u00d7 slice added';
+        sse = lerp(ROUNDS[1].oldSSE, ROUNDS[1].newSSE, blendAdd);
+      } else if (t < 16.5) {
+        // Step 6: r1_shrink
+        topBarsAlpha = 1;
+        topBarUseNew = true;
+        dropU = 1;
+        botBarsAlpha = 1;
+        botBarUseRound = 1;
+        stumpAlpha = 1;
+        sliceU = 1;
+        blendAdd = 1;
+        botBarShrinkU = easeInOutCubic(progress(t, 14.2, 15.8));
+        activeRound = 1;
+        displayRound = 1;
+        topRightNote = 'Round 1 / 30';
+        botRightNote = 'bars shrink';
+        sse = ROUNDS[1].newSSE;
+      } else if (t < 19.5) {
+        // Step 7: r2_fit
+        topBarsAlpha = 1;
+        topBarUseNew = false;
+        dropU = 1;
+        botBarsAlpha = 1;
+        botBarUseRound = 2;
+        stumpAlpha = easeOutCubic(progress(t, 16.8, 18.2));
+        sliceU = 0;
+        blendAdd = 0;
+        activeRound = 2;
+        displayRound = 1;
+        topRightNote = 'Round 2 / 30';
+        botRightNote = 'cut \u2264 ' + fmtCut(ROUNDS[2].threshold) + '\u00b0?';
+        sse = ROUNDS[2].oldSSE;
+      } else if (t < 22.5) {
+        // Step 8: r2_add
+        topBarsAlpha = 1;
+        dropU = 1;
+        botBarsAlpha = 1;
+        botBarUseRound = 2;
+        stumpAlpha = 1;
+        sliceU = easeInOutCubic(progress(t, 19.6, 20.6));
+        blendAdd = easeInOutCubic(progress(t, 20.0, 21.3));
+        topBarUseNew = blendAdd >= 0.99;
+        botBarShrinkU = easeInOutCubic(progress(t, 21.0, 22.2));
+        activeRound = 2;
+        displayRound = 2;
+        topRightNote = 'Round 2 / 30';
+        botRightNote = blendAdd > 0.7 ? 'bars shrink' : '0.5\u00d7 slice added';
+        sse = lerp(ROUNDS[2].oldSSE, ROUNDS[2].newSSE, blendAdd);
+      } else if (t < 25.5) {
+        // Step 9: r3_fit
+        topBarsAlpha = 1;
+        dropU = 1;
+        botBarsAlpha = 1;
+        botBarUseRound = 3;
+        stumpAlpha = easeOutCubic(progress(t, 22.8, 24.2));
+        sliceU = 0;
+        blendAdd = 0;
+        activeRound = 3;
+        displayRound = 2;
+        topRightNote = 'Round 3 / 30';
+        botRightNote = 'cut \u2264 ' + fmtCut(ROUNDS[3].threshold) + '\u00b0?';
+        sse = ROUNDS[3].oldSSE;
+      } else if (t < 28.5) {
+        // Step 10: r3_add
+        topBarsAlpha = 1;
+        dropU = 1;
+        botBarsAlpha = 1;
+        botBarUseRound = 3;
+        stumpAlpha = 1;
+        sliceU = easeInOutCubic(progress(t, 25.6, 26.6));
+        blendAdd = easeInOutCubic(progress(t, 26.0, 27.3));
+        topBarUseNew = blendAdd >= 0.99;
+        botBarShrinkU = easeInOutCubic(progress(t, 27.0, 28.2));
+        activeRound = 3;
+        displayRound = 3;
+        topRightNote = 'Round 3 / 30';
+        botRightNote = blendAdd > 0.7 ? 'bars shrink' : '0.5\u00d7 slice added';
+        sse = lerp(ROUNDS[3].oldSSE, ROUNDS[3].newSSE, blendAdd);
+      } else if (t < 35.5) {
+        // Step 11: fast_run (rounds 4 -> 30)
+        var uFast = progress(t, 28.5, 35.3);
+        var fastR = clampInt(3 + Math.floor(uFast * (MAX_ROUNDS - 3) + 1e-6), 3, MAX_ROUNDS);
+        topBarsAlpha = 1;
+        topBarUseNew = true;
+        dropU = 1;
+        botBarsAlpha = 1;
+        botBarUseRound = fastR;
+        stumpAlpha = 1;
+        sliceU = 1;
+        blendAdd = 1;
+        botBarShrinkU = 0;
+        activeRound = fastR;
+        displayRound = fastR;
+        topRightNote = 'Round ' + fastR + ' / 30';
+        botRightNote = 'cut \u2264 ' + fmtCut(ROUNDS[fastR].threshold) + '\u00b0?';
+        sse = ROUNDS[fastR].newSSE;
+      } else {
+        // Step 12: explore
+        topBarsAlpha = 1;
+        topBarUseNew = true;
+        dropU = 1;
+        botBarsAlpha = 1;
+        botBarUseRound = MAX_ROUNDS;
+        stumpAlpha = 1;
+        sliceU = 1;
+        blendAdd = 1;
+        botBarShrinkU = 0;
+        activeRound = MAX_ROUNDS;
+        displayRound = MAX_ROUNDS;
+        topRightNote = 'Round 30 / 30';
+        botRightNote = 'cut \u2264 ' + fmtCut(ROUNDS[MAX_ROUNDS].threshold) + '\u00b0?';
+        sse = ROUNDS[MAX_ROUNDS].newSSE;
+        probeVisible = true;
+      }
+
+      if (userTemp !== null) {
+        probeVisible = true;
+      }
+
+      var oldGuess = activeRound === 0 ? BASE_PRED : evalModelAtRound(activeRound - 1, probeTemp);
+      var treeVal = activeRound === 0 ? 0 : stumpValue(ROUNDS[activeRound], probeTemp);
+      var contribution = LR * treeVal;
+      var newGuess = oldGuess + contribution;
+
+      return {
+        t: t,
+        step: step,
+        stepIndex: found.index,
+        part: step.part,
+        caption: step.caption,
+        manualRound: false,
+        activeRound: activeRound,
+        displayRound: displayRound,
+        blendAdd: blendAdd,
+        dotsAlpha: dotsAlpha,
+        lineAlpha: lineAlpha,
+        topBarsAlpha: topBarsAlpha,
+        topBarUseNew: topBarUseNew,
+        dropU: dropU,
+        botBarsAlpha: botBarsAlpha,
+        botBarShrinkU: botBarShrinkU,
+        botBarUseRound: botBarUseRound,
+        botPromptAlpha: botPromptAlpha,
+        stumpAlpha: stumpAlpha,
+        sliceU: sliceU,
+        botRightNote: botRightNote,
+        topRightNote: topRightNote,
+        sse: sse,
+        probeVisible: probeVisible,
+        probeTemp: probeTemp,
+        oldGuess: oldGuess,
+        treeVal: treeVal,
+        contribution: contribution,
+        newGuess: newGuess
+      };
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Persistent SVG setup (top chart + bottom residual chart)
+    // ------------------------------------------------------------------
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs, parent) {
+      var el = document.createElementNS(SVG_NS, tag);
+      if (attrs) {
+        var keys = Object.keys(attrs);
+        for (var i = 0; i < keys.length; i++) {
+          el.setAttribute(keys[i], String(attrs[keys[i]]));
+        }
+      }
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+
+    var svg = document.getElementById('scene');
+    var svgBox = document.getElementById('svg-box');
+
+    var valRound = document.getElementById('val-round');
+    var valTemp = document.getElementById('val-temp');
+    var valOld = document.getElementById('val-old');
+    var valTree = document.getElementById('val-tree');
+    var valNew = document.getElementById('val-new');
+
+    var captionEl = document.getElementById('caption');
+    var stepMetaEl = document.getElementById('step-meta');
+    var missBar = document.getElementById('miss-bar');
+    var missFill = document.getElementById('miss-fill');
+    var missNum = document.getElementById('miss-num');
+
+    var partBtn1 = document.getElementById('part-btn-1');
+    var partBtn2 = document.getElementById('part-btn-2');
+    var partBtn3 = document.getElementById('part-btn-3');
+    var btnPrev = document.getElementById('btn-prev');
+    var btnPlay = document.getElementById('btn-play');
+    var btnNext = document.getElementById('btn-next');
+    var btnRestart = document.getElementById('btn-restart');
+    var scrubber = document.getElementById('scrubber');
+    var timeLabel = document.getElementById('time-label');
+    var roundSlider = document.getElementById('round-slider');
+    var roundVal = document.getElementById('round-val');
+    var tempSlider = document.getElementById('temp-slider');
+    var tempVal = document.getElementById('temp-val');
+
+    var defs = svgEl('defs', null, svg);
+    var topClip = svgEl('clipPath', { id: 'top-clip' }, defs);
+    var topClipRect = svgEl('rect', { x: 0, y: 0, width: 100, height: 100 }, topClip);
+    var botClip = svgEl('clipPath', { id: 'bot-clip' }, defs);
+    var botClipRect = svgEl('rect', { x: 0, y: 0, width: 100, height: 100 }, botClip);
+
+    // Background grids & axes
+    var gridLayer = svgEl('g', { id: 'grid-layer' }, svg);
+    var axesLayer = svgEl('g', { id: 'axes-layer' }, svg);
+
+    // Top chart titles & baseline
+    var topTitle = svgEl('text', {
+      id: 'top-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'start'
+    }, axesLayer);
+    topTitle.textContent = 'Cups sold';
+
+    var topNote = svgEl('text', {
+      id: 'top-note',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'end'
+    }, axesLayer);
+
+    // Bottom chart titles & baseline
+    var botTitle = svgEl('text', {
+      id: 'bot-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'start'
+    }, axesLayer);
+    botTitle.textContent = 'Misses (bars)';
+
+    var botNote = svgEl('text', {
+      id: 'bot-note',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-accent)',
+      'text-anchor': 'end'
+    }, axesLayer);
+
+    var topXAxis = svgEl('line', { stroke: 'var(--mlb-axis)', 'stroke-width': 1.2 }, axesLayer);
+    var topYAxis = svgEl('line', { stroke: 'var(--mlb-axis)', 'stroke-width': 1.2 }, axesLayer);
+    var botZeroLine = svgEl('line', { stroke: 'var(--mlb-axis)', 'stroke-width': 1.3 }, axesLayer);
+    var botBottomAxis = svgEl('line', { stroke: 'var(--mlb-axis)', 'stroke-width': 1.1 }, axesLayer);
+    var botYAxis = svgEl('line', { stroke: 'var(--mlb-axis)', 'stroke-width': 1.2 }, axesLayer);
+
+    var xAxisTitle = svgEl('text', {
+      id: 'x-axis-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11.5,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'middle'
+    }, axesLayer);
+    xAxisTitle.textContent = 'Temperature (\u00b0C)';
+
+    // Reusable ticks
+    var xTickVals = [15, 20, 25, 30, 35];
+    var xTickEls = xTickVals.map(function (v) {
+      var topG = svgEl('line', { stroke: 'var(--mlb-grid)', 'stroke-width': 1 }, gridLayer);
+      var botG = svgEl('line', { stroke: 'var(--mlb-grid)', 'stroke-width': 1 }, gridLayer);
+      var lbl = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'middle'
+      }, axesLayer);
+      lbl.textContent = v + '\u00b0';
+      return { val: v, topG: topG, botG: botG, lbl: lbl };
+    });
+
+    var yTopVals = [0, 30, 60, 90, 120];
+    var yTopEls = yTopVals.map(function (v) {
+      var g = svgEl('line', { stroke: 'var(--mlb-grid)', 'stroke-width': 1 }, gridLayer);
+      var lbl = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, axesLayer);
+      lbl.textContent = String(v);
+      return { val: v, line: g, lbl: lbl };
+    });
+
+    var yBotVals = [-50, 0, 50];
+    var yBotEls = yBotVals.map(function (v) {
+      var g = svgEl('line', {
+        stroke: v === 0 ? 'var(--mlb-axis)' : 'var(--mlb-grid)',
+        'stroke-width': v === 0 ? 1.2 : 1,
+        'stroke-dasharray': v === 0 ? '4 4' : ''
+      }, gridLayer);
+      var lbl = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, axesLayer);
+      lbl.textContent = v > 0 ? ('+' + v) : String(v);
+      return { val: v, line: g, lbl: lbl };
+    });
+
+    // Bottom prompt pill (shown before bars drop)
+    var botPromptLayer = svgEl('g', { id: 'bot-prompt-layer' }, svg);
+    var botPromptBg = svgEl('rect', {
+      rx: 7,
+      ry: 7,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-line)',
+      'stroke-width': 1
+    }, botPromptLayer);
+    var botPromptText = svgEl('text', {
+      id: 'bot-prompt-text',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11.5,
+      'font-weight': 500,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'middle'
+    }, botPromptLayer);
+    botPromptText.textContent = 'Miss bars drop here next';
+
+    // Top residual bars
+    var topBarsLayer = svgEl('g', { id: 'top-bars-layer', 'clip-path': 'url(#top-clip)' }, svg);
+    var topBarNodes = DAYS.map(function (d) {
+      return svgEl('line', {
+        class: 'top-bar',
+        'data-id': d.id,
+        'stroke-width': 2.2,
+        'stroke-linecap': 'round'
+      }, topBarsLayer);
+    });
+
+    // Flying drop bars (no clip path so they glide smoothly across the gap!)
+    var dropBarsLayer = svgEl('g', { id: 'drop-bars-layer' }, svg);
+    var dropBarNodes = DAYS.map(function (d) {
+      return svgEl('line', {
+        class: 'drop-bar',
+        'data-id': d.id,
+        'stroke-width': 3.2,
+        'stroke-linecap': 'round'
+      }, dropBarsLayer);
+    });
+
+    // Bottom residual bars (fixed to baseline 0)
+    var botBarsLayer = svgEl('g', { id: 'bot-bars-layer', 'clip-path': 'url(#bot-clip)' }, svg);
+    var botBarNodes = DAYS.map(function (d) {
+      return svgEl('line', {
+        class: 'bot-bar',
+        'data-id': d.id,
+        'stroke-width': 3.4,
+        'stroke-linecap': 'round'
+      }, botBarsLayer);
+    });
+
+    // Bottom fitted stump layer (vertical cut line + dashed full stump + solid 0.5x slice)
+    var stumpLayer = svgEl('g', { id: 'stump-layer', 'clip-path': 'url(#bot-clip)' }, svg);
+    var stumpSliceFillL = svgEl('rect', { fill: 'var(--mlb-tree-soft)' }, stumpLayer);
+    var stumpSliceFillR = svgEl('rect', { fill: 'var(--mlb-tree-soft)' }, stumpLayer);
+    var stumpCutLine = svgEl('line', {
+      id: 'stump-cut-line',
+      stroke: 'var(--mlb-cut)',
+      'stroke-width': 1.6,
+      'stroke-dasharray': '4 4'
+    }, stumpLayer);
+    var stumpGhostPath = svgEl('path', {
+      id: 'stump-ghost-path',
+      fill: 'none',
+      stroke: 'var(--mlb-tree)',
+      'stroke-width': 2,
+      'stroke-dasharray': '5 4',
+      'stroke-opacity': 0.72
+    }, stumpLayer);
+    var stumpSlicePath = svgEl('path', {
+      id: 'stump-slice-path',
+      fill: 'none',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 3.2,
+      'stroke-linecap': 'square'
+    }, stumpLayer);
+
+    // Bottom stump mean pills (above cut line & bars)
+    var stumpLabelsLayer = svgEl('g', { id: 'stump-labels-layer' }, svg);
+    var stumpLeftBg = svgEl('rect', {
+      id: 'stump-left-bg',
+      rx: 5,
+      ry: 5,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1
+    }, stumpLabelsLayer);
+    var stumpLeftText = svgEl('text', {
+      id: 'stump-left-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-accent)',
+      'text-anchor': 'middle'
+    }, stumpLabelsLayer);
+    var stumpRightBg = svgEl('rect', {
+      id: 'stump-right-bg',
+      rx: 5,
+      ry: 5,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1
+    }, stumpLabelsLayer);
+    var stumpRightText = svgEl('text', {
+      id: 'stump-right-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-accent)',
+      'text-anchor': 'middle'
+    }, stumpLabelsLayer);
+
+    // Top model step line (previous faint reference + active crisp step)
+    var modelLayer = svgEl('g', { id: 'model-layer', 'clip-path': 'url(#top-clip)' }, svg);
+    var prevStepPath = svgEl('path', {
+      id: 'prev-step-path',
+      fill: 'none',
+      stroke: 'var(--mlb-old)',
+      'stroke-width': 1.5,
+      'stroke-dasharray': '4 4',
+      'stroke-opacity': 0.55
+    }, modelLayer);
+    var modelStepPath = svgEl('path', {
+      id: 'model-step-path',
+      fill: 'none',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 3,
+      'stroke-linecap': 'square',
+      'stroke-linejoin': 'miter'
+    }, modelLayer);
+
+    // Persistent 40 dots (exact same DOM nodes forever)
+    var dotsLayer = svgEl('g', { id: 'dots-layer' }, svg);
+    var dotNodes = DAYS.map(function (d) {
+      var c = svgEl('circle', {
+        class: 'dot',
+        'data-id': d.id,
+        r: 4.4,
+        fill: 'var(--mlb-dot)',
+        stroke: 'var(--mlb-dot-stroke)',
+        'stroke-width': 1.1
+      }, dotsLayer);
+      var title = svgEl('title', null, c);
+      title.textContent = 'Day ' + d.id.slice(1) + ': ' + d.temp.toFixed(1) + '\u00b0C, ' + d.cups + ' cups';
+      return c;
+    });
+
+    // Temperature probe layer (vertical line + dot + opaque badge)
+    var probeLayer = svgEl('g', { id: 'probe-layer' }, svg);
+    var probeTopLine = svgEl('line', {
+      id: 'probe-top-line',
+      stroke: 'var(--site-ink)',
+      'stroke-width': 1.3,
+      'stroke-dasharray': '4 4',
+      'stroke-opacity': 0.65
+    }, probeLayer);
+    var probeBotLine = svgEl('line', {
+      id: 'probe-bot-line',
+      stroke: 'var(--site-ink)',
+      'stroke-width': 1.3,
+      'stroke-dasharray': '4 4',
+      'stroke-opacity': 0.65
+    }, probeLayer);
+    var probeHitDot = svgEl('circle', {
+      id: 'probe-hit-dot',
+      r: 6,
+      fill: 'var(--site-accent)',
+      stroke: 'var(--site-surface)',
+      'stroke-width': 2
+    }, probeLayer);
+    var probeXTagBg = svgEl('rect', {
+      id: 'probe-x-tag-bg',
+      rx: 4,
+      ry: 4,
+      fill: 'var(--site-ink)'
+    }, probeLayer);
+    var probeXTag = svgEl('text', {
+      id: 'probe-x-tag',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-surface)',
+      'text-anchor': 'middle'
+    }, probeLayer);
+    var probeBadgeBg = svgEl('rect', {
+      id: 'probe-badge-bg',
+      rx: 7,
+      ry: 7,
+      fill: 'var(--site-ink)'
+    }, probeLayer);
+    var probeBadgeText = svgEl('text', {
+      id: 'probe-badge-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11.5,
+      'font-weight': 600,
+      fill: 'var(--site-surface)',
+      'text-anchor': 'middle'
+    }, probeLayer);
+
+    // ------------------------------------------------------------------
+    // 6. Responsive 1:1 pixel geometry
+    // ------------------------------------------------------------------
+    var geom = {
+      w: 800,
+      h: 380,
+      padL: 52,
+      padR: 22,
+      padT: 26,
+      gap: 34,
+      padB: 40,
+      plotW: 726,
+      topH: 182,
+      botH: 98,
+      topBottom: 208,
+      botTop: 242,
+      botBottom: 340,
+      compact: false
+    };
+
+    function px(temp) {
+      return geom.padL + ((temp - X_MIN) / (X_MAX - X_MIN)) * geom.plotW;
+    }
+
+    function pyTop(cups) {
+      return geom.padT + geom.topH * (1 - (cups - CUPS_MIN) / (CUPS_MAX - CUPS_MIN));
+    }
+
+    function pyBot(res) {
+      return geom.botTop + geom.botH * (1 - (res - RES_MIN) / (RES_MAX - RES_MIN));
+    }
+
+    function updateGeometry() {
+      var rect = svgBox.getBoundingClientRect();
+      var w = Math.max(260, Math.round(rect.width || 800));
+      var h = Math.max(300, Math.round(rect.height || 380));
+      var compact = w < 520;
+      geom.w = w;
+      geom.h = h;
+      geom.compact = compact;
+      geom.padL = compact ? 42 : 52;
+      geom.padR = compact ? 14 : 22;
+      geom.padT = compact ? 24 : 26;
+      geom.gap = 34;
+      geom.padB = 40;
+      geom.plotW = Math.max(140, w - geom.padL - geom.padR);
+
+      var usableH = Math.max(180, h - geom.padT - geom.gap - geom.padB);
+      geom.topH = Math.round(usableH * 0.65);
+      geom.botH = usableH - geom.topH;
+      geom.topBottom = geom.padT + geom.topH;
+      geom.botTop = geom.topBottom + geom.gap;
+      geom.botBottom = geom.botTop + geom.botH;
+
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      svg.setAttribute('width', String(w));
+      svg.setAttribute('height', String(h));
+
+      topClipRect.setAttribute('x', String(geom.padL - 4));
+      topClipRect.setAttribute('y', String(geom.padT - 6));
+      topClipRect.setAttribute('width', String(geom.plotW + 8));
+      topClipRect.setAttribute('height', String(geom.topH + 12));
+
+      botClipRect.setAttribute('x', String(geom.padL - 4));
+      botClipRect.setAttribute('y', String(geom.botTop - 2));
+      botClipRect.setAttribute('width', String(geom.plotW + 8));
+      botClipRect.setAttribute('height', String(geom.botH + 4));
+
+      // Headers
+      topTitle.setAttribute('x', String(geom.padL));
+      topTitle.setAttribute('y', String(geom.padT - 9));
+      topNote.setAttribute('x', String(geom.padL + geom.plotW));
+      topNote.setAttribute('y', String(geom.padT - 9));
+
+      botTitle.setAttribute('x', String(geom.padL));
+      botTitle.setAttribute('y', String(geom.botTop - 9));
+      botNote.setAttribute('x', String(geom.padL + geom.plotW));
+      botNote.setAttribute('y', String(geom.botTop - 9));
+
+      // Axes
+      topXAxis.setAttribute('x1', String(geom.padL));
+      topXAxis.setAttribute('x2', String(geom.padL + geom.plotW));
+      topXAxis.setAttribute('y1', String(geom.topBottom));
+      topXAxis.setAttribute('y2', String(geom.topBottom));
+
+      topYAxis.setAttribute('x1', String(geom.padL));
+      topYAxis.setAttribute('x2', String(geom.padL));
+      topYAxis.setAttribute('y1', String(geom.padT));
+      topYAxis.setAttribute('y2', String(geom.topBottom));
+
+      var y0 = pyBot(0);
+      botZeroLine.setAttribute('x1', String(geom.padL));
+      botZeroLine.setAttribute('x2', String(geom.padL + geom.plotW));
+      botZeroLine.setAttribute('y1', y0.toFixed(1));
+      botZeroLine.setAttribute('y2', y0.toFixed(1));
+
+      botBottomAxis.setAttribute('x1', String(geom.padL));
+      botBottomAxis.setAttribute('x2', String(geom.padL + geom.plotW));
+      botBottomAxis.setAttribute('y1', String(geom.botBottom));
+      botBottomAxis.setAttribute('y2', String(geom.botBottom));
+
+      botYAxis.setAttribute('x1', String(geom.padL));
+      botYAxis.setAttribute('x2', String(geom.padL));
+      botYAxis.setAttribute('y1', String(geom.botTop));
+      botYAxis.setAttribute('y2', String(geom.botBottom));
+
+      xAxisTitle.setAttribute('x', String(geom.padL + geom.plotW / 2));
+      xAxisTitle.setAttribute('y', String(geom.botBottom + 33));
+
+      // X ticks
+      for (var i = 0; i < xTickEls.length; i++) {
+        var tx = px(xTickEls[i].val);
+        xTickEls[i].topG.setAttribute('x1', tx.toFixed(1));
+        xTickEls[i].topG.setAttribute('x2', tx.toFixed(1));
+        xTickEls[i].topG.setAttribute('y1', String(geom.padT));
+        xTickEls[i].topG.setAttribute('y2', String(geom.topBottom));
+
+        xTickEls[i].botG.setAttribute('x1', tx.toFixed(1));
+        xTickEls[i].botG.setAttribute('x2', tx.toFixed(1));
+        xTickEls[i].botG.setAttribute('y1', String(geom.botTop));
+        xTickEls[i].botG.setAttribute('y2', String(geom.botBottom));
+
+        xTickEls[i].lbl.setAttribute('x', tx.toFixed(1));
+        xTickEls[i].lbl.setAttribute('y', String(geom.botBottom + 15));
+      }
+
+      // Top Y ticks
+      for (var j = 0; j < yTopEls.length; j++) {
+        var ty = pyTop(yTopEls[j].val);
+        yTopEls[j].line.setAttribute('x1', String(geom.padL));
+        yTopEls[j].line.setAttribute('x2', String(geom.padL + geom.plotW));
+        yTopEls[j].line.setAttribute('y1', ty.toFixed(1));
+        yTopEls[j].line.setAttribute('y2', ty.toFixed(1));
+        yTopEls[j].lbl.setAttribute('x', String(geom.padL - 7));
+        yTopEls[j].lbl.setAttribute('y', (yTopEls[j].val === 0 ? ty : ty + 3.5).toFixed(1));
+      }
+
+      // Bottom Y ticks
+      for (var k = 0; k < yBotEls.length; k++) {
+        var by = pyBot(yBotEls[k].val);
+        yBotEls[k].line.setAttribute('x1', String(geom.padL));
+        yBotEls[k].line.setAttribute('x2', String(geom.padL + geom.plotW));
+        yBotEls[k].line.setAttribute('y1', by.toFixed(1));
+        yBotEls[k].line.setAttribute('y2', by.toFixed(1));
+        yBotEls[k].lbl.setAttribute('x', String(geom.padL - 7));
+        var lblY = clamp(by + 3.5, geom.botTop + 9, geom.botBottom - 2);
+        yBotEls[k].lbl.setAttribute('y', lblY.toFixed(1));
+      }
+
+      // Bottom prompt pill centered nicely on baseline
+      var pw = compact ? 156 : 180;
+      var ph = 24;
+      var pcx = geom.padL + geom.plotW / 2;
+      var pcy = pyBot(0);
+      botPromptBg.setAttribute('x', (pcx - pw / 2).toFixed(1));
+      botPromptBg.setAttribute('y', (pcy - ph / 2).toFixed(1));
+      botPromptBg.setAttribute('width', String(pw));
+      botPromptBg.setAttribute('height', String(ph));
+      botPromptText.setAttribute('x', pcx.toFixed(1));
+      botPromptText.setAttribute('y', (pcy + 4).toFixed(1));
+    }
+
+    function buildStepPath(evalFn, thresholds, yMapper) {
+      var pts = [];
+      var cuts = thresholds.filter(function (c) { return c > X_MIN && c < X_MAX; });
+      var edges = [X_MIN].concat(cuts).concat([X_MAX]);
+      for (var i = 0; i < edges.length - 1; i++) {
+        var x0 = edges[i];
+        var x1 = edges[i + 1];
+        var mid = (x0 + x1) / 2;
+        var yVal = yMapper(evalFn(mid));
+        if (i === 0) {
+          pts.push('M ' + px(x0).toFixed(1) + ' ' + yVal.toFixed(1));
+        } else {
+          pts.push('L ' + px(x0).toFixed(1) + ' ' + yVal.toFixed(1));
+        }
+        pts.push('L ' + px(x1).toFixed(1) + ' ' + yVal.toFixed(1));
+      }
+      return pts.join(' ');
+    }
+
+    // ------------------------------------------------------------------
+    // 7. Render
+    // ------------------------------------------------------------------
+    var currentT = 0;
+    var playing = false;
+    var rafId = null;
+    var lastFrameTs = null;
+    var userRound = null;
+    var userTemp = null;
+    var lastRenderedState = null;
+    var lastDotsCoords = [];
+
+    function barColor(val) {
+      return val >= 0 ? 'var(--mlb-pos)' : 'var(--mlb-neg)';
+    }
+
+    function render(rawT) {
+      currentT = clamp(rawT, 0, DURATION);
+      var s = computeState(currentT, userRound, userTemp);
+      lastRenderedState = s;
+
+      // Update formula bar live values
+      valRound.textContent = 'R' + s.activeRound;
+      valTemp.textContent = s.probeTemp.toFixed(1).replace(/\.0$/, '') + '\u00b0C';
+      valOld.textContent = fmtNum(s.oldGuess, 1);
+      valTree.textContent = fmtSigned(s.contribution, 1);
+      valNew.textContent = fmtNum(s.newGuess, 1);
+
+      // Update caption & meta
+      captionEl.textContent = s.caption;
+      stepMetaEl.textContent = s.manualRound
+        ? ('Round ' + s.activeRound + ' / ' + MAX_ROUNDS)
+        : ('Step ' + (s.stepIndex + 1) + '/' + STEPS.length);
+
+      // Part buttons
+      partBtn1.setAttribute('aria-pressed', s.part === 1 ? 'true' : 'false');
+      partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
+      partBtn3.setAttribute('aria-pressed', s.part === 3 ? 'true' : 'false');
+
+      // Total miss meter (always normalized to initial SSE at Round 0)
+      var missPct = clamp((s.sse / SSE_START) * 100, 0, 100);
+      missFill.style.width = missPct.toFixed(1) + '%';
+      missBar.setAttribute('aria-valuenow', String(Math.round(missPct)));
+      missBar.setAttribute('aria-valuetext', fmtSSE(s.sse) + ' squared miss');
+      missNum.textContent = fmtSSE(s.sse);
+
+      // SVG headers
+      topNote.textContent = s.topRightNote;
+      botNote.textContent = s.botRightNote;
+
+      // Reset x-tick opacity
+      for (var tx = 0; tx < xTickEls.length; tx++) {
+        xTickEls[tx].lbl.style.opacity = '1';
+      }
+
+      // Compute predictions per day for top chart
+      var topBaseRound = s.manualRound ? s.activeRound : (s.activeRound === 0 ? 0 : s.activeRound - 1);
+      var prevRec = ROUNDS[topBaseRound];
+      var addRec = s.activeRound > 0 ? ROUNDS[s.activeRound] : null;
+      var curDayPreds = DAYS.map(function (d, i) {
+        if (s.manualRound || s.activeRound === 0) return prevRec.newPreds[i];
+        return prevRec.newPreds[i] + s.blendAdd * LR * stumpValue(addRec, d.temp);
+      });
+
+      // Top step model path
+      modelLayer.style.opacity = s.lineAlpha.toFixed(3);
+      var activeCuts = s.activeRound > 0 ? collectThresholds(s.activeRound) : [];
+      var evalTop = function (x) {
+        if (s.manualRound || s.activeRound === 0) return evalModelAtRound(s.activeRound, x);
+        return evalModelAtRound(s.activeRound - 1, x) + s.blendAdd * LR * stumpValue(addRec, x);
+      };
+      modelStepPath.setAttribute('d', buildStepPath(evalTop, activeCuts, pyTop));
+
+      if (!s.manualRound && s.activeRound > 0 && s.blendAdd > 0.02 && s.blendAdd < 0.999) {
+        var prevCuts = collectThresholds(s.activeRound - 1);
+        prevStepPath.setAttribute('d', buildStepPath(function (x) {
+          return evalModelAtRound(s.activeRound - 1, x);
+        }, prevCuts, pyTop));
+        prevStepPath.style.opacity = '1';
+      } else {
+        prevStepPath.style.opacity = '0';
+        prevStepPath.setAttribute('d', '');
+      }
+
+      // Top miss bars
+      topBarsLayer.style.opacity = s.topBarsAlpha.toFixed(3);
+      for (var i = 0; i < DAYS.length; i++) {
+        var d = DAYS[i];
+        var xPos = px(d.temp);
+        var pVal = curDayPreds[i];
+        var resTop = d.cups - pVal;
+        var yDot = pyTop(d.cups);
+        var yPred = pyTop(pVal);
+        var tb = topBarNodes[i];
+        tb.setAttribute('x1', xPos.toFixed(1));
+        tb.setAttribute('x2', xPos.toFixed(1));
+        tb.setAttribute('y1', yPred.toFixed(1));
+        tb.setAttribute('y2', yDot.toFixed(1));
+        tb.setAttribute('stroke', barColor(resTop));
+      }
+
+      // Bottom prompt
+      botPromptLayer.style.opacity = s.botPromptAlpha.toFixed(3);
+      botPromptLayer.style.visibility = s.botPromptAlpha > 0.02 ? 'visible' : 'hidden';
+
+      // Drop animation (Step 3 only: literal flying bars from top line down to bottom zero!)
+      var isDropping = !s.manualRound && s.dropU > 0.001 && s.dropU < 0.999;
+      dropBarsLayer.style.opacity = isDropping ? '1' : '0';
+      dropBarsLayer.style.visibility = isDropping ? 'visible' : 'hidden';
+
+      var botRec = ROUNDS[s.botBarUseRound];
+      var yZero = pyBot(0);
+      for (var j = 0; j < DAYS.length; j++) {
+        var dj = DAYS[j];
+        var xj = px(dj.temp);
+        var barVal = lerp(botRec.oldRes[j], botRec.newRes[j], s.botBarShrinkU);
+        if (s.manualRound && s.activeRound > 0) {
+          barVal = botRec.oldRes[j];
+        } else if (s.botBarUseRound === 0) {
+          barVal = botRec.newRes[j];
+        }
+
+        // Flying drop bar
+        if (isDropping) {
+          var startY1 = pyTop(BASE_PRED);
+          var startY2 = pyTop(dj.cups);
+          var endY1 = yZero;
+          var endY2 = pyBot(ROUNDS[0].newRes[j]);
+          var db = dropBarNodes[j];
+          db.setAttribute('x1', xj.toFixed(1));
+          db.setAttribute('x2', xj.toFixed(1));
+          db.setAttribute('y1', lerp(startY1, endY1, s.dropU).toFixed(1));
+          db.setAttribute('y2', lerp(startY2, endY2, s.dropU).toFixed(1));
+          db.setAttribute('stroke', barColor(ROUNDS[0].newRes[j]));
+        }
+
+        // Static bottom bar
+        var bb = botBarNodes[j];
+        bb.setAttribute('x1', xj.toFixed(1));
+        bb.setAttribute('x2', xj.toFixed(1));
+        bb.setAttribute('y1', yZero.toFixed(1));
+        bb.setAttribute('y2', pyBot(barVal).toFixed(1));
+        bb.setAttribute('stroke', barColor(barVal));
+        bb.style.opacity = s.botBarsAlpha > 0.01 && !isDropping ? '0.92' : '0';
+      }
+
+      // Bottom fitted stump & 0.5x slice
+      var showStump = s.stumpAlpha > 0.01 && s.activeRound > 0;
+      stumpLayer.style.opacity = showStump ? s.stumpAlpha.toFixed(3) : '0';
+      stumpLayer.style.visibility = showStump ? 'visible' : 'hidden';
+      stumpLabelsLayer.style.opacity = '0';
+      stumpLabelsLayer.style.visibility = 'hidden';
+
+      if (showStump) {
+        var sr = ROUNDS[s.activeRound];
+        var cutX = px(sr.threshold);
+        var fullYL = pyBot(sr.leftMean);
+        var fullYR = pyBot(sr.rightMean);
+        var sliceYL = pyBot(lerp(sr.leftMean, LR * sr.leftMean, s.sliceU));
+        var sliceYR = pyBot(lerp(sr.rightMean, LR * sr.rightMean, s.sliceU));
+
+        stumpCutLine.setAttribute('x1', cutX.toFixed(1));
+        stumpCutLine.setAttribute('x2', cutX.toFixed(1));
+        stumpCutLine.setAttribute('y1', String(geom.botTop));
+        stumpCutLine.setAttribute('y2', String(geom.botBottom));
+
+        var xL0 = geom.padL;
+        var xR1 = geom.padL + geom.plotW;
+
+        stumpGhostPath.setAttribute(
+          'd',
+          'M ' + xL0.toFixed(1) + ' ' + fullYL.toFixed(1) +
+          ' L ' + cutX.toFixed(1) + ' ' + fullYL.toFixed(1) +
+          ' L ' + cutX.toFixed(1) + ' ' + fullYR.toFixed(1) +
+          ' L ' + xR1.toFixed(1) + ' ' + fullYR.toFixed(1)
+        );
+        stumpGhostPath.style.opacity = s.sliceU > 0.05 ? '0.72' : '0';
+
+        stumpSlicePath.setAttribute(
+          'd',
+          'M ' + xL0.toFixed(1) + ' ' + sliceYL.toFixed(1) +
+          ' L ' + cutX.toFixed(1) + ' ' + sliceYL.toFixed(1) +
+          ' L ' + cutX.toFixed(1) + ' ' + sliceYR.toFixed(1) +
+          ' L ' + xR1.toFixed(1) + ' ' + sliceYR.toFixed(1)
+        );
+
+        // Soft shaded fill for the 0.5x active slice
+        stumpSliceFillL.setAttribute('x', xL0.toFixed(1));
+        stumpSliceFillL.setAttribute('y', Math.min(yZero, sliceYL).toFixed(1));
+        stumpSliceFillL.setAttribute('width', Math.max(0, cutX - xL0).toFixed(1));
+        stumpSliceFillL.setAttribute('height', Math.abs(sliceYL - yZero).toFixed(1));
+        stumpSliceFillL.style.opacity = s.sliceU > 0.05 ? '0.75' : '0';
+
+        stumpSliceFillR.setAttribute('x', cutX.toFixed(1));
+        stumpSliceFillR.setAttribute('y', Math.min(yZero, sliceYR).toFixed(1));
+        stumpSliceFillR.setAttribute('width', Math.max(0, xR1 - cutX).toFixed(1));
+        stumpSliceFillR.setAttribute('height', Math.abs(sliceYR - yZero).toFixed(1));
+        stumpSliceFillR.style.opacity = s.sliceU > 0.05 ? '0.75' : '0';
+
+        // Clean mean pills (shown ONLY when both halves have generous room & no collision)
+        var leftW = cutX - xL0;
+        var rightW = xR1 - cutX;
+        var mult = lerp(1, LR, s.sliceU);
+        var txtL = fmtSigned(mult * sr.leftMean, 1);
+        var txtR = fmtSigned(mult * sr.rightMean, 1);
+        var pillWL = Math.max(46, txtL.length * 7.2 + 12);
+        var pillWR = Math.max(46, txtR.length * 7.2 + 12);
+        var pillH = 18;
+        var showPills = s.stumpAlpha > 0.7 && leftW >= pillWL + 14 && rightW >= pillWR + 14 && !geom.compact;
+        if (!showPills && geom.compact && s.stumpAlpha > 0.7 && leftW >= pillWL + 10 && rightW >= pillWR + 10) {
+          showPills = true;
+        }
+        // Keep away from probe vertical line if visible
+        var probePxNow = px(s.probeTemp);
+        var cxL = xL0 + leftW / 2;
+        var cxR = cutX + rightW / 2;
+        var clearL = !s.probeVisible || Math.abs(probePxNow - cxL) > pillWL / 2 + 8;
+        var clearR = !s.probeVisible || Math.abs(probePxNow - cxR) > pillWR / 2 + 8;
+        if (showPills && clearL && clearR) {
+          var placePillY = function (meanVal, stepY) {
+            var target = meanVal >= 0 ? stepY - pillH - 4 : stepY + 4;
+            return clamp(target, geom.botTop + 3, geom.botBottom - pillH - 3);
+          };
+          var pyL = placePillY(sr.leftMean, sliceYL);
+          var pyR = placePillY(sr.rightMean, sliceYR);
+
+          stumpLeftBg.setAttribute('x', (cxL - pillWL / 2).toFixed(1));
+          stumpLeftBg.setAttribute('y', pyL.toFixed(1));
+          stumpLeftBg.setAttribute('width', pillWL.toFixed(1));
+          stumpLeftBg.setAttribute('height', String(pillH));
+          stumpLeftText.setAttribute('x', cxL.toFixed(1));
+          stumpLeftText.setAttribute('y', (pyL + 12.5).toFixed(1));
+          stumpLeftText.textContent = txtL;
+
+          stumpRightBg.setAttribute('x', (cxR - pillWR / 2).toFixed(1));
+          stumpRightBg.setAttribute('y', pyR.toFixed(1));
+          stumpRightBg.setAttribute('width', pillWR.toFixed(1));
+          stumpRightBg.setAttribute('height', String(pillH));
+          stumpRightText.setAttribute('x', cxR.toFixed(1));
+          stumpRightText.setAttribute('y', (pyR + 12.5).toFixed(1));
+          stumpRightText.textContent = txtR;
+
+          stumpLabelsLayer.style.opacity = '1';
+          stumpLabelsLayer.style.visibility = 'visible';
+        }
+      }
+
+      // Dots layer (always exact same 40 circles)
+      dotsLayer.style.opacity = s.dotsAlpha.toFixed(3);
+      var rDot = geom.compact ? 3.8 : 4.5;
+      lastDotsCoords = [];
+      for (var dIdx = 0; dIdx < DAYS.length; dIdx++) {
+        var day = DAYS[dIdx];
+        var dcx = px(day.temp);
+        var dcy = pyTop(day.cups);
+        var dn = dotNodes[dIdx];
+        dn.setAttribute('cx', dcx.toFixed(1));
+        dn.setAttribute('cy', dcy.toFixed(1));
+        dn.setAttribute('r', String(rDot));
+        lastDotsCoords.push({
+          id: day.id,
+          temp: day.temp,
+          cups: day.cups,
+          soldOut: day.soldOut,
+          cx: Number(dcx.toFixed(2)),
+          cy: Number(dcy.toFixed(2))
+        });
+      }
+
+      // Probe overlay (vertical guide on both charts + crisp opaque badge)
+      if (s.probeVisible) {
+        probeLayer.style.opacity = '1';
+        probeLayer.style.visibility = 'visible';
+        var prX = px(s.probeTemp);
+        var prVal = evalTop(s.probeTemp);
+        var prY = pyTop(prVal);
+
+        probeTopLine.setAttribute('x1', prX.toFixed(1));
+        probeTopLine.setAttribute('x2', prX.toFixed(1));
+        probeTopLine.setAttribute('y1', String(geom.padT));
+        probeTopLine.setAttribute('y2', String(geom.topBottom));
+
+        probeBotLine.setAttribute('x1', prX.toFixed(1));
+        probeBotLine.setAttribute('x2', prX.toFixed(1));
+        probeBotLine.setAttribute('y1', String(geom.botTop));
+        probeBotLine.setAttribute('y2', String(geom.botBottom));
+
+        probeHitDot.setAttribute('cx', prX.toFixed(1));
+        probeHitDot.setAttribute('cy', prY.toFixed(1));
+
+        // Dynamic x-axis pill
+        var xTxt = s.probeTemp.toFixed(1) + '\u00b0';
+        var xW = Math.max(40, xTxt.length * 6.9 + 8);
+        var xH = 16;
+        var xTagLeft = clamp(prX - xW / 2, geom.padL, geom.padL + geom.plotW - xW);
+        probeXTagBg.setAttribute('x', xTagLeft.toFixed(1));
+        probeXTagBg.setAttribute('y', (geom.botBottom + 3).toFixed(1));
+        probeXTagBg.setAttribute('width', xW.toFixed(1));
+        probeXTagBg.setAttribute('height', String(xH));
+        probeXTag.setAttribute('x', (xTagLeft + xW / 2).toFixed(1));
+        probeXTag.setAttribute('y', (geom.botBottom + 14.5).toFixed(1));
+        probeXTag.textContent = xTxt;
+
+        // Hide colliding static x ticks
+        for (var tx2 = 0; tx2 < xTickEls.length; tx2++) {
+          if (Math.abs(px(xTickEls[tx2].val) - (xTagLeft + xW / 2)) < xW / 2 + 16) {
+            xTickEls[tx2].lbl.style.opacity = '0';
+          }
+        }
+
+        // Badge placement clear of curve & edges
+        var bTxt = fmtNum(prVal, 1) + ' cups';
+        var bW = Math.max(76, bTxt.length * 7.2 + 14);
+        var bH = 22;
+        var bX = prX > geom.padL + geom.plotW * 0.56 ? prX - bW - 10 : prX + 10;
+        bX = clamp(bX, geom.padL + 4, geom.padL + geom.plotW - bW - 4);
+        var bY = prY > geom.padT + geom.topH * 0.45 ? prY - bH - 12 : prY + 12;
+        bY = clamp(bY, geom.padT + 4, geom.topBottom - bH - 4);
+
+        probeBadgeBg.setAttribute('x', bX.toFixed(1));
+        probeBadgeBg.setAttribute('y', bY.toFixed(1));
+        probeBadgeBg.setAttribute('width', bW.toFixed(1));
+        probeBadgeBg.setAttribute('height', String(bH));
+        probeBadgeText.setAttribute('x', (bX + bW / 2).toFixed(1));
+        probeBadgeText.setAttribute('y', (bY + 14.8).toFixed(1));
+        probeBadgeText.textContent = bTxt;
+      } else {
+        probeLayer.style.opacity = '0';
+        probeLayer.style.visibility = 'hidden';
+        probeXTag.textContent = '';
+        probeBadgeText.textContent = '';
+      }
+
+      // Sync controls
+      scrubber.value = currentT.toFixed(2);
+      timeLabel.textContent = currentT.toFixed(1) + ' / ' + DURATION.toFixed(1) + 's';
+      btnPlay.textContent = playing ? 'Pause' : (currentT >= DURATION - 0.001 ? 'Replay' : 'Play');
+      btnPrev.disabled = s.stepIndex === 0 && currentT <= 0.01 && !s.manualRound;
+      btnNext.disabled = s.stepIndex === STEPS.length - 1 && currentT >= DURATION - 0.01 && !s.manualRound;
+
+      if (document.activeElement !== roundSlider) {
+        roundSlider.value = String(s.activeRound);
+      }
+      roundVal.textContent = s.activeRound + ' / ' + MAX_ROUNDS;
+
+      if (document.activeElement !== tempSlider) {
+        tempSlider.value = String(s.probeTemp);
+      }
+      tempVal.textContent = s.probeTemp.toFixed(1) + '\u00b0C';
+    }
+
+    // ------------------------------------------------------------------
+    // 8. Playback engine & controls
+    // ------------------------------------------------------------------
+    function stopPlayback() {
+      playing = false;
+      lastFrameTs = null;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function tick(ts) {
+      if (!playing) return;
+      if (lastFrameTs === null) lastFrameTs = ts;
+      var dt = Math.min(0.05, Math.max(0, (ts - lastFrameTs) / 1000));
+      lastFrameTs = ts;
+      var nextT = currentT + dt;
+      if (nextT >= DURATION) {
+        nextT = DURATION;
+        stopPlayback();
+        render(nextT);
+        return;
+      }
+      render(nextT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startPlayback() {
+      userRound = null;
+      if (currentT >= DURATION - 0.001) {
+        currentT = 0;
+      }
+      playing = true;
+      lastFrameTs = null;
+      render(currentT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function togglePlay() {
+      if (playing) {
+        stopPlayback();
+        render(currentT);
+      } else {
+        startPlayback();
+      }
+    }
+
+    function jumpTo(targetT) {
+      stopPlayback();
+      userRound = null;
+      render(clamp(targetT, 0, DURATION));
+    }
+
+    function stepDelta(dir) {
+      stopPlayback();
+      userRound = null;
+      var found = findStep(currentT);
+      var targetIdx = clampInt(found.index + dir, 0, STEPS.length - 1);
+      if (dir < 0 && currentT > STEPS[found.index].start + 0.35 && !isReducedMotion()) {
+        targetIdx = found.index;
+      }
+      var dest = isReducedMotion() ? (STEPS[targetIdx].end - 0.05) : STEPS[targetIdx].start;
+      render(dest);
+    }
+
+    btnPlay.addEventListener('click', togglePlay);
+    btnPrev.addEventListener('click', function () { stepDelta(-1); });
+    btnNext.addEventListener('click', function () { stepDelta(1); });
+    btnRestart.addEventListener('click', function () {
+      userRound = null;
+      userTemp = null;
+      if (isReducedMotion()) {
+        stopPlayback();
+        render(STEPS[0].end - 0.05);
+      } else {
+        currentT = 0;
+        startPlayback();
+      }
+    });
+
+    partBtn1.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[0].end - 0.05) : 0);
+    });
+    partBtn2.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[6].end - 0.05) : STEPS[6].start);
+    });
+    partBtn3.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[10].end - 0.05) : STEPS[10].start);
+    });
+
+    scrubber.addEventListener('input', function () {
+      jumpTo(parseFloat(scrubber.value) || 0);
+    });
+
+    roundSlider.addEventListener('input', function () {
+      stopPlayback();
+      userRound = clampInt(parseInt(roundSlider.value, 10) || 0, 0, MAX_ROUNDS);
+      render(currentT);
+    });
+
+    tempSlider.addEventListener('input', function () {
+      stopPlayback();
+      userTemp = clamp(parseFloat(tempSlider.value) || DEFAULT_TEMP, 14, 36);
+      render(currentT);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepDelta(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepDelta(-1);
+      } else if (e.code === 'Space' || e.key === ' ') {
+        if (tag === 'button' || tag === 'a') return;
+        e.preventDefault();
+        togglePlay();
+      }
+    });
+
+    window.addEventListener('learn:theme', function () {
+      render(currentT);
+    });
+    if (window.matchMedia) {
+      var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (darkMq.addEventListener) {
+        darkMq.addEventListener('change', function () {
+          render(currentT);
+        });
+      }
+    }
+
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () {
+        updateGeometry();
+        render(currentT);
+      });
+      ro.observe(svgBox);
+    } else {
+      window.addEventListener('resize', function () {
+        updateGeometry();
+        render(currentT);
+      }, { passive: true });
+    }
+
+    // ------------------------------------------------------------------
+    // 9. Public deterministic test hook: window.mlTest
+    // ------------------------------------------------------------------
+    function buildSnapshot() {
+      var s = lastRenderedState || computeState(currentT, userRound, userTemp);
+      return {
+        t: Number(s.t.toFixed(6)),
+        playing: playing,
+        reducedMotion: isReducedMotion(),
+        stepId: s.step.id,
+        stepIndex: s.stepIndex,
+        caption: s.caption,
+        stock: STOCK,
+        theme: getTheme(),
+        learningRate: LR,
+        basePred: BASE_PRED,
+        maxRounds: MAX_ROUNDS,
+        round: s.activeRound,
+        manualRound: s.manualRound,
+        probeVisible: s.probeVisible,
+        probeTemp: s.probeTemp,
+        probeValues: {
+          oldGuess: s.oldGuess,
+          treeVal: s.treeVal,
+          contribution: s.contribution,
+          newGuess: s.newGuess
+        },
+        sse: s.sse,
+        sseStart: SSE_START,
+        sseFinal: SSE_FINAL,
+        formula: {
+          roundText: valRound.textContent,
+          oldText: valOld.textContent,
+          treeText: valTree.textContent,
+          newText: valNew.textContent
+        },
+        rounds: ROUNDS.map(function (rec) {
+          return {
+            r: rec.r,
+            threshold: rec.threshold,
+            leftMean: rec.leftMean,
+            rightMean: rec.rightMean,
+            leftCount: rec.leftCount,
+            rightCount: rec.rightCount,
+            stumpSSE: rec.stumpSSE,
+            oldPreds: rec.oldPreds.slice(),
+            newPreds: rec.newPreds.slice(),
+            oldRes: rec.oldRes.slice(),
+            newRes: rec.newRes.slice(),
+            oldSSE: rec.oldSSE,
+            newSSE: rec.newSSE
+          };
+        }),
+        dots: lastDotsCoords.slice()
+      };
+    }
+
+    window.mlTest = {
+      duration: DURATION,
+      steps: STEPS.map(function (st) {
+        return { id: st.id, part: st.part, start: st.start, end: st.end };
+      }),
+      seek: function (t) {
+        stopPlayback();
+        userRound = null;
+        render(clamp(Number(t) || 0, 0, DURATION));
+        return buildSnapshot();
+      },
+      setRound: function (r) {
+        stopPlayback();
+        userRound = clampInt(Number(r) || 0, 0, MAX_ROUNDS);
+        render(currentT);
+        return buildSnapshot();
+      },
+      setTemp: function (temp) {
+        stopPlayback();
+        userTemp = clamp(Number(temp), 14, 36);
+        render(currentT);
+        return buildSnapshot();
+      },
+      evalAt: evalModelAtRound,
+      snapshot: buildSnapshot
+    };
+
+    // ------------------------------------------------------------------
+    // 10. Initialize
+    // ------------------------------------------------------------------
+    updateGeometry();
+    if (isReducedMotion()) {
+      render(STEPS[0].end - 0.05);
+    } else {
+      render(0);
+      startPlayback();
+    }
+  })();
+  </script>
+</body>
+</html>
