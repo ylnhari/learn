@@ -1,0 +1,2899 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nearest Neighbours — Learn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script src="../../assets/site.js"></script>
+  <style>
+    :root {
+      --knn-yes: #0a665f;
+      --knn-yes-ink: #075952;
+      --knn-yes-stroke: #064e49;
+      --knn-yes-soft: rgba(10, 102, 95, 0.14);
+      --knn-no: #475569;
+      --knn-no-ink: #384454;
+      --knn-no-stroke: #2f3a48;
+      --knn-no-soft: rgba(71, 85, 105, 0.13);
+      --knn-star: #c96f07;
+      --knn-star-ink: #8f4700;
+      --knn-star-soft: rgba(201, 111, 7, 0.14);
+      --knn-warn: #b91c1c;
+      --knn-warn-ink: #991b1b;
+      --knn-warn-soft: rgba(185, 28, 28, 0.11);
+      --knn-wknd-ring: #c96f07;
+      --knn-grid: rgba(28, 26, 43, 0.08);
+      --knn-axis: rgba(28, 26, 43, 0.30);
+      --knn-line-faint: rgba(28, 26, 43, 0.22);
+      --knn-ring-fill: rgba(106, 79, 208, 0.06);
+      --knn-shadow: 0 1px 2px rgba(18, 16, 30, 0.04), 0 8px 24px rgba(18, 16, 30, 0.05);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --knn-yes: #2dd4bf;
+        --knn-yes-ink: #2dd4bf;
+        --knn-yes-stroke: #0f766e;
+        --knn-yes-soft: rgba(45, 212, 191, 0.18);
+        --knn-no: #94a3b8;
+        --knn-no-ink: #cbd5e1;
+        --knn-no-stroke: #475569;
+        --knn-no-soft: rgba(148, 163, 184, 0.16);
+        --knn-star: #f59e0b;
+        --knn-star-ink: #fbbf24;
+        --knn-star-soft: rgba(245, 158, 11, 0.20);
+        --knn-warn: #f87171;
+        --knn-warn-ink: #fca5a5;
+        --knn-warn-soft: rgba(248, 113, 113, 0.16);
+        --knn-wknd-ring: #f59e0b;
+        --knn-grid: rgba(236, 233, 246, 0.09);
+        --knn-axis: rgba(236, 233, 246, 0.32);
+        --knn-line-faint: rgba(236, 233, 246, 0.24);
+        --knn-ring-fill: rgba(183, 163, 255, 0.09);
+        --knn-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --knn-yes: #2dd4bf;
+      --knn-yes-ink: #2dd4bf;
+      --knn-yes-stroke: #0f766e;
+      --knn-yes-soft: rgba(45, 212, 191, 0.18);
+      --knn-no: #94a3b8;
+      --knn-no-ink: #cbd5e1;
+      --knn-no-stroke: #475569;
+      --knn-no-soft: rgba(148, 163, 184, 0.16);
+      --knn-star: #f59e0b;
+      --knn-star-ink: #fbbf24;
+      --knn-star-soft: rgba(245, 158, 11, 0.20);
+      --knn-warn: #f87171;
+      --knn-warn-ink: #fca5a5;
+      --knn-warn-soft: rgba(248, 113, 113, 0.16);
+      --knn-wknd-ring: #f59e0b;
+      --knn-grid: rgba(236, 233, 246, 0.09);
+      --knn-axis: rgba(236, 233, 246, 0.32);
+      --knn-line-faint: rgba(236, 233, 246, 0.24);
+      --knn-ring-fill: rgba(183, 163, 255, 0.09);
+      --knn-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--site-bg);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    .mlm-page {
+      width: 100%;
+      max-width: var(--site-max-w, 2400px);
+      min-height: calc(100svh - var(--site-bar-h, 0px));
+      margin: 0 auto;
+      padding: 10px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Header row */
+    .mlm-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      min-width: 0;
+    }
+
+    .mlm-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 12px;
+      min-width: 0;
+    }
+
+    .mlm-title {
+      margin: 0;
+      font-family: var(--site-f-display);
+      font-size: clamp(18px, 2vw, 22px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--site-ink);
+    }
+
+    .mlm-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      color: var(--site-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .mlm-parts {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+    }
+
+    .mlm-part-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--site-muted);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .mlm-part-btn:hover {
+      color: var(--site-ink);
+    }
+
+    .mlm-part-btn[aria-pressed="true"] {
+      background: var(--site-surface);
+      color: var(--site-accent);
+      box-shadow: 0 1px 2px rgba(18, 16, 30, 0.08);
+    }
+
+    /* Formula bar — distance formula with live values for one neighbour */
+    .mlm-formula-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 16px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--knn-shadow);
+      min-width: 0;
+    }
+
+    .mlm-formula {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 3px 5px;
+      font-family: var(--site-f-mono);
+      font-size: clamp(12px, 1.3vw, 14.5px);
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--site-ink);
+      min-width: 0;
+    }
+
+    .mlm-eq-lhs {
+      font-weight: 700;
+      color: var(--site-accent);
+    }
+
+    .mlm-eq-op {
+      color: var(--site-muted);
+    }
+
+    .mlm-eq-t {
+      font-weight: 600;
+      color: var(--knn-star-ink);
+    }
+
+    .mlm-eq-c {
+      font-weight: 600;
+      color: var(--knn-yes-ink);
+    }
+
+    .mlm-vals {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px 6px;
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-muted);
+    }
+
+    .mlm-val-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-val-chip.is-answer {
+      border-color: color-mix(in srgb, var(--site-accent) 45%, var(--site-line));
+      background: var(--site-accent-soft);
+    }
+
+    .mlm-val-k-t { color: var(--knn-star-ink); font-weight: 600; }
+    .mlm-val-k-c { color: var(--knn-yes-ink); font-weight: 600; }
+    .mlm-val-k-d { color: var(--site-accent); font-weight: 700; }
+    .mlm-val-k-meta { color: var(--site-muted); font-weight: 600; }
+    .mlm-val-num { color: var(--site-ink); font-weight: 600; }
+
+    /* One short plain sentence at a time */
+    .mlm-caption-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 2px 14px;
+      min-height: 24px;
+      padding-inline: 2px;
+    }
+
+    .mlm-caption {
+      margin: 0;
+      font-size: clamp(14px, 1.4vw, 16px);
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--site-ink);
+      max-width: 72ch;
+    }
+
+    .mlm-step-meta {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      color: var(--site-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main visual stage */
+    .mlm-stage {
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--knn-shadow);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .mlm-stage-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px 14px;
+      min-height: 34px;
+      padding: 5px 14px;
+      border-bottom: 1px solid var(--site-line);
+      background: color-mix(in srgb, var(--site-surface-2) 52%, var(--site-surface));
+      font-size: 11.5px;
+      color: var(--site-muted);
+    }
+
+    .mlm-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+    }
+
+    .mlm-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .mlm-legend-item.is-yes { color: var(--knn-yes-ink); }
+    .mlm-legend-item.is-no { color: var(--knn-no-ink); }
+    .mlm-legend-item.is-star { color: var(--knn-star-ink); }
+
+    .mlm-swatch-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .mlm-swatch-dot.is-yes {
+      background: var(--knn-yes);
+      border: 1.5px solid var(--knn-yes-stroke);
+    }
+
+    .mlm-swatch-dot.is-no {
+      background: var(--knn-no);
+      border: 1.5px solid var(--knn-no-stroke);
+    }
+
+    .mlm-swatch-star {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      flex-shrink: 0;
+    }
+
+    .mlm-stage-status {
+      margin-left: auto;
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-svg-box {
+      position: relative;
+      width: 100%;
+      height: clamp(340px, calc(100svh - var(--site-bar-h, 0px) - 310px), 470px);
+      min-width: 0;
+      background: var(--site-surface);
+    }
+
+    #region-canvas {
+      position: absolute;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+
+    #scene {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+      background: transparent;
+    }
+
+    #scene.is-draggable {
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    #scene.is-dragging {
+      cursor: grabbing;
+      touch-action: none;
+    }
+
+    /* Controls */
+    .mlm-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--knn-shadow);
+      min-width: 0;
+    }
+
+    .mlm-controls-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+
+    .mlm-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mlm-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mlm-btn:hover:not(:disabled) {
+      border-color: var(--site-accent);
+      color: var(--site-accent);
+    }
+
+    .mlm-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .mlm-btn-primary {
+      background: var(--site-accent);
+      border-color: var(--site-accent);
+      color: var(--site-on-accent);
+      min-width: 74px;
+    }
+
+    .mlm-btn-primary:hover:not(:disabled) {
+      color: var(--site-on-accent);
+      filter: brightness(1.06);
+    }
+
+    .mlm-btn:focus-visible,
+    .mlm-part-btn:focus-visible,
+    .mlm-range:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: 2px;
+    }
+
+    .mlm-scrubber-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    .mlm-range {
+      width: 100%;
+      min-width: 0;
+      height: 24px;
+      margin: 0;
+      accent-color: var(--site-accent);
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .mlm-time {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      color: var(--site-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Interactive K slider + Star readout */
+    .mlm-try-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      padding-top: 8px;
+      border-top: 1px solid var(--site-line);
+      min-width: 0;
+    }
+
+    .mlm-slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 220px;
+      min-width: 0;
+    }
+
+    .mlm-try-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-slider-val {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-accent);
+      background: var(--site-accent-soft);
+      padding: 2px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-star-readout {
+      margin-left: auto;
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      background: var(--site-surface-2);
+      border: 1px solid var(--site-line);
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .mlm-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Phone fit (<= 640px, including 375px and 390x844) */
+    @media (max-width: 640px) {
+      .mlm-page {
+        padding-top: 8px;
+        padding-bottom: 10px;
+        gap: 6px;
+        min-height: 0;
+      }
+      .mlm-head {
+        gap: 5px 10px;
+      }
+      .mlm-badge {
+        font-size: 11px;
+      }
+      .mlm-part-btn {
+        padding: 5px 8px;
+        font-size: 11.5px;
+      }
+      .mlm-formula-card {
+        padding: 7px 10px;
+        gap: 4px 8px;
+      }
+      .mlm-formula {
+        font-size: 11.5px;
+        gap: 2px 4px;
+      }
+      .mlm-vals {
+        width: 100%;
+        gap: 4px 5px;
+        font-size: 11px;
+      }
+      .mlm-val-chip {
+        padding: 2px 6px;
+        font-size: 11px;
+      }
+      .mlm-caption-row {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        min-height: 36px;
+        gap: 0 8px;
+      }
+      .mlm-caption {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 13.5px;
+        line-height: 1.3;
+      }
+      .mlm-step-meta {
+        flex-shrink: 0;
+        padding-top: 2px;
+        font-size: 11px;
+      }
+      .mlm-stage-top {
+        padding: 5px 10px;
+        min-height: 30px;
+        gap: 4px 8px;
+      }
+      .mlm-legend {
+        gap: 4px 9px;
+      }
+      .mlm-legend-item {
+        font-size: 11px;
+      }
+      .mlm-stage-status {
+        margin-left: 0;
+        flex: 1 1 100%;
+        font-size: 11px;
+      }
+      .mlm-svg-box {
+        height: 358px;
+        flex: 0 0 358px;
+      }
+      .mlm-controls {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .mlm-controls-main {
+        gap: 6px 8px;
+      }
+      .mlm-btn {
+        height: 32px;
+        padding: 0 9px;
+        font-size: 11.5px;
+      }
+      .mlm-btn-primary {
+        min-width: 66px;
+      }
+      .mlm-scrubber-wrap {
+        flex: 1 1 100%;
+      }
+      .mlm-try-row {
+        gap: 5px 8px;
+        padding-top: 6px;
+      }
+      .mlm-slider-group {
+        flex: 1 1 100%;
+      }
+      .mlm-try-label {
+        font-size: 11.5px;
+      }
+      .mlm-slider-val {
+        font-size: 11px;
+        padding: 2px 7px;
+      }
+      .mlm-star-readout {
+        margin-left: 0;
+        width: 100%;
+        text-align: center;
+        font-size: 11px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mlm-part-btn,
+      .mlm-btn,
+      #region-canvas {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="mlm-page">
+    <header class="mlm-head">
+      <div class="mlm-title-group">
+        <h1 class="mlm-title">Nearest Neighbours</h1>
+        <span class="mlm-badge">Example data &middot; 40 days &middot; cloud cover (%)</span>
+      </div>
+      <div class="mlm-parts" role="group" aria-label="Jump to section">
+        <button type="button" class="mlm-part-btn" id="part-btn-1" aria-pressed="true">1 &middot; Map</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-2" aria-pressed="false">2 &middot; Vote</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-3" aria-pressed="false">3 &middot; Regions</button>
+      </div>
+    </header>
+
+    <section class="mlm-formula-card" aria-label="Scaled distance formula">
+      <div class="mlm-formula" id="formula-display">
+        <span class="mlm-eq-lhs">d</span>
+        <span class="mlm-eq-op">=</span>
+        <span>&radic;(</span>
+        <span class="mlm-eq-t">&Delta;temp</span><span>&sup2;</span>
+        <span class="mlm-eq-op">+</span>
+        <span class="mlm-eq-c">&Delta;cloud</span><span>&sup2;</span>
+        <span>)</span>
+      </div>
+      <div class="mlm-vals" id="formula-vals" aria-live="off">
+        <span class="mlm-val-chip"><span class="mlm-val-k-meta" id="val-neigh">#1 &mdash;</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k-t">&Delta;t</span><span class="mlm-val-num" id="val-dt">&mdash;</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k-c">&Delta;c</span><span class="mlm-val-num" id="val-dc">&mdash;</span></span>
+        <span class="mlm-val-chip is-answer"><span class="mlm-val-k-d">d</span><span>=</span><span class="mlm-val-num" id="val-dist">&mdash;</span></span>
+      </div>
+    </section>
+
+    <div class="mlm-caption-row">
+      <p class="mlm-caption" id="caption" aria-live="polite">No line or tree is learned. Just ask nearby past days.</p>
+      <span class="mlm-step-meta" id="step-meta">Step 1/11</span>
+    </div>
+
+    <section class="mlm-stage" aria-label="Nearest neighbours map and voting stage">
+      <div class="mlm-stage-top">
+        <div class="mlm-legend" aria-hidden="true">
+          <span class="mlm-legend-item is-yes"><span class="mlm-swatch-dot is-yes"></span>Sold out (70+)</span>
+          <span class="mlm-legend-item is-no"><span class="mlm-swatch-dot is-no"></span>Not sold out</span>
+          <span class="mlm-legend-item is-star" id="legend-star">
+            <svg class="mlm-swatch-star" viewBox="-10 -10 20 20" aria-hidden="true">
+              <path d="M0,-8 L2.2,-2.6 L8,-2.2 L3.4,1.5 L4.9,7.2 L0,4 L-4.9,7.2 L-3.4,1.5 L-8,-2.2 L-2.2,-2.6 Z" fill="var(--knn-star)" stroke="var(--site-surface)" stroke-width="1"></path>
+            </svg>
+            New day
+          </span>
+        </div>
+        <span class="mlm-stage-status" id="stage-status">Example data</span>
+      </div>
+      <div class="mlm-svg-box" id="svg-box">
+        <canvas id="region-canvas" aria-hidden="true"></canvas>
+        <svg id="scene" role="img" aria-label="Interactive scatter map of temperature and example cloud cover showing K nearest past days voting on sell-out"></svg>
+      </div>
+    </section>
+
+    <section class="mlm-controls" aria-label="Playback and exploration controls">
+      <div class="mlm-controls-main">
+        <div class="mlm-btns">
+          <button type="button" class="mlm-btn" id="btn-prev" aria-label="Previous step">&larr; Prev</button>
+          <button type="button" class="mlm-btn mlm-btn-primary" id="btn-play">Play</button>
+          <button type="button" class="mlm-btn" id="btn-next" aria-label="Next step">Next &rarr;</button>
+          <button type="button" class="mlm-btn" id="btn-restart" aria-label="Restart">Restart</button>
+        </div>
+        <div class="mlm-scrubber-wrap">
+          <label class="mlm-sr" for="scrubber">Timeline position</label>
+          <input class="mlm-range" id="scrubber" type="range" min="0" max="42" step="0.05" value="0">
+          <span class="mlm-time" id="time-label">0.0 / 42.0s</span>
+        </div>
+      </div>
+
+      <div class="mlm-try-row" id="try-row">
+        <div class="mlm-slider-group">
+          <label class="mlm-try-label" for="k-slider" title="Choose how many nearest days vote (odd numbers 1 to 15)">Neighbours (K)</label>
+          <input class="mlm-range" id="k-slider" type="range" min="1" max="15" step="2" value="5" aria-label="Number of nearest neighbours K">
+          <span class="mlm-slider-val" id="k-val">K = 5</span>
+        </div>
+        <span class="mlm-star-readout" id="star-readout">Star: 26.5&deg;C, 45% &middot; Drag star on map</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ------------------------------------------------------------------
+    // 1. Exact same 40 lemonade stall days, STOCK threshold and weekend
+    //    flags as linear-logistic.html, decision-tree.html and later chapters.
+    //    Added: one deterministic example fact per day (cloud cover in %).
+    // ------------------------------------------------------------------
+    var STOCK = 70;
+    var RAW_DAYS = [
+      { id: 'd01', temp: 14.0, cups: 14 },
+      { id: 'd02', temp: 14.8, cups: 11 },
+      { id: 'd03', temp: 15.5, cups: 22 },
+      { id: 'd04', temp: 16.2, cups: 18 },
+      { id: 'd05', temp: 16.9, cups: 27 },
+      { id: 'd06', temp: 17.4, cups: 23 },
+      { id: 'd07', temp: 18.0, cups: 31 },
+      { id: 'd08', temp: 18.6, cups: 26 },
+      { id: 'd09', temp: 19.3, cups: 38 },
+      { id: 'd10', temp: 19.8, cups: 32 },
+      { id: 'd11', temp: 20.5, cups: 42 },
+      { id: 'd12', temp: 21.1, cups: 36 },
+      { id: 'd13', temp: 21.7, cups: 48 },
+      { id: 'd14', temp: 22.3, cups: 44 },
+      { id: 'd15', temp: 22.8, cups: 52 },
+      { id: 'd16', temp: 23.4, cups: 46 },
+      { id: 'd17', temp: 23.9, cups: 57 },
+      { id: 'd18', temp: 24.4, cups: 54 },
+      { id: 'd19', temp: 24.9, cups: 63 },
+      { id: 'd20', temp: 25.4, cups: 72 },
+      { id: 'd21', temp: 25.8, cups: 58 },
+      { id: 'd22', temp: 26.2, cups: 66 },
+      { id: 'd23', temp: 26.6, cups: 75 },
+      { id: 'd24', temp: 27.0, cups: 64 },
+      { id: 'd25', temp: 27.4, cups: 74 },
+      { id: 'd26', temp: 27.9, cups: 79 },
+      { id: 'd27', temp: 28.3, cups: 68 },
+      { id: 'd28', temp: 28.8, cups: 83 },
+      { id: 'd29', temp: 29.2, cups: 77 },
+      { id: 'd30', temp: 29.8, cups: 86 },
+      { id: 'd31', temp: 30.4, cups: 81 },
+      { id: 'd32', temp: 31.0, cups: 92 },
+      { id: 'd33', temp: 31.6, cups: 87 },
+      { id: 'd34', temp: 32.2, cups: 98 },
+      { id: 'd35', temp: 32.7, cups: 91 },
+      { id: 'd36', temp: 33.3, cups: 103 },
+      { id: 'd37', temp: 33.9, cups: 96 },
+      { id: 'd38', temp: 34.5, cups: 108 },
+      { id: 'd39', temp: 35.1, cups: 104 },
+      { id: 'd40', temp: 35.8, cups: 114 }
+    ];
+
+    var WEEKEND_IDS = {
+      d03: 1, d08: 1, d14: 1, d19: 1,
+      d23: 1, d25: 1, d26: 1, d28: 1, d29: 1, d30: 1, d31: 1, d32: 1,
+      d33: 1, d34: 1, d35: 1, d36: 1, d37: 1, d38: 1, d39: 1
+    };
+
+    // Example data: deterministic cloud cover (%) per day.
+    // Cooler/cloudier days tend to stay below 70 cups; hot sunny days tend to sell out.
+    // d20 (Yes, 60%) and d27 (No, 28%) act as realistic odd days so K=1 looks jagged.
+    var CLOUD_COVER = {
+      d01: 86, d02: 68, d03: 52, d04: 90, d05: 74,
+      d06: 44, d07: 78, d08: 60, d09: 36, d10: 82,
+      d11: 66, d12: 48, d13: 88, d14: 58, d15: 72,
+      d16: 34, d17: 62, d18: 80, d19: 50,
+      d20: 60, d21: 70, d22: 66, d23: 38, d24: 62,
+      d25: 32, d26: 26, d27: 28, d28: 20, d29: 42,
+      d30: 14, d31: 54, d32: 24, d33: 36, d34: 12,
+      d35: 48, d36: 18, d37: 40, d38: 10, d39: 30,
+      d40: 22
+    };
+
+    // Exact shared scale domains for both axes (mapped onto [0, 1])
+    var T_MIN = 12;
+    var T_MAX = 38;
+    var T_SPAN = T_MAX - T_MIN; // 26
+    var C_MIN = 0;
+    var C_MAX = 100;
+    var C_SPAN = C_MAX - C_MIN; // 100
+    var CUPS_MIN = 0;
+    var CUPS_MAX = 125;
+
+    var DEFAULT_STAR = { temp: 26.5, cloud: 45 };
+    var DEFAULT_K = 5;
+    var ODD_KS = [1, 3, 5, 7, 9, 11, 13, 15];
+
+    var DAYS = RAW_DAYS.map(function (d) {
+      var cloud = CLOUD_COVER[d.id];
+      return {
+        id: d.id,
+        temp: d.temp,
+        cups: d.cups,
+        soldOut: d.cups >= STOCK ? 1 : 0,
+        weekend: WEEKEND_IDS[d.id] ? 1 : 0,
+        cloud: cloud,
+        tx: (d.temp - T_MIN) / T_SPAN,
+        cy: (cloud - C_MIN) / C_SPAN
+      };
+    });
+
+    // ------------------------------------------------------------------
+    // 2. Exact KNN math on scaled [0, 1] x [0, 1] coordinates
+    // ------------------------------------------------------------------
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    function clampOddK(v) {
+      var n = Math.round(Number(v));
+      if (!isFinite(n)) return DEFAULT_K;
+      n = clamp(n, 1, 15);
+      if (n % 2 === 0) n = n < 15 ? n + 1 : 13;
+      return n;
+    }
+
+    function lerp(a, b, u) {
+      return a + (b - a) * u;
+    }
+
+    function progress(t, a, b) {
+      return clamp((t - a) / (b - a), 0, 1);
+    }
+
+    function easeOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      var inv = 1 - x;
+      return 1 - inv * inv * inv;
+    }
+
+    function easeInOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+
+    function scaleTemp(temp) {
+      return (temp - T_MIN) / T_SPAN;
+    }
+
+    function scaleCloud(cloud) {
+      return (cloud - C_MIN) / C_SPAN;
+    }
+
+    function computeKnn(starTemp, starCloud, kVal) {
+      var k = clampOddK(kVal);
+      var stx = scaleTemp(starTemp);
+      var scy = scaleCloud(starCloud);
+      var list = new Array(DAYS.length);
+      for (var i = 0; i < DAYS.length; i++) {
+        var d = DAYS[i];
+        var dt = d.tx - stx;
+        var dc = d.cy - scy;
+        var d2 = dt * dt + dc * dc;
+        list[i] = {
+          id: d.id,
+          temp: d.temp,
+          cups: d.cups,
+          cloud: d.cloud,
+          soldOut: d.soldOut,
+          weekend: d.weekend,
+          tx: d.tx,
+          cy: d.cy,
+          dt: dt,
+          dc: dc,
+          d2: d2,
+          dist: Math.sqrt(d2)
+        };
+      }
+      list.sort(function (a, b) {
+        if (Math.abs(a.d2 - b.d2) > 1e-15) return a.d2 - b.d2;
+        return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+      });
+      var neighbours = list.slice(0, k);
+      var yes = 0;
+      var no = 0;
+      for (var j = 0; j < neighbours.length; j++) {
+        if (neighbours[j].soldOut === 1) yes += 1;
+        else no += 1;
+      }
+      var pred = yes > no ? 1 : 0;
+      return {
+        k: k,
+        starTemp: starTemp,
+        starCloud: starCloud,
+        stx: stx,
+        scy: scy,
+        yes: yes,
+        no: no,
+        pred: pred,
+        predLabel: pred === 1 ? 'Yes' : 'No',
+        radiusDist: neighbours[neighbours.length - 1].dist,
+        neighbours: neighbours,
+        allSorted: list
+      };
+    }
+
+    function predictGridFast(tx, cy, k) {
+      // Fast k-nearest prediction for decision region map rendering
+      var dists = new Array(DAYS.length);
+      for (var i = 0; i < DAYS.length; i++) {
+        var d = DAYS[i];
+        var dt = d.tx - tx;
+        var dc = d.cy - cy;
+        dists[i] = { d2: dt * dt + dc * dc, soldOut: d.soldOut, id: d.id };
+      }
+      dists.sort(function (a, b) {
+        if (Math.abs(a.d2 - b.d2) > 1e-15) return a.d2 - b.d2;
+        return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+      });
+      var yes = 0;
+      for (var j = 0; j < k; j++) yes += dists[j].soldOut;
+      return yes > (k - yes) ? 1 : 0;
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Cached decision-region map (sharp crisp pixels per odd K x theme)
+    // ------------------------------------------------------------------
+    var GRID_N = 92;
+    var regionGridCache = {}; // k -> Uint8Array (row 0 = top cloud=100)
+    var regionCanvasCache = {}; // theme + ':' + k -> offscreen HTMLCanvasElement
+
+    function getRegionGrid(k) {
+      var key = String(k);
+      if (regionGridCache[key]) return regionGridCache[key];
+      var arr = new Uint8Array(GRID_N * GRID_N);
+      for (var r = 0; r < GRID_N; r++) {
+        var cy = 1 - (r + 0.5) / GRID_N;
+        for (var c = 0; c < GRID_N; c++) {
+          var tx = (c + 0.5) / GRID_N;
+          arr[r * GRID_N + c] = predictGridFast(tx, cy, k);
+        }
+      }
+      regionGridCache[key] = arr;
+      return arr;
+    }
+
+    function getRegionOffscreen(k, theme) {
+      var key = theme + ':' + k;
+      if (regionCanvasCache[key]) return regionCanvasCache[key];
+      var off = document.createElement('canvas');
+      off.width = GRID_N;
+      off.height = GRID_N;
+      var ctx = off.getContext('2d');
+      var img = ctx.createImageData(GRID_N, GRID_N);
+      var data = img.data;
+      var grid = getRegionGrid(k);
+
+      // Soft region tints + crisp boundary edge pixel
+      var yesRGBA = theme === 'dark' ? [45, 212, 191, 44] : [10, 102, 95, 34];
+      var noRGBA = theme === 'dark' ? [148, 163, 184, 34] : [71, 85, 105, 30];
+      var edgeRGBA = theme === 'dark' ? [236, 233, 246, 128] : [28, 26, 43, 98];
+
+      for (var r = 0; r < GRID_N; r++) {
+        for (var c = 0; c < GRID_N; c++) {
+          var idx = r * GRID_N + c;
+          var v = grid[idx];
+          var isEdge = false;
+          if (c + 1 < GRID_N && grid[idx + 1] !== v) isEdge = true;
+          else if (r + 1 < GRID_N && grid[idx + GRID_N] !== v) isEdge = true;
+          var col = isEdge ? edgeRGBA : (v === 1 ? yesRGBA : noRGBA);
+          var p = idx * 4;
+          data[p] = col[0];
+          data[p + 1] = col[1];
+          data[p + 2] = col[2];
+          data[p + 3] = col[3];
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      regionCanvasCache[key] = off;
+      return off;
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Timeline (11 short plain sentences, pure function of t)
+    // ------------------------------------------------------------------
+    var STEPS = [
+      { id: 'open_cups',        part: 1, start: 0.0,  end: 3.0,  caption: 'No line or tree is learned. Just ask nearby past days.' },
+      { id: 'not_cups',         part: 1, start: 3.0,  end: 5.8,  caption: 'Cups decides the label, so a new day cannot use cups.' },
+      { id: 'weekend_coarse',   part: 1, start: 5.8,  end: 9.2,  caption: 'Weekend has only two rows \u2014 too coarse to compare days.' },
+      { id: 'cloud_map',        part: 1, start: 9.2,  end: 12.8, caption: 'Add cloud cover (%) \u2014 example data \u2014 to spread days out.' },
+      { id: 'scale_axes',       part: 1, start: 12.8, end: 16.5, caption: 'Scale both axes to 0\u20131 so cloud (%) does not outweigh \u00b0C.' },
+      { id: 'star_lines',       part: 2, start: 16.5, end: 20.5, caption: 'A new day appears as a star with lines to every past day.' },
+      { id: 'distance_formula', part: 2, start: 20.5, end: 24.5, caption: 'Measure distance using the scaled gaps to the closest day.' },
+      { id: 'k_nearest',        part: 2, start: 24.5, end: 28.5, caption: 'Keep only the K nearest days lit inside the circle.' },
+      { id: 'majority_vote',    part: 2, start: 28.5, end: 32.5, caption: '__VOTE__' },
+      { id: 'sweep_k',          part: 3, start: 32.5, end: 39.5, caption: 'K = 1 is jagged around odd days; K = 15 is smooth.' },
+      { id: 'explore',          part: 3, start: 39.5, end: 42.0, caption: 'Drag the star or slide K to test any spot on the map.' }
+    ];
+    var DURATION = STEPS[STEPS.length - 1].end; // 42.0
+
+    function findStep(t) {
+      for (var i = 0; i < STEPS.length; i++) {
+        if (t < STEPS[i].end || i === STEPS.length - 1) {
+          return { step: STEPS[i], index: i };
+        }
+      }
+      return { step: STEPS[0], index: 0 };
+    }
+
+    function getTheme() {
+      var explicit = document.documentElement.getAttribute('data-theme');
+      if (explicit === 'dark' || explicit === 'light') return explicit;
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
+      return 'light';
+    }
+
+    function isReducedMotion() {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function fmtNum(v, d) {
+      var dec = d === undefined ? 2 : d;
+      var r = Number(v.toFixed(dec));
+      if (Object.is(r, -0) || Math.abs(r) < Math.pow(10, -dec) / 2) return (0).toFixed(dec);
+      return r.toFixed(dec);
+    }
+
+    function fmtAbs(v, d) {
+      return Math.abs(v).toFixed(d === undefined ? 3 : d);
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Pure rendering state for time t + optional interactive overrides
+    // ------------------------------------------------------------------
+    function computeState(rawT, userK, userStar) {
+      var t = clamp(rawT, 0, DURATION);
+      var found = findStep(t);
+      var step = found.step;
+      var starTemp = userStar ? clamp(userStar.temp, T_MIN + 0.5, T_MAX - 0.5) : DEFAULT_STAR.temp;
+      var starCloud = userStar ? clamp(userStar.cloud, C_MIN + 2, C_MAX - 2) : DEFAULT_STAR.cloud;
+
+      // Manual interaction switches directly into the clear scaled voting map
+      if (userK !== null || userStar !== null) {
+        var mk = userK !== null ? clampOddK(userK) : DEFAULT_K;
+        var mv = computeKnn(starTemp, starCloud, mk);
+        return {
+          t: t,
+          step: step,
+          stepIndex: found.index,
+          part: 3,
+          manualMode: true,
+          manualK: userK !== null,
+          manualStar: userStar !== null,
+          caption: 'K = ' + mk + ': ' + mv.yes + ' Yes vs ' + mv.no + ' No \u2192 ' + mv.predLabel + '. Drag the star or slide K.',
+          yMode: 'cloud',
+          toWeekendU: 1,
+          toCloudU: 1,
+          scaledU: 1,
+          dotsAlpha: 1,
+          stockLineAlpha: 0,
+          warnCupsAlpha: 0,
+          scaleNoteAlpha: 0,
+          scaleNoteText: '',
+          showStar: true,
+          starScale: 1,
+          starColored: true,
+          showAllLines: false,
+          allLinesAlpha: 0,
+          showTri: false,
+          triAlpha: 0,
+          showRing: true,
+          ringAlpha: 1,
+          kLitAlpha: 1,
+          showRegions: true,
+          regionsAlpha: 1,
+          activeK: mk,
+          starTemp: starTemp,
+          starCloud: starCloud,
+          vote: mv,
+          topTitle: 'Cloud cover (0\u20131)',
+          topNote: 'K = ' + mk,
+          xTitle: 'Temperature (0\u20131 scaled)'
+        };
+      }
+
+      var yMode = 'cups';
+      var toWeekendU = 0;
+      var toCloudU = 0;
+      var scaledU = 0;
+      var dotsAlpha = 1;
+      var stockLineAlpha = 0;
+      var warnCupsAlpha = 0;
+      var scaleNoteAlpha = 0;
+      var scaleNoteText = '';
+      var showStar = false;
+      var starScale = 0;
+      var starColored = false;
+      var showAllLines = false;
+      var allLinesAlpha = 0;
+      var showTri = false;
+      var triAlpha = 0;
+      var showRing = false;
+      var ringAlpha = 0;
+      var kLitAlpha = 0;
+      var showRegions = false;
+      var regionsAlpha = 0;
+      var activeK = DEFAULT_K;
+      var topTitle = 'Cups sold';
+      var topNote = 'Example data';
+      var xTitle = 'Temperature (\u00b0C)';
+
+      if (t < 3.0) {
+        // 1: open_cups
+        dotsAlpha = easeOutCubic(progress(t, 0.0, 0.9));
+        stockLineAlpha = easeOutCubic(progress(t, 0.6, 1.5));
+        topTitle = 'Cups sold';
+        topNote = '70+ = sold out';
+      } else if (t < 5.8) {
+        // 2: not_cups
+        stockLineAlpha = 1;
+        warnCupsAlpha = easeOutCubic(progress(t, 3.0, 3.9));
+        topTitle = 'Cups (not allowed)';
+        topNote = 'Leaks the answer';
+      } else if (t < 9.2) {
+        // 3: weekend_coarse
+        toWeekendU = easeInOutCubic(progress(t, 5.8, 7.6));
+        stockLineAlpha = 1 - easeOutCubic(progress(t, 5.8, 6.5));
+        warnCupsAlpha = 1 - easeOutCubic(progress(t, 5.8, 6.4));
+        yMode = toWeekendU >= 0.45 ? 'weekend' : 'cups';
+        topTitle = yMode === 'weekend' ? 'Weekend (example)' : 'Cups sold';
+        topNote = 'Only 2 rows';
+      } else if (t < 12.8) {
+        // 4: cloud_map
+        toWeekendU = 1;
+        toCloudU = easeInOutCubic(progress(t, 9.2, 11.2));
+        yMode = toCloudU >= 0.35 ? 'cloud' : 'weekend';
+        topTitle = yMode === 'cloud' ? 'Cloud cover (%)' : 'Weekend (example)';
+        topNote = 'Example data';
+      } else if (t < 16.5) {
+        // 5: scale_axes
+        toWeekendU = 1;
+        toCloudU = 1;
+        yMode = 'cloud';
+        scaledU = easeInOutCubic(progress(t, 13.8, 15.6));
+        scaleNoteAlpha = Math.min(easeOutCubic(progress(t, 12.9, 13.5)), 1 - easeOutCubic(progress(t, 16.0, 16.5)));
+        scaleNoteText = scaledU < 0.5 ? '\u00b0C span 26 \u00b7 Cloud span 100' : '1 unit across = 1 unit up';
+        topTitle = scaledU >= 0.5 ? 'Cloud cover (0\u20131)' : 'Cloud cover (%)';
+        xTitle = scaledU >= 0.5 ? 'Temperature (0\u20131 scaled)' : 'Temperature (\u00b0C)';
+        topNote = scaledU >= 0.5 ? 'Same scale' : 'Raw spans differ';
+      } else if (t < 20.5) {
+        // 6: star_lines
+        toWeekendU = 1;
+        toCloudU = 1;
+        yMode = 'cloud';
+        scaledU = 1;
+        showStar = true;
+        starScale = easeOutCubic(progress(t, 16.5, 17.5));
+        showAllLines = true;
+        allLinesAlpha = easeOutCubic(progress(t, 17.3, 19.2));
+        topTitle = 'Cloud cover (0\u20131)';
+        xTitle = 'Temperature (0\u20131 scaled)';
+        topNote = '40 distances';
+      } else if (t < 24.5) {
+        // 7: distance_formula
+        toWeekendU = 1;
+        toCloudU = 1;
+        yMode = 'cloud';
+        scaledU = 1;
+        showStar = true;
+        starScale = 1;
+        showAllLines = true;
+        allLinesAlpha = lerp(1, 0.25, easeOutCubic(progress(t, 20.5, 21.6)));
+        showTri = true;
+        triAlpha = easeOutCubic(progress(t, 20.8, 22.0));
+        topTitle = 'Cloud cover (0\u20131)';
+        xTitle = 'Temperature (0\u20131 scaled)';
+        topNote = 'Nearest day #1';
+      } else if (t < 28.5) {
+        // 8: k_nearest
+        toWeekendU = 1;
+        toCloudU = 1;
+        yMode = 'cloud';
+        scaledU = 1;
+        showStar = true;
+        starScale = 1;
+        showAllLines = true;
+        allLinesAlpha = lerp(0.25, 0, easeOutCubic(progress(t, 24.5, 25.8)));
+        triAlpha = 1 - easeOutCubic(progress(t, 24.5, 25.3));
+        showTri = triAlpha > 0.02;
+        showRing = true;
+        ringAlpha = easeOutCubic(progress(t, 24.8, 26.2));
+        kLitAlpha = easeOutCubic(progress(t, 25.0, 26.4));
+        topTitle = 'Cloud cover (0\u20131)';
+        xTitle = 'Temperature (0\u20131 scaled)';
+        topNote = 'K = 5 nearest';
+      } else if (t < 32.5) {
+        // 9: majority_vote
+        toWeekendU = 1;
+        toCloudU = 1;
+        yMode = 'cloud';
+        scaledU = 1;
+        showStar = true;
+        starScale = 1;
+        starColored = progress(t, 28.9, 29.8) > 0.35;
+        showRing = true;
+        ringAlpha = 1;
+        kLitAlpha = 1;
+        topTitle = 'Cloud cover (0\u20131)';
+        xTitle = 'Temperature (0\u20131 scaled)';
+        topNote = 'K = 5 vote';
+      } else if (t < 39.5) {
+        // 10: sweep_k (1 -> 15 odd values)
+        toWeekendU = 1;
+        toCloudU = 1;
+        yMode = 'cloud';
+        scaledU = 1;
+        showStar = true;
+        starScale = 1;
+        starColored = true;
+        showRing = true;
+        ringAlpha = 0.85;
+        kLitAlpha = 1;
+        showRegions = true;
+        regionsAlpha = easeOutCubic(progress(t, 32.5, 33.4));
+        var uSweep = progress(t, 32.8, 39.1);
+        var idxK = clamp(Math.floor(uSweep * ODD_KS.length), 0, ODD_KS.length - 1);
+        activeK = ODD_KS[idxK];
+        topTitle = 'Cloud cover (0\u20131)';
+        xTitle = 'Temperature (0\u20131 scaled)';
+        topNote = 'K = ' + activeK;
+      } else {
+        // 11: explore (settles on K = 5 with full map + ring)
+        toWeekendU = 1;
+        toCloudU = 1;
+        yMode = 'cloud';
+        scaledU = 1;
+        showStar = true;
+        starScale = 1;
+        starColored = true;
+        showRing = true;
+        ringAlpha = 1;
+        kLitAlpha = 1;
+        showRegions = true;
+        regionsAlpha = 1;
+        activeK = DEFAULT_K;
+        topTitle = 'Cloud cover (0\u20131)';
+        xTitle = 'Temperature (0\u20131 scaled)';
+        topNote = 'K = 5';
+      }
+
+      var vote = computeKnn(starTemp, starCloud, activeK);
+      var cap = step.caption;
+      if (cap === '__VOTE__') {
+        cap = 'The ' + vote.k + ' neighbours vote: ' + vote.yes + ' Yes to ' + vote.no + ' No, so ' + vote.predLabel + ' wins.';
+      }
+
+      return {
+        t: t,
+        step: step,
+        stepIndex: found.index,
+        part: step.part,
+        manualMode: false,
+        manualK: false,
+        manualStar: false,
+        caption: cap,
+        yMode: yMode,
+        toWeekendU: toWeekendU,
+        toCloudU: toCloudU,
+        scaledU: scaledU,
+        dotsAlpha: dotsAlpha,
+        stockLineAlpha: stockLineAlpha,
+        warnCupsAlpha: warnCupsAlpha,
+        scaleNoteAlpha: scaleNoteAlpha,
+        scaleNoteText: scaleNoteText,
+        showStar: showStar,
+        starScale: starScale,
+        starColored: starColored,
+        showAllLines: showAllLines,
+        allLinesAlpha: allLinesAlpha,
+        showTri: showTri,
+        triAlpha: triAlpha,
+        showRing: showRing,
+        ringAlpha: ringAlpha,
+        kLitAlpha: kLitAlpha,
+        showRegions: showRegions,
+        regionsAlpha: regionsAlpha,
+        activeK: activeK,
+        starTemp: starTemp,
+        starCloud: starCloud,
+        vote: vote,
+        topTitle: topTitle,
+        topNote: topNote,
+        xTitle: xTitle
+      };
+    }
+
+    // ------------------------------------------------------------------
+    // 6. Persistent SVG & DOM references
+    // ------------------------------------------------------------------
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs, parent) {
+      var el = document.createElementNS(SVG_NS, tag);
+      if (attrs) {
+        var keys = Object.keys(attrs);
+        for (var i = 0; i < keys.length; i++) {
+          el.setAttribute(keys[i], String(attrs[keys[i]]));
+        }
+      }
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+
+    var svgBox = document.getElementById('svg-box');
+    var regionCanvas = document.getElementById('region-canvas');
+    var svg = document.getElementById('scene');
+
+    var valNeigh = document.getElementById('val-neigh');
+    var valDt = document.getElementById('val-dt');
+    var valDc = document.getElementById('val-dc');
+    var valDist = document.getElementById('val-dist');
+
+    var captionEl = document.getElementById('caption');
+    var stepMetaEl = document.getElementById('step-meta');
+    var stageStatusEl = document.getElementById('stage-status');
+    var legendStarEl = document.getElementById('legend-star');
+
+    var partBtn1 = document.getElementById('part-btn-1');
+    var partBtn2 = document.getElementById('part-btn-2');
+    var partBtn3 = document.getElementById('part-btn-3');
+    var btnPrev = document.getElementById('btn-prev');
+    var btnPlay = document.getElementById('btn-play');
+    var btnNext = document.getElementById('btn-next');
+    var btnRestart = document.getElementById('btn-restart');
+    var scrubber = document.getElementById('scrubber');
+    var timeLabel = document.getElementById('time-label');
+    var kSlider = document.getElementById('k-slider');
+    var kVal = document.getElementById('k-val');
+    var starReadout = document.getElementById('star-readout');
+
+    var defs = svgEl('defs', null, svg);
+    var plotClip = svgEl('clipPath', { id: 'plot-clip' }, defs);
+    var plotClipRect = svgEl('rect', { x: 0, y: 0, width: 100, height: 100 }, plotClip);
+
+    var gridLayer = svgEl('g', { id: 'grid-layer' }, svg);
+    var axesLayer = svgEl('g', { id: 'axes-layer' }, svg);
+
+    // Outer frame border of square map
+    var plotBorder = svgEl('rect', {
+      fill: 'none',
+      stroke: 'var(--knn-axis)',
+      'stroke-width': 1.2
+    }, axesLayer);
+
+    // Plot titles
+    var topTitleEl = svgEl('text', {
+      id: 'top-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'start'
+    }, axesLayer);
+
+    var topNoteEl = svgEl('text', {
+      id: 'top-note',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'end'
+    }, axesLayer);
+
+    var xAxisTitleEl = svgEl('text', {
+      id: 'x-axis-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11.5,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'middle'
+    }, axesLayer);
+
+    // Reusable grid & tick arrays
+    var xRawTicks = [15, 20, 25, 30, 35];
+    var xRawEls = xRawTicks.map(function (v) {
+      var ln = svgEl('line', { stroke: 'var(--knn-grid)', 'stroke-width': 1 }, gridLayer);
+      var tx = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'middle'
+      }, axesLayer);
+      tx.textContent = v + '\u00b0';
+      return { val: v, line: ln, lbl: tx };
+    });
+
+    var xScaledTicks = [0, 0.5, 1];
+    var xScaledEls = xScaledTicks.map(function (v) {
+      var ln = svgEl('line', { stroke: 'var(--knn-grid)', 'stroke-width': 1 }, gridLayer);
+      var tx = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'middle'
+      }, axesLayer);
+      tx.textContent = v.toFixed(1);
+      return { val: v, line: ln, lbl: tx };
+    });
+
+    var yCupsTicks = [0, 30, 60, 90, 120];
+    var yCupsEls = yCupsTicks.map(function (v) {
+      var ln = svgEl('line', { stroke: 'var(--knn-grid)', 'stroke-width': 1 }, gridLayer);
+      var tx = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, axesLayer);
+      tx.textContent = String(v);
+      return { val: v, line: ln, lbl: tx };
+    });
+
+    var yWkndEls = [
+      { label: 'Wknd', val: 1 },
+      { label: 'Wkdy', val: 0 }
+    ].map(function (row) {
+      var ln = svgEl('line', { stroke: 'var(--knn-grid)', 'stroke-width': 1, 'stroke-dasharray': '4 4' }, gridLayer);
+      var tx = svgEl('text', {
+        'font-family': 'var(--site-f-body)',
+        'font-size': 11,
+        'font-weight': 600,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, axesLayer);
+      tx.textContent = row.label;
+      return { val: row.val, line: ln, lbl: tx };
+    });
+
+    var yCloudTicks = [0, 25, 50, 75, 100];
+    var yCloudEls = yCloudTicks.map(function (v) {
+      var ln = svgEl('line', { stroke: 'var(--knn-grid)', 'stroke-width': 1 }, gridLayer);
+      var tx = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, axesLayer);
+      tx.textContent = v + '%';
+      return { val: v, line: ln, lbl: tx };
+    });
+
+    var yScaledTicks = [0, 0.5, 1];
+    var yScaledEls = yScaledTicks.map(function (v) {
+      var ln = svgEl('line', { stroke: 'var(--knn-grid)', 'stroke-width': 1 }, gridLayer);
+      var tx = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, axesLayer);
+      tx.textContent = v.toFixed(1);
+      return { val: v, line: ln, lbl: tx };
+    });
+
+    // 70-cup line (Step 1–2)
+    var stockLayer = svgEl('g', { id: 'stock-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var stockLine = svgEl('line', {
+      id: 'stock-line',
+      stroke: 'var(--knn-yes)',
+      'stroke-width': 1.8,
+      'stroke-dasharray': '5 4'
+    }, stockLayer);
+    var stockPillBg = svgEl('rect', {
+      id: 'stock-pill-bg',
+      rx: 6,
+      ry: 6,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--knn-yes)',
+      'stroke-width': 1
+    }, stockLayer);
+    var stockPillText = svgEl('text', {
+      id: 'stock-pill-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--knn-yes-ink)',
+      'text-anchor': 'middle'
+    }, stockLayer);
+    stockPillText.textContent = '70 cups = sold out';
+
+    // Warning banner (Step 2 only)
+    var warnLayer = svgEl('g', { id: 'warn-layer' }, svg);
+    var warnBg = svgEl('rect', {
+      id: 'warn-bg',
+      rx: 7,
+      ry: 7,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--knn-warn)',
+      'stroke-width': 1.4
+    }, warnLayer);
+    var warnText = svgEl('text', {
+      id: 'warn-text',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11.5,
+      'font-weight': 700,
+      fill: 'var(--knn-warn-ink)',
+      'text-anchor': 'middle'
+    }, warnLayer);
+    warnText.textContent = 'Not allowed: cups decides the label';
+
+    // Scale note pill (Step 5 only)
+    var scaleNoteLayer = svgEl('g', { id: 'scale-note-layer' }, svg);
+    var scaleNoteBg = svgEl('rect', {
+      id: 'scale-note-bg',
+      rx: 7,
+      ry: 7,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1.3
+    }, scaleNoteLayer);
+    var scaleNoteTextEl = svgEl('text', {
+      id: 'scale-note-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-accent)',
+      'text-anchor': 'middle'
+    }, scaleNoteLayer);
+
+    // K-radius circle layer (clipped neatly to plot square)
+    var ringLayer = svgEl('g', { id: 'ring-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var kCircle = svgEl('circle', {
+      id: 'k-circle',
+      fill: 'var(--knn-ring-fill)',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1.8,
+      'stroke-dasharray': '5 4'
+    }, ringLayer);
+
+    // 40 lines from star to every past day
+    var linesLayer = svgEl('g', { id: 'lines-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var rayNodes = DAYS.map(function (d) {
+      return svgEl('line', {
+        class: 'dist-ray',
+        'data-id': d.id,
+        stroke: 'var(--knn-line-faint)',
+        'stroke-width': 1.1
+      }, linesLayer);
+    });
+
+    // K nearest highlighted connector lines
+    var kLinesLayer = svgEl('g', { id: 'k-lines-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var kLineNodes = DAYS.map(function (d) {
+      return svgEl('line', {
+        class: 'k-ray',
+        'data-id': d.id,
+        'stroke-width': 1.9,
+        'stroke-linecap': 'round'
+      }, kLinesLayer);
+    });
+
+    // Right-triangle legs for #1 nearest day (Step 7)
+    var triLayer = svgEl('g', { id: 'tri-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var triHoriz = svgEl('line', {
+      id: 'tri-horiz',
+      stroke: 'var(--knn-star)',
+      'stroke-width': 2.3,
+      'stroke-linecap': 'round'
+    }, triLayer);
+    var triVert = svgEl('line', {
+      id: 'tri-vert',
+      stroke: 'var(--knn-yes)',
+      'stroke-width': 2.3,
+      'stroke-linecap': 'round'
+    }, triLayer);
+    var triHyp = svgEl('line', {
+      id: 'tri-hyp',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 2.5,
+      'stroke-linecap': 'round'
+    }, triLayer);
+    var triRightCorner = svgEl('path', {
+      fill: 'none',
+      stroke: 'var(--site-ink)',
+      'stroke-width': 1.1,
+      'stroke-opacity': 0.55
+    }, triLayer);
+
+    // Persistent 40 dots (exact same DOM nodes forever!)
+    var dotsLayer = svgEl('g', { id: 'dots-layer' }, svg);
+    var dotNodes = DAYS.map(function (d) {
+      var c = svgEl('circle', {
+        class: 'dot',
+        'data-id': d.id,
+        r: 4.8,
+        fill: d.soldOut === 1 ? 'var(--knn-yes)' : 'var(--knn-no)',
+        stroke: d.soldOut === 1 ? 'var(--knn-yes-stroke)' : 'var(--knn-no-stroke)',
+        'stroke-width': 1.2
+      }, dotsLayer);
+      var title = svgEl('title', null, c);
+      title.textContent = 'Day ' + d.id.slice(1) + ': ' + d.temp.toFixed(1) + '\u00b0C, ' + d.cloud + '% cloud, ' + (d.soldOut ? 'Sold out' : 'Not sold out') + (d.weekend ? ' (weekend)' : ' (weekday)');
+      return c;
+    });
+
+    // Nearest neighbour #1 pill (offset cleanly outside ring during Step 7)
+    var triLabelLayer = svgEl('g', { id: 'tri-label-layer' }, svg);
+    var triLeader = svgEl('line', {
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1.2,
+      'stroke-dasharray': '3 2'
+    }, triLabelLayer);
+    var triPillBg = svgEl('rect', {
+      id: 'tri-pill-bg',
+      rx: 6,
+      ry: 6,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1.3
+    }, triLabelLayer);
+    var triPillText = svgEl('text', {
+      id: 'tri-pill-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-accent)',
+      'text-anchor': 'middle'
+    }, triLabelLayer);
+
+    // Draggable Star (new day)
+    var starLayer = svgEl('g', { id: 'star-layer' }, svg);
+    var starHit = svgEl('circle', {
+      id: 'star-hit',
+      r: 20,
+      fill: 'transparent'
+    }, starLayer);
+    var starHalo = svgEl('circle', {
+      id: 'star-halo',
+      r: 13,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--knn-star)',
+      'stroke-width': 2
+    }, starLayer);
+    var starShape = svgEl('path', {
+      id: 'star-shape',
+      d: 'M0,-10.5 L2.9,-3.4 L10.2,-2.9 L4.4,1.9 L6.3,9.1 L0,5.1 L-6.3,9.1 L-4.4,1.9 L-10.2,-2.9 L-2.9,-3.4 Z',
+      fill: 'var(--knn-star)',
+      stroke: 'var(--site-surface)',
+      'stroke-width': 1.4,
+      'stroke-linejoin': 'round'
+    }, starLayer);
+
+    // ------------------------------------------------------------------
+    // 7. Desktop Side Panel (drawn cleanly in same SVG when wide)
+    // ------------------------------------------------------------------
+    var sidePanel = svgEl('g', { id: 'side-panel' }, svg);
+    var spBg = svgEl('rect', {
+      rx: 12,
+      ry: 12,
+      fill: 'var(--site-surface-2)',
+      stroke: 'var(--site-line)',
+      'stroke-width': 1
+    }, sidePanel);
+
+    var spTitle = svgEl('text', {
+      id: 'sp-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 13,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'start'
+    }, sidePanel);
+
+    var spKBg = svgEl('rect', {
+      id: 'sp-k-bg',
+      rx: 10,
+      ry: 10,
+      fill: 'var(--site-accent-soft)',
+      stroke: 'color-mix(in srgb, var(--site-accent) 40%, var(--site-line))',
+      'stroke-width': 1
+    }, sidePanel);
+    var spKText = svgEl('text', {
+      id: 'sp-k-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 700,
+      fill: 'var(--site-accent)',
+      'text-anchor': 'middle'
+    }, sidePanel);
+
+    // Intro guide group (shown before star appears)
+    var spIntro = svgEl('g', { id: 'sp-intro' }, sidePanel);
+    var spIntroLines = [
+      'No line or tree is fitted.',
+      'To guess a new day:',
+      '1. Put past days on one map.',
+      '2. Scale both axes to 0\u20131.',
+      '3. Find the K closest days.',
+      '4. Let them vote by majority.'
+    ].map(function (txt, idx) {
+      var el = svgEl('text', {
+        'font-family': 'var(--site-f-body)',
+        'font-size': idx === 0 ? 12.5 : 12,
+        'font-weight': idx === 0 ? 600 : 400,
+        fill: idx === 0 ? 'var(--site-ink)' : 'var(--site-muted)',
+        'text-anchor': 'start'
+      }, spIntro);
+      el.textContent = txt;
+      return el;
+    });
+    var spIntroBadgeBg = svgEl('rect', {
+      rx: 8,
+      ry: 8,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-line)',
+      'stroke-width': 1
+    }, spIntro);
+    var spIntroBadgeText = svgEl('text', {
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11.5,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'middle'
+    }, spIntro);
+    spIntroBadgeText.textContent = 'Cloud cover (%) is example data';
+
+    // Live Vote group (shown from Step 6 onward)
+    var spVote = svgEl('g', { id: 'sp-vote' }, sidePanel);
+    var spVoteBg = svgEl('rect', {
+      rx: 9,
+      ry: 9,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-line)',
+      'stroke-width': 1
+    }, spVote);
+    var spYesLbl = svgEl('text', {
+      id: 'sp-yes-lbl',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 12,
+      'font-weight': 700,
+      fill: 'var(--knn-yes-ink)',
+      'text-anchor': 'start'
+    }, spVote);
+    var spNoLbl = svgEl('text', {
+      id: 'sp-no-lbl',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 12,
+      'font-weight': 700,
+      fill: 'var(--knn-no-ink)',
+      'text-anchor': 'end'
+    }, spVote);
+    var spTrack = svgEl('rect', {
+      rx: 5,
+      ry: 5,
+      fill: 'var(--knn-no)'
+    }, spVote);
+    var spYesFill = svgEl('rect', {
+      rx: 5,
+      ry: 5,
+      fill: 'var(--knn-yes)'
+    }, spVote);
+    var spWinnerBg = svgEl('rect', {
+      id: 'sp-winner-bg',
+      rx: 7,
+      ry: 7
+    }, spVote);
+    var spWinnerText = svgEl('text', {
+      id: 'sp-winner-text',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 700,
+      'text-anchor': 'middle'
+    }, spVote);
+
+    // Column headers for nearest neighbours table
+    var spTblHead = {
+      rank: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'start' }, spVote),
+      temp: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spVote),
+      cloud: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spVote),
+      dist: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spVote),
+      vote: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spVote)
+    };
+    spTblHead.rank.textContent = 'Day';
+    spTblHead.temp.textContent = 'Temp';
+    spTblHead.cloud.textContent = 'Cloud';
+    spTblHead.dist.textContent = 'Dist';
+    spTblHead.vote.textContent = 'Vote';
+    var spTblRule = svgEl('line', { stroke: 'var(--site-line)', 'stroke-width': 1 }, spVote);
+
+    var MAX_TABLE_ROWS = 5;
+    var spRows = [];
+    for (var ri = 0; ri < MAX_TABLE_ROWS; ri++) {
+      var rg = svgEl('g', null, spVote);
+      var rBg = svgEl('rect', { rx: 6, ry: 6, fill: 'var(--site-surface)', stroke: 'var(--site-line)', 'stroke-width': 1 }, rg);
+      var rRank = svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11.5, 'font-weight': 600, fill: 'var(--site-ink)', 'text-anchor': 'start' }, rg);
+      var rTemp = svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11.5, fill: 'var(--site-ink)', 'text-anchor': 'end' }, rg);
+      var rCloud = svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11.5, fill: 'var(--site-ink)', 'text-anchor': 'end' }, rg);
+      var rDist = svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11.5, 'font-weight': 600, fill: 'var(--site-accent)', 'text-anchor': 'end' }, rg);
+      var rVote = svgEl('text', { 'font-family': 'var(--site-f-body)', 'font-size': 11.5, 'font-weight': 700, 'text-anchor': 'end' }, rg);
+      spRows.push({ g: rg, bg: rBg, rank: rRank, temp: rTemp, cloud: rCloud, dist: rDist, vote: rVote });
+    }
+
+    var spMoreText = svgEl('text', {
+      id: 'sp-more-text',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11.5,
+      'font-weight': 500,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'middle'
+    }, spVote);
+
+    // ------------------------------------------------------------------
+    // 8. Responsive 1:1 square map geometry
+    // ------------------------------------------------------------------
+    var geom = {
+      w: 800,
+      h: 390,
+      compact: false,
+      showPanel: false,
+      plotX: 52,
+      plotY: 26,
+      plotW: 320,
+      plotH: 320,
+      panelX: 416,
+      panelY: 26,
+      panelW: 340,
+      panelH: 320
+    };
+
+    function px(tx) {
+      return geom.plotX + tx * geom.plotW;
+    }
+
+    function py(normY) {
+      return geom.plotY + (1 - normY) * geom.plotH;
+    }
+
+    function pyCups(cups) {
+      return py((cups - CUPS_MIN) / (CUPS_MAX - CUPS_MIN));
+    }
+
+    function pyWeekend(wk) {
+      return py(wk === 1 ? 0.72 : 0.28);
+    }
+
+    function pyCloud(cloud) {
+      return py((cloud - C_MIN) / C_SPAN);
+    }
+
+    function invTempFromX(clientX) {
+      var rect = svg.getBoundingClientRect();
+      var sx = clientX - rect.left;
+      var u = clamp((sx - geom.plotX) / geom.plotW, 0, 1);
+      return clamp(T_MIN + u * T_SPAN, T_MIN + 0.5, T_MAX - 0.5);
+    }
+
+    function invCloudFromY(clientY) {
+      var rect = svg.getBoundingClientRect();
+      var sy = clientY - rect.top;
+      var u = clamp(1 - (sy - geom.plotY) / geom.plotH, 0, 1);
+      return clamp(C_MIN + u * C_SPAN, C_MIN + 2, C_MAX - 2);
+    }
+
+    function updateGeometry() {
+      var rect = svgBox.getBoundingClientRect();
+      var w = Math.max(260, Math.round(rect.width || 800));
+      var h = Math.max(300, Math.round(rect.height || 390));
+      var compact = w < 520;
+      var showPanel = w >= 720;
+
+      geom.w = w;
+      geom.h = h;
+      geom.compact = compact;
+      geom.showPanel = showPanel;
+
+      var padL = compact ? 48 : 54;
+      var padR = compact ? 16 : 24;
+      var padT = 24;
+      var padB = 42;
+
+      var availH = Math.max(200, h - padT - padB);
+      var availW = Math.max(200, w - padL - padR);
+
+      if (showPanel) {
+        var gap = 36;
+        var panelW = Math.min(400, Math.max(280, availW - availH - gap));
+        var plotSize = Math.min(availH, Math.max(240, availW - panelW - gap));
+        var totalW = padL + plotSize + gap + panelW + padR;
+        var startX = Math.max(0, Math.round((w - totalW) / 2));
+        geom.plotX = startX + padL;
+        geom.plotY = Math.round(padT + (availH - plotSize) / 2);
+        geom.plotW = plotSize;
+        geom.plotH = plotSize;
+        geom.panelX = geom.plotX + plotSize + gap;
+        geom.panelY = geom.plotY;
+        geom.panelW = panelW;
+        geom.panelH = plotSize;
+      } else {
+        // Phone / narrow: square plot fills width & height with no large empty gap!
+        var size = Math.min(availW, availH);
+        var usedW = padL + size + padR;
+        var offsetX = Math.max(0, Math.round((w - usedW) / 2));
+        geom.plotX = offsetX + padL;
+        geom.plotY = Math.round(padT + (availH - size) / 2);
+        geom.plotW = size;
+        geom.plotH = size;
+      }
+
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      svg.setAttribute('width', String(w));
+      svg.setAttribute('height', String(h));
+
+      // Align region canvas directly beneath the square SVG plot
+      regionCanvas.style.left = geom.plotX + 'px';
+      regionCanvas.style.top = geom.plotY + 'px';
+      regionCanvas.style.width = geom.plotW + 'px';
+      regionCanvas.style.height = geom.plotH + 'px';
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      var cw = Math.max(GRID_N, Math.round(geom.plotW * dpr));
+      var ch = Math.max(GRID_N, Math.round(geom.plotH * dpr));
+      if (regionCanvas.width !== cw || regionCanvas.height !== ch) {
+        regionCanvas.width = cw;
+        regionCanvas.height = ch;
+        lastCanvasSignature = '';
+      }
+
+      plotClipRect.setAttribute('x', String(geom.plotX));
+      plotClipRect.setAttribute('y', String(geom.plotY));
+      plotClipRect.setAttribute('width', String(geom.plotW));
+      plotClipRect.setAttribute('height', String(geom.plotH));
+
+      plotBorder.setAttribute('x', String(geom.plotX));
+      plotBorder.setAttribute('y', String(geom.plotY));
+      plotBorder.setAttribute('width', String(geom.plotW));
+      plotBorder.setAttribute('height', String(geom.plotH));
+
+      topTitleEl.setAttribute('x', String(geom.plotX));
+      topTitleEl.setAttribute('y', String(geom.plotY - 8));
+      topNoteEl.setAttribute('x', String(geom.plotX + geom.plotW));
+      topNoteEl.setAttribute('y', String(geom.plotY - 8));
+      xAxisTitleEl.setAttribute('x', String(geom.plotX + geom.plotW / 2));
+      xAxisTitleEl.setAttribute('y', String(geom.plotY + geom.plotH + 34));
+
+      // Position X ticks
+      for (var i = 0; i < xRawEls.length; i++) {
+        var xr = px(scaleTemp(xRawEls[i].val));
+        xRawEls[i].line.setAttribute('x1', xr.toFixed(1));
+        xRawEls[i].line.setAttribute('x2', xr.toFixed(1));
+        xRawEls[i].line.setAttribute('y1', String(geom.plotY));
+        xRawEls[i].line.setAttribute('y2', String(geom.plotY + geom.plotH));
+        xRawEls[i].lbl.setAttribute('x', xr.toFixed(1));
+        xRawEls[i].lbl.setAttribute('y', String(geom.plotY + geom.plotH + 16));
+      }
+      for (var j = 0; j < xScaledEls.length; j++) {
+        var xs = px(xScaledEls[j].val);
+        xScaledEls[j].line.setAttribute('x1', xs.toFixed(1));
+        xScaledEls[j].line.setAttribute('x2', xs.toFixed(1));
+        xScaledEls[j].line.setAttribute('y1', String(geom.plotY));
+        xScaledEls[j].line.setAttribute('y2', String(geom.plotY + geom.plotH));
+        xScaledEls[j].lbl.setAttribute('x', xs.toFixed(1));
+        xScaledEls[j].lbl.setAttribute('y', String(geom.plotY + geom.plotH + 16));
+      }
+
+      // Position Y ticks for each mode
+      for (var a = 0; a < yCupsEls.length; a++) {
+        var yc = pyCups(yCupsEls[a].val);
+        yCupsEls[a].line.setAttribute('x1', String(geom.plotX));
+        yCupsEls[a].line.setAttribute('x2', String(geom.plotX + geom.plotW));
+        yCupsEls[a].line.setAttribute('y1', yc.toFixed(1));
+        yCupsEls[a].line.setAttribute('y2', yc.toFixed(1));
+        yCupsEls[a].lbl.setAttribute('x', String(geom.plotX - 7));
+        yCupsEls[a].lbl.setAttribute('y', (yCupsEls[a].val === 0 ? yc : yc + 3.5).toFixed(1));
+      }
+      for (var b = 0; b < yWkndEls.length; b++) {
+        var yw = pyWeekend(yWkndEls[b].val);
+        yWkndEls[b].line.setAttribute('x1', String(geom.plotX));
+        yWkndEls[b].line.setAttribute('x2', String(geom.plotX + geom.plotW));
+        yWkndEls[b].line.setAttribute('y1', yw.toFixed(1));
+        yWkndEls[b].line.setAttribute('y2', yw.toFixed(1));
+        yWkndEls[b].lbl.setAttribute('x', String(geom.plotX - 7));
+        yWkndEls[b].lbl.setAttribute('y', (yw + 4).toFixed(1));
+      }
+      for (var c = 0; c < yCloudEls.length; c++) {
+        var yl = pyCloud(yCloudEls[c].val);
+        yCloudEls[c].line.setAttribute('x1', String(geom.plotX));
+        yCloudEls[c].line.setAttribute('x2', String(geom.plotX + geom.plotW));
+        yCloudEls[c].line.setAttribute('y1', yl.toFixed(1));
+        yCloudEls[c].line.setAttribute('y2', yl.toFixed(1));
+        yCloudEls[c].lbl.setAttribute('x', String(geom.plotX - 7));
+        yCloudEls[c].lbl.setAttribute('y', (yl + 3.5).toFixed(1));
+      }
+      for (var d = 0; d < yScaledEls.length; d++) {
+        var ys = py(yScaledEls[d].val);
+        yScaledEls[d].line.setAttribute('x1', String(geom.plotX));
+        yScaledEls[d].line.setAttribute('x2', String(geom.plotX + geom.plotW));
+        yScaledEls[d].line.setAttribute('y1', ys.toFixed(1));
+        yScaledEls[d].line.setAttribute('y2', ys.toFixed(1));
+        yScaledEls[d].lbl.setAttribute('x', String(geom.plotX - 7));
+        yScaledEls[d].lbl.setAttribute('y', (ys + 3.5).toFixed(1));
+      }
+
+      // 70-cup line + pill
+      var y70 = pyCups(STOCK);
+      stockLine.setAttribute('x1', String(geom.plotX));
+      stockLine.setAttribute('x2', String(geom.plotX + geom.plotW));
+      stockLine.setAttribute('y1', y70.toFixed(1));
+      stockLine.setAttribute('y2', y70.toFixed(1));
+      var spw = 136;
+      var sph = 19;
+      var spx = geom.plotX + geom.plotW - spw - 8;
+      var spy = y70 + 6;
+      stockPillBg.setAttribute('x', spx.toFixed(1));
+      stockPillBg.setAttribute('y', spy.toFixed(1));
+      stockPillBg.setAttribute('width', String(spw));
+      stockPillBg.setAttribute('height', String(sph));
+      stockPillText.setAttribute('x', (spx + spw / 2).toFixed(1));
+      stockPillText.setAttribute('y', (spy + 13).toFixed(1));
+
+      // Warning pill (Step 2)
+      var ww = Math.min(geom.plotW - 16, 250);
+      var wh = 24;
+      var wx = geom.plotX + (geom.plotW - ww) / 2;
+      var wy = geom.plotY + 12;
+      warnBg.setAttribute('x', wx.toFixed(1));
+      warnBg.setAttribute('y', wy.toFixed(1));
+      warnBg.setAttribute('width', String(ww));
+      warnBg.setAttribute('height', String(wh));
+      warnText.setAttribute('x', (wx + ww / 2).toFixed(1));
+      warnText.setAttribute('y', (wy + 16).toFixed(1));
+
+      // Layout side panel
+      if (showPanel) {
+        sidePanel.style.display = '';
+        var pLeft = geom.panelX + 16;
+        var pRight = geom.panelX + geom.panelW - 16;
+        var pInnerW = geom.panelW - 32;
+
+        spBg.setAttribute('x', String(geom.panelX));
+        spBg.setAttribute('y', String(geom.panelY));
+        spBg.setAttribute('width', String(geom.panelW));
+        spBg.setAttribute('height', String(geom.panelH));
+
+        spTitle.setAttribute('x', String(pLeft));
+        spTitle.setAttribute('y', String(geom.panelY + 26));
+
+        var kw = 58;
+        spKBg.setAttribute('x', String(pRight - kw));
+        spKBg.setAttribute('y', String(geom.panelY + 11));
+        spKBg.setAttribute('width', String(kw));
+        spKBg.setAttribute('height', '21');
+        spKText.setAttribute('x', String(pRight - kw / 2));
+        spKText.setAttribute('y', String(geom.panelY + 25.5));
+
+        // Intro guide positions
+        var iy0 = geom.panelY + 62;
+        for (var li = 0; li < spIntroLines.length; li++) {
+          spIntroLines[li].setAttribute('x', String(pLeft));
+          spIntroLines[li].setAttribute('y', String(iy0 + li * (li === 0 ? 28 : 26)));
+        }
+        spIntroBadgeBg.setAttribute('x', String(pLeft));
+        spIntroBadgeBg.setAttribute('y', String(geom.panelY + geom.panelH - 46));
+        spIntroBadgeBg.setAttribute('width', String(pInnerW));
+        spIntroBadgeBg.setAttribute('height', '28');
+        spIntroBadgeText.setAttribute('x', String(geom.panelX + geom.panelW / 2));
+        spIntroBadgeText.setAttribute('y', String(geom.panelY + geom.panelH - 28));
+
+        // Vote card positions
+        var vy = geom.panelY + 42;
+        spVoteBg.setAttribute('x', String(pLeft));
+        spVoteBg.setAttribute('y', String(vy));
+        spVoteBg.setAttribute('width', String(pInnerW));
+        spVoteBg.setAttribute('height', '72');
+
+        spYesLbl.setAttribute('x', String(pLeft + 12));
+        spYesLbl.setAttribute('y', String(vy + 22));
+        spNoLbl.setAttribute('x', String(pRight - 12));
+        spNoLbl.setAttribute('y', String(vy + 22));
+
+        var barW = pInnerW - 24;
+        spTrack.setAttribute('x', String(pLeft + 12));
+        spTrack.setAttribute('y', String(vy + 30));
+        spTrack.setAttribute('width', String(barW));
+        spTrack.setAttribute('height', '10');
+        spYesFill.setAttribute('x', String(pLeft + 12));
+        spYesFill.setAttribute('y', String(vy + 30));
+        spYesFill.setAttribute('height', '10');
+
+        spWinnerBg.setAttribute('x', String(pLeft + 12));
+        spWinnerBg.setAttribute('y', String(vy + 46));
+        spWinnerBg.setAttribute('width', String(barW));
+        spWinnerBg.setAttribute('height', '20');
+        spWinnerText.setAttribute('x', String(geom.panelX + geom.panelW / 2));
+        spWinnerText.setAttribute('y', String(vy + 60));
+
+        // Neighbour table columns
+        var ty = vy + 92;
+        var colRank = pLeft + 8;
+        var colTemp = pLeft + Math.round(pInnerW * 0.40);
+        var colCloud = pLeft + Math.round(pInnerW * 0.59);
+        var colDist = pLeft + Math.round(pInnerW * 0.79);
+        var colVote = pRight - 8;
+
+        spTblHead.rank.setAttribute('x', String(colRank));
+        spTblHead.rank.setAttribute('y', String(ty));
+        spTblHead.temp.setAttribute('x', String(colTemp));
+        spTblHead.temp.setAttribute('y', String(ty));
+        spTblHead.cloud.setAttribute('x', String(colCloud));
+        spTblHead.cloud.setAttribute('y', String(ty));
+        spTblHead.dist.setAttribute('x', String(colDist));
+        spTblHead.dist.setAttribute('y', String(ty));
+        spTblHead.vote.setAttribute('x', String(colVote));
+        spTblHead.vote.setAttribute('y', String(ty));
+
+        spTblRule.setAttribute('x1', String(pLeft));
+        spTblRule.setAttribute('x2', String(pRight));
+        spTblRule.setAttribute('y1', String(ty + 6));
+        spTblRule.setAttribute('y2', String(ty + 6));
+
+        var rowH = 27;
+        for (var rIdx = 0; rIdx < MAX_TABLE_ROWS; rIdx++) {
+          var ry = ty + 13 + rIdx * rowH;
+          spRows[rIdx].bg.setAttribute('x', String(pLeft));
+          spRows[rIdx].bg.setAttribute('y', String(ry));
+          spRows[rIdx].bg.setAttribute('width', String(pInnerW));
+          spRows[rIdx].bg.setAttribute('height', '23');
+          spRows[rIdx].rank.setAttribute('x', String(colRank));
+          spRows[rIdx].rank.setAttribute('y', String(ry + 15.5));
+          spRows[rIdx].temp.setAttribute('x', String(colTemp));
+          spRows[rIdx].temp.setAttribute('y', String(ry + 15.5));
+          spRows[rIdx].cloud.setAttribute('x', String(colCloud));
+          spRows[rIdx].cloud.setAttribute('y', String(ry + 15.5));
+          spRows[rIdx].dist.setAttribute('x', String(colDist));
+          spRows[rIdx].dist.setAttribute('y', String(ry + 15.5));
+          spRows[rIdx].vote.setAttribute('x', String(colVote));
+          spRows[rIdx].vote.setAttribute('y', String(ry + 15.5));
+        }
+
+        spMoreText.setAttribute('x', String(geom.panelX + geom.panelW / 2));
+        spMoreText.setAttribute('y', String(Math.min(geom.panelY + geom.panelH - 12, ty + 13 + MAX_TABLE_ROWS * rowH + 14)));
+      } else {
+        sidePanel.style.display = 'none';
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 9. Render
+    // ------------------------------------------------------------------
+    var currentT = 0;
+    var playing = false;
+    var rafId = null;
+    var lastFrameTs = null;
+    var userK = null;
+    var userStar = null;
+    var draggingStar = false;
+    var lastRenderedState = null;
+    var lastDotsCoords = [];
+    var lastCanvasSignature = '';
+
+    function drawRegionsCanvas(k, theme, alpha) {
+      if (alpha <= 0.01) {
+        regionCanvas.style.opacity = '0';
+        return;
+      }
+      regionCanvas.style.opacity = alpha.toFixed(3);
+      var sig = theme + ':' + k + ':' + regionCanvas.width + 'x' + regionCanvas.height;
+      if (sig === lastCanvasSignature) return;
+      lastCanvasSignature = sig;
+      var off = getRegionOffscreen(k, theme);
+      var ctx = regionCanvas.getContext('2d');
+      ctx.clearRect(0, 0, regionCanvas.width, regionCanvas.height);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, 0, 0, regionCanvas.width, regionCanvas.height);
+    }
+
+    function render(rawT) {
+      currentT = clamp(rawT, 0, DURATION);
+      var s = computeState(currentT, userK, userStar);
+      lastRenderedState = s;
+      var theme = getTheme();
+      var vote = s.vote;
+      var nearest1 = vote.neighbours[0];
+
+      // Build membership set for K nearest
+      var neighSet = {};
+      for (var ni = 0; ni < vote.neighbours.length; ni++) {
+        neighSet[vote.neighbours[ni].id] = true;
+      }
+
+      // Formula bar live values (for #1 nearest neighbour)
+      valNeigh.textContent = '#1 ' + nearest1.id + ' (' + nearest1.temp.toFixed(1) + '\u00b0, ' + nearest1.cloud + '%)';
+      valDt.textContent = fmtAbs(nearest1.dt, 3);
+      valDc.textContent = fmtAbs(nearest1.dc, 3);
+      valDist.textContent = fmtAbs(nearest1.dist, 3);
+
+      // Caption & meta
+      captionEl.textContent = s.caption;
+      stepMetaEl.textContent = s.manualMode ? 'Explore' : ('Step ' + (s.stepIndex + 1) + '/' + STEPS.length);
+
+      // Part buttons
+      partBtn1.setAttribute('aria-pressed', s.part === 1 ? 'true' : 'false');
+      partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
+      partBtn3.setAttribute('aria-pressed', s.part === 3 ? 'true' : 'false');
+
+      // Stage top status & legend star visibility
+      // Also keep legendStar hidden only without shifting phone stage header height
+      legendStarEl.style.visibility = s.showStar ? 'visible' : 'hidden';
+      if (s.showRegions) {
+        stageStatusEl.textContent = 'K=' + vote.k + ': ' + vote.yes + ' Yes, ' + vote.no + ' No \u2192 ' + vote.predLabel;
+      } else if (s.kLitAlpha > 0.25) {
+        stageStatusEl.textContent = vote.yes + ' Yes \u00b7 ' + vote.no + ' No' + (s.starColored ? (' \u2192 ' + vote.predLabel) : '');
+      } else if (s.showStar) {
+        stageStatusEl.textContent = 'Example data';
+      } else {
+        stageStatusEl.textContent = 'Example data';
+      }
+
+      // Plot titles & axis ticks visibility
+      topTitleEl.textContent = s.topTitle;
+      topNoteEl.textContent = s.topNote;
+      xAxisTitleEl.textContent = s.xTitle;
+
+      var showScaledX = s.scaledU >= 0.5;
+      for (var xi = 0; xi < xRawEls.length; xi++) {
+        xRawEls[xi].line.style.display = showScaledX ? 'none' : '';
+        xRawEls[xi].lbl.style.display = showScaledX ? 'none' : '';
+      }
+      for (var xsi = 0; xsi < xScaledEls.length; xsi++) {
+        xScaledEls[xsi].line.style.display = showScaledX ? '' : 'none';
+        xScaledEls[xsi].lbl.style.display = showScaledX ? '' : 'none';
+      }
+
+      var activeYMode = s.scaledU >= 0.5 ? 'scaled' : s.yMode;
+      for (var yci = 0; yci < yCupsEls.length; yci++) {
+        yCupsEls[yci].line.style.display = activeYMode === 'cups' ? '' : 'none';
+        yCupsEls[yci].lbl.style.display = activeYMode === 'cups' ? '' : 'none';
+      }
+      for (var ywi = 0; ywi < yWkndEls.length; ywi++) {
+        yWkndEls[ywi].line.style.display = activeYMode === 'weekend' ? '' : 'none';
+        yWkndEls[ywi].lbl.style.display = activeYMode === 'weekend' ? '' : 'none';
+      }
+      for (var yli = 0; yli < yCloudEls.length; yli++) {
+        yCloudEls[yli].line.style.display = activeYMode === 'cloud' ? '' : 'none';
+        yCloudEls[yli].lbl.style.display = activeYMode === 'cloud' ? '' : 'none';
+      }
+      for (var ysi = 0; ysi < yScaledEls.length; ysi++) {
+        yScaledEls[ysi].line.style.display = activeYMode === 'scaled' ? '' : 'none';
+        yScaledEls[ysi].lbl.style.display = activeYMode === 'scaled' ? '' : 'none';
+      }
+
+      // 70-cup line & Step 2 warning
+      stockLayer.style.opacity = s.stockLineAlpha.toFixed(3);
+      stockLayer.style.visibility = s.stockLineAlpha > 0.02 ? 'visible' : 'hidden';
+
+      warnLayer.style.opacity = s.warnCupsAlpha.toFixed(3);
+      warnLayer.style.visibility = s.warnCupsAlpha > 0.02 ? 'visible' : 'hidden';
+
+      // Step 5 scaling note pill
+      if (s.scaleNoteAlpha > 0.02) {
+        scaleNoteLayer.style.opacity = s.scaleNoteAlpha.toFixed(3);
+        scaleNoteLayer.style.visibility = 'visible';
+        scaleNoteTextEl.textContent = s.scaleNoteText;
+        var snw = Math.min(geom.plotW - 20, Math.max(176, s.scaleNoteText.length * 6.9 + 20));
+        var snh = 24;
+        var snx = geom.plotX + (geom.plotW - snw) / 2;
+        var sny = geom.plotY + 10;
+        scaleNoteBg.setAttribute('x', snx.toFixed(1));
+        scaleNoteBg.setAttribute('y', sny.toFixed(1));
+        scaleNoteBg.setAttribute('width', snw.toFixed(1));
+        scaleNoteBg.setAttribute('height', String(snh));
+        scaleNoteTextEl.setAttribute('x', (snx + snw / 2).toFixed(1));
+        scaleNoteTextEl.setAttribute('y', (sny + 15.5).toFixed(1));
+      } else {
+        scaleNoteLayer.style.opacity = '0';
+        scaleNoteLayer.style.visibility = 'hidden';
+      }
+
+      // Decision region canvas
+      drawRegionsCanvas(vote.k, theme, s.showRegions ? s.regionsAlpha : 0);
+
+      // Interactive drag cursor hint
+      if (s.showStar || s.manualMode) {
+        svg.classList.add('is-draggable');
+      } else {
+        svg.classList.remove('is-draggable');
+      }
+
+      // Compute star pixel coordinates
+      var starPx = px(vote.stx);
+      var starPy = py(vote.scy);
+
+      // K-radius circle
+      if (s.showRing && s.ringAlpha > 0.02) {
+        ringLayer.style.opacity = s.ringAlpha.toFixed(3);
+        ringLayer.style.visibility = 'visible';
+        var radPx = Math.max(8, vote.radiusDist * geom.plotW);
+        kCircle.setAttribute('cx', starPx.toFixed(1));
+        kCircle.setAttribute('cy', starPy.toFixed(1));
+        kCircle.setAttribute('r', radPx.toFixed(1));
+      } else {
+        ringLayer.style.opacity = '0';
+        ringLayer.style.visibility = 'hidden';
+      }
+
+      // All 40 distance rays
+      var showRays = s.showAllLines && s.allLinesAlpha > 0.02;
+      linesLayer.style.opacity = showRays ? s.allLinesAlpha.toFixed(3) : '0';
+      linesLayer.style.visibility = showRays ? 'visible' : 'hidden';
+
+      // Highlighted K rays
+      var showKRays = s.kLitAlpha > 0.02;
+      kLinesLayer.style.opacity = showKRays ? s.kLitAlpha.toFixed(3) : '0';
+      kLinesLayer.style.visibility = showKRays ? 'visible' : 'hidden';
+
+      // Move the EXACT SAME 40 dot DOM nodes (never recreated!)
+      dotsLayer.style.opacity = s.dotsAlpha.toFixed(3);
+      var baseR = geom.compact ? 4.4 : 5.0;
+      lastDotsCoords = [];
+      for (var i = 0; i < DAYS.length; i++) {
+        var day = DAYS[i];
+        var xPos = px(day.tx);
+        var yC = pyCups(day.cups);
+        var yW = pyWeekend(day.weekend);
+        var yL = pyCloud(day.cloud);
+        var yPos = lerp(lerp(yC, yW, s.toWeekendU), yL, s.toCloudU);
+        var isNb = Boolean(neighSet[day.id]);
+
+        var dot = dotNodes[i];
+        dot.setAttribute('cx', xPos.toFixed(1));
+        dot.setAttribute('cy', yPos.toFixed(1));
+
+        // Emphasize K nearest neighbours when voting is active
+        var dimOthers = s.kLitAlpha > 0.05 && !s.showRegions;
+        var dotR = (isNb && s.kLitAlpha > 0.1) ? (baseR + 1.4) : baseR;
+        dot.setAttribute('r', dotR.toFixed(1));
+        dot.setAttribute('stroke-width', (isNb && s.kLitAlpha > 0.1) ? '2.2' : (s.showRegions ? '1.5' : '1.2'));
+        dot.setAttribute('stroke', (isNb && s.kLitAlpha > 0.1)
+          ? 'var(--site-ink)'
+          : (day.soldOut === 1 ? 'var(--knn-yes-stroke)' : 'var(--knn-no-stroke)'));
+        dot.style.opacity = (dimOthers && !isNb) ? (1 - 0.62 * s.kLitAlpha).toFixed(2) : '1';
+
+        // Update faint ray
+        if (showRays) {
+          var ry = rayNodes[i];
+          ry.setAttribute('x1', starPx.toFixed(1));
+          ry.setAttribute('y1', starPy.toFixed(1));
+          ry.setAttribute('x2', xPos.toFixed(1));
+          ry.setAttribute('y2', yPos.toFixed(1));
+        }
+
+        // Update K nearest ray
+        var kry = kLineNodes[i];
+        if (showKRays && isNb) {
+          kry.style.visibility = 'visible';
+          kry.setAttribute('x1', starPx.toFixed(1));
+          kry.setAttribute('y1', starPy.toFixed(1));
+          kry.setAttribute('x2', xPos.toFixed(1));
+          kry.setAttribute('y2', yPos.toFixed(1));
+          kry.setAttribute('stroke', day.soldOut === 1 ? 'var(--knn-yes)' : 'var(--knn-no)');
+        } else {
+          kry.style.visibility = 'hidden';
+        }
+
+        lastDotsCoords.push({
+          id: day.id,
+          temp: day.temp,
+          cups: day.cups,
+          soldOut: day.soldOut,
+          weekend: day.weekend,
+          cloud: day.cloud,
+          cx: Number(xPos.toFixed(2)),
+          cy: Number(yPos.toFixed(2)),
+          isNeighbor: isNb
+        });
+      }
+
+      // Right-triangle for nearest day #1 (Step 7)
+      if (s.showTri && s.triAlpha > 0.02) {
+        triLayer.style.opacity = s.triAlpha.toFixed(3);
+        triLayer.style.visibility = 'visible';
+        triLabelLayer.style.opacity = s.triAlpha.toFixed(3);
+        triLabelLayer.style.visibility = 'visible';
+
+        var nx = px(nearest1.tx);
+        var ny = py(nearest1.cy);
+        triHoriz.setAttribute('x1', starPx.toFixed(1));
+        triHoriz.setAttribute('y1', starPy.toFixed(1));
+        triHoriz.setAttribute('x2', nx.toFixed(1));
+        triHoriz.setAttribute('y2', starPy.toFixed(1));
+        triVert.setAttribute('x1', nx.toFixed(1));
+        triVert.setAttribute('y1', starPy.toFixed(1));
+        triVert.setAttribute('x2', nx.toFixed(1));
+        triVert.setAttribute('y2', ny.toFixed(1));
+        triHyp.setAttribute('x1', starPx.toFixed(1));
+        triHyp.setAttribute('y1', starPy.toFixed(1));
+        triHyp.setAttribute('x2', nx.toFixed(1));
+        triHyp.setAttribute('y2', ny.toFixed(1));
+
+        var sxDir = nx >= starPx ? -6 : 6;
+        var syDir = ny >= starPy ? 6 : -6;
+        if (Math.abs(nx - starPx) > 10 && Math.abs(ny - starPy) > 10) {
+          triRightCorner.setAttribute('d', 'M ' + (nx + sxDir).toFixed(1) + ' ' + starPy.toFixed(1) + ' L ' + (nx + sxDir).toFixed(1) + ' ' + (starPy + syDir).toFixed(1) + ' L ' + nx.toFixed(1) + ' ' + (starPy + syDir).toFixed(1));
+        } else {
+          triRightCorner.setAttribute('d', '');
+        }
+
+        // Single offset callout pill (never overlaps triangle legs or star)
+        var tTxt = '#1 ' + nearest1.id + ': d = ' + fmtAbs(nearest1.dist, 3);
+        var tw = Math.max(122, tTxt.length * 6.8 + 14);
+        var th = 22;
+        var placeRight = starPx < geom.plotX + geom.plotW * 0.56;
+        var tpx = placeRight ? clamp(starPx + 34, geom.plotX + 6, geom.plotX + geom.plotW - tw - 6) : clamp(starPx - tw - 34, geom.plotX + 6, geom.plotX + geom.plotW - tw - 6);
+        var tpy = clamp(starPy - 56, geom.plotY + 8, geom.plotY + geom.plotH - th - 8);
+        triPillBg.setAttribute('x', tpx.toFixed(1));
+        triPillBg.setAttribute('y', tpy.toFixed(1));
+        triPillBg.setAttribute('width', tw.toFixed(1));
+        triPillBg.setAttribute('height', String(th));
+        triPillText.setAttribute('x', (tpx + tw / 2).toFixed(1));
+        triPillText.setAttribute('y', (tpy + 14.5).toFixed(1));
+        triPillText.textContent = tTxt;
+
+        var leadX = placeRight ? tpx : (tpx + tw);
+        var leadY = tpy + th / 2;
+        triLeader.setAttribute('x1', leadX.toFixed(1));
+        triLeader.setAttribute('y1', leadY.toFixed(1));
+        triLeader.setAttribute('x2', ((starPx + nx) / 2).toFixed(1));
+        triLeader.setAttribute('y2', ((starPy + ny) / 2).toFixed(1));
+      } else {
+        triLayer.style.opacity = '0';
+        triLayer.style.visibility = 'hidden';
+        triLabelLayer.style.opacity = '0';
+        triLabelLayer.style.visibility = 'hidden';
+        triPillText.textContent = '';
+      }
+
+      // Draggable Star
+      if (s.showStar) {
+        starLayer.style.opacity = '1';
+        starLayer.style.visibility = 'visible';
+        starLayer.setAttribute('transform', 'translate(' + starPx.toFixed(1) + ',' + starPy.toFixed(1) + ') scale(' + s.starScale.toFixed(3) + ')');
+        if (s.starColored) {
+          starShape.setAttribute('fill', vote.pred === 1 ? 'var(--knn-yes)' : 'var(--knn-no)');
+          starHalo.setAttribute('stroke', vote.pred === 1 ? 'var(--knn-yes)' : 'var(--knn-no)');
+        } else {
+          starShape.setAttribute('fill', 'var(--knn-star)');
+          starHalo.setAttribute('stroke', 'var(--knn-star)');
+        }
+      } else {
+        starLayer.style.opacity = '0';
+        starLayer.style.visibility = 'hidden';
+      }
+
+      // Desktop side panel
+      if (geom.showPanel) {
+        var inVoteView = s.showStar;
+        spIntro.style.display = inVoteView ? 'none' : '';
+        spVote.style.display = inVoteView ? '' : 'none';
+        if (inVoteView) {
+          spTitle.textContent = 'Nearest neighbours';
+          spKBg.style.display = '';
+          spKText.style.display = '';
+          spKText.textContent = 'K = ' + vote.k;
+          spYesLbl.textContent = 'Yes: ' + vote.yes;
+          spNoLbl.textContent = 'No: ' + vote.no;
+          var barTotalW = Number(spTrack.getAttribute('width') || 200);
+          var yesRatio = vote.k > 0 ? vote.yes / vote.k : 0;
+          spYesFill.setAttribute('width', (barTotalW * yesRatio).toFixed(1));
+
+          var winIsYes = vote.pred === 1;
+          spWinnerBg.setAttribute('fill', winIsYes ? 'var(--knn-yes-soft)' : 'var(--knn-no-soft)');
+          spWinnerText.setAttribute('fill', winIsYes ? 'var(--knn-yes-ink)' : 'var(--knn-no-ink)');
+          spWinnerText.textContent = s.starColored || s.showRegions || s.kLitAlpha > 0.85
+            ? ('Majority wins: ' + (winIsYes ? 'Sold out' : 'Not sold out'))
+            : 'Counting closest days\u2026';
+
+          var showCount = Math.min(MAX_TABLE_ROWS, vote.k);
+          for (var ri = 0; ri < MAX_TABLE_ROWS; ri++) {
+            var row = spRows[ri];
+            if (ri < showCount) {
+              var nb = vote.neighbours[ri];
+              row.g.style.display = '';
+              row.rank.textContent = '#' + (ri + 1) + ' ' + nb.id;
+              row.temp.textContent = nb.temp.toFixed(1) + '\u00b0';
+              row.cloud.textContent = nb.cloud + '%';
+              row.dist.textContent = fmtAbs(nb.dist, 3);
+              row.vote.textContent = nb.soldOut === 1 ? 'Yes' : 'No';
+              row.vote.setAttribute('fill', nb.soldOut === 1 ? 'var(--knn-yes-ink)' : 'var(--knn-no-ink)');
+              row.bg.setAttribute('stroke', ri === 0 ? 'var(--site-accent)' : 'var(--site-line)');
+            } else {
+              row.g.style.display = 'none';
+            }
+          }
+          if (vote.k > MAX_TABLE_ROWS) {
+            spMoreText.style.display = '';
+            spMoreText.textContent = '+ ' + (vote.k - MAX_TABLE_ROWS) + ' more nearest days vote';
+          } else {
+            spMoreText.style.display = 'none';
+          }
+        } else {
+          spTitle.textContent = 'How it works';
+          spKBg.style.display = 'none';
+          spKText.style.display = 'none';
+        }
+      }
+
+      // Controls sync
+      scrubber.value = currentT.toFixed(2);
+      timeLabel.textContent = currentT.toFixed(1) + ' / ' + DURATION.toFixed(1) + 's';
+      btnPlay.textContent = playing ? 'Pause' : (currentT >= DURATION - 0.001 ? 'Replay' : 'Play');
+      btnPrev.disabled = s.stepIndex === 0 && currentT <= 0.01 && !s.manualMode;
+      btnNext.disabled = s.stepIndex === STEPS.length - 1 && currentT >= DURATION - 0.01 && !s.manualMode;
+
+      if (document.activeElement !== kSlider) {
+        kSlider.value = String(vote.k);
+      }
+      kVal.textContent = 'K = ' + vote.k;
+      starReadout.textContent = 'Star: ' + s.starTemp.toFixed(1) + '\u00b0C, ' + Math.round(s.starCloud) + '% \u2192 ' + vote.predLabel + ' (' + vote.yes + '/' + vote.k + ')';
+    }
+
+    // ------------------------------------------------------------------
+    // 10. Playback engine & interactive controls
+    // ------------------------------------------------------------------
+    function stopPlayback() {
+      playing = false;
+      lastFrameTs = null;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function tick(ts) {
+      if (!playing) return;
+      if (lastFrameTs === null) lastFrameTs = ts;
+      var dt = Math.min(0.05, Math.max(0, (ts - lastFrameTs) / 1000));
+      lastFrameTs = ts;
+      var nextT = currentT + dt;
+      if (nextT >= DURATION) {
+        nextT = DURATION;
+        stopPlayback();
+        render(nextT);
+        return;
+      }
+      render(nextT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startPlayback() {
+      userK = null;
+      userStar = null;
+      if (currentT >= DURATION - 0.001) {
+        currentT = 0;
+      }
+      playing = true;
+      lastFrameTs = null;
+      render(currentT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function togglePlay() {
+      if (playing) {
+        stopPlayback();
+        render(currentT);
+      } else {
+        startPlayback();
+      }
+    }
+
+    function jumpTo(targetT) {
+      stopPlayback();
+      userK = null;
+      userStar = null;
+      render(clamp(targetT, 0, DURATION));
+    }
+
+    function stepDelta(dir) {
+      stopPlayback();
+      userK = null;
+      userStar = null;
+      var found = findStep(currentT);
+      var targetIdx = clamp(found.index + dir, 0, STEPS.length - 1);
+      if (dir < 0 && currentT > STEPS[found.index].start + 0.35 && !isReducedMotion()) {
+        targetIdx = found.index;
+      }
+      var dest = isReducedMotion() ? (STEPS[targetIdx].end - 0.05) : STEPS[targetIdx].start;
+      render(dest);
+    }
+
+    btnPlay.addEventListener('click', togglePlay);
+    btnPrev.addEventListener('click', function () { stepDelta(-1); });
+    btnNext.addEventListener('click', function () { stepDelta(1); });
+    btnRestart.addEventListener('click', function () {
+      userK = null;
+      userStar = null;
+      if (isReducedMotion()) {
+        stopPlayback();
+        render(STEPS[0].end - 0.05);
+      } else {
+        currentT = 0;
+        startPlayback();
+      }
+    });
+
+    partBtn1.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[0].end - 0.05) : 0);
+    });
+    partBtn2.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[5].end - 0.05) : STEPS[5].start);
+    });
+    partBtn3.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[10].end - 0.05) : STEPS[9].start);
+    });
+
+    scrubber.addEventListener('input', function () {
+      jumpTo(parseFloat(scrubber.value) || 0);
+    });
+
+    kSlider.addEventListener('input', function () {
+      stopPlayback();
+      userK = clampOddK(kSlider.value);
+      render(currentT);
+    });
+
+    // Direct pointer dragging on the map to move the star (mouse + touch)
+    function isInsidePlot(clientX, clientY) {
+      var rect = svg.getBoundingClientRect();
+      var sx = clientX - rect.left;
+      var sy = clientY - rect.top;
+      return sx >= geom.plotX - 10 && sx <= geom.plotX + geom.plotW + 10 &&
+             sy >= geom.plotY - 10 && sy <= geom.plotY + geom.plotH + 10;
+    }
+
+    function updateStarFromPointer(e) {
+      var tNew = invTempFromX(e.clientX);
+      var cNew = invCloudFromY(e.clientY);
+      userStar = { temp: Number(tNew.toFixed(2)), cloud: Number(cNew.toFixed(1)) };
+      render(currentT);
+    }
+
+    svg.addEventListener('pointerdown', function (e) {
+      var s = lastRenderedState;
+      if (!s || (!s.showStar && !s.manualMode)) return;
+      if (!isInsidePlot(e.clientX, e.clientY)) return;
+      stopPlayback();
+      draggingStar = true;
+      svg.classList.add('is-dragging');
+      if (svg.setPointerCapture) {
+        try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      updateStarFromPointer(e);
+    });
+
+    svg.addEventListener('pointermove', function (e) {
+      if (!draggingStar) return;
+      updateStarFromPointer(e);
+    });
+
+    function endDrag(e) {
+      if (!draggingStar) return;
+      draggingStar = false;
+      svg.classList.remove('is-dragging');
+      if (svg.releasePointerCapture && e && e.pointerId !== undefined) {
+        try { svg.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
+    }
+
+    svg.addEventListener('pointerup', endDrag);
+    svg.addEventListener('pointercancel', endDrag);
+
+    document.addEventListener('keydown', function (e) {
+      var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepDelta(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepDelta(-1);
+      } else if (e.code === 'Space' || e.key === ' ') {
+        if (tag === 'button' || tag === 'a') return;
+        e.preventDefault();
+        togglePlay();
+      }
+    });
+
+    window.addEventListener('learn:theme', function () {
+      lastCanvasSignature = '';
+      render(currentT);
+    });
+    if (window.matchMedia) {
+      var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (darkMq.addEventListener) {
+        darkMq.addEventListener('change', function () {
+          lastCanvasSignature = '';
+          render(currentT);
+        });
+      }
+    }
+
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () {
+        updateGeometry();
+        render(currentT);
+      });
+      ro.observe(svgBox);
+    } else {
+      window.addEventListener('resize', function () {
+        updateGeometry();
+        render(currentT);
+      }, { passive: true });
+    }
+
+    // ------------------------------------------------------------------
+    // 11. Public deterministic test hook: window.mlTest
+    // ------------------------------------------------------------------
+    function buildSnapshot() {
+      var s = lastRenderedState || computeState(currentT, userK, userStar);
+      var n1 = s.vote.neighbours[0];
+      return {
+        t: Number(s.t.toFixed(6)),
+        playing: playing,
+        reducedMotion: isReducedMotion(),
+        stepId: s.step.id,
+        stepIndex: s.stepIndex,
+        caption: s.caption,
+        stock: STOCK,
+        theme: getTheme(),
+        scaling: { tMin: T_MIN, tMax: T_MAX, cMin: C_MIN, cMax: C_MAX },
+        k: s.vote.k,
+        showStar: s.showStar,
+        showRegions: s.showRegions,
+        showAllLines: s.showAllLines,
+        showTri: s.showTri,
+        manualMode: s.manualMode,
+        star: {
+          temp: s.starTemp,
+          cloud: s.starCloud,
+          tx: s.vote.stx,
+          cy: s.vote.scy
+        },
+        vote: {
+          k: s.vote.k,
+          yes: s.vote.yes,
+          no: s.vote.no,
+          pred: s.vote.pred,
+          predLabel: s.vote.predLabel,
+          neighbours: s.vote.neighbours.map(function (nb) {
+            return {
+              id: nb.id,
+              temp: nb.temp,
+              cloud: nb.cloud,
+              soldOut: nb.soldOut,
+              weekend: nb.weekend,
+              dt: nb.dt,
+              dc: nb.dc,
+              dist: nb.dist,
+              d2: nb.d2
+            };
+          })
+        },
+        formula: {
+          neighText: valNeigh.textContent,
+          dtText: valDt.textContent,
+          dcText: valDc.textContent,
+          distText: valDist.textContent,
+          nearestId: n1.id
+        },
+        dots: lastDotsCoords.slice()
+      };
+    }
+
+    window.mlTest = {
+      duration: DURATION,
+      steps: STEPS.map(function (st) {
+        return { id: st.id, part: st.part, start: st.start, end: st.end };
+      }),
+      seek: function (t) {
+        stopPlayback();
+        userK = null;
+        userStar = null;
+        render(clamp(Number(t) || 0, 0, DURATION));
+        return buildSnapshot();
+      },
+      setK: function (k) {
+        stopPlayback();
+        userK = clampOddK(k);
+        render(currentT);
+        return buildSnapshot();
+      },
+      setStar: function (temp, cloud) {
+        stopPlayback();
+        userStar = {
+          temp: clamp(Number(temp), T_MIN + 0.5, T_MAX - 0.5),
+          cloud: clamp(Number(cloud), C_MIN + 2, C_MAX - 2)
+        };
+        render(currentT);
+        return buildSnapshot();
+      },
+      predictAt: function (temp, cloud, k) {
+        return computeKnn(
+          clamp(Number(temp), T_MIN + 0.5, T_MAX - 0.5),
+          clamp(Number(cloud), C_MIN + 2, C_MAX - 2),
+          clampOddK(k)
+        );
+      },
+      snapshot: buildSnapshot
+    };
+
+    // ------------------------------------------------------------------
+    // 12. Initialize
+    // ------------------------------------------------------------------
+    updateGeometry();
+    if (isReducedMotion()) {
+      render(STEPS[0].end - 0.05);
+    } else {
+      render(0);
+      startPlayback();
+    }
+  })();
+  </script>
+</body>
+</html>
