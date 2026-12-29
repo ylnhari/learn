@@ -586,11 +586,11 @@ async def check_viewport_theme(
         sample_times = [
             ("intro", 1.5),
             ("one_neuron", 5.0),
-            ("h1_line", 8.0),
-            ("h2_line", 11.0),
-            ("h3_line", 14.0),
-            ("mix_out", 18.0),
-            ("train_mid", 24.5),
+            ("train_mid", 11.3),
+            ("h1_line", 17.3),
+            ("h2_line", 20.3),
+            ("h3_line", 23.3),
+            ("mix_out", 26.9),
             ("explore", 31.0),
         ]
         for step_label, t in sample_times:

@@ -29,7 +29,8 @@
       --nn-h3-ink: #14438c;
       --nn-edge-pos: #0a665f;
       --nn-edge-neg: #c96f07;
-      --nn-edge-muted: rgba(28, 26, 43, 0.16);
+      --nn-edge-muted: rgba(28, 26, 43, 0.28);
+      --nn-contour: #064e49;
       --nn-flip: #c96f07;
       --nn-meter: #b91c1c;
       --nn-probe: #1c1a2b;
@@ -56,7 +57,8 @@
         --nn-h3-ink: #93c5fd;
         --nn-edge-pos: #2dd4bf;
         --nn-edge-neg: #f59e0b;
-        --nn-edge-muted: rgba(236, 233, 246, 0.18);
+        --nn-edge-muted: rgba(236, 233, 246, 0.28);
+        --nn-contour: #5eead4;
         --nn-flip: #f59e0b;
         --nn-meter: #f87171;
         --nn-probe: #ece9f6;
@@ -83,7 +85,8 @@
       --nn-h3-ink: #93c5fd;
       --nn-edge-pos: #2dd4bf;
       --nn-edge-neg: #f59e0b;
-      --nn-edge-muted: rgba(236, 233, 246, 0.18);
+      --nn-edge-muted: rgba(236, 233, 246, 0.28);
+      --nn-contour: #5eead4;
       --nn-flip: #f59e0b;
       --nn-meter: #f87171;
       --nn-probe: #ece9f6;
@@ -188,9 +191,9 @@
     }
 
     .mlm-part-btn[aria-pressed="true"] {
-      background: var(--site-surface);
+      background: var(--site-accent-soft);
       color: var(--site-accent);
-      box-shadow: 0 1px 2px rgba(18, 16, 30, 0.08);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--site-accent) 32%, transparent);
     }
 
     /* Formula bar — one formula at top with live values for selected neuron */
@@ -251,6 +254,10 @@
       background: var(--site-surface-2);
       color: var(--site-ink);
       white-space: nowrap;
+    }
+
+    .mlm-val-chip[hidden] {
+      display: none;
     }
 
     .mlm-val-k {
@@ -880,8 +887,8 @@
         justify-content: space-between;
       }
       .mlm-net-box {
-        height: 122px;
-        flex: 0 0 122px;
+        height: 164px;
+        flex: 0 0 164px;
       }
       .mlm-svg-box {
         height: 300px;
@@ -926,20 +933,20 @@
     <header class="mlm-head">
       <div class="mlm-title-group">
         <h1 class="mlm-title">Neural Network</h1>
-        <span class="mlm-badge">Example data &middot; 40 days &middot; rule: 29.5&deg;C+ &amp; &le;30% cloud = No</span>
+        <span class="mlm-badge">Lemonade stall &middot; 40 days &middot; rule: 29.5&deg;C+ &amp; &le;30% cloud = No</span>
       </div>
       <div class="mlm-parts" role="group" aria-label="Jump to section">
         <button type="button" class="mlm-part-btn" id="part-btn-1" aria-pressed="true">1 &middot; One line</button>
-        <button type="button" class="mlm-part-btn" id="part-btn-2" aria-pressed="false">2 &middot; Three lines</button>
-        <button type="button" class="mlm-part-btn" id="part-btn-3" aria-pressed="false">3 &middot; Train</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-2" aria-pressed="false">2 &middot; Train</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-3" aria-pressed="false">3 &middot; Inside</button>
       </div>
     </header>
 
     <section class="mlm-formula-card" aria-label="Selected neuron formula">
-      <div class="mlm-formula" id="formula-display">
+      <div class="mlm-formula" id="formula-display" title="squash turns any score into a 0–100% probability (sigmoid)" aria-label="Neuron formula where squash maps any score to a 0–100% probability">
         <span class="mlm-eq-lhs" id="eq-lhs">neuron</span>
         <span class="mlm-eq-op">=</span>
-        <span id="eq-rhs">squash(w1 &times; temp + w2 &times; cloud + b)</span>
+        <span id="eq-rhs">squash(w1 &times; temp + w2 &times; cloud + b) &rarr; 0&ndash;100%</span>
       </div>
       <div class="mlm-vals" id="formula-vals" aria-live="off">
         <span class="mlm-val-chip"><span class="mlm-val-k" id="val-k0">w1</span><span class="mlm-val-num" id="val-v0">&mdash;</span></span>
@@ -953,7 +960,7 @@
     <section class="mlm-stage" aria-label="Neural network map and diagram">
       <div class="mlm-stage-top">
         <div class="mlm-caption-row">
-          <p class="mlm-caption" id="caption" aria-live="polite">Same 40 days, plus one example rule: very hot clear days stay No.</p>
+          <p class="mlm-caption" id="caption" aria-live="polite">Lemonade stall (40 days): hot clear days stay No (dashed rings).</p>
           <span class="mlm-step-meta" id="step-meta">Step 1/8</span>
         </div>
         <div class="mlm-stage-metrics">
@@ -981,7 +988,7 @@
         </div>
         <div class="mlm-svg-box" id="svg-box">
           <canvas id="region-canvas" aria-hidden="true"></canvas>
-          <svg id="scene" role="img" aria-label="Scatter map of 40 days plotting scaled temperature against scaled cloud cover, showing straight neuron lines bending into a sold-out region."></svg>
+          <svg id="scene" role="img" aria-label="Scatter map of 40 lemonade stall days plotting temperature (°C) against cloud cover (%), showing straight neuron lines combining into a sold-out region."></svg>
         </div>
       </div>
     </section>
@@ -1003,8 +1010,8 @@
 
       <div class="mlm-try-row" id="try-row">
         <div class="mlm-slider-group">
-          <label class="mlm-try-label" for="step-slider">Step</label>
-          <input class="mlm-range" id="step-slider" type="range" min="0" max="2800" step="20" value="0" aria-label="Gradient descent training step">
+          <label class="mlm-try-label" for="step-slider">Train</label>
+          <input class="mlm-range" id="step-slider" type="range" min="0" max="2800" step="20" value="0" aria-label="Gradient descent training iteration">
           <span class="mlm-slider-val" id="step-val">0 / 2800</span>
         </div>
         <span class="mlm-probe-chip" id="probe-chip">Day: &mdash;</span>
@@ -1400,25 +1407,28 @@
     }
 
     // ------------------------------------------------------------------
-    // 3. Short, plain teaching timeline (8 steps, 1 short sentence each)
+    // 3. Short, plain teaching timeline (8 steps, strictly forward)
+    //    Part 1: Problem & single neuron line
+    //    Part 2: Train 2->3->1 network forward from step 0 to 2800
+    //    Part 3: Inspect the trained pieces, then explore interactively
     // ------------------------------------------------------------------
     var STEPS = [
       { id: 'intro',      part: 1, start: 0.0,  end: 3.2,  phase: 'intro',
-        caption: 'Same 40 days, plus one rule: very hot clear days stay No.' },
+        caption: 'Lemonade stall (40 days): hot clear days stay No (dashed rings).' },
       { id: 'one_neuron', part: 1, start: 3.2,  end: 6.8,  phase: 'single',
-        caption: 'One neuron is logistic regression: one line cannot fit a band.' },
-      { id: 'h1_line',    part: 2, start: 6.8,  end: 9.8,  phase: 'h0',
-        caption: 'Neuron H1 draws its own straight line: warm enough?' },
-      { id: 'h2_line',    part: 2, start: 9.8,  end: 12.8, phase: 'h1',
-        caption: 'Neuron H2 draws a second line: cloudy enough?' },
-      { id: 'h3_line',    part: 2, start: 12.8, end: 15.8, phase: 'h2',
-        caption: 'Neuron H3 draws a third line: not too hot?' },
-      { id: 'mix_out',    part: 2, start: 15.8, end: 20.0, phase: 'mix',
-        caption: 'The output neuron mixes H1, H2, and H3 into one bent region.' },
-      { id: 'train_gd',   part: 3, start: 20.0, end: 29.0, phase: 'train',
-        caption: 'Gradient descent trains from a fixed seed — watch loss fall.' },
+        caption: 'One neuron draws one straight line \u2014 it cannot fit a band.' },
+      { id: 'train_gd',   part: 2, start: 6.8,  end: 15.8, phase: 'train',
+        caption: 'Gradient descent trains from step 0 \u2014 watch loss fall.' },
+      { id: 'h1_line',    part: 3, start: 15.8, end: 18.8, phase: 'h0',
+        caption: 'Trained H1 draws a line: warm & clear?' },
+      { id: 'h2_line',    part: 3, start: 18.8, end: 21.8, phase: 'h1',
+        caption: 'Trained H2 draws a line: not too hot & clear?' },
+      { id: 'h3_line',    part: 3, start: 21.8, end: 24.8, phase: 'h2',
+        caption: 'Trained H3 draws a line: above cold?' },
+      { id: 'mix_out',    part: 3, start: 24.8, end: 29.0, phase: 'mix',
+        caption: 'The output mixes trained H1, H2, and H3 into one bent region.' },
       { id: 'explore',    part: 3, start: 29.0, end: 33.0, phase: 'explore',
-        caption: 'Scrub training steps, click a neuron, or drag the test day.' }
+        caption: 'Scrub Train steps, click a neuron, or drag the test day.' }
     ];
     var DURATION = STEPS[STEPS.length - 1].end;
 
@@ -1529,7 +1539,7 @@
       if (manualMode) {
         histSnap = getHistoryAtStep(manualStep);
         phase = 'train';
-        part = 3;
+        part = 2;
         mode = 'mlp';
         regionMode = 'mlp';
         regionAlpha = 1;
@@ -1537,7 +1547,7 @@
         showProbe = true;
         showLines = [true, true, true];
         defaultSelected = 'out';
-        caption = 'Step ' + histSnap.step + ' of ' + TOTAL_STEPS + ' \u2014 ' + histSnap.mistakes + (histSnap.mistakes === 1 ? ' mistake.' : ' mistakes.');
+        caption = 'Train ' + histSnap.step + ' of ' + TOTAL_STEPS + ' \u2014 ' + histSnap.mistakes + (histSnap.mistakes === 1 ? ' mistake.' : ' mistakes.');
       } else if (phase === 'intro') {
         mode = 'single';
         defaultSelected = 'single';
@@ -1550,28 +1560,33 @@
         regionMode = 'single';
         regionAlpha = easeOutCubic(progress(localU, 0, 0.35));
         showMistakes = true;
+        showProbe = true;
         histSnap = HISTORY[0];
       } else if (phase === 'h0') {
         defaultSelected = 'h0';
         showLines = [true, false, false];
         regionMode = 'h0';
         regionAlpha = easeOutCubic(progress(localU, 0, 0.35));
+        showProbe = true;
       } else if (phase === 'h1') {
         defaultSelected = 'h1';
         showLines = [true, true, false];
         regionMode = 'h1';
         regionAlpha = easeOutCubic(progress(localU, 0, 0.35));
+        showProbe = true;
       } else if (phase === 'h2') {
         defaultSelected = 'h2';
         showLines = [true, true, true];
         regionMode = 'h2';
         regionAlpha = easeOutCubic(progress(localU, 0, 0.35));
+        showProbe = true;
       } else if (phase === 'mix') {
         defaultSelected = 'out';
         showLines = [true, true, true];
         regionMode = 'mlp';
         regionAlpha = easeOutCubic(progress(localU, 0, 0.45));
         showMistakes = true;
+        showProbe = true;
       } else if (phase === 'train') {
         var easedTrainU = Math.pow(localU, 1.75);
         histSnap = getHistoryAtStep(easedTrainU * TOTAL_STEPS);
@@ -1580,6 +1595,7 @@
         regionMode = 'mlp';
         regionAlpha = 1;
         showMistakes = true;
+        showProbe = true;
       } else {
         histSnap = FINAL_SNAP;
         defaultSelected = 'out';
@@ -1599,13 +1615,16 @@
 
       if (manualMode && (selected === 'h0' || selected === 'h1' || selected === 'h2')) {
         regionMode = selected;
+        showMistakes = false;
       } else if (!manualMode && selectedNeuronOverride !== null && phase !== 'intro' && phase !== 'single') {
         if (selected === 'h0' || selected === 'h1' || selected === 'h2') {
           regionMode = selected;
           showLines = [true, true, true];
+          showMistakes = false;
         } else {
           regionMode = 'mlp';
           showLines = [true, true, true];
+          showMistakes = true;
         }
       }
 
@@ -1726,7 +1745,7 @@
       fill: 'var(--site-ink)',
       'text-anchor': 'start'
     }, axesLayer);
-    topTitleEl.textContent = 'Cloud cover (0\u20131)';
+    topTitleEl.textContent = 'Cloud cover (%)';
 
     var xAxisTitleEl = svgEl('text', {
       id: 'x-axis-title',
@@ -1736,7 +1755,7 @@
       fill: 'var(--site-muted)',
       'text-anchor': 'middle'
     }, axesLayer);
-    xAxisTitleEl.textContent = 'Temperature (0\u20131 scaled)';
+    xAxisTitleEl.textContent = 'Temperature (\u00b0C)';
 
     var ticks = [0, 0.5, 1];
     var xTickEls = ticks.map(function (v) {
@@ -1747,7 +1766,7 @@
         fill: 'var(--site-muted)',
         'text-anchor': v === 0 ? 'start' : (v === 1 ? 'end' : 'middle')
       }, axesLayer);
-      tx.textContent = v.toFixed(1);
+      tx.textContent = Math.round(T_MIN + v * T_SPAN) + '\u00b0C';
       return { val: v, line: ln, lbl: tx };
     });
 
@@ -1759,28 +1778,36 @@
         fill: 'var(--site-muted)',
         'text-anchor': 'end'
       }, axesLayer);
-      tx.textContent = v.toFixed(1);
+      tx.textContent = Math.round(C_MIN + v * C_SPAN) + '%';
       return { val: v, line: ln, lbl: tx };
     });
 
-    // Neuron boundary lines clipped to plot area
+    // Neuron boundary lines clipped to plot area (all solid so dashed is reserved for negative weights)
     var linesLayer = svgEl('g', { id: 'lines-layer', 'clip-path': 'url(#plot-clip)' }, svg);
     var singleLineEl = svgEl('line', {
       id: 'single-line',
       stroke: 'var(--site-ink)',
-      'stroke-width': 2.2,
-      'stroke-dasharray': '6 4'
+      'stroke-width': 2.4,
+      'stroke-linecap': 'round'
     }, linesLayer);
 
     var hiddenLineEls = [0, 1, 2].map(function (idx) {
-      var dash = idx === 0 ? 'none' : (idx === 1 ? '6 4' : '2.5 3.5');
       return svgEl('line', {
         id: 'h-line-' + idx,
         'stroke-width': 2,
-        'stroke-dasharray': dash,
         'stroke-linecap': 'round'
       }, linesLayer);
     });
+
+    // Crisp vector marching-squares 50% contour for the MLP output
+    var contourPathEl = svgEl('path', {
+      id: 'contour-path',
+      fill: 'none',
+      stroke: 'var(--nn-contour)',
+      'stroke-width': 2.2,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    }, linesLayer);
 
     // Ring highlights for rule-flipped hot-clear days (Step 1)
     var flipRingsLayer = svgEl('g', { id: 'flip-rings-layer', 'pointer-events': 'none' }, svg);
@@ -1822,6 +1849,43 @@
         'stroke-width': 2
       }, missRingsLayer);
     });
+
+    // ON / OFF side labels shown when inspecting a single neuron
+    var sideLabelsLayer = svgEl('g', { id: 'side-labels-layer', 'pointer-events': 'none' }, svg);
+    var onLabelBg = svgEl('rect', {
+      id: 'on-label-bg',
+      rx: 6,
+      ry: 6,
+      fill: 'var(--site-surface)',
+      'stroke-width': 1.2
+    }, sideLabelsLayer);
+    var onLabelText = svgEl('text', {
+      id: 'on-label-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'middle'
+    }, sideLabelsLayer);
+    onLabelText.textContent = 'ON';
+
+    var offLabelBg = svgEl('rect', {
+      id: 'off-label-bg',
+      rx: 6,
+      ry: 6,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--nn-no)',
+      'stroke-width': 1.2
+    }, sideLabelsLayer);
+    var offLabelText = svgEl('text', {
+      id: 'off-label-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 700,
+      fill: 'var(--nn-no-ink)',
+      'text-anchor': 'middle'
+    }, sideLabelsLayer);
+    offLabelText.textContent = 'OFF';
 
     // Compact corner tag inside bottom-left empty space (no dot overlap)
     var cornerTagBg = svgEl('rect', {
@@ -1950,8 +2014,8 @@
         'font-weight': 500,
         fill: 'var(--site-muted)',
         'text-anchor': 'middle'
-      }, netSubLayer);
-      return { id: id, g: g, halo: halo, body: body, lbl: lbl, sub: sub };
+      }, g);
+      return { id: id, g: g, halo: halo, body: body, lbl: lbl, sub: sub, pos: { x: 0, y: 0 } };
     }
 
     var nodeTemp = makeNetNode('temp', 'temp', false, null);
@@ -1967,12 +2031,12 @@
     var netTitleEl = svgEl('text', {
       id: 'net-title',
       'font-family': 'var(--site-f-body)',
-      'font-size': 11.5,
+      'font-size': 11,
       'font-weight': 700,
       fill: 'var(--site-ink)',
       'text-anchor': 'middle'
     }, netSubLayer);
-    netTitleEl.textContent = 'Thick line = bigger weight';
+    netTitleEl.textContent = 'Thick = bigger \u00b7 solid = + \u00b7 dashed = \u2212';
 
     // ------------------------------------------------------------------
     // 7. Geometry (map >= 450px wide at 1280x720, crisp 1:1 net SVG)
@@ -1998,7 +2062,7 @@
       geom.h = h;
       geom.compact = compact;
 
-      var padL = compact ? 42 : 46;
+      var padL = 46;
       var padR = compact ? 14 : 18;
       var padT = 20;
       var padB = 42;
@@ -2076,13 +2140,13 @@
       var xIn = Math.round(nw * (nCompact ? 0.14 : 0.19));
       var xMid = Math.round(nw * 0.52);
       var xOut = Math.round(nw * (nCompact ? 0.86 : 0.83));
-      var yTop = nCompact ? 26 : Math.round(nh * 0.18);
-      var yBot = nCompact ? nh - 16 : Math.round(nh * 0.86);
+      var yTop = nCompact ? 28 : Math.round(nh * 0.18);
+      var yBot = nCompact ? nh - 12 : Math.round(nh * 0.86);
       var yMid = Math.round((yTop + yBot) / 2);
 
       netGeom.pos = {
-        temp: { x: xIn, y: Math.round(lerp(yTop, yBot, nCompact ? 0.25 : 0.30)) },
-        cloud: { x: xIn, y: Math.round(lerp(yTop, yBot, nCompact ? 0.78 : 0.70)) },
+        temp: { x: xIn, y: Math.round(lerp(yTop, yBot, nCompact ? 0.24 : 0.30)) },
+        cloud: { x: xIn, y: Math.round(lerp(yTop, yBot, nCompact ? 0.76 : 0.70)) },
         h0: { x: xMid, y: Math.round(lerp(yTop, yBot, 0.14)) },
         h1: { x: xMid, y: Math.round(lerp(yTop, yBot, 0.50)) },
         h2: { x: xMid, y: Math.round(lerp(yTop, yBot, 0.86)) },
@@ -2091,17 +2155,18 @@
       };
 
       netTitleEl.setAttribute('x', String(Math.round(nw / 2)));
-      netTitleEl.setAttribute('y', nCompact ? '13' : '22');
+      netTitleEl.setAttribute('y', nCompact ? '14' : '22');
 
-      var nwIn = nCompact ? 50 : 54;
-      var nhIn = nCompact ? 24 : 30;
-      var nwMid = nCompact ? 42 : 48;
-      var nhMid = nCompact ? 24 : 34;
-      var nwOut = nCompact ? 46 : 52;
-      var nhOut = nCompact ? 26 : 38;
+      var nwIn = nCompact ? 52 : 58;
+      var nhIn = nCompact ? 38 : 44;
+      var nwMid = nCompact ? 46 : 52;
+      var nhMid = nCompact ? 38 : 44;
+      var nwOut = nCompact ? 48 : 54;
+      var nhOut = nCompact ? 38 : 46;
 
       function placeNode(node, pos, boxW, boxH) {
-        var r = Math.min(12, Math.round(boxH / 2));
+        var r = Math.min(11, Math.round(boxH / 3));
+        node.pos = pos;
         node.body.setAttribute('x', String(pos.x - boxW / 2));
         node.body.setAttribute('y', String(pos.y - boxH / 2));
         node.body.setAttribute('width', String(boxW));
@@ -2117,10 +2182,10 @@
         node.halo.setAttribute('ry', String(r + 4));
 
         node.lbl.setAttribute('x', String(pos.x));
-        node.lbl.setAttribute('y', String(pos.y + 4));
+        node.lbl.setAttribute('y', String(pos.y - 4));
 
         node.sub.setAttribute('x', String(pos.x));
-        node.sub.setAttribute('y', String(pos.y + boxH / 2 + 15));
+        node.sub.setAttribute('y', String(pos.y + (nCompact ? 13 : 14)));
       }
 
       placeNode(nodeTemp, netGeom.pos.temp, nwIn, nhIn);
@@ -2171,16 +2236,111 @@
     }
 
     // ------------------------------------------------------------------
-    // 8. Probability contour canvas (fast 120x120 grid upscaled smoothly)
+    // 8. Soft probability shading canvas + crisp marching-squares SVG path
     // ------------------------------------------------------------------
     var GRID_N = 120;
+    var MS_N = 64;
+    var MS_P = MS_N + 1;
     var lastCanvasSig = '';
+    var lastContourStep = -1;
+    var lastContourGeom = '';
+    var contourSegs = [];
+    var msBuf = new Float32Array(MS_P * MS_P);
     var offCanvas = document.createElement('canvas');
     offCanvas.width = GRID_N;
     offCanvas.height = GRID_N;
     var offCtx = offCanvas.getContext('2d');
     var offImg = offCtx.createImageData(GRID_N, GRID_N);
-    var gridBuf = new Float32Array(GRID_N * GRID_N);
+
+    function msInterp(a, b, va, vb) {
+      var d = vb - va;
+      var u = Math.abs(d) > 1e-12 ? clamp(-va / d, 0, 1) : 0.5;
+      return a + (b - a) * u;
+    }
+
+    function computeContourSegs(params) {
+      var inv = 1 / MS_N;
+      for (var r = 0; r < MS_P; r++) {
+        var cy = 1 - r * inv;
+        var rowOff = r * MS_P;
+        for (var c = 0; c < MS_P; c++) {
+          var tx = c * inv;
+          msBuf[rowOff + c] = forwardPoint(params, tx, cy).p - 0.5;
+        }
+      }
+      var segs = [];
+      for (var r2 = 0; r2 < MS_N; r2++) {
+        var cy0 = 1 - r2 * inv;
+        var cy1 = 1 - (r2 + 1) * inv;
+        var ro0 = r2 * MS_P;
+        var ro1 = (r2 + 1) * MS_P;
+        for (var c2 = 0; c2 < MS_N; c2++) {
+          var vTL = msBuf[ro0 + c2];
+          var vTR = msBuf[ro0 + c2 + 1];
+          var vBR = msBuf[ro1 + c2 + 1];
+          var vBL = msBuf[ro1 + c2];
+          var mask = (vTL >= 0 ? 8 : 0) | (vTR >= 0 ? 4 : 0) | (vBR >= 0 ? 2 : 0) | (vBL >= 0 ? 1 : 0);
+          if (mask === 0 || mask === 15) continue;
+          var tx0 = c2 * inv;
+          var tx1 = (c2 + 1) * inv;
+          var top = [msInterp(tx0, tx1, vTL, vTR), cy0];
+          var right = [tx1, msInterp(cy0, cy1, vTR, vBR)];
+          var bottom = [msInterp(tx0, tx1, vBL, vBR), cy1];
+          var left = [tx0, msInterp(cy0, cy1, vTL, vBL)];
+          var vc;
+          switch (mask) {
+            case 1:
+            case 14: segs.push(left, bottom); break;
+            case 2:
+            case 13: segs.push(bottom, right); break;
+            case 3:
+            case 12: segs.push(left, right); break;
+            case 4:
+            case 11: segs.push(top, right); break;
+            case 5:
+              vc = 0.25 * (vTL + vTR + vBR + vBL);
+              if (vc >= 0) { segs.push(left, top, bottom, right); }
+              else { segs.push(left, bottom, top, right); }
+              break;
+            case 6:
+            case 9: segs.push(top, bottom); break;
+            case 7:
+            case 8: segs.push(left, top); break;
+            case 10:
+              vc = 0.25 * (vTL + vTR + vBR + vBL);
+              if (vc >= 0) { segs.push(left, bottom, top, right); }
+              else { segs.push(left, top, bottom, right); }
+              break;
+          }
+        }
+      }
+      return segs;
+    }
+
+    function updateContourPath(s) {
+      if (s.regionMode !== 'mlp' || s.regionAlpha <= 0.01) {
+        contourPathEl.style.display = 'none';
+        return;
+      }
+      contourPathEl.style.display = '';
+      contourPathEl.setAttribute('opacity', s.regionAlpha.toFixed(3));
+      if (lastContourStep !== s.histSnap.step) {
+        contourSegs = computeContourSegs(s.params);
+        lastContourStep = s.histSnap.step;
+        lastContourGeom = '';
+      }
+      var gSig = [s.histSnap.step, geom.plotX, geom.plotY, geom.plotW, geom.plotH].join('|');
+      if (gSig === lastContourGeom) return;
+      lastContourGeom = gSig;
+      var parts = new Array(contourSegs.length / 2);
+      for (var i = 0, k = 0; i < contourSegs.length; i += 2, k++) {
+        var a = contourSegs[i];
+        var b = contourSegs[i + 1];
+        parts[k] = 'M' + px(a[0]).toFixed(1) + ' ' + py(a[1]).toFixed(1)
+          + 'L' + px(b[0]).toFixed(1) + ' ' + py(b[1]).toFixed(1);
+      }
+      contourPathEl.setAttribute('d', parts.join(''));
+    }
 
     function drawRegion(s, theme) {
       if (s.regionMode === 'none' || s.regionAlpha <= 0.01) {
@@ -2222,36 +2382,23 @@
           } else {
             prob = forwardPoint(s.params, tx, cy).p;
           }
-          gridBuf[r * GRID_N + c] = prob;
           var idx = (r * GRID_N + c) * 4;
           var strength = Math.abs(prob - 0.5) * 2;
           var col = prob >= 0.5 ? posCol : negCol;
-          var alpha = theme === 'dark'
-            ? (18 + strength * 46)
-            : (14 + strength * 40);
+          var alpha;
+          if (theme === 'dark') {
+            alpha = (isSingle || isHidden)
+              ? (22 + strength * 50)
+              : (18 + strength * 46);
+          } else {
+            alpha = (isSingle || isHidden)
+              ? (26 + strength * 56)
+              : (22 + strength * 52);
+          }
           data[idx] = col[0];
           data[idx + 1] = col[1];
           data[idx + 2] = col[2];
           data[idx + 3] = Math.round(alpha);
-        }
-      }
-
-      // Draw subtle antialiased 50% contour for MLP output
-      if (!isSingle && !isHidden) {
-        var edge = pal.edge;
-        for (var r2 = 0; r2 < GRID_N - 1; r2++) {
-          for (var c2 = 0; c2 < GRID_N - 1; c2++) {
-            var p0 = gridBuf[r2 * GRID_N + c2] >= 0.5 ? 1 : 0;
-            var pr = gridBuf[r2 * GRID_N + c2 + 1] >= 0.5 ? 1 : 0;
-            var pd = gridBuf[(r2 + 1) * GRID_N + c2] >= 0.5 ? 1 : 0;
-            if (p0 !== pr || p0 !== pd) {
-              var eIdx = (r2 * GRID_N + c2) * 4;
-              data[eIdx] = edge[0];
-              data[eIdx + 1] = edge[1];
-              data[eIdx + 2] = edge[2];
-              data[eIdx + 3] = theme === 'dark' ? 235 : 210;
-            }
-          }
         }
       }
 
@@ -2260,6 +2407,29 @@
       ctx.clearRect(0, 0, cw, ch);
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(offCanvas, 0, 0, cw, ch);
+    }
+
+    function measureTextW(el, fallbackStr, charW) {
+      try {
+        var len = el.getComputedTextLength();
+        if (len > 0) return len;
+      } catch (_) {}
+      return fallbackStr.length * (charW || 6.8);
+    }
+
+    function rectOverlapArea(a, b, pad) {
+      var p = pad || 0;
+      var ox = Math.min(a.x1 + p, b.x1) - Math.max(a.x0 - p, b.x0);
+      var oy = Math.min(a.y1 + p, b.y1) - Math.max(a.y0 - p, b.y0);
+      return (ox > 0 && oy > 0) ? ox * oy : 0;
+    }
+
+    function rectCirclePenalty(rect, cx, cy, r) {
+      var nx = clamp(cx, rect.x0, rect.x1);
+      var ny = clamp(cy, rect.y0, rect.y1);
+      var d = Math.hypot(cx - nx, cy - ny);
+      if (d < r) return (r - d) * (r - d) + 20;
+      return 0;
     }
 
     // ------------------------------------------------------------------
@@ -2288,11 +2458,16 @@
       el.setAttribute('stroke-dasharray', w < 0 ? '5 3' : 'none');
       if (!active) {
         el.setAttribute('stroke', pal.edgeMutedVar);
-        el.setAttribute('opacity', '0.55');
+        el.setAttribute('opacity', '0.75');
       } else {
         el.setAttribute('stroke', w >= 0 ? pal.edgePosVar : pal.edgeNegVar);
         el.setAttribute('opacity', '0.92');
       }
+    }
+
+    function setNodeSubVisible(node, visible) {
+      node.sub.style.display = visible ? '' : 'none';
+      node.lbl.setAttribute('y', String(node.pos.y + (visible ? -4 : 4)));
     }
 
     function render(rawT) {
@@ -2304,22 +2479,22 @@
       var pf = forwardPoint(s.params, probe.tx, probe.cy);
       var singleProbeP = sigmoid(SINGLE.w1 * probe.tx + SINGLE.w2 * probe.cy + SINGLE.b);
 
-      // Update top formula bar (live values for selected neuron)
+      // Update top formula bar (live values for selected neuron; hidden before probe runs)
       if (s.selected === 'single') {
         eqLhs.textContent = '1N';
         eqLhs.style.color = 'var(--site-ink)';
-        eqRhs.textContent = 'squash(w1 \u00d7 temp + w2 \u00d7 cloud + b)';
+        eqRhs.textContent = 'squash(w1 \u00d7 temp + w2 \u00d7 cloud + b) \u2192 0\u2013100%';
         valK0.textContent = 'w1';
         valV0.textContent = fmtNum(SINGLE.w1, 2);
         valK1.textContent = 'w2';
         valV1.textContent = fmtNum(SINGLE.w2, 2);
         valChip2.hidden = true;
         valB.textContent = fmtNum(SINGLE.b, 2);
-        valOut.textContent = Math.round(singleProbeP * 100) + '%';
+        valOut.textContent = s.showProbe ? (Math.round(singleProbeP * 100) + '%') : '\u2014';
       } else if (s.selected === 'out') {
         eqLhs.textContent = 'out';
         eqLhs.style.color = pal.yesInkVar;
-        eqRhs.textContent = 'squash(v1 \u00d7 H1 + v2 \u00d7 H2 + v3 \u00d7 H3 + b)';
+        eqRhs.textContent = 'squash(v1 \u00d7 H1 + v2 \u00d7 H2 + v3 \u00d7 H3 + b) \u2192 0\u2013100%';
         valK0.textContent = 'v1';
         valV0.textContent = fmtNum(s.params.out.v[0], 2);
         valK1.textContent = 'v2';
@@ -2328,20 +2503,20 @@
         valK2.textContent = 'v3';
         valV2.textContent = fmtNum(s.params.out.v[2], 2);
         valB.textContent = fmtNum(s.params.out.b, 2);
-        valOut.textContent = Math.round(pf.p * 100) + '%';
+        valOut.textContent = s.showProbe ? (Math.round(pf.p * 100) + '%') : '\u2014';
       } else {
         var hIdx = Number(s.selected.charAt(1));
         var hn = s.params.h[hIdx];
         eqLhs.textContent = 'H' + (hIdx + 1);
         eqLhs.style.color = pal.h[hIdx].inkVar;
-        eqRhs.textContent = 'squash(w1 \u00d7 temp + w2 \u00d7 cloud + b)';
+        eqRhs.textContent = 'squash(w1 \u00d7 temp + w2 \u00d7 cloud + b) \u2192 0\u2013100%';
         valK0.textContent = 'w1';
         valV0.textContent = fmtNum(hn.w1, 2);
         valK1.textContent = 'w2';
         valV1.textContent = fmtNum(hn.w2, 2);
         valChip2.hidden = true;
         valB.textContent = fmtNum(hn.b, 2);
-        valOut.textContent = Math.round(pf.h[hIdx] * 100) + '%';
+        valOut.textContent = s.showProbe ? (Math.round(pf.h[hIdx] * 100) + '%') : '\u2014';
       }
 
       // Caption, meta, part buttons
@@ -2353,7 +2528,7 @@
       partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
       partBtn3.setAttribute('aria-pressed', s.part === 3 ? 'true' : 'false');
 
-      // Loss meter & mistakes
+      // Loss meter & mistakes (show Miss legend only when miss rings are actually drawn)
       if (s.loss === null) {
         lossFill.style.width = '0%';
         lossBar.setAttribute('aria-valuenow', '0');
@@ -2367,13 +2542,19 @@
         lossBar.setAttribute('aria-valuenow', String(Math.round(pctLoss)));
         lossBar.setAttribute('aria-valuetext', s.loss.toFixed(3));
         lossNum.textContent = s.loss.toFixed(3);
-        var accPct = Math.round(s.accuracy * 100);
-        stageStatusEl.textContent = s.mistakes + (s.mistakes === 1 ? ' miss' : ' misses') + ' \u00b7 ' + accPct + '%';
-        lgMissWrap.style.visibility = 'visible';
+        if (s.showMistakes) {
+          var accPct = Math.round(s.accuracy * 100);
+          stageStatusEl.textContent = s.mistakes + (s.mistakes === 1 ? ' miss' : ' misses') + ' \u00b7 ' + accPct + '%';
+          lgMissWrap.style.visibility = 'visible';
+        } else {
+          stageStatusEl.textContent = 'H' + (Number(s.selected.charAt(1)) + 1) + ' line';
+          lgMissWrap.style.visibility = 'hidden';
+        }
       }
 
-      // Draw probability region canvas
+      // Draw soft probability region canvas + crisp vector 50% contour
       drawRegion(s, theme);
+      updateContourPath(s);
 
       // Draw boundary lines
       if (s.showSingleLine) {
@@ -2404,8 +2585,8 @@
             ln.setAttribute('x2', px(segH[1][0]).toFixed(1));
             ln.setAttribute('y2', py(segH[1][1]).toFixed(1));
             ln.setAttribute('stroke', pal.h[li].fillVar);
-            ln.setAttribute('stroke-width', isSel ? '3.0' : '1.9');
-            ln.setAttribute('opacity', isSel ? '1' : (s.selected === 'out' ? '0.62' : '0.32'));
+            ln.setAttribute('stroke-width', isSel ? '3.2' : '2.0');
+            ln.setAttribute('opacity', isSel ? '1' : (s.selected === 'out' ? '0.68' : '0.32'));
           } else {
             ln.style.display = 'none';
           }
@@ -2449,28 +2630,30 @@
         }
       }
 
-      // Bottom-left empty corner tag
+      // Bottom-left empty corner tag (measured with getComputedTextLength)
       var cornerMsg;
       if (s.phase === 'intro') cornerMsg = 'Dashed = flipped No';
       else if (s.mode === 'single') cornerMsg = '1N \u00b7 straight';
-      else if (s.selected === 'h0') cornerMsg = 'H1 \u00b7 line';
-      else if (s.selected === 'h1') cornerMsg = 'H2 \u00b7 line';
-      else if (s.selected === 'h2') cornerMsg = 'H3 \u00b7 line';
+      else if (s.selected === 'h0') cornerMsg = 'H1 \u00b7 ON / OFF';
+      else if (s.selected === 'h1') cornerMsg = 'H2 \u00b7 ON / OFF';
+      else if (s.selected === 'h2') cornerMsg = 'H3 \u00b7 ON / OFF';
       else cornerMsg = 'Yes band \u00b7 50% line';
       cornerTagText.textContent = cornerMsg;
       var tagX = geom.plotX + 8;
       var tagY = geom.plotY + geom.plotH - 12;
-      var tagW = cornerMsg.length * 6.8 + 14;
+      var tagW = measureTextW(cornerTagText, cornerMsg, 6.7) + 14;
       cornerTagBg.setAttribute('x', String(tagX));
       cornerTagBg.setAttribute('y', String(tagY - 15));
       cornerTagBg.setAttribute('width', String(tagW.toFixed(0)));
       cornerTagBg.setAttribute('height', '20');
       cornerTagText.setAttribute('x', String(tagX + 7));
       cornerTagText.setAttribute('y', String(tagY - 1));
+      var cornerRect = { x0: tagX, y0: tagY - 15, x1: tagX + tagW, y1: tagY + 5 };
 
-      // Draggable test day probe
+      // Draggable test day probe (dynamic 8-way pill avoids nearby dots)
       var activeProbeP = s.mode === 'single' ? singleProbeP : pf.p;
-      probeChip.textContent = 'Day: ' + Math.round(activeProbeP * 100) + '%';
+      probeChip.textContent = s.showProbe ? ('Day: ' + Math.round(activeProbeP * 100) + '%') : 'Day: \u2014';
+      var forbiddenRects = [cornerRect];
       if (s.showProbe) {
         probeLayer.style.visibility = 'visible';
         var ppx = px(probe.tx);
@@ -2480,19 +2663,120 @@
         probeGroup.setAttribute('aria-valuetext', fmtTemp(probe.tx) + ', ' + fmtCloud(probe.cy) + ' cloud, ' + Math.round(activeProbeP * 100) + '% Yes');
 
         var pTxt = Math.round(activeProbeP * 100) + '% Yes';
-        var pw = pTxt.length * 6.9 + 12;
-        var ph = 19;
-        var lx = clamp(ppx, geom.plotX + pw / 2 + 4, geom.plotX + geom.plotW - pw / 2 - 4);
-        var ly = ppy - 18 > geom.plotY + ph + 4 ? ppy - 20 : ppy + 29;
         probeLabelText.textContent = pTxt;
+        var pw = Math.max(44, measureTextW(probeLabelText, pTxt, 6.8) + 12);
+        var ph = 19;
+        var minX = geom.plotX + 4;
+        var maxX = geom.plotX + geom.plotW - pw - 4;
+        var minY = geom.plotY + 4;
+        var maxY = geom.plotY + geom.plotH - ph - 4;
+        var cands = [
+          { x0: ppx - pw / 2,     y0: ppy - 14 - ph,     bias: 0.00 }, // above
+          { x0: ppx - pw / 2,     y0: ppy + 14,          bias: 0.02 }, // below
+          { x0: ppx + 14,         y0: ppy - ph / 2,      bias: 0.04 }, // right
+          { x0: ppx - 14 - pw,    y0: ppy - ph / 2,      bias: 0.05 }, // left
+          { x0: ppx + 10,         y0: ppy - 10 - ph,     bias: 0.08 }, // top-right
+          { x0: ppx - 10 - pw,    y0: ppy - 10 - ph,     bias: 0.09 }, // top-left
+          { x0: ppx + 10,         y0: ppy + 10,          bias: 0.10 }, // bottom-right
+          { x0: ppx - 10 - pw,    y0: ppy + 10,          bias: 0.11 }  // bottom-left
+        ];
+        var bestRect = null;
+        var bestScore = Infinity;
+        for (var ci = 0; ci < cands.length; ci++) {
+          var rx0 = clamp(cands[ci].x0, minX, maxX);
+          var ry0 = clamp(cands[ci].y0, minY, maxY);
+          var cand = { x0: rx0, y0: ry0, x1: rx0 + pw, y1: ry0 + ph };
+          var score = cands[ci].bias;
+          score += rectCirclePenalty(cand, ppx, ppy, 13) * 10;
+          score += rectOverlapArea(cand, cornerRect, 4) * 5;
+          for (var di = 0; di < DAYS.length; di++) {
+            score += rectCirclePenalty(cand, px(DAYS[di].tx), py(DAYS[di].cy), dotR + 3.5);
+          }
+          if (score < bestScore) {
+            bestScore = score;
+            bestRect = cand;
+          }
+        }
+        var lx = bestRect.x0 + pw / 2;
+        var ly = bestRect.y0 + 13;
         probeLabelText.setAttribute('x', lx.toFixed(1));
         probeLabelText.setAttribute('y', ly.toFixed(1));
-        probeLabelBg.setAttribute('x', (lx - pw / 2).toFixed(1));
-        probeLabelBg.setAttribute('y', (ly - 13).toFixed(1));
+        probeLabelBg.setAttribute('x', bestRect.x0.toFixed(1));
+        probeLabelBg.setAttribute('y', bestRect.y0.toFixed(1));
         probeLabelBg.setAttribute('width', pw.toFixed(0));
         probeLabelBg.setAttribute('height', String(ph));
+        forbiddenRects.push(bestRect);
+        forbiddenRects.push({ x0: ppx - 13, y0: ppy - 13, x1: ppx + 13, y1: ppy + 13 });
       } else {
         probeLayer.style.visibility = 'hidden';
+      }
+
+      // ON / OFF side labels directly in the shading when inspecting a single neuron
+      var isSingleShade = s.regionMode === 'single' || s.regionMode === 'h0' || s.regionMode === 'h1' || s.regionMode === 'h2';
+      if (isSingleShade && s.regionAlpha > 0.05) {
+        sideLabelsLayer.style.display = '';
+        sideLabelsLayer.setAttribute('opacity', s.regionAlpha.toFixed(3));
+        var isHShade = s.regionMode !== 'single';
+        var shIdx = isHShade ? Number(s.regionMode.charAt(1)) : -1;
+        var shModel = isHShade ? s.params.h[shIdx] : SINGLE;
+        onLabelBg.setAttribute('stroke', isHShade ? pal.h[shIdx].fillVar : pal.yesVar);
+        onLabelText.setAttribute('fill', isHShade ? pal.h[shIdx].inkVar : pal.yesInkVar);
+
+        var onW = Math.max(30, measureTextW(onLabelText, 'ON', 6.8) + 12);
+        var offW = Math.max(36, measureTextW(offLabelText, 'OFF', 6.8) + 12);
+        var shH = 19;
+
+        function placeSidePill(isOn, pillW, bgEl, txtEl) {
+          var best = null;
+          var bestVal = -Infinity;
+          var normLen = Math.hypot(shModel.w1, shModel.w2) || 1;
+          for (var gx = 0; gx < 7; gx++) {
+            var txS = lerp(0.10, 0.90, gx / 6);
+            for (var gy = 0; gy < 7; gy++) {
+              var cyS = lerp(0.15, 0.88, gy / 6);
+              if (txS < 0.45 && cyS < 0.22) continue;
+              var zVal = shModel.w1 * txS + shModel.w2 * cyS + shModel.b;
+              var signedDist = (isOn ? zVal : -zVal) / normLen;
+              if (signedDist < 0.04) continue;
+              var cxS = px(txS);
+              var cyPx = py(cyS);
+              var bx0 = clamp(cxS - pillW / 2, geom.plotX + 6, geom.plotX + geom.plotW - pillW - 6);
+              var by0 = clamp(cyPx - shH / 2, geom.plotY + 6, geom.plotY + geom.plotH - shH - 6);
+              var rCand = { x0: bx0, y0: by0, x1: bx0 + pillW, y1: by0 + shH };
+              var pen = 0;
+              for (var fi = 0; fi < forbiddenRects.length; fi++) {
+                pen += rectOverlapArea(rCand, forbiddenRects[fi], 6) * 20;
+              }
+              for (var dsi = 0; dsi < DAYS.length; dsi++) {
+                pen += rectCirclePenalty(rCand, px(DAYS[dsi].tx), py(DAYS[dsi].cy), dotR + 4) * 2;
+              }
+              var score = signedDist * 100 - pen;
+              if (score > bestVal) {
+                bestVal = score;
+                best = rCand;
+              }
+            }
+          }
+          if (!best) {
+            bgEl.style.display = 'none';
+            txtEl.style.display = 'none';
+            return;
+          }
+          bgEl.style.display = '';
+          txtEl.style.display = '';
+          bgEl.setAttribute('x', best.x0.toFixed(1));
+          bgEl.setAttribute('y', best.y0.toFixed(1));
+          bgEl.setAttribute('width', pillW.toFixed(0));
+          bgEl.setAttribute('height', String(shH));
+          txtEl.setAttribute('x', (best.x0 + pillW / 2).toFixed(1));
+          txtEl.setAttribute('y', (best.y0 + 13).toFixed(1));
+          forbiddenRects.push(best);
+        }
+
+        placeSidePill(true, onW, onLabelBg, onLabelText);
+        placeSidePill(false, offW, offLabelBg, offLabelText);
+      } else {
+        sideLabelsLayer.style.display = 'none';
       }
 
       // Network diagram
@@ -2511,32 +2795,32 @@
           styleEdge(outEdgeEls[ej], hPos.x, hPos.y, pos.out.x, pos.out.y, s.params.out.v[ej], s.selected === 'out', pal);
         }
         nodeH[ej].g.style.display = showSingleNet ? 'none' : '';
-        nodeH[ej].sub.style.display = (showSingleNet || netGeom.compact) ? 'none' : '';
         nodeH[ej].body.setAttribute('stroke', pal.h[ej].fillVar);
         nodeH[ej].lbl.setAttribute('fill', pal.h[ej].inkVar);
         nodeH[ej].halo.setAttribute('stroke', pal.h[ej].fillVar);
         nodeH[ej].halo.setAttribute('opacity', (!showSingleNet && s.selected === ('h' + ej)) ? '0.65' : '0');
         nodeH[ej].g.setAttribute('aria-pressed', (!showSingleNet && s.selected === ('h' + ej)) ? 'true' : 'false');
         nodeH[ej].sub.textContent = pf.h[ej].toFixed(2);
+        setNodeSubVisible(nodeH[ej], !showSingleNet && s.showProbe);
       }
 
       nodeOut.g.style.display = showSingleNet ? 'none' : '';
-      nodeOut.sub.style.display = (showSingleNet || netGeom.compact) ? 'none' : '';
       nodeOut.body.setAttribute('stroke', pal.yesVar);
       nodeOut.lbl.setAttribute('fill', pal.yesInkVar);
       nodeOut.halo.setAttribute('stroke', pal.yesVar);
       nodeOut.halo.setAttribute('opacity', (!showSingleNet && s.selected === 'out') ? '0.65' : '0');
       nodeOut.g.setAttribute('aria-pressed', (!showSingleNet && s.selected === 'out') ? 'true' : 'false');
       nodeOut.sub.textContent = Math.round(pf.p * 100) + '%';
+      setNodeSubVisible(nodeOut, !showSingleNet && s.showProbe);
 
       nodeSingle.g.style.display = showSingleNet ? '' : 'none';
-      nodeSingle.sub.style.display = (showSingleNet && !netGeom.compact) ? '' : 'none';
       nodeSingle.body.setAttribute('stroke', 'var(--site-ink)');
       nodeSingle.lbl.setAttribute('fill', 'var(--site-ink)');
       nodeSingle.halo.setAttribute('stroke', 'var(--site-accent)');
       nodeSingle.halo.setAttribute('opacity', showSingleNet ? '0.6' : '0');
       nodeSingle.g.setAttribute('aria-pressed', showSingleNet ? 'true' : 'false');
       nodeSingle.sub.textContent = Math.round(singleProbeP * 100) + '%';
+      setNodeSubVisible(nodeSingle, showSingleNet && s.showProbe);
 
       singleEdgeEls[0].style.display = showSingleNet ? '' : 'none';
       singleEdgeEls[1].style.display = showSingleNet ? '' : 'none';
@@ -2547,10 +2831,10 @@
 
       nodeTemp.body.setAttribute('stroke', 'var(--nn-axis)');
       nodeCloud.body.setAttribute('stroke', 'var(--nn-axis)');
-      nodeTemp.sub.style.display = netGeom.compact ? 'none' : '';
-      nodeCloud.sub.style.display = netGeom.compact ? 'none' : '';
       nodeTemp.sub.textContent = probe.tx.toFixed(2);
       nodeCloud.sub.textContent = probe.cy.toFixed(2);
+      setNodeSubVisible(nodeTemp, s.showProbe);
+      setNodeSubVisible(nodeCloud, s.showProbe);
 
       // Controls sync
       scrubber.value = currentT.toFixed(2);
@@ -2641,7 +2925,7 @@
         return;
       }
       if (lastRenderedState && lastRenderedState.mode === 'single') {
-        render(STEPS[5].end - 0.05);
+        render(STEPS[6].end - 0.05);
       }
       selectedNeuronOverride = id;
       render(currentT);
@@ -2666,10 +2950,10 @@
       jumpTo(isReducedMotion() ? (STEPS[1].end - 0.05) : STEPS[0].start);
     });
     partBtn2.addEventListener('click', function () {
-      jumpTo(isReducedMotion() ? (STEPS[5].end - 0.05) : STEPS[2].start);
+      jumpTo(isReducedMotion() ? (STEPS[2].end - 0.05) : STEPS[2].start);
     });
     partBtn3.addEventListener('click', function () {
-      jumpTo(isReducedMotion() ? (STEPS[7].end - 0.05) : STEPS[6].start);
+      jumpTo(isReducedMotion() ? (STEPS[7].end - 0.05) : STEPS[3].start);
     });
 
     scrubber.addEventListener('input', function () {
@@ -2679,7 +2963,7 @@
     stepSlider.addEventListener('input', function () {
       stopPlayback();
       manualStep = Number(stepSlider.value) || 0;
-      render(STEPS[6].start);
+      render(STEPS[2].start);
     });
 
     // Pointer dragging for test day probe dot
@@ -2816,6 +3100,8 @@
           rhs: eqRhs.textContent,
           k0: valK0.textContent, v0: valV0.textContent,
           k1: valK1.textContent, v1: valV1.textContent,
+          k2: valChip2.hidden ? null : valK2.textContent,
+          v2: valChip2.hidden ? null : valV2.textContent,
           b: valB.textContent, out: valOut.textContent
         },
         geometry: {
@@ -2844,7 +3130,7 @@
       setTrainStep: function (st) {
         stopPlayback();
         manualStep = clamp(Number(st) || 0, 0, TOTAL_STEPS);
-        render(STEPS[6].start);
+        render(STEPS[2].start);
         return buildSnapshot();
       },
       selectNeuron: function (id) {
