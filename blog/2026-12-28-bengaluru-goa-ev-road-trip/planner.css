@@ -1445,7 +1445,10 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 .rbar-lo { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--accent); }
 
 /* Activities & Beginner grids */
-.act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 8px; }
+.act-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+@media (min-width: 540px) { .act-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .act-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1080px) { .act-grid:has(> .act-item:nth-child(8)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .act-item {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px;
   padding: 4px 10px; min-height: 44px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-size: 13px;
@@ -1837,8 +1840,10 @@ table.dt .num { text-align: right; font-family: var(--f-mono); font-size: 12.5px
 
 /* Sideways rows: fade the edges so it's clear they scroll */
 .cstrip {
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 32px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 32px), transparent 100%);
+  --fl: 0px;
+  --fr: 32px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
 }
 @media (max-width: 720px) {
   .route-charger-nav, .is-focused-route-view .view-tabs {

@@ -1,0 +1,75 @@
+#!/bin/sh
+set -eu
+
+run_py() {
+  if [ -n "${PY_ARG:-}" ]; then
+    "$PY" "$PY_ARG" "$@"
+  else
+    "$PY" "$@"
+  fi
+}
+
+PY=""
+PY_ARG=""
+if command -v python >/dev/null 2>&1 && python -c "import sys" >/dev/null 2>&1; then
+  PY=python
+elif command -v python3 >/dev/null 2>&1 && python3 -c "import sys" >/dev/null 2>&1; then
+  PY=python3
+elif command -v py >/dev/null 2>&1 && py -3 -c "import sys" >/dev/null 2>&1; then
+  PY=py
+  PY_ARG=-3
+else
+  echo "pre-push: working python interpreter not found (tried python, python3, py -3)" >&2
+  exit 1
+fi
+
+run_py scripts/check_links.py
+run_py scripts/check_posts.py --browser
+
+zero=0000000000000000000000000000000000000000
+html_files=""
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "${local_sha:-}" ] && continue
+  if [ "$local_sha" = "$zero" ]; then
+    continue
+  fi
+  if [ "$remote_sha" = "$zero" ]; then
+    if base=$(git rev-parse --verify --quiet origin/main 2>/dev/null); then
+      range="$base...$local_sha"
+    elif base=$(git rev-parse --verify --quiet origin/HEAD 2>/dev/null); then
+      range="$base...$local_sha"
+    else
+      echo "pre-push: could not determine base ref for new branch $local_ref (neither origin/main nor origin/HEAD found)" >&2
+      exit 1
+    fi
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  if ! changed=$(git diff --name-only --diff-filter=ACMR "$range" -- '*.html'); then
+    echo "pre-push: git diff failed for range $range" >&2
+    exit 1
+  fi
+  if [ -n "$changed" ]; then
+    html_files=$(printf '%s\n%s\n' "$html_files" "$changed")
+  fi
+done
+
+pages=$(printf '%s\n' "$html_files" | awk 'NF && !seen[$0]++ {printf "%s%s", (n++?",":""), $0}')
+if [ -n "$pages" ]; then
+  rc=0
+  out=$(run_py scripts/check_pages.py --pages "$pages" 2>&1) || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    norm_out=$(printf '%s' "$out" | tr -d '\r')
+    if [ "$rc" -eq 1 ] && [ "$norm_out" = "FAILED: no HTML pages matched." ]; then
+      printf 'pre-push: notice: no checkable HTML pages matched (%s); skipping check_pages.py\n' "$pages"
+    else
+      if [ -n "$out" ]; then
+        printf '%s\n' "$out" >&2
+      fi
+      exit "$rc"
+    fi
+  elif [ -n "$out" ]; then
+    printf '%s\n' "$out"
+  fi
+fi

@@ -55,6 +55,14 @@ Then run `python scripts/check_links.py` from `learn/` (exit `0`).
 - Never add to `scripts/check_pages_baseline.json` to silence a new failure without the owner's OK.
 - List review findings that cannot be checked automatically in the report.
 
+## Pre-push hook
+
+Enable the repo pre-push checks (`check_links.py`, `check_posts.py --browser`, and `check_pages.py` on changed HTML) with:
+
+```sh
+git config core.hooksPath .githooks
+```
+
 ## Living artifacts
 
 **Re-check weekly; refresh on drift.** Only these claim to describe the present:

@@ -1141,10 +1141,12 @@
       var dayZoneArea = gDay.area === "S" ? D.stays.goa.areas[2] : D.stays.goa.areas[0];
       var prefGoaArea = isLastGoaNight && backLegObjs[0].leg.departArea ? backLegObjs[0].leg.departArea : dayZoneArea;
       lastGoaStay = ensureStay(gStayKey, "goa", lastGoaStay, prefGoaArea);
+      var matchedReturnArea = !!(isLastGoaNight && backLegObjs[0].leg.departArea && (!state.stayAreaManual || !state.stayAreaManual[gStayKey]) && lastGoaStay && lastGoaStay.area === backLegObjs[0].leg.departArea);
       schedule.push({
         type: "goa", goaIdx: g, dayNum: dayIdx + 1, dayKey: "goa-" + g,
         date: addDays(state.startDate, dayIdx), isoDate: toIso(addDays(state.startDate, dayIdx)),
-        nightType: "goa", stayKey: gStayKey
+        nightType: "goa", stayKey: gStayKey,
+        areaAutoNote: matchedReturnArea ? "Area set to match your return leg’s departure (" + backLegObjs[0].leg.departArea.split(" (")[0] + ")." : ""
       });
       dayIdx++;
     }
@@ -2250,7 +2252,7 @@
     tiles.push({
       view: "sources", cls: "tile-slate", icon: ICONS.sources,
       title: "Sources & Caveats",
-      desc: "Where the distances, charger reports, tolls and prices come from, the snapshot date, and what to check live before you drive.",
+      desc: "Where the distances, " + (isEV() ? "charger reports, " : "") + "tolls and prices come from, the snapshot date, and what to check live before you drive.",
       badge: "Checked " + LAST_CHECKED_FMT,
       meta: D.sources.length + " sources"
     });
@@ -2997,7 +2999,7 @@
             '</div>' +
 
             '<div class="sub-box" style="margin-top:12px"><h4>Stay tonight (' + esc(dateStr) + ')' + (stayCost && stayCost.isPeak ? ' <span class="pill bad">Peak</span>' : '') + '</h4>' +
-              renderInlineStayPicker(day.stayKey, "goa") +
+              renderInlineStayPicker(day.stayKey, "goa", day.areaAutoNote) +
             '</div>' +
           '</div></details>';
       }
@@ -3015,7 +3017,7 @@
     '</div>';
   }
 
-  function renderInlineStayPicker(stayKey, stayTypeKey) {
+  function renderInlineStayPicker(stayKey, stayTypeKey, areaAutoNote) {
     var def = D.stays[stayTypeKey];
     if (!def) return '<p style="font-size:13px;color:var(--muted)">Home in Bengaluru.</p>';
     var cur = ensureStay(stayKey, stayTypeKey);
@@ -3025,7 +3027,7 @@
       '</select></div>' +
       '<div class="field"><label>Area</label><select data-stay-area="' + esc(stayKey) + '" data-stay-type="' + esc(stayTypeKey) + '">' +
         def.areas.map(function (a) { return '<option value="' + esc(a) + '"' + (a === cur.area ? " selected" : "") + '>' + esc(a) + '</option>'; }).join("") +
-      '</select></div>' +
+      '</select>' + (areaAutoNote ? '<small class="field-hint">' + esc(areaAutoNote) + '</small>' : '') + '</div>' +
     '</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center">' +
       '<a class="gmaps-btn alt" href="' + gmapsSearch(stayAreaMapsQuery(stayTypeKey, cur.area)) + '" target="_blank" rel="noopener">Area on Maps ↗</a>' +
@@ -3327,7 +3329,7 @@
             (sc && sc.isPeak ? '<span class="pill bad">Peak rate (' + esc(PEAK_LABEL) + ')</span>' : '<span class="pill ok">Regular rate</span>') +
             '<span class="pill">' + esc(priceTxt) + '</span>' +
           '</div>' +
-          renderInlineStayPicker(n.day.stayKey, n.day.nightType) +
+          renderInlineStayPicker(n.day.stayKey, n.day.nightType, n.day.areaAutoNote) +
         '</article>';
       }).join("") + '</div>';
 
@@ -3600,6 +3602,20 @@
     '</div></div>';
   }
 
+  function updateCstripFade(el) {
+    if (!el) return;
+    var scrolls = el.scrollWidth > el.clientWidth + 2;
+    el.style.setProperty("--fl", scrolls && el.scrollLeft > 4 ? "24px" : "0px");
+    el.style.setProperty("--fr", scrolls && el.scrollLeft < el.scrollWidth - el.clientWidth - 4 ? "32px" : "0px");
+  }
+  function syncAllCstripFades() {
+    document.querySelectorAll(".cstrip").forEach(updateCstripFade);
+  }
+  document.addEventListener("scroll", function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains("cstrip")) updateCstripFade(e.target);
+  }, true);
+  window.addEventListener("resize", syncAllCstripFades);
+
   /* ── Main Render ── */
   var renderSeq = 0;
   function render(skipSave) {
@@ -3623,6 +3639,7 @@
     else html = renderHubView(sched, costs, summary);
 
     rootEl.innerHTML = html;
+    requestAnimationFrame(syncAllCstripFades);
     if (!skipSave) saveLocal(false);
   }
 
@@ -3633,6 +3650,7 @@
     render();
     document.querySelectorAll(".cstrip[id]").forEach(function (el) {
       if (stripScrolls[el.id] != null) el.scrollLeft = stripScrolls[el.id];
+      updateCstripFade(el);
     });
     if (sel) {
       var target = document.querySelector(sel);

@@ -374,7 +374,7 @@ window.TRIP_DATA = {
           winStart: 7.5, winEnd: 21.5,
           placements: [
             { legId: "cst-go-1", km: 392 },
-            { legId: "cst-bk-2", km: 88 }
+            { legId: "cst-bk-2", km: 91 }
           ]
         },
         {
@@ -641,7 +641,7 @@ window.TRIP_DATA = {
       summary: "Leave near 80%: reach Shivamogga around 30%, charge to 90%, then top up at KTC Hotel. Long ~10 h day with the Gersoppa ghat.",
       summaryNonEv: "Long ~10 h return day over the narrow Gersoppa ghat past Jog Falls. Plan lunch around Shivamogga and a tea break at KTC Hotel.",
       gap: "Honnavar → Shivamogga (≈160 km, Gersoppa ghat): no fast charger with recent reports.",
-      ghatStartKm: 35, ghatEndKm: 88,
+      ghatStartKm: 38, ghatEndKm: 91,
       via: ["Jog Falls, Karnataka"]
     },
     "in-goa": {
@@ -1034,7 +1034,7 @@ window.TRIP_DATA = {
         { legId: "smg-go-2", km: 164 }, { legId: "smg-bk-1", km: 178 },
         { legId: "cst-go-1", km: 445, offKm: 7, legNote: "≈7 km north of Honnavar (backup)" },
         { legId: "cst-go-2", km: 40 }, { legId: "cst-bk-1", km: 180 },
-        { legId: "cst-bk-2", km: 35, offKm: 7, legNote: "≈7 km north of Honnavar (backup)" }
+        { legId: "cst-bk-2", km: 38, offKm: 7, legNote: "≈7 km north of Honnavar (backup)" }
       ]
     },
     {
@@ -1046,7 +1046,7 @@ window.TRIP_DATA = {
         { legId: "smg-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Lunch · ≈55% → 85%" },
         { legId: "cst-go-1", km: 445 }, { legId: "cst-go-2", km: 35, planned: true, stopType: "topup", legNote: "Top-up before NH66" },
         { legId: "cst-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Lunch · charge to 90%" },
-        { legId: "cst-bk-2", km: 35 }
+        { legId: "cst-bk-2", km: 38 }
       ]
     },
     {
@@ -1056,7 +1056,7 @@ window.TRIP_DATA = {
       legs: [
         { legId: "smg-go-2", km: 154 }, { legId: "smg-bk-1", km: 188 },
         { legId: "cst-go-1", km: 443 }, { legId: "cst-go-2", km: 33 },
-        { legId: "cst-bk-1", km: 187 }, { legId: "cst-bk-2", km: 37 }
+        { legId: "cst-bk-1", km: 187 }, { legId: "cst-bk-2", km: 40 }
       ]
     },
     {
@@ -1083,7 +1083,7 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: "2026-05", checkedSource: "Opening note (no check-ins)", note: "No check-ins found yet; useful buffer near Jog Falls.",
       legs: [
         { legId: "smg-go-2", km: 67 }, { legId: "smg-bk-1", km: 275, legNote: "Stop if below 35%" },
-        { legId: "cst-go-1", km: 365 }, { legId: "cst-bk-2", km: 115 }
+        { legId: "cst-go-1", km: 365 }, { legId: "cst-bk-2", km: 118 }
       ]
     },
     {
@@ -1092,7 +1092,7 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: null, checkedSource: "Owner reports", note: "Queues reported; backup at Shreekumar Residency, Karki (60 kW).",
       legs: [
         { legId: "smg-go-2", km: 70 }, { legId: "smg-bk-1", km: 278 },
-        { legId: "cst-go-1", km: 368 }, { legId: "cst-bk-2", km: 112 }
+        { legId: "cst-go-1", km: 368 }, { legId: "cst-bk-2", km: 115 }
       ]
     },
     {
@@ -1104,7 +1104,7 @@ window.TRIP_DATA = {
         { legId: "smg-bk-1", km: 330, offKm: 3 },
         { legId: "bhd-go-2", km: 41, offKm: 3 },
         { legId: "bhd-bk-1", km: 350, offKm: 3 },
-        { legId: "cst-go-1", km: 316, offKm: 3 }, { legId: "cst-bk-2", km: 164, offKm: 3 }
+        { legId: "cst-go-1", km: 316, offKm: 3 }, { legId: "cst-bk-2", km: 167, offKm: 3 }
       ]
     },
     {
@@ -1115,7 +1115,7 @@ window.TRIP_DATA = {
         { legId: "smg-go-2", km: 4, planned: true, stopType: "topup", legNote: "Top up to 100%" },
         { legId: "smg-bk-1", km: 338, planned: true, stopType: "topup", legNote: "Top-up · ≈40% → 90%" },
         { legId: "bhd-go-2", km: 40 }, { legId: "bhd-bk-1", km: 347 },
-        { legId: "cst-go-1", km: 309 }, { legId: "cst-bk-2", km: 171 }
+        { legId: "cst-go-1", km: 309 }, { legId: "cst-bk-2", km: 174 }
       ]
     },
     {
@@ -1129,7 +1129,7 @@ window.TRIP_DATA = {
         { legId: "bhd-go-2", km: 38, planned: true, stopType: "topup", legNote: "Top up to full" },
         { legId: "bhd-bk-1", km: 353, planned: true, stopType: "topup", legNote: "Snack + top-up" },
         { legId: "cst-go-1", km: 304, planned: true, stopType: "meal", legNote: "Lunch · charge to 90%+" },
-        { legId: "cst-bk-2", km: 176, planned: true, stopType: "meal", legNote: "Lunch · 30% → 90%" }
+        { legId: "cst-bk-2", km: 179, planned: true, stopType: "meal", legNote: "Lunch · 30% → 90%" }
       ]
     },
     {
@@ -1142,7 +1142,7 @@ window.TRIP_DATA = {
         { legId: "smg-bk-1", km: 342, offKm: 1 },
         { legId: "smg-bk-2", km: 5, offKm: 1 },
         { legId: "bhd-go-2", km: 37, offKm: 1 }, { legId: "bhd-bk-1", km: 357, offKm: 1 },
-        { legId: "cst-go-1", km: 301, offKm: 1 }, { legId: "cst-bk-2", km: 179, offKm: 1 }
+        { legId: "cst-go-1", km: 301, offKm: 1 }, { legId: "cst-bk-2", km: 182, offKm: 1 }
       ]
     },
     {
@@ -1156,7 +1156,7 @@ window.TRIP_DATA = {
         { legId: "smg-bk-2", km: 6 },
         { legId: "bhd-go-2", km: 36, legNote: "Backup — check Me4U" },
         { legId: "bhd-bk-1", km: 355 },
-        { legId: "cst-go-1", km: 300 }, { legId: "cst-bk-2", km: 180 }
+        { legId: "cst-go-1", km: 300 }, { legId: "cst-bk-2", km: 183 }
       ]
     },
     {
@@ -1171,7 +1171,7 @@ window.TRIP_DATA = {
       status: "doubtful", checkedDate: "2026-12-07", checkedSource: "driver report", note: "Charged 7 Dec 2026; only 1 gun worked in Nov at 20–30 kW.",
       legs: [
         { legId: "smg-go-1", km: 241 }, { legId: "smg-bk-2", km: 65 },
-        { legId: "cst-go-1", km: 241 }, { legId: "cst-bk-2", km: 239 }
+        { legId: "cst-go-1", km: 241 }, { legId: "cst-bk-2", km: 242 }
       ]
     },
     {
@@ -1181,7 +1181,7 @@ window.TRIP_DATA = {
       legs: [
         { legId: "smg-go-1", km: 173 }, { legId: "smg-bk-2", km: 133 },
         { legId: "bhd-go-1", km: 173 }, { legId: "bhd-bk-2", km: 113 },
-        { legId: "cst-go-1", km: 173 }, { legId: "cst-bk-2", km: 307 }
+        { legId: "cst-go-1", km: 173 }, { legId: "cst-bk-2", km: 310 }
       ]
     },
     {
@@ -1191,7 +1191,7 @@ window.TRIP_DATA = {
       legs: [
         { legId: "smg-go-1", km: 172 }, { legId: "smg-bk-2", km: 134 },
         { legId: "bhd-go-1", km: 172 }, { legId: "bhd-bk-2", km: 114 },
-        { legId: "cst-go-1", km: 172 }, { legId: "cst-bk-2", km: 308 }
+        { legId: "cst-go-1", km: 172 }, { legId: "cst-bk-2", km: 311 }
       ]
     },
     {
@@ -1204,7 +1204,7 @@ window.TRIP_DATA = {
         { legId: "bhd-go-1", km: 138, planned: true, stopType: "meal", legNote: "Breakfast + top-up (last stop before Bhadra)" },
         { legId: "bhd-bk-2", km: 148, planned: true, stopType: "meal", legNote: "Lunch + charge" },
         { legId: "cst-go-1", km: 138, planned: true, stopType: "meal", legNote: "Breakfast + top-up" },
-        { legId: "cst-bk-2", km: 342, planned: true, stopType: "topup", legNote: "Tea + top-up" }
+        { legId: "cst-bk-2", km: 345, planned: true, stopType: "topup", legNote: "Tea + top-up" }
       ]
     },
     {
