@@ -352,7 +352,7 @@
       font-family: var(--mono);
       font-size: 10.5px;
       letter-spacing: 0.04em;
-      color: var(--ink-mute);
+      color: #c9b89d;
       text-align: center;
       line-height: 1.25;
       max-width: 92vw;
@@ -381,7 +381,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: calc(env(safe-area-inset-top, 0px) + 56px) clamp(16px, 4vw, 48px) calc(env(safe-area-inset-bottom, 0px) + 74px);
+      padding: calc(env(safe-area-inset-top, 0px) + 56px) clamp(16px, 4vw, 48px) calc(env(safe-area-inset-bottom, 0px) + 100px);
       visibility: hidden;
       opacity: 0;
       pointer-events: none;
@@ -1316,7 +1316,7 @@
       right: 0;
       bottom: 0;
       height: 17.5%; /* 14 / 80 exact */
-      background: linear-gradient(180deg, #8a837d 0%, #524c48 100%);
+      background: linear-gradient(180deg, #524c48 0%, #332e2b 100%);
       border-top: 1px solid rgba(255, 255, 255, 0.3);
       display: flex;
       align-items: center;
@@ -1325,8 +1325,8 @@
       font-size: 10px;
       font-weight: 700;
       letter-spacing: 0.06em;
-      color: #f5f2ed;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+      color: #fbf4e4;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
       z-index: 2;
     }
 
@@ -1689,6 +1689,10 @@
     }
 
     @media (max-width: 560px) {
+      .scene-inner {
+        gap: 11px;
+      }
+
       .gpu-layout {
         grid-template-columns: 1fr;
         gap: 12px;
@@ -1708,7 +1712,7 @@
 
       .gpu-tower {
         width: 124px;
-        height: 146px;
+        height: 136px;
       }
 
       .gpu-full-badge {
@@ -1753,8 +1757,8 @@
 
     @media (max-height: 740px) and (min-width: 561px) {
       .scene {
-        padding-top: 52px;
-        padding-bottom: 66px;
+        padding-top: 50px;
+        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 98px);
       }
 
       .scene-inner {
@@ -1906,7 +1910,7 @@
             <span class="w">notes</span>
             <span class="w" data-gold>once.</span>
           </h2>
-          <p class="sub">Each word saves a glowing card on a shelf — the <strong>KV cache</strong>.</p>
+          <p class="sub">Each word saves a glowing card on a shelf — saved notes called the <strong>KV cache</strong>.</p>
           <div class="legend-row">
             <span class="legend-pill"><span class="legend-swatch k" aria-hidden="true"></span><strong>KEY</strong> = a tag</span>
             <span class="legend-pill"><span class="legend-swatch v" aria-hidden="true"></span><strong>VALUE</strong> = the content</span>
@@ -2002,7 +2006,7 @@
       <!-- SCENE 5: HOW A NEW WORD USES THE SHELF -->
       <section class="scene" data-scene="4" data-name="Attention" aria-label="Scene 5 of 7: A new word asks a question and relevant cards glow brightest">
         <div class="scene-inner">
-          <p class="eyebrow">How it reads the shelf</p>
+          <p class="eyebrow">How it reads the shelf (attention)</p>
           <h2 class="headline" data-kinetic>
             <span class="w">Ask.</span>
             <span class="w">Match.</span>
@@ -2077,7 +2081,7 @@
             <span class="w">in</span>
             <span class="w" data-ember>memory.</span>
           </h2>
-          <p class="sub">Every word and every user adds more cards to the GPU.</p>
+          <p class="sub">Every word and every user adds more cards to the GPU (the AI chip).</p>
           <div class="gpu-layout">
             <div class="gpu-tower-wrap">
               <span class="gpu-cap">80 GB GPU</span>
@@ -2112,7 +2116,7 @@
                 Example model: 0.524 MB/token × 4,096 tokens = 2.15 GB/user + 14 GB weights → fits 30 users (78.4 GB) on an 80 GB GPU.
               </p>
               <p class="plain-note">
-                A real model stores thousands of numbers per word across many layers (about half a megabyte each). “Weights” means the model itself.
+                A real model stores thousands of numbers for each token (word piece) across many layers — about half a megabyte each. “Weights” means the model itself.
               </p>
               <div class="user-slider-row">
                 <label for="userSlider">Users</label>
@@ -2124,16 +2128,16 @@
       </section>
 
       <!-- SCENE 7: RECAP -->
-      <section class="scene" data-scene="6" data-name="Recap" aria-label="Scene 7 of 7: Compute once. Reuse. Pay in memory.">
+      <section class="scene" data-scene="6" data-name="Recap" aria-label="Scene 7 of 7: Work once. Reuse. Pay in memory.">
         <div class="scene-inner">
           <div class="recap-halo" id="recapHalo" aria-hidden="true"></div>
           <p class="eyebrow">The whole idea</p>
           <div class="recap-stack">
-            <h2 class="recap-line" data-recap="0">Compute once.</h2>
+            <h2 class="recap-line" data-recap="0">Work once.</h2>
             <p class="recap-line is-accent" data-recap="1">Reuse.</p>
             <p class="recap-line is-ember" data-recap="2">Pay in memory.</p>
           </div>
-          <p class="sub">Same exact answer, vastly less work — traded for precious GPU memory.</p>
+          <p class="sub">Same exact answer, vastly less work — traded for precious AI-chip (GPU) memory.</p>
           <div class="cta-row">
             <a class="cta-link" href="../../notebooks/kv-cache/">
               Read the details
@@ -2191,7 +2195,7 @@
         { name: 'Payoff',    announce: 'Work once, look up. 100 times a word is worked on versus 5,050 — about 50 times less work (simplified; real speedups are smaller).', duration: 5800 },
         { name: 'Attention', announce: 'Ask. Match. Glow. The glowing cat card returns the value furry pet.', duration: 5800 },
         { name: 'The Catch', announce: 'Pay in memory. About half a megabyte per token times 4,096 tokens is 2.15 GB per user, fitting 30 users (78.4 GB) on an 80 GB GPU.', duration: 6600 },
-        { name: 'Recap',     announce: 'Compute once. Reuse. Pay in memory.',    duration: 7000 }
+        { name: 'Recap',     announce: 'Work once. Reuse. Pay in memory.',       duration: 7000 }
       ];
 
       // ---------- Reduced Motion ----------
@@ -2277,6 +2281,8 @@
       let touchBlocked = false;
       let touchStartX = 0;
       let touchStartY = 0;
+      let sliderDragging = false;
+      let ignoreNextReelClick = false;
 
       // Build navigation dots
       const dots = SCENE_META.map((meta, idx) => {
@@ -3061,21 +3067,41 @@
       });
 
       // Live GPU user scrubber (stops running scene fill loop cleanly)
+      function beginSliderDrag() {
+        sliderDragging = true;
+      }
+      function endSliderDrag() {
+        if (!sliderDragging) return;
+        sliderDragging = false;
+        ignoreNextReelClick = true;
+        setTimeout(() => { ignoreNextReelClick = false; }, 0);
+      }
       userSlider.addEventListener('input', (e) => {
         e.stopPropagation();
         stopSceneLoops();
         gpuScrubbedUsers = Number(userSlider.value);
         renderGpuState(gpuScrubbedUsers);
       });
-      ['click', 'pointerdown', 'touchstart', 'touchmove', 'touchend'].forEach((ev) => {
-        userSlider.addEventListener(ev, (e) => e.stopPropagation(), { passive: ev !== 'click' });
+      ['click', 'pointerdown', 'mousedown', 'touchstart', 'touchmove', 'touchend'].forEach((ev) => {
+        userSlider.addEventListener(ev, (e) => {
+          e.stopPropagation();
+          if (ev === 'pointerdown' || ev === 'mousedown' || ev === 'touchstart') beginSliderDrag();
+          if (ev === 'touchend') endSliderDrag();
+        }, { passive: ev !== 'click' });
+      });
+      ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel'].forEach((ev) => {
+        window.addEventListener(ev, endSliderDrag, { passive: true });
       });
 
-      const INTERACTIVE_OR_DATA = 'button, a, input, label, nav, header, footer, .gpu-stats, .gpu-layout, .user-slider-row, .stat-box, .scan-stats';
+      const INTERACTIVE_CONTROLS = 'button, a, input, label, nav, header, footer, .user-slider-row';
 
       // Tap anywhere on the stage to advance/go back
       reel.addEventListener('click', (e) => {
-        if (e.target.closest(INTERACTIVE_OR_DATA)) return;
+        if (ignoreNextReelClick || sliderDragging) {
+          ignoreNextReelClick = false;
+          return;
+        }
+        if (e.target.closest(INTERACTIVE_CONTROLS)) return;
         const sel = window.getSelection && window.getSelection();
         if (sel && !sel.isCollapsed) return;
         stopPlayAll();
@@ -3111,7 +3137,7 @@
           return;
         }
         if (activeTouchId !== null) return;
-        if (e.target.closest(INTERACTIVE_OR_DATA)) {
+        if (e.target.closest(INTERACTIVE_CONTROLS)) {
           touchBlocked = true;
           activeTouchId = null;
           return;
@@ -3147,7 +3173,7 @@
           touchBlocked = false;
         }
         if (!matched || blocked) return;
-        if (e.target.closest(INTERACTIVE_OR_DATA)) return;
+        if (e.target.closest(INTERACTIVE_CONTROLS)) return;
 
         const dx = matched.clientX - touchStartX;
         const dy = matched.clientY - touchStartY;
@@ -3243,8 +3269,15 @@
         motionQuery.addEventListener('change', (e) => {
           prefersReduced = e.matches;
           syncAmbientLoop();
+          clearTimeout(playAllTimer);
+          playAllTimer = null;
+          cancelTransitions();
+          cancelSweeps();
           stopSceneLoops();
-          PLAY_SCENE[current](prefersReduced);
+          if (!document.hidden) {
+            PLAY_SCENE[current](prefersReduced);
+            if (isPlayingAll) scheduleNextAuto();
+          }
         });
       }
 
@@ -3253,7 +3286,9 @@
       initAmbientSize();
       syncAmbientLoop();
       updateHud(0);
-      PLAY_SCENE[0](prefersReduced);
+      if (!document.hidden) {
+        PLAY_SCENE[0](prefersReduced);
+      }
     })();
   </script>
 </body>
