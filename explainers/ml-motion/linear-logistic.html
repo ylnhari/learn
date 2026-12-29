@@ -18,6 +18,7 @@
       --mlm-sig: #6d28d9;
       --mlm-sig-soft: rgba(109, 40, 217, 0.12);
       --mlm-miss: #c96f07;
+      --mlm-miss-ink: #9a4f00;
       --mlm-miss-soft: rgba(217, 119, 6, 0.055);
       --mlm-miss-stroke: rgba(201, 111, 7, 0.26);
       --mlm-miss-ex-soft: rgba(217, 119, 6, 0.11);
@@ -47,6 +48,7 @@
         --mlm-sig: #c4b5fd;
         --mlm-sig-soft: rgba(196, 181, 253, 0.20);
         --mlm-miss: #f59e0b;
+        --mlm-miss-ink: #fbbf24;
         --mlm-miss-soft: rgba(245, 158, 11, 0.07);
         --mlm-miss-stroke: rgba(245, 158, 11, 0.30);
         --mlm-miss-ex-soft: rgba(245, 158, 11, 0.14);
@@ -76,6 +78,7 @@
       --mlm-sig: #c4b5fd;
       --mlm-sig-soft: rgba(196, 181, 253, 0.20);
       --mlm-miss: #f59e0b;
+      --mlm-miss-ink: #fbbf24;
       --mlm-miss-soft: rgba(245, 158, 11, 0.07);
       --mlm-miss-stroke: rgba(245, 158, 11, 0.30);
       --mlm-miss-ex-soft: rgba(245, 158, 11, 0.14);
@@ -306,50 +309,30 @@
       box-shadow: inset 0 0 0 1.5px var(--mlm-b);
     }
 
-    .mlm-vals {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px 12px;
-      font-family: var(--site-f-mono);
-      font-size: clamp(11.5px, 1.1vw, 13px);
-      font-variant-numeric: tabular-nums;
+    .mlm-eq-hint {
+      font-family: var(--site-f-body);
+      font-size: 11px;
+      font-weight: 500;
       color: var(--site-muted);
-      transition: opacity 0.2s ease;
+      margin-left: 2px;
+      white-space: nowrap;
     }
 
-    .mlm-vals.is-hidden {
-      opacity: 0;
-      visibility: hidden;
+    .mlm-eq-hint[hidden] {
+      display: none;
     }
 
-    .mlm-val-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px 8px;
-      border-radius: 7px;
-      border: 1px solid var(--site-line);
-      background: var(--site-surface-2);
-      transition: border-color 0.2s ease, background-color 0.2s ease;
+    .mlm-eq-plain {
+      font-family: var(--site-f-body);
+      font-size: clamp(14px, 1.5vw, 17px);
+      font-weight: 600;
+      color: var(--site-muted);
     }
 
-    .mlm-val-chip.is-w.is-active {
-      border-color: var(--mlm-w);
-      background: var(--mlm-w-soft);
-      color: var(--site-ink);
+    .mlm-eq-expr[hidden],
+    .mlm-eq-plain[hidden] {
+      display: none;
     }
-
-    .mlm-val-chip.is-b.is-active {
-      border-color: var(--mlm-b);
-      background: var(--mlm-b-soft);
-      color: var(--site-ink);
-    }
-
-    .mlm-val-k-w { color: var(--mlm-w); font-weight: 600; }
-    .mlm-val-k-b { color: var(--mlm-b); font-weight: 600; }
-    .mlm-val-num { color: var(--site-ink); font-weight: 600; }
-    .mlm-val-unit { color: var(--site-muted); font-weight: 500; }
 
     /* One short sentence at a time */
     .mlm-caption-row {
@@ -649,16 +632,11 @@
       }
       .mlm-formula-card {
         padding: 7px 10px;
-        gap: 5px 10px;
+        gap: 4px 8px;
       }
-      .mlm-vals {
-        width: 100%;
-        justify-content: flex-start;
-        gap: 5px 8px;
-      }
-      .mlm-val-chip {
-        padding: 2px 6px;
-        gap: 3px;
+      .mlm-formula {
+        font-size: 13.5px;
+        gap: 3px 5px;
       }
       .mlm-caption-row {
         min-height: 22px;
@@ -679,15 +657,31 @@
         min-height: 292px;
       }
       .mlm-stage-top {
-        min-height: 30px;
-        padding: 5px 12px;
-        gap: 4px 10px;
+        height: 32px;
+        min-height: 32px;
+        padding: 4px 10px;
+        gap: 6px;
+        flex-wrap: nowrap;
+        overflow: hidden;
+      }
+      .mlm-miss-wrap {
+        flex: 1 1 auto;
+        gap: 6px;
+      }
+      .mlm-miss-label {
+        font-size: 11px;
+      }
+      .mlm-miss-num {
+        font-size: 11px;
       }
       .mlm-miss-wrap.is-hidden {
         display: none;
       }
       .mlm-stage-note {
         margin-left: 0;
+        font-size: 11px;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .mlm-controls {
         padding: 8px 12px;
@@ -744,23 +738,24 @@
 
     <section class="mlm-formula-card" aria-label="Active formula">
       <div class="mlm-formula" id="formula-display">
-        <span class="mlm-eq-lhs" id="eq-lhs">cups</span>
-        <span class="mlm-eq-op">=</span>
-        <span class="mlm-wrap" id="eq-wrap">
-          <span class="mlm-sig-tok" id="eq-sig-open">&sigma;(</span>
-          <span class="mlm-core">
-            <span class="mlm-sym mlm-sym-w" id="eq-w">w</span>
-            <span class="mlm-eq-op">&times;</span>
-            <span>temp</span>
-            <span class="mlm-eq-op" id="eq-b-op">+</span>
-            <span class="mlm-sym mlm-sym-b" id="eq-b">b</span>
+        <span class="mlm-eq-plain" id="eq-plain">cups from temp</span>
+        <span class="mlm-eq-expr" id="eq-expr" hidden>
+          <span class="mlm-eq-lhs" id="eq-lhs">cups</span>
+          <span class="mlm-eq-op">=</span>
+          <span class="mlm-wrap" id="eq-wrap">
+            <span class="mlm-sig-tok" id="eq-sig-open">sigmoid(</span>
+            <span class="mlm-core">
+              <span class="mlm-sym mlm-sym-w" id="eq-w" title="w = tilt">0.00</span>
+              <span class="mlm-eq-hint" id="eq-w-unit">cups/&deg;C</span>
+              <span class="mlm-eq-op">&times;</span>
+              <span>temp</span>
+              <span class="mlm-eq-op" id="eq-b-op">+</span>
+              <span class="mlm-sym mlm-sym-b" id="eq-b" title="b = starting height">40.0</span>
+              <span class="mlm-eq-hint" id="eq-b-hint" hidden>at 0&deg;C</span>
+            </span>
+            <span class="mlm-sig-tok" id="eq-sig-close">)</span>
           </span>
-          <span class="mlm-sig-tok" id="eq-sig-close">)</span>
         </span>
-      </div>
-      <div class="mlm-vals is-hidden" id="formula-vals" aria-live="off" aria-hidden="true">
-        <span class="mlm-val-chip is-w" id="chip-w"><span class="mlm-val-k-w">w tilt</span><span>=</span><span class="mlm-val-num" id="val-w">0.00</span><span class="mlm-val-unit" id="unit-w">cups/&deg;C</span></span>
-        <span class="mlm-val-chip is-b" id="chip-b"><span class="mlm-val-k-b">b shift</span><span>=</span><span class="mlm-val-num" id="val-b">40.0</span></span>
       </div>
     </section>
 
@@ -771,14 +766,14 @@
 
     <section class="mlm-stage" aria-label="Lemonade stall regression animation">
       <div class="mlm-stage-top">
-        <div class="mlm-miss-wrap" id="miss-wrap">
+        <div class="mlm-miss-wrap is-hidden" id="miss-wrap">
           <span class="mlm-miss-label">Total squared miss</span>
           <div class="mlm-miss-track" role="progressbar" aria-label="Total squared miss" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="miss-bar">
             <div class="mlm-miss-fill" id="miss-fill"></div>
           </div>
           <span class="mlm-miss-num" id="miss-num">&mdash;</span>
         </div>
-        <span class="mlm-stage-note" id="stage-note">Stock: 70 cups/day</span>
+        <span class="mlm-stage-note" id="stage-note"></span>
       </div>
       <div class="mlm-svg-box" id="svg-box">
         <svg id="scene" role="img" aria-label="Interactive scatter plot of temperature versus lemonade cups sold transitioning into sell-out probability"></svg>
@@ -995,7 +990,7 @@
       { id: 'p1_predict',     part: 1, pIdx: 6, pTotal: 6, start: 19.0, end: 23.0, caption: 'Read one guess: trace up from temperature, then across to cups.' },
       { id: 'p2_rows',        part: 2, pIdx: 1, pTotal: 4, start: 23.0, end: 27.5, caption: '70 cups means sold out \u2014 the same 40 dots glide to No or Yes.' },
       { id: 'p2_linear_fail', part: 2, pIdx: 2, pTotal: 4, start: 27.5, end: 31.5, caption: 'A straight line fails here \u2014 it predicts below 0% and above 100%.' },
-      { id: 'p2_bend',        part: 2, pIdx: 3, pTotal: 4, start: 31.5, end: 35.5, caption: 'Wrap a linear rule in \u03c3(\u2026) and refit w and b so it hugs the dots between 0% and 100%.' },
+      { id: 'p2_bend',        part: 2, pIdx: 3, pTotal: 4, start: 31.5, end: 35.5, caption: 'Wrap a linear rule in sigmoid(\u2026) to squash any line to 0%\u2013100% \u2014 w and b rescale together.' },
       { id: 'p2_predict_cut', part: 2, pIdx: 4, pTotal: 4, start: 35.5, end: 40.0, caption: 'Read a percent chance \u2014 the 50% cut splits Yes from No.' }
     ];
     var DURATION = STEPS[STEPS.length - 1].end; // 40.0
@@ -1094,18 +1089,28 @@
         }
       }
 
-      // Miss bar shows during squares + lift + tilt + P1 predict, cleared strictly at t=23.0
+      // Miss bar shows only during squares + lift + tilt (hidden in Step 6 p1_predict & Part 2)
       var missBarAlpha = 0;
-      if (t >= 6.5 && t < 23.0) {
-        missBarAlpha = Math.min(easeOutCubic(progress(t, 6.5, 7.2)), 1 - easeInOutCubic(progress(t, 22.65, 23.0)));
+      if (t >= 6.5 && t < 19.0) {
+        missBarAlpha = Math.min(easeOutCubic(progress(t, 6.5, 7.2)), 1 - easeInOutCubic(progress(t, 18.4, 19.0)));
       }
 
-      // Stock line (Part 2 row glide start)
+      // Stock line (stays faintly visible while dots split into No/Yes rows)
       var stockLineAlpha = 0;
-      if (t >= 23.0 && t < 26.2) {
+      if (t >= 23.0 && t < 27.0) {
         stockLineAlpha = Math.min(
-          easeOutCubic(progress(t, 23.0, 23.7)),
-          1 - easeInOutCubic(progress(t, 25.0, 26.2))
+          easeOutCubic(progress(t, 23.0, 23.6)),
+          lerp(1, 0.42, easeInOutCubic(progress(t, 24.4, 25.4))),
+          1 - easeInOutCubic(progress(t, 26.2, 27.0))
+        );
+      }
+
+      // Pivot dot shown during p1_tilt_w (13.0..19.0)
+      var pivotAlpha = 0;
+      if (t >= 13.0 && t < 19.0) {
+        pivotAlpha = Math.min(
+          easeOutCubic(progress(t, 13.0, 13.5)),
+          1 - easeInOutCubic(progress(t, 18.4, 19.0))
         );
       }
 
@@ -1113,17 +1118,17 @@
       var rowMorph = easeInOutCubic(progress(t, 23.9, 26.3));
       var colorMorph = easeInOutCubic(progress(t, 23.2, 24.8));
 
-      // Impossible zones (>100%, <0%): appear with straight binary line, hide completely by t=35.0
+      // Impossible zones (>100%, <0%): fade out cleanly before bend (31.5–32.2s)
       var badZoneAlpha = 0;
-      if (t >= 27.5 && t < 35.0) {
+      if (t >= 27.5 && t < 32.2) {
         badZoneAlpha = Math.min(
           easeOutCubic(progress(t, 27.8, 28.8)),
-          1 - easeInOutCubic(progress(t, 31.8, 35.0))
+          1 - easeInOutCubic(progress(t, 31.5, 32.2))
         );
       }
 
       // S-curve wrap & refit:
-      // At t=31.8, sigma(...) wraps the midpoint-matched linear rule
+      // At t=31.8, sigmoid(...) wraps the midpoint-matched linear rule
       //   z = 4 * (OLS_BINARY.w * x + OLS_BINARY.b - 0.5)
       // (whose Taylor expansion at 50% has exact same midpoint and slope as OLS_BINARY!),
       // then refits (w, b) smoothly to exact logistic MLE by t=34.8.
@@ -1132,7 +1137,7 @@
       var SIG_START_B = 4 * (OLS_BINARY.b - 0.5);
       var wrapped = t >= 31.8;
       var bend = wrapped ? easeInOutCubic(progress(t, 31.8, 34.8)) : 0;
-      var hlSig = t >= 31.5 && t < 35.5;
+      var hlSig = t >= 31.8 && t <= 34.8;
 
       // Active formula parameters & mode (always matches the drawn line/curve 1:1)
       var mode = 'linear';
@@ -1147,8 +1152,8 @@
         mode = 'logistic_bend';
         activeW = lerp(SIG_START_W, LOGISTIC.w, bend);
         activeB = lerp(SIG_START_B, LOGISTIC.b, bend);
-        hlW = bend > 0.01 && bend < 0.99;
-        hlB = bend > 0.01 && bend < 0.99;
+        hlW = t >= 31.8 && t <= 34.8;
+        hlB = t >= 31.8 && t <= 34.8;
       } else if (t >= 35.5) {
         mode = 'logistic';
         activeW = LOGISTIC.w;
@@ -1198,7 +1203,7 @@
         pred.value = pVal2;
         pred.shownText = pct2 + '% chance';
         pred.opacity = 1;
-        cutAlpha = useUserP2 ? 1 : easeOutCubic(progress(t, 38.1, 39.4));
+        cutAlpha = useUserP2 ? 1 : easeOutCubic(progress(t, 37.6, 38.3));
       }
 
       // Exact curve evaluator: matches activeW/activeB identically at every timestamp!
@@ -1238,6 +1243,7 @@
         sqAlpha: sqAlpha,
         missBarAlpha: missBarAlpha,
         stockLineAlpha: stockLineAlpha,
+        pivotAlpha: pivotAlpha,
         rowMorph: rowMorph,
         colorMorph: colorMorph,
         badZoneAlpha: badZoneAlpha,
@@ -1270,17 +1276,15 @@
     var svg = document.getElementById('scene');
     var svgBox = document.getElementById('svg-box');
 
+    var eqPlain = document.getElementById('eq-plain');
+    var eqExpr = document.getElementById('eq-expr');
     var eqLhs = document.getElementById('eq-lhs');
     var eqWrap = document.getElementById('eq-wrap');
     var eqW = document.getElementById('eq-w');
+    var eqWUnit = document.getElementById('eq-w-unit');
     var eqBOp = document.getElementById('eq-b-op');
     var eqB = document.getElementById('eq-b');
-    var formulaVals = document.getElementById('formula-vals');
-    var chipW = document.getElementById('chip-w');
-    var chipB = document.getElementById('chip-b');
-    var valW = document.getElementById('val-w');
-    var unitW = document.getElementById('unit-w');
-    var valB = document.getElementById('val-b');
+    var eqBHint = document.getElementById('eq-b-hint');
 
     var captionEl = document.getElementById('caption');
     var stepMetaEl = document.getElementById('step-meta');
@@ -1405,25 +1409,38 @@
       'stroke-width': 2.25
     }, cutLayer);
 
-    // Persistent miss squares layer (40 rects + 40 vertical gap lines)
+    // Persistent miss layer: vertical miss stems on all 40 days + ONE crisp labeled square on d25
     var squaresLayer = svgEl('g', { id: 'squares-layer', 'clip-path': 'url(#plot-clip)' }, svg);
     var sqNodes = DAYS.map(function (d) {
       var isEx = d.id === EXAMPLE_SQ_ID;
       var rect = svgEl('rect', {
         class: isEx ? 'miss-sq miss-sq-example' : 'miss-sq',
         'data-id': d.id,
-        fill: isEx ? 'var(--mlm-miss-ex-soft)' : 'var(--mlm-miss-soft)',
-        stroke: isEx ? 'var(--mlm-miss-ex-stroke)' : 'var(--mlm-miss-stroke)',
-        'stroke-width': isEx ? 1.5 : 0.9
+        fill: isEx ? 'var(--mlm-miss-ex-soft)' : 'none',
+        stroke: isEx ? 'var(--mlm-miss-ex-stroke)' : 'none',
+        'stroke-width': isEx ? 1.6 : 0,
+        opacity: isEx ? '1' : '0'
       }, squaresLayer);
+      if (!isEx) {
+        rect.style.display = 'none';
+      }
       var stem = svgEl('line', {
         class: 'miss-stem',
         stroke: 'var(--mlm-miss)',
-        'stroke-width': isEx ? 1.6 : 1.15,
-        'stroke-opacity': isEx ? 0.9 : 0.62
+        'stroke-width': isEx ? 1.8 : 1.15,
+        'stroke-opacity': isEx ? 0.92 : 0.62
       }, squaresLayer);
-      return { rect: rect, stem: stem };
+      return { rect: rect, stem: stem, isEx: isEx };
     });
+    var missSqLabel = svgEl('text', {
+      id: 'miss-sq-label',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11.5,
+      'font-weight': 600,
+      fill: 'var(--mlm-miss-ink)',
+      'text-anchor': 'middle'
+    }, squaresLayer);
+    missSqLabel.textContent = 'miss\u00b2';
 
     // Persistent single model curve path (never swapped!)
     var curveLayer = svgEl('g', { id: 'curve-layer', 'clip-path': 'url(#plot-clip)' }, svg);
@@ -1450,7 +1467,34 @@
       return c;
     });
 
-    // Prediction overlay (guide lines first, readout pill second)
+    // Pivot dot during p1_tilt_w (shows tilting pivots around mean temp & mean cups)
+    var pivotLayer = svgEl('g', { id: 'pivot-layer' }, svg);
+    var pivotDot = svgEl('circle', {
+      id: 'pivot-dot',
+      r: 7,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--mlm-w)',
+      'stroke-width': 2.5
+    }, pivotLayer);
+    var pivotLabelBg = svgEl('rect', {
+      id: 'pivot-label-bg',
+      rx: 5,
+      ry: 5,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--mlm-w)',
+      'stroke-width': 1
+    }, pivotLayer);
+    var pivotLabel = svgEl('text', {
+      id: 'pivot-label',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--mlm-w)',
+      'text-anchor': 'middle'
+    }, pivotLayer);
+    pivotLabel.textContent = 'pivot';
+
+    // Prediction overlay (guide lines first, readout pill second, dynamic axis endpoint tags)
     var predictLayer = svgEl('g', { id: 'predict-layer' }, svg);
     var predVLine = svgEl('line', {
       id: 'pred-v-line',
@@ -1484,6 +1528,34 @@
       'font-weight': 600,
       fill: 'var(--site-surface)',
       'text-anchor': 'middle'
+    }, predictLayer);
+    var predXTagBg = svgEl('rect', {
+      id: 'pred-x-tag-bg',
+      rx: 4,
+      ry: 4,
+      fill: 'var(--site-ink)'
+    }, predictLayer);
+    var predXTag = svgEl('text', {
+      id: 'pred-x-tag',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-surface)',
+      'text-anchor': 'middle'
+    }, predictLayer);
+    var predYTagBg = svgEl('rect', {
+      id: 'pred-y-tag-bg',
+      rx: 4,
+      ry: 4,
+      fill: 'var(--site-ink)'
+    }, predictLayer);
+    var predYTag = svgEl('text', {
+      id: 'pred-y-tag',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-surface)',
+      'text-anchor': 'end'
     }, predictLayer);
 
     // 50% cut pill layer drawn ABOVE all dashed lines so no line crosses the pill
@@ -1677,26 +1749,35 @@
         }
       }
 
-      // Impossible zones geometry
+      // Dot radius responsive
+      var rDot = compact ? 4.6 : 5.6;
+      for (var d = 0; d < dotNodes.length; d++) {
+        dotNodes[d].setAttribute('r', rDot);
+      }
+
+      // Impossible zones geometry (offset cleanly outside r-radius of 0%/100% dots)
       var yOne = pyProb(1);
       var yZero = pyProb(0);
+      var bandGap = rDot + 2;
+      var badTopH = Math.max(0, yOne - bandGap - geom.padT);
       badTopRect.setAttribute('x', geom.padL);
       badTopRect.setAttribute('y', geom.padT);
       badTopRect.setAttribute('width', geom.plotW);
-      badTopRect.setAttribute('height', Math.max(0, yOne - geom.padT));
+      badTopRect.setAttribute('height', badTopH);
 
+      var badBotY = yZero + bandGap;
       badBotRect.setAttribute('x', geom.padL);
-      badBotRect.setAttribute('y', yZero);
+      badBotRect.setAttribute('y', badBotY);
       badBotRect.setAttribute('width', geom.plotW);
-      badBotRect.setAttribute('height', Math.max(0, yBottom - yZero));
+      badBotRect.setAttribute('height', Math.max(0, yBottom - badBotY));
 
       badTopLabel.setAttribute('x', geom.padL + 8);
-      badTopLabel.setAttribute('y', geom.padT + (yOne - geom.padT) / 2 + 4);
-      badTopLabel.textContent = compact ? '> 100% ?' : 'Above 100% (impossible)';
+      badTopLabel.setAttribute('y', geom.padT + badTopH / 2 + 4);
+      badTopLabel.textContent = compact ? 'Above 100%' : 'Above 100% (impossible)';
 
       badBotLabel.setAttribute('x', geom.padL + geom.plotW - 8);
-      badBotLabel.setAttribute('y', yZero + (yBottom - yZero) / 2 + 4);
-      badBotLabel.textContent = compact ? '< 0% ?' : 'Below 0% (impossible)';
+      badBotLabel.setAttribute('y', badBotY + (yBottom - badBotY) / 2 + 4);
+      badBotLabel.textContent = compact ? 'Below 0%' : 'Below 0% (impossible)';
 
       // Decision split zones (left/right of 50% cut)
       var cutX = clamp(px(DECISION_TEMP), geom.padL, geom.padL + geom.plotW);
@@ -1755,11 +1836,21 @@
       cutLabel.setAttribute('y', yBottom - 12);
       cutLabel.textContent = cutTxt;
 
-      // Dot radius responsive
-      var rDot = compact ? 4.6 : 5.6;
-      for (var d = 0; d < dotNodes.length; d++) {
-        dotNodes[d].setAttribute('r', rDot);
-      }
+      // Pivot dot fixed at mean (OLS_LINEAR.mx, OLS_LINEAR.my)
+      var pivX = px(OLS_LINEAR.mx);
+      var pivY = pyCups(OLS_LINEAR.my);
+      pivotDot.setAttribute('cx', pivX.toFixed(1));
+      pivotDot.setAttribute('cy', pivY.toFixed(1));
+      var pivW = 46;
+      var pivH = 18;
+      var pivLX = clamp(pivX - pivW - 10, geom.padL + 4, geom.padL + geom.plotW - pivW - 4);
+      var pivLY = clamp(pivY - pivH - 10, geom.padT + 4, yBottom - pivH - 4);
+      pivotLabelBg.setAttribute('x', pivLX.toFixed(1));
+      pivotLabelBg.setAttribute('y', pivLY.toFixed(1));
+      pivotLabelBg.setAttribute('width', String(pivW));
+      pivotLabelBg.setAttribute('height', String(pivH));
+      pivotLabel.setAttribute('x', (pivLX + pivW / 2).toFixed(1));
+      pivotLabel.setAttribute('y', (pivLY + 12.5).toFixed(1));
     }
 
     function px(temp) {
@@ -1838,16 +1929,110 @@
       return !!(reducedMq && reducedMq.matches);
     }
 
-    function formatW(w, mode) {
-      var dec = mode === 'linear' ? 2 : 3;
-      if (Math.abs(w) < (mode === 'linear' ? 0.005 : 0.0005)) return (0).toFixed(dec);
-      return (w > 0 ? '+' : '\u2212') + Math.abs(w).toFixed(dec);
+    // Collision-aware prediction badge placement (keeps badge off dots, curve, and guide lines)
+    function boxesHit(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2) {
+      return ax1 < bx2 && ax2 > bx1 && ay1 < by2 && ay2 > by1;
     }
 
-    function formatB(b, mode) {
-      var dec = mode === 'linear' ? 1 : 2;
-      if (Math.abs(b) < (mode === 'linear' ? 0.05 : 0.005)) return (0).toFixed(dec);
-      return (b < 0 ? '\u2212' : '') + Math.abs(b).toFixed(dec);
+    function circleHitsBox(cx, cy, r, bx1, by1, bx2, by2) {
+      var nx = clamp(cx, bx1, bx2);
+      var ny = clamp(cy, by1, by2);
+      var dx = cx - nx;
+      var dy = cy - ny;
+      return dx * dx + dy * dy <= r * r;
+    }
+
+    function placeBadgeClear(pX, pY, badgeW, badgeH, part, dotCoords, curveEvalNorm, rDot, cutLeft, cutTop, cutW, cutH, cutVis) {
+      var minX = geom.padL + 6;
+      var maxX = geom.padL + geom.plotW - badgeW - 6;
+      var minY = geom.padT + 4;
+      var maxY = geom.padT + geom.plotH - badgeH - 6;
+
+      var yOne = pyProb(1);
+      var yHalf = pyProb(0.5);
+      var cutX = clamp(px(DECISION_TEMP), geom.padL, geom.padL + geom.plotW);
+
+      var candidates = [];
+      if (part === 2 && pY < yHalf - 10) {
+        // Near 100%: prefer open space below the Yes dots and left of the S-curve / predVLine
+        candidates.push([Math.min(pX - badgeW - 14, px(DECISION_TEMP) - badgeW - 22), yOne + 16]);
+        candidates.push([pX - badgeW - 14, yOne + 16]);
+        candidates.push([geom.padL + 10, yOne + 16]);
+        candidates.push([pX - badgeW - 14, yHalf - badgeH - 18]);
+        candidates.push([geom.padL + 10, yHalf - badgeH - 18]);
+        candidates.push([pX + 14, yOne + 16]);
+        candidates.push([pX - badgeW - 14, pY - badgeH - 12]);
+      } else if (part === 2) {
+        candidates.push([pX + 14, yOne + 14]);
+        candidates.push([pX - badgeW - 14, pY - badgeH - 14]);
+        candidates.push([pX + 14, pY + 14]);
+        candidates.push([geom.padL + 10, yOne + 14]);
+      } else {
+        candidates.push([pX - badgeW - 12, pY - badgeH - 12]);
+        candidates.push([pX - badgeW - 18, pY - badgeH - 22]);
+        candidates.push([pX - badgeW - 12, pY - badgeH - 36]);
+        candidates.push([pX + 12, pY + 12]);
+        candidates.push([pX + 18, pY + 24]);
+        candidates.push([pX - badgeW - 12, pY + 12]);
+      }
+
+      // Coarse fallback grid across open plot area
+      var cols = 7;
+      var rows = 6;
+      for (var ry = 0; ry < rows; ry++) {
+        for (var cx = 0; cx < cols; cx++) {
+          candidates.push([
+            lerp(minX, Math.max(minX, maxX), cx / (cols - 1)),
+            lerp(minY, Math.max(minY, maxY), ry / (rows - 1))
+          ]);
+        }
+      }
+
+      function isClear(bx, by) {
+        if (bx < minX - 0.5 || bx > maxX + 0.5 || by < minY - 0.5 || by > maxY + 0.5) return false;
+        var bx2 = bx + badgeW;
+        var by2 = by + badgeH;
+
+        // Avoid guide lines (predVLine and predHLine)
+        if (pX >= bx - 5 && pX <= bx2 + 5 && by2 >= Math.min(pY, geom.padT + geom.plotH) - 4) return false;
+        if (pY >= by - 4 && pY <= by2 + 4 && bx <= pX + 4) return false;
+
+        // Avoid all data dots
+        for (var i = 0; i < dotCoords.length; i++) {
+          if (circleHitsBox(dotCoords[i].cx, dotCoords[i].cy, rDot + 4.5, bx, by, bx2, by2)) return false;
+        }
+
+        // Avoid model curve
+        for (var k = 0; k <= 60; k++) {
+          var temp = lerp(X_MIN, X_MAX, k / 60);
+          var sx = px(temp);
+          var sy = pyNorm(curveEvalNorm(temp));
+          if (sx >= bx - 5 && sx <= bx2 + 5 && sy >= by - 5 && sy <= by2 + 5) return false;
+        }
+
+        // Avoid Part 2 zone labels & cut pill/lines
+        if (part === 2 && cutVis) {
+          if (boxesHit(bx, by, bx2, by2, cutLeft - 4, cutTop - 4, cutLeft + cutW + 4, cutTop + cutH + 4)) return false;
+          if (cutX >= bx - 4 && cutX <= bx2 + 4 && by2 >= yHalf - 4) return false;
+          if (yHalf >= by - 4 && yHalf <= by2 + 4 && bx <= cutX + 4) return false;
+          // noZoneText and yesZoneText bands
+          if (boxesHit(bx, by, bx2, by2, geom.padL + 4, yHalf - 28, geom.padL + 92, yHalf - 4)) return false;
+          if (boxesHit(bx, by, bx2, by2, geom.padL + geom.plotW - 96, yHalf - 28, geom.padL + geom.plotW - 4, yHalf - 4)) return false;
+        }
+        return true;
+      }
+
+      for (var c = 0; c < candidates.length; c++) {
+        var cx0 = clamp(candidates[c][0], minX, Math.max(minX, maxX));
+        var cy0 = clamp(candidates[c][1], minY, Math.max(minY, maxY));
+        if (isClear(cx0, cy0)) {
+          return { x: cx0, y: cy0 };
+        }
+      }
+      return {
+        x: clamp(candidates[0][0], minX, Math.max(minX, maxX)),
+        y: clamp(candidates[0][1], minY, Math.max(minY, maxY))
+      };
     }
 
     var lastDotsCoords = [];
@@ -1863,45 +2048,48 @@
       partBtn1.setAttribute('aria-pressed', s.part === 1 ? 'true' : 'false');
       partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
 
-      // Formula bar
-      eqLhs.textContent = s.part === 1 ? 'cups' : (s.wrapped ? 'p' : 'chance');
+      // Single clean formula bar (plain words before Step 2 and during Part 2 dot split)
+      eqPlain.hidden = s.showParams;
+      eqExpr.hidden = !s.showParams;
+      if (!s.showParams) {
+        eqPlain.textContent = s.part === 1 ? 'cups from temp' : 'chance from temp';
+      }
+
+      eqLhs.textContent = 'chance';
+      if (s.part === 1) eqLhs.textContent = 'cups';
       eqWrap.classList.toggle('is-wrapped', s.wrapped);
       if (s.wrapped) {
-        eqWrap.setAttribute('title', 'S-curve squasher (0% to 100%)');
-        eqWrap.setAttribute('aria-label', 'S-curve squasher (0% to 100%)');
+        eqWrap.setAttribute('title', 'sigmoid squashes any line to 0%–100%');
+        eqWrap.setAttribute('aria-label', 'sigmoid squashes any line to 0%–100%');
       } else {
         eqWrap.removeAttribute('title');
         eqWrap.removeAttribute('aria-label');
       }
       eqW.classList.toggle('is-active', s.hlW);
       eqB.classList.toggle('is-active', s.hlB);
-      chipW.classList.toggle('is-active', s.hlW);
-      chipB.classList.toggle('is-active', s.hlB);
-
-      formulaVals.classList.toggle('is-hidden', !s.showParams);
-      formulaVals.setAttribute('aria-hidden', s.showParams ? 'false' : 'true');
 
       if (s.showParams) {
         var bDec = s.mode === 'linear' ? 1 : 2;
         var bIsNeg = s.activeB < -(s.mode === 'linear' ? 0.05 : 0.005);
         eqW.textContent = s.mode === 'linear' ? Math.abs(s.activeW).toFixed(2) : Math.abs(s.activeW).toFixed(3);
+        eqWUnit.textContent = s.mode === 'linear' ? 'cups/\u00b0C' : '';
+        eqWUnit.hidden = s.mode !== 'linear';
         eqBOp.textContent = bIsNeg ? '\u2212' : '+';
         eqB.textContent = Math.abs(s.activeB).toFixed(bDec);
-        valW.textContent = formatW(s.activeW, s.mode);
-        valB.textContent = formatB(s.activeB, s.mode);
-        unitW.textContent = s.mode === 'linear' ? 'cups/\u00b0C' : '';
+        eqBHint.hidden = !(s.mode === 'linear' && bIsNeg);
       } else {
         eqW.textContent = 'w';
+        eqWUnit.hidden = true;
         eqBOp.textContent = '+';
         eqB.textContent = 'b';
-        unitW.textContent = '';
+        eqBHint.hidden = true;
       }
 
       // Caption & step meta
       captionEl.textContent = s.step.caption;
       stepMetaEl.textContent = 'Part ' + s.part + ' \u00b7 ' + s.step.pIdx + '/' + s.step.pTotal;
 
-      // Stage header: total-miss bar (Part 1) or calm status note (Part 2)
+      // Stage header: total-miss bar (Steps 3–5 only) or concise Part 2 note
       var missPct = clamp((s.sse / SSE_START) * 100, 0, 100);
       var missVisible = s.missBarAlpha > 0.01;
       missWrap.style.opacity = s.missBarAlpha.toFixed(3);
@@ -1909,16 +2097,18 @@
       missWrap.classList.toggle('is-hidden', !missVisible);
       missFill.style.width = missPct.toFixed(2) + '%';
       missBar.setAttribute('aria-valuenow', String(Math.round(missPct)));
-      missNum.textContent = Math.round(s.sse).toLocaleString('en-US');
+      missNum.textContent = Math.round(s.sse).toLocaleString('en-US') + ' cups\u00b2';
 
       if (s.part === 1) {
-        stageNote.textContent = s.t >= 19.0 ? 'Linear regression fit' : 'Example stall data';
+        stageNote.textContent = s.t >= 19.0 ? 'Linear regression fit' : '';
       } else if (s.t < 27.5) {
         stageNote.textContent = '70+ cups = sold out';
       } else if (s.t < 31.8) {
         stageNote.textContent = 'Straight line escapes 0%\u2013100%';
       } else if (s.t < 35.5) {
-        stageNote.textContent = '\u03c3(\u2026) S-curve squasher (0%\u2013100%)';
+        stageNote.textContent = geom.compact
+          ? 'sigmoid: 0%\u2013100% (w, b rescale)'
+          : 'sigmoid(\u2026): squashes line to 0%\u2013100% (w & b rescale)';
       } else {
         stageNote.textContent = 'Logistic S-curve: 0%\u2013100%';
       }
@@ -1993,7 +2183,7 @@
       cutLabelLayer.style.opacity = s.cutAlpha.toFixed(3);
       cutLabelLayer.style.visibility = cutVis;
 
-      // Miss squares (Part 1, strictly faded to 0 at t=19.0)
+      // Miss stems on all 40 days + ONE crisp labeled square on d25 (strictly faded to 0 at t=19.0)
       var sqVis = s.sqAlpha > 0.005 ? 'visible' : 'hidden';
       squaresLayer.style.opacity = s.sqAlpha.toFixed(3);
       squaresLayer.style.visibility = sqVis;
@@ -2003,19 +2193,32 @@
           var xPx = px(d.temp);
           var yDotPx = pyCups(d.cups);
           var yPredPx = pyCups(s.wLin * d.temp + s.bLin);
-          var side = Math.abs(yDotPx - yPredPx);
-          var topY = Math.min(yDotPx, yPredPx);
-          var leftX = xPx + side > geom.padL + geom.plotW ? Math.max(geom.padL, xPx - side) : xPx;
-          sqNodes[i].rect.setAttribute('x', leftX.toFixed(1));
-          sqNodes[i].rect.setAttribute('y', topY.toFixed(1));
-          sqNodes[i].rect.setAttribute('width', side.toFixed(1));
-          sqNodes[i].rect.setAttribute('height', side.toFixed(1));
           sqNodes[i].stem.setAttribute('x1', xPx.toFixed(1));
           sqNodes[i].stem.setAttribute('x2', xPx.toFixed(1));
           sqNodes[i].stem.setAttribute('y1', yDotPx.toFixed(1));
           sqNodes[i].stem.setAttribute('y2', yPredPx.toFixed(1));
+          if (sqNodes[i].isEx) {
+            var side = Math.abs(yDotPx - yPredPx);
+            var topY = Math.min(yDotPx, yPredPx);
+            var leftX = xPx + side > geom.padL + geom.plotW ? Math.max(geom.padL, xPx - side) : xPx;
+            sqNodes[i].rect.setAttribute('x', leftX.toFixed(1));
+            sqNodes[i].rect.setAttribute('y', topY.toFixed(1));
+            sqNodes[i].rect.setAttribute('width', side.toFixed(1));
+            sqNodes[i].rect.setAttribute('height', side.toFixed(1));
+            missSqLabel.setAttribute('x', (leftX + side / 2).toFixed(1));
+            missSqLabel.setAttribute('y', (topY + side / 2 + 4).toFixed(1));
+            missSqLabel.style.opacity = side >= 36 ? '1' : '0';
+            missSqLabel.style.visibility = side >= 36 ? 'visible' : 'hidden';
+          }
         }
+      } else {
+        missSqLabel.style.opacity = '0';
+        missSqLabel.style.visibility = 'hidden';
       }
+
+      // Pivot dot during p1_tilt_w
+      pivotLayer.style.opacity = s.pivotAlpha.toFixed(3);
+      pivotLayer.style.visibility = s.pivotAlpha > 0.01 ? 'visible' : 'hidden';
 
       // Single persistent model path
       curveLayer.style.opacity = s.lineAlpha.toFixed(3);
@@ -2075,7 +2278,19 @@
       }
       lastDotsCoords = dotCoords;
 
-      // Prediction guide lines & badge (guide lines first, number second)
+      // Prediction guide lines, collision-aware badge & dynamic axis endpoint tags
+      // Reset static tick visibility first
+      for (var tx = 0; tx < xTickEls.length; tx++) {
+        xTickEls[tx].lbl.style.opacity = '1';
+      }
+      for (var ty = 0; ty < yCupsEls.length; ty++) {
+        yCupsEls[ty].lbl.style.opacity = '1';
+      }
+      for (var tp = 0; tp < yProbEls.length; tp++) {
+        yProbEls[tp].lbl.style.opacity = '1';
+        if (yProbEls[tp].subLbl) yProbEls[tp].subLbl.style.opacity = '1';
+      }
+
       if (s.pred.visible && s.pred.opacity > 0.01) {
         predictLayer.style.opacity = s.pred.opacity.toFixed(3);
         predictLayer.style.visibility = 'visible';
@@ -2102,33 +2317,98 @@
         predHitDot.setAttribute('cx', pX.toFixed(1));
         predHitDot.setAttribute('cy', pY.toFixed(1));
 
+        // Dynamic x-axis tag at traced temperature (e.g., 29.0° / 29.5°)
+        var xTagTxt = s.pred.temp.toFixed(1) + '\u00b0';
+        var xTagW = Math.max(38, xTagTxt.length * 6.8 + 8);
+        var xTagH = 17;
+        var xTagX = clamp(pX - xTagW / 2, geom.padL, geom.padL + geom.plotW - xTagW);
+        predXTagBg.setAttribute('x', xTagX.toFixed(1));
+        predXTagBg.setAttribute('y', (yAxisBottom + 2).toFixed(1));
+        predXTagBg.setAttribute('width', xTagW.toFixed(1));
+        predXTagBg.setAttribute('height', String(xTagH));
+        predXTag.setAttribute('x', (xTagX + xTagW / 2).toFixed(1));
+        predXTag.setAttribute('y', (yAxisBottom + 14).toFixed(1));
+        predXTag.textContent = xTagTxt;
+        predXTagBg.style.opacity = s.pred.vertU > 0.05 ? '1' : '0';
+        predXTag.style.opacity = s.pred.vertU > 0.05 ? '1' : '0';
+        // Hide colliding static x ticks
+        for (var tx2 = 0; tx2 < xTickEls.length; tx2++) {
+          if (Math.abs(px(xTickEls[tx2].val) - (xTagX + xTagW / 2)) < xTagW / 2 + 16) {
+            xTickEls[tx2].lbl.style.opacity = '0';
+          }
+        }
+
+        // Dynamic y-axis tag at traced output (e.g., 79 / 94%)
+        var yTagTxt = s.pred.part === 1 ? String(Math.round(s.pred.value)) : (Math.round(s.pred.value * 100) + '%');
+        var yTagW = Math.max(26, yTagTxt.length * 6.8 + 10);
+        var yTagH = 16;
+        var yTagY = clamp(pY - yTagH / 2, geom.padT, yAxisBottom - yTagH);
+        predYTagBg.setAttribute('x', (geom.padL - yTagW - 4).toFixed(1));
+        predYTagBg.setAttribute('y', yTagY.toFixed(1));
+        predYTagBg.setAttribute('width', yTagW.toFixed(1));
+        predYTagBg.setAttribute('height', String(yTagH));
+        predYTag.setAttribute('x', (geom.padL - 8).toFixed(1));
+        predYTag.setAttribute('y', (yTagY + 12).toFixed(1));
+        predYTag.textContent = yTagTxt;
+        var showYTag = s.pred.horizU >= 0.96;
+        predYTagBg.style.opacity = showYTag ? '1' : '0';
+        predYTag.style.opacity = showYTag ? '1' : '0';
+        predYTagBg.style.visibility = showYTag ? 'visible' : 'hidden';
+        predYTag.style.visibility = showYTag ? 'visible' : 'hidden';
+        if (showYTag) {
+          if (s.pred.part === 1) {
+            for (var ty2 = 0; ty2 < yCupsEls.length; ty2++) {
+              if (Math.abs(pyCups(yCupsEls[ty2].val) - (yTagY + yTagH / 2)) < 16) {
+                yCupsEls[ty2].lbl.style.opacity = '0';
+              }
+            }
+          } else {
+            for (var tp2 = 0; tp2 < yProbEls.length; tp2++) {
+              var yPos = pyProb(yProbEls[tp2].val);
+              if (yProbEls[tp2].subLbl) {
+                if (Math.abs((yPos + 14) - (yTagY + yTagH / 2)) < 16) {
+                  yProbEls[tp2].subLbl.style.opacity = '0';
+                }
+                if (Math.abs((yPos - 5) - (yTagY + yTagH / 2)) < 14) {
+                  yProbEls[tp2].lbl.style.opacity = '0';
+                }
+              } else if (Math.abs(yPos - (yTagY + yTagH / 2)) < 16) {
+                yProbEls[tp2].lbl.style.opacity = '0';
+              }
+            }
+          }
+        }
+
         var txt = s.pred.shownText;
         var badgeW = Math.max(82, txt.length * 8.1 + 18);
         var badgeH = 26;
-        // Prefer top-left quadrant (always clear of monotonically rising line/S-curve),
-        // falling back to bottom-right if too close to left or top plot edges.
-        var bx = pX - badgeW - 12;
-        var by = pY - badgeH - 12;
-        if (bx < geom.padL + 6 || by < geom.padT + 4) {
-          bx = pX + 12;
-          by = pY + 12;
-        }
-        bx = clamp(bx, geom.padL + 6, geom.padL + geom.plotW - badgeW - 6);
-        by = clamp(by, geom.padT + 4, yAxisBottom - badgeH - 6);
+        var rDotCurr = geom.compact ? 4.6 : 5.6;
+        var cutLeftNow = parseFloat(cutLabelBg.getAttribute('x') || '0');
+        var cutTopNow = parseFloat(cutLabelBg.getAttribute('y') || '0');
+        var cutWNow = parseFloat(cutLabelBg.getAttribute('width') || '90');
+        var cutHNow = parseFloat(cutLabelBg.getAttribute('height') || '20');
+        var pos = placeBadgeClear(
+          pX, pY, badgeW, badgeH, s.pred.part, dotCoords, s.curveEvalNorm, rDotCurr,
+          cutLeftNow, cutTopNow, cutWNow, cutHNow, s.cutAlpha > 0.01
+        );
 
         predBadgeBg.style.opacity = s.pred.numAlpha.toFixed(3);
         predBadgeText.style.opacity = s.pred.numAlpha.toFixed(3);
-        predBadgeBg.setAttribute('x', bx.toFixed(1));
-        predBadgeBg.setAttribute('y', by.toFixed(1));
+        predBadgeBg.setAttribute('x', pos.x.toFixed(1));
+        predBadgeBg.setAttribute('y', pos.y.toFixed(1));
         predBadgeBg.setAttribute('width', badgeW.toFixed(1));
         predBadgeBg.setAttribute('height', String(badgeH));
-        predBadgeText.setAttribute('x', (bx + badgeW / 2).toFixed(1));
-        predBadgeText.setAttribute('y', (by + 17.5).toFixed(1));
+        predBadgeText.setAttribute('x', (pos.x + badgeW / 2).toFixed(1));
+        predBadgeText.setAttribute('y', (pos.y + 17.5).toFixed(1));
         predBadgeText.textContent = txt;
       } else {
         predictLayer.style.opacity = '0';
         predictLayer.style.visibility = 'hidden';
         predBadgeText.textContent = '';
+        predXTag.textContent = '';
+        predYTag.textContent = '';
+        predYTagBg.style.visibility = 'hidden';
+        predYTag.style.visibility = 'hidden';
       }
     }
 
@@ -2309,6 +2589,8 @@
           w: s.activeW,
           b: s.activeB,
           showParams: s.showParams,
+          hlW: s.hlW,
+          hlB: s.hlB,
           rowMorph: s.rowMorph,
           bend: s.bend,
           olsLinear: { w: OLS_LINEAR.w, b: OLS_LINEAR.b },

@@ -380,6 +380,9 @@ CHECK_LABEL_OVERLAPS_JS = r"""
     'cut-label': 'cut-label-bg',
     'pred-badge-text': 'pred-badge-bg',
     'stock-tag': 'stock-tag-bg',
+    'pred-x-tag': 'pred-x-tag-bg',
+    'pred-y-tag': 'pred-y-tag-bg',
+    'pivot-label': 'pivot-label-bg',
   };
   const labels = [];
   for (const el of svg.querySelectorAll('text')) {
@@ -448,12 +451,33 @@ CHECK_LABEL_OVERLAPS_JS = r"""
     const hitLines = new Set();
     for (const s of segs) {
       if (s.name === 'stock-line' && lbl.id === 'stock-tag') continue;
+      if (s.name === 'pred-v-line' && lbl.id === 'pred-x-tag') continue;
+      if (s.name === 'pred-h-line' && lbl.id === 'pred-y-tag') continue;
       if (segIntersectsBox(s.x1, s.y1, s.x2, s.y2, insetBox)) {
         hitLines.add(s.name);
       }
     }
     for (const name of hitLines) {
       issues.push(`label-line overlap: "${lbl.txt}" overlaps ${name}`);
+    }
+  }
+
+  // 3) Prediction badge must not cover any visible data dot
+  const badgeBg = document.getElementById('pred-badge-bg');
+  if (badgeBg && isVisible(badgeBg)) {
+    const br = badgeBg.getBoundingClientRect();
+    for (const dot of svg.querySelectorAll('#dots-layer circle.dot')) {
+      if (!isVisible(dot)) continue;
+      const dr = dot.getBoundingClientRect();
+      const cx = dr.left + dr.width / 2;
+      const cy = dr.top + dr.height / 2;
+      const rad = dr.width / 2;
+      const nx = Math.max(br.left, Math.min(cx, br.right));
+      const ny = Math.max(br.top, Math.min(cy, br.bottom));
+      if (Math.hypot(cx - nx, cy - ny) < rad - 0.5) {
+        issues.push(`pred badge covers dot ${dot.getAttribute('data-id')}`);
+        break;
+      }
     }
   }
 
@@ -690,10 +714,13 @@ async def check_viewport_theme(
                     errors.append(f"[{label} @ {step_label}] {item}")
 
             if width == 390 and height == 844:
-                if step_label in ("p2_rows", "p2_linear_fail", "p2_bend", "p2_predict_cut"):
+                if step_label in ("p1_predict", "p2_rows", "p2_linear_fail", "p2_bend", "p2_predict_cut"):
                     miss_disp = await page.evaluate("() => getComputedStyle(document.getElementById('miss-wrap')).display")
                     if miss_disp != "none":
                         errors.append(f"[{label} @ {step_label}] expected #miss-wrap display:none on mobile, got {miss_disp!r}")
+                stage_top_h = await page.evaluate("() => document.querySelector('.mlm-stage-top').getBoundingClientRect().height")
+                if stage_top_h > 38:
+                    errors.append(f"[{label} @ {step_label}] .mlm-stage-top wrapped on mobile: height={stage_top_h:.1f}px")
                 stage_gap = await page.evaluate(
                     """() => {
                       const st = document.querySelector('.mlm-stage').getBoundingClientRect();
@@ -709,6 +736,26 @@ async def check_viewport_theme(
                     )
                     if try_bottom > height + 2:
                         errors.append(f"[{label} @ {step_label}] #try-row bottom {try_bottom:.1f}px exceeds {height}px viewport")
+
+            if step_label == "p1_squares":
+                zero_ok = await page.evaluate(
+                    """() => {
+                      const t = Array.from(document.querySelectorAll('#y-cups-ticks text')).find(el => el.textContent.trim() === '0');
+                      if (!t) return false;
+                      const cs = getComputedStyle(t);
+                      return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) >= 0.9;
+                    }"""
+                )
+                if not zero_ok:
+                    errors.append(f"[{label} @ {step_label}] y-axis '0' tick missing or hidden")
+                vis_sq = await page.evaluate(
+                    """() => Array.from(document.querySelectorAll('#squares-layer rect.miss-sq')).filter(el => {
+                      const cs = getComputedStyle(el);
+                      return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.05;
+                    }).length"""
+                )
+                if vis_sq != 1:
+                    errors.append(f"[{label} @ {step_label}] expected 1 labeled example square, got {vis_sq}")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:
@@ -885,7 +932,7 @@ async def check_math_and_identity(
         sync_times = sorted(
             set(
                 [round(i * 0.5, 2) for i in range(int(duration * 2) + 1)]
-                + [3.4, 3.5, 18.9, 19.0, 22.4, 23.0, 25.5, 27.4, 27.5, 30.8, 31.5, 31.8, 33.8, 34.8, 35.0, 35.5, 39.6]
+                + [3.4, 3.5, 15.0, 18.9, 19.0, 22.4, 23.0, 25.5, 27.4, 27.5, 30.8, 31.5, 31.8, 32.2, 33.8, 34.8, 35.0, 35.5, 38.3, 39.6]
             )
         )
         for t in sync_times:
@@ -898,23 +945,35 @@ async def check_math_and_identity(
                     const cs = getComputedStyle(el);
                     return cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.01;
                   };
+                  const op = (id) => {
+                    const el = document.getElementById(id);
+                    return el ? parseFloat(getComputedStyle(el).opacity) : 0;
+                  };
                   return {
                     snap: s,
-                    valW: (document.getElementById('val-w').textContent || '').trim(),
-                    valB: (document.getElementById('val-b').textContent || '').trim(),
                     eqW: (document.getElementById('eq-w').textContent || '').trim(),
                     eqBOp: (document.getElementById('eq-b-op').textContent || '').trim(),
                     eqB: (document.getElementById('eq-b').textContent || '').trim(),
+                    eqBHintHidden: hidden('eq-b-hint'),
+                    eqBHint: (document.getElementById('eq-b-hint').textContent || '').trim(),
+                    eqPlainHidden: hidden('eq-plain'),
+                    eqExprHidden: hidden('eq-expr'),
                     formulaText: (document.getElementById('formula-display').textContent || '').replace(/\\s+/g, ' ').trim(),
                     badgeText: (document.getElementById('pred-badge-text').textContent || '').trim(),
-                    valsHidden: hidden('formula-vals'),
+                    predXTag: (document.getElementById('pred-x-tag').textContent || '').trim(),
+                    predYTag: (document.getElementById('pred-y-tag').textContent || '').trim(),
+                    missNum: (document.getElementById('miss-num').textContent || '').trim(),
                     curveHidden: hidden('curve-layer'),
                     squaresHidden: hidden('squares-layer'),
                     missHidden: hidden('miss-wrap'),
                     predHidden: hidden('predict-layer'),
+                    pivotHidden: hidden('pivot-layer'),
                     badTopHidden: hidden('bad-top-label'),
                     badBotHidden: hidden('bad-bot-label'),
+                    badTopText: (document.getElementById('bad-top-label').textContent || '').trim(),
+                    badBotText: (document.getElementById('bad-bot-label').textContent || '').trim(),
                     cutHidden: hidden('cut-label'),
+                    cutOp: op('cut-label-layer'),
                     cutText: (document.getElementById('cut-label').textContent || '').trim(),
                     stageNote: (document.getElementById('stage-note').textContent || '').trim(),
                     captionText: (document.getElementById('caption').textContent || '').trim(),
@@ -930,33 +989,42 @@ async def check_math_and_identity(
             sb = float(s["params"]["b"])
             show_params = bool(s["params"]["showParams"])
 
-            # Hidden chips & curve before step 2 and during Part 2 row transition
+            # Redundant "Example stall data" note must never appear in #stage-note
+            if "example stall data" in res["stageNote"].lower():
+                errors.append(f"[{label}] redundant 'Example stall data' in #stage-note at t={t:.2f}")
+
+            # Plain formula words before step 2 and during Part 2 row transition
             if t < 3.5 or (23.0 <= t < 27.5):
-                if not res["valsHidden"]:
-                    errors.append(f"[{label}] formula chips visible at t={t:.2f} (expected hidden)")
+                if res["eqPlainHidden"] or not res["eqExprHidden"]:
+                    errors.append(f"[{label}] expected plain formula words at t={t:.2f}")
                 if not res["curveHidden"]:
                     errors.append(f"[{label}] curve visible at t={t:.2f} (expected hidden)")
             elif show_params:
+                if not res["eqPlainHidden"] or res["eqExprHidden"]:
+                    errors.append(f"[{label}] expected numeric formula expression at t={t:.2f}")
                 try:
-                    dom_w = float(res["valW"].replace("\u2212", "-"))
-                    dom_b = float(res["valB"].replace("\u2212", "-"))
+                    dom_w = float(res["eqW"])
+                    dom_b_mag = float(res["eqB"])
+                    dom_b = -dom_b_mag if res["eqBOp"] == "\u2212" else dom_b_mag
                 except ValueError:
-                    errors.append(f"[{label}] unparseable formula chips at t={t:.2f}: w={res['valW']!r}, b={res['valB']!r}")
+                    errors.append(f"[{label}] unparseable formula at t={t:.2f}: w={res['eqW']!r}, op={res['eqBOp']!r}, b={res['eqB']!r}")
                 else:
                     w_tol = 0.011 if mode == "linear" else 0.0015
                     b_tol = 0.11 if mode == "linear" else 0.015
-                    if abs(dom_w - sw) > w_tol or abs(dom_b - sb) > b_tol:
+                    if abs(dom_w - abs(sw)) > w_tol or abs(dom_b - sb) > b_tol:
                         errors.append(
-                            f"[{label}] chip mismatch at t={t:.2f}: dom=({dom_w}, {dom_b}) vs params=({sw:.4f}, {sb:.4f})"
+                            f"[{label}] formula mismatch at t={t:.2f}: dom=({dom_w}, {dom_b}) vs params=({sw:.4f}, {sb:.4f})"
                         )
                     # Check negative b uses Unicode minus sign and formula never pairs + with -
                     if sb < -(0.05 if mode == "linear" else 0.005):
-                        if "\u2212" not in res["valB"] or "-" in res["valB"]:
-                            errors.append(f"[{label}] negative b must use minus sign '\u2212' at t={t:.2f}, got {res['valB']!r}")
                         if res["eqBOp"] != "\u2212":
                             errors.append(f"[{label}] formula operator must be '\u2212' when b<0 at t={t:.2f}, got {res['eqBOp']!r}")
                         if any(bad in res["formulaText"] for bad in ("+ -", "+ \u2212", "+-", "+\u2212")):
                             errors.append(f"[{label}] bad sign pairing in formula at t={t:.2f}: {res['formulaText']!r}")
+                        if mode == "linear" and (res["eqBHintHidden"] or "0\u00b0c" not in res["eqBHint"].lower()):
+                            errors.append(f"[{label}] missing 'at 0°C' hint for negative Part 1 b at t={t:.2f}")
+                    if mode != "linear" and not res["eqBHintHidden"]:
+                        errors.append(f"[{label}] unexpected 'at 0°C' b hint in Part 2 at t={t:.2f}")
                     # Independently verify drawn curve sample matches active formula params
                     for pt in s["curveSample"]:
                         px = float(pt["temp"])
@@ -969,22 +1037,53 @@ async def check_math_and_identity(
                             )
                             break
 
-            # No stale squares at/after t=19.0
-            if t >= 19.0 and not res["squaresHidden"]:
-                errors.append(f"[{label}] squares still visible at t={t:.2f} (must fade to 0 by 19.0s)")
+            # Units on Total squared miss when visible
+            if not res["missHidden"] and "cups\u00b2" not in res["missNum"]:
+                errors.append(f"[{label}] missing 'cups²' unit on Total squared miss at t={t:.2f}: {res['missNum']!r}")
+
+            # No stale squares or miss bar at/after t=19.0 (hidden during Step 6 p1_predict & Part 2)
+            if t >= 19.0:
+                if not res["squaresHidden"]:
+                    errors.append(f"[{label}] squares still visible at t={t:.2f} (must fade to 0 by 19.0s)")
+                if not res["missHidden"]:
+                    errors.append(f"[{label}] miss bar still visible at t={t:.2f} (must hide by 19.0s)")
+
+            # Pivot dot visible only during p1_tilt_w (13.0..19.0)
+            if t == 15.0 and res["pivotHidden"]:
+                errors.append(f"[{label}] pivot dot hidden during p1_tilt_w (t=15.0)")
+            if t in (22.4, 30.8) and not res["pivotHidden"]:
+                errors.append(f"[{label}] pivot dot visible outside p1_tilt_w at t={t:.2f}")
 
             # No stale Part 1 marks in Part 2
             if t >= 23.0:
-                if not res["missHidden"]:
-                    errors.append(f"[{label}] miss bar still visible in Part 2 at t={t:.2f}")
                 if t < 27.5 and not res["predHidden"]:
                     errors.append(f"[{label}] Part 1 prediction still visible in Part 2 rows at t={t:.2f}")
                 if t >= 27.5 and "cups" in res["badgeText"].lower():
                     errors.append(f"[{label}] stale Part 1 'cups' badge in Part 2 at t={t:.2f}: {res['badgeText']!r}")
 
-            # Impossible zone labels must be hidden once bend finishes (t >= 35.0)
-            if t >= 35.0 and (not res["badTopHidden"] or not res["badBotHidden"]):
-                errors.append(f"[{label}] impossible-zone labels still visible at t={t:.2f} (must hide by 35.0s)")
+            # Impossible zone labels hide before bend (t >= 32.2) and never contain '?'
+            if t >= 32.2 and (not res["badTopHidden"] or not res["badBotHidden"]):
+                errors.append(f"[{label}] impossible-zone labels still visible at t={t:.2f} (must hide by 32.2s)")
+            if not res["badTopHidden"] and "?" in res["badTopText"]:
+                errors.append(f"[{label}] unexpected '?' in bad-top-label at t={t:.2f}: {res['badTopText']!r}")
+            if not res["badBotHidden"] and "?" in res["badBotText"]:
+                errors.append(f"[{label}] unexpected '?' in bad-bot-label at t={t:.2f}: {res['badBotText']!r}")
+
+            # Cut overlay reaches full crisp opacity by t=38.3
+            if t >= 38.3 and res["cutOp"] < 0.99:
+                errors.append(f"[{label}] cut overlay not at full opacity by t={t:.2f}: opacity={res['cutOp']:.3f}")
+
+            # hlW / hlB active strictly across 31.8 <= t <= 34.8 during p2_bend
+            if 31.8 <= t <= 34.8 and (not s["params"]["hlW"] or not s["params"]["hlB"]):
+                errors.append(f"[{label}] expected hlW/hlB true during bend at t={t:.2f}")
+            if t == 35.0 and (s["params"]["hlW"] or s["params"]["hlB"]):
+                errors.append(f"[{label}] expected hlW/hlB false after bend at t=35.0")
+
+            # Dynamic endpoint tags on p1_predict & p2_predict_cut
+            if t == 22.4 and (res["predXTag"] != "29.0\u00b0" or res["predYTag"] != "79"):
+                errors.append(f"[{label}] unexpected p1_predict endpoint tags: x={res['predXTag']!r}, y={res['predYTag']!r}")
+            if t == 39.6 and (res["predXTag"] != "29.5\u00b0" or "%" not in res["predYTag"]):
+                errors.append(f"[{label}] unexpected p2_predict_cut endpoint tags: x={res['predXTag']!r}, y={res['predYTag']!r}")
 
             # Percentage signs must appear on every 0–100 range and on the 50% cut pill
             pct_texts = [
@@ -1015,8 +1114,9 @@ async def check_math_and_identity(
         if not ("70" in p2_cap and "sold out" in p2_cap):
             errors.append(f"[{label}] Part 2 intro caption missing '70 cups means sold out': {s_p2['caption']!r}")
         s_bend = await page.evaluate("() => window.mlTest.seek(33.0)")
-        if "wrap a linear rule" not in s_bend["caption"].lower():
-            errors.append(f"[{label}] bend caption missing 'Wrap a linear rule': {s_bend['caption']!r}")
+        bend_cap = s_bend["caption"].lower()
+        if not ("sigmoid(" in bend_cap and "0%" in bend_cap and "100%" in bend_cap and "rescale" in bend_cap):
+            errors.append(f"[{label}] bend caption missing sigmoid / 0%–100% / rescale note: {s_bend['caption']!r}")
 
         # Verify dataY aligns with PROB_MIN..PROB_MAX during rowMorph >= 0.5
         s_morph = await page.evaluate("() => window.mlTest.seek(25.5)")

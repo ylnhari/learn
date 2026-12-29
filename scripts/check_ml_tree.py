@@ -676,6 +676,7 @@ async def check_viewport_theme(
             ("p1_branch1", 17.5),
             ("p2_weekend", 21.5),
             ("p2_split2", 26.5),
+            ("p2_walk_mid", 28.5),
             ("p2_walk", 31.5),
         ]
         for step_label, t in sample_times:
@@ -687,6 +688,58 @@ async def check_viewport_theme(
                 errors.append(f"[{label} @ {step_label}] {item}")
             for item in await page.evaluate(CHECK_CONTRAST_JS):
                 errors.append(f"[{label} @ {step_label}] {item}")
+
+            if step_label == "p2_weekend":
+                ring_issues = await page.evaluate(
+                    """() => {
+                      const issues = [];
+                      const rings = Array.from(document.querySelectorAll('#wknd-rings-layer circle.wknd-ring')).filter((el) => {
+                        return getComputedStyle(el).visibility !== 'hidden' && parseFloat(getComputedStyle(el).opacity) > 0.05;
+                      });
+                      const warmBox = document.getElementById('box-warm').getBoundingClientRect();
+                      const coolBox = document.getElementById('box-cool').getBoundingClientRect();
+                      for (let i = 0; i < rings.length; i++) {
+                        const a = rings[i];
+                        const ra = parseFloat(a.getAttribute('r') || '0') + parseFloat(a.getAttribute('stroke-width') || '0') / 2;
+                        const ax = parseFloat(a.getAttribute('cx') || '0');
+                        const ay = parseFloat(a.getAttribute('cy') || '0');
+                        const ar = a.getBoundingClientRect();
+                        const container = (ar.left >= warmBox.left - 2 && ar.right <= warmBox.right + 2 && ar.top >= warmBox.top - 2 && ar.bottom <= warmBox.bottom + 2)
+                          ? warmBox
+                          : ((ar.left >= coolBox.left - 2 && ar.right <= coolBox.right + 2 && ar.top >= coolBox.top - 2 && ar.bottom <= coolBox.bottom + 2) ? coolBox : null);
+                        if (!container) {
+                          issues.push(`wknd-ring ${a.getAttribute('data-id')} outside box border`);
+                        }
+                        for (let j = i + 1; j < rings.length; j++) {
+                          const b = rings[j];
+                          const rb = parseFloat(b.getAttribute('r') || '0') + parseFloat(b.getAttribute('stroke-width') || '0') / 2;
+                          const dist = Math.hypot(
+                            parseFloat(b.getAttribute('cx') || '0') - ax,
+                            parseFloat(b.getAttribute('cy') || '0') - ay
+                          );
+                          if (dist < ra + rb - 0.1) {
+                            issues.push(`wknd-ring overlap: ${a.getAttribute('data-id')} vs ${b.getAttribute('data-id')} (dist=${dist.toFixed(2)} < ${(ra + rb).toFixed(2)})`);
+                          }
+                        }
+                      }
+                      return issues;
+                    }"""
+                )
+                for item in ring_issues:
+                    errors.append(f"[{label} @ {step_label}] {item}")
+
+            if step_label == "p1_branch1" and width == 1280:
+                pill_texts = await page.evaluate(
+                    """() => ({
+                      root: (document.getElementById('root-title').textContent || '').trim(),
+                      cool: (document.getElementById('br1-cool-text').textContent || '').trim(),
+                      warm: (document.getElementById('br1-warm-text').textContent || '').trim(),
+                    })"""
+                )
+                if not pill_texts["root"].startswith("Warmer than") or "26.4°C?" not in pill_texts["root"]:
+                    errors.append(f"[{label} @ {step_label}] unexpected root question: {pill_texts['root']!r}")
+                if pill_texts["cool"] != "≤ 26.4°C" or pill_texts["warm"] != "above 26.4°C":
+                    errors.append(f"[{label} @ {step_label}] unexpected desktop branch pills: {pill_texts}")
 
             if width == 390 and height == 844 and step_label == "p2_walk":
                 try_bottom = await page.evaluate(
@@ -848,6 +901,96 @@ async def check_math_and_identity(
         for field_name, txt in pct_check.items():
             if not PCT_RE.search(txt):
                 errors.append(f"[{label}] missing '%' symbol in {field_name}: {txt!r}")
+
+        # Verify UI/a11y/wording invariants added during review
+        ui_check = await page.evaluate(
+            """() => {
+              const out = {};
+              const playBtn = document.getElementById('btn-play');
+              out.playAriaLabel = playBtn ? playBtn.getAttribute('aria-label') : null;
+              const sliderLbl = document.querySelector('label[for="temp-slider"]');
+              out.sliderLabel = sliderLbl ? (sliderLbl.textContent || '').trim() : '';
+              const dots = document.getElementById('dots-layer');
+              const pills2 = document.getElementById('branch-pills-2');
+              out.pills2AboveDots = Boolean(dots && pills2 && (dots.compareDocumentPosition(pills2) & Node.DOCUMENT_POSITION_FOLLOWING));
+              const mainText = (document.querySelector('main')?.innerText || '');
+              out.hasWordPercent = /\\bpercent\\b/i.test(mainText);
+
+              window.mlTest.seek(0.0);
+              out.t0Caption = (document.getElementById('caption').textContent || '').trim();
+              out.t0Note = (document.getElementById('stage-note').textContent || '').trim();
+              out.t0MissHidden = document.getElementById('legend-miss').hidden;
+              out.t0FormulaYes = (document.getElementById('formula-yes-tok').textContent || '').trim();
+              out.t0FormulaNo = (document.getElementById('formula-no-tok').textContent || '').trim();
+              out.t0ValueText = document.getElementById('gini-bar').getAttribute('aria-valuetext') || '';
+
+              window.mlTest.seek(6.2);
+              out.t6MissHidden = document.getElementById('legend-miss').hidden;
+              out.t6BarLabel = (document.getElementById('gini-bar-label').textContent || '').trim();
+              out.t6LeftCounts = (document.getElementById('sw-left-counts').textContent || '').trim();
+              out.t6RightCounts = (document.getElementById('sw-right-counts').textContent || '').trim();
+
+              window.mlTest.seek(17.5);
+              out.t17MissHidden = document.getElementById('legend-miss').hidden;
+              out.t17BarLabel = (document.getElementById('gini-bar-label').textContent || '').trim();
+
+              window.mlTest.seek(21.5);
+              out.t21Note = (document.getElementById('stage-note').textContent || '').trim();
+              out.t21FormulaYes = (document.getElementById('formula-yes-tok').textContent || '').trim();
+              out.t21FormulaNo = (document.getElementById('formula-no-tok').textContent || '').trim();
+
+              window.mlTest.seek(27.0);
+              const rootRect = document.getElementById('box-root');
+              const walkerDot = document.getElementById('walker-dot');
+              out.walkerStartCy = parseFloat(walkerDot.getAttribute('cy') || '0');
+              out.rootBottomY = parseFloat(rootRect.getAttribute('y') || '0') + parseFloat(rootRect.getAttribute('height') || '0');
+
+              window.mlTest.seek(28.5);
+              out.t28BarLabel = (document.getElementById('gini-bar-label').textContent || '').trim();
+              out.t28Readout = (document.getElementById('try-readout').textContent || '').trim();
+
+              window.mlTest.seek(31.5);
+              out.t31BarLabel = (document.getElementById('gini-bar-label').textContent || '').trim();
+              out.t31Readout = (document.getElementById('try-readout').textContent || '').trim();
+              out.t31ValueText = document.getElementById('gini-bar').getAttribute('aria-valuetext') || '';
+              return out;
+            }"""
+        )
+        if ui_check["playAriaLabel"] is not None:
+            errors.append(f"[{label}] #btn-play should not hardcode aria-label (got {ui_check['playAriaLabel']!r})")
+        if ui_check["sliderLabel"] != "New day (°C):":
+            errors.append(f"[{label}] slider label mismatch: got {ui_check['sliderLabel']!r}")
+        if not ui_check["pills2AboveDots"]:
+            errors.append(f"[{label}] #branch-pills-2 must be painted after #dots-layer")
+        if ui_check["hasWordPercent"]:
+            errors.append(f"[{label}] visible page text uses word 'percent' instead of '%'")
+        if "4 mistakes" not in ui_check["t0Caption"] or "(3)" not in ui_check["t0Caption"]:
+            errors.append(f"[{label}] opening caption missing 4 vs 3 mistakes comparison: {ui_check['t0Caption']!r}")
+        if "70+ cups = sold out" not in ui_check["t0Note"]:
+            errors.append(f"[{label}] step 1 stage-note missing '70+ cups = sold out': {ui_check['t0Note']!r}")
+        if not ui_check["t0MissHidden"] or ui_check["t6MissHidden"] or not ui_check["t17MissHidden"]:
+            errors.append(f"[{label}] #legend-miss visibility mismatch across sweep window: {ui_check}")
+        if ui_check["t0FormulaYes"] != "0.425" or ui_check["t0FormulaNo"] != "0.575":
+            errors.append(f"[{label}] t=0 live squared shares mismatch: {ui_check['t0FormulaYes']}, {ui_check['t0FormulaNo']}")
+        if ui_check["t21FormulaYes"] != "0.889" or ui_check["t21FormulaNo"] != "0.111":
+            errors.append(f"[{label}] t=21.5 live squared shares mismatch: {ui_check['t21FormulaYes']}, {ui_check['t21FormulaNo']}")
+        if not re.fullmatch(r"0\.\d{3} of 0\.500", ui_check["t0ValueText"]):
+            errors.append(f"[{label}] #gini-bar aria-valuetext malformed at t=0: {ui_check['t0ValueText']!r}")
+        if not re.fullmatch(r"0\.\d{3} of 0\.500", ui_check["t31ValueText"]):
+            errors.append(f"[{label}] #gini-bar aria-valuetext malformed at t=31.5: {ui_check['t31ValueText']!r}")
+        if ui_check["t6BarLabel"] != "Avg Gini" or ui_check["t17BarLabel"] != "Avg Gini":
+            errors.append(f"[{label}] weighted Gini bar should be labeled 'Avg Gini': t6={ui_check['t6BarLabel']!r}, t17={ui_check['t17BarLabel']!r}")
+        for sw_txt in (ui_check["t6LeftCounts"], ui_check["t6RightCounts"]):
+            if not re.fullmatch(r"\d+ Yes, \d+ No", sw_txt):
+                errors.append(f"[{label}] sweep count order should be 'Yes, No', got {sw_txt!r}")
+        if "Add weekend" in ui_check["t21Note"] or "95% No" not in ui_check["t21Note"]:
+            errors.append(f"[{label}] step 5 stage-note should report cooler purity instead of duplicating legend: {ui_check['t21Note']!r}")
+        if abs(float(ui_check["walkerStartCy"]) - float(ui_check["rootBottomY"])) > 0.5:
+            errors.append(f"[{label}] walker should start at root bottom ({ui_check['rootBottomY']}), got cy={ui_check['walkerStartCy']}")
+        if ui_check["t28BarLabel"] != "Tree Gini" or "Yes" in ui_check["t28Readout"] or "No" in ui_check["t28Readout"]:
+            errors.append(f"[{label}] mid-walk should label 'Tree Gini' and hide answer: label={ui_check['t28BarLabel']!r}, readout={ui_check['t28Readout']!r}")
+        if ui_check["t31BarLabel"] != "Leaf Gini" or "15/15" not in ui_check["t31Readout"] or "100%" not in ui_check["t31Readout"]:
+            errors.append(f"[{label}] arrived walk should label 'Leaf Gini' and show '15/15, 100%': label={ui_check['t31BarLabel']!r}, readout={ui_check['t31Readout']!r}")
 
         # Verify interactive temperature slider + weekend switch walk to expected leaves
         walk_cases = [
