@@ -1,0 +1,2881 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neural Networks — Learn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script src="../../assets/site.js"></script>
+  <style>
+    :root {
+      --nn-grid: rgba(28, 26, 43, 0.08);
+      --nn-axis: rgba(28, 26, 43, 0.30);
+      --nn-yes: #0a665f;
+      --nn-yes-ink: #065a53;
+      --nn-yes-stroke: #064e49;
+      --nn-no: #475569;
+      --nn-no-ink: #334155;
+      --nn-no-stroke: #2f3a48;
+      --nn-bad: #b91c1c;
+      --nn-bad-ink: #991b1b;
+      --nn-h1: #6a4fd0;
+      --nn-h1-ink: #4f35b3;
+      --nn-h2: #c96f07;
+      --nn-h2-ink: #8a4400;
+      --nn-h3: #1d5bbf;
+      --nn-h3-ink: #14438c;
+      --nn-edge-pos: #0a665f;
+      --nn-edge-neg: #c96f07;
+      --nn-edge-muted: rgba(28, 26, 43, 0.16);
+      --nn-flip: #c96f07;
+      --nn-meter: #b91c1c;
+      --nn-probe: #1c1a2b;
+      --nn-shadow: 0 1px 2px rgba(18, 16, 30, 0.04), 0 8px 24px rgba(18, 16, 30, 0.05);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --nn-grid: rgba(236, 233, 246, 0.09);
+        --nn-axis: rgba(236, 233, 246, 0.32);
+        --nn-yes: #2dd4bf;
+        --nn-yes-ink: #5eead4;
+        --nn-yes-stroke: #0f766e;
+        --nn-no: #94a3b8;
+        --nn-no-ink: #cbd5e1;
+        --nn-no-stroke: #475569;
+        --nn-bad: #f87171;
+        --nn-bad-ink: #fca5a5;
+        --nn-h1: #b7a3ff;
+        --nn-h1-ink: #c4b5fd;
+        --nn-h2: #f59e0b;
+        --nn-h2-ink: #fcd34d;
+        --nn-h3: #60a5fa;
+        --nn-h3-ink: #93c5fd;
+        --nn-edge-pos: #2dd4bf;
+        --nn-edge-neg: #f59e0b;
+        --nn-edge-muted: rgba(236, 233, 246, 0.18);
+        --nn-flip: #f59e0b;
+        --nn-meter: #f87171;
+        --nn-probe: #ece9f6;
+        --nn-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --nn-grid: rgba(236, 233, 246, 0.09);
+      --nn-axis: rgba(236, 233, 246, 0.32);
+      --nn-yes: #2dd4bf;
+      --nn-yes-ink: #5eead4;
+      --nn-yes-stroke: #0f766e;
+      --nn-no: #94a3b8;
+      --nn-no-ink: #cbd5e1;
+      --nn-no-stroke: #475569;
+      --nn-bad: #f87171;
+      --nn-bad-ink: #fca5a5;
+      --nn-h1: #b7a3ff;
+      --nn-h1-ink: #c4b5fd;
+      --nn-h2: #f59e0b;
+      --nn-h2-ink: #fcd34d;
+      --nn-h3: #60a5fa;
+      --nn-h3-ink: #93c5fd;
+      --nn-edge-pos: #2dd4bf;
+      --nn-edge-neg: #f59e0b;
+      --nn-edge-muted: rgba(236, 233, 246, 0.18);
+      --nn-flip: #f59e0b;
+      --nn-meter: #f87171;
+      --nn-probe: #ece9f6;
+      --nn-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--site-bg);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    .mlm-page {
+      width: 100%;
+      max-width: var(--site-max-w, 2400px);
+      min-height: calc(100svh - var(--site-bar-h, 0px));
+      margin: 0 auto;
+      padding: 8px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Header row */
+    .mlm-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      min-width: 0;
+    }
+
+    .mlm-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 12px;
+      min-width: 0;
+    }
+
+    .mlm-title {
+      margin: 0;
+      font-family: var(--site-f-display);
+      font-size: clamp(18px, 2vw, 22px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--site-ink);
+    }
+
+    .mlm-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      color: var(--site-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .mlm-parts {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+    }
+
+    .mlm-part-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--site-muted);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .mlm-part-btn:hover {
+      color: var(--site-ink);
+    }
+
+    .mlm-part-btn[aria-pressed="true"] {
+      background: var(--site-surface);
+      color: var(--site-accent);
+      box-shadow: 0 1px 2px rgba(18, 16, 30, 0.08);
+    }
+
+    /* Formula bar — one formula at top with live values for selected neuron */
+    .mlm-formula-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px 14px;
+      padding: 6px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--nn-shadow);
+      min-width: 0;
+    }
+
+    .mlm-formula {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 3px 5px;
+      font-family: var(--site-f-mono);
+      font-size: clamp(12px, 1.25vw, 14px);
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--site-ink);
+      min-width: 0;
+    }
+
+    .mlm-eq-lhs {
+      font-weight: 700;
+      color: var(--site-accent);
+    }
+
+    .mlm-eq-op {
+      color: var(--site-muted);
+    }
+
+    .mlm-vals {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-muted);
+    }
+
+    .mlm-val-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-val-k {
+      font-weight: 600;
+      color: var(--site-muted);
+    }
+
+    .mlm-val-num {
+      font-weight: 700;
+      color: var(--site-ink);
+    }
+
+    /* Main visual stage — map + small network picture, no side text panel */
+    .mlm-stage {
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--nn-shadow);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .mlm-stage-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 12px;
+      min-height: 30px;
+      padding: 5px 14px;
+      border-bottom: 1px solid var(--site-line);
+      background: color-mix(in srgb, var(--site-surface-2) 52%, var(--site-surface));
+      font-size: 11.5px;
+      color: var(--site-muted);
+    }
+
+    .mlm-caption-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2px 10px;
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+
+    .mlm-caption {
+      margin: 0;
+      font-size: clamp(13px, 1.3vw, 15px);
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--site-ink);
+      max-width: 72ch;
+    }
+
+    .mlm-step-meta {
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      color: var(--site-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mlm-stage-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+
+    .mlm-meter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1 1 170px;
+      max-width: 300px;
+      min-width: 0;
+    }
+
+    .mlm-meter-label {
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-meter-track {
+      position: relative;
+      flex: 1 1 80px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--site-surface-2);
+      border: 1px solid var(--site-line);
+      overflow: hidden;
+      min-width: 56px;
+    }
+
+    .mlm-meter-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--nn-meter);
+      transition: width 0.05s linear;
+    }
+
+    .mlm-meter-num {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      white-space: nowrap;
+      min-width: 38px;
+      text-align: right;
+    }
+
+    .mlm-stage-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+      min-width: 0;
+    }
+
+    .mlm-legend-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--site-muted);
+      white-space: nowrap;
+    }
+
+    .mlm-lg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mlm-lg-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .mlm-lg-yes {
+      background: var(--nn-yes);
+      border: 1px solid var(--nn-yes-stroke);
+    }
+
+    .mlm-lg-no {
+      background: var(--nn-no);
+      border: 1px solid var(--nn-no-stroke);
+    }
+
+    .mlm-lg-miss {
+      background: transparent;
+      border: 2px solid var(--nn-bad);
+    }
+
+    .mlm-stage-status {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    /* Stage body: network above map on phones, beside map on desktop */
+    .mlm-stage-body {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .mlm-net-box {
+      position: relative;
+      width: 100%;
+      height: 132px;
+      flex: 0 0 132px;
+      border-bottom: 1px solid var(--site-line);
+      background: color-mix(in srgb, var(--site-surface-2) 28%, var(--site-surface));
+      min-width: 0;
+    }
+
+    #net-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+    }
+
+    .net-node {
+      cursor: pointer;
+    }
+
+    .net-node:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: 2px;
+    }
+
+    .mlm-svg-box {
+      position: relative;
+      width: 100%;
+      height: 316px;
+      flex: 0 0 316px;
+      min-width: 0;
+      background: var(--site-surface);
+    }
+
+    #region-canvas {
+      position: absolute;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+    }
+
+    #scene {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+      background: transparent;
+    }
+
+    #probe-group {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #probe-group.is-dragging {
+      cursor: grabbing;
+    }
+
+    #probe-group:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: 2px;
+    }
+
+    /* Controls */
+    .mlm-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--nn-shadow);
+      min-width: 0;
+    }
+
+    .mlm-controls-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px 10px;
+      min-width: 0;
+    }
+
+    .mlm-btns {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .mlm-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mlm-btn:hover:not(:disabled) {
+      border-color: var(--site-accent);
+      color: var(--site-accent);
+    }
+
+    .mlm-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .mlm-btn-primary {
+      background: var(--site-accent);
+      border-color: var(--site-accent);
+      color: var(--site-on-accent);
+      min-width: 72px;
+    }
+
+    .mlm-btn-primary:hover:not(:disabled) {
+      color: var(--site-on-accent);
+      filter: brightness(1.06);
+    }
+
+    .mlm-btn:focus-visible,
+    .mlm-part-btn:focus-visible,
+    .mlm-range:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: 2px;
+    }
+
+    .mlm-scrubber-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 150px;
+      min-width: 0;
+    }
+
+    .mlm-range {
+      width: 100%;
+      min-width: 0;
+      height: 24px;
+      margin: 0;
+      accent-color: var(--site-accent);
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .mlm-time {
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      color: var(--site-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Training step scrubber & probe readout */
+    .mlm-try-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+      padding-top: 7px;
+      border-top: 1px solid var(--site-line);
+      min-width: 0;
+    }
+
+    .mlm-slider-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1 1 200px;
+      min-width: 0;
+    }
+
+    .mlm-try-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-slider-val {
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-accent);
+      background: var(--site-accent-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-probe-chip {
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      background: var(--site-surface-2);
+      border: 1px solid var(--site-line);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Desktop single-viewport fit (1280x720 fits full map >= 450px wide + network + controls) */
+    @media (min-width: 960px) and (min-height: 600px) {
+      .mlm-page {
+        height: calc(100svh - var(--site-bar-h, 0px));
+        min-height: 540px;
+        padding: 4px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 6px;
+        gap: 4px;
+      }
+      .mlm-head {
+        flex-wrap: nowrap;
+        min-height: 26px;
+      }
+      .mlm-title {
+        font-size: 18px;
+        line-height: 1.1;
+      }
+      .mlm-part-btn {
+        font-size: 11.5px;
+        padding: 4px 9px;
+      }
+      .mlm-formula-card {
+        flex-wrap: nowrap;
+        padding: 3px 12px;
+        border-radius: 10px;
+        gap: 4px 12px;
+      }
+      .mlm-formula {
+        font-size: 13px;
+        line-height: 1.2;
+      }
+      .mlm-vals {
+        flex-wrap: nowrap;
+        font-size: 11px;
+      }
+      .mlm-val-chip {
+        padding: 1px 6px;
+        line-height: 1.25;
+      }
+      .mlm-stage {
+        flex: 1 1 0;
+        min-height: 0;
+        border-radius: 14px;
+      }
+      .mlm-stage-top {
+        flex-wrap: nowrap;
+        min-height: 26px;
+        padding: 3px 12px;
+        gap: 4px 14px;
+      }
+      .mlm-caption-row {
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        gap: 0 10px;
+      }
+      .mlm-caption {
+        font-size: 13px;
+        line-height: 1.25;
+      }
+      .mlm-stage-metrics {
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+      .mlm-meter-wrap {
+        flex: 0 0 175px;
+        max-width: none;
+        gap: 6px;
+      }
+      .mlm-meter-track {
+        flex: 1 1 70px;
+        height: 8px;
+      }
+      .mlm-stage-body {
+        flex: 1 1 0;
+        flex-direction: row;
+        align-items: stretch;
+        justify-content: center;
+      }
+      .mlm-svg-box {
+        flex: 1 1 56%;
+        height: auto;
+        min-height: 0;
+        min-width: 500px;
+      }
+      .mlm-net-box {
+        order: 2;
+        flex: 0 1 clamp(300px, 34vw, 440px);
+        width: auto;
+        height: auto;
+        min-height: 0;
+        border-bottom: 0;
+        border-left: 1px solid var(--site-line);
+      }
+      .mlm-controls {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 10px;
+        border-radius: 12px;
+      }
+      .mlm-controls-main {
+        flex: 1 1 auto;
+        flex-wrap: nowrap;
+        gap: 8px 10px;
+      }
+      .mlm-btn {
+        height: 28px;
+        padding: 0 9px;
+        font-size: 11.5px;
+      }
+      .mlm-scrubber-wrap {
+        flex: 1 1 130px;
+      }
+      .mlm-range {
+        height: 20px;
+      }
+      .mlm-try-row {
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        padding-top: 0;
+        border-top: 0;
+        padding-left: 10px;
+        border-left: 1px solid var(--site-line);
+        gap: 8px;
+      }
+      .mlm-slider-group {
+        flex: 0 0 215px;
+        gap: 6px;
+      }
+    }
+
+    /* Phone fit (<= 640px, including 375px and 390x844) */
+    @media (max-width: 640px) {
+      .mlm-page {
+        padding-top: 6px;
+        padding-bottom: 10px;
+        gap: 6px;
+        min-height: 0;
+      }
+      .mlm-badge {
+        font-size: 11px;
+      }
+      .mlm-part-btn {
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+      .mlm-formula-card {
+        padding: 6px 10px;
+        gap: 4px 8px;
+      }
+      .mlm-formula {
+        font-size: 11.5px;
+        gap: 2px 3px;
+      }
+      .mlm-vals {
+        width: 100%;
+        gap: 4px 5px;
+        font-size: 11px;
+      }
+      .mlm-val-chip {
+        padding: 1px 6px;
+        font-size: 11px;
+      }
+      .mlm-caption-row {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        gap: 0 8px;
+      }
+      .mlm-caption {
+        flex: 1 1 auto;
+        font-size: 12.5px;
+        line-height: 1.28;
+      }
+      .mlm-step-meta {
+        flex-shrink: 0;
+        font-size: 11px;
+      }
+      .mlm-stage-top {
+        padding: 5px 10px;
+        gap: 4px 6px;
+      }
+      .mlm-meter-wrap {
+        flex: 1 1 100%;
+        max-width: none;
+      }
+      .mlm-meter-label,
+      .mlm-meter-num,
+      .mlm-stage-status,
+      .mlm-legend-inline {
+        font-size: 11px;
+      }
+      .mlm-stage-right {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+      }
+      .mlm-net-box {
+        height: 122px;
+        flex: 0 0 122px;
+      }
+      .mlm-svg-box {
+        height: 300px;
+        flex: 0 0 300px;
+      }
+      .mlm-controls {
+        padding: 7px 10px;
+        gap: 6px;
+      }
+      .mlm-btn {
+        height: 30px;
+        padding: 0 8px;
+        font-size: 11.5px;
+      }
+      .mlm-btn-primary {
+        min-width: 64px;
+      }
+      .mlm-scrubber-wrap {
+        flex: 1 1 100%;
+      }
+      .mlm-try-row {
+        padding-top: 6px;
+        gap: 6px 8px;
+      }
+      .mlm-slider-group {
+        flex: 1 1 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mlm-part-btn,
+      .mlm-btn,
+      .mlm-meter-fill,
+      #region-canvas {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="mlm-page">
+    <header class="mlm-head">
+      <div class="mlm-title-group">
+        <h1 class="mlm-title">Neural Network</h1>
+        <span class="mlm-badge">Example data &middot; 40 days &middot; rule: 29.5&deg;C+ &amp; &le;30% cloud = No</span>
+      </div>
+      <div class="mlm-parts" role="group" aria-label="Jump to section">
+        <button type="button" class="mlm-part-btn" id="part-btn-1" aria-pressed="true">1 &middot; One line</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-2" aria-pressed="false">2 &middot; Three lines</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-3" aria-pressed="false">3 &middot; Train</button>
+      </div>
+    </header>
+
+    <section class="mlm-formula-card" aria-label="Selected neuron formula">
+      <div class="mlm-formula" id="formula-display">
+        <span class="mlm-eq-lhs" id="eq-lhs">neuron</span>
+        <span class="mlm-eq-op">=</span>
+        <span id="eq-rhs">squash(w1 &times; temp + w2 &times; cloud + b)</span>
+      </div>
+      <div class="mlm-vals" id="formula-vals" aria-live="off">
+        <span class="mlm-val-chip"><span class="mlm-val-k" id="val-k0">w1</span><span class="mlm-val-num" id="val-v0">&mdash;</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k" id="val-k1">w2</span><span class="mlm-val-num" id="val-v1">&mdash;</span></span>
+        <span class="mlm-val-chip" id="val-chip2" hidden><span class="mlm-val-k" id="val-k2">v3</span><span class="mlm-val-num" id="val-v2">&mdash;</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k">b</span><span class="mlm-val-num" id="val-b">&mdash;</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k">out</span><span class="mlm-val-num" id="val-out">&mdash;</span></span>
+      </div>
+    </section>
+
+    <section class="mlm-stage" aria-label="Neural network map and diagram">
+      <div class="mlm-stage-top">
+        <div class="mlm-caption-row">
+          <p class="mlm-caption" id="caption" aria-live="polite">Same 40 days, plus one example rule: very hot clear days stay No.</p>
+          <span class="mlm-step-meta" id="step-meta">Step 1/8</span>
+        </div>
+        <div class="mlm-stage-metrics">
+          <div class="mlm-meter-wrap" title="Binary cross-entropy loss (lower is better)">
+            <span class="mlm-meter-label">Loss</span>
+            <div class="mlm-meter-track" role="progressbar" aria-label="Training loss" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loss-bar">
+              <div class="mlm-meter-fill" id="loss-fill"></div>
+            </div>
+            <span class="mlm-meter-num" id="loss-num">&mdash;</span>
+          </div>
+          <div class="mlm-stage-right">
+            <span class="mlm-legend-inline" aria-hidden="true">
+              <span class="mlm-lg-item"><span class="mlm-lg-dot mlm-lg-yes"></span>Yes</span>
+              <span class="mlm-lg-item"><span class="mlm-lg-dot mlm-lg-no"></span>No</span>
+              <span class="mlm-lg-item" id="lg-miss-wrap"><span class="mlm-lg-dot mlm-lg-miss"></span>Miss</span>
+            </span>
+            <span class="mlm-stage-status" id="stage-status">40 days</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mlm-stage-body">
+        <div class="mlm-net-box" id="net-box">
+          <svg id="net-svg" role="img" aria-label="Network diagram showing temperature and cloud inputs, three hidden neurons H1 H2 H3, and output neuron out. Line thickness shows weight size."></svg>
+        </div>
+        <div class="mlm-svg-box" id="svg-box">
+          <canvas id="region-canvas" aria-hidden="true"></canvas>
+          <svg id="scene" role="img" aria-label="Scatter map of 40 days plotting scaled temperature against scaled cloud cover, showing straight neuron lines bending into a sold-out region."></svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="mlm-controls" aria-label="Playback and training controls">
+      <div class="mlm-controls-main">
+        <div class="mlm-btns">
+          <button type="button" class="mlm-btn" id="btn-prev" aria-label="Previous step">&larr; Prev</button>
+          <button type="button" class="mlm-btn mlm-btn-primary" id="btn-play">Play</button>
+          <button type="button" class="mlm-btn" id="btn-next" aria-label="Next step">Next &rarr;</button>
+          <button type="button" class="mlm-btn" id="btn-restart" aria-label="Restart">Restart</button>
+        </div>
+        <div class="mlm-scrubber-wrap">
+          <label class="mlm-sr" for="scrubber">Timeline position</label>
+          <input class="mlm-range" id="scrubber" type="range" min="0" max="33" step="0.05" value="0">
+          <span class="mlm-time" id="time-label">0.0 / 33.0s</span>
+        </div>
+      </div>
+
+      <div class="mlm-try-row" id="try-row">
+        <div class="mlm-slider-group">
+          <label class="mlm-try-label" for="step-slider">Step</label>
+          <input class="mlm-range" id="step-slider" type="range" min="0" max="2800" step="20" value="0" aria-label="Gradient descent training step">
+          <span class="mlm-slider-val" id="step-val">0 / 2800</span>
+        </div>
+        <span class="mlm-probe-chip" id="probe-chip">Day: &mdash;</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ------------------------------------------------------------------
+    // 1. Exact same 40 lemonade stall days, STOCK threshold, weekend
+    //    flags and example cloud cover (%) as k-means.html.
+    //    Second made-up example rule for this chapter (deterministic):
+    //    very hot clear days (temp >= 29.5°C && cloud <= 30%) are NOT sold
+    //    out because people stay indoors, so Yes days form a band.
+    // ------------------------------------------------------------------
+    var STOCK = 70;
+    var RULE_TEMP_MIN = 29.5;
+    var RULE_CLOUD_MAX = 30;
+    var RULE_TEXT = 'temp >= 29.5°C and cloud <= 30% -> not sold out (example rule)';
+
+    var RAW_DAYS = [
+      { id: 'd01', temp: 14.0, cups: 14 },
+      { id: 'd02', temp: 14.8, cups: 11 },
+      { id: 'd03', temp: 15.5, cups: 22 },
+      { id: 'd04', temp: 16.2, cups: 18 },
+      { id: 'd05', temp: 16.9, cups: 27 },
+      { id: 'd06', temp: 17.4, cups: 23 },
+      { id: 'd07', temp: 18.0, cups: 31 },
+      { id: 'd08', temp: 18.6, cups: 26 },
+      { id: 'd09', temp: 19.3, cups: 38 },
+      { id: 'd10', temp: 19.8, cups: 32 },
+      { id: 'd11', temp: 20.5, cups: 42 },
+      { id: 'd12', temp: 21.1, cups: 36 },
+      { id: 'd13', temp: 21.7, cups: 48 },
+      { id: 'd14', temp: 22.3, cups: 44 },
+      { id: 'd15', temp: 22.8, cups: 52 },
+      { id: 'd16', temp: 23.4, cups: 46 },
+      { id: 'd17', temp: 23.9, cups: 57 },
+      { id: 'd18', temp: 24.4, cups: 54 },
+      { id: 'd19', temp: 24.9, cups: 63 },
+      { id: 'd20', temp: 25.4, cups: 72 },
+      { id: 'd21', temp: 25.8, cups: 58 },
+      { id: 'd22', temp: 26.2, cups: 66 },
+      { id: 'd23', temp: 26.6, cups: 75 },
+      { id: 'd24', temp: 27.0, cups: 64 },
+      { id: 'd25', temp: 27.4, cups: 74 },
+      { id: 'd26', temp: 27.9, cups: 79 },
+      { id: 'd27', temp: 28.3, cups: 68 },
+      { id: 'd28', temp: 28.8, cups: 83 },
+      { id: 'd29', temp: 29.2, cups: 77 },
+      { id: 'd30', temp: 29.8, cups: 86 },
+      { id: 'd31', temp: 30.4, cups: 81 },
+      { id: 'd32', temp: 31.0, cups: 92 },
+      { id: 'd33', temp: 31.6, cups: 87 },
+      { id: 'd34', temp: 32.2, cups: 98 },
+      { id: 'd35', temp: 32.7, cups: 91 },
+      { id: 'd36', temp: 33.3, cups: 103 },
+      { id: 'd37', temp: 33.9, cups: 96 },
+      { id: 'd38', temp: 34.5, cups: 108 },
+      { id: 'd39', temp: 35.1, cups: 104 },
+      { id: 'd40', temp: 35.8, cups: 114 }
+    ];
+
+    var WEEKEND_IDS = {
+      d03: 1, d08: 1, d14: 1, d19: 1,
+      d23: 1, d25: 1, d26: 1, d28: 1, d29: 1, d30: 1, d31: 1, d32: 1,
+      d33: 1, d34: 1, d35: 1, d36: 1, d37: 1, d38: 1, d39: 1
+    };
+
+    var CLOUD_COVER = {
+      d01: 86, d02: 68, d03: 52, d04: 90, d05: 74,
+      d06: 44, d07: 78, d08: 60, d09: 36, d10: 82,
+      d11: 66, d12: 48, d13: 88, d14: 58, d15: 72,
+      d16: 34, d17: 62, d18: 80, d19: 50,
+      d20: 60, d21: 70, d22: 66, d23: 38, d24: 62,
+      d25: 32, d26: 26, d27: 28, d28: 20, d29: 42,
+      d30: 14, d31: 54, d32: 24, d33: 36, d34: 12,
+      d35: 48, d36: 18, d37: 40, d38: 10, d39: 30,
+      d40: 22
+    };
+
+    var T_MIN = 12;
+    var T_MAX = 38;
+    var T_SPAN = T_MAX - T_MIN; // 26
+    var C_MIN = 0;
+    var C_MAX = 100;
+    var C_SPAN = C_MAX - C_MIN; // 100
+
+    var DAYS = RAW_DAYS.map(function (d) {
+      var cloud = CLOUD_COVER[d.id];
+      var origSoldOut = d.cups >= STOCK ? 1 : 0;
+      var hotClear = d.temp >= RULE_TEMP_MIN && cloud <= RULE_CLOUD_MAX;
+      var soldOut = origSoldOut === 1 && !hotClear ? 1 : 0;
+      return {
+        id: d.id,
+        temp: d.temp,
+        cups: d.cups,
+        origSoldOut: origSoldOut,
+        flipped: origSoldOut === 1 && soldOut === 0 ? 1 : 0,
+        soldOut: soldOut,
+        weekend: WEEKEND_IDS[d.id] ? 1 : 0,
+        cloud: cloud,
+        tx: (d.temp - T_MIN) / T_SPAN,
+        cy: (cloud - C_MIN) / C_SPAN
+      };
+    });
+
+    // ------------------------------------------------------------------
+    // 2. Pure math: sigmoid, single neuron (exact Newton-Raphson 2D
+    //    logistic regression), and 2 -> 3 -> 1 MLP trained by full-batch
+    //    gradient descent from a fixed deterministic seed.
+    // ------------------------------------------------------------------
+    var EPS = 1e-12;
+    var SEED = 17;
+    var LEARNING_RATE = 1.2;
+    var TOTAL_STEPS = 2800;
+    var SNAP_EVERY = 20;
+
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    function lerp(a, b, u) {
+      return a + (b - a) * u;
+    }
+
+    function progress(t, a, b) {
+      return clamp((t - a) / (b - a), 0, 1);
+    }
+
+    function easeOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      var inv = 1 - x;
+      return 1 - inv * inv * inv;
+    }
+
+    function easeInOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+
+    function sigmoid(z) {
+      if (z >= 0) {
+        var ez = Math.exp(-z);
+        return 1 / (1 + ez);
+      }
+      var en = Math.exp(z);
+      return en / (1 + en);
+    }
+
+    function cloneParams(p) {
+      return {
+        h: [
+          { w1: p.h[0].w1, w2: p.h[0].w2, b: p.h[0].b },
+          { w1: p.h[1].w1, w2: p.h[1].w2, b: p.h[1].b },
+          { w1: p.h[2].w1, w2: p.h[2].w2, b: p.h[2].b }
+        ],
+        out: {
+          v: [p.out.v[0], p.out.v[1], p.out.v[2]],
+          b: p.out.b
+        }
+      };
+    }
+
+    function forwardPoint(params, tx, cy) {
+      var h0 = sigmoid(params.h[0].w1 * tx + params.h[0].w2 * cy + params.h[0].b);
+      var h1 = sigmoid(params.h[1].w1 * tx + params.h[1].w2 * cy + params.h[1].b);
+      var h2 = sigmoid(params.h[2].w1 * tx + params.h[2].w2 * cy + params.h[2].b);
+      var zOut = params.out.v[0] * h0 + params.out.v[1] * h1 + params.out.v[2] * h2 + params.out.b;
+      var p = sigmoid(zOut);
+      return { h: [h0, h1, h2], zOut: zOut, p: p };
+    }
+
+    function evaluateSingle(model) {
+      var lossSum = 0;
+      var mistakes = 0;
+      var preds = new Array(DAYS.length);
+      for (var i = 0; i < DAYS.length; i++) {
+        var d = DAYS[i];
+        var p = sigmoid(model.w1 * d.tx + model.w2 * d.cy + model.b);
+        var pc = clamp(p, EPS, 1 - EPS);
+        lossSum += -(d.soldOut * Math.log(pc) + (1 - d.soldOut) * Math.log(1 - pc));
+        var pred = p >= 0.5 ? 1 : 0;
+        preds[i] = pred;
+        if (pred !== d.soldOut) mistakes += 1;
+      }
+      return {
+        loss: lossSum / DAYS.length,
+        mistakes: mistakes,
+        accuracy: (DAYS.length - mistakes) / DAYS.length,
+        preds: preds
+      };
+    }
+
+    function fitLogistic2D() {
+      var n = DAYS.length;
+      var mx = 0;
+      var my = 0;
+      for (var i = 0; i < n; i++) {
+        mx += DAYS[i].tx;
+        my += DAYS[i].cy;
+      }
+      mx /= n;
+      my /= n;
+
+      var vx = 0;
+      var vy = 0;
+      for (var j = 0; j < n; j++) {
+        var dx0 = DAYS[j].tx - mx;
+        var dy0 = DAYS[j].cy - my;
+        vx += dx0 * dx0;
+        vy += dy0 * dy0;
+      }
+      var sx = Math.sqrt(vx / n) || 1;
+      var sy = Math.sqrt(vy / n) || 1;
+
+      var w1z = 0;
+      var w2z = 0;
+      var bz = 0;
+
+      for (var iter = 0; iter < 60; iter++) {
+        var g = [0, 0, 0];
+        var H = [
+          [1e-9, 0, 0],
+          [0, 1e-9, 0],
+          [0, 0, 1e-9]
+        ];
+        for (var k = 0; k < n; k++) {
+          var zx = (DAYS[k].tx - mx) / sx;
+          var zy = (DAYS[k].cy - my) / sy;
+          var p = sigmoid(w1z * zx + w2z * zy + bz);
+          var diff = p - DAYS[k].soldOut;
+          var wt = Math.max(p * (1 - p), 1e-12);
+          var xVec = [zx, zy, 1];
+          for (var r = 0; r < 3; r++) {
+            g[r] += diff * xVec[r];
+            for (var c = 0; c < 3; c++) {
+              H[r][c] += wt * xVec[r] * xVec[c];
+            }
+          }
+        }
+        // Solve 3x3 linear system H * delta = g via Gaussian elimination
+        var A = [
+          [H[0][0], H[0][1], H[0][2], g[0]],
+          [H[1][0], H[1][1], H[1][2], g[1]],
+          [H[2][0], H[2][1], H[2][2], g[2]]
+        ];
+        for (var piv = 0; piv < 3; piv++) {
+          var maxRow = piv;
+          for (var rr = piv + 1; rr < 3; rr++) {
+            if (Math.abs(A[rr][piv]) > Math.abs(A[maxRow][piv])) maxRow = rr;
+          }
+          var tmp = A[piv];
+          A[piv] = A[maxRow];
+          A[maxRow] = tmp;
+          if (Math.abs(A[piv][piv]) < 1e-15) break;
+          for (var r2 = piv + 1; r2 < 3; r2++) {
+            var fac = A[r2][piv] / A[piv][piv];
+            for (var c2 = piv; c2 < 4; c2++) {
+              A[r2][c2] -= fac * A[piv][c2];
+            }
+          }
+        }
+        var dSol = [0, 0, 0];
+        for (var bi = 2; bi >= 0; bi--) {
+          var sum = A[bi][3];
+          for (var bj = bi + 1; bj < 3; bj++) sum -= A[bi][bj] * dSol[bj];
+          dSol[bi] = Math.abs(A[bi][bi]) > 1e-15 ? sum / A[bi][bi] : 0;
+        }
+        w1z -= dSol[0];
+        w2z -= dSol[1];
+        bz -= dSol[2];
+        if (Math.max(Math.abs(dSol[0]), Math.abs(dSol[1]), Math.abs(dSol[2])) < 1e-12) break;
+      }
+
+      var w1 = w1z / sx;
+      var w2 = w2z / sy;
+      var b = bz - (w1z * mx) / sx - (w2z * my) / sy;
+      var stats = evaluateSingle({ w1: w1, w2: w2, b: b });
+      return {
+        w1: w1,
+        w2: w2,
+        b: b,
+        loss: stats.loss,
+        mistakes: stats.mistakes,
+        accuracy: stats.accuracy,
+        preds: stats.preds
+      };
+    }
+
+    function evaluateNet(params) {
+      var lossSum = 0;
+      var mistakes = 0;
+      var preds = new Array(DAYS.length);
+      for (var i = 0; i < DAYS.length; i++) {
+        var d = DAYS[i];
+        var f = forwardPoint(params, d.tx, d.cy);
+        var pc = clamp(f.p, EPS, 1 - EPS);
+        lossSum += -(d.soldOut * Math.log(pc) + (1 - d.soldOut) * Math.log(1 - pc));
+        var pred = f.p >= 0.5 ? 1 : 0;
+        preds[i] = pred;
+        if (pred !== d.soldOut) mistakes += 1;
+      }
+      return {
+        loss: lossSum / DAYS.length,
+        mistakes: mistakes,
+        accuracy: (DAYS.length - mistakes) / DAYS.length,
+        preds: preds
+      };
+    }
+
+    function gdStep(params, lr) {
+      var n = DAYS.length;
+      var gh = [
+        { w1: 0, w2: 0, b: 0 },
+        { w1: 0, w2: 0, b: 0 },
+        { w1: 0, w2: 0, b: 0 }
+      ];
+      var gv = [0, 0, 0];
+      var gbOut = 0;
+
+      for (var i = 0; i < n; i++) {
+        var d = DAYS[i];
+        var f = forwardPoint(params, d.tx, d.cy);
+        var dzOut = (f.p - d.soldOut) / n;
+        gbOut += dzOut;
+        for (var j = 0; j < 3; j++) {
+          gv[j] += dzOut * f.h[j];
+          var dzH = dzOut * params.out.v[j] * f.h[j] * (1 - f.h[j]);
+          gh[j].w1 += dzH * d.tx;
+          gh[j].w2 += dzH * d.cy;
+          gh[j].b += dzH;
+        }
+      }
+
+      for (var k = 0; k < 3; k++) {
+        params.h[k].w1 -= lr * gh[k].w1;
+        params.h[k].w2 -= lr * gh[k].w2;
+        params.h[k].b -= lr * gh[k].b;
+        params.out.v[k] -= lr * gv[k];
+      }
+      params.out.b -= lr * gbOut;
+    }
+
+    // Fixed deterministic seed initialization (gentle symmetry-broken lines)
+    var INITIAL_PARAMS = {
+      h: [
+        { w1: 4.0, w2: -0.8, b: -1.7 },
+        { w1: -0.8, w2: 3.2, b: -0.5 },
+        { w1: -3.0, w2: 1.0, b: 1.75 }
+      ],
+      out: {
+        v: [1.4, 0.9, 0.9],
+        b: -2.6
+      }
+    };
+
+    var SINGLE = fitLogistic2D();
+
+    // Run full-batch gradient descent right in the page
+    var HISTORY = [];
+    var curParams = cloneParams(INITIAL_PARAMS);
+    var MAX_LOSS = SINGLE.loss;
+
+    for (var s = 0; s <= TOTAL_STEPS; s++) {
+      if (s % SNAP_EVERY === 0 || s === TOTAL_STEPS) {
+        var ev = evaluateNet(curParams);
+        if (ev.loss > MAX_LOSS) MAX_LOSS = ev.loss;
+        HISTORY.push({
+          step: s,
+          params: cloneParams(curParams),
+          loss: ev.loss,
+          mistakes: ev.mistakes,
+          accuracy: ev.accuracy,
+          preds: ev.preds
+        });
+      }
+      if (s < TOTAL_STEPS) {
+        gdStep(curParams, LEARNING_RATE);
+      }
+    }
+
+    var FINAL_SNAP = HISTORY[HISTORY.length - 1];
+    MAX_LOSS = Math.max(MAX_LOSS, 0.6);
+
+    function getHistoryAtStep(rawStep) {
+      var clamped = clamp(Math.round(rawStep / SNAP_EVERY) * SNAP_EVERY, 0, TOTAL_STEPS);
+      var idx = clamp(Math.round(clamped / SNAP_EVERY), 0, HISTORY.length - 1);
+      return HISTORY[idx];
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Short, plain teaching timeline (8 steps, 1 short sentence each)
+    // ------------------------------------------------------------------
+    var STEPS = [
+      { id: 'intro',      part: 1, start: 0.0,  end: 3.2,  phase: 'intro',
+        caption: 'Same 40 days, plus one rule: very hot clear days stay No.' },
+      { id: 'one_neuron', part: 1, start: 3.2,  end: 6.8,  phase: 'single',
+        caption: 'One neuron is logistic regression: one line cannot fit a band.' },
+      { id: 'h1_line',    part: 2, start: 6.8,  end: 9.8,  phase: 'h0',
+        caption: 'Neuron H1 draws its own straight line: warm enough?' },
+      { id: 'h2_line',    part: 2, start: 9.8,  end: 12.8, phase: 'h1',
+        caption: 'Neuron H2 draws a second line: cloudy enough?' },
+      { id: 'h3_line',    part: 2, start: 12.8, end: 15.8, phase: 'h2',
+        caption: 'Neuron H3 draws a third line: not too hot?' },
+      { id: 'mix_out',    part: 2, start: 15.8, end: 20.0, phase: 'mix',
+        caption: 'The output neuron mixes H1, H2, and H3 into one bent region.' },
+      { id: 'train_gd',   part: 3, start: 20.0, end: 29.0, phase: 'train',
+        caption: 'Gradient descent trains from a fixed seed — watch loss fall.' },
+      { id: 'explore',    part: 3, start: 29.0, end: 33.0, phase: 'explore',
+        caption: 'Scrub training steps, click a neuron, or drag the test day.' }
+    ];
+    var DURATION = STEPS[STEPS.length - 1].end;
+
+    function findStep(t) {
+      for (var i = 0; i < STEPS.length; i++) {
+        if (t < STEPS[i].end || i === STEPS.length - 1) {
+          return { step: STEPS[i], index: i };
+        }
+      }
+      return { step: STEPS[0], index: 0 };
+    }
+
+    function getTheme() {
+      var explicit = document.documentElement.getAttribute('data-theme');
+      if (explicit === 'dark' || explicit === 'light') return explicit;
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
+      return 'light';
+    }
+
+    function isReducedMotion() {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function fmtNum(v, d) {
+      var dec = d === undefined ? 2 : d;
+      var r = Number(v.toFixed(dec));
+      if (Object.is(r, -0) || Math.abs(r) < Math.pow(10, -dec) / 2) return (0).toFixed(dec);
+      return r.toFixed(dec);
+    }
+
+    function fmtTemp(tx) {
+      return (T_MIN + tx * T_SPAN).toFixed(1) + '\u00b0C';
+    }
+
+    function fmtCloud(cy) {
+      return Math.round(C_MIN + cy * C_SPAN) + '%';
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Color palettes matching CSS variables (canvas shading + dots)
+    // ------------------------------------------------------------------
+    var PALETTES = {
+      light: {
+        yes: [10, 102, 95],
+        no: [71, 85, 105],
+        edge: [6, 78, 73],
+        h: [
+          { rgb: [106, 79, 208], fillVar: 'var(--nn-h1)', inkVar: 'var(--nn-h1-ink)' },
+          { rgb: [201, 111, 7],  fillVar: 'var(--nn-h2)', inkVar: 'var(--nn-h2-ink)' },
+          { rgb: [29, 91, 191],  fillVar: 'var(--nn-h3)', inkVar: 'var(--nn-h3-ink)' }
+        ],
+        yesVar: 'var(--nn-yes)',
+        yesInkVar: 'var(--nn-yes-ink)',
+        yesStrokeVar: 'var(--nn-yes-stroke)',
+        noVar: 'var(--nn-no)',
+        noStrokeVar: 'var(--nn-no-stroke)',
+        edgePosVar: 'var(--nn-edge-pos)',
+        edgeNegVar: 'var(--nn-edge-neg)',
+        edgeMutedVar: 'var(--nn-edge-muted)'
+      },
+      dark: {
+        yes: [45, 212, 191],
+        no: [148, 163, 184],
+        edge: [94, 234, 212],
+        h: [
+          { rgb: [183, 163, 255], fillVar: 'var(--nn-h1)', inkVar: 'var(--nn-h1-ink)' },
+          { rgb: [245, 158, 11],  fillVar: 'var(--nn-h2)', inkVar: 'var(--nn-h2-ink)' },
+          { rgb: [96, 165, 250],  fillVar: 'var(--nn-h3)', inkVar: 'var(--nn-h3-ink)' }
+        ],
+        yesVar: 'var(--nn-yes)',
+        yesInkVar: 'var(--nn-yes-ink)',
+        yesStrokeVar: 'var(--nn-yes-stroke)',
+        noVar: 'var(--nn-no)',
+        noStrokeVar: 'var(--nn-no-stroke)',
+        edgePosVar: 'var(--nn-edge-pos)',
+        edgeNegVar: 'var(--nn-edge-neg)',
+        edgeMutedVar: 'var(--nn-edge-muted)'
+      }
+    };
+
+    // ------------------------------------------------------------------
+    // 5. Pure state calculation for timeline time t + user overrides
+    // ------------------------------------------------------------------
+    function computeState(rawT, manualStep, selectedNeuronOverride, probeVisibleOverride) {
+      var t = clamp(rawT, 0, DURATION);
+      var found = findStep(t);
+      var step = found.step;
+      var phase = step.phase;
+      var localU = progress(t, step.start, step.end);
+
+      var mode = 'mlp';
+      var histSnap = FINAL_SNAP;
+      var defaultSelected = 'out';
+      var showLines = [false, false, false];
+      var showSingleLine = false;
+      var regionMode = 'none'; // 'none' | 'single' | 'h0' | 'h1' | 'h2' | 'mlp'
+      var regionAlpha = 0;
+      var showMistakes = false;
+      var showFlippedRings = false;
+      var showProbe = false;
+      var part = step.part;
+      var caption = step.caption;
+      var stepIndex = found.index;
+      var manualMode = manualStep !== null;
+
+      if (manualMode) {
+        histSnap = getHistoryAtStep(manualStep);
+        phase = 'train';
+        part = 3;
+        mode = 'mlp';
+        regionMode = 'mlp';
+        regionAlpha = 1;
+        showMistakes = true;
+        showProbe = true;
+        showLines = [true, true, true];
+        defaultSelected = 'out';
+        caption = 'Step ' + histSnap.step + ' of ' + TOTAL_STEPS + ' \u2014 ' + histSnap.mistakes + (histSnap.mistakes === 1 ? ' mistake.' : ' mistakes.');
+      } else if (phase === 'intro') {
+        mode = 'single';
+        defaultSelected = 'single';
+        showFlippedRings = true;
+        histSnap = HISTORY[0];
+      } else if (phase === 'single') {
+        mode = 'single';
+        defaultSelected = 'single';
+        showSingleLine = true;
+        regionMode = 'single';
+        regionAlpha = easeOutCubic(progress(localU, 0, 0.35));
+        showMistakes = true;
+        histSnap = HISTORY[0];
+      } else if (phase === 'h0') {
+        defaultSelected = 'h0';
+        showLines = [true, false, false];
+        regionMode = 'h0';
+        regionAlpha = easeOutCubic(progress(localU, 0, 0.35));
+      } else if (phase === 'h1') {
+        defaultSelected = 'h1';
+        showLines = [true, true, false];
+        regionMode = 'h1';
+        regionAlpha = easeOutCubic(progress(localU, 0, 0.35));
+      } else if (phase === 'h2') {
+        defaultSelected = 'h2';
+        showLines = [true, true, true];
+        regionMode = 'h2';
+        regionAlpha = easeOutCubic(progress(localU, 0, 0.35));
+      } else if (phase === 'mix') {
+        defaultSelected = 'out';
+        showLines = [true, true, true];
+        regionMode = 'mlp';
+        regionAlpha = easeOutCubic(progress(localU, 0, 0.45));
+        showMistakes = true;
+      } else if (phase === 'train') {
+        var easedTrainU = Math.pow(localU, 1.75);
+        histSnap = getHistoryAtStep(easedTrainU * TOTAL_STEPS);
+        defaultSelected = 'out';
+        showLines = [true, true, true];
+        regionMode = 'mlp';
+        regionAlpha = 1;
+        showMistakes = true;
+      } else {
+        histSnap = FINAL_SNAP;
+        defaultSelected = 'out';
+        showLines = [true, true, true];
+        regionMode = 'mlp';
+        regionAlpha = 1;
+        showMistakes = true;
+        showProbe = true;
+      }
+
+      var selected = selectedNeuronOverride !== null ? selectedNeuronOverride : defaultSelected;
+      if (mode === 'single') {
+        selected = 'single';
+      } else if (selected === 'single') {
+        selected = 'out';
+      }
+
+      if (manualMode && (selected === 'h0' || selected === 'h1' || selected === 'h2')) {
+        regionMode = selected;
+      } else if (!manualMode && selectedNeuronOverride !== null && phase !== 'intro' && phase !== 'single') {
+        if (selected === 'h0' || selected === 'h1' || selected === 'h2') {
+          regionMode = selected;
+          showLines = [true, true, true];
+        } else {
+          regionMode = 'mlp';
+          showLines = [true, true, true];
+        }
+      }
+
+      if (probeVisibleOverride) {
+        showProbe = true;
+      }
+
+      var isSingleActive = mode === 'single' && phase !== 'intro';
+      var activeLoss = isSingleActive ? SINGLE.loss : (phase === 'intro' ? null : histSnap.loss);
+      var activeMistakes = isSingleActive ? SINGLE.mistakes : (phase === 'intro' ? null : histSnap.mistakes);
+      var activeAcc = isSingleActive ? SINGLE.accuracy : (phase === 'intro' ? null : histSnap.accuracy);
+      var activePreds = isSingleActive ? SINGLE.preds : histSnap.preds;
+
+      return {
+        t: t,
+        step: step,
+        stepIndex: stepIndex,
+        part: part,
+        phase: phase,
+        mode: mode,
+        manualMode: manualMode,
+        caption: caption,
+        histSnap: histSnap,
+        params: histSnap.params,
+        selected: selected,
+        showLines: showLines,
+        showSingleLine: showSingleLine,
+        regionMode: regionMode,
+        regionAlpha: regionAlpha,
+        showMistakes: showMistakes,
+        showFlippedRings: showFlippedRings,
+        showProbe: showProbe,
+        loss: activeLoss,
+        mistakes: activeMistakes,
+        accuracy: activeAcc,
+        preds: activePreds
+      };
+    }
+
+    // ------------------------------------------------------------------
+    // 6. DOM & persistent SVG elements
+    // ------------------------------------------------------------------
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs, parent) {
+      var el = document.createElementNS(SVG_NS, tag);
+      if (attrs) {
+        var keys = Object.keys(attrs);
+        for (var i = 0; i < keys.length; i++) {
+          el.setAttribute(keys[i], String(attrs[keys[i]]));
+        }
+      }
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+
+    var svgBox = document.getElementById('svg-box');
+    var netBox = document.getElementById('net-box');
+    var regionCanvas = document.getElementById('region-canvas');
+    var svg = document.getElementById('scene');
+    var netSvg = document.getElementById('net-svg');
+
+    var eqLhs = document.getElementById('eq-lhs');
+    var eqRhs = document.getElementById('eq-rhs');
+    var valK0 = document.getElementById('val-k0');
+    var valV0 = document.getElementById('val-v0');
+    var valK1 = document.getElementById('val-k1');
+    var valV1 = document.getElementById('val-v1');
+    var valChip2 = document.getElementById('val-chip2');
+    var valK2 = document.getElementById('val-k2');
+    var valV2 = document.getElementById('val-v2');
+    var valB = document.getElementById('val-b');
+    var valOut = document.getElementById('val-out');
+
+    var captionEl = document.getElementById('caption');
+    var stepMetaEl = document.getElementById('step-meta');
+    var lossBar = document.getElementById('loss-bar');
+    var lossFill = document.getElementById('loss-fill');
+    var lossNum = document.getElementById('loss-num');
+    var lgMissWrap = document.getElementById('lg-miss-wrap');
+    var stageStatusEl = document.getElementById('stage-status');
+
+    var partBtn1 = document.getElementById('part-btn-1');
+    var partBtn2 = document.getElementById('part-btn-2');
+    var partBtn3 = document.getElementById('part-btn-3');
+    var btnPrev = document.getElementById('btn-prev');
+    var btnPlay = document.getElementById('btn-play');
+    var btnNext = document.getElementById('btn-next');
+    var btnRestart = document.getElementById('btn-restart');
+    var scrubber = document.getElementById('scrubber');
+    var timeLabel = document.getElementById('time-label');
+    var stepSlider = document.getElementById('step-slider');
+    var stepVal = document.getElementById('step-val');
+    var probeChip = document.getElementById('probe-chip');
+
+    scrubber.max = String(DURATION);
+    stepSlider.max = String(TOTAL_STEPS);
+    stepSlider.step = String(SNAP_EVERY);
+
+    // Map SVG layers
+    var defs = svgEl('defs', null, svg);
+    var plotClip = svgEl('clipPath', { id: 'plot-clip' }, defs);
+    var plotClipRect = svgEl('rect', { x: 0, y: 0, width: 100, height: 100 }, plotClip);
+
+    var gridLayer = svgEl('g', { id: 'grid-layer' }, svg);
+    var axesLayer = svgEl('g', { id: 'axes-layer' }, svg);
+    var plotBorder = svgEl('rect', {
+      id: 'plot-border',
+      fill: 'none',
+      stroke: 'var(--nn-axis)',
+      'stroke-width': 1.2
+    }, axesLayer);
+
+    var topTitleEl = svgEl('text', {
+      id: 'top-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'start'
+    }, axesLayer);
+    topTitleEl.textContent = 'Cloud cover (0\u20131)';
+
+    var xAxisTitleEl = svgEl('text', {
+      id: 'x-axis-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11.5,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'middle'
+    }, axesLayer);
+    xAxisTitleEl.textContent = 'Temperature (0\u20131 scaled)';
+
+    var ticks = [0, 0.5, 1];
+    var xTickEls = ticks.map(function (v) {
+      var ln = svgEl('line', { stroke: 'var(--nn-grid)', 'stroke-width': 1 }, gridLayer);
+      var tx = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': v === 0 ? 'start' : (v === 1 ? 'end' : 'middle')
+      }, axesLayer);
+      tx.textContent = v.toFixed(1);
+      return { val: v, line: ln, lbl: tx };
+    });
+
+    var yTickEls = ticks.map(function (v) {
+      var ln = svgEl('line', { stroke: 'var(--nn-grid)', 'stroke-width': 1 }, gridLayer);
+      var tx = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, axesLayer);
+      tx.textContent = v.toFixed(1);
+      return { val: v, line: ln, lbl: tx };
+    });
+
+    // Neuron boundary lines clipped to plot area
+    var linesLayer = svgEl('g', { id: 'lines-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var singleLineEl = svgEl('line', {
+      id: 'single-line',
+      stroke: 'var(--site-ink)',
+      'stroke-width': 2.2,
+      'stroke-dasharray': '6 4'
+    }, linesLayer);
+
+    var hiddenLineEls = [0, 1, 2].map(function (idx) {
+      var dash = idx === 0 ? 'none' : (idx === 1 ? '6 4' : '2.5 3.5');
+      return svgEl('line', {
+        id: 'h-line-' + idx,
+        'stroke-width': 2,
+        'stroke-dasharray': dash,
+        'stroke-linecap': 'round'
+      }, linesLayer);
+    });
+
+    // Ring highlights for rule-flipped hot-clear days (Step 1)
+    var flipRingsLayer = svgEl('g', { id: 'flip-rings-layer', 'pointer-events': 'none' }, svg);
+    var flipRingNodes = DAYS.map(function (d) {
+      return svgEl('circle', {
+        class: 'flip-ring',
+        'data-id': d.id,
+        r: 9,
+        fill: 'none',
+        stroke: 'var(--nn-flip)',
+        'stroke-width': 1.8,
+        'stroke-dasharray': '3 2'
+      }, flipRingsLayer);
+    });
+
+    // Persistent 40 dots
+    var dotsLayer = svgEl('g', { id: 'dots-layer' }, svg);
+    var dotNodes = DAYS.map(function (d) {
+      var c = svgEl('circle', {
+        class: 'dot',
+        'data-id': d.id,
+        r: 5.2,
+        'stroke-width': 1.3
+      }, dotsLayer);
+      var title = svgEl('title', null, c);
+      title.textContent = d.id + ': ' + d.temp.toFixed(1) + '\u00b0C, ' + d.cloud + '% cloud, ' + (d.soldOut ? 'Yes' : 'No') + (d.flipped ? ' (flipped by rule)' : '');
+      return c;
+    });
+
+    // Crisp outer rings on misclassified days
+    var missRingsLayer = svgEl('g', { id: 'miss-rings-layer', 'pointer-events': 'none' }, svg);
+    var missRingNodes = DAYS.map(function (d) {
+      return svgEl('circle', {
+        class: 'miss-ring',
+        'data-id': d.id,
+        r: 9,
+        fill: 'none',
+        stroke: 'var(--nn-bad)',
+        'stroke-width': 2
+      }, missRingsLayer);
+    });
+
+    // Compact corner tag inside bottom-left empty space (no dot overlap)
+    var cornerTagBg = svgEl('rect', {
+      id: 'corner-tag-bg',
+      rx: 6,
+      ry: 6,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-line)',
+      'stroke-width': 1
+    }, svg);
+    var cornerTagText = svgEl('text', {
+      id: 'corner-tag-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'start'
+    }, svg);
+
+    // Draggable probe dot + compact pill label
+    var probeLayer = svgEl('g', { id: 'probe-layer' }, svg);
+    var probeLabelBg = svgEl('rect', {
+      id: 'probe-label-bg',
+      rx: 6,
+      ry: 6,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1.3,
+      'pointer-events': 'none'
+    }, probeLayer);
+    var probeLabelText = svgEl('text', {
+      id: 'probe-label-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'middle',
+      'pointer-events': 'none'
+    }, probeLayer);
+    var probeGroup = svgEl('g', {
+      id: 'probe-group',
+      tabindex: '0',
+      role: 'slider',
+      'aria-label': 'Draggable test day point. Use arrow keys to move.'
+    }, probeLayer);
+    svgEl('circle', {
+      id: 'probe-hit',
+      r: 18,
+      fill: 'transparent'
+    }, probeGroup);
+    svgEl('circle', {
+      id: 'probe-halo',
+      r: 11,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--nn-probe)',
+      'stroke-width': 2
+    }, probeGroup);
+    var probeDot = svgEl('circle', {
+      id: 'probe-dot',
+      r: 6.5,
+      fill: 'var(--nn-yes)',
+      stroke: 'var(--nn-probe)',
+      'stroke-width': 1.8
+    }, probeGroup);
+
+    // Network diagram SVG elements
+    var netEdgesLayer = svgEl('g', { id: 'net-edges' }, netSvg);
+    var netNodesLayer = svgEl('g', { id: 'net-nodes' }, netSvg);
+    var netSubLayer = svgEl('g', { id: 'net-sub' }, netSvg);
+
+    // 6 input->hidden edges + 3 hidden->output edges + 2 direct single-neuron edges
+    var inEdgeEls = [];
+    for (var hj = 0; hj < 3; hj++) {
+      inEdgeEls.push([
+        svgEl('line', { class: 'net-edge', 'data-edge': 't-h' + hj, 'stroke-linecap': 'round' }, netEdgesLayer),
+        svgEl('line', { class: 'net-edge', 'data-edge': 'c-h' + hj, 'stroke-linecap': 'round' }, netEdgesLayer)
+      ]);
+    }
+    var outEdgeEls = [0, 1, 2].map(function (idx) {
+      return svgEl('line', { class: 'net-edge', 'data-edge': 'h' + idx + '-out', 'stroke-linecap': 'round' }, netEdgesLayer);
+    });
+    var singleEdgeEls = [
+      svgEl('line', { class: 'net-edge', 'data-edge': 't-single', 'stroke-linecap': 'round' }, netEdgesLayer),
+      svgEl('line', { class: 'net-edge', 'data-edge': 'c-single', 'stroke-linecap': 'round' }, netEdgesLayer)
+    ];
+
+    function makeNetNode(id, labelText, clickable, onClick) {
+      var g = svgEl('g', {
+        class: clickable ? 'net-node' : 'net-node-static',
+        'data-node': id
+      }, netNodesLayer);
+      if (clickable) {
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('role', 'button');
+        g.setAttribute('aria-label', 'Select neuron ' + labelText);
+        g.setAttribute('aria-pressed', 'false');
+        g.addEventListener('click', onClick);
+        g.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
+            e.preventDefault();
+            e.stopPropagation();
+            onClick();
+          }
+        });
+      }
+      var halo = svgEl('rect', {
+        fill: 'none',
+        'stroke-width': 2.5,
+        opacity: 0
+      }, g);
+      var body = svgEl('rect', {
+        fill: 'var(--site-surface)',
+        'stroke-width': 2
+      }, g);
+      var lbl = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        'font-weight': 700,
+        fill: 'var(--site-ink)',
+        'text-anchor': 'middle'
+      }, g);
+      lbl.textContent = labelText;
+      var sub = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        'font-weight': 500,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'middle'
+      }, netSubLayer);
+      return { id: id, g: g, halo: halo, body: body, lbl: lbl, sub: sub };
+    }
+
+    var nodeTemp = makeNetNode('temp', 'temp', false, null);
+    var nodeCloud = makeNetNode('cloud', 'cloud', false, null);
+    var nodeH = [
+      makeNetNode('h0', 'H1', true, function () { onSelectNeuron('h0'); }),
+      makeNetNode('h1', 'H2', true, function () { onSelectNeuron('h1'); }),
+      makeNetNode('h2', 'H3', true, function () { onSelectNeuron('h2'); })
+    ];
+    var nodeOut = makeNetNode('out', 'out', true, function () { onSelectNeuron('out'); });
+    var nodeSingle = makeNetNode('single', '1N', true, function () { onSelectNeuron('single'); });
+
+    var netTitleEl = svgEl('text', {
+      id: 'net-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11.5,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'middle'
+    }, netSubLayer);
+    netTitleEl.textContent = 'Thick line = bigger weight';
+
+    // ------------------------------------------------------------------
+    // 7. Geometry (map >= 450px wide at 1280x720, crisp 1:1 net SVG)
+    // ------------------------------------------------------------------
+    var geom = {
+      w: 560, h: 480, compact: false,
+      plotX: 46, plotY: 20, plotW: 480, plotH: 420
+    };
+    var netGeom = { w: 320, h: 480, compact: false, pos: {} };
+
+    function px(tx) { return geom.plotX + tx * geom.plotW; }
+    function py(cy) { return geom.plotY + (1 - cy) * geom.plotH; }
+    function invPx(sx) { return clamp((sx - geom.plotX) / geom.plotW, 0, 1); }
+    function invPy(sy) { return clamp(1 - (sy - geom.plotY) / geom.plotH, 0, 1); }
+
+    function updateGeometry() {
+      // Measure inner content boxes (clientWidth/clientHeight) so borders on
+      // container boxes never downscale SVG viewBox coordinates below 1.0.
+      var w = Math.max(260, Math.round(svgBox.clientWidth || svgBox.getBoundingClientRect().width || 560));
+      var h = Math.max(260, Math.round(svgBox.clientHeight || svgBox.getBoundingClientRect().height || 480));
+      var compact = w < 460;
+      geom.w = w;
+      geom.h = h;
+      geom.compact = compact;
+
+      var padL = compact ? 42 : 46;
+      var padR = compact ? 14 : 18;
+      var padT = 20;
+      var padB = 42;
+      var availW = Math.max(180, w - padL - padR);
+      var availH = Math.max(180, h - padT - padB);
+      var plotH = availH;
+      var plotW = Math.min(availW, Math.round(plotH * 1.25));
+      if (!compact && availW >= 470 && plotW < 470) {
+        plotW = Math.min(availW, 470);
+      }
+      if (compact) {
+        plotW = availW;
+      }
+      var offsetX = Math.max(0, Math.round((w - (padL + plotW + padR)) / 2));
+
+      geom.plotX = offsetX + padL;
+      geom.plotY = Math.round(padT + (availH - plotH) / 2);
+      geom.plotW = plotW;
+      geom.plotH = plotH;
+
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      svg.setAttribute('width', String(w));
+      svg.setAttribute('height', String(h));
+
+      regionCanvas.style.left = geom.plotX + 'px';
+      regionCanvas.style.top = geom.plotY + 'px';
+      regionCanvas.style.width = geom.plotW + 'px';
+      regionCanvas.style.height = geom.plotH + 'px';
+
+      plotClipRect.setAttribute('x', String(geom.plotX));
+      plotClipRect.setAttribute('y', String(geom.plotY));
+      plotClipRect.setAttribute('width', String(geom.plotW));
+      plotClipRect.setAttribute('height', String(geom.plotH));
+
+      plotBorder.setAttribute('x', String(geom.plotX));
+      plotBorder.setAttribute('y', String(geom.plotY));
+      plotBorder.setAttribute('width', String(geom.plotW));
+      plotBorder.setAttribute('height', String(geom.plotH));
+
+      topTitleEl.setAttribute('x', String(geom.plotX));
+      topTitleEl.setAttribute('y', String(geom.plotY - 6));
+      xAxisTitleEl.setAttribute('x', String(geom.plotX + geom.plotW / 2));
+      xAxisTitleEl.setAttribute('y', String(geom.plotY + geom.plotH + 35));
+
+      for (var i = 0; i < xTickEls.length; i++) {
+        var xv = px(xTickEls[i].val);
+        xTickEls[i].line.setAttribute('x1', xv.toFixed(1));
+        xTickEls[i].line.setAttribute('x2', xv.toFixed(1));
+        xTickEls[i].line.setAttribute('y1', String(geom.plotY));
+        xTickEls[i].line.setAttribute('y2', String(geom.plotY + geom.plotH));
+        xTickEls[i].lbl.setAttribute('x', xv.toFixed(1));
+        xTickEls[i].lbl.setAttribute('y', String(geom.plotY + geom.plotH + 16));
+      }
+      for (var j = 0; j < yTickEls.length; j++) {
+        var yv = py(yTickEls[j].val);
+        yTickEls[j].line.setAttribute('x1', String(geom.plotX));
+        yTickEls[j].line.setAttribute('x2', String(geom.plotX + geom.plotW));
+        yTickEls[j].line.setAttribute('y1', yv.toFixed(1));
+        yTickEls[j].line.setAttribute('y2', yv.toFixed(1));
+        yTickEls[j].lbl.setAttribute('x', String(geom.plotX - 8));
+        yTickEls[j].lbl.setAttribute('y', (yv + 3.5).toFixed(1));
+      }
+
+      // Network SVG 1:1 layout (guarantees effective font-size === 11px+)
+      var nw = Math.max(240, Math.round(netBox.clientWidth || netBox.getBoundingClientRect().width || 320));
+      var nh = Math.max(110, Math.round(netBox.clientHeight || netBox.getBoundingClientRect().height || 480));
+      var nCompact = nh < 180;
+      netGeom.w = nw;
+      netGeom.h = nh;
+      netGeom.compact = nCompact;
+      netSvg.setAttribute('viewBox', '0 0 ' + nw + ' ' + nh);
+      netSvg.setAttribute('width', String(nw));
+      netSvg.setAttribute('height', String(nh));
+
+      var xIn = Math.round(nw * (nCompact ? 0.14 : 0.19));
+      var xMid = Math.round(nw * 0.52);
+      var xOut = Math.round(nw * (nCompact ? 0.86 : 0.83));
+      var yTop = nCompact ? 26 : Math.round(nh * 0.18);
+      var yBot = nCompact ? nh - 16 : Math.round(nh * 0.86);
+      var yMid = Math.round((yTop + yBot) / 2);
+
+      netGeom.pos = {
+        temp: { x: xIn, y: Math.round(lerp(yTop, yBot, nCompact ? 0.25 : 0.30)) },
+        cloud: { x: xIn, y: Math.round(lerp(yTop, yBot, nCompact ? 0.78 : 0.70)) },
+        h0: { x: xMid, y: Math.round(lerp(yTop, yBot, 0.14)) },
+        h1: { x: xMid, y: Math.round(lerp(yTop, yBot, 0.50)) },
+        h2: { x: xMid, y: Math.round(lerp(yTop, yBot, 0.86)) },
+        out: { x: xOut, y: yMid },
+        single: { x: Math.round((xMid + xOut) * 0.52), y: yMid }
+      };
+
+      netTitleEl.setAttribute('x', String(Math.round(nw / 2)));
+      netTitleEl.setAttribute('y', nCompact ? '13' : '22');
+
+      var nwIn = nCompact ? 50 : 54;
+      var nhIn = nCompact ? 24 : 30;
+      var nwMid = nCompact ? 42 : 48;
+      var nhMid = nCompact ? 24 : 34;
+      var nwOut = nCompact ? 46 : 52;
+      var nhOut = nCompact ? 26 : 38;
+
+      function placeNode(node, pos, boxW, boxH) {
+        var r = Math.min(12, Math.round(boxH / 2));
+        node.body.setAttribute('x', String(pos.x - boxW / 2));
+        node.body.setAttribute('y', String(pos.y - boxH / 2));
+        node.body.setAttribute('width', String(boxW));
+        node.body.setAttribute('height', String(boxH));
+        node.body.setAttribute('rx', String(r));
+        node.body.setAttribute('ry', String(r));
+
+        node.halo.setAttribute('x', String(pos.x - boxW / 2 - 4));
+        node.halo.setAttribute('y', String(pos.y - boxH / 2 - 4));
+        node.halo.setAttribute('width', String(boxW + 8));
+        node.halo.setAttribute('height', String(boxH + 8));
+        node.halo.setAttribute('rx', String(r + 4));
+        node.halo.setAttribute('ry', String(r + 4));
+
+        node.lbl.setAttribute('x', String(pos.x));
+        node.lbl.setAttribute('y', String(pos.y + 4));
+
+        node.sub.setAttribute('x', String(pos.x));
+        node.sub.setAttribute('y', String(pos.y + boxH / 2 + 15));
+      }
+
+      placeNode(nodeTemp, netGeom.pos.temp, nwIn, nhIn);
+      placeNode(nodeCloud, netGeom.pos.cloud, nwIn, nhIn);
+      placeNode(nodeH[0], netGeom.pos.h0, nwMid, nhMid);
+      placeNode(nodeH[1], netGeom.pos.h1, nwMid, nhMid);
+      placeNode(nodeH[2], netGeom.pos.h2, nwMid, nhMid);
+      placeNode(nodeOut, netGeom.pos.out, nwOut, nhOut);
+      placeNode(nodeSingle, netGeom.pos.single, nwOut, nhOut);
+
+      lastCanvasSig = '';
+    }
+
+    function clipLineToUnitSquare(w1, w2, b) {
+      var pts = [];
+      function addPt(tx, cy) {
+        if (tx < -1e-6 || tx > 1 + 1e-6 || cy < -1e-6 || cy > 1 + 1e-6) return;
+        var ctx = clamp(tx, 0, 1);
+        var ccy = clamp(cy, 0, 1);
+        for (var i = 0; i < pts.length; i++) {
+          if (Math.hypot(pts[i][0] - ctx, pts[i][1] - ccy) < 1e-3) return;
+        }
+        pts.push([ctx, ccy]);
+      }
+      if (Math.abs(w2) > 1e-9) {
+        addPt(0, -b / w2);
+        addPt(1, -(w1 + b) / w2);
+      }
+      if (Math.abs(w1) > 1e-9) {
+        addPt(-b / w1, 0);
+        addPt(-(w2 + b) / w1, 1);
+      }
+      if (pts.length < 2) return null;
+      var bestA = pts[0];
+      var bestB = pts[1];
+      var bestD = -1;
+      for (var i = 0; i < pts.length; i++) {
+        for (var j = i + 1; j < pts.length; j++) {
+          var d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
+          if (d > bestD) {
+            bestD = d;
+            bestA = pts[i];
+            bestB = pts[j];
+          }
+        }
+      }
+      return bestD > 1e-4 ? [bestA, bestB] : null;
+    }
+
+    // ------------------------------------------------------------------
+    // 8. Probability contour canvas (fast 120x120 grid upscaled smoothly)
+    // ------------------------------------------------------------------
+    var GRID_N = 120;
+    var lastCanvasSig = '';
+    var offCanvas = document.createElement('canvas');
+    offCanvas.width = GRID_N;
+    offCanvas.height = GRID_N;
+    var offCtx = offCanvas.getContext('2d');
+    var offImg = offCtx.createImageData(GRID_N, GRID_N);
+    var gridBuf = new Float32Array(GRID_N * GRID_N);
+
+    function drawRegion(s, theme) {
+      if (s.regionMode === 'none' || s.regionAlpha <= 0.01) {
+        regionCanvas.style.opacity = '0';
+        return;
+      }
+      regionCanvas.style.opacity = s.regionAlpha.toFixed(3);
+      var cw = Math.max(120, Math.round(geom.plotW));
+      var ch = Math.max(120, Math.round(geom.plotH));
+      if (regionCanvas.width !== cw || regionCanvas.height !== ch) {
+        regionCanvas.width = cw;
+        regionCanvas.height = ch;
+        lastCanvasSig = '';
+      }
+
+      var sigKey = [theme, cw, ch, s.regionMode, s.regionMode === 'single' ? 's' : s.histSnap.step].join('|');
+      if (sigKey === lastCanvasSig) return;
+      lastCanvasSig = sigKey;
+
+      var pal = PALETTES[theme];
+      var isSingle = s.regionMode === 'single';
+      var isHidden = s.regionMode === 'h0' || s.regionMode === 'h1' || s.regionMode === 'h2';
+      var hIdx = isHidden ? Number(s.regionMode.charAt(1)) : -1;
+      var posCol = isHidden ? pal.h[hIdx].rgb : pal.yes;
+      var negCol = pal.no;
+      var data = offImg.data;
+      var invN = 1 / GRID_N;
+
+      for (var r = 0; r < GRID_N; r++) {
+        var cy = 1 - (r + 0.5) * invN;
+        for (var c = 0; c < GRID_N; c++) {
+          var tx = (c + 0.5) * invN;
+          var prob;
+          if (isSingle) {
+            prob = sigmoid(SINGLE.w1 * tx + SINGLE.w2 * cy + SINGLE.b);
+          } else if (isHidden) {
+            var hn = s.params.h[hIdx];
+            prob = sigmoid(hn.w1 * tx + hn.w2 * cy + hn.b);
+          } else {
+            prob = forwardPoint(s.params, tx, cy).p;
+          }
+          gridBuf[r * GRID_N + c] = prob;
+          var idx = (r * GRID_N + c) * 4;
+          var strength = Math.abs(prob - 0.5) * 2;
+          var col = prob >= 0.5 ? posCol : negCol;
+          var alpha = theme === 'dark'
+            ? (18 + strength * 46)
+            : (14 + strength * 40);
+          data[idx] = col[0];
+          data[idx + 1] = col[1];
+          data[idx + 2] = col[2];
+          data[idx + 3] = Math.round(alpha);
+        }
+      }
+
+      // Draw subtle antialiased 50% contour for MLP output
+      if (!isSingle && !isHidden) {
+        var edge = pal.edge;
+        for (var r2 = 0; r2 < GRID_N - 1; r2++) {
+          for (var c2 = 0; c2 < GRID_N - 1; c2++) {
+            var p0 = gridBuf[r2 * GRID_N + c2] >= 0.5 ? 1 : 0;
+            var pr = gridBuf[r2 * GRID_N + c2 + 1] >= 0.5 ? 1 : 0;
+            var pd = gridBuf[(r2 + 1) * GRID_N + c2] >= 0.5 ? 1 : 0;
+            if (p0 !== pr || p0 !== pd) {
+              var eIdx = (r2 * GRID_N + c2) * 4;
+              data[eIdx] = edge[0];
+              data[eIdx + 1] = edge[1];
+              data[eIdx + 2] = edge[2];
+              data[eIdx + 3] = theme === 'dark' ? 235 : 210;
+            }
+          }
+        }
+      }
+
+      offCtx.putImageData(offImg, 0, 0);
+      var ctx = regionCanvas.getContext('2d');
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(offCanvas, 0, 0, cw, ch);
+    }
+
+    // ------------------------------------------------------------------
+    // 9. Render
+    // ------------------------------------------------------------------
+    var currentT = 0;
+    var playing = false;
+    var rafId = null;
+    var lastFrameTs = null;
+    var manualStep = null;
+    var selectedNeuronOverride = null;
+    var probe = { tx: 0.72, cy: 0.42 };
+    var probeUserTouched = false;
+    var lastRenderedState = null;
+
+    function edgeWidth(w) {
+      return clamp(1.1 + Math.abs(w) * 0.28, 1.1, 6.2);
+    }
+
+    function styleEdge(el, x1, y1, x2, y2, w, active, pal) {
+      el.setAttribute('x1', String(x1));
+      el.setAttribute('y1', String(y1));
+      el.setAttribute('x2', String(x2));
+      el.setAttribute('y2', String(y2));
+      el.setAttribute('stroke-width', edgeWidth(w).toFixed(2));
+      el.setAttribute('stroke-dasharray', w < 0 ? '5 3' : 'none');
+      if (!active) {
+        el.setAttribute('stroke', pal.edgeMutedVar);
+        el.setAttribute('opacity', '0.55');
+      } else {
+        el.setAttribute('stroke', w >= 0 ? pal.edgePosVar : pal.edgeNegVar);
+        el.setAttribute('opacity', '0.92');
+      }
+    }
+
+    function render(rawT) {
+      currentT = clamp(rawT, 0, DURATION);
+      var s = computeState(currentT, manualStep, selectedNeuronOverride, probeUserTouched);
+      lastRenderedState = s;
+      var theme = getTheme();
+      var pal = PALETTES[theme];
+      var pf = forwardPoint(s.params, probe.tx, probe.cy);
+      var singleProbeP = sigmoid(SINGLE.w1 * probe.tx + SINGLE.w2 * probe.cy + SINGLE.b);
+
+      // Update top formula bar (live values for selected neuron)
+      if (s.selected === 'single') {
+        eqLhs.textContent = '1N';
+        eqLhs.style.color = 'var(--site-ink)';
+        eqRhs.textContent = 'squash(w1 \u00d7 temp + w2 \u00d7 cloud + b)';
+        valK0.textContent = 'w1';
+        valV0.textContent = fmtNum(SINGLE.w1, 2);
+        valK1.textContent = 'w2';
+        valV1.textContent = fmtNum(SINGLE.w2, 2);
+        valChip2.hidden = true;
+        valB.textContent = fmtNum(SINGLE.b, 2);
+        valOut.textContent = Math.round(singleProbeP * 100) + '%';
+      } else if (s.selected === 'out') {
+        eqLhs.textContent = 'out';
+        eqLhs.style.color = pal.yesInkVar;
+        eqRhs.textContent = 'squash(v1 \u00d7 H1 + v2 \u00d7 H2 + v3 \u00d7 H3 + b)';
+        valK0.textContent = 'v1';
+        valV0.textContent = fmtNum(s.params.out.v[0], 2);
+        valK1.textContent = 'v2';
+        valV1.textContent = fmtNum(s.params.out.v[1], 2);
+        valChip2.hidden = false;
+        valK2.textContent = 'v3';
+        valV2.textContent = fmtNum(s.params.out.v[2], 2);
+        valB.textContent = fmtNum(s.params.out.b, 2);
+        valOut.textContent = Math.round(pf.p * 100) + '%';
+      } else {
+        var hIdx = Number(s.selected.charAt(1));
+        var hn = s.params.h[hIdx];
+        eqLhs.textContent = 'H' + (hIdx + 1);
+        eqLhs.style.color = pal.h[hIdx].inkVar;
+        eqRhs.textContent = 'squash(w1 \u00d7 temp + w2 \u00d7 cloud + b)';
+        valK0.textContent = 'w1';
+        valV0.textContent = fmtNum(hn.w1, 2);
+        valK1.textContent = 'w2';
+        valV1.textContent = fmtNum(hn.w2, 2);
+        valChip2.hidden = true;
+        valB.textContent = fmtNum(hn.b, 2);
+        valOut.textContent = Math.round(pf.h[hIdx] * 100) + '%';
+      }
+
+      // Caption, meta, part buttons
+      captionEl.textContent = s.caption;
+      stepMetaEl.textContent = s.manualMode
+        ? ('Train ' + s.histSnap.step)
+        : ('Step ' + (s.stepIndex + 1) + '/' + STEPS.length);
+      partBtn1.setAttribute('aria-pressed', s.part === 1 ? 'true' : 'false');
+      partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
+      partBtn3.setAttribute('aria-pressed', s.part === 3 ? 'true' : 'false');
+
+      // Loss meter & mistakes
+      if (s.loss === null) {
+        lossFill.style.width = '0%';
+        lossBar.setAttribute('aria-valuenow', '0');
+        lossBar.setAttribute('aria-valuetext', 'Not computed yet');
+        lossNum.textContent = '\u2014';
+        stageStatusEl.textContent = '40 days';
+        lgMissWrap.style.visibility = 'hidden';
+      } else {
+        var pctLoss = clamp((s.loss / MAX_LOSS) * 100, 0, 100);
+        lossFill.style.width = pctLoss.toFixed(1) + '%';
+        lossBar.setAttribute('aria-valuenow', String(Math.round(pctLoss)));
+        lossBar.setAttribute('aria-valuetext', s.loss.toFixed(3));
+        lossNum.textContent = s.loss.toFixed(3);
+        var accPct = Math.round(s.accuracy * 100);
+        stageStatusEl.textContent = s.mistakes + (s.mistakes === 1 ? ' miss' : ' misses') + ' \u00b7 ' + accPct + '%';
+        lgMissWrap.style.visibility = 'visible';
+      }
+
+      // Draw probability region canvas
+      drawRegion(s, theme);
+
+      // Draw boundary lines
+      if (s.showSingleLine) {
+        var segS = clipLineToUnitSquare(SINGLE.w1, SINGLE.w2, SINGLE.b);
+        if (segS) {
+          singleLineEl.style.display = '';
+          singleLineEl.setAttribute('x1', px(segS[0][0]).toFixed(1));
+          singleLineEl.setAttribute('y1', py(segS[0][1]).toFixed(1));
+          singleLineEl.setAttribute('x2', px(segS[1][0]).toFixed(1));
+          singleLineEl.setAttribute('y2', py(segS[1][1]).toFixed(1));
+        } else {
+          singleLineEl.style.display = 'none';
+        }
+      } else {
+        singleLineEl.style.display = 'none';
+      }
+
+      for (var li = 0; li < 3; li++) {
+        var ln = hiddenLineEls[li];
+        if (s.showLines[li]) {
+          var hp = s.params.h[li];
+          var segH = clipLineToUnitSquare(hp.w1, hp.w2, hp.b);
+          if (segH) {
+            var isSel = s.selected === ('h' + li);
+            ln.style.display = '';
+            ln.setAttribute('x1', px(segH[0][0]).toFixed(1));
+            ln.setAttribute('y1', py(segH[0][1]).toFixed(1));
+            ln.setAttribute('x2', px(segH[1][0]).toFixed(1));
+            ln.setAttribute('y2', py(segH[1][1]).toFixed(1));
+            ln.setAttribute('stroke', pal.h[li].fillVar);
+            ln.setAttribute('stroke-width', isSel ? '3.0' : '1.9');
+            ln.setAttribute('opacity', isSel ? '1' : (s.selected === 'out' ? '0.62' : '0.32'));
+          } else {
+            ln.style.display = 'none';
+          }
+        } else {
+          ln.style.display = 'none';
+        }
+      }
+
+      // 40 day dots + rule-flip rings + mistake rings
+      var dotR = geom.compact ? 4.5 : 5.2;
+      var ringR = dotR + 3.4;
+      for (var i = 0; i < DAYS.length; i++) {
+        var d = DAYS[i];
+        var dx = px(d.tx);
+        var dy = py(d.cy);
+        var dot = dotNodes[i];
+        dot.setAttribute('cx', dx.toFixed(1));
+        dot.setAttribute('cy', dy.toFixed(1));
+        dot.setAttribute('r', dotR.toFixed(1));
+        dot.setAttribute('fill', d.soldOut === 1 ? pal.yesVar : pal.noVar);
+        dot.setAttribute('stroke', d.soldOut === 1 ? pal.yesStrokeVar : pal.noStrokeVar);
+
+        var fRing = flipRingNodes[i];
+        if (s.showFlippedRings && d.flipped === 1) {
+          fRing.style.display = '';
+          fRing.setAttribute('cx', dx.toFixed(1));
+          fRing.setAttribute('cy', dy.toFixed(1));
+          fRing.setAttribute('r', ringR.toFixed(1));
+        } else {
+          fRing.style.display = 'none';
+        }
+
+        var mRing = missRingNodes[i];
+        if (s.showMistakes && s.preds[i] !== d.soldOut) {
+          mRing.style.display = '';
+          mRing.setAttribute('cx', dx.toFixed(1));
+          mRing.setAttribute('cy', dy.toFixed(1));
+          mRing.setAttribute('r', ringR.toFixed(1));
+        } else {
+          mRing.style.display = 'none';
+        }
+      }
+
+      // Bottom-left empty corner tag
+      var cornerMsg;
+      if (s.phase === 'intro') cornerMsg = 'Dashed = flipped No';
+      else if (s.mode === 'single') cornerMsg = '1N \u00b7 straight';
+      else if (s.selected === 'h0') cornerMsg = 'H1 \u00b7 line';
+      else if (s.selected === 'h1') cornerMsg = 'H2 \u00b7 line';
+      else if (s.selected === 'h2') cornerMsg = 'H3 \u00b7 line';
+      else cornerMsg = 'Yes band \u00b7 50% line';
+      cornerTagText.textContent = cornerMsg;
+      var tagX = geom.plotX + 8;
+      var tagY = geom.plotY + geom.plotH - 12;
+      var tagW = cornerMsg.length * 6.8 + 14;
+      cornerTagBg.setAttribute('x', String(tagX));
+      cornerTagBg.setAttribute('y', String(tagY - 15));
+      cornerTagBg.setAttribute('width', String(tagW.toFixed(0)));
+      cornerTagBg.setAttribute('height', '20');
+      cornerTagText.setAttribute('x', String(tagX + 7));
+      cornerTagText.setAttribute('y', String(tagY - 1));
+
+      // Draggable test day probe
+      var activeProbeP = s.mode === 'single' ? singleProbeP : pf.p;
+      probeChip.textContent = 'Day: ' + Math.round(activeProbeP * 100) + '%';
+      if (s.showProbe) {
+        probeLayer.style.visibility = 'visible';
+        var ppx = px(probe.tx);
+        var ppy = py(probe.cy);
+        probeGroup.setAttribute('transform', 'translate(' + ppx.toFixed(1) + ',' + ppy.toFixed(1) + ')');
+        probeDot.setAttribute('fill', activeProbeP >= 0.5 ? pal.yesVar : pal.noVar);
+        probeGroup.setAttribute('aria-valuetext', fmtTemp(probe.tx) + ', ' + fmtCloud(probe.cy) + ' cloud, ' + Math.round(activeProbeP * 100) + '% Yes');
+
+        var pTxt = Math.round(activeProbeP * 100) + '% Yes';
+        var pw = pTxt.length * 6.9 + 12;
+        var ph = 19;
+        var lx = clamp(ppx, geom.plotX + pw / 2 + 4, geom.plotX + geom.plotW - pw / 2 - 4);
+        var ly = ppy - 18 > geom.plotY + ph + 4 ? ppy - 20 : ppy + 29;
+        probeLabelText.textContent = pTxt;
+        probeLabelText.setAttribute('x', lx.toFixed(1));
+        probeLabelText.setAttribute('y', ly.toFixed(1));
+        probeLabelBg.setAttribute('x', (lx - pw / 2).toFixed(1));
+        probeLabelBg.setAttribute('y', (ly - 13).toFixed(1));
+        probeLabelBg.setAttribute('width', pw.toFixed(0));
+        probeLabelBg.setAttribute('height', String(ph));
+      } else {
+        probeLayer.style.visibility = 'hidden';
+      }
+
+      // Network diagram
+      var pos = netGeom.pos;
+      var showSingleNet = s.mode === 'single';
+
+      for (var ej = 0; ej < 3; ej++) {
+        var hPos = pos['h' + ej];
+        var hActive = !showSingleNet && (s.selected === 'out' || s.selected === ('h' + ej));
+        inEdgeEls[ej][0].style.display = showSingleNet ? 'none' : '';
+        inEdgeEls[ej][1].style.display = showSingleNet ? 'none' : '';
+        outEdgeEls[ej].style.display = showSingleNet ? 'none' : '';
+        if (!showSingleNet) {
+          styleEdge(inEdgeEls[ej][0], pos.temp.x, pos.temp.y, hPos.x, hPos.y, s.params.h[ej].w1, hActive, pal);
+          styleEdge(inEdgeEls[ej][1], pos.cloud.x, pos.cloud.y, hPos.x, hPos.y, s.params.h[ej].w2, hActive, pal);
+          styleEdge(outEdgeEls[ej], hPos.x, hPos.y, pos.out.x, pos.out.y, s.params.out.v[ej], s.selected === 'out', pal);
+        }
+        nodeH[ej].g.style.display = showSingleNet ? 'none' : '';
+        nodeH[ej].sub.style.display = (showSingleNet || netGeom.compact) ? 'none' : '';
+        nodeH[ej].body.setAttribute('stroke', pal.h[ej].fillVar);
+        nodeH[ej].lbl.setAttribute('fill', pal.h[ej].inkVar);
+        nodeH[ej].halo.setAttribute('stroke', pal.h[ej].fillVar);
+        nodeH[ej].halo.setAttribute('opacity', (!showSingleNet && s.selected === ('h' + ej)) ? '0.65' : '0');
+        nodeH[ej].g.setAttribute('aria-pressed', (!showSingleNet && s.selected === ('h' + ej)) ? 'true' : 'false');
+        nodeH[ej].sub.textContent = pf.h[ej].toFixed(2);
+      }
+
+      nodeOut.g.style.display = showSingleNet ? 'none' : '';
+      nodeOut.sub.style.display = (showSingleNet || netGeom.compact) ? 'none' : '';
+      nodeOut.body.setAttribute('stroke', pal.yesVar);
+      nodeOut.lbl.setAttribute('fill', pal.yesInkVar);
+      nodeOut.halo.setAttribute('stroke', pal.yesVar);
+      nodeOut.halo.setAttribute('opacity', (!showSingleNet && s.selected === 'out') ? '0.65' : '0');
+      nodeOut.g.setAttribute('aria-pressed', (!showSingleNet && s.selected === 'out') ? 'true' : 'false');
+      nodeOut.sub.textContent = Math.round(pf.p * 100) + '%';
+
+      nodeSingle.g.style.display = showSingleNet ? '' : 'none';
+      nodeSingle.sub.style.display = (showSingleNet && !netGeom.compact) ? '' : 'none';
+      nodeSingle.body.setAttribute('stroke', 'var(--site-ink)');
+      nodeSingle.lbl.setAttribute('fill', 'var(--site-ink)');
+      nodeSingle.halo.setAttribute('stroke', 'var(--site-accent)');
+      nodeSingle.halo.setAttribute('opacity', showSingleNet ? '0.6' : '0');
+      nodeSingle.g.setAttribute('aria-pressed', showSingleNet ? 'true' : 'false');
+      nodeSingle.sub.textContent = Math.round(singleProbeP * 100) + '%';
+
+      singleEdgeEls[0].style.display = showSingleNet ? '' : 'none';
+      singleEdgeEls[1].style.display = showSingleNet ? '' : 'none';
+      if (showSingleNet) {
+        styleEdge(singleEdgeEls[0], pos.temp.x, pos.temp.y, pos.single.x, pos.single.y, SINGLE.w1, true, pal);
+        styleEdge(singleEdgeEls[1], pos.cloud.x, pos.cloud.y, pos.single.x, pos.single.y, SINGLE.w2, true, pal);
+      }
+
+      nodeTemp.body.setAttribute('stroke', 'var(--nn-axis)');
+      nodeCloud.body.setAttribute('stroke', 'var(--nn-axis)');
+      nodeTemp.sub.style.display = netGeom.compact ? 'none' : '';
+      nodeCloud.sub.style.display = netGeom.compact ? 'none' : '';
+      nodeTemp.sub.textContent = probe.tx.toFixed(2);
+      nodeCloud.sub.textContent = probe.cy.toFixed(2);
+
+      // Controls sync
+      scrubber.value = currentT.toFixed(2);
+      timeLabel.textContent = currentT.toFixed(1) + ' / ' + DURATION.toFixed(1) + 's';
+      btnPlay.textContent = playing ? 'Pause' : (currentT >= DURATION - 0.001 ? 'Replay' : 'Play');
+      btnPrev.disabled = s.stepIndex === 0 && currentT <= 0.01 && !s.manualMode;
+      btnNext.disabled = s.stepIndex === STEPS.length - 1 && currentT >= DURATION - 0.01 && !s.manualMode;
+
+      if (document.activeElement !== stepSlider) {
+        stepSlider.value = String(s.histSnap.step);
+      }
+      stepVal.textContent = s.histSnap.step + ' / ' + TOTAL_STEPS;
+    }
+
+    // ------------------------------------------------------------------
+    // 10. Playback, neuron selection & draggable probe handlers
+    // ------------------------------------------------------------------
+    function stopPlayback() {
+      playing = false;
+      lastFrameTs = null;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function tick(ts) {
+      if (!playing) return;
+      if (lastFrameTs === null) lastFrameTs = ts;
+      var dt = Math.min(0.05, Math.max(0, (ts - lastFrameTs) / 1000));
+      lastFrameTs = ts;
+      var nextT = currentT + dt;
+      if (nextT >= DURATION) {
+        nextT = DURATION;
+        stopPlayback();
+        render(nextT);
+        return;
+      }
+      render(nextT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startPlayback() {
+      manualStep = null;
+      selectedNeuronOverride = null;
+      if (currentT >= DURATION - 0.001) currentT = 0;
+      playing = true;
+      lastFrameTs = null;
+      render(currentT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function togglePlay() {
+      if (playing) {
+        stopPlayback();
+        render(currentT);
+      } else {
+        startPlayback();
+      }
+    }
+
+    function jumpTo(targetT) {
+      stopPlayback();
+      manualStep = null;
+      selectedNeuronOverride = null;
+      render(clamp(targetT, 0, DURATION));
+    }
+
+    function stepDelta(dir) {
+      stopPlayback();
+      manualStep = null;
+      selectedNeuronOverride = null;
+      var found = findStep(currentT);
+      var targetIdx = clamp(found.index + dir, 0, STEPS.length - 1);
+      if (dir < 0 && currentT > STEPS[found.index].start + 0.35 && !isReducedMotion()) {
+        targetIdx = found.index;
+      }
+      var dest = isReducedMotion() ? (STEPS[targetIdx].end - 0.05) : STEPS[targetIdx].start;
+      render(dest);
+    }
+
+    function onSelectNeuron(id) {
+      stopPlayback();
+      if (id === 'single') {
+        manualStep = null;
+        selectedNeuronOverride = 'single';
+        render(STEPS[1].end - 0.05);
+        return;
+      }
+      if (lastRenderedState && lastRenderedState.mode === 'single') {
+        render(STEPS[5].end - 0.05);
+      }
+      selectedNeuronOverride = id;
+      render(currentT);
+    }
+
+    btnPlay.addEventListener('click', togglePlay);
+    btnPrev.addEventListener('click', function () { stepDelta(-1); });
+    btnNext.addEventListener('click', function () { stepDelta(1); });
+    btnRestart.addEventListener('click', function () {
+      manualStep = null;
+      selectedNeuronOverride = null;
+      if (isReducedMotion()) {
+        stopPlayback();
+        render(STEPS[0].end - 0.05);
+      } else {
+        currentT = 0;
+        startPlayback();
+      }
+    });
+
+    partBtn1.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[1].end - 0.05) : STEPS[0].start);
+    });
+    partBtn2.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[5].end - 0.05) : STEPS[2].start);
+    });
+    partBtn3.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[7].end - 0.05) : STEPS[6].start);
+    });
+
+    scrubber.addEventListener('input', function () {
+      jumpTo(parseFloat(scrubber.value) || 0);
+    });
+
+    stepSlider.addEventListener('input', function () {
+      stopPlayback();
+      manualStep = Number(stepSlider.value) || 0;
+      render(STEPS[6].start);
+    });
+
+    // Pointer dragging for test day probe dot
+    var draggingProbe = false;
+    function moveProbeFromEvent(e) {
+      var rect = svg.getBoundingClientRect();
+      var sx = e.clientX - rect.left;
+      var sy = e.clientY - rect.top;
+      probe.tx = invPx(sx);
+      probe.cy = invPy(sy);
+      probeUserTouched = true;
+      render(currentT);
+    }
+    probeGroup.addEventListener('pointerdown', function (e) {
+      draggingProbe = true;
+      probeGroup.classList.add('is-dragging');
+      if (probeGroup.setPointerCapture) probeGroup.setPointerCapture(e.pointerId);
+      stopPlayback();
+      moveProbeFromEvent(e);
+    });
+    probeGroup.addEventListener('pointermove', function (e) {
+      if (!draggingProbe) return;
+      moveProbeFromEvent(e);
+    });
+    function endProbeDrag() {
+      draggingProbe = false;
+      probeGroup.classList.remove('is-dragging');
+    }
+    probeGroup.addEventListener('pointerup', endProbeDrag);
+    probeGroup.addEventListener('pointercancel', endProbeDrag);
+    probeGroup.addEventListener('keydown', function (e) {
+      var delta = e.shiftKey ? 0.08 : 0.03;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); probe.tx = clamp(probe.tx - delta, 0, 1); probeUserTouched = true; render(currentT); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); probe.tx = clamp(probe.tx + delta, 0, 1); probeUserTouched = true; render(currentT); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); probe.cy = clamp(probe.cy + delta, 0, 1); probeUserTouched = true; render(currentT); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); probe.cy = clamp(probe.cy - delta, 0, 1); probeUserTouched = true; render(currentT); }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); stepDelta(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); stepDelta(-1); }
+      else if (e.code === 'Space' || e.key === ' ') {
+        if (tag === 'button' || tag === 'a') return;
+        e.preventDefault();
+        togglePlay();
+      }
+    });
+
+    window.addEventListener('learn:theme', function () {
+      lastCanvasSig = '';
+      render(currentT);
+    });
+    if (window.matchMedia) {
+      var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (darkMq.addEventListener) {
+        darkMq.addEventListener('change', function () {
+          lastCanvasSig = '';
+          render(currentT);
+        });
+      }
+    }
+
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () {
+        updateGeometry();
+        render(currentT);
+      });
+      ro.observe(svgBox);
+      ro.observe(netBox);
+    } else {
+      window.addEventListener('resize', function () {
+        updateGeometry();
+        render(currentT);
+      }, { passive: true });
+    }
+
+    // ------------------------------------------------------------------
+    // 11. Public deterministic test hook: window.mlTest
+    // ------------------------------------------------------------------
+    function buildSnapshot() {
+      var s = lastRenderedState || computeState(currentT, manualStep, selectedNeuronOverride, probeUserTouched);
+      var pf = forwardPoint(s.params, probe.tx, probe.cy);
+      return {
+        t: Number(s.t.toFixed(6)),
+        playing: playing,
+        reducedMotion: isReducedMotion(),
+        theme: getTheme(),
+        stepId: s.step.id,
+        stepIndex: s.stepIndex,
+        part: s.part,
+        phase: s.phase,
+        mode: s.mode,
+        caption: s.caption,
+        stock: STOCK,
+        seed: SEED,
+        ruleText: RULE_TEXT,
+        scaling: { tMin: T_MIN, tMax: T_MAX, cMin: C_MIN, cMax: C_MAX },
+        days: DAYS.map(function (d) {
+          return {
+            id: d.id, temp: d.temp, cups: d.cups, origSoldOut: d.origSoldOut,
+            flipped: d.flipped, soldOut: d.soldOut, weekend: d.weekend,
+            cloud: d.cloud, tx: d.tx, cy: d.cy
+          };
+        }),
+        single: {
+          w1: SINGLE.w1, w2: SINGLE.w2, b: SINGLE.b,
+          loss: SINGLE.loss, mistakes: SINGLE.mistakes,
+          accuracy: SINGLE.accuracy, preds: SINGLE.preds.slice()
+        },
+        trainStep: s.histSnap.step,
+        totalSteps: TOTAL_STEPS,
+        learningRate: LEARNING_RATE,
+        loss: s.loss,
+        mistakes: s.mistakes,
+        accuracy: s.accuracy,
+        preds: s.preds.slice(),
+        params: cloneParams(s.params),
+        history: HISTORY.map(function (h) {
+          return {
+            step: h.step, loss: h.loss, mistakes: h.mistakes,
+            accuracy: h.accuracy, params: cloneParams(h.params)
+          };
+        }),
+        selectedNeuron: s.selected,
+        probe: {
+          tx: probe.tx, cy: probe.cy, visible: s.showProbe,
+          h: pf.h.slice(), out: pf.p,
+          singleP: sigmoid(SINGLE.w1 * probe.tx + SINGLE.w2 * probe.cy + SINGLE.b)
+        },
+        formula: {
+          lhs: eqLhs.textContent,
+          rhs: eqRhs.textContent,
+          k0: valK0.textContent, v0: valV0.textContent,
+          k1: valK1.textContent, v1: valV1.textContent,
+          b: valB.textContent, out: valOut.textContent
+        },
+        geometry: {
+          plotX: geom.plotX, plotY: geom.plotY,
+          plotW: geom.plotW, plotH: geom.plotH,
+          svgW: geom.w, svgH: geom.h,
+          netW: netGeom.w, netH: netGeom.h
+        }
+      };
+    }
+
+    window.mlTest = {
+      duration: DURATION,
+      totalSteps: TOTAL_STEPS,
+      learningRate: LEARNING_RATE,
+      steps: STEPS.map(function (st) {
+        return { id: st.id, part: st.part, start: st.start, end: st.end, phase: st.phase };
+      }),
+      seek: function (t) {
+        stopPlayback();
+        manualStep = null;
+        selectedNeuronOverride = null;
+        render(clamp(Number(t) || 0, 0, DURATION));
+        return buildSnapshot();
+      },
+      setTrainStep: function (st) {
+        stopPlayback();
+        manualStep = clamp(Number(st) || 0, 0, TOTAL_STEPS);
+        render(STEPS[6].start);
+        return buildSnapshot();
+      },
+      selectNeuron: function (id) {
+        onSelectNeuron(id);
+        return buildSnapshot();
+      },
+      setProbe: function (tx, cy) {
+        stopPlayback();
+        probe.tx = clamp(Number(tx), 0, 1);
+        probe.cy = clamp(Number(cy), 0, 1);
+        probeUserTouched = true;
+        render(currentT);
+        return buildSnapshot();
+      },
+      forward: function (params, tx, cy) {
+        return forwardPoint(params, Number(tx), Number(cy));
+      },
+      snapshot: buildSnapshot
+    };
+
+    // ------------------------------------------------------------------
+    // 12. Initialize
+    // ------------------------------------------------------------------
+    updateGeometry();
+    if (isReducedMotion()) {
+      render(STEPS[0].end - 0.05);
+    } else {
+      render(0);
+      startPlayback();
+    }
+  })();
+  </script>
+</body>
+</html>
