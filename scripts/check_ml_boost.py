@@ -704,6 +704,8 @@ async def check_viewport_theme(
             ("fast_run", 32.0),
             ("explore", 37.0),
         ]
+        phone_stage_tops = []
+        phone_svg_tops = []
         for step_label, t in sample_times:
             await page.evaluate("(t) => window.mlTest.seek(t)", t)
             await page.wait_for_timeout(35)
@@ -713,9 +715,25 @@ async def check_viewport_theme(
                 errors.append(f"[{label} @ {step_label}] {item}")
             for item in await page.evaluate(CHECK_CONTRAST_JS):
                 errors.append(f"[{label} @ {step_label}] {item}")
-            if width == 390 and height == 844 and step_label in ("intro_flat", "r1_fit", "explore"):
-                for item in await page.evaluate(CHECK_PHONE_STAGE_FILL_JS):
-                    errors.append(f"[{label} @ {step_label}] {item}")
+            if width == 390 and height == 844:
+                tops = await page.evaluate(
+                    """() => ({
+                      stageTop: document.querySelector('.mlm-stage').getBoundingClientRect().top,
+                      svgTop: document.getElementById('svg-box').getBoundingClientRect().top,
+                    })"""
+                )
+                phone_stage_tops.append(tops["stageTop"])
+                phone_svg_tops.append(tops["svgTop"])
+                if step_label in ("intro_flat", "r1_fit", "explore"):
+                    for item in await page.evaluate(CHECK_PHONE_STAGE_FILL_JS):
+                        errors.append(f"[{label} @ {step_label}] {item}")
+        if width == 390 and height == 844 and phone_stage_tops:
+            stage_drift = max(phone_stage_tops) - min(phone_stage_tops)
+            svg_drift = max(phone_svg_tops) - min(phone_svg_tops)
+            if stage_drift > 1.5:
+                errors.append(f"[{label}] phone layout jump: .mlm-stage top shifted by {stage_drift:.1f}px across steps")
+            if svg_drift > 1.5:
+                errors.append(f"[{label}] phone layout jump: #svg-box top shifted by {svg_drift:.1f}px across steps")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:
@@ -856,9 +874,22 @@ async def check_math_and_controls(
                   const rs = document.getElementById('round-slider');
                   rs.value = String(rVal);
                   rs.dispatchEvent(new Event('input', { bubbles: true }));
+                  const topBars = Array.from(document.querySelectorAll('#top-bars-layer line.top-bar'));
+                  const botBars = Array.from(document.querySelectorAll('#bot-bars-layer line.bot-bar'));
+                  const barSignMismatches = [];
+                  for (let i = 0; i < Math.min(topBars.length, botBars.length); i++) {
+                    const tc = topBars[i].getAttribute('stroke');
+                    const bc = botBars[i].getAttribute('stroke');
+                    if (tc !== bc) barSignMismatches.push({ i, tc, bc });
+                  }
                   return {
                     snap: window.mlTest.snapshot(),
                     roundTxt: (document.getElementById('round-val').textContent || '').trim(),
+                    topNote: (document.getElementById('top-note').textContent || '').trim(),
+                    botTitle: (document.getElementById('bot-title').textContent || '').trim(),
+                    botNote: (document.getElementById('bot-note').textContent || '').trim(),
+                    stumpOpacity: parseFloat(getComputedStyle(document.getElementById('stump-layer')).opacity || '0'),
+                    barSignMismatches,
                     formulaTxt: (document.getElementById('formula-display').textContent || '').replace(/\\s+/g, ' ').trim(),
                   };
                 }""",
@@ -868,11 +899,145 @@ async def check_math_and_controls(
                 errors.append(f"[{label}] round slider did not set round={r_val}: got {res['snap']['round']}")
             if not res["roundTxt"].startswith(f"{r_val} /"):
                 errors.append(f"[{label}] unexpected round label for r={r_val}: {res['roundTxt']!r}")
+            if "Round " in res["topNote"]:
+                errors.append(f"[{label}] duplicate 'Round ' readout in top-note at r={r_val}: {res['topNote']!r}")
+            if res["botTitle"] != f"Leftover misses (after R{r_val})":
+                errors.append(f"[{label}] unexpected bot-title at r={r_val}: {res['botTitle']!r}")
+            if res["stumpOpacity"] > 0.05:
+                errors.append(f"[{label}] expected stump-layer faded out at manual r={r_val}, opacity={res['stumpOpacity']}")
+            if res["barSignMismatches"]:
+                errors.append(f"[{label}] top/bottom bar color flip at manual r={r_val}: {res['barSignMismatches'][:3]}")
             if "new guess = old guess + 0.5" not in res["formulaTxt"] or "small tree" not in res["formulaTxt"]:
                 errors.append(f"[{label}] unexpected formula text: {res['formulaTxt']!r}")
             pv = res["snap"]["probeValues"]
             if abs((float(pv["oldGuess"]) + 0.5 * float(pv["treeVal"])) - float(pv["newGuess"])) > 1e-9:
                 errors.append(f"[{label}] formula values inconsistent at r={r_val}: {pv}")
+
+        # 5) Verify cut-label rounding on every round 1..30 against every 0.2C slider stop
+        for r_val in range(1, 31):
+            note = await page.evaluate(
+                """(rVal) => {
+                  window.mlTest.setRound(rVal);
+                  return (document.getElementById('bot-note').textContent || '').trim();
+                }""",
+                r_val,
+            )
+            m_cut = re.search(r"([\d.]+)\u00b0", note)
+            if not m_cut:
+                errors.append(f"[{label}] missing cut temperature in bot-note at r={r_val}: {note!r}")
+                continue
+            shown = float(m_cut.group(1))
+            exact = float(rounds[r_val]["threshold"])
+            if abs(shown - round(exact, 2)) > 1e-9:
+                errors.append(f"[{label}] cut label mismatch at r={r_val}: shown={m_cut.group(1)} exact={exact}")
+            for stop_i in range(0, 111):
+                stop_t = round(14.0 + 0.2 * stop_i, 1)
+                if (stop_t <= shown) != (stop_t <= exact):
+                    errors.append(
+                        f"[{label}] cut label <= disagrees with exact threshold at r={r_val}, temp={stop_t:.1f}: "
+                        f"shown={m_cut.group(1)} exact={exact}"
+                    )
+
+        # 6) Verify wording, legend swatches, fit/slice/shrink sync, faint probe, and independent pill clearance
+        wording = await page.evaluate(
+            """() => {
+              const meterLbl = (document.querySelector('.mlm-meter-label').textContent || '').trim();
+              const hasSolidSwatch = Boolean(document.querySelector('.mlm-legend .mlm-legend-solid'));
+              const hasDashedSwatch = Boolean(document.querySelector('.mlm-legend .mlm-legend-dashed'));
+              const s1 = window.mlTest.seek(1.0);
+              const s2 = window.mlTest.seek(4.5);
+              const botPrompt2 = (document.getElementById('bot-prompt-text').textContent || '').trim();
+              const s4 = window.mlTest.seek(10.2);
+              const s4RoundVal = (document.getElementById('round-val').textContent || '').trim();
+              const s4TopNote = (document.getElementById('top-note').textContent || '').trim();
+              const s4BotNote = (document.getElementById('bot-note').textContent || '').trim();
+              const s4Badge = (document.getElementById('probe-badge-text').textContent || '').trim();
+              const s5 = window.mlTest.seek(13.0);
+              const s5BotNote = (document.getElementById('bot-note').textContent || '').trim();
+              const s6 = window.mlTest.seek(15.8);
+              const s6StumpOp = parseFloat(getComputedStyle(document.getElementById('stump-layer')).opacity || '0');
+              const s6BotTitle = (document.getElementById('bot-title').textContent || '').trim();
+              const s7 = window.mlTest.seek(18.8);
+              const s7RoundVal = (document.getElementById('round-val').textContent || '').trim();
+              const s7TopNote = (document.getElementById('top-note').textContent || '').trim();
+              const s9 = window.mlTest.seek(24.8);
+              const s9RoundVal = (document.getElementById('round-val').textContent || '').trim();
+              const s9TopNote = (document.getElementById('top-note').textContent || '').trim();
+              const s11 = window.mlTest.seek(32.0);
+              const s11StumpOp = parseFloat(getComputedStyle(document.getElementById('stump-layer')).opacity || '0');
+              const s12 = window.mlTest.seek(37.0);
+              const s12TopNote = (document.getElementById('top-note').textContent || '').trim();
+              const s12StumpOp = parseFloat(getComputedStyle(document.getElementById('stump-layer')).opacity || '0');
+              return {
+                meterLbl, hasSolidSwatch, hasDashedSwatch,
+                c1: s1.caption, botPrompt2, c4: s4.caption, c5: s5.caption, c12: s12.caption,
+                s4, s4RoundVal, s4TopNote, s4BotNote, s4Badge,
+                s5, s5BotNote, s6, s6StumpOp, s6BotTitle,
+                s7, s7RoundVal, s7TopNote, s9, s9RoundVal, s9TopNote,
+                s11StumpOp, s12TopNote, s12StumpOp,
+              };
+            }"""
+        )
+        if wording["meterLbl"] != "Squared miss":
+            errors.append(f"[{label}] expected meter label 'Squared miss', got {wording['meterLbl']!r}")
+        if not wording["hasSolidSwatch"] or not wording["hasDashedSwatch"]:
+            errors.append(f"[{label}] legend must distinguish solid Guess and dashed Full tree swatches")
+        if wording["c1"] != "Start with one flat guess: the average, 61.5 cups.":
+            errors.append(f"[{label}] unexpected Step 1 caption: {wording['c1']!r}")
+        if "gradient step" not in wording["botPrompt2"].lower():
+            errors.append(f"[{label}] Step 2 should tie gradient to the bars: got {wording['botPrompt2']!r}")
+        if wording["c4"] != "Find one yes/no temp cut that best splits the miss bars.":
+            errors.append(f"[{label}] unexpected Step 4 caption: {wording['c4']!r}")
+        if wording["c5"] != "Take half (0.5) so we don't overshoot; add it to the line.":
+            errors.append(f"[{label}] unexpected Step 5 caption: {wording['c5']!r}")
+        if not wording["c12"].startswith("Round 30 hugs noise too\u2014try 6\u201312."):
+            errors.append(f"[{label}] unexpected Step 12 caption: {wording['c12']!r}")
+        if wording["s4"]["formula"]["tempText"] != "29.0\u00b0C":
+            errors.append(f"[{label}] expected val-temp '29.0°C', got {wording['s4']['formula']['tempText']!r}")
+        for key, exp_slider in (("s4", 0), ("s7", 1), ("s9", 2)):
+            st = wording[key]
+            if int(st["sliderRound"]) != exp_slider or not wording[f"{key}RoundVal"].startswith(f"{exp_slider} /"):
+                errors.append(f"[{label}] {key} sliderRound expected {exp_slider}, got {st['sliderRound']} / {wording[f'{key}RoundVal']!r}")
+            if "Round " in wording[f"{key}TopNote"]:
+                errors.append(f"[{label}] {key} top-note should drop 'Round r / 30': got {wording[f'{key}TopNote']!r}")
+            if st["formula"]["treeKeyText"] != "tree":
+                errors.append(f"[{label}] {key} should show full 'tree' chip until slice step, got {st['formula']['treeKeyText']!r}")
+            if not st["probeVisible"] or st["probeFull"]:
+                errors.append(f"[{label}] {key} should show faint guide probe (visible=True, full=False)")
+        if wording["s4Badge"] != "":
+            errors.append(f"[{label}] Step 4 faint probe should not show text badge, got {wording['s4Badge']!r}")
+        if not wording["s4BotNote"].startswith("cut \u2264 "):
+            errors.append(f"[{label}] Step 4 bot-note should show 'cut ≤ …°?', got {wording['s4BotNote']!r}")
+        if wording["s5"]["formula"]["treeKeyText"] != "0.5\u00d7tree":
+            errors.append(f"[{label}] Step 5 should switch chip to '0.5×tree', got {wording['s5']['formula']['treeKeyText']!r}")
+        if "Tree slice" not in wording["s5BotNote"]:
+            errors.append(f"[{label}] Step 5 bot-note should include 'Tree slice', got {wording['s5BotNote']!r}")
+        if wording["s6StumpOp"] > 0.05:
+            errors.append(f"[{label}] Step 6 should fade stumpLayer out as shrink completes, opacity={wording['s6StumpOp']}")
+        if wording["s6BotTitle"] != "Leftover misses (after R1)":
+            errors.append(f"[{label}] Step 6 bot-title expected 'Leftover misses (after R1)', got {wording['s6BotTitle']!r}")
+        if wording["s11StumpOp"] > 0.05 or wording["s12StumpOp"] > 0.05:
+            errors.append(f"[{label}] fast_run/explore should keep finished stump faded out")
+        if "Round " in wording["s12TopNote"]:
+            errors.append(f"[{label}] explore top-note should drop 'Round r / 30': got {wording['s12TopNote']!r}")
+
+        # Verify independent pill visibility when probe sits inside one stump half
+        pill_ind = await page.evaluate(
+            """() => {
+              window.mlTest.setTemp(18.0);
+              window.mlTest.seek(10.2);
+              const lVis1 = getComputedStyle(document.getElementById('stump-left-text')).visibility === 'visible';
+              const rVis1 = getComputedStyle(document.getElementById('stump-right-text')).visibility === 'visible';
+              window.mlTest.setTemp(31.0);
+              window.mlTest.seek(10.2);
+              const lVis2 = getComputedStyle(document.getElementById('stump-left-text')).visibility === 'visible';
+              const rVis2 = getComputedStyle(document.getElementById('stump-right-text')).visibility === 'visible';
+              window.mlTest.setTemp(29.0);
+              return { lVis1, rVis1, lVis2, rVis2 };
+            }"""
+        )
+        if not pill_ind["rVis1"] or not pill_ind["lVis2"]:
+            errors.append(f"[{label}] stump pills not checked independently under probe: {pill_ind}")
 
         for t_val in (16.0, 25.4, 29.0, 34.0):
             res = await page.evaluate(

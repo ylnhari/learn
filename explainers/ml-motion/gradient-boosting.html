@@ -396,12 +396,20 @@
       background: var(--mlb-neg);
     }
 
-    .mlm-legend-dash {
+    .mlm-legend-solid {
       display: inline-block;
-      width: 13px;
+      width: 14px;
       height: 3px;
       border-radius: 2px;
       background: var(--site-accent);
+      flex-shrink: 0;
+    }
+
+    .mlm-legend-dashed {
+      display: inline-block;
+      width: 14px;
+      height: 0;
+      border-top: 2px dashed var(--mlb-tree);
       flex-shrink: 0;
     }
 
@@ -607,12 +615,20 @@
         font-size: 11px;
       }
       .mlm-caption-row {
-        min-height: 22px;
-        gap: 2px 8px;
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        min-height: 40px;
+        gap: 0 8px;
       }
       .mlm-caption {
+        flex: 1 1 auto;
+        min-width: 0;
         font-size: 13.5px;
         line-height: 1.3;
+      }
+      .mlm-step-meta {
+        flex-shrink: 0;
+        padding-top: 2px;
       }
       .mlm-stage-top {
         padding: 5px 10px;
@@ -620,16 +636,25 @@
         gap: 4px 8px;
       }
       .mlm-meter-wrap {
-        flex: 1 1 auto;
+        flex: 1 1 100%;
         gap: 6px;
+      }
+      .mlm-meter-track {
+        max-width: none;
       }
       .mlm-meter-label,
       .mlm-meter-num {
         font-size: 11px;
       }
+      .mlm-meter-num {
+        min-width: 46px;
+        text-align: right;
+      }
       .mlm-legend {
+        flex: 1 1 100%;
+        width: 100%;
         margin-left: 0;
-        gap: 4px 9px;
+        gap: 4px 10px;
       }
       .mlm-svg-box {
         height: 366px;
@@ -702,22 +727,22 @@
         <span class="mlm-eq-tree">small tree</span>
       </div>
       <div class="mlm-vals" id="formula-vals" aria-live="off">
-        <span class="mlm-val-chip"><span class="mlm-val-k-meta" id="val-round">R0</span><span class="mlm-val-num" id="val-temp">29&deg;C</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k-meta" id="val-round">R0</span><span class="mlm-val-num" id="val-temp">29.0&deg;C</span></span>
         <span class="mlm-val-chip"><span class="mlm-val-k-old">old</span><span class="mlm-val-num" id="val-old">61.5</span></span>
-        <span class="mlm-val-chip"><span class="mlm-val-k-tree">0.5&times;tree</span><span class="mlm-val-num" id="val-tree">+0.0</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k-tree" id="val-tree-key">0.5&times;tree</span><span class="mlm-val-num" id="val-tree">+0.0</span></span>
         <span class="mlm-val-chip is-answer"><span class="mlm-val-k-new">new</span><span>=</span><span class="mlm-val-num" id="val-new">61.5</span></span>
       </div>
     </section>
 
     <div class="mlm-caption-row">
-      <p class="mlm-caption" id="caption" aria-live="polite">A forest votes side by side. Boosting starts flat at 61.5 cups.</p>
+      <p class="mlm-caption" id="caption" aria-live="polite">Start with one flat guess: the average, 61.5 cups.</p>
       <span class="mlm-step-meta" id="step-meta">Step 1/12</span>
     </div>
 
     <section class="mlm-stage" aria-label="Gradient boosting step-by-step chart">
       <div class="mlm-stage-top">
         <div class="mlm-meter-wrap">
-          <span class="mlm-meter-label">Total miss</span>
+          <span class="mlm-meter-label">Squared miss</span>
           <div class="mlm-meter-track" role="progressbar" aria-label="Total squared miss" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="miss-bar">
             <div class="mlm-meter-fill" id="miss-fill"></div>
           </div>
@@ -726,7 +751,8 @@
         <div class="mlm-legend" aria-hidden="true">
           <span class="mlm-legend-item is-pos"><span class="mlm-legend-bar"></span>Too low</span>
           <span class="mlm-legend-item is-neg"><span class="mlm-legend-bar is-neg"></span>Too high</span>
-          <span class="mlm-legend-item is-line"><span class="mlm-legend-dash"></span>Guess</span>
+          <span class="mlm-legend-item is-line"><span class="mlm-legend-solid"></span>Guess</span>
+          <span class="mlm-legend-item is-line"><span class="mlm-legend-dashed"></span>Full tree</span>
         </div>
       </div>
       <div class="mlm-svg-box" id="svg-box">
@@ -751,13 +777,13 @@
 
       <div class="mlm-try-row" id="try-row">
         <div class="mlm-slider-group">
-          <label class="mlm-try-label" for="round-slider">Rounds</label>
-          <input class="mlm-range" id="round-slider" type="range" min="0" max="30" step="1" value="0">
+          <label class="mlm-try-label" for="round-slider" title="Choose how many trees to add (0 to 30)">Rounds</label>
+          <input class="mlm-range" id="round-slider" type="range" min="0" max="30" step="1" value="0" aria-label="Boosting rounds">
           <span class="mlm-slider-val" id="round-val">0 / 30</span>
         </div>
         <div class="mlm-slider-group">
-          <label class="mlm-try-label" for="temp-slider">Temp</label>
-          <input class="mlm-range" id="temp-slider" type="range" min="14" max="36" step="0.2" value="29">
+          <label class="mlm-try-label" for="temp-slider" title="Move the vertical temperature probe line">Temp</label>
+          <input class="mlm-range" id="temp-slider" type="range" min="14" max="36" step="0.2" value="29" aria-label="Probe temperature">
           <span class="mlm-slider-val" id="temp-val">29.0&deg;C</span>
         </div>
       </div>
@@ -994,18 +1020,18 @@
     // 3. Timeline (12 short plain steps, pure function of t)
     // ------------------------------------------------------------------
     var STEPS = [
-      { id: 'intro_flat', part: 1, start: 0.0,  end: 3.0,  caption: 'A forest votes side by side. Boosting starts flat at 61.5 cups.' },
+      { id: 'intro_flat', part: 1, start: 0.0,  end: 3.0,  caption: 'Start with one flat guess: the average, 61.5 cups.' },
       { id: 'r1_bars',    part: 1, start: 3.0,  end: 5.5,  caption: 'Each bar shows how far a day missed the flat guess.' },
       { id: 'r1_drop',    part: 1, start: 5.5,  end: 8.0,  caption: 'Drop those bars into their own small chart.' },
-      { id: 'r1_fit',     part: 1, start: 8.0,  end: 11.0, caption: 'Fit one tiny tree to the bars by least squared error.' },
-      { id: 'r1_slice',   part: 1, start: 11.0, end: 14.0, caption: 'Add half of it (0.5) to the line. It becomes a step.' },
+      { id: 'r1_fit',     part: 1, start: 8.0,  end: 11.0, caption: 'Find one yes/no temp cut that best splits the miss bars.' },
+      { id: 'r1_slice',   part: 1, start: 11.0, end: 14.0, caption: "Take half (0.5) so we don't overshoot; add it to the line." },
       { id: 'r1_shrink',  part: 1, start: 14.0, end: 16.5, caption: 'The miss bars shrink. Round 1 is done.' },
       { id: 'r2_fit',     part: 2, start: 16.5, end: 19.5, caption: 'Round 2: fit a new tiny tree to what is still wrong.' },
       { id: 'r2_add',     part: 2, start: 19.5, end: 22.5, caption: 'Add 0.5 of tree 2. The step splits and bars shrink.' },
       { id: 'r3_fit',     part: 2, start: 22.5, end: 25.5, caption: 'Round 3: fix the leftover misses with one more cut.' },
       { id: 'r3_add',     part: 2, start: 25.5, end: 28.5, caption: 'Add 0.5 of tree 3. The steps hug the dots closer.' },
       { id: 'fast_run',   part: 3, start: 28.5, end: 35.5, caption: 'Rounds 4 to 30: repeat fast. Watch the miss meter drop.' },
-      { id: 'explore',    part: 3, start: 35.5, end: 38.0, caption: 'Drag Rounds or Temp to check any step live.' }
+      { id: 'explore',    part: 3, start: 35.5, end: 38.0, caption: 'Round 30 hugs noise too\u2014try 6\u201312. Drag Rounds or Temp.' }
     ];
     var DURATION = STEPS[STEPS.length - 1].end; // 38.0
 
@@ -1065,7 +1091,12 @@
     }
 
     function fmtCut(val) {
-      return (Math.floor(val * 10 + 0.5 + 1e-9) / 10).toFixed(1);
+      var rounded2 = Math.round(val * 100) / 100;
+      var tenths = rounded2 * 10;
+      if (Math.abs(tenths - Math.round(tenths)) < 1e-6) {
+        return (Math.round(tenths) / 10).toFixed(1);
+      }
+      return rounded2.toFixed(2);
     }
 
     function fmtSSE(val) {
@@ -1112,23 +1143,26 @@
             : ('Round ' + ur + ': add 0.5 of tree ' + ur + ' to cut remaining misses.'),
           manualRound: true,
           activeRound: ur,
-          displayRound: ur,
+          sliderRound: ur,
+          barBaseRound: ur,
+          isFitStep: false,
           blendAdd: ur === 0 ? 0 : 1,
           dotsAlpha: 1,
           lineAlpha: 1,
           topBarsAlpha: 1,
-          topBarUseNew: true,
           dropU: 1,
           botBarsAlpha: 1,
-          botBarShrinkU: 0,
+          botBarShrinkU: ur > 0 ? 1 : 0,
           botBarUseRound: ur,
           botPromptAlpha: 0,
-          stumpAlpha: ur > 0 ? 1 : 0,
+          botPromptText: 'Miss bars drop here next',
+          stumpAlpha: 0,
           sliceU: ur > 0 ? 1 : 0,
-          botRightNote: ur > 0 ? ('cut \u2264 ' + fmtCut(urec.threshold) + '\u00b0?') : 'initial bars',
-          topRightNote: ur === 0 ? 'Flat avg: 61.5' : ('Round ' + ur + ' of 30'),
+          botRightNote: ur > 0 ? ('last cut ' + fmtCut(urec.threshold) + '\u00b0') : '',
+          topRightNote: ur === 0 ? 'Flat avg: 61.5' : ('Base + ' + ur + (ur === 1 ? ' tree' : ' trees')),
           sse: urec.newSSE,
           probeVisible: true,
+          probeFull: true,
           probeTemp: probeTemp,
           oldGuess: oldG,
           treeVal: treeV,
@@ -1139,23 +1173,26 @@
 
       // Timeline-driven state
       var activeRound = 0;
-      var displayRound = 0;
+      var sliderRound = 0;
+      var barBaseRound = 0;
+      var isFitStep = false;
       var blendAdd = 0;
       var dotsAlpha = 1;
       var lineAlpha = 1;
       var topBarsAlpha = 0;
-      var topBarUseNew = false;
       var dropU = 0;
       var botBarsAlpha = 0;
       var botBarShrinkU = 0;
       var botBarUseRound = 0;
       var botPromptAlpha = 0;
+      var botPromptLabel = 'Miss bars drop here next';
       var stumpAlpha = 0;
       var sliceU = 0;
       var botRightNote = '';
       var topRightNote = 'Flat avg: 61.5';
       var sse = SSE_START;
       var probeVisible = false;
+      var probeFull = false;
 
       if (t < 3.0) {
         // Step 1: intro_flat
@@ -1163,14 +1200,17 @@
         lineAlpha = easeOutCubic(progress(t, 0.7, 1.9));
         botPromptAlpha = easeOutCubic(progress(t, 0.5, 1.2));
         activeRound = 0;
-        displayRound = 0;
+        sliderRound = 0;
+        barBaseRound = 0;
         sse = SSE_START;
       } else if (t < 5.5) {
         // Step 2: r1_bars
         topBarsAlpha = easeOutCubic(progress(t, 3.0, 4.3));
         botPromptAlpha = 1;
+        botPromptLabel = 'These bars are the gradient step';
         activeRound = 0;
-        displayRound = 0;
+        sliderRound = 0;
+        barBaseRound = 0;
         sse = SSE_START;
       } else if (t < 8.0) {
         // Step 3: r1_drop
@@ -1180,7 +1220,8 @@
         botPromptAlpha = 1 - easeOutCubic(progress(t, 5.5, 6.2));
         botRightNote = dropU > 0.65 ? '40 miss bars' : '';
         activeRound = 0;
-        displayRound = 0;
+        sliderRound = 0;
+        barBaseRound = 0;
         sse = SSE_START;
       } else if (t < 11.0) {
         // Step 4: r1_fit
@@ -1191,10 +1232,13 @@
         stumpAlpha = easeOutCubic(progress(t, 8.2, 9.7));
         sliceU = 0;
         activeRound = 1;
-        displayRound = 0;
-        topRightNote = 'Round 1 / 30';
+        sliderRound = 0;
+        barBaseRound = 0;
+        isFitStep = true;
+        topRightNote = 'Flat avg \u00b7 next T1';
         botRightNote = 'cut \u2264 ' + fmtCut(ROUNDS[1].threshold) + '\u00b0?';
         sse = SSE_START;
+        probeVisible = true;
       } else if (t < 14.0) {
         // Step 5: r1_slice
         topBarsAlpha = 1;
@@ -1205,30 +1249,32 @@
         sliceU = easeInOutCubic(progress(t, 11.2, 12.6));
         blendAdd = easeInOutCubic(progress(t, 11.9, 13.5));
         activeRound = 1;
-        displayRound = 1;
-        topRightNote = 'Round 1 / 30';
-        botRightNote = '0.5\u00d7 slice added';
+        sliderRound = 1;
+        barBaseRound = 0;
+        topRightNote = 'Base + 1 tree';
+        botRightNote = '__SLICE__';
         sse = lerp(ROUNDS[1].oldSSE, ROUNDS[1].newSSE, blendAdd);
+        probeVisible = true;
       } else if (t < 16.5) {
         // Step 6: r1_shrink
         topBarsAlpha = 1;
-        topBarUseNew = true;
         dropU = 1;
         botBarsAlpha = 1;
         botBarUseRound = 1;
-        stumpAlpha = 1;
         sliceU = 1;
         blendAdd = 1;
         botBarShrinkU = easeInOutCubic(progress(t, 14.2, 15.8));
+        stumpAlpha = 1 - botBarShrinkU;
         activeRound = 1;
-        displayRound = 1;
-        topRightNote = 'Round 1 / 30';
+        sliderRound = 1;
+        barBaseRound = botBarShrinkU >= 0.5 ? 1 : 0;
+        topRightNote = 'Base + 1 tree';
         botRightNote = 'bars shrink';
         sse = ROUNDS[1].newSSE;
+        probeVisible = true;
       } else if (t < 19.5) {
         // Step 7: r2_fit
         topBarsAlpha = 1;
-        topBarUseNew = false;
         dropU = 1;
         botBarsAlpha = 1;
         botBarUseRound = 2;
@@ -1236,26 +1282,30 @@
         sliceU = 0;
         blendAdd = 0;
         activeRound = 2;
-        displayRound = 1;
-        topRightNote = 'Round 2 / 30';
+        sliderRound = 1;
+        barBaseRound = 1;
+        isFitStep = true;
+        topRightNote = 'After R1 \u00b7 next T2';
         botRightNote = 'cut \u2264 ' + fmtCut(ROUNDS[2].threshold) + '\u00b0?';
         sse = ROUNDS[2].oldSSE;
+        probeVisible = true;
       } else if (t < 22.5) {
         // Step 8: r2_add
         topBarsAlpha = 1;
         dropU = 1;
         botBarsAlpha = 1;
         botBarUseRound = 2;
-        stumpAlpha = 1;
         sliceU = easeInOutCubic(progress(t, 19.6, 20.6));
         blendAdd = easeInOutCubic(progress(t, 20.0, 21.3));
-        topBarUseNew = blendAdd >= 0.99;
         botBarShrinkU = easeInOutCubic(progress(t, 21.0, 22.2));
+        stumpAlpha = 1 - botBarShrinkU;
         activeRound = 2;
-        displayRound = 2;
-        topRightNote = 'Round 2 / 30';
-        botRightNote = blendAdd > 0.7 ? 'bars shrink' : '0.5\u00d7 slice added';
+        sliderRound = 2;
+        barBaseRound = botBarShrinkU >= 0.5 ? 2 : 1;
+        topRightNote = 'Base + 2 trees';
+        botRightNote = botBarShrinkU > 0.25 ? 'bars shrink' : '__SLICE__';
         sse = lerp(ROUNDS[2].oldSSE, ROUNDS[2].newSSE, blendAdd);
+        probeVisible = true;
       } else if (t < 25.5) {
         // Step 9: r3_fit
         topBarsAlpha = 1;
@@ -1266,65 +1316,72 @@
         sliceU = 0;
         blendAdd = 0;
         activeRound = 3;
-        displayRound = 2;
-        topRightNote = 'Round 3 / 30';
+        sliderRound = 2;
+        barBaseRound = 2;
+        isFitStep = true;
+        topRightNote = 'After R2 \u00b7 next T3';
         botRightNote = 'cut \u2264 ' + fmtCut(ROUNDS[3].threshold) + '\u00b0?';
         sse = ROUNDS[3].oldSSE;
+        probeVisible = true;
       } else if (t < 28.5) {
         // Step 10: r3_add
         topBarsAlpha = 1;
         dropU = 1;
         botBarsAlpha = 1;
         botBarUseRound = 3;
-        stumpAlpha = 1;
         sliceU = easeInOutCubic(progress(t, 25.6, 26.6));
         blendAdd = easeInOutCubic(progress(t, 26.0, 27.3));
-        topBarUseNew = blendAdd >= 0.99;
         botBarShrinkU = easeInOutCubic(progress(t, 27.0, 28.2));
+        stumpAlpha = 1 - botBarShrinkU;
         activeRound = 3;
-        displayRound = 3;
-        topRightNote = 'Round 3 / 30';
-        botRightNote = blendAdd > 0.7 ? 'bars shrink' : '0.5\u00d7 slice added';
+        sliderRound = 3;
+        barBaseRound = botBarShrinkU >= 0.5 ? 3 : 2;
+        topRightNote = 'Base + 3 trees';
+        botRightNote = botBarShrinkU > 0.25 ? 'bars shrink' : '__SLICE__';
         sse = lerp(ROUNDS[3].oldSSE, ROUNDS[3].newSSE, blendAdd);
+        probeVisible = true;
       } else if (t < 35.5) {
         // Step 11: fast_run (rounds 4 -> 30)
         var uFast = progress(t, 28.5, 35.3);
         var fastR = clampInt(3 + Math.floor(uFast * (MAX_ROUNDS - 3) + 1e-6), 3, MAX_ROUNDS);
         topBarsAlpha = 1;
-        topBarUseNew = true;
         dropU = 1;
         botBarsAlpha = 1;
         botBarUseRound = fastR;
-        stumpAlpha = 1;
+        stumpAlpha = 0;
         sliceU = 1;
         blendAdd = 1;
-        botBarShrinkU = 0;
+        botBarShrinkU = 1;
         activeRound = fastR;
-        displayRound = fastR;
-        topRightNote = 'Round ' + fastR + ' / 30';
-        botRightNote = 'cut \u2264 ' + fmtCut(ROUNDS[fastR].threshold) + '\u00b0?';
+        sliderRound = fastR;
+        barBaseRound = fastR;
+        topRightNote = 'Base + ' + fastR + ' trees';
+        botRightNote = 'last cut ' + fmtCut(ROUNDS[fastR].threshold) + '\u00b0';
         sse = ROUNDS[fastR].newSSE;
+        probeVisible = true;
       } else {
         // Step 12: explore
         topBarsAlpha = 1;
-        topBarUseNew = true;
         dropU = 1;
         botBarsAlpha = 1;
         botBarUseRound = MAX_ROUNDS;
-        stumpAlpha = 1;
+        stumpAlpha = 0;
         sliceU = 1;
         blendAdd = 1;
-        botBarShrinkU = 0;
+        botBarShrinkU = 1;
         activeRound = MAX_ROUNDS;
-        displayRound = MAX_ROUNDS;
-        topRightNote = 'Round 30 / 30';
-        botRightNote = 'cut \u2264 ' + fmtCut(ROUNDS[MAX_ROUNDS].threshold) + '\u00b0?';
+        sliderRound = MAX_ROUNDS;
+        barBaseRound = MAX_ROUNDS;
+        topRightNote = 'Base + 30 trees';
+        botRightNote = 'last cut ' + fmtCut(ROUNDS[MAX_ROUNDS].threshold) + '\u00b0';
         sse = ROUNDS[MAX_ROUNDS].newSSE;
         probeVisible = true;
+        probeFull = true;
       }
 
       if (userTemp !== null) {
         probeVisible = true;
+        probeFull = true;
       }
 
       var oldGuess = activeRound === 0 ? BASE_PRED : evalModelAtRound(activeRound - 1, probeTemp);
@@ -1340,23 +1397,26 @@
         caption: step.caption,
         manualRound: false,
         activeRound: activeRound,
-        displayRound: displayRound,
+        sliderRound: sliderRound,
+        barBaseRound: barBaseRound,
+        isFitStep: isFitStep,
         blendAdd: blendAdd,
         dotsAlpha: dotsAlpha,
         lineAlpha: lineAlpha,
         topBarsAlpha: topBarsAlpha,
-        topBarUseNew: topBarUseNew,
         dropU: dropU,
         botBarsAlpha: botBarsAlpha,
         botBarShrinkU: botBarShrinkU,
         botBarUseRound: botBarUseRound,
         botPromptAlpha: botPromptAlpha,
+        botPromptText: botPromptLabel,
         stumpAlpha: stumpAlpha,
         sliceU: sliceU,
         botRightNote: botRightNote,
         topRightNote: topRightNote,
         sse: sse,
         probeVisible: probeVisible,
+        probeFull: probeFull,
         probeTemp: probeTemp,
         oldGuess: oldGuess,
         treeVal: treeVal,
@@ -1387,6 +1447,7 @@
     var valRound = document.getElementById('val-round');
     var valTemp = document.getElementById('val-temp');
     var valOld = document.getElementById('val-old');
+    var valTreeKey = document.getElementById('val-tree-key');
     var valTree = document.getElementById('val-tree');
     var valNew = document.getElementById('val-new');
 
@@ -1449,7 +1510,7 @@
       fill: 'var(--site-ink)',
       'text-anchor': 'start'
     }, axesLayer);
-    botTitle.textContent = 'Misses (bars)';
+    botTitle.textContent = 'Leftover misses (after R0)';
 
     var botNote = svgEl('text', {
       id: 'bot-note',
@@ -1871,7 +1932,7 @@
       }
 
       // Bottom prompt pill centered nicely on baseline
-      var pw = compact ? 156 : 180;
+      var pw = compact ? 196 : 216;
       var ph = 24;
       var pcx = geom.padL + geom.plotW / 2;
       var pcy = pyBot(0);
@@ -1918,22 +1979,55 @@
       return val >= 0 ? 'var(--mlb-pos)' : 'var(--mlb-neg)';
     }
 
+    function pickPillX(lo, hi, pillW, probeX, hasProbe) {
+      var minMargin = 4;
+      var probeGap = 8;
+      var usableLo = lo + minMargin;
+      var usableHi = hi - minMargin;
+      if (usableHi - usableLo < pillW) return null;
+      var center = (usableLo + usableHi) / 2;
+      if (!hasProbe || probeX < usableLo - probeGap || probeX > usableHi + probeGap) {
+        return center;
+      }
+      if (Math.abs(probeX - center) > pillW / 2 + probeGap) {
+        return center;
+      }
+      var leftEnd = Math.min(usableHi, probeX - probeGap);
+      var rightStart = Math.max(usableLo, probeX + probeGap);
+      var leftSpace = leftEnd - usableLo;
+      var rightSpace = usableHi - rightStart;
+      if (leftSpace >= pillW && leftSpace >= rightSpace) {
+        return (usableLo + leftEnd) / 2;
+      }
+      if (rightSpace >= pillW) {
+        return (rightStart + usableHi) / 2;
+      }
+      return null;
+    }
+
     function render(rawT) {
       currentT = clamp(rawT, 0, DURATION);
       var s = computeState(currentT, userRound, userTemp);
       lastRenderedState = s;
 
       // Update formula bar live values
-      valRound.textContent = 'R' + s.activeRound;
-      valTemp.textContent = s.probeTemp.toFixed(1).replace(/\.0$/, '') + '\u00b0C';
+      valRound.textContent = s.isFitStep ? ('R' + s.activeRound + ' fit') : ('R' + s.activeRound);
+      valTemp.textContent = s.probeTemp.toFixed(1) + '\u00b0C';
       valOld.textContent = fmtNum(s.oldGuess, 1);
-      valTree.textContent = fmtSigned(s.contribution, 1);
-      valNew.textContent = fmtNum(s.newGuess, 1);
+      if (s.isFitStep) {
+        valTreeKey.textContent = 'tree';
+        valTree.textContent = fmtSigned(s.treeVal, 1);
+        valNew.textContent = fmtNum(s.oldGuess, 1);
+      } else {
+        valTreeKey.textContent = '0.5\u00d7tree';
+        valTree.textContent = fmtSigned(s.contribution, 1);
+        valNew.textContent = fmtNum(s.newGuess, 1);
+      }
 
       // Update caption & meta
       captionEl.textContent = s.caption;
       stepMetaEl.textContent = s.manualRound
-        ? ('Round ' + s.activeRound + ' / ' + MAX_ROUNDS)
+        ? 'Explore'
         : ('Step ' + (s.stepIndex + 1) + '/' + STEPS.length);
 
       // Part buttons
@@ -1950,7 +2044,14 @@
 
       // SVG headers
       topNote.textContent = s.topRightNote;
-      botNote.textContent = s.botRightNote;
+      botTitle.textContent = 'Leftover misses (after R' + s.barBaseRound + ')';
+      if (s.botRightNote === '__SLICE__') {
+        botNote.textContent = geom.compact
+          ? '\u2014 Tree slice'
+          : ('cut \u2264 ' + fmtCut(ROUNDS[s.activeRound].threshold) + '\u00b0? \u2014 Tree slice');
+      } else {
+        botNote.textContent = s.botRightNote;
+      }
 
       // Reset x-tick opacity
       for (var tx = 0; tx < xTickEls.length; tx++) {
@@ -2004,6 +2105,13 @@
       }
 
       // Bottom prompt
+      botPromptText.textContent = s.botPromptText;
+      var promptW = s.botPromptText.length > 26
+        ? (geom.compact ? 210 : 228)
+        : (geom.compact ? 168 : 186);
+      var promptCx = geom.padL + geom.plotW / 2;
+      botPromptBg.setAttribute('x', (promptCx - promptW / 2).toFixed(1));
+      botPromptBg.setAttribute('width', String(promptW));
       botPromptLayer.style.opacity = s.botPromptAlpha.toFixed(3);
       botPromptLayer.style.visibility = s.botPromptAlpha > 0.02 ? 'visible' : 'hidden';
 
@@ -2018,11 +2126,6 @@
         var dj = DAYS[j];
         var xj = px(dj.temp);
         var barVal = lerp(botRec.oldRes[j], botRec.newRes[j], s.botBarShrinkU);
-        if (s.manualRound && s.activeRound > 0) {
-          barVal = botRec.oldRes[j];
-        } else if (s.botBarUseRound === 0) {
-          barVal = botRec.newRes[j];
-        }
 
         // Flying drop bar
         if (isDropping) {
@@ -2054,6 +2157,14 @@
       stumpLayer.style.visibility = showStump ? 'visible' : 'hidden';
       stumpLabelsLayer.style.opacity = '0';
       stumpLabelsLayer.style.visibility = 'hidden';
+      stumpLeftBg.style.opacity = '0';
+      stumpLeftBg.style.visibility = 'hidden';
+      stumpLeftText.style.opacity = '0';
+      stumpLeftText.style.visibility = 'hidden';
+      stumpRightBg.style.opacity = '0';
+      stumpRightBg.style.visibility = 'hidden';
+      stumpRightText.style.opacity = '0';
+      stumpRightText.style.visibility = 'hidden';
 
       if (showStump) {
         var sr = ROUNDS[s.activeRound];
@@ -2101,51 +2212,74 @@
         stumpSliceFillR.setAttribute('height', Math.abs(sliceYR - yZero).toFixed(1));
         stumpSliceFillR.style.opacity = s.sliceU > 0.05 ? '0.75' : '0';
 
-        // Clean mean pills (shown ONLY when both halves have generous room & no collision)
-        var leftW = cutX - xL0;
-        var rightW = xR1 - cutX;
-        var mult = lerp(1, LR, s.sliceU);
-        var txtL = fmtSigned(mult * sr.leftMean, 1);
-        var txtR = fmtSigned(mult * sr.rightMean, 1);
-        var pillWL = Math.max(46, txtL.length * 7.2 + 12);
-        var pillWR = Math.max(46, txtR.length * 7.2 + 12);
-        var pillH = 18;
-        var showPills = s.stumpAlpha > 0.7 && leftW >= pillWL + 14 && rightW >= pillWR + 14 && !geom.compact;
-        if (!showPills && geom.compact && s.stumpAlpha > 0.7 && leftW >= pillWL + 10 && rightW >= pillWR + 10) {
-          showPills = true;
-        }
-        // Keep away from probe vertical line if visible
-        var probePxNow = px(s.probeTemp);
-        var cxL = xL0 + leftW / 2;
-        var cxR = cutX + rightW / 2;
-        var clearL = !s.probeVisible || Math.abs(probePxNow - cxL) > pillWL / 2 + 8;
-        var clearR = !s.probeVisible || Math.abs(probePxNow - cxR) > pillWR / 2 + 8;
-        if (showPills && clearL && clearR) {
-          var placePillY = function (meanVal, stepY) {
-            var target = meanVal >= 0 ? stepY - pillH - 4 : stepY + 4;
-            return clamp(target, geom.botTop + 3, geom.botBottom - pillH - 3);
-          };
-          var pyL = placePillY(sr.leftMean, sliceYL);
-          var pyR = placePillY(sr.rightMean, sliceYR);
+        // Mean pills checked independently for room & probe clearance, placed outside tallest bars
+        if (s.stumpAlpha > 0.7) {
+          var mult = lerp(1, LR, s.sliceU);
+          var txtL = fmtSigned(mult * sr.leftMean, 1);
+          var txtR = fmtSigned(mult * sr.rightMean, 1);
+          var pillWL = Math.max(46, txtL.length * 6.9 + 12);
+          var pillWR = Math.max(46, txtR.length * 6.9 + 12);
+          var pillH = 18;
+          var probePxNow = px(s.probeTemp);
+          var cxL = pickPillX(xL0, cutX, pillWL, probePxNow, s.probeVisible);
+          var cxR = pickPillX(cutX, xR1, pillWR, probePxNow, s.probeVisible);
 
-          stumpLeftBg.setAttribute('x', (cxL - pillWL / 2).toFixed(1));
-          stumpLeftBg.setAttribute('y', pyL.toFixed(1));
-          stumpLeftBg.setAttribute('width', pillWL.toFixed(1));
-          stumpLeftBg.setAttribute('height', String(pillH));
-          stumpLeftText.setAttribute('x', cxL.toFixed(1));
-          stumpLeftText.setAttribute('y', (pyL + 12.5).toFixed(1));
-          stumpLeftText.textContent = txtL;
+          if (cxL !== null || cxR !== null) {
+            var maxPosL = 0, minNegL = 0;
+            var maxPosR = 0, minNegR = 0;
+            for (var bi = 0; bi < DAYS.length; bi++) {
+              var bv = lerp(botRec.oldRes[bi], botRec.newRes[bi], s.botBarShrinkU);
+              if (DAYS[bi].temp <= sr.threshold) {
+                if (bv > maxPosL) maxPosL = bv;
+                if (bv < minNegL) minNegL = bv;
+              } else {
+                if (bv > maxPosR) maxPosR = bv;
+                if (bv < minNegR) minNegR = bv;
+              }
+            }
 
-          stumpRightBg.setAttribute('x', (cxR - pillWR / 2).toFixed(1));
-          stumpRightBg.setAttribute('y', pyR.toFixed(1));
-          stumpRightBg.setAttribute('width', pillWR.toFixed(1));
-          stumpRightBg.setAttribute('height', String(pillH));
-          stumpRightText.setAttribute('x', cxR.toFixed(1));
-          stumpRightText.setAttribute('y', (pyR + 12.5).toFixed(1));
-          stumpRightText.textContent = txtR;
+            var placePillY = function (meanVal, stepY, maxPos, minNeg) {
+              if (meanVal >= 0) {
+                var topBarY = Math.min(stepY, pyBot(maxPos));
+                return clamp(topBarY - pillH - 4, geom.botTop + 3, geom.botBottom - pillH - 3);
+              }
+              var botBarY = Math.max(stepY, pyBot(minNeg));
+              return clamp(botBarY + 4, geom.botTop + 3, geom.botBottom - pillH - 3);
+            };
 
-          stumpLabelsLayer.style.opacity = '1';
-          stumpLabelsLayer.style.visibility = 'visible';
+            stumpLabelsLayer.style.opacity = '1';
+            stumpLabelsLayer.style.visibility = 'visible';
+
+            if (cxL !== null) {
+              var pyL = placePillY(sr.leftMean, sliceYL, maxPosL, minNegL);
+              stumpLeftBg.setAttribute('x', (cxL - pillWL / 2).toFixed(1));
+              stumpLeftBg.setAttribute('y', pyL.toFixed(1));
+              stumpLeftBg.setAttribute('width', pillWL.toFixed(1));
+              stumpLeftBg.setAttribute('height', String(pillH));
+              stumpLeftText.setAttribute('x', cxL.toFixed(1));
+              stumpLeftText.setAttribute('y', (pyL + 12.5).toFixed(1));
+              stumpLeftText.textContent = txtL;
+              stumpLeftBg.style.opacity = '1';
+              stumpLeftBg.style.visibility = 'visible';
+              stumpLeftText.style.opacity = '1';
+              stumpLeftText.style.visibility = 'visible';
+            }
+
+            if (cxR !== null) {
+              var pyR = placePillY(sr.rightMean, sliceYR, maxPosR, minNegR);
+              stumpRightBg.setAttribute('x', (cxR - pillWR / 2).toFixed(1));
+              stumpRightBg.setAttribute('y', pyR.toFixed(1));
+              stumpRightBg.setAttribute('width', pillWR.toFixed(1));
+              stumpRightBg.setAttribute('height', String(pillH));
+              stumpRightText.setAttribute('x', cxR.toFixed(1));
+              stumpRightText.setAttribute('y', (pyR + 12.5).toFixed(1));
+              stumpRightText.textContent = txtR;
+              stumpRightBg.style.opacity = '1';
+              stumpRightBg.style.visibility = 'visible';
+              stumpRightText.style.opacity = '1';
+              stumpRightText.style.visibility = 'visible';
+            }
+          }
         }
       }
 
@@ -2171,7 +2305,7 @@
         });
       }
 
-      // Probe overlay (vertical guide on both charts + crisp opaque badge)
+      // Probe overlay (faint guide from Step 4 onward; full opaque badge in Explore / manual temp)
       if (s.probeVisible) {
         probeLayer.style.opacity = '1';
         probeLayer.style.visibility = 'visible';
@@ -2183,14 +2317,18 @@
         probeTopLine.setAttribute('x2', prX.toFixed(1));
         probeTopLine.setAttribute('y1', String(geom.padT));
         probeTopLine.setAttribute('y2', String(geom.topBottom));
+        probeTopLine.setAttribute('stroke-opacity', s.probeFull ? '0.65' : '0.32');
 
         probeBotLine.setAttribute('x1', prX.toFixed(1));
         probeBotLine.setAttribute('x2', prX.toFixed(1));
         probeBotLine.setAttribute('y1', String(geom.botTop));
         probeBotLine.setAttribute('y2', String(geom.botBottom));
+        probeBotLine.setAttribute('stroke-opacity', s.probeFull ? '0.65' : '0.32');
 
         probeHitDot.setAttribute('cx', prX.toFixed(1));
         probeHitDot.setAttribute('cy', prY.toFixed(1));
+        probeHitDot.setAttribute('r', s.probeFull ? '6' : '4.5');
+        probeHitDot.style.opacity = s.probeFull ? '1' : '0.85';
 
         // Dynamic x-axis pill
         var xTxt = s.probeTemp.toFixed(1) + '\u00b0';
@@ -2204,6 +2342,8 @@
         probeXTag.setAttribute('x', (xTagLeft + xW / 2).toFixed(1));
         probeXTag.setAttribute('y', (geom.botBottom + 14.5).toFixed(1));
         probeXTag.textContent = xTxt;
+        probeXTagBg.style.opacity = s.probeFull ? '1' : '0.78';
+        probeXTag.style.opacity = '1';
 
         // Hide colliding static x ticks
         for (var tx2 = 0; tx2 < xTickEls.length; tx2++) {
@@ -2212,22 +2352,34 @@
           }
         }
 
-        // Badge placement clear of curve & edges
-        var bTxt = fmtNum(prVal, 1) + ' cups';
-        var bW = Math.max(76, bTxt.length * 7.2 + 14);
-        var bH = 22;
-        var bX = prX > geom.padL + geom.plotW * 0.56 ? prX - bW - 10 : prX + 10;
-        bX = clamp(bX, geom.padL + 4, geom.padL + geom.plotW - bW - 4);
-        var bY = prY > geom.padT + geom.topH * 0.45 ? prY - bH - 12 : prY + 12;
-        bY = clamp(bY, geom.padT + 4, geom.topBottom - bH - 4);
+        if (s.probeFull) {
+          // Badge placement clear of curve & edges
+          var bTxt = fmtNum(prVal, 1) + ' cups';
+          var bW = Math.max(76, bTxt.length * 7.2 + 14);
+          var bH = 22;
+          var bX = prX > geom.padL + geom.plotW * 0.56 ? prX - bW - 10 : prX + 10;
+          bX = clamp(bX, geom.padL + 4, geom.padL + geom.plotW - bW - 4);
+          var bY = prY > geom.padT + geom.topH * 0.45 ? prY - bH - 12 : prY + 12;
+          bY = clamp(bY, geom.padT + 4, geom.topBottom - bH - 4);
 
-        probeBadgeBg.setAttribute('x', bX.toFixed(1));
-        probeBadgeBg.setAttribute('y', bY.toFixed(1));
-        probeBadgeBg.setAttribute('width', bW.toFixed(1));
-        probeBadgeBg.setAttribute('height', String(bH));
-        probeBadgeText.setAttribute('x', (bX + bW / 2).toFixed(1));
-        probeBadgeText.setAttribute('y', (bY + 14.8).toFixed(1));
-        probeBadgeText.textContent = bTxt;
+          probeBadgeBg.setAttribute('x', bX.toFixed(1));
+          probeBadgeBg.setAttribute('y', bY.toFixed(1));
+          probeBadgeBg.setAttribute('width', bW.toFixed(1));
+          probeBadgeBg.setAttribute('height', String(bH));
+          probeBadgeText.setAttribute('x', (bX + bW / 2).toFixed(1));
+          probeBadgeText.setAttribute('y', (bY + 14.8).toFixed(1));
+          probeBadgeText.textContent = bTxt;
+          probeBadgeBg.style.opacity = '1';
+          probeBadgeBg.style.visibility = 'visible';
+          probeBadgeText.style.opacity = '1';
+          probeBadgeText.style.visibility = 'visible';
+        } else {
+          probeBadgeBg.style.opacity = '0';
+          probeBadgeBg.style.visibility = 'hidden';
+          probeBadgeText.style.opacity = '0';
+          probeBadgeText.style.visibility = 'hidden';
+          probeBadgeText.textContent = '';
+        }
       } else {
         probeLayer.style.opacity = '0';
         probeLayer.style.visibility = 'hidden';
@@ -2243,9 +2395,9 @@
       btnNext.disabled = s.stepIndex === STEPS.length - 1 && currentT >= DURATION - 0.01 && !s.manualRound;
 
       if (document.activeElement !== roundSlider) {
-        roundSlider.value = String(s.activeRound);
+        roundSlider.value = String(s.sliderRound);
       }
-      roundVal.textContent = s.activeRound + ' / ' + MAX_ROUNDS;
+      roundVal.textContent = s.sliderRound + ' / ' + MAX_ROUNDS;
 
       if (document.activeElement !== tempSlider) {
         tempSlider.value = String(s.probeTemp);
@@ -2419,8 +2571,12 @@
         basePred: BASE_PRED,
         maxRounds: MAX_ROUNDS,
         round: s.activeRound,
+        sliderRound: s.sliderRound,
+        barBaseRound: s.barBaseRound,
+        isFitStep: s.isFitStep,
         manualRound: s.manualRound,
         probeVisible: s.probeVisible,
+        probeFull: s.probeFull,
         probeTemp: s.probeTemp,
         probeValues: {
           oldGuess: s.oldGuess,
@@ -2433,7 +2589,9 @@
         sseFinal: SSE_FINAL,
         formula: {
           roundText: valRound.textContent,
+          tempText: valTemp.textContent,
           oldText: valOld.textContent,
+          treeKeyText: valTreeKey.textContent,
           treeText: valTree.textContent,
           newText: valNew.textContent
         },
