@@ -584,14 +584,46 @@
     render();
     if (opts.flashId) {
       flashTarget(opts.flashId);
+    } else if (view === "route" && ui.routeTab === "all-chargers" && ui.routeChargersId) {
+      scrollToFocusedFirstCharger();
     } else if (opts.openSetup) {
       setTimeout(function () {
         var el = document.getElementById("trip-setup-panel");
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (el) el.scrollIntoView({ behavior: "instant", block: "start" });
       }, 40);
     } else {
       window.scrollTo({ top: 0, behavior: "instant" });
     }
+  }
+
+  function scrollToFocusedFirstCharger() {
+    if (!ui.routeChargersId || ui.view !== "route" || ui.routeTab !== "all-chargers") return;
+    requestAnimationFrame(function () {
+      var activePill = document.querySelector(".route-charger-nav .chip.active");
+      if (activePill && activePill.scrollIntoView) {
+        try { activePill.scrollIntoView({ behavior: "instant", block: "nearest", inline: "center" }); } catch (e) {}
+      }
+      var legEl = document.getElementById("focused-route-chargers");
+      var cardEl = legEl
+        ? (legEl.querySelector(".ch-mrow") && window.innerWidth <= 720
+            ? legEl.querySelector(".ch-mrow")
+            : legEl.querySelector(".cs-node") || legEl)
+        : null;
+      if (!legEl) return;
+      var topBar = document.querySelector(".appbar");
+      var siteBarH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--site-bar-h")) || 0;
+      var appBarH = topBar ? topBar.getBoundingClientRect().height : 0;
+      var y = Math.max(0, window.scrollY + legEl.getBoundingClientRect().top - siteBarH - appBarH - 8);
+      window.scrollTo({ top: y, behavior: "instant" });
+      if (window.innerWidth <= 720 && cardEl && cardEl !== legEl) {
+        var cRect = cardEl.getBoundingClientRect();
+        var mobileNavH = 68;
+        if (cRect.bottom > window.innerHeight - mobileNavH) {
+          var y2 = Math.max(0, window.scrollY + cRect.top - siteBarH - appBarH - 10);
+          window.scrollTo({ top: y2, behavior: "instant" });
+        }
+      }
+    });
   }
 
   function swapInOrder(allIds, orderArr, idA, idB) {
@@ -2348,17 +2380,17 @@
                 '<span class="pill ' + esc(focusedRoute.evTone) + '">EV: ' + esc(focusedRoute.evLabel) + '</span>' +
               '</div>' +
               '<div class="focused-route-meta"><span>' + esc(focusedRoute.kmLabel) + '</span><span>' + esc(focusedRoute.hLabel) + '</span><span>' + plural(flids.length, "leg") + '</span><span>' + esc(focusedRoute.ghatWarn) + '</span></div>' +
-              '<p style="font-size:13.5px;color:var(--ink)">' + esc(focusedRoute.road) + '</p>' +
-              '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
+              '<p class="focused-route-road">' + esc(focusedRoute.road) + '</p>' +
+              '<div class="focused-route-actions" style="display:flex;flex-wrap:wrap;gap:6px">' +
                 '<a class="btn btn-ghost btn-sm" href="#all-chargers" data-open-all-chargers>&larr; All routes</a>' +
                 '<button type="button" class="btn btn-ghost btn-sm" data-copy-route-chargers-url="' + esc(focusedRoute.id) + '">Copy direct link</button>' +
                 '<button type="button" class="btn ' + (isGoF ? "btn-primary" : "btn-outline") + ' btn-sm" data-pick-go="' + esc(focusedRoute.id) + '">' + (isGoF ? "✓ Selected Going" : "Use Going") + '</button>' +
                 (state.direction === "round" ? '<button type="button" class="btn ' + (isBkF ? "btn-primary" : "btn-outline") + ' btn-sm" data-pick-bk="' + esc(focusedRoute.id) + '">' + (isBkF ? "✓ Selected Return" : "Use Return") + '</button>' : '') +
               '</div>' +
             '</section>' +
-            '<div style="display:flex;flex-direction:column;gap:14px">' + flids.map(function (lid) {
+            '<div style="display:flex;flex-direction:column;gap:14px">' + flids.map(function (lid, fIdx) {
               var l = getEffectiveLeg(lid);
-              return '<section class="acc-leg-box"><h4>' + esc(l.dir === "go" ? "Going · " : l.dir === "back" ? "Return · " : "") + esc(l.title) + ' (' + l.km + ' km)</h4>' +
+              return '<section class="acc-leg-box"' + (fIdx === 0 ? ' id="focused-route-chargers"' : '') + '><h4>' + esc(l.dir === "go" ? "Going · " : l.dir === "back" ? "Return · " : "") + esc(l.title) + ' (' + l.km + ' km)</h4>' +
                 (l.gap ? '<div class="callout warn" style="margin:6px 0 8px"><div><strong>Range gap:</strong> ' + esc(l.gap) + '</div></div>' : '') +
                 renderChargerPicker(l, "ref", true, true, "all") + '</section>';
             }).join("") + '</div>';
@@ -2421,7 +2453,10 @@
         '</div>';
     }
 
-    return header + '<div class="wrap view-body">' + tabs + content + '</div>';
+    var isFocusedRoute = isEV() && tab === "all-chargers" && !!(ui.routeChargersId && ROUTE_BY_ID[ui.routeChargersId]);
+    return (isFocusedRoute ? '<div class="is-focused-route-view">' : '') +
+      header + '<div class="wrap view-body">' + tabs + content + '</div>' +
+      (isFocusedRoute ? '</div>' : '');
   }
 
   /* ── VIEW 3: DAY-BY-DAY PLAN ── */
@@ -3999,6 +4034,7 @@
     if (ui.routeChargersId) state.vehicleType = "ev";
     if (parsed.openSetup) ui.setupOpen = true;
     render();
+    if (ui.routeChargersId) scrollToFocusedFirstCharger();
   });
 
   // Global click delegation
@@ -4468,4 +4504,7 @@
   });
 
   render();
+  if (ui.view === "route" && ui.routeTab === "all-chargers" && ui.routeChargersId) {
+    scrollToFocusedFirstCharger();
+  }
 })();
