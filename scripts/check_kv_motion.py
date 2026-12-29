@@ -310,9 +310,19 @@ def main() -> int:
                             for fo in snap.get("flyOverlap", []):
                                 errors.append(f"{tag}: flying/resting 3D overlap: {fo}")
 
-                            # Glow strips and close-up K/V lips stay strictly within parent block bounds
+                            # Highlight strips stay within parent X/Z bounds AND sit visibly on top of parent mesh
                             for gb in snap.get("glowOutOfBounds", []):
-                                errors.append(f"{tag}: glow strip outside block bounds: {gb}")
+                                errors.append(f"{tag}: glow strip outside block footprint: {gb}")
+                            for gh in snap.get("glowHiddenInside", []):
+                                errors.append(f"{tag}: highlight strip buried inside block: {gh}")
+
+                            # Flying blocks must not balloon larger than 1.15x resting slice size
+                            for fs in snap.get("flyingSizeRatios", []):
+                                if fs["widthRatio"] > 1.15 or fs["heightRatio"] > 1.15:
+                                    errors.append(
+                                        f"{tag}: flying block '{fs['name']}' too large "
+                                        f"({fs['widthRatio']:.2f}x W, {fs['heightRatio']:.2f}x H, max 1.15x)"
+                                    )
 
                             # Kept label box must not overlap any V end cap
                             kept_box = snap.get("keptLabelBox")
@@ -417,13 +427,37 @@ def main() -> int:
                                                         f"{tag}: pile[{i}] ({a['word']}) mostly hidden ({max_cov:.0%} covered)"
                                                     )
 
-                            # Memory card: incoming user block must not be visible before counted
+                            # Memory card: incoming user block must not be visible before counted; spare only after all users complete
                             if snap["mode"] == "memory":
                                 if snap["memUsersVisible"] != snap["counters"]["memoryUsers"]:
                                     errors.append(
                                         f"{tag}: visible user blocks ({snap['memUsersVisible']}) != "
                                         f"counter ({snap['counters']['memoryUsers']})"
                                     )
+                                if snap.get("memSpareVisible") and snap["counters"]["memoryUsers"] < snap.get("memUsersTotal", 30):
+                                    errors.append(
+                                        f"{tag}: spare slab/segment visible before all users complete "
+                                        f"({snap['counters']['memoryUsers']}/{snap.get('memUsersTotal', 30)})"
+                                    )
+
+                        # Hidden site footer must be inert / non-focusable on this full-viewport page
+                        footer_focusable = page.evaluate(
+                            """() => {
+                                const foots = document.querySelectorAll('.site-footer');
+                                const bad = [];
+                                for (const f of foots) {
+                                    const style = getComputedStyle(f);
+                                    if (style.display === 'none' || style.visibility === 'hidden' || f.hasAttribute('inert')) continue;
+                                    const links = f.querySelectorAll('a, button, input, [tabindex]');
+                                    for (const el of links) {
+                                        if (el.tabIndex >= 0) bad.push(el.textContent.trim().slice(0, 20));
+                                    }
+                                }
+                                return bad;
+                            }"""
+                        )
+                        if footer_focusable:
+                            errors.append(f"{vw}x{vh}: hidden site footer has focusable element(s): {', '.join(footer_focusable[:3])}")
 
                         # Page background must follow data-theme in both 'light' and 'dark'
                         check_theme_backgrounds(page, errors, f"{vw}x{vh}")

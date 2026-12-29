@@ -9,208 +9,223 @@
   <link rel="stylesheet" href="../../assets/site.css">
   <script src="../../assets/site.js"></script>
   <style>
-    /* Default: clean airy light studio theme (matches assets/site.css so system-light matches the top bar!) */
+    /* Default: refined, airy light studio theme (matches assets/site.css & 3d/kv-cache-3d-prototype) */
     :root {
-      --bg-0: #f2efe9;
-      --bg-1: #eae6de;
-      --bg-2: #e0dbd1;
-      --surface: rgba(255, 254, 251, 0.96);
-      --surface-solid: #fffefb;
-      --surface-alt: #f1eee7;
-      --border: rgba(45, 40, 34, 0.14);
-      --border-strong: rgba(45, 40, 34, 0.30);
-      --divider: rgba(45, 40, 34, 0.14);
-      --ink: #1c1a17;
-      --ink-muted: #4b463f;
-      --ink-soft: #5f5951;
+      --bg-0: #eef1f7;
+      --bg-1: #e4e9f2;
+      --bg-2: #d8e0ec;
+      --surface: rgba(255, 255, 255, 0.78);
+      --surface-solid: rgba(255, 255, 255, 0.88);
+      --surface-alt: rgba(242, 245, 250, 0.85);
+      --border: rgba(17, 24, 39, 0.11);
+      --border-strong: rgba(17, 24, 39, 0.22);
+      --divider: rgba(17, 24, 39, 0.10);
+      --ink: #131926;
+      --ink-muted: #465066;
+      --ink-soft: #545f75;
 
-      /* Calmer, balanced semantic pair (>= 5.8:1 with white text!) */
-      --made: #b04825;
-      --made-hot: #c95830;
-      --made-bg: #fcefe9;
-      --made-border: #b04825;
-      --made-ink: #6e2810;
+      /* Refined muted semantic palette (all >= 6.4:1 contrast with #FFFFFF!) */
+      --made: #9d4329;
+      --made-hot: #b85233;
+      --made-bg: rgba(157, 67, 41, 0.10);
+      --made-border: rgba(157, 67, 41, 0.58);
+      --made-ink: #6e2a17;
 
-      --kept: #1c6270;
-      --kept-text: #154e5a;
-      --kept-bg: #e8f3f5;
-      --kept-border: #1c6270;
+      --kept: #175866;
+      --kept-text: #124854;
+      --kept-bg: rgba(23, 88, 102, 0.10);
+      --kept-border: rgba(23, 88, 102, 0.65);
 
-      /* Slice end caps: calm cobalt K and calm dusty plum V */
-      --k-col: #3b50a8;
-      --k-text: #2a3c85;
-      --v-col: #8c3063;
-      --v-text: #70214d;
+      /* Slice end caps: calm sapphire K and refined plum V */
+      --k-col: #2f4799;
+      --k-text: #223578;
+      --v-col: #7f2857;
+      --v-text: #631b42;
 
       /* Tossed waste accent */
-      --waste-ink: #8f1d38;
-      --waste-bg: #faedf0;
-      --waste-border: rgba(143, 29, 56, 0.48);
+      --waste-ink: #7d1f3a;
+      --waste-bg: rgba(125, 31, 58, 0.10);
+      --waste-border: rgba(125, 31, 58, 0.42);
 
-      /* Read highlight */
-      --gold: #b87a14;
-      --gold-hot: #7c4d00;
+      /* Read & rising-word gold accent */
+      --gold: #c99220;
+      --gold-hot: #6e4800;
+      --rise-bg: #f0c259;
+      --rise-ink: #1a1408;
+      --rise-border: rgba(145, 96, 8, 0.65);
 
       /* Words */
-      --given-bg: #ebe7df;
-      --given-border: #a39b8f;
-      --given-ink: #1e1b17;
-      --placeholder-border: rgba(45, 40, 34, 0.24);
-      --placeholder-bg: rgba(45, 40, 34, 0.03);
+      --given-bg: rgba(17, 24, 39, 0.05);
+      --given-border: rgba(17, 24, 39, 0.22);
+      --given-ink: #131926;
+      --placeholder-border: rgba(17, 24, 39, 0.18);
+      --placeholder-bg: rgba(17, 24, 39, 0.025);
 
       /* Controls */
-      --focus: #0f62fe;
-      --btn-bg: #ffffff;
-      --btn-hover: #f2efe9;
-      --btn-active: #e5e0d6;
-      --btn-primary-bg: #1c1a17;
+      --focus: #2f4799;
+      --btn-bg: rgba(255, 255, 255, 0.88);
+      --btn-hover: rgba(235, 239, 247, 0.96);
+      --btn-active: rgba(222, 229, 241, 0.98);
+      --btn-primary-bg: #182032;
       --btn-primary-ink: #ffffff;
-      --btn-primary-hover: #332f29;
-      --track-bg: rgba(28, 26, 23, 0.14);
+      --btn-primary-hover: #27324b;
+      --track-bg: rgba(19, 25, 38, 0.14);
 
       --stage-bg:
-        radial-gradient(ellipse 80% 62% at 50% 40%, rgba(255, 255, 255, 0.94) 0%, rgba(238, 234, 226, 0.58) 56%, transparent 82%),
-        linear-gradient(180deg, #faf8f4 0%, #efece5 62%, #e6e1d7 100%);
+        radial-gradient(ellipse 90% 70% at 50% 34%, rgba(255, 255, 255, 0.92) 0%, rgba(228, 234, 245, 0.50) 48%, transparent 80%),
+        radial-gradient(ellipse 70% 50% at 22% 85%, rgba(162, 188, 226, 0.20) 0%, transparent 70%),
+        radial-gradient(ellipse 70% 50% at 80% 82%, rgba(212, 198, 220, 0.16) 0%, transparent 70%),
+        linear-gradient(180deg, #f4f6fb 0%, #e7ecf4 60%, #dae1ed 100%);
 
-      /* Surfaces & shadows (light defaults) */
-      --playfield-shadow: 0 8px 28px rgba(32, 24, 14, 0.10);
+      /* Surfaces & shadows (frosted studio glass) */
+      --playfield-shadow: 0 12px 40px rgba(15, 23, 42, 0.09);
       --title-shadow: none;
-      --callout-shadow: 0 4px 16px rgba(28, 22, 14, 0.10);
-      --callout-k-border: rgba(48, 68, 168, 0.48);
-      --callout-v-border: rgba(138, 38, 95, 0.48);
+      --callout-shadow: 0 8px 26px rgba(15, 23, 42, 0.09);
+      --callout-k-border: rgba(47, 71, 153, 0.36);
+      --callout-v-border: rgba(127, 40, 87, 0.36);
       --kept-shadow: none;
-      --mem-shadow: 0 6px 24px rgba(28, 22, 14, 0.12);
+      --mem-shadow: 0 10px 32px rgba(15, 23, 42, 0.11);
 
-      --display: "Bahnschrift Condensed", "DIN Condensed", "Franklin Gothic Heavy", "Impact", "Arial Narrow", sans-serif;
-      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --display: var(--site-f-display, "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif);
+      --sans: var(--site-f-body, "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+      --mono: var(--site-f-mono, "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace);
       color-scheme: light;
     }
 
-    /* Calm, airy dark studio stage when OS prefers dark (without explicit light) OR data-theme="dark" */
+    /* Deep architectural dark studio stage when OS prefers dark (without explicit light) OR data-theme="dark" */
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg-0: #111016;
-        --bg-1: #17161e;
-        --bg-2: #201f29;
-        --surface: rgba(25, 24, 32, 0.92);
-        --surface-solid: #191820;
-        --surface-alt: #23222c;
-        --border: rgba(226, 214, 194, 0.18);
-        --border-strong: rgba(226, 214, 194, 0.34);
-        --divider: rgba(226, 214, 194, 0.16);
-        --ink: #f7f4ee;
-        --ink-muted: #cdc6ba;
-        --ink-soft: #aea699;
+        --bg-0: #0c101b;
+        --bg-1: #111624;
+        --bg-2: #181f32;
+        --surface: rgba(17, 23, 38, 0.78);
+        --surface-solid: rgba(15, 20, 34, 0.88);
+        --surface-alt: rgba(24, 31, 50, 0.84);
+        --border: rgba(226, 234, 248, 0.12);
+        --border-strong: rgba(226, 234, 248, 0.24);
+        --divider: rgba(226, 234, 248, 0.11);
+        --ink: #eef2fa;
+        --ink-muted: #b8c2d8;
+        --ink-soft: #96a2bd;
 
-        --made-hot: #df744f;
-        --made-bg: rgba(176, 72, 37, 0.26);
-        --made-border: #df744f;
-        --made-ink: #ffeae2;
+        --made-hot: #e38262;
+        --made-bg: rgba(157, 67, 41, 0.24);
+        --made-border: rgba(227, 130, 98, 0.65);
+        --made-ink: #f7dfd7;
 
-        --kept-text: #79cddc;
-        --kept-bg: rgba(28, 98, 112, 0.26);
-        --kept-border: #5eb8c8;
+        --kept-text: #7fd4e2;
+        --kept-bg: rgba(23, 88, 102, 0.26);
+        --kept-border: rgba(127, 212, 226, 0.62);
 
-        --k-text: #a5b6ff;
-        --v-text: #f5a0ce;
+        --k-text: #a2b6ff;
+        --v-text: #f09bc6;
 
-        --waste-ink: #ff9aa8;
-        --waste-bg: rgba(74, 42, 46, 0.92);
-        --waste-border: rgba(255, 154, 168, 0.58);
+        --waste-ink: #f4a4b8;
+        --waste-bg: rgba(84, 52, 64, 0.80);
+        --waste-border: rgba(244, 164, 184, 0.45);
 
         --gold: #eab95c;
         --gold-hot: #f9dfa0;
+        --rise-bg: #eab95c;
+        --rise-ink: #14120c;
+        --rise-border: rgba(249, 223, 160, 0.85);
 
-        --given-bg: rgba(247, 244, 238, 0.08);
-        --given-border: rgba(226, 214, 194, 0.30);
-        --given-ink: #f7f4ee;
-        --placeholder-border: rgba(226, 214, 194, 0.24);
-        --placeholder-bg: rgba(247, 244, 238, 0.03);
+        --given-bg: rgba(238, 242, 250, 0.07);
+        --given-border: rgba(226, 234, 248, 0.24);
+        --given-ink: #eef2fa;
+        --placeholder-border: rgba(226, 234, 248, 0.18);
+        --placeholder-bg: rgba(238, 242, 250, 0.03);
 
-        --focus: #f9dfa0;
-        --btn-bg: rgba(34, 33, 43, 0.94);
-        --btn-hover: rgba(234, 185, 92, 0.16);
-        --btn-active: rgba(234, 185, 92, 0.26);
+        --focus: #a2b6ff;
+        --btn-bg: rgba(26, 33, 52, 0.86);
+        --btn-hover: rgba(162, 182, 255, 0.14);
+        --btn-active: rgba(162, 182, 255, 0.22);
         --btn-primary-bg: #eab95c;
-        --btn-primary-ink: #171410;
+        --btn-primary-ink: #14120c;
         --btn-primary-hover: #f5cc7a;
-        --track-bg: rgba(247, 244, 238, 0.18);
+        --track-bg: rgba(238, 242, 250, 0.16);
 
         --stage-bg:
-          radial-gradient(ellipse 80% 62% at 50% 42%, rgba(214, 182, 134, 0.14) 0%, rgba(120, 108, 136, 0.07) 44%, transparent 76%),
-          linear-gradient(180deg, #1b1a23 0%, #15141c 62%, #100f15 100%);
+          radial-gradient(ellipse 92% 70% at 50% 34%, rgba(56, 78, 128, 0.28) 0%, rgba(28, 36, 62, 0.16) 46%, transparent 78%),
+          radial-gradient(ellipse 75% 55% at 20% 88%, rgba(160, 108, 72, 0.12) 0%, transparent 70%),
+          radial-gradient(ellipse 75% 55% at 82% 84%, rgba(44, 104, 124, 0.14) 0%, transparent 70%),
+          linear-gradient(180deg, #151c2e 0%, #0e1320 58%, #070a12 100%);
 
-        --playfield-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
-        --title-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
-        --callout-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
-        --callout-k-border: rgba(157, 176, 255, 0.50);
-        --callout-v-border: rgba(255, 157, 208, 0.50);
-        --kept-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
-        --mem-shadow: 0 16px 40px rgba(0, 0, 0, 0.50);
+        --playfield-shadow: 0 22px 60px rgba(0, 0, 0, 0.52);
+        --title-shadow: 0 2px 14px rgba(0, 0, 0, 0.48);
+        --callout-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+        --callout-k-border: rgba(162, 182, 255, 0.42);
+        --callout-v-border: rgba(240, 155, 198, 0.42);
+        --kept-shadow: 0 1px 6px rgba(0, 0, 0, 0.50);
+        --mem-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
         color-scheme: dark;
       }
     }
 
     :root[data-theme="dark"] {
-      --bg-0: #111016;
-      --bg-1: #17161e;
-      --bg-2: #201f29;
-      --surface: rgba(25, 24, 32, 0.92);
-      --surface-solid: #191820;
-      --surface-alt: #23222c;
-      --border: rgba(226, 214, 194, 0.18);
-      --border-strong: rgba(226, 214, 194, 0.34);
-      --divider: rgba(226, 214, 194, 0.16);
-      --ink: #f7f4ee;
-      --ink-muted: #cdc6ba;
-      --ink-soft: #aea699;
+      --bg-0: #0c101b;
+      --bg-1: #111624;
+      --bg-2: #181f32;
+      --surface: rgba(17, 23, 38, 0.78);
+      --surface-solid: rgba(15, 20, 34, 0.88);
+      --surface-alt: rgba(24, 31, 50, 0.84);
+      --border: rgba(226, 234, 248, 0.12);
+      --border-strong: rgba(226, 234, 248, 0.24);
+      --divider: rgba(226, 234, 248, 0.11);
+      --ink: #eef2fa;
+      --ink-muted: #b8c2d8;
+      --ink-soft: #96a2bd;
 
-      --made-hot: #df744f;
-      --made-bg: rgba(176, 72, 37, 0.26);
-      --made-border: #df744f;
-      --made-ink: #ffeae2;
+      --made-hot: #e38262;
+      --made-bg: rgba(157, 67, 41, 0.24);
+      --made-border: rgba(227, 130, 98, 0.65);
+      --made-ink: #f7dfd7;
 
-      --kept-text: #79cddc;
-      --kept-bg: rgba(28, 98, 112, 0.26);
-      --kept-border: #5eb8c8;
+      --kept-text: #7fd4e2;
+      --kept-bg: rgba(23, 88, 102, 0.26);
+      --kept-border: rgba(127, 212, 226, 0.62);
 
-      --k-text: #a5b6ff;
-      --v-text: #f5a0ce;
+      --k-text: #a2b6ff;
+      --v-text: #f09bc6;
 
-      --waste-ink: #ff9aa8;
-      --waste-bg: rgba(74, 42, 46, 0.92);
-      --waste-border: rgba(255, 154, 168, 0.58);
+      --waste-ink: #f4a4b8;
+      --waste-bg: rgba(84, 52, 64, 0.80);
+      --waste-border: rgba(244, 164, 184, 0.45);
 
       --gold: #eab95c;
       --gold-hot: #f9dfa0;
+      --rise-bg: #eab95c;
+      --rise-ink: #14120c;
+      --rise-border: rgba(249, 223, 160, 0.85);
 
-      --given-bg: rgba(247, 244, 238, 0.08);
-      --given-border: rgba(226, 214, 194, 0.30);
-      --given-ink: #f7f4ee;
-      --placeholder-border: rgba(226, 214, 194, 0.24);
-      --placeholder-bg: rgba(247, 244, 238, 0.03);
+      --given-bg: rgba(238, 242, 250, 0.07);
+      --given-border: rgba(226, 234, 248, 0.24);
+      --given-ink: #eef2fa;
+      --placeholder-border: rgba(226, 234, 248, 0.18);
+      --placeholder-bg: rgba(238, 242, 250, 0.03);
 
-      --focus: #f9dfa0;
-      --btn-bg: rgba(34, 33, 43, 0.94);
-      --btn-hover: rgba(234, 185, 92, 0.16);
-      --btn-active: rgba(234, 185, 92, 0.26);
+      --focus: #a2b6ff;
+      --btn-bg: rgba(26, 33, 52, 0.86);
+      --btn-hover: rgba(162, 182, 255, 0.14);
+      --btn-active: rgba(162, 182, 255, 0.22);
       --btn-primary-bg: #eab95c;
-      --btn-primary-ink: #171410;
+      --btn-primary-ink: #14120c;
       --btn-primary-hover: #f5cc7a;
-      --track-bg: rgba(247, 244, 238, 0.18);
+      --track-bg: rgba(238, 242, 250, 0.16);
 
       --stage-bg:
-        radial-gradient(ellipse 80% 62% at 50% 42%, rgba(214, 182, 134, 0.14) 0%, rgba(120, 108, 136, 0.07) 44%, transparent 76%),
-        linear-gradient(180deg, #1b1a23 0%, #15141c 62%, #100f15 100%);
+        radial-gradient(ellipse 92% 70% at 50% 34%, rgba(56, 78, 128, 0.28) 0%, rgba(28, 36, 62, 0.16) 46%, transparent 78%),
+        radial-gradient(ellipse 75% 55% at 20% 88%, rgba(160, 108, 72, 0.12) 0%, transparent 70%),
+        radial-gradient(ellipse 75% 55% at 82% 84%, rgba(44, 104, 124, 0.14) 0%, transparent 70%),
+        linear-gradient(180deg, #151c2e 0%, #0e1320 58%, #070a12 100%);
 
-      --playfield-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
-      --title-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
-      --callout-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
-      --callout-k-border: rgba(157, 176, 255, 0.50);
-      --callout-v-border: rgba(255, 157, 208, 0.50);
-      --kept-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
-      --mem-shadow: 0 16px 40px rgba(0, 0, 0, 0.50);
+      --playfield-shadow: 0 22px 60px rgba(0, 0, 0, 0.52);
+      --title-shadow: 0 2px 14px rgba(0, 0, 0, 0.48);
+      --callout-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+      --callout-k-border: rgba(162, 182, 255, 0.42);
+      --callout-v-border: rgba(240, 155, 198, 0.42);
+      --kept-shadow: 0 1px 6px rgba(0, 0, 0, 0.50);
+      --mem-shadow: 0 18px 46px rgba(0, 0, 0, 0.48);
       color-scheme: dark;
     }
 
@@ -259,11 +274,10 @@
     .title {
       margin: 0;
       font-family: var(--display);
-      font-size: clamp(20px, 2.5vw, 28px);
-      font-weight: 800;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
-      line-height: 1;
+      font-size: clamp(19px, 2.2vw, 25px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
       color: var(--ink);
       white-space: nowrap;
     }
@@ -310,20 +324,26 @@
     .swatch-k { background: var(--k-col); }
     .swatch-v { background: var(--v-col); }
 
-    /* Keep shared site theme toggle button >= 12px on all viewports */
+    /* Keep shared site theme toggle button >= 12px and hide off-screen site footer from tab order */
     .site-bar .site-theme {
       font-size: 12px !important;
     }
+    .site-footer {
+      display: none !important;
+    }
 
-    /* Main playfield */
+    /* Main playfield (frosted glass studio container) */
     .playfield {
+      position: relative;
       flex: 1 1 auto;
       min-height: 0;
       display: flex;
       flex-direction: column;
       background: var(--surface-solid);
+      -webkit-backdrop-filter: blur(14px) saturate(1.35);
+      backdrop-filter: blur(14px) saturate(1.35);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       box-shadow: var(--playfield-shadow);
       overflow: hidden;
     }
@@ -331,13 +351,30 @@
     /* Persistent single sentence bar with empty placeholders for unwritten words */
     .sentence-bar {
       flex: 0 0 auto;
-      background: var(--surface-solid);
+      background: var(--surface);
+      -webkit-backdrop-filter: blur(12px) saturate(1.3);
+      backdrop-filter: blur(12px) saturate(1.3);
       border-bottom: 1px solid var(--border);
-      padding: clamp(6px, 0.9vh, 10px) clamp(8px, 1.8vw, 18px);
+      padding: clamp(7px, 1vh, 11px) clamp(10px, 2vw, 20px);
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 4;
+      transition: opacity 0.35s ease;
+    }
+    .sentence-bar.is-dimmed {
+      opacity: 0.36;
+    }
+
+    /* Thin drop line connecting the lit source word down to the flying note it makes */
+    .drop-line-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+      overflow: visible;
     }
 
     .sentence-inner {
@@ -466,14 +503,13 @@
       right: 12px;
       text-align: center;
       font-family: var(--display);
-      font-size: clamp(18px, 2.3vw, 26px);
-      font-weight: 800;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
+      font-size: clamp(17px, 2.0vw, 23px);
+      font-weight: 700;
+      letter-spacing: -0.015em;
       color: var(--ink);
       text-shadow: var(--title-shadow);
       margin: 0;
-      line-height: 1.05;
+      line-height: 1.1;
     }
 
     .mem-header {
@@ -521,13 +557,15 @@
 
     .kv-callout {
       background: var(--surface);
-      border: 1.5px solid var(--border);
-      border-radius: 12px;
-      padding: clamp(8px, 1.3vh, 12px) clamp(10px, 1.4vw, 14px);
+      -webkit-backdrop-filter: blur(14px) saturate(1.35);
+      backdrop-filter: blur(14px) saturate(1.35);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: clamp(9px, 1.3vh, 13px) clamp(11px, 1.5vw, 16px);
       text-align: center;
       box-shadow: var(--callout-shadow);
       transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-      opacity: 0.82;
+      opacity: 0.84;
     }
 
     .kv-callout.is-k { border-color: var(--callout-k-border); }
@@ -547,13 +585,12 @@
     }
 
     .kv-callout h3 {
-      margin: 0 0 2px;
+      margin: 0 0 3px;
       font-family: var(--display);
-      font-size: clamp(16px, 1.8vw, 20px);
-      font-weight: 800;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
-      line-height: 1.05;
+      font-size: clamp(14.5px, 1.5vw, 17.5px);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.15;
     }
     .kv-callout.is-k h3 { color: var(--k-text); }
     .kv-callout.is-v h3 { color: var(--v-text); }
@@ -607,18 +644,20 @@
       text-shadow: var(--kept-shadow);
     }
 
-    /* Short "From <word>" drop trail tag above each flying note */
+    /* Short frosted "From <word>" tag above each flying note */
     .from-tag {
       position: absolute;
       transform: translate(-50%, -100%);
       background: var(--surface);
+      -webkit-backdrop-filter: blur(10px) saturate(1.3);
+      backdrop-filter: blur(10px) saturate(1.3);
       color: var(--made-ink);
       border: 1px solid var(--made-border);
       border-radius: 999px;
-      padding: 2px 7px;
+      padding: 2px 8px;
       font-size: 12px;
-      font-weight: 700;
-      line-height: 1.15;
+      font-weight: 650;
+      line-height: 1.18;
       white-space: nowrap;
       pointer-events: none;
     }
@@ -633,28 +672,28 @@
       transform: translateX(-50%);
     }
 
-    /* Rising next-word indicator chip inside each panel half (never crosses seam or gets clipped) */
+    /* Rising next-word indicator chip uses refined GOLD accent (distinct from Made now!) */
     .rise-chip {
       position: absolute;
       top: 6px;
       transform: translateX(-50%);
-      background: var(--made);
-      color: #ffffff;
-      border: 1.5px solid var(--gold-hot);
-      border-radius: 7px;
-      padding: 3px 9px;
+      background: var(--rise-bg);
+      color: var(--rise-ink);
+      border: 1.5px solid var(--rise-border);
+      border-radius: 8px;
+      padding: 3px 10px;
       font-size: 12.5px;
-      font-weight: 800;
-      line-height: 1.15;
-      box-shadow: 0 0 18px rgba(245, 184, 65, 0.55);
+      font-weight: 700;
+      line-height: 1.18;
+      box-shadow: 0 6px 20px rgba(234, 185, 92, 0.36);
       white-space: nowrap;
     }
     .rise-chip::before {
       content: "↑ ";
-      color: #ffe49a;
+      color: var(--rise-ink);
     }
 
-    /* 80 GB Memory readout card — balanced beside 3D box on desktop, centred below on phones */
+    /* 80 GB Memory readout card — frosted studio glass balanced beside 3D box on desktop, centred below on phones */
     .mem-readout {
       position: absolute;
       right: clamp(16px, 3.2vw, 48px);
@@ -662,8 +701,10 @@
       transform: translateY(-50%);
       width: min(360px, 38%);
       background: var(--surface);
+      -webkit-backdrop-filter: blur(14px) saturate(1.35);
+      backdrop-filter: blur(14px) saturate(1.35);
       border: 1px solid var(--border-strong);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 18px 22px;
       box-shadow: var(--mem-shadow);
     }
@@ -752,12 +793,14 @@
       color: var(--ink-muted);
     }
 
-    /* Docked panel labels & computed counters BELOW the stage (zero overlap with flying notes!) */
+    /* Docked panel labels & computed counters BELOW the stage (frosted studio glass) */
     .meta-strip {
       flex: 0 0 auto;
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      background: var(--surface-solid);
+      background: var(--surface);
+      -webkit-backdrop-filter: blur(12px) saturate(1.3);
+      backdrop-filter: blur(12px) saturate(1.3);
       border-top: 1px solid var(--border);
     }
 
@@ -789,13 +832,12 @@
     .panel-title {
       margin: 0;
       font-family: var(--display);
-      font-size: clamp(16px, 1.9vw, 21px);
-      font-weight: 800;
-      letter-spacing: 0.02em;
-      text-transform: uppercase;
+      font-size: clamp(15px, 1.7vw, 19px);
+      font-weight: 700;
+      letter-spacing: -0.015em;
       color: var(--ink);
       white-space: nowrap;
-      line-height: 1.05;
+      line-height: 1.12;
     }
 
     .panel-status {
@@ -843,14 +885,17 @@
       color: var(--ink-muted);
     }
 
-    /* Caption / End card */
+    /* Frosted glass caption / End card */
     .caption-area {
       flex: 0 0 auto;
-      min-height: 64px;
-      background: var(--surface-solid);
+      min-height: 62px;
+      background: var(--surface);
+      -webkit-backdrop-filter: blur(14px) saturate(1.35);
+      backdrop-filter: blur(14px) saturate(1.35);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px clamp(12px, 2vw, 22px);
+      border-radius: 14px;
+      padding: 9px clamp(14px, 2.2vw, 24px);
+      box-shadow: var(--callout-shadow);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1107,9 +1152,13 @@
     </header>
 
     <main class="playfield" id="playfield">
-      <div class="sentence-bar" aria-label="Sentence being written word by word">
+      <div class="sentence-bar" id="sentenceBar" aria-label="Sentence being written word by word">
         <div class="sentence-inner" id="sentenceInner"></div>
       </div>
+      <svg class="drop-line-svg" id="dropLineSvg" hidden aria-hidden="true">
+        <path id="dropLinePath" fill="none" stroke="var(--made-border)" stroke-width="1.5" stroke-dasharray="3 3" stroke-linecap="round"/>
+        <circle id="dropLineDot" r="2.8" fill="var(--made-hot)"/>
+      </svg>
 
       <div class="stage-wrap" id="stageWrap">
         <canvas id="glCanvas" role="img" aria-label="Loading 3D KV cache visualization"></canvas>
@@ -1120,11 +1169,11 @@
           <h2 class="stage-title" id="closeupTitle" hidden>Close-up: one note for “cat”</h2>
           <div class="closeup-cards" id="closeupCards" hidden>
             <div class="kv-callout is-k" id="cardK">
-              <h3>K — Find label</h3>
+              <h3>K — Key (find label)</h3>
               <p>e.g. “cat” gets a label so later words like “sat” know to look at it.</p>
             </div>
             <div class="kv-callout is-v" id="cardV">
-              <h3>V — What it shares</h3>
+              <h3>V — Value (what it shares)</h3>
               <p>e.g. “cat” passes on what it is (a small animal), so “sat” fits next.</p>
             </div>
           </div>
@@ -1144,7 +1193,7 @@
           <!-- Memory-mode overlay -->
           <div class="mem-header" id="memHeader" hidden>
             <h2 class="stage-title" id="memTitle">Example 80 GB graphics card</h2>
-            <p class="stage-subline" id="memSub">Example smaller model keeping full notes for every chat; newer models need much less memory per chat.</p>
+            <p class="stage-subline" id="memSub">Long chats stack thousands of tiny notes. Example smaller model keeping full notes; newer models need much less memory per chat.</p>
           </div>
           <aside class="mem-readout" id="memReadout" hidden>
             <p class="mem-kicker">Memory capacity</p>
@@ -1541,6 +1590,11 @@
     const elFromTagRight = $('fromTagRight');
     const elRiseLeft = $('riseLeft');
     const elRiseRight = $('riseRight');
+    const elPlayfield = $('playfield');
+    const elSentenceBar = $('sentenceBar');
+    const elDropLineSvg = $('dropLineSvg');
+    const elDropLinePath = $('dropLinePath');
+    const elDropLineDot = $('dropLineDot');
     const elMemHeader = $('memHeader');
     const elMemTitle = $('memTitle');
     const elMemSub = $('memSub');
@@ -1641,11 +1695,11 @@
         if (t < INTRO_END + 2.00) {
           state.closeup.kActive = true;
           state.closeup.kGlow = 1;
-          state.caption = 'Each note has two parts: K is a label other words use to find it.';
+          state.caption = 'Each note has two parts: K is the key (find label) that other words match against.';
         } else if (t < INTRO_END + 4.00) {
           state.closeup.vActive = true;
           state.closeup.vGlow = 1;
-          state.caption = 'V is what it passes on. Every slice in the stack holds K and V.';
+          state.caption = 'V is the value (what it shares) — what it passes on to the next word.';
         } else {
           state.closeup.kActive = true;
           state.closeup.vActive = true;
@@ -1861,8 +1915,8 @@
             wLanded++;
             const sp = (wSlotP - 0.88) / 0.12;
             state.without.slices.push({ word: ALL_WORDS[wi], index: wi, kind: 'made', bounce: Math.sin(sp * Math.PI) * 0.06, readAmt: 0, noteId: `new:s${step.index}:${wi}` });
-          } else {
-            // Faint empty slot plate preserves stack height without duplicating old notes!
+          } else if (step.index > 0) {
+            // Faint empty slot plate preserves stack height after step 0 without duplicating old notes!
             state.without.emptySlots.push(wi);
           }
         }
@@ -1902,8 +1956,7 @@
           const cBuildDur = wSlotDur * 0.80; // STRICTLY finishes FIRST (lands at 0.704 * wSlotDur vs 0.88 * wSlotDur)!
           const cP = clamp(elapsed / cBuildDur);
           if (cP < 0.88) {
-            // ONLY ONE source word lit at a time: highlight the newest word while With a cache makes it
-            state.sourceMakingIdx = newWi;
+            // Keep state.sourceMakingIdx synced with left flying block (wActive) so lit word always matches!
             state.with.notesMade = priorWith;
             state.with.status = `Making “${ALL_WORDS[newWi]}”`;
             state.with.flying = { word: ALL_WORDS[newWi], slotIdx: newWi, progress: cP / 0.88, noteId: `fly:c:${newWi}` };
@@ -2007,57 +2060,47 @@
       return !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     }
 
-    /* ---------- Calmer, Balanced Studio Face Colours (>= 5.8:1 contrast with #FFFFFF) ---------- */
+    /* ---------- Refined Studio Face Colours (all >= 6.4:1 contrast with #FFFFFF) ---------- */
     const FACE_PALETTE = {
       dark: {
-        made: '#b04825',
-        kept: '#1c6270',
-        k: '#3b50a8',
-        v: '#8c3063',
-        waste: '#523c38',
-        model: '#3b4657',
-        spare: '#7a3142'
+        made: '#9d4329',
+        kept: '#175866',
+        k: '#2f4799',
+        v: '#7f2857',
+        waste: '#463d42',
+        model: '#2f3a4e',
+        spare: '#6a2e43'
       },
       light: {
-        made: '#b04825',
-        kept: '#1c6270',
-        k: '#3b50a8',
-        v: '#8c3063',
-        waste: '#6a514c',
-        model: '#3b4657',
-        spare: '#7a3142'
+        made: '#9d4329',
+        kept: '#175866',
+        k: '#2f4799',
+        v: '#7f2857',
+        waste: '#5f555b',
+        model: '#2f3a4e',
+        spare: '#6a2e43'
       }
     };
 
-    /* ---------- Procedural Studio Floor Texture (replaces wireframe GridHelper) ---------- */
+    /* ---------- Calm, Quiet Studio Floor Texture (pure soft glow, NO grid lines!) ---------- */
     function makeStudioFloorTexture(lightMode) {
       const sz = 1024;
       const cv = document.createElement('canvas');
       cv.width = sz; cv.height = sz;
       const c = cv.getContext('2d');
       c.clearRect(0, 0, sz, sz);
-      // Soft radial studio pool glow
-      const rad = c.createRadialGradient(sz / 2, sz / 2, sz * 0.05, sz / 2, sz / 2, sz * 0.48);
+      const rad = c.createRadialGradient(sz / 2, sz / 2, sz * 0.04, sz / 2, sz / 2, sz * 0.46);
       if (lightMode) {
-        rad.addColorStop(0, 'rgba(218, 208, 190, 0.42)');
-        rad.addColorStop(1, 'rgba(218, 208, 190, 0)');
+        rad.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+        rad.addColorStop(0.6, 'rgba(206, 216, 232, 0.16)');
+        rad.addColorStop(1, 'rgba(206, 216, 232, 0)');
       } else {
-        rad.addColorStop(0, 'rgba(245, 184, 65, 0.14)');
-        rad.addColorStop(0.55, 'rgba(180, 108, 32, 0.05)');
+        rad.addColorStop(0, 'rgba(92, 118, 174, 0.16)');
+        rad.addColorStop(0.55, 'rgba(42, 54, 86, 0.06)');
         rad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       }
       c.fillStyle = rad;
       c.fillRect(0, 0, sz, sz);
-
-      // Ultra-fine subtle architectural floor seams (soft translucent, not harsh wireframes)
-      c.strokeStyle = lightMode ? 'rgba(62, 52, 38, 0.09)' : 'rgba(245, 184, 65, 0.09)';
-      c.lineWidth = 1.5;
-      const step = sz / 12;
-      for (let i = 1; i < 12; i++) {
-        const p = i * step;
-        c.beginPath(); c.moveTo(p, 0); c.lineTo(p, sz); c.stroke();
-        c.beginPath(); c.moveTo(0, p); c.lineTo(sz, p); c.stroke();
-      }
       const tex = new THREE.CanvasTexture(cv);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
@@ -2070,9 +2113,9 @@
     function createStudioScene(shadowWidth, shadowHeight) {
       const sc = new THREE.Scene();
       sc.environment = envTex;
-      const hemi = new THREE.HemisphereLight(0xffe9c7, 0x241810, 0.62);
+      const hemi = new THREE.HemisphereLight(0xf4f7ff, 0x6c7390, 0.55);
       sc.add(hemi);
-      const key = new THREE.DirectionalLight(0xffe2b5, 2.35);
+      const key = new THREE.DirectionalLight(0xffffff, 2.0);
       key.position.set(4.5, 9.5, 6.2);
       key.castShadow = true;
       key.shadow.mapSize.set(1024, 1024);
@@ -2082,12 +2125,12 @@
       key.shadow.camera.bottom = -shadowHeight;
       key.shadow.camera.near = 1;
       key.shadow.camera.far = 26;
-      key.shadow.radius = 4;
-      key.shadow.bias = -0.0004;
-      key.shadow.normalBias = 0.02;
+      key.shadow.radius = 5;
+      key.shadow.bias = -0.0005;
+      key.shadow.normalBias = 0.025;
       sc.add(key);
 
-      const rim = new THREE.DirectionalLight(0x9cbdff, 1.05);
+      const rim = new THREE.DirectionalLight(0xb9c8ff, 0.72);
       rim.position.set(-5.5, 5.2, -5.0);
       sc.add(rim);
 
@@ -2141,19 +2184,19 @@
       const pal = lightMode ? FACE_PALETTE.light : FACE_PALETTE.dark;
 
       if (kind === 'waste') {
-        // Tiny tossed bricks: solid muted taupe-umber, NO K/V dividers, measured bold white word
+        // Tiny tossed bricks: solid refined slate-brown, NO K/V dividers, clean breathing room
         c.fillStyle = pal.waste;
         c.fillRect(0, 0, cw, ch);
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = '#ffffff';
-        const maxW = cw * 0.78;
-        let fontPx = Math.round(ch * 0.60);
-        c.font = `800 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+        const maxW = cw * 0.72;
+        let fontPx = Math.round(ch * 0.48);
+        c.font = `650 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
         const meas = c.measureText(word).width;
         if (meas > maxW && meas > 0) {
-          fontPx = Math.max(24, Math.floor(fontPx * (maxW / meas)));
-          c.font = `800 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+          fontPx = Math.max(22, Math.floor(fontPx * (maxW / meas)));
+          c.font = `650 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
         }
         c.fillText(word, cw / 2, ch / 2 + 2);
       } else {
@@ -2161,37 +2204,37 @@
         const capW = Math.round(cw * capFrac);
         const bodyBg = kind === 'kept' ? pal.kept : pal.made;
 
-        // Calm balanced matte colour bands matching legend swatches (>= 5.8:1 contrast with white text!)
+        // Refined frosted colour bands matching legend swatches (>= 6.4:1 contrast with white text!)
         c.fillStyle = pal.k; c.fillRect(0, 0, capW, ch);
         c.fillStyle = bodyBg; c.fillRect(capW, 0, cw - capW * 2, ch);
         c.fillStyle = pal.v; c.fillRect(cw - capW, 0, capW, ch);
 
-        // Crisp subtle vertical hairline separators
-        c.fillStyle = 'rgba(255,255,255,0.34)';
-        c.fillRect(capW - 2, 18, 4, ch - 36);
-        c.fillRect(cw - capW - 2, 18, 4, ch - 36);
+        // Delicate hairline dividers with generous margin
+        c.fillStyle = 'rgba(255,255,255,0.22)';
+        c.fillRect(capW - 1, 24, 2, ch - 48);
+        c.fillRect(cw - capW - 1, 24, 2, ch - 48);
 
-        // Word font size depends on measured text width so "warm" gets the same side padding as "on"!
+        // Refined lighter lettering with extra breathing room around every word
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = '#ffffff';
         const midW = cw - capW * 2;
-        const pad = Math.max(14, midW * 0.15);
+        const pad = Math.max(18, midW * 0.19);
         const maxWordW = midW - pad * 2;
-        let wordPx = Math.round(ch * 0.56);
-        c.font = `800 ${wordPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+        let wordPx = Math.round(ch * 0.44);
+        c.font = `650 ${wordPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
         const measuredW = c.measureText(word).width;
         if (measuredW > maxWordW && measuredW > 0) {
-          wordPx = Math.max(24, Math.floor(wordPx * (maxWordW / measuredW)));
-          c.font = `800 ${wordPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+          wordPx = Math.max(22, Math.floor(wordPx * (maxWordW / measuredW)));
+          c.font = `650 ${wordPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
         }
-        c.fillText(word, cw / 2, ch / 2 + 3);
+        c.fillText(word, cw / 2, ch / 2 + 2);
 
-        // Crisp K and V end letters
-        const kvPx = Math.min(Math.round(ch * 0.44), Math.round(capW * 0.64));
-        c.font = `800 ${kvPx}px ui-monospace, "SF Mono", Menlo, monospace`;
-        c.fillText('K', capW / 2, ch / 2 + 4);
-        c.fillText('V', cw - capW / 2, ch / 2 + 4);
+        // Crisp restrained K and V end letters
+        const kvPx = Math.min(Math.round(ch * 0.34), Math.round(capW * 0.52));
+        c.font = `700 ${kvPx}px ui-monospace, "SF Mono", Menlo, monospace`;
+        c.fillText('K', capW / 2, ch / 2 + 3);
+        c.fillText('V', cw - capW / 2, ch / 2 + 3);
       }
 
       const tex = new THREE.CanvasTexture(cv);
@@ -2214,15 +2257,15 @@
       const c = cv.getContext('2d');
       const pal = lightMode ? FACE_PALETTE.light : FACE_PALETTE.dark;
       if (kind === 'waste') {
-        c.fillStyle = lightMode ? '#6f4c46' : '#4a312c';
+        c.fillStyle = pal.waste;
         c.fillRect(0, 0, cw, ch);
       } else {
         const capFrac = planeAspect < 3.1 ? 0.185 : 0.205;
         const capW = Math.round(cw * capFrac);
-        c.fillStyle = '#384fd1'; c.fillRect(0, 0, capW, ch);
-        c.fillStyle = kind === 'kept' ? '#146d80' : '#c94312';
+        c.fillStyle = pal.k; c.fillRect(0, 0, capW, ch);
+        c.fillStyle = kind === 'kept' ? pal.kept : pal.made;
         c.fillRect(capW, 0, cw - capW * 2, ch);
-        c.fillStyle = '#ad2773'; c.fillRect(cw - capW, 0, capW, ch);
+        c.fillStyle = pal.v; c.fillRect(cw - capW, 0, capW, ch);
       }
       const tex = new THREE.CanvasTexture(cv);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -2254,17 +2297,19 @@
       return tex;
     }
 
-    /* ---------- Build Reusable 3D Rounded Slice Prefab (ZERO wireframe lines!) ---------- */
+    /* ---------- Build Reusable Frosted Translucent 3D Rounded Slice Prefab ---------- */
     function createSliceMesh(w, h, d, radius = 0.048) {
       const grp = new THREE.Group();
       const bodyGeo = new RoundedBoxGeometry(w, h, d, 3, radius);
       const bodyMat = new THREE.MeshPhysicalMaterial({
-        color: 0xa8350d,
-        roughness: 0.34,
-        metalness: 0.05,
-        clearcoat: 0.58,
-        clearcoatRoughness: 0.26,
-        envMapIntensity: 0.45,
+        color: 0x9d4329,
+        roughness: 0.24,
+        metalness: 0.04,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.16,
+        envMapIntensity: 0.78,
+        transparent: true,
+        opacity: 0.86,
         emissive: 0x000000,
         emissiveIntensity: 0
       });
@@ -2273,15 +2318,15 @@
       body.receiveShadow = true;
       grp.add(body);
 
-      // Matte, ultra-low-reflection front plate flush inside bevel flat area -> deep saturated colour, zero washout!
+      // Matte, low-reflection front plate flush inside bevel flat area -> deep refined colour, zero washout!
       const plateW = Math.max(0.1, w - radius * 2.04);
       const plateH = Math.max(0.08, h - radius * 2.04);
       const plateD = Math.max(0.08, d - radius * 2.04);
       const frontGeo = new THREE.PlaneGeometry(plateW, plateH);
       const frontMat = new THREE.MeshStandardMaterial({
-        roughness: 0.94,
+        roughness: 0.90,
         metalness: 0.0,
-        envMapIntensity: 0.06,
+        envMapIntensity: 0.05,
         emissive: 0x000000,
         emissiveIntensity: 0
       });
@@ -2290,10 +2335,12 @@
       grp.add(front);
 
       const topGeo = new THREE.PlaneGeometry(plateW, plateD);
-      const topMat = new THREE.MeshStandardMaterial({
-        roughness: 0.65,
-        metalness: 0.0,
-        envMapIntensity: 0.22,
+      const topMat = new THREE.MeshPhysicalMaterial({
+        roughness: 0.42,
+        metalness: 0.02,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.22,
+        envMapIntensity: 0.38,
         emissive: 0x000000,
         emissiveIntensity: 0
       });
@@ -2302,11 +2349,11 @@
       top.position.y = h / 2 + 0.006;
       grp.add(top);
 
-      // Soft solid top-lip light accent strip STRICTLY INSIDE parent block bounds!
-      const glowStripGeo = new THREE.BoxGeometry(plateW * 0.90, 0.022, 0.026);
-      const glowStripMat = new THREE.MeshBasicMaterial({ color: 0xf9dfa0, transparent: true, opacity: 0 });
+      // Luminous K-end highlight bar seated VISIBLY ON TOP of the block (protrudes cleanly above top face!)
+      const glowStripGeo = new THREE.BoxGeometry(plateW * 0.17, h * 0.046, plateD * 0.74);
+      const glowStripMat = new THREE.MeshBasicMaterial({ color: 0xa2b6ff, transparent: true, opacity: 0 });
       const glowStrip = new THREE.Mesh(glowStripGeo, glowStripMat);
-      glowStrip.position.set(0, h / 2 - 0.015, d / 2 - 0.065);
+      glowStrip.position.set(-plateW * 0.405, h / 2 + h * 0.032, 0);
       grp.add(glowStrip);
 
       grp.userData = { body, bodyMat, front, frontMat, top, topMat, glowStrip, glowStripMat, lastKey: '', w, h, d, plateW, plateH, plateD };
@@ -2320,23 +2367,24 @@
       const bodyColor = isWaste ? pal.waste : (kind === 'kept' ? pal.kept : pal.made);
 
       u.bodyMat.color.set(bodyColor);
-      u.bodyMat.roughness = isWaste ? 0.90 : 0.34;
-      u.bodyMat.clearcoat = isWaste ? 0.02 : 0.58;
-      u.bodyMat.envMapIntensity = isWaste ? 0.14 : 0.45;
-      u.bodyMat.transparent = alpha < 0.99;
-      u.bodyMat.opacity = alpha;
+      u.bodyMat.roughness = isWaste ? 0.55 : 0.24;
+      u.bodyMat.clearcoat = isWaste ? 0.22 : 0.85;
+      u.bodyMat.clearcoatRoughness = isWaste ? 0.38 : 0.16;
+      u.bodyMat.envMapIntensity = isWaste ? 0.32 : (lightMode ? 0.82 : 0.74);
+      u.bodyMat.transparent = true;
+      u.bodyMat.opacity = alpha * (isWaste ? 0.88 : 0.86);
 
-      // Soft warm emissive glow on beveled body & top face + solid top light band (zero washout on matte front!)
-      const glow = readAmt > 0.02 ? readAmt : Math.max(kGlow || 0, vGlow || 0) * 0.25;
-      u.bodyMat.emissive.setHex(lightMode ? 0xd97706 : 0xf5b841);
-      u.bodyMat.emissiveIntensity = readAmt > 0.02 ? readAmt * 0.46 : glow * 0.20;
+      // Soft luminous glow on frosted shell + K-end top sweep bar (zero washout on matte front!)
+      const glow = readAmt > 0.02 ? readAmt : Math.max(kGlow || 0, vGlow || 0) * 0.22;
+      u.bodyMat.emissive.setHex(lightMode ? 0x6b8cff : 0x9ab6ff);
+      u.bodyMat.emissiveIntensity = readAmt > 0.02 ? readAmt * 0.34 : glow * 0.14;
       u.frontMat.emissive.setHex(0x000000);
       u.frontMat.emissiveIntensity = 0;
-      u.topMat.emissive.setHex(lightMode ? 0xd97706 : 0xffd166);
-      u.topMat.emissiveIntensity = readAmt > 0.02 ? readAmt * 0.36 : 0;
+      u.topMat.emissive.setHex(lightMode ? 0x6b8cff : 0xa6c0ff);
+      u.topMat.emissiveIntensity = readAmt > 0.02 ? readAmt * 0.28 : 0;
 
-      u.glowStripMat.color.setHex(lightMode ? 0xd97706 : 0xffe49a);
-      u.glowStripMat.opacity = readAmt > 0.05 ? clamp(readAmt * 0.92) : 0;
+      u.glowStripMat.color.setHex(lightMode ? 0x2f4799 : 0xbfd0ff);
+      u.glowStripMat.opacity = readAmt > 0.05 ? clamp(readAmt * 0.96) : 0;
 
       // Compute exact rendered plane aspects for front & top so CanvasTexture matches 1:1 (<= 0.5% error!)
       const frontAspect = (u.plateW * sx) / (u.plateH * sy);
@@ -2361,14 +2409,14 @@
     closeupSlice.position.set(0, 0.92, 0);
     sceneCloseup.add(closeupSlice);
 
-    // Sleek glowing top strips STRICTLY INSIDE the flat top face of the close-up slice!
-    const kvLipGeo = new THREE.BoxGeometry(0.50, 0.022, 0.11);
-    const kLipMat = new THREE.MeshBasicMaterial({ color: 0x9ab0ff, transparent: true, opacity: 0 });
-    const vLipMat = new THREE.MeshBasicMaterial({ color: 0xf78cc6, transparent: true, opacity: 0 });
+    // Sleek glowing K and V highlight bars seated VISIBLY ON TOP of the close-up slice!
+    const kvLipGeo = new THREE.BoxGeometry(0.54, 0.036, 0.15);
+    const kLipMat = new THREE.MeshBasicMaterial({ color: 0xa2b6ff, transparent: true, opacity: 0 });
+    const vLipMat = new THREE.MeshBasicMaterial({ color: 0xf49bc6, transparent: true, opacity: 0 });
     const kLip = new THREE.Mesh(kvLipGeo, kLipMat);
-    kLip.position.set(-1.26, 0.445, 0.36);
+    kLip.position.set(-1.26, 0.46 + 0.026, 0.28);
     const vLip = new THREE.Mesh(kvLipGeo, vLipMat);
-    vLip.position.set(1.26, 0.445, 0.36);
+    vLip.position.set(1.26, 0.46 + 0.026, 0.28);
     closeupSlice.add(kLip);
     closeupSlice.add(vLip);
 
@@ -2399,28 +2447,8 @@
       scene.add(m);
       return m;
     }
-    const footLeft = makePlinth(sceneLeft, 0x2c2017);
+    const footLeft = makePlinth(sceneLeft, 0x262936);
     const footRight = makePlinth(sceneRight, 0x162b33);
-
-    // Vertical glowing reading rails flanking each block (NEVER crosses out front text!)
-    function makeReadRails(scene) {
-      const g = new THREE.Group();
-      const railGeo = new THREE.BoxGeometry(0.045, 1, 0.045);
-      const mat = new THREE.MeshBasicMaterial({ color: 0xffe49a, transparent: true, opacity: 0 });
-      const rL = new THREE.Mesh(railGeo, mat);
-      const rR = new THREE.Mesh(railGeo, mat);
-      const orbGeo = new THREE.BoxGeometry(0.11, 0.14, 0.11);
-      const orbMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0 });
-      const bL = new THREE.Mesh(orbGeo, orbMat);
-      const bR = new THREE.Mesh(orbGeo, orbMat);
-      g.add(rL, rR, bL, bR);
-      g.userData = { rL, rR, bL, bR, mat, orbMat };
-      g.visible = false;
-      scene.add(g);
-      return g;
-    }
-    const railsLeft = makeReadRails(sceneLeft);
-    const railsRight = makeReadRails(sceneRight);
 
     /* ---------- Populate 80 GB Graphics Card Memory Scene ---------- */
     const gpuGroup = new THREE.Group();
@@ -2523,31 +2551,31 @@
     spareMesh.visible = false;
     gpuGroup.add(spareMesh);
 
-    /* ---------- Theme Sync (softer, airier studio lighting in both dark & light themes!) ---------- */
+    /* ---------- Theme Sync (soft frosted studio lighting matching 3d/kv-cache-3d-prototype) ---------- */
     function applyThemeToScenes() {
       const light = isLight();
-      renderer.toneMappingExposure = light ? 0.98 : 1.02;
+      renderer.toneMappingExposure = light ? 1.0 : 1.05;
       [sceneCloseup, sceneLeft, sceneRight, sceneMemory].forEach(sc => {
-        sc.environmentIntensity = light ? 0.42 : 0.36;
+        sc.environmentIntensity = light ? 0.80 : 0.56;
         const u = sc.userData;
-        u.hemi.color.setHex(light ? 0xffffff : 0xf4ece0);
-        u.hemi.groundColor.setHex(light ? 0xd2cbc0 : 0x3b3532);
-        u.hemi.intensity = light ? 0.88 : 0.82;
-        u.key.color.setHex(light ? 0xfffaf2 : 0xffeed6);
-        u.key.intensity = light ? 1.75 : 1.85;
-        u.rim.color.setHex(light ? 0xd6e2f5 : 0xb8ccf0);
-        u.rim.intensity = light ? 0.55 : 0.72;
-        u.floor.material.opacity = light ? 0.18 : 0.30;
+        u.hemi.color.setHex(light ? 0xffffff : 0xdce6ff);
+        u.hemi.groundColor.setHex(light ? 0xbec7d8 : 0x3b445e);
+        u.hemi.intensity = light ? 0.72 : 0.62;
+        u.key.color.setHex(0xffffff);
+        u.key.intensity = light ? 1.90 : 2.05;
+        u.rim.color.setHex(light ? 0xcad8ff : 0xb9c8ff);
+        u.rim.intensity = light ? 0.62 : 0.78;
+        u.floor.material.opacity = light ? 0.18 : 0.36;
         u.floorBase.material.map = light ? floorTexLight : floorTexDark;
         u.floorBase.material.needsUpdate = true;
       });
-      gpuFrameMat.color.setHex(light ? 0x64748b : 0xa39278);
-      glassMat.color.setHex(light ? 0x64748b : 0xd0dce8);
-      glassMat.opacity = light ? 0.07 : 0.07;
-      footLeft.material.color.setHex(light ? 0xd9d2c7 : 0x302b28);
-      footRight.material.color.setHex(light ? 0xcadce0 : 0x1e3338);
-      slotPlateMat.color.setHex(light ? 0x8e867a : 0xc8bfb0);
-      slotPlateMat.opacity = light ? 0.16 : 0.12;
+      gpuFrameMat.color.setHex(light ? 0x64748b : 0x9aa6bf);
+      glassMat.color.setHex(light ? 0x64748b : 0xcbd8eb);
+      glassMat.opacity = light ? 0.08 : 0.07;
+      footLeft.material.color.setHex(light ? 0xd3dae6 : 0x262d3d);
+      footRight.material.color.setHex(light ? 0xc7d9e0 : 0x1a3038);
+      slotPlateMat.color.setHex(light ? 0x7b869c : 0xb8c4db);
+      slotPlateMat.opacity = light ? 0.15 : 0.12;
     }
     applyThemeToScenes();
 
@@ -2640,28 +2668,30 @@
       };
     }
 
-    function updatePanelMeshes(livePool, pilePool, flyMesh, foot, rails, cfg, pState, isWithCache, lightMode) {
+    function updatePanelMeshes(livePool, pilePool, flyMesh, foot, cfg, pState, isWithCache, lightMode) {
       const liveX = isWithCache ? cfg.liveXRight : cfg.liveXLeft;
 
-      // Footprint outline
+      // Subtle grounded plinth pad
       foot.position.set(liveX, 0.01, 0);
       foot.scale.set(cfg.sliceW, 1, cfg.sliceD);
 
-      // Live stack (gentle forward Z-lift on read highlight!)
+      // Live stack (gentle luminous pulse + lift per note as the read wave sweeps K ends!)
       for (let i = 0; i < MAX_SLICES; i++) {
         const m = livePool[i];
         if (i >= pState.slices.length) { m.visible = false; m.userData.noteId = ''; continue; }
         const s = pState.slices[i];
-        const liftZ = (s.readAmt || 0) * 0.10;
+        const rAmt = s.readAmt || 0;
+        const pulse = 1 + rAmt * 0.032;
+        const liftZ = rAmt * 0.048;
         m.visible = true;
         m.userData.noteId = s.noteId || `${isWithCache ? 'with' : 'without'}:${s.index}`;
         m.position.set(liveX, (s.index + 0.5) * cfg.pitchY + (s.bounce || 0), liftZ);
         m.rotation.set(0, 0, 0);
-        m.scale.set(cfg.sliceW, cfg.sliceH, cfg.sliceD);
-        styleSlice(m, s.word, s.kind, s.readAmt || 0, 0, 0, lightMode, 1, cfg.sliceW, cfg.sliceH, cfg.sliceD);
+        m.scale.set(cfg.sliceW * pulse, cfg.sliceH * pulse, cfg.sliceD * pulse);
+        styleSlice(m, s.word, s.kind, rAmt, 0, 0, lightMode, 1, cfg.sliceW * pulse, cfg.sliceH * pulse, cfg.sliceD * pulse);
       }
 
-      // Faint empty slot plates on Without a cache so stack height stays readable without duplicating tossed notes!
+      // Faint empty slot plates on Without a cache (steps 1+ only) so stack height stays readable!
       if (!isWithCache) {
         const slots = pState.emptySlots || [];
         for (let i = 0; i < MAX_SLICES; i++) {
@@ -2676,9 +2706,10 @@
         }
       }
 
-      // Thrown-away pile (Without a cache only — flying slices pull strictly forward in +Z before arcing so they NEVER pass through blocks!)
+      // Thrown-away pile: arc sideways & over obstacles in the SAME depth plane (ZERO ballooning toward camera!)
+      // Turns slate-brown ('waste') ONLY in the last fifth (fp >= 0.80), matching the tossed counter!
       if (!isWithCache && pilePool) {
-        const zClear = Math.max(cfg.sliceD, cfg.pileD) + 0.20;
+        const stack0TopY = (cfg.isNarrow ? 0.06 : 0.07) + cfg.pileH * 0.52 + 9 * (cfg.pileH + cfg.pileGapY) + cfg.pileH * 0.5;
         for (let i = 0; i < 20; i++) {
           const m = pilePool[i];
           if (i >= pState.pile.length) { m.visible = false; m.userData.noteId = ''; m.userData.isFlying = false; continue; }
@@ -2688,92 +2719,65 @@
           m.userData.noteId = `pile:${entry.teardownStep}:${entry.fromIndex}`;
           if (entry.flyP !== undefined) {
             m.userData.isFlying = true;
-            const p0x = liveX, p0y = (entry.fromIndex + 0.5) * cfg.pitchY, p0z = 0;
+            const p0x = liveX, p0y = (entry.fromIndex + 0.5) * cfg.pitchY;
             const fp = clamp(entry.flyP);
-            let x, y, z;
-            if (fp < 0.16) {
-              // Pull cleanly forward into the unobstructed front lane first
-              const q = easeOutCubic(fp / 0.16);
-              x = p0x; y = p0y; z = lerp(p0z, zClear, q);
-            } else if (fp < 0.84) {
-              // Arc cleanly across in front of every resting block (zero 3D collision!)
-              const q = easeInOutQuad((fp - 0.16) / 0.68);
-              x = lerp(p0x, slot.x, q);
-              const arcLift = Math.max(0.24, 0.72 - entry.fromIndex * 0.08);
-              y = lerp(p0y, slot.y, q) + Math.sin(q * Math.PI) * arcLift;
-              z = zClear;
+            const isOuter = entry.pileSlot >= 10;
+            const clearY = isOuter
+              ? Math.max(p0y, slot.y, stack0TopY + cfg.pileH * 0.95)
+              : Math.max(p0y, slot.y) + cfg.pileH * 0.55;
+            let x, y;
+            if (fp < 0.25) {
+              const q = easeOutCubic(fp / 0.25);
+              x = p0x; y = lerp(p0y, clearY, q);
+            } else if (fp < 0.72) {
+              const q = easeInOutQuad((fp - 0.25) / 0.47);
+              x = lerp(p0x, slot.x, q); y = clearY;
             } else {
-              // Tuck smoothly into resting pile slot
-              const q = easeInOutQuad((fp - 0.84) / 0.16);
-              x = slot.x; y = slot.y; z = lerp(zClear, slot.z, q);
+              const q = easeInOutQuad((fp - 0.72) / 0.28);
+              x = slot.x; y = lerp(clearY, slot.y, q);
             }
-            const sx = lerp(cfg.sliceW, cfg.pileW, easeInOutQuad(fp));
-            const sy = lerp(cfg.sliceH, cfg.pileH, easeInOutQuad(fp));
-            const sz = lerp(cfg.sliceD, cfg.pileD, easeInOutQuad(fp));
+            const z = lerp(0, slot.z, easeInOutQuad(fp));
+            const sizeP = easeInOutQuad(clamp(fp / 0.45));
+            const sx = lerp(cfg.sliceW, cfg.pileW, sizeP);
+            const sy = lerp(cfg.sliceH, cfg.pileH, sizeP);
+            const sz = lerp(cfg.sliceD, cfg.pileD, sizeP);
             m.position.set(x, y, z);
-            m.rotation.set(fp < 0.84 ? Math.sin((fp / 0.84) * Math.PI) * 0.12 : 0, lerp(0, slot.ry, fp), lerp(0, slot.rz, fp));
+            m.rotation.set(0, lerp(0, slot.ry, fp), lerp(0, slot.rz, fp));
             m.scale.set(sx, sy, sz);
-            styleSlice(m, entry.word, 'waste', 0, 0, 0, lightMode, lerp(0.96, 0.90, fp), sx, sy, sz);
+            const fKind = fp >= 0.80 ? 'waste' : 'made';
+            const fAlpha = fp >= 0.80 ? lerp(0.95, 0.88, (fp - 0.80) / 0.20) : 1.0;
+            styleSlice(m, entry.word, fKind, 0, 0, 0, lightMode, fAlpha, sx, sy, sz);
           } else {
             m.userData.isFlying = false;
             m.position.set(slot.x, slot.y, slot.z);
             m.rotation.set(0, slot.ry, slot.rz);
             m.scale.set(cfg.pileW, cfg.pileH, cfg.pileD);
-            styleSlice(m, entry.word, 'waste', 0, 0, 0, lightMode, 0.90, cfg.pileW, cfg.pileH, cfg.pileD);
+            styleSlice(m, entry.word, 'waste', 0, 0, 0, lightMode, 0.88, cfg.pileW, cfg.pileH, cfg.pileD);
           }
         }
       }
 
-      // Flying 3D note — descends cleanly in front lane (+Z), tucks into exact slot at end (ZERO collision!)
+      // Flying 3D build note — drops cleanly straight down above target slot at z=0 (ZERO ballooning!)
       if (pState.flying) {
         const f = pState.flying;
         const fp = clamp(f.progress);
-        const startY = cfg.topSafeY;
+        const startY = Math.max(cfg.topSafeY, (f.slotIdx + 1.0) * cfg.pitchY + cfg.sliceH * 0.2);
         const endY = (f.slotIdx + 0.5) * cfg.pitchY;
-        const startX = liveX + (isWithCache ? 0.12 : -0.12);
-        const zClear = cfg.sliceD + 0.34;
-        let x, y, z;
-        if (fp < 0.84) {
-          const q = easeInOutQuad(fp / 0.84);
-          y = lerp(startY, endY, q);
-          x = lerp(startX, liveX, easeOutCubic(q));
-          z = zClear;
-        } else {
-          const q = easeInOutQuad((fp - 0.84) / 0.16);
-          x = liveX; y = endY; z = lerp(zClear, 0, q);
-        }
-        const sc = lerp(0.88, 1, easeOutCubic(fp));
+        const startX = liveX + (isWithCache ? 0.08 : -0.08);
+        const q = easeInOutQuad(fp);
+        const x = lerp(startX, liveX, easeOutCubic(fp));
+        const y = lerp(startY, endY, q);
+        const sc = lerp(0.90, 1.0, easeOutCubic(fp));
         const sx = cfg.sliceW * sc, sy = cfg.sliceH * sc, sz = cfg.sliceD * sc;
         flyMesh.visible = true;
         flyMesh.userData.noteId = f.noteId || `${isWithCache ? 'flyC' : 'flyW'}:${f.slotIdx}`;
-        flyMesh.position.set(x, y, z);
-        flyMesh.rotation.set(fp < 0.84 ? Math.sin((fp / 0.84) * Math.PI) * 0.10 : 0, 0, 0);
+        flyMesh.position.set(x, y, 0);
+        flyMesh.rotation.set(0, 0, 0);
         flyMesh.scale.set(sx, sy, sz);
         styleSlice(flyMesh, f.word, 'made', 0, 0, 0, lightMode, 1, sx, sy, sz);
       } else {
         flyMesh.visible = false;
         flyMesh.userData.noteId = '';
-      }
-
-      // Vertical reading light rails flanking the block (NEVER crosses out front text!)
-      if (pState.readWave >= 0 && pState.slices.length > 0) {
-        const h = pState.slices.length * cfg.pitchY;
-        const u = rails.userData;
-        const offsetX = cfg.sliceW / 2 + (cfg.isNarrow ? 0.055 : 0.085);
-        rails.visible = true;
-        u.rL.position.set(liveX - offsetX, h / 2, 0);
-        u.rR.position.set(liveX + offsetX, h / 2, 0);
-        u.rL.scale.set(1, h, 1);
-        u.rR.scale.set(1, h, 1);
-        const beamY = lerp(0.12, h - 0.12, easeInOutQuad(pState.readWave));
-        u.bL.position.set(liveX - offsetX, beamY, 0.06);
-        u.bR.position.set(liveX + offsetX, beamY, 0.06);
-        u.mat.color.setHex(lightMode ? 0xd97706 : 0xf5b841);
-        u.mat.opacity = 0.42;
-        u.orbMat.color.setHex(lightMode ? 0xb45309 : 0xffe49a);
-        u.orbMat.opacity = 0.96;
-      } else {
-        rails.visible = false;
       }
     }
 
@@ -2922,11 +2926,13 @@
       elCloseupCards.hidden = !showCloseupHud;
       elMemHeader.hidden = !isMem;
       elMemReadout.hidden = !isMem;
+      elSentenceBar.classList.toggle('is-dimmed', isMem);
       elKeptBracket.hidden = !(isComp && state.with.showKeptLabel && state.with.keptCount > 0);
       elFromTagLeft.hidden = !(isComp && state.without.flying);
       elFromTagRight.hidden = !(isComp && state.with.flying);
       elRiseLeft.hidden = !(isComp && state.without.risingWord);
       elRiseRight.hidden = !(isComp && state.with.risingWord);
+      elDropLineSvg.hidden = !(isComp && state.without.flying);
 
       // Re-sync canvas size if metaStrip toggled visibility
       const r = elStageWrap.getBoundingClientRect();
@@ -2977,7 +2983,9 @@
           }
         }
 
-        spareMesh.visible = p >= 0.86;
+        // Spare slab and spare meter segment appear ONLY after all 30 users are in!
+        const allUsersIn = shownUsers >= GPU_USERS_SHOWN;
+        spareMesh.visible = allUsersIn;
         // Count 14 GB as soon as the model slab appears!
         const modelGBCounted = modelMesh.visible ? GPU_MODEL_GB : 0;
         const usedGB = Math.min(GPU_TOTAL_GB, modelGBCounted + shownUsers * GPU_USER_GB);
@@ -2986,8 +2994,8 @@
         setText(elMemUsed, `${usedGB} of ${GPU_TOTAL_GB} GB used`);
         elSegModel.style.width = `${(modelGBCounted / GPU_TOTAL_GB) * 100}%`;
         elSegUsers.style.width = `${(shownUsers * GPU_USER_GB / GPU_TOTAL_GB) * 100}%`;
-        elSegSpare.style.width = p >= 0.86 ? `${(GPU_SPARE_GB / GPU_TOTAL_GB) * 100}%` : '0%';
-        setText(elMemDetail, `${GPU_TOTAL_GB} − ${GPU_MODEL_GB} = ${GPU_FREE_GB} GB left ÷ ${GPU_USER_GB} GB/chat = ${GPU_MAX_THEORETICAL} max (~${GPU_USERS_SHOWN} with ${GPU_SPARE_GB} GB spare). Each long chat: ${GPU_CHAT_PIECES.toLocaleString('en-US')} word pieces.`);
+        elSegSpare.style.width = allUsersIn ? `${(GPU_SPARE_GB / GPU_TOTAL_GB) * 100}%` : '0%';
+        setText(elMemDetail, `${GPU_TOTAL_GB} − ${GPU_MODEL_GB} = ${GPU_FREE_GB} GB left ÷ ${GPU_USER_GB} GB/chat = ${GPU_MAX_THEORETICAL} max (${GPU_USERS_SHOWN} users with ${GPU_SPARE_GB} GB spare). Each long chat: ${GPU_CHAT_PIECES.toLocaleString('en-US')} word pieces.`);
 
         // Render whole 3D graphics card cleanly into its unobstructed sub-viewport (ABOVE text card on phones, LEFT of card on desktop!)
         let memVpLeft = 0, memVpBottom = 0, memVpW = stageW, memVpH = stageH;
@@ -3020,11 +3028,11 @@
         const cfg = getCompareLayout(t);
         const half = Math.floor(stageW / 2);
 
-        updatePanelMeshes(leftLivePool, leftPilePool, leftFlyMesh, footLeft, railsLeft, cfg, state.without, false, lightMode);
-        updatePanelMeshes(rightLivePool, null, rightFlyMesh, footRight, railsRight, cfg, state.with, true, lightMode);
+        updatePanelMeshes(leftLivePool, leftPilePool, leftFlyMesh, footLeft, cfg, state.without, false, lightMode);
+        updatePanelMeshes(rightLivePool, null, rightFlyMesh, footRight, cfg, state.with, true, lightMode);
 
-        const leftObjs = leftLivePool.concat(slotPlatesLeft, leftPilePool, [leftFlyMesh, railsLeft]);
-        const rightObjs = rightLivePool.concat([rightFlyMesh, railsRight]);
+        const leftObjs = leftLivePool.concat(slotPlatesLeft, leftPilePool, [leftFlyMesh]);
+        const rightObjs = rightLivePool.concat([rightFlyMesh]);
         const ox = cfg.isNarrow ? 0.0 : 0.28;
         const oy = cfg.isNarrow ? 0.52 : 0.82;
 
@@ -3085,13 +3093,33 @@
           }
         }
 
-        // Position "From <word>" drop-trail tags right above each flying note (clamped inside panel half!)
+        // Position "From <word>" drop-trail tags & thin drop line from the lit source word down to left flying note!
         if (state.without.flying && leftFlyMesh.visible) {
           const fb = projectObjectBounds(leftFlyMesh, camLeft, 0, half, stageH);
           if (fb) {
+            const tagCx = Math.round(clamp((fb.left + fb.right) / 2, 46, half - 46));
+            const tagBottom = Math.round(Math.max(26, fb.top - 9));
             setText(elFromTagLeft, `From “${state.without.flying.word}”`);
-            elFromTagLeft.style.left = `${Math.round(clamp((fb.left + fb.right) / 2, 46, half - 46))}px`;
-            elFromTagLeft.style.top = `${Math.round(Math.max(26, fb.top - 9))}px`;
+            elFromTagLeft.style.left = `${tagCx}px`;
+            elFromTagLeft.style.top = `${tagBottom}px`;
+
+            // Thin drop line connecting bottom of lit source word in sentence bar to top of left flying note
+            const srcEl = state.sourceMakingIdx >= 0 ? wordEls[state.sourceMakingIdx] : null;
+            if (srcEl) {
+              const pfR = elPlayfield.getBoundingClientRect();
+              const srR = srcEl.getBoundingClientRect();
+              const stR = elStageWrap.getBoundingClientRect();
+              const x1 = (srR.left + srR.right) / 2 - pfR.left;
+              const y1 = srR.bottom - pfR.top + 1;
+              const x2 = (fb.left + fb.right) / 2 + (stR.left - pfR.left);
+              const y2 = Math.max(y1 + 6, fb.top + (stR.top - pfR.top) - 2);
+              const midY = y1 + (y2 - y1) * 0.45;
+              elDropLinePath.setAttribute('d', `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`);
+              elDropLineDot.setAttribute('cx', x2.toFixed(1));
+              elDropLineDot.setAttribute('cy', y2.toFixed(1));
+            } else {
+              elDropLineSvg.hidden = true;
+            }
           }
         }
         if (state.with.flying && rightFlyMesh.visible) {
@@ -3360,6 +3388,7 @@
       const pileSlices = [];
       const visibleNoteIds = [];
       const rightVCapBoxes = [];
+      const flyingSizeRatios = [];
       let flyOverlap = [];
 
       function boxOverlap3D(a, b) {
@@ -3369,6 +3398,14 @@
       }
 
       if (state.mode === 'compare') {
+        const cfg = getCompareLayout(currentTime);
+        const refMesh = new THREE.Mesh(new THREE.BoxGeometry(cfg.sliceW, cfg.sliceH, cfg.sliceD));
+        refMesh.position.set(cfg.liveXLeft, 0.5 * cfg.pitchY, 0);
+        const leftRefBounds = projectObjectBounds(refMesh, camLeft, 0, half, stageH);
+        refMesh.position.set(cfg.liveXRight, 0.5 * cfg.pitchY, 0);
+        const rightRefBounds = projectObjectBounds(refMesh, camRight, half, stageW - half, stageH);
+        refMesh.geometry.dispose();
+
         const leftRest = [];
         const leftFly = [];
         for (const m of leftLivePool) {
@@ -3380,11 +3417,14 @@
         // Count faint empty slot plates as visible content so height remains readable
         for (const sp of slotPlatesLeft) if (sp.visible) leftBlocks.push(projectObjectBounds(sp, camLeft, 0, half, stageH));
         if (leftFlyMesh.visible) {
-          leftBlocks.push(projectObjectBounds(leftFlyMesh, camLeft, 0, half, stageH));
+          const bb = projectObjectBounds(leftFlyMesh, camLeft, 0, half, stageH);
+          leftBlocks.push(bb);
+          if (bb && leftRefBounds && leftRefBounds.width > 1 && leftRefBounds.height > 1) {
+            flyingSizeRatios.push({ name: leftFlyMesh.userData.noteId, widthRatio: bb.width / leftRefBounds.width, heightRatio: bb.height / leftRefBounds.height });
+          }
           if (leftFlyMesh.userData.noteId) visibleNoteIds.push(leftFlyMesh.userData.noteId);
           leftFly.push({ name: leftFlyMesh.userData.noteId, box: new THREE.Box3().setFromObject(leftFlyMesh) });
         }
-        if (railsLeft.visible) leftBlocks.push(projectObjectBounds(railsLeft, camLeft, 0, half, stageH));
 
         const rightRest = [];
         const rightFly = [];
@@ -3401,11 +3441,14 @@
           }
         }
         if (rightFlyMesh.visible) {
-          rightBlocks.push(projectObjectBounds(rightFlyMesh, camRight, half, stageW - half, stageH));
+          const bb = projectObjectBounds(rightFlyMesh, camRight, half, stageW - half, stageH);
+          rightBlocks.push(bb);
+          if (bb && rightRefBounds && rightRefBounds.width > 1 && rightRefBounds.height > 1) {
+            flyingSizeRatios.push({ name: rightFlyMesh.userData.noteId, widthRatio: bb.width / rightRefBounds.width, heightRatio: bb.height / rightRefBounds.height });
+          }
           if (rightFlyMesh.userData.noteId) visibleNoteIds.push(rightFlyMesh.userData.noteId);
           rightFly.push({ name: rightFlyMesh.userData.noteId, box: new THREE.Box3().setFromObject(rightFlyMesh) });
         }
-        if (railsRight.visible) rightBlocks.push(projectObjectBounds(railsRight, camRight, half, stageW - half, stageH));
 
         for (let i = 0; i < state.without.pile.length && i < leftPilePool.length; i++) {
           const m = leftPilePool[i];
@@ -3414,17 +3457,24 @@
           if (bb) pileSlices.push({ index: i, word: state.without.pile[i].word, pileSlot: state.without.pile[i].pileSlot, ...bb });
           if (m.userData.noteId) visibleNoteIds.push(m.userData.noteId);
           const bx = new THREE.Box3().setFromObject(m);
-          if (m.userData.isFlying) leftFly.push({ name: m.userData.noteId, box: bx });
-          else leftRest.push({ name: m.userData.noteId, box: bx });
+          if (m.userData.isFlying) {
+            leftFly.push({ name: m.userData.noteId, box: bx });
+            if (bb && leftRefBounds && leftRefBounds.width > 1 && leftRefBounds.height > 1) {
+              flyingSizeRatios.push({ name: m.userData.noteId, widthRatio: bb.width / leftRefBounds.width, heightRatio: bb.height / leftRefBounds.height });
+            }
+          } else {
+            leftRest.push({ name: m.userData.noteId, box: bx });
+          }
         }
 
         for (const f of leftFly) for (const r of leftRest) if (boxOverlap3D(f.box, r.box)) flyOverlap.push(`${f.name}x${r.name}`);
         for (const f of rightFly) for (const r of rightRest) if (boxOverlap3D(f.box, r.box)) flyOverlap.push(`${f.name}x${r.name}`);
       }
 
-      // Check glow strips & close-up K/V lips stay strictly within their parent block bounds
+      // Check highlight strips stay within parent X/Z footprint AND protrude visibly ABOVE parent top face!
       const glowOutOfBounds = [];
-      function checkChildInsideBody(grp, child, label) {
+      const glowHiddenInside = [];
+      function checkHighlightStrip(grp, child, label) {
         if (!grp.visible || !child.visible) return;
         const bodyMat = child.material;
         if (bodyMat && bodyMat.opacity !== undefined && bodyMat.opacity <= 0.01) return;
@@ -3433,17 +3483,19 @@
         const childBox = new THREE.Box3().setFromObject(child);
         const eps = 0.01;
         if (childBox.min.x < parentBox.min.x - eps || childBox.max.x > parentBox.max.x + eps ||
-            childBox.min.y < parentBox.min.y - eps || childBox.max.y > parentBox.max.y + eps ||
             childBox.min.z < parentBox.min.z - eps || childBox.max.z > parentBox.max.z + eps) {
           glowOutOfBounds.push(label);
         }
+        if (childBox.max.y <= parentBox.max.y + 0.005) {
+          glowHiddenInside.push(label);
+        }
       }
       if (state.mode === 'closeup') {
-        checkChildInsideBody(closeupSlice, kLip, 'kLip');
-        checkChildInsideBody(closeupSlice, vLip, 'vLip');
+        checkHighlightStrip(closeupSlice, kLip, 'kLip');
+        checkHighlightStrip(closeupSlice, vLip, 'vLip');
       } else if (state.mode === 'compare') {
-        for (let i = 0; i < leftLivePool.length; i++) checkChildInsideBody(leftLivePool[i], leftLivePool[i].userData.glowStrip, `leftGlow${i}`);
-        for (let i = 0; i < rightLivePool.length; i++) checkChildInsideBody(rightLivePool[i], rightLivePool[i].userData.glowStrip, `rightGlow${i}`);
+        for (let i = 0; i < leftLivePool.length; i++) checkHighlightStrip(leftLivePool[i], leftLivePool[i].userData.glowStrip, `leftGlow${i}`);
+        for (let i = 0; i < rightLivePool.length; i++) checkHighlightStrip(rightLivePool[i], rightLivePool[i].userData.glowStrip, `rightGlow${i}`);
       }
 
       // Projected memory model bounds & readout card box (stageWrap-relative CSS px)
@@ -3514,6 +3566,7 @@
       const combinedLeft = unionBounds(leftBlocks.concat(pileSlices));
       const pal = isLight() ? FACE_PALETTE.light : FACE_PALETTE.dark;
 
+      const memSpareVisible = state.mode === 'memory' && (spareMesh.visible || parseFloat(elSegSpare.style.width) > 0);
       return {
         t: currentTime,
         duration: TOTAL_DURATION,
@@ -3528,6 +3581,8 @@
           memoryUsers: memNum
         },
         memUsersVisible,
+        memUsersTotal: GPU_USERS_SHOWN,
+        memSpareVisible,
         caption: state.showEndCard ? elEndCard.textContent.trim() : elCaption.textContent.trim(),
         stage: { width: stageW, height: stageH },
         panels: {
@@ -3542,7 +3597,9 @@
         pileSlices,
         visibleNoteIds,
         flyOverlap,
+        flyingSizeRatios,
         glowOutOfBounds,
+        glowHiddenInside,
         keptLabelBox,
         rightVCapBoxes,
         memoryModelBounds,
@@ -3577,6 +3634,18 @@
         snapshot() { return buildTestSnapshot(); }
       })
     });
+
+    /* ---------- Ensure hidden off-screen site footer is inert & not keyboard focusable ---------- */
+    function disableSiteFooter() {
+      document.querySelectorAll('.site-footer').forEach(f => {
+        f.setAttribute('inert', '');
+        f.setAttribute('aria-hidden', 'true');
+      });
+    }
+    disableSiteFooter();
+    if (window.MutationObserver) {
+      new MutationObserver(disableSiteFooter).observe(document.body, { childList: true });
+    }
 
     /* ---------- Init ---------- */
     window.__kvMotionReady = true;
