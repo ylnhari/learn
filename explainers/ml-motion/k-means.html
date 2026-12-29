@@ -1,0 +1,2574 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>K-Means Clustering — Learn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script src="../../assets/site.js"></script>
+  <style>
+    :root {
+      --km-grid: rgba(28, 26, 43, 0.08);
+      --km-axis: rgba(28, 26, 43, 0.30);
+      --km-ray: rgba(28, 26, 43, 0.22);
+      --km-grey: #7b8194;
+      --km-grey-stroke: #4f5565;
+      --km-meter: #c96f07;
+      --km-g0: #0a7c73;
+      --km-g0-ink: #075952;
+      --km-g0-stroke: #064e49;
+      --km-g1: #c96f07;
+      --km-g1-ink: #8f4700;
+      --km-g1-stroke: #804100;
+      --km-g2: #6a4fd0;
+      --km-g2-ink: #5235b5;
+      --km-g2-stroke: #432a99;
+      --km-g3: #be2d60;
+      --km-g3-ink: #9e1e4b;
+      --km-g3-stroke: #7f193c;
+      --km-g4: #1d5bbf;
+      --km-g4-ink: #164694;
+      --km-g4-stroke: #123b7e;
+      --km-shadow: 0 1px 2px rgba(18, 16, 30, 0.04), 0 8px 24px rgba(18, 16, 30, 0.05);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --km-grid: rgba(236, 233, 246, 0.09);
+        --km-axis: rgba(236, 233, 246, 0.32);
+        --km-ray: rgba(236, 233, 246, 0.24);
+        --km-grey: #8b92a5;
+        --km-grey-stroke: #525868;
+        --km-meter: #f59e0b;
+        --km-g0: #2dd4bf;
+        --km-g0-ink: #5eead4;
+        --km-g0-stroke: #0f766e;
+        --km-g1: #f59e0b;
+        --km-g1-ink: #fbbf24;
+        --km-g1-stroke: #b45309;
+        --km-g2: #b7a3ff;
+        --km-g2-ink: #c4b5fd;
+        --km-g2-stroke: #6d52d4;
+        --km-g3: #f472b6;
+        --km-g3-ink: #f9a8d4;
+        --km-g3-stroke: #be185d;
+        --km-g4: #60a5fa;
+        --km-g4-ink: #93c5fd;
+        --km-g4-stroke: #1d4ed8;
+        --km-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --km-grid: rgba(236, 233, 246, 0.09);
+      --km-axis: rgba(236, 233, 246, 0.32);
+      --km-ray: rgba(236, 233, 246, 0.24);
+      --km-grey: #8b92a5;
+      --km-grey-stroke: #525868;
+      --km-meter: #f59e0b;
+      --km-g0: #2dd4bf;
+      --km-g0-ink: #5eead4;
+      --km-g0-stroke: #0f766e;
+      --km-g1: #f59e0b;
+      --km-g1-ink: #fbbf24;
+      --km-g1-stroke: #b45309;
+      --km-g2: #b7a3ff;
+      --km-g2-ink: #c4b5fd;
+      --km-g2-stroke: #6d52d4;
+      --km-g3: #f472b6;
+      --km-g3-ink: #f9a8d4;
+      --km-g3-stroke: #be185d;
+      --km-g4: #60a5fa;
+      --km-g4-ink: #93c5fd;
+      --km-g4-stroke: #1d4ed8;
+      --km-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--site-bg);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    .mlm-page {
+      width: 100%;
+      max-width: var(--site-max-w, 2400px);
+      min-height: calc(100svh - var(--site-bar-h, 0px));
+      margin: 0 auto;
+      padding: 10px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    /* Header row */
+    .mlm-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      min-width: 0;
+    }
+
+    .mlm-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 12px;
+      min-width: 0;
+    }
+
+    .mlm-title {
+      margin: 0;
+      font-family: var(--site-f-display);
+      font-size: clamp(18px, 2vw, 22px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--site-ink);
+    }
+
+    .mlm-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      color: var(--site-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .mlm-parts {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+    }
+
+    .mlm-part-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--site-muted);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .mlm-part-btn:hover {
+      color: var(--site-ink);
+    }
+
+    .mlm-part-btn[aria-pressed="true"] {
+      background: var(--site-surface);
+      color: var(--site-accent);
+      box-shadow: 0 1px 2px rgba(18, 16, 30, 0.08);
+    }
+
+    /* Formula bar — one formula at top with live values */
+    .mlm-formula-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 16px;
+      padding: 7px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--km-shadow);
+      min-width: 0;
+    }
+
+    .mlm-formula {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 3px 6px;
+      font-family: var(--site-f-mono);
+      font-size: clamp(12.5px, 1.35vw, 15px);
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--site-ink);
+      min-width: 0;
+    }
+
+    .mlm-eq-lhs {
+      font-weight: 700;
+      color: var(--site-accent);
+    }
+
+    .mlm-eq-op {
+      color: var(--site-muted);
+    }
+
+    .mlm-vals {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px 6px;
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-muted);
+    }
+
+    .mlm-val-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-val-k {
+      font-weight: 600;
+      color: var(--site-muted);
+    }
+
+    .mlm-val-group {
+      font-weight: 700;
+      color: var(--site-ink);
+    }
+
+    .mlm-val-num {
+      font-weight: 600;
+      color: var(--site-ink);
+    }
+
+    /* One short plain sentence at a time */
+    .mlm-caption-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 2px 14px;
+      min-height: 24px;
+      padding-inline: 2px;
+    }
+
+    .mlm-caption {
+      margin: 0;
+      font-size: clamp(14px, 1.4vw, 16px);
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--site-ink);
+      max-width: 72ch;
+    }
+
+    .mlm-step-meta {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      color: var(--site-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main visual stage — large map, no side text panel */
+    .mlm-stage {
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--km-shadow);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .mlm-stage-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      min-height: 36px;
+      padding: 6px 14px;
+      border-bottom: 1px solid var(--site-line);
+      background: color-mix(in srgb, var(--site-surface-2) 52%, var(--site-surface));
+      font-size: 11.5px;
+      color: var(--site-muted);
+    }
+
+    .mlm-meter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 200px;
+      max-width: 420px;
+      min-width: 0;
+    }
+
+    .mlm-meter-label {
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-meter-track {
+      position: relative;
+      flex: 1 1 110px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--site-surface-2);
+      border: 1px solid var(--site-line);
+      overflow: hidden;
+      min-width: 60px;
+    }
+
+    .mlm-meter-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--km-meter);
+      transition: width 0.05s linear;
+    }
+
+    .mlm-meter-num {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      white-space: nowrap;
+      min-width: 42px;
+      text-align: right;
+    }
+
+    .mlm-stage-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+      min-width: 0;
+    }
+
+    .mlm-ghost-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--site-muted);
+      white-space: nowrap;
+    }
+
+    .mlm-ghost-note[hidden] {
+      display: none;
+    }
+
+    .mlm-ghost-swatch {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2px dashed var(--site-muted);
+      background: transparent;
+      flex-shrink: 0;
+    }
+
+    .mlm-stage-status {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-svg-box {
+      position: relative;
+      width: 100%;
+      height: clamp(360px, calc(100svh - var(--site-bar-h, 0px) - 150px), 560px);
+      min-height: 360px;
+      min-width: 0;
+      background: var(--site-surface);
+    }
+
+    #region-canvas {
+      position: absolute;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+
+    #scene {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+      background: transparent;
+    }
+
+    #scene:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: -3px;
+    }
+
+    .centre-badge {
+      cursor: pointer;
+    }
+
+    /* Controls */
+    .mlm-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--km-shadow);
+      min-width: 0;
+    }
+
+    .mlm-controls-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+
+    .mlm-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mlm-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mlm-btn:hover:not(:disabled) {
+      border-color: var(--site-accent);
+      color: var(--site-accent);
+    }
+
+    .mlm-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .mlm-btn-primary {
+      background: var(--site-accent);
+      border-color: var(--site-accent);
+      color: var(--site-on-accent);
+      min-width: 74px;
+    }
+
+    .mlm-btn-primary:hover:not(:disabled) {
+      color: var(--site-on-accent);
+      filter: brightness(1.06);
+    }
+
+    .mlm-btn:focus-visible,
+    .mlm-part-btn:focus-visible,
+    .mlm-seg-btn:focus-visible,
+    .mlm-range:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: 2px;
+    }
+
+    .mlm-scrubber-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    .mlm-range {
+      width: 100%;
+      min-width: 0;
+      height: 24px;
+      margin: 0;
+      accent-color: var(--site-accent);
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .mlm-time {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      color: var(--site-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Interactive K slider + Start A/B toggle */
+    .mlm-try-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      padding-top: 7px;
+      border-top: 1px solid var(--site-line);
+      min-width: 0;
+    }
+
+    .mlm-slider-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 200px;
+      max-width: 420px;
+      min-width: 0;
+    }
+
+    .mlm-try-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-slider-val {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-accent);
+      background: var(--site-accent-soft);
+      padding: 2px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mlm-start-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    .mlm-seg {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+    }
+
+    .mlm-seg-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--site-muted);
+      font-family: var(--site-f-body);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mlm-seg-btn:hover {
+      color: var(--site-ink);
+    }
+
+    .mlm-seg-btn[aria-pressed="true"] {
+      background: var(--site-surface);
+      color: var(--site-accent);
+      box-shadow: 0 1px 2px rgba(18, 16, 30, 0.08);
+    }
+
+    .mlm-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Phone fit (<= 640px, including 375px and 390x844) */
+    @media (max-width: 640px) {
+      .mlm-page {
+        padding-top: 8px;
+        padding-bottom: 10px;
+        gap: 6px;
+        min-height: 0;
+      }
+      .mlm-head {
+        gap: 5px 10px;
+      }
+      .mlm-badge {
+        font-size: 11px;
+      }
+      .mlm-part-btn {
+        padding: 5px 8px;
+        font-size: 11.5px;
+      }
+      .mlm-formula-card {
+        padding: 6px 10px;
+        gap: 4px 8px;
+      }
+      .mlm-formula {
+        font-size: 12px;
+        gap: 2px 4px;
+      }
+      .mlm-vals {
+        width: 100%;
+        gap: 4px 5px;
+        font-size: 11px;
+      }
+      .mlm-val-chip {
+        padding: 2px 6px;
+        font-size: 11px;
+      }
+      .mlm-caption-row {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        min-height: 36px;
+        gap: 0 8px;
+      }
+      .mlm-caption {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 13.5px;
+        line-height: 1.3;
+      }
+      .mlm-step-meta {
+        flex-shrink: 0;
+        padding-top: 2px;
+        font-size: 11px;
+      }
+      .mlm-stage-top {
+        padding: 5px 10px;
+        min-height: 32px;
+        gap: 4px 8px;
+      }
+      .mlm-meter-wrap {
+        flex: 1 1 100%;
+        max-width: none;
+        gap: 6px;
+      }
+      .mlm-meter-label,
+      .mlm-meter-num,
+      .mlm-ghost-note,
+      .mlm-stage-status {
+        font-size: 11px;
+      }
+      .mlm-stage-right {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+      }
+      .mlm-svg-box {
+        height: 356px;
+        min-height: 356px;
+        flex: 0 0 356px;
+      }
+      .mlm-controls {
+        padding: 7px 10px;
+        gap: 6px;
+      }
+      .mlm-controls-main {
+        gap: 6px 8px;
+      }
+      .mlm-btn {
+        height: 32px;
+        padding: 0 9px;
+        font-size: 11.5px;
+      }
+      .mlm-btn-primary {
+        min-width: 66px;
+      }
+      .mlm-scrubber-wrap {
+        flex: 1 1 100%;
+      }
+      .mlm-try-row {
+        gap: 6px 10px;
+        padding-top: 6px;
+      }
+      .mlm-slider-group {
+        flex: 1 1 100%;
+        max-width: none;
+        gap: 6px;
+      }
+      .mlm-try-label {
+        font-size: 11.5px;
+      }
+      .mlm-slider-val {
+        font-size: 11px;
+        padding: 2px 7px;
+      }
+      .mlm-start-wrap {
+        margin-left: 0;
+        width: 100%;
+        justify-content: space-between;
+      }
+      .mlm-seg-btn {
+        font-size: 11px;
+        padding: 5px 9px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mlm-part-btn,
+      .mlm-btn,
+      .mlm-seg-btn,
+      .mlm-meter-fill,
+      #region-canvas {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="mlm-page">
+    <header class="mlm-head">
+      <div class="mlm-title-group">
+        <h1 class="mlm-title">K-Means Clustering</h1>
+        <span class="mlm-badge">Example data &middot; 40 days &middot; no labels</span>
+      </div>
+      <div class="mlm-parts" role="group" aria-label="Jump to section">
+        <button type="button" class="mlm-part-btn" id="part-btn-1" aria-pressed="true">1 &middot; Find 3</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-2" aria-pressed="false">2 &middot; New start</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-3" aria-pressed="false">3 &middot; Choose K</button>
+      </div>
+    </header>
+
+    <section class="mlm-formula-card" aria-label="Centre update formula">
+      <div class="mlm-formula" id="formula-display">
+        <span class="mlm-eq-lhs" id="eq-lhs">centre</span>
+        <span class="mlm-eq-op">=</span>
+        <span>average of its dots</span>
+      </div>
+      <div class="mlm-vals" id="formula-vals" aria-live="off">
+        <span class="mlm-val-chip"><span class="mlm-val-group" id="val-group">Group &mdash;</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k">temp</span><span class="mlm-val-num" id="val-avg-t">&mdash;</span></span>
+        <span class="mlm-val-chip"><span class="mlm-val-k">cloud</span><span class="mlm-val-num" id="val-avg-c">&mdash;</span></span>
+      </div>
+    </section>
+
+    <div class="mlm-caption-row">
+      <p class="mlm-caption" id="caption" aria-live="polite">No labels today &mdash; fade the dots to grey.</p>
+      <span class="mlm-step-meta" id="step-meta">Step 1/11</span>
+    </div>
+
+    <section class="mlm-stage" aria-label="K-means clustering map">
+      <div class="mlm-stage-top">
+        <div class="mlm-meter-wrap" id="sse-wrap">
+          <span class="mlm-meter-label">Total dist&sup2;</span>
+          <div class="mlm-meter-track" role="progressbar" aria-label="Total squared distance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sse-bar">
+            <div class="mlm-meter-fill" id="sse-fill"></div>
+          </div>
+          <span class="mlm-meter-num" id="sse-num">&mdash;</span>
+        </div>
+        <div class="mlm-stage-right">
+          <span class="mlm-ghost-note" id="ghost-note" hidden><span class="mlm-ghost-swatch" aria-hidden="true"></span>Start A end</span>
+          <span class="mlm-stage-status" id="stage-status">40 days</span>
+        </div>
+      </div>
+      <div class="mlm-svg-box" id="svg-box">
+        <canvas id="region-canvas" aria-hidden="true"></canvas>
+        <svg id="scene" role="img" aria-label="Scatter map of 40 days plotting scaled temperature against scaled cloud cover while K-means groups similar days around moving centres."></svg>
+      </div>
+    </section>
+
+    <section class="mlm-controls" aria-label="Playback and clustering controls">
+      <div class="mlm-controls-main">
+        <div class="mlm-btns">
+          <button type="button" class="mlm-btn" id="btn-prev" aria-label="Previous step">&larr; Prev</button>
+          <button type="button" class="mlm-btn mlm-btn-primary" id="btn-play">Play</button>
+          <button type="button" class="mlm-btn" id="btn-next" aria-label="Next step">Next &rarr;</button>
+          <button type="button" class="mlm-btn" id="btn-restart" aria-label="Restart">Restart</button>
+        </div>
+        <div class="mlm-scrubber-wrap">
+          <label class="mlm-sr" for="scrubber">Timeline position</label>
+          <input class="mlm-range" id="scrubber" type="range" min="0" max="34" step="0.05" value="0">
+          <span class="mlm-time" id="time-label">0.0 / 34.0s</span>
+        </div>
+      </div>
+
+      <div class="mlm-try-row" id="try-row">
+        <div class="mlm-slider-group">
+          <label class="mlm-try-label" for="k-slider">Groups (K)</label>
+          <input class="mlm-range" id="k-slider" type="range" min="2" max="5" step="1" value="3" aria-label="Number of groups K">
+          <span class="mlm-slider-val" id="k-val">K = 3</span>
+        </div>
+        <div class="mlm-start-wrap">
+          <span class="mlm-try-label">Start:</span>
+          <div class="mlm-seg" role="group" aria-label="Starting centres">
+            <button type="button" class="mlm-seg-btn" id="btn-start-a" aria-pressed="true">Start A</button>
+            <button type="button" class="mlm-seg-btn" id="btn-start-b" aria-pressed="false">Start B</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ------------------------------------------------------------------
+    // 1. Exact same 40 lemonade stall days, STOCK threshold, weekend
+    //    flags and example cloud cover (%) as nearest-neighbours.html.
+    // ------------------------------------------------------------------
+    var STOCK = 70;
+    var RAW_DAYS = [
+      { id: 'd01', temp: 14.0, cups: 14 },
+      { id: 'd02', temp: 14.8, cups: 11 },
+      { id: 'd03', temp: 15.5, cups: 22 },
+      { id: 'd04', temp: 16.2, cups: 18 },
+      { id: 'd05', temp: 16.9, cups: 27 },
+      { id: 'd06', temp: 17.4, cups: 23 },
+      { id: 'd07', temp: 18.0, cups: 31 },
+      { id: 'd08', temp: 18.6, cups: 26 },
+      { id: 'd09', temp: 19.3, cups: 38 },
+      { id: 'd10', temp: 19.8, cups: 32 },
+      { id: 'd11', temp: 20.5, cups: 42 },
+      { id: 'd12', temp: 21.1, cups: 36 },
+      { id: 'd13', temp: 21.7, cups: 48 },
+      { id: 'd14', temp: 22.3, cups: 44 },
+      { id: 'd15', temp: 22.8, cups: 52 },
+      { id: 'd16', temp: 23.4, cups: 46 },
+      { id: 'd17', temp: 23.9, cups: 57 },
+      { id: 'd18', temp: 24.4, cups: 54 },
+      { id: 'd19', temp: 24.9, cups: 63 },
+      { id: 'd20', temp: 25.4, cups: 72 },
+      { id: 'd21', temp: 25.8, cups: 58 },
+      { id: 'd22', temp: 26.2, cups: 66 },
+      { id: 'd23', temp: 26.6, cups: 75 },
+      { id: 'd24', temp: 27.0, cups: 64 },
+      { id: 'd25', temp: 27.4, cups: 74 },
+      { id: 'd26', temp: 27.9, cups: 79 },
+      { id: 'd27', temp: 28.3, cups: 68 },
+      { id: 'd28', temp: 28.8, cups: 83 },
+      { id: 'd29', temp: 29.2, cups: 77 },
+      { id: 'd30', temp: 29.8, cups: 86 },
+      { id: 'd31', temp: 30.4, cups: 81 },
+      { id: 'd32', temp: 31.0, cups: 92 },
+      { id: 'd33', temp: 31.6, cups: 87 },
+      { id: 'd34', temp: 32.2, cups: 98 },
+      { id: 'd35', temp: 32.7, cups: 91 },
+      { id: 'd36', temp: 33.3, cups: 103 },
+      { id: 'd37', temp: 33.9, cups: 96 },
+      { id: 'd38', temp: 34.5, cups: 108 },
+      { id: 'd39', temp: 35.1, cups: 104 },
+      { id: 'd40', temp: 35.8, cups: 114 }
+    ];
+
+    var WEEKEND_IDS = {
+      d03: 1, d08: 1, d14: 1, d19: 1,
+      d23: 1, d25: 1, d26: 1, d28: 1, d29: 1, d30: 1, d31: 1, d32: 1,
+      d33: 1, d34: 1, d35: 1, d36: 1, d37: 1, d38: 1, d39: 1
+    };
+
+    var CLOUD_COVER = {
+      d01: 86, d02: 68, d03: 52, d04: 90, d05: 74,
+      d06: 44, d07: 78, d08: 60, d09: 36, d10: 82,
+      d11: 66, d12: 48, d13: 88, d14: 58, d15: 72,
+      d16: 34, d17: 62, d18: 80, d19: 50,
+      d20: 60, d21: 70, d22: 66, d23: 38, d24: 62,
+      d25: 32, d26: 26, d27: 28, d28: 20, d29: 42,
+      d30: 14, d31: 54, d32: 24, d33: 36, d34: 12,
+      d35: 48, d36: 18, d37: 40, d38: 10, d39: 30,
+      d40: 22
+    };
+
+    // Same shared scaled domain [0, 1] x [0, 1] as nearest-neighbours.html
+    var T_MIN = 12;
+    var T_MAX = 38;
+    var T_SPAN = T_MAX - T_MIN; // 26
+    var C_MIN = 0;
+    var C_MAX = 100;
+    var C_SPAN = C_MAX - C_MIN; // 100
+
+    var DAYS = RAW_DAYS.map(function (d) {
+      var cloud = CLOUD_COVER[d.id];
+      return {
+        id: d.id,
+        temp: d.temp,
+        cups: d.cups,
+        soldOut: d.cups >= STOCK ? 1 : 0,
+        weekend: WEEKEND_IDS[d.id] ? 1 : 0,
+        cloud: cloud,
+        tx: (d.temp - T_MIN) / T_SPAN,
+        cy: (cloud - C_MIN) / C_SPAN
+      };
+    });
+
+    // Fixed seeded starting centres for K = 2..5 (Start A and Start B)
+    var STARTS = {
+      A: {
+        2: [{ tx: 0.16, cy: 0.86 }, { tx: 0.86, cy: 0.16 }],
+        3: [{ tx: 0.14, cy: 0.88 }, { tx: 0.52, cy: 0.86 }, { tx: 0.86, cy: 0.18 }],
+        4: [{ tx: 0.12, cy: 0.86 }, { tx: 0.28, cy: 0.42 }, { tx: 0.52, cy: 0.68 }, { tx: 0.84, cy: 0.20 }],
+        5: [{ tx: 0.12, cy: 0.84 }, { tx: 0.26, cy: 0.44 }, { tx: 0.46, cy: 0.74 }, { tx: 0.64, cy: 0.36 }, { tx: 0.86, cy: 0.18 }]
+      },
+      B: {
+        2: [{ tx: 0.18, cy: 0.50 }, { tx: 0.78, cy: 0.48 }],
+        3: [{ tx: 0.24, cy: 0.84 }, { tx: 0.34, cy: 0.42 }, { tx: 0.78, cy: 0.24 }],
+        4: [{ tx: 0.18, cy: 0.82 }, { tx: 0.46, cy: 0.76 }, { tx: 0.56, cy: 0.34 }, { tx: 0.86, cy: 0.22 }],
+        5: [{ tx: 0.16, cy: 0.86 }, { tx: 0.18, cy: 0.50 }, { tx: 0.42, cy: 0.64 }, { tx: 0.58, cy: 0.28 }, { tx: 0.84, cy: 0.34 }]
+      }
+    };
+
+    // Palettes matching CSS tokens (used for exact RGB interpolation + Voronoi canvas)
+    var PALETTES = {
+      light: {
+        yes: [10, 102, 95],
+        yesStroke: [6, 78, 73],
+        no: [71, 85, 105],
+        noStroke: [47, 58, 72],
+        grey: [123, 129, 148],
+        greyStroke: [79, 85, 101],
+        edge: [28, 26, 43, 110],
+        groups: [
+          { fill: [10, 124, 115], stroke: [6, 78, 73], inkVar: 'var(--km-g0-ink)', fillVar: 'var(--km-g0)', strokeVar: 'var(--km-g0-stroke)', tintA: 34 },
+          { fill: [201, 111, 7], stroke: [128, 65, 0], inkVar: 'var(--km-g1-ink)', fillVar: 'var(--km-g1)', strokeVar: 'var(--km-g1-stroke)', tintA: 34 },
+          { fill: [106, 79, 208], stroke: [67, 42, 153], inkVar: 'var(--km-g2-ink)', fillVar: 'var(--km-g2)', strokeVar: 'var(--km-g2-stroke)', tintA: 32 },
+          { fill: [190, 45, 96], stroke: [127, 25, 60], inkVar: 'var(--km-g3-ink)', fillVar: 'var(--km-g3)', strokeVar: 'var(--km-g3-stroke)', tintA: 30 },
+          { fill: [29, 91, 191], stroke: [18, 59, 126], inkVar: 'var(--km-g4-ink)', fillVar: 'var(--km-g4)', strokeVar: 'var(--km-g4-stroke)', tintA: 30 }
+        ]
+      },
+      dark: {
+        yes: [45, 212, 191],
+        yesStroke: [15, 118, 110],
+        no: [148, 163, 184],
+        noStroke: [71, 85, 105],
+        grey: [139, 146, 165],
+        greyStroke: [82, 88, 104],
+        edge: [236, 233, 246, 120],
+        groups: [
+          { fill: [45, 212, 191], stroke: [15, 118, 110], inkVar: 'var(--km-g0-ink)', fillVar: 'var(--km-g0)', strokeVar: 'var(--km-g0-stroke)', tintA: 42 },
+          { fill: [245, 158, 11], stroke: [180, 83, 9], inkVar: 'var(--km-g1-ink)', fillVar: 'var(--km-g1)', strokeVar: 'var(--km-g1-stroke)', tintA: 40 },
+          { fill: [183, 163, 255], stroke: [109, 82, 212], inkVar: 'var(--km-g2-ink)', fillVar: 'var(--km-g2)', strokeVar: 'var(--km-g2-stroke)', tintA: 40 },
+          { fill: [244, 114, 182], stroke: [190, 24, 93], inkVar: 'var(--km-g3-ink)', fillVar: 'var(--km-g3)', strokeVar: 'var(--km-g3-stroke)', tintA: 38 },
+          { fill: [96, 165, 250], stroke: [29, 78, 216], inkVar: 'var(--km-g4-ink)', fillVar: 'var(--km-g4)', strokeVar: 'var(--km-g4-stroke)', tintA: 38 }
+        ]
+      }
+    };
+
+    // ------------------------------------------------------------------
+    // 2. Exact K-means math (pure, deterministic, tie-breaks by lower id)
+    // ------------------------------------------------------------------
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    function clampK(v) {
+      var n = Math.round(Number(v));
+      if (!isFinite(n)) return 3;
+      return clamp(n, 2, 5);
+    }
+
+    function lerp(a, b, u) {
+      return a + (b - a) * u;
+    }
+
+    function lerpRgb(c1, c2, u) {
+      var f = clamp(u, 0, 1);
+      return 'rgb(' +
+        Math.round(c1[0] + (c2[0] - c1[0]) * f) + ',' +
+        Math.round(c1[1] + (c2[1] - c1[1]) * f) + ',' +
+        Math.round(c1[2] + (c2[2] - c1[2]) * f) + ')';
+    }
+
+    function progress(t, a, b) {
+      return clamp((t - a) / (b - a), 0, 1);
+    }
+
+    function easeOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      var inv = 1 - x;
+      return 1 - inv * inv * inv;
+    }
+
+    function easeInOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+
+    function easeOutBack(u) {
+      var x = clamp(u, 0, 1);
+      var c1 = 1.4;
+      var c3 = c1 + 1;
+      return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+    }
+
+    function cloneCentres(list) {
+      return list.map(function (c) {
+        return { tx: c.tx, cy: c.cy, count: c.count === undefined ? 0 : c.count };
+      });
+    }
+
+    function nearestCentre(tx, cy, centres) {
+      var bestIdx = 0;
+      var bestD2 = Infinity;
+      for (var i = 0; i < centres.length; i++) {
+        var dx = tx - centres[i].tx;
+        var dy = cy - centres[i].cy;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < bestD2 - 1e-15) {
+          bestD2 = d2;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    }
+
+    function computeSse(assignments, centres) {
+      var total = 0;
+      for (var i = 0; i < DAYS.length; i++) {
+        var g = assignments[i];
+        var c = centres[g];
+        var dx = DAYS[i].tx - c.tx;
+        var dy = DAYS[i].cy - c.cy;
+        total += dx * dx + dy * dy;
+      }
+      return total;
+    }
+
+    function countPerGroup(assignments, k) {
+      var counts = new Array(k);
+      for (var g = 0; g < k; g++) counts[g] = 0;
+      for (var i = 0; i < assignments.length; i++) {
+        if (assignments[i] >= 0 && assignments[i] < k) {
+          counts[assignments[i]] += 1;
+        }
+      }
+      return counts;
+    }
+
+    function runKmeansFromSeeds(kRaw, startId) {
+      var k = clampK(kRaw);
+      var sid = startId === 'B' ? 'B' : 'A';
+      var initialCentres = cloneCentres(STARTS[sid][k]);
+      var currentCentres = cloneCentres(initialCentres);
+      var prevAssignments = null;
+      var iterations = [];
+      var maxIter = 30;
+
+      for (var iter = 0; iter < maxIter; iter++) {
+        var assignments = new Array(DAYS.length);
+        var changed = 0;
+        for (var i = 0; i < DAYS.length; i++) {
+          var g = nearestCentre(DAYS[i].tx, DAYS[i].cy, currentCentres);
+          assignments[i] = g;
+          if (prevAssignments === null || prevAssignments[i] !== g) {
+            changed += 1;
+          }
+        }
+        var sseAfterAssign = computeSse(assignments, currentCentres);
+        var counts = countPerGroup(assignments, k);
+
+        var nextCentres = new Array(k);
+        var sumTx = new Array(k);
+        var sumCy = new Array(k);
+        for (var c0 = 0; c0 < k; c0++) {
+          sumTx[c0] = 0;
+          sumCy[c0] = 0;
+        }
+        for (var dIdx = 0; dIdx < DAYS.length; dIdx++) {
+          var grp = assignments[dIdx];
+          sumTx[grp] += DAYS[dIdx].tx;
+          sumCy[grp] += DAYS[dIdx].cy;
+        }
+
+        var movedMaxDist = 0;
+        var movedMaxIndex = 0;
+        for (var gIdx = 0; gIdx < k; gIdx++) {
+          var ntx = counts[gIdx] > 0 ? sumTx[gIdx] / counts[gIdx] : currentCentres[gIdx].tx;
+          var ncy = counts[gIdx] > 0 ? sumCy[gIdx] / counts[gIdx] : currentCentres[gIdx].cy;
+          var md = Math.hypot(ntx - currentCentres[gIdx].tx, ncy - currentCentres[gIdx].cy);
+          if (md > movedMaxDist + 1e-12) {
+            movedMaxDist = md;
+            movedMaxIndex = gIdx;
+          }
+          nextCentres[gIdx] = { tx: ntx, cy: ncy, count: counts[gIdx] };
+        }
+
+        var sseAfterUpdate = computeSse(assignments, nextCentres);
+        var prevWithCounts = cloneCentres(currentCentres);
+        for (var pc = 0; pc < k; pc++) prevWithCounts[pc].count = counts[pc];
+
+        iterations.push({
+          iter: iter,
+          prevCentres: prevWithCounts,
+          assignments: assignments,
+          changed: changed,
+          sseAfterAssign: sseAfterAssign,
+          nextCentres: nextCentres,
+          sseAfterUpdate: sseAfterUpdate,
+          movedMaxDist: movedMaxDist,
+          movedMaxIndex: movedMaxIndex
+        });
+
+        currentCentres = cloneCentres(nextCentres);
+        prevAssignments = assignments;
+        if (changed === 0) break;
+      }
+
+      var last = iterations[iterations.length - 1];
+      return {
+        k: k,
+        startId: sid,
+        initialCentres: initialCentres,
+        iterations: iterations,
+        finalCentres: cloneCentres(last.nextCentres),
+        finalAssignments: last.assignments.slice(),
+        finalSse: last.sseAfterUpdate,
+        initialSse: iterations[0].sseAfterAssign
+      };
+    }
+
+    var RUN_CACHE = {};
+    function getRun(k, startId) {
+      var kk = clampK(k);
+      var sid = startId === 'B' ? 'B' : 'A';
+      var key = kk + ':' + sid;
+      if (!RUN_CACHE[key]) {
+        RUN_CACHE[key] = runKmeansFromSeeds(kk, sid);
+      }
+      return RUN_CACHE[key];
+    }
+
+    var RUN_A = getRun(3, 'A');
+    var RUN_B = getRun(3, 'B');
+    var COMPARE_MAX_SSE = Math.max(RUN_A.initialSse, RUN_B.initialSse);
+
+    function clustersDiffer(run1, run2) {
+      // Compare final partitions up to centre permutation
+      if (Math.abs(run1.finalSse - run2.finalSse) > 1e-4) return true;
+      var map12 = {};
+      var used = {};
+      for (var i = 0; i < run1.finalAssignments.length; i++) {
+        var a = run1.finalAssignments[i];
+        var b = run2.finalAssignments[i];
+        if (map12[a] === undefined) {
+          if (used[b]) return true;
+          map12[a] = b;
+          used[b] = true;
+        } else if (map12[a] !== b) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    var A_AND_B_DIFFER = clustersDiffer(RUN_A, RUN_B);
+
+    // ------------------------------------------------------------------
+    // 3. Build timeline steps dynamically from RUN_A's real iterations
+    // ------------------------------------------------------------------
+    var STEPS = [];
+    var cursor = 0;
+    function addStep(spec) {
+      var start = Number(cursor.toFixed(2));
+      var end = Number((cursor + spec.dur).toFixed(2));
+      STEPS.push({
+        id: spec.id,
+        part: spec.part,
+        start: start,
+        end: end,
+        phase: spec.phase,
+        iterIdx: spec.iterIdx === undefined ? -1 : spec.iterIdx,
+        caption: spec.caption
+      });
+      cursor = end;
+    }
+
+    addStep({
+      id: 'fade_grey',
+      part: 1,
+      dur: 3.2,
+      phase: 'fade',
+      caption: 'No labels today \u2014 fade the dots to grey.'
+    });
+    addStep({
+      id: 'drop_centres',
+      part: 1,
+      dur: 2.8,
+      phase: 'drop',
+      caption: 'Drop 3 starting centres on the map.'
+    });
+
+    for (var ai = 0; ai < RUN_A.iterations.length; ai++) {
+      var itA = RUN_A.iterations[ai];
+      var assignCap = ai === 0
+        ? 'Each dot takes the colour of its nearest centre.'
+        : (itA.changed === 0
+          ? 'No dots switch. The 3 groups have settled.'
+          : (itA.changed === 1
+            ? '1 dot switches to a nearer centre.'
+            : (itA.changed + ' dots switch to a nearer centre.')));
+      addStep({
+        id: 'a_assign_' + ai,
+        part: 1,
+        dur: ai === 0 ? 2.6 : 2.3,
+        phase: itA.changed === 0 ? 'settled' : 'assign',
+        iterIdx: ai,
+        caption: assignCap
+      });
+      if (itA.changed > 0) {
+        addStep({
+          id: 'a_move_' + ai,
+          part: 1,
+          dur: 2.7,
+          phase: 'move',
+          iterIdx: ai,
+          caption: 'Each centre glides to the average of its dots.'
+        });
+      }
+    }
+
+    var diffStartIdx = STEPS.length;
+    addStep({
+      id: 'diff_start_intro',
+      part: 2,
+      dur: 2.8,
+      phase: 'diff_intro',
+      caption: 'Try a different start. Dashed rings mark Start A.'
+    });
+    addStep({
+      id: 'diff_start_run',
+      part: 2,
+      dur: 5.4,
+      phase: 'diff_run',
+      caption: 'Assign dots, glide centres, repeat until settled.'
+    });
+
+    var diffEndCap;
+    if (A_AND_B_DIFFER) {
+      if (RUN_B.finalSse < RUN_A.finalSse - 1e-4) {
+        diffEndCap = 'Different start, different groups \u2014 lower total dist\u00b2.';
+      } else if (RUN_B.finalSse > RUN_A.finalSse + 1e-4) {
+        diffEndCap = 'Different start, different groups \u2014 higher total dist\u00b2.';
+      } else {
+        diffEndCap = 'Different start, different groups \u2014 same total dist\u00b2.';
+      }
+    } else {
+      diffEndCap = 'Different start, same final groups.';
+    }
+    addStep({
+      id: 'diff_start_end',
+      part: 2,
+      dur: 3.4,
+      phase: 'diff_end',
+      caption: diffEndCap
+    });
+
+    var chooseKIdx = STEPS.length;
+    addStep({
+      id: 'choose_k',
+      part: 3,
+      dur: 3.6,
+      phase: 'explore',
+      caption: 'Slide K from 2 to 5 to pick the number of groups.'
+    });
+
+    var DURATION = STEPS[STEPS.length - 1].end;
+
+    function findStep(t) {
+      for (var i = 0; i < STEPS.length; i++) {
+        if (t < STEPS[i].end || i === STEPS.length - 1) {
+          return { step: STEPS[i], index: i };
+        }
+      }
+      return { step: STEPS[0], index: 0 };
+    }
+
+    function getTheme() {
+      var explicit = document.documentElement.getAttribute('data-theme');
+      if (explicit === 'dark' || explicit === 'light') return explicit;
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
+      return 'light';
+    }
+
+    function isReducedMotion() {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function fmtNum(v, d) {
+      var dec = d === undefined ? 2 : d;
+      var r = Number(v.toFixed(dec));
+      if (Object.is(r, -0) || Math.abs(r) < Math.pow(10, -dec) / 2) return (0).toFixed(dec);
+      return r.toFixed(dec);
+    }
+
+    // Build flat sub-phases for Run B animation inside diff_start_run
+    var RUN_B_PHASES = [];
+    for (var bi = 0; bi < RUN_B.iterations.length; bi++) {
+      var itB = RUN_B.iterations[bi];
+      RUN_B_PHASES.push({ type: itB.changed === 0 ? 'settled' : 'assign', iterIdx: bi });
+      if (itB.changed > 0) {
+        RUN_B_PHASES.push({ type: 'move', iterIdx: bi });
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Pure state calculation for time t + optional interactive override
+    // ------------------------------------------------------------------
+    function computeState(rawT, userK, userStart) {
+      var t = clamp(rawT, 0, DURATION);
+      var found = findStep(t);
+      var step = found.step;
+
+      // Manual interactive mode (K slider or Start A/B toggle)
+      if (userK !== null || userStart !== null) {
+        var mk = userK !== null ? clampK(userK) : 3;
+        var mStart = userStart !== null ? userStart : 'A';
+        var mRun = getRun(mk, mStart);
+        var mMaxSse = mk === 3 ? COMPARE_MAX_SSE : Math.max(getRun(mk, 'A').initialSse, getRun(mk, 'B').initialSse);
+        return {
+          t: t,
+          step: step,
+          stepIndex: found.index,
+          part: 3,
+          manualMode: true,
+          phase: 'explore',
+          run: mRun,
+          k: mk,
+          startId: mStart,
+          iterIdx: mRun.iterations.length - 1,
+          caption: 'K = ' + mk + ' with Start ' + mStart + ' \u2014 settled in ' + mRun.iterations.length + ' rounds.',
+          noteText: 'Start ' + mStart + ' \u00b7 K=' + mk,
+          fadeU: 1,
+          showCentres: true,
+          centreScale: 1,
+          centres: mRun.finalCentres,
+          prevCentres: null,
+          trailAlpha: 0,
+          showRegions: true,
+          regionsAlpha: 1,
+          showRays: false,
+          raysAlpha: 0,
+          assignments: mRun.finalAssignments,
+          colorBlendU: 1,
+          prevAssignments: null,
+          sse: mRun.finalSse,
+          sseMax: mMaxSse,
+          showGhost: false,
+          spotlightGroup: 0
+        };
+      }
+
+      var phase = step.phase;
+      var fadeU = 1;
+      var showCentres = false;
+      var centreScale = 1;
+      var centres = RUN_A.initialCentres;
+      var prevCentres = null;
+      var trailAlpha = 0;
+      var showRegions = false;
+      var regionsAlpha = 0;
+      var showRays = false;
+      var raysAlpha = 0;
+      var assignments = null;
+      var prevAssignments = null;
+      var colorBlendU = 0;
+      var sse = null;
+      var sseMax = COMPARE_MAX_SSE;
+      var showGhost = false;
+      var run = RUN_A;
+      var startId = 'A';
+      var iterIdx = -1;
+      var noteText = '40 days';
+      var spotlightGroup = 0;
+      var localU = progress(t, step.start, step.end);
+
+      if (phase === 'fade') {
+        fadeU = easeInOutCubic(progress(t, 0.5, 2.5));
+        noteText = fadeU < 0.5 ? 'Past colours' : 'No labels';
+      } else if (phase === 'drop') {
+        showCentres = true;
+        centreScale = clamp(easeOutBack(progress(t, step.start, step.start + 0.9)), 0, 1.15);
+        centres = RUN_A.initialCentres;
+        noteText = 'Start A';
+      } else if (phase === 'assign') {
+        iterIdx = step.iterIdx;
+        var ia = RUN_A.iterations[iterIdx];
+        showCentres = true;
+        centres = ia.prevCentres;
+        assignments = ia.assignments;
+        prevAssignments = iterIdx > 0 ? RUN_A.iterations[iterIdx - 1].assignments : null;
+        colorBlendU = easeOutCubic(progress(t, step.start, step.start + 0.85));
+        showRegions = true;
+        regionsAlpha = iterIdx === 0 ? easeOutCubic(progress(t, step.start + 0.1, step.start + 0.9)) : 1;
+        showRays = true;
+        raysAlpha = iterIdx === 0
+          ? Math.min(easeOutCubic(progress(t, step.start, step.start + 0.35)), 1 - easeOutCubic(progress(t, step.end - 0.55, step.end))) * 0.85
+          : (1 - easeOutCubic(progress(t, step.start + 0.6, step.end))) * 0.7;
+        sse = ia.sseAfterAssign;
+        noteText = 'Round ' + (iterIdx + 1) + ' \u00b7 assign';
+        spotlightGroup = ia.movedMaxIndex;
+      } else if (phase === 'move') {
+        iterIdx = step.iterIdx;
+        var im = RUN_A.iterations[iterIdx];
+        var moveU = easeInOutCubic(progress(t, step.start + 0.2, step.end - 0.5));
+        showCentres = true;
+        prevCentres = im.prevCentres;
+        centres = im.prevCentres.map(function (c, g) {
+          return {
+            tx: lerp(c.tx, im.nextCentres[g].tx, moveU),
+            cy: lerp(c.cy, im.nextCentres[g].cy, moveU),
+            count: im.nextCentres[g].count
+          };
+        });
+        trailAlpha = moveU > 0.02 ? 0.9 : 0;
+        assignments = im.assignments;
+        colorBlendU = 1;
+        showRegions = true;
+        regionsAlpha = 1;
+        // Exact live SSE with interpolated centres (strictly falls every frame!)
+        sse = computeSse(assignments, centres);
+        noteText = 'Round ' + (iterIdx + 1) + ' \u00b7 move';
+        spotlightGroup = im.movedMaxIndex;
+      } else if (phase === 'settled') {
+        iterIdx = step.iterIdx;
+        var is = RUN_A.iterations[iterIdx];
+        showCentres = true;
+        centres = is.nextCentres;
+        assignments = is.assignments;
+        colorBlendU = 1;
+        showRegions = true;
+        regionsAlpha = 1;
+        sse = is.sseAfterUpdate;
+        noteText = 'Settled';
+        spotlightGroup = 0;
+      } else if (phase === 'diff_intro') {
+        run = RUN_B;
+        startId = 'B';
+        showGhost = true;
+        showCentres = true;
+        centreScale = clamp(easeOutBack(progress(t, step.start + 0.3, step.start + 1.1)), 0, 1.15);
+        centres = RUN_B.initialCentres;
+        noteText = 'Start B';
+      } else if (phase === 'diff_run') {
+        run = RUN_B;
+        startId = 'B';
+        showGhost = true;
+        showCentres = true;
+        var nPh = RUN_B_PHASES.length;
+        var pFloat = clamp(localU, 0, 0.999999) * nPh;
+        var pIdx = Math.floor(pFloat);
+        var pU = pFloat - pIdx;
+        var ph = RUN_B_PHASES[pIdx];
+        var ib = RUN_B.iterations[ph.iterIdx];
+        iterIdx = ph.iterIdx;
+        showRegions = true;
+        regionsAlpha = ph.iterIdx === 0 && ph.type === 'assign' ? easeOutCubic(progress(pU, 0, 0.6)) : 1;
+        assignments = ib.assignments;
+        if (ph.type === 'assign') {
+          centres = ib.prevCentres;
+          prevAssignments = ph.iterIdx > 0 ? RUN_B.iterations[ph.iterIdx - 1].assignments : null;
+          colorBlendU = easeOutCubic(progress(pU, 0, 0.65));
+          showRays = true;
+          raysAlpha = (1 - easeOutCubic(progress(pU, 0.4, 1))) * 0.65;
+          sse = ib.sseAfterAssign;
+          noteText = 'Start B \u00b7 R' + (ph.iterIdx + 1);
+          spotlightGroup = ib.movedMaxIndex;
+        } else if (ph.type === 'move') {
+          var bmU = easeInOutCubic(progress(pU, 0.08, 0.88));
+          prevCentres = ib.prevCentres;
+          centres = ib.prevCentres.map(function (c, g) {
+            return {
+              tx: lerp(c.tx, ib.nextCentres[g].tx, bmU),
+              cy: lerp(c.cy, ib.nextCentres[g].cy, bmU),
+              count: ib.nextCentres[g].count
+            };
+          });
+          trailAlpha = bmU > 0.02 ? 0.85 : 0;
+          colorBlendU = 1;
+          sse = computeSse(assignments, centres);
+          noteText = 'Start B \u00b7 move';
+          spotlightGroup = ib.movedMaxIndex;
+        } else {
+          centres = ib.nextCentres;
+          colorBlendU = 1;
+          sse = ib.sseAfterUpdate;
+          noteText = 'Start B \u00b7 done';
+          spotlightGroup = 0;
+        }
+      } else if (phase === 'diff_end') {
+        run = RUN_B;
+        startId = 'B';
+        showGhost = true;
+        showCentres = true;
+        centres = RUN_B.finalCentres;
+        assignments = RUN_B.finalAssignments;
+        colorBlendU = 1;
+        showRegions = true;
+        regionsAlpha = 1;
+        sse = RUN_B.finalSse;
+        iterIdx = RUN_B.iterations.length - 1;
+        noteText = 'A vs B';
+        spotlightGroup = 0;
+      } else {
+        // explore (choose_k)
+        run = RUN_A;
+        startId = 'A';
+        showCentres = true;
+        centres = RUN_A.finalCentres;
+        assignments = RUN_A.finalAssignments;
+        colorBlendU = 1;
+        showRegions = true;
+        regionsAlpha = 1;
+        sse = RUN_A.finalSse;
+        iterIdx = RUN_A.iterations.length - 1;
+        noteText = 'K = 3';
+        spotlightGroup = 0;
+      }
+
+      return {
+        t: t,
+        step: step,
+        stepIndex: found.index,
+        part: step.part,
+        manualMode: false,
+        phase: phase,
+        run: run,
+        k: run.k,
+        startId: startId,
+        iterIdx: iterIdx,
+        caption: step.caption,
+        noteText: noteText,
+        fadeU: fadeU,
+        showCentres: showCentres,
+        centreScale: centreScale,
+        centres: centres,
+        prevCentres: prevCentres,
+        trailAlpha: trailAlpha,
+        showRegions: showRegions,
+        regionsAlpha: regionsAlpha,
+        showRays: showRays,
+        raysAlpha: raysAlpha,
+        assignments: assignments,
+        prevAssignments: prevAssignments,
+        colorBlendU: colorBlendU,
+        sse: sse,
+        sseMax: sseMax,
+        showGhost: showGhost,
+        spotlightGroup: spotlightGroup
+      };
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Persistent SVG & DOM references
+    // ------------------------------------------------------------------
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs, parent) {
+      var el = document.createElementNS(SVG_NS, tag);
+      if (attrs) {
+        var keys = Object.keys(attrs);
+        for (var i = 0; i < keys.length; i++) {
+          el.setAttribute(keys[i], String(attrs[keys[i]]));
+        }
+      }
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+
+    var svgBox = document.getElementById('svg-box');
+    var regionCanvas = document.getElementById('region-canvas');
+    var svg = document.getElementById('scene');
+
+    var eqLhs = document.getElementById('eq-lhs');
+    var valGroup = document.getElementById('val-group');
+    var valAvgT = document.getElementById('val-avg-t');
+    var valAvgC = document.getElementById('val-avg-c');
+
+    var captionEl = document.getElementById('caption');
+    var stepMetaEl = document.getElementById('step-meta');
+    var sseBar = document.getElementById('sse-bar');
+    var sseFill = document.getElementById('sse-fill');
+    var sseNum = document.getElementById('sse-num');
+    var ghostNote = document.getElementById('ghost-note');
+    var stageStatusEl = document.getElementById('stage-status');
+
+    var partBtn1 = document.getElementById('part-btn-1');
+    var partBtn2 = document.getElementById('part-btn-2');
+    var partBtn3 = document.getElementById('part-btn-3');
+    var btnPrev = document.getElementById('btn-prev');
+    var btnPlay = document.getElementById('btn-play');
+    var btnNext = document.getElementById('btn-next');
+    var btnRestart = document.getElementById('btn-restart');
+    var scrubber = document.getElementById('scrubber');
+    var timeLabel = document.getElementById('time-label');
+    var kSlider = document.getElementById('k-slider');
+    var kVal = document.getElementById('k-val');
+    var btnStartA = document.getElementById('btn-start-a');
+    var btnStartB = document.getElementById('btn-start-b');
+
+    scrubber.max = String(DURATION);
+
+    var defs = svgEl('defs', null, svg);
+    var plotClip = svgEl('clipPath', { id: 'plot-clip' }, defs);
+    var plotClipRect = svgEl('rect', { x: 0, y: 0, width: 100, height: 100 }, plotClip);
+
+    var gridLayer = svgEl('g', { id: 'grid-layer' }, svg);
+    var axesLayer = svgEl('g', { id: 'axes-layer' }, svg);
+
+    var plotBorder = svgEl('rect', {
+      id: 'plot-border',
+      fill: 'none',
+      stroke: 'var(--km-axis)',
+      'stroke-width': 1.2
+    }, axesLayer);
+
+    var topTitleEl = svgEl('text', {
+      id: 'top-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 700,
+      fill: 'var(--site-ink)',
+      'text-anchor': 'start'
+    }, axesLayer);
+    topTitleEl.textContent = 'Cloud cover (0\u20131)';
+
+    var topNoteEl = svgEl('text', {
+      id: 'top-note',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'end'
+    }, axesLayer);
+
+    var xAxisTitleEl = svgEl('text', {
+      id: 'x-axis-title',
+      'font-family': 'var(--site-f-body)',
+      'font-size': 11.5,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'middle'
+    }, axesLayer);
+    xAxisTitleEl.textContent = 'Temperature (0\u20131 scaled)';
+
+    var ticks = [0, 0.5, 1];
+    var xTickEls = ticks.map(function (v) {
+      var ln = svgEl('line', { stroke: 'var(--km-grid)', 'stroke-width': 1 }, gridLayer);
+      var tx = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'middle'
+      }, axesLayer);
+      tx.textContent = v.toFixed(1);
+      return { val: v, line: ln, lbl: tx };
+    });
+
+    var yTickEls = ticks.map(function (v) {
+      var ln = svgEl('line', { stroke: 'var(--km-grid)', 'stroke-width': 1 }, gridLayer);
+      var tx = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, axesLayer);
+      tx.textContent = v.toFixed(1);
+      return { val: v, line: ln, lbl: tx };
+    });
+
+    // Trail lines showing each centre gliding from prev -> current
+    var trailLayer = svgEl('g', { id: 'trail-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var trailNodes = [];
+    for (var ti = 0; ti < 5; ti++) {
+      var tLine = svgEl('line', {
+        'stroke-width': 2.2,
+        'stroke-dasharray': '4 3',
+        'stroke-linecap': 'round'
+      }, trailLayer);
+      var tOrigin = svgEl('circle', {
+        r: 4,
+        fill: 'var(--site-surface)',
+        'stroke-width': 2
+      }, trailLayer);
+      trailNodes.push({ line: tLine, origin: tOrigin });
+    }
+
+    // Thin assignment rays from each dot to its nearest centre
+    var raysLayer = svgEl('g', { id: 'rays-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var rayNodes = DAYS.map(function (d) {
+      return svgEl('line', {
+        class: 'assign-ray',
+        'data-id': d.id,
+        stroke: 'var(--km-ray)',
+        'stroke-width': 1.1
+      }, raysLayer);
+    });
+
+    // Ghost rings for Start A final centres during Start B comparison (no text)
+    var ghostLayer = svgEl('g', { id: 'ghost-layer' }, svg);
+    var ghostNodes = [];
+    for (var gi = 0; gi < 3; gi++) {
+      ghostNodes.push(svgEl('circle', {
+        class: 'ghost-centre',
+        r: 12,
+        fill: 'none',
+        'stroke-width': 2.2,
+        'stroke-dasharray': '4 3'
+      }, ghostLayer));
+    }
+
+    // Persistent 40 dots (exact same DOM nodes forever!)
+    var dotsLayer = svgEl('g', { id: 'dots-layer' }, svg);
+    var dotNodes = DAYS.map(function (d) {
+      var c = svgEl('circle', {
+        class: 'dot',
+        'data-id': d.id,
+        r: 5,
+        'stroke-width': 1.3
+      }, dotsLayer);
+      var title = svgEl('title', null, c);
+      title.textContent = d.id + ': ' + d.temp.toFixed(1) + '\u00b0C, ' + d.cloud + '% cloud';
+      return c;
+    });
+
+    // Up to 5 crisp centre badges (rect rx=11 renders as exact circle for contrast checker)
+    var centresLayer = svgEl('g', { id: 'centres-layer' }, svg);
+    var centreNodes = [];
+    for (var ci = 0; ci < 5; ci++) {
+      var cg = svgEl('g', {
+        class: 'centre-badge',
+        'data-group': String(ci)
+      }, centresLayer);
+      var halo = svgEl('rect', {
+        x: -14,
+        y: -14,
+        width: 28,
+        height: 28,
+        rx: 14,
+        ry: 14,
+        fill: 'none',
+        'stroke-width': 2,
+        opacity: 0
+      }, cg);
+      var body = svgEl('rect', {
+        x: -11,
+        y: -11,
+        width: 22,
+        height: 22,
+        rx: 11,
+        ry: 11,
+        fill: 'var(--site-surface)',
+        'stroke-width': 2.4
+      }, cg);
+      var lbl = svgEl('text', {
+        x: 0,
+        y: 4,
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11,
+        'font-weight': 700,
+        'text-anchor': 'middle'
+      }, cg);
+      lbl.textContent = String(ci + 1);
+      (function (groupIndex) {
+        cg.addEventListener('click', function () {
+          selectedGroup = groupIndex;
+          render(currentT);
+        });
+      })(ci);
+      centreNodes.push({ g: cg, halo: halo, body: body, lbl: lbl });
+    }
+
+    // ------------------------------------------------------------------
+    // 6. Responsive 1:1 square map geometry (>= 450px wide at 1280px)
+    // ------------------------------------------------------------------
+    var geom = {
+      w: 800,
+      h: 500,
+      compact: false,
+      plotX: 160,
+      plotY: 22,
+      plotW: 460,
+      plotH: 460
+    };
+
+    function px(tx) {
+      return geom.plotX + tx * geom.plotW;
+    }
+
+    function py(cy) {
+      return geom.plotY + (1 - cy) * geom.plotH;
+    }
+
+    function updateGeometry() {
+      var rect = svgBox.getBoundingClientRect();
+      var w = Math.max(260, Math.round(rect.width || 800));
+      var h = Math.max(300, Math.round(rect.height || 500));
+      var compact = w < 520;
+
+      geom.w = w;
+      geom.h = h;
+      geom.compact = compact;
+
+      var padL = compact ? 44 : 50;
+      var padR = compact ? 18 : 24;
+      var padT = 22;
+      var padB = 44;
+
+      var availH = Math.max(220, h - padT - padB);
+      var availW = Math.max(220, w - padL - padR);
+      var size = Math.min(availW, availH);
+      var usedW = padL + size + padR;
+      var offsetX = Math.max(0, Math.round((w - usedW) / 2));
+
+      geom.plotX = offsetX + padL;
+      geom.plotY = Math.round(padT + (availH - size) / 2);
+      geom.plotW = size;
+      geom.plotH = size;
+
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      svg.setAttribute('width', String(w));
+      svg.setAttribute('height', String(h));
+
+      regionCanvas.style.left = geom.plotX + 'px';
+      regionCanvas.style.top = geom.plotY + 'px';
+      regionCanvas.style.width = geom.plotW + 'px';
+      regionCanvas.style.height = geom.plotH + 'px';
+
+      var canvasN = 128;
+      if (regionCanvas.width !== canvasN || regionCanvas.height !== canvasN) {
+        regionCanvas.width = canvasN;
+        regionCanvas.height = canvasN;
+        lastCanvasSig = '';
+      }
+
+      plotClipRect.setAttribute('x', String(geom.plotX));
+      plotClipRect.setAttribute('y', String(geom.plotY));
+      plotClipRect.setAttribute('width', String(geom.plotW));
+      plotClipRect.setAttribute('height', String(geom.plotH));
+
+      plotBorder.setAttribute('x', String(geom.plotX));
+      plotBorder.setAttribute('y', String(geom.plotY));
+      plotBorder.setAttribute('width', String(geom.plotW));
+      plotBorder.setAttribute('height', String(geom.plotH));
+
+      topTitleEl.setAttribute('x', String(geom.plotX));
+      topTitleEl.setAttribute('y', String(geom.plotY - 8));
+      topNoteEl.setAttribute('x', String(geom.plotX + geom.plotW));
+      topNoteEl.setAttribute('y', String(geom.plotY - 8));
+      xAxisTitleEl.setAttribute('x', String(geom.plotX + geom.plotW / 2));
+      xAxisTitleEl.setAttribute('y', String(geom.plotY + geom.plotH + 36));
+
+      for (var i = 0; i < xTickEls.length; i++) {
+        var xv = px(xTickEls[i].val);
+        xTickEls[i].line.setAttribute('x1', xv.toFixed(1));
+        xTickEls[i].line.setAttribute('x2', xv.toFixed(1));
+        xTickEls[i].line.setAttribute('y1', String(geom.plotY));
+        xTickEls[i].line.setAttribute('y2', String(geom.plotY + geom.plotH));
+        xTickEls[i].lbl.setAttribute('x', xv.toFixed(1));
+        xTickEls[i].lbl.setAttribute('y', String(geom.plotY + geom.plotH + 16));
+      }
+      for (var j = 0; j < yTickEls.length; j++) {
+        var yv = py(yTickEls[j].val);
+        yTickEls[j].line.setAttribute('x1', String(geom.plotX));
+        yTickEls[j].line.setAttribute('x2', String(geom.plotX + geom.plotW));
+        yTickEls[j].line.setAttribute('y1', yv.toFixed(1));
+        yTickEls[j].line.setAttribute('y2', yv.toFixed(1));
+        yTickEls[j].lbl.setAttribute('x', String(geom.plotX - 7));
+        yTickEls[j].lbl.setAttribute('y', (yv + 3.5).toFixed(1));
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 7. Voronoi territory canvas (lightweight, exact in scaled [0,1])
+    // ------------------------------------------------------------------
+    var lastCanvasSig = '';
+    var canvasGridBuf = new Uint8Array(128 * 128);
+
+    function drawVoronoi(centres, theme, alpha) {
+      if (alpha <= 0.01) {
+        regionCanvas.style.opacity = '0';
+        return;
+      }
+      regionCanvas.style.opacity = alpha.toFixed(3);
+      var sigParts = [theme, String(centres.length)];
+      for (var s = 0; s < centres.length; s++) {
+        sigParts.push(centres[s].tx.toFixed(3) + ',' + centres[s].cy.toFixed(3));
+      }
+      var sig = sigParts.join('|');
+      if (sig === lastCanvasSig) return;
+      lastCanvasSig = sig;
+
+      var n = regionCanvas.width;
+      var ctx = regionCanvas.getContext('2d');
+      var img = ctx.createImageData(n, n);
+      var data = img.data;
+      var pal = PALETTES[theme];
+      var edge = pal.edge;
+
+      for (var r = 0; r < n; r++) {
+        var cy = 1 - (r + 0.5) / n;
+        for (var c = 0; c < n; c++) {
+          var tx = (c + 0.5) / n;
+          var bestIdx = 0;
+          var bestD2 = Infinity;
+          for (var g = 0; g < centres.length; g++) {
+            var dx = tx - centres[g].tx;
+            var dy = cy - centres[g].cy;
+            var d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) {
+              bestD2 = d2;
+              bestIdx = g;
+            }
+          }
+          canvasGridBuf[r * n + c] = bestIdx;
+        }
+      }
+
+      for (var r2 = 0; r2 < n; r2++) {
+        for (var c2 = 0; c2 < n; c2++) {
+          var idx = r2 * n + c2;
+          var v = canvasGridBuf[idx];
+          var isEdge =
+            (c2 + 1 < n && canvasGridBuf[idx + 1] !== v) ||
+            (r2 + 1 < n && canvasGridBuf[idx + n] !== v);
+          var p = idx * 4;
+          if (isEdge) {
+            data[p] = edge[0];
+            data[p + 1] = edge[1];
+            data[p + 2] = edge[2];
+            data[p + 3] = edge[3];
+          } else {
+            var gc = pal.groups[v];
+            data[p] = gc.fill[0];
+            data[p + 1] = gc.fill[1];
+            data[p + 2] = gc.fill[2];
+            data[p + 3] = gc.tintA;
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    // ------------------------------------------------------------------
+    // 8. Render
+    // ------------------------------------------------------------------
+    var currentT = 0;
+    var playing = false;
+    var rafId = null;
+    var lastFrameTs = null;
+    var userK = null;
+    var userStart = null;
+    var selectedGroup = null;
+    var lastRenderedState = null;
+    var lastDotsCoords = [];
+
+    function dotTargetColor(day, groupIdx, pal) {
+      if (groupIdx === null || groupIdx === undefined || groupIdx < 0) {
+        return { fill: pal.grey, stroke: pal.greyStroke };
+      }
+      var g = pal.groups[groupIdx];
+      return { fill: g.fill, stroke: g.stroke };
+    }
+
+    function render(rawT) {
+      currentT = clamp(rawT, 0, DURATION);
+      var s = computeState(currentT, userK, userStart);
+      lastRenderedState = s;
+      var theme = getTheme();
+      var pal = PALETTES[theme];
+
+      // Determine active group displayed in top formula bar
+      var activeGrp = null;
+      if (s.assignments !== null) {
+        if (selectedGroup !== null && selectedGroup < s.k) {
+          activeGrp = selectedGroup;
+        } else {
+          activeGrp = clamp(s.spotlightGroup, 0, s.k - 1);
+        }
+      }
+
+      if (activeGrp === null) {
+        eqLhs.style.color = 'var(--site-accent)';
+        valGroup.textContent = 'Group \u2014';
+        valGroup.style.color = 'var(--site-ink)';
+        valAvgT.textContent = '\u2014';
+        valAvgC.textContent = '\u2014';
+      } else {
+        var gInfo = pal.groups[activeGrp];
+        var cnt = 0;
+        var sumT = 0;
+        var sumC = 0;
+        for (var fi = 0; fi < DAYS.length; fi++) {
+          if (s.assignments[fi] === activeGrp) {
+            cnt += 1;
+            sumT += DAYS[fi].tx;
+            sumC += DAYS[fi].cy;
+          }
+        }
+        eqLhs.style.color = gInfo.inkVar;
+        valGroup.textContent = 'G' + (activeGrp + 1) + ' \u00b7 ' + cnt + (cnt === 1 ? ' dot' : ' dots');
+        valGroup.style.color = gInfo.inkVar;
+        valAvgT.textContent = cnt > 0 ? fmtNum(sumT / cnt, 2) : fmtNum(s.centres[activeGrp].tx, 2);
+        valAvgC.textContent = cnt > 0 ? fmtNum(sumC / cnt, 2) : fmtNum(s.centres[activeGrp].cy, 2);
+      }
+
+      // Caption & meta
+      captionEl.textContent = s.caption;
+      stepMetaEl.textContent = s.manualMode
+        ? 'Explore'
+        : ('Step ' + (s.stepIndex + 1) + '/' + STEPS.length);
+
+      // Part buttons
+      partBtn1.setAttribute('aria-pressed', s.part === 1 ? 'true' : 'false');
+      partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
+      partBtn3.setAttribute('aria-pressed', s.part === 3 ? 'true' : 'false');
+
+      // Total squared distance meter
+      if (s.sse === null) {
+        sseFill.style.width = '0%';
+        sseBar.setAttribute('aria-valuenow', '0');
+        sseBar.setAttribute('aria-valuetext', 'Not computed yet');
+        sseNum.textContent = '\u2014';
+      } else {
+        var pct = clamp((s.sse / s.sseMax) * 100, 0, 100);
+        sseFill.style.width = pct.toFixed(1) + '%';
+        sseBar.setAttribute('aria-valuenow', String(Math.round(pct)));
+        sseBar.setAttribute('aria-valuetext', s.sse.toFixed(3));
+        sseNum.textContent = s.sse.toFixed(3);
+      }
+
+      ghostNote.hidden = !s.showGhost;
+      if (s.phase === 'diff_end') {
+        stageStatusEl.textContent = 'A: ' + RUN_A.finalSse.toFixed(3) + '  B: ' + RUN_B.finalSse.toFixed(3);
+      } else if (s.phase === 'fade') {
+        stageStatusEl.textContent = s.fadeU < 0.5 ? 'Past labels' : '40 grey days';
+      } else if (s.phase === 'drop' || s.phase === 'diff_intro') {
+        stageStatusEl.textContent = 'Start ' + s.startId + ' ready';
+      } else if (s.phase === 'settled') {
+        stageStatusEl.textContent = 'Settled';
+      } else if (s.phase === 'explore') {
+        stageStatusEl.textContent = s.run.iterations.length + ' rounds';
+      } else {
+        stageStatusEl.textContent = 'Start ' + s.startId + ' \u00b7 R' + (s.iterIdx + 1);
+      }
+
+      topNoteEl.textContent = s.noteText;
+
+      // Voronoi canvas
+      drawVoronoi(s.centres, theme, s.showRegions ? s.regionsAlpha : 0);
+
+      // Ghost rings (Start A final centres during Start B comparison)
+      if (s.showGhost) {
+        ghostLayer.style.visibility = 'visible';
+        ghostLayer.style.opacity = '0.9';
+        for (var gi = 0; gi < 3; gi++) {
+          var gc = RUN_A.finalCentres[gi];
+          ghostNodes[gi].setAttribute('cx', px(gc.tx).toFixed(1));
+          ghostNodes[gi].setAttribute('cy', py(gc.cy).toFixed(1));
+          ghostNodes[gi].setAttribute('stroke', pal.groups[gi].fillVar);
+        }
+      } else {
+        ghostLayer.style.visibility = 'hidden';
+        ghostLayer.style.opacity = '0';
+      }
+
+      // Centre glide trails
+      if (s.trailAlpha > 0.02 && s.prevCentres) {
+        trailLayer.style.visibility = 'visible';
+        trailLayer.style.opacity = s.trailAlpha.toFixed(3);
+        for (var ti = 0; ti < 5; ti++) {
+          if (ti < s.k) {
+            var p0 = s.prevCentres[ti];
+            var p1 = s.centres[ti];
+            trailNodes[ti].line.style.display = '';
+            trailNodes[ti].origin.style.display = '';
+            trailNodes[ti].line.setAttribute('x1', px(p0.tx).toFixed(1));
+            trailNodes[ti].line.setAttribute('y1', py(p0.cy).toFixed(1));
+            trailNodes[ti].line.setAttribute('x2', px(p1.tx).toFixed(1));
+            trailNodes[ti].line.setAttribute('y2', py(p1.cy).toFixed(1));
+            trailNodes[ti].line.setAttribute('stroke', pal.groups[ti].fillVar);
+            trailNodes[ti].origin.setAttribute('cx', px(p0.tx).toFixed(1));
+            trailNodes[ti].origin.setAttribute('cy', py(p0.cy).toFixed(1));
+            trailNodes[ti].origin.setAttribute('stroke', pal.groups[ti].fillVar);
+          } else {
+            trailNodes[ti].line.style.display = 'none';
+            trailNodes[ti].origin.style.display = 'none';
+          }
+        }
+      } else {
+        trailLayer.style.visibility = 'hidden';
+        trailLayer.style.opacity = '0';
+      }
+
+      // Assignment rays
+      var raysVis = s.showRays && s.raysAlpha > 0.02 && s.assignments !== null;
+      raysLayer.style.visibility = raysVis ? 'visible' : 'hidden';
+      raysLayer.style.opacity = raysVis ? s.raysAlpha.toFixed(3) : '0';
+
+      // Move/recolour the EXACT SAME 40 dot DOM nodes (never recreated!)
+      var dotR = geom.compact ? 4.5 : 5.2;
+      lastDotsCoords = [];
+      for (var i = 0; i < DAYS.length; i++) {
+        var d = DAYS[i];
+        var xPos = px(d.tx);
+        var yPos = py(d.cy);
+        var dot = dotNodes[i];
+        dot.setAttribute('cx', xPos.toFixed(1));
+        dot.setAttribute('cy', yPos.toFixed(1));
+        dot.setAttribute('r', dotR.toFixed(1));
+
+        var grp = s.assignments ? s.assignments[i] : null;
+        var fillCol;
+        var strokeCol;
+
+        if (s.assignments === null) {
+          var startFill = d.soldOut === 1 ? pal.yes : pal.no;
+          var startStroke = d.soldOut === 1 ? pal.yesStroke : pal.noStroke;
+          fillCol = lerpRgb(startFill, pal.grey, s.fadeU);
+          strokeCol = lerpRgb(startStroke, pal.greyStroke, s.fadeU);
+        } else {
+          var prevG = s.prevAssignments ? s.prevAssignments[i] : null;
+          var fromCol = dotTargetColor(d, prevG, pal);
+          var toCol = dotTargetColor(d, grp, pal);
+          fillCol = lerpRgb(fromCol.fill, toCol.fill, s.colorBlendU);
+          strokeCol = lerpRgb(fromCol.stroke, toCol.stroke, s.colorBlendU);
+        }
+
+        dot.setAttribute('fill', fillCol);
+        dot.setAttribute('stroke', strokeCol);
+
+        if (raysVis && grp !== null) {
+          var rc = s.centres[grp];
+          var ray = rayNodes[i];
+          ray.setAttribute('x1', xPos.toFixed(1));
+          ray.setAttribute('y1', yPos.toFixed(1));
+          ray.setAttribute('x2', px(rc.tx).toFixed(1));
+          ray.setAttribute('y2', py(rc.cy).toFixed(1));
+          var switched = s.prevAssignments !== null && s.prevAssignments[i] !== grp;
+          ray.setAttribute('stroke', switched ? pal.groups[grp].fillVar : 'var(--km-ray)');
+          ray.setAttribute('stroke-width', switched ? '1.8' : '1.0');
+        }
+
+        lastDotsCoords.push({
+          id: d.id,
+          temp: d.temp,
+          cups: d.cups,
+          soldOut: d.soldOut,
+          weekend: d.weekend,
+          cloud: d.cloud,
+          tx: d.tx,
+          cy: d.cy,
+          cx: Number(xPos.toFixed(2)),
+          py: Number(yPos.toFixed(2)),
+          group: grp
+        });
+      }
+
+      // Centre badges (1..K)
+      if (s.showCentres) {
+        centresLayer.style.visibility = 'visible';
+        centresLayer.style.opacity = '1';
+        for (var ci = 0; ci < 5; ci++) {
+          var cn = centreNodes[ci];
+          if (ci < s.k) {
+            var cen = s.centres[ci];
+            var cgInfo = pal.groups[ci];
+            cn.g.style.display = '';
+            cn.g.setAttribute(
+              'transform',
+              'translate(' + px(cen.tx).toFixed(1) + ',' + py(cen.cy).toFixed(1) + ') scale(' + s.centreScale.toFixed(3) + ')'
+            );
+            cn.body.setAttribute('stroke', cgInfo.fillVar);
+            cn.lbl.setAttribute('fill', cgInfo.inkVar);
+            var isSpot = activeGrp === ci && s.assignments !== null;
+            cn.halo.setAttribute('stroke', cgInfo.fillVar);
+            cn.halo.setAttribute('opacity', isSpot ? '0.55' : '0');
+          } else {
+            cn.g.style.display = 'none';
+          }
+        }
+      } else {
+        centresLayer.style.visibility = 'hidden';
+        centresLayer.style.opacity = '0';
+      }
+
+      // Controls sync
+      scrubber.value = currentT.toFixed(2);
+      timeLabel.textContent = currentT.toFixed(1) + ' / ' + DURATION.toFixed(1) + 's';
+      btnPlay.textContent = playing ? 'Pause' : (currentT >= DURATION - 0.001 ? 'Replay' : 'Play');
+      btnPrev.disabled = s.stepIndex === 0 && currentT <= 0.01 && !s.manualMode;
+      btnNext.disabled = s.stepIndex === STEPS.length - 1 && currentT >= DURATION - 0.01 && !s.manualMode;
+
+      if (document.activeElement !== kSlider) {
+        kSlider.value = String(s.k);
+      }
+      kVal.textContent = 'K = ' + s.k;
+      btnStartA.setAttribute('aria-pressed', s.startId === 'A' ? 'true' : 'false');
+      btnStartB.setAttribute('aria-pressed', s.startId === 'B' ? 'true' : 'false');
+    }
+
+    // ------------------------------------------------------------------
+    // 9. Playback engine & interactive controls
+    // ------------------------------------------------------------------
+    function stopPlayback() {
+      playing = false;
+      lastFrameTs = null;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function tick(ts) {
+      if (!playing) return;
+      if (lastFrameTs === null) lastFrameTs = ts;
+      var dt = Math.min(0.05, Math.max(0, (ts - lastFrameTs) / 1000));
+      lastFrameTs = ts;
+      var nextT = currentT + dt;
+      if (nextT >= DURATION) {
+        nextT = DURATION;
+        stopPlayback();
+        render(nextT);
+        return;
+      }
+      render(nextT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startPlayback() {
+      userK = null;
+      userStart = null;
+      selectedGroup = null;
+      if (currentT >= DURATION - 0.001) {
+        currentT = 0;
+      }
+      playing = true;
+      lastFrameTs = null;
+      render(currentT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function togglePlay() {
+      if (playing) {
+        stopPlayback();
+        render(currentT);
+      } else {
+        startPlayback();
+      }
+    }
+
+    function jumpTo(targetT) {
+      stopPlayback();
+      userK = null;
+      userStart = null;
+      selectedGroup = null;
+      render(clamp(targetT, 0, DURATION));
+    }
+
+    function stepDelta(dir) {
+      stopPlayback();
+      userK = null;
+      userStart = null;
+      selectedGroup = null;
+      var found = findStep(currentT);
+      var targetIdx = clamp(found.index + dir, 0, STEPS.length - 1);
+      if (dir < 0 && currentT > STEPS[found.index].start + 0.35 && !isReducedMotion()) {
+        targetIdx = found.index;
+      }
+      var dest = isReducedMotion() ? (STEPS[targetIdx].end - 0.05) : STEPS[targetIdx].start;
+      render(dest);
+    }
+
+    btnPlay.addEventListener('click', togglePlay);
+    btnPrev.addEventListener('click', function () { stepDelta(-1); });
+    btnNext.addEventListener('click', function () { stepDelta(1); });
+    btnRestart.addEventListener('click', function () {
+      userK = null;
+      userStart = null;
+      selectedGroup = null;
+      if (isReducedMotion()) {
+        stopPlayback();
+        render(STEPS[0].end - 0.05);
+      } else {
+        currentT = 0;
+        startPlayback();
+      }
+    });
+
+    partBtn1.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[0].end - 0.05) : 0);
+    });
+    partBtn2.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[diffStartIdx].end - 0.05) : STEPS[diffStartIdx].start);
+    });
+    partBtn3.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[chooseKIdx].end - 0.05) : STEPS[chooseKIdx].start);
+    });
+
+    scrubber.addEventListener('input', function () {
+      jumpTo(parseFloat(scrubber.value) || 0);
+    });
+
+    kSlider.addEventListener('input', function () {
+      stopPlayback();
+      userK = clampK(kSlider.value);
+      if (userStart === null) {
+        userStart = lastRenderedState ? lastRenderedState.startId : 'A';
+      }
+      if (selectedGroup !== null && selectedGroup >= userK) {
+        selectedGroup = 0;
+      }
+      render(STEPS[chooseKIdx].start);
+    });
+
+    btnStartA.addEventListener('click', function () {
+      stopPlayback();
+      userStart = 'A';
+      if (userK === null) {
+        userK = lastRenderedState ? lastRenderedState.k : 3;
+      }
+      render(STEPS[chooseKIdx].start);
+    });
+
+    btnStartB.addEventListener('click', function () {
+      stopPlayback();
+      userStart = 'B';
+      if (userK === null) {
+        userK = lastRenderedState ? lastRenderedState.k : 3;
+      }
+      render(STEPS[chooseKIdx].start);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepDelta(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepDelta(-1);
+      } else if (e.code === 'Space' || e.key === ' ') {
+        if (tag === 'button' || tag === 'a') return;
+        e.preventDefault();
+        togglePlay();
+      }
+    });
+
+    window.addEventListener('learn:theme', function () {
+      lastCanvasSig = '';
+      render(currentT);
+    });
+    if (window.matchMedia) {
+      var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (darkMq.addEventListener) {
+        darkMq.addEventListener('change', function () {
+          lastCanvasSig = '';
+          render(currentT);
+        });
+      }
+    }
+
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () {
+        updateGeometry();
+        render(currentT);
+      });
+      ro.observe(svgBox);
+    } else {
+      window.addEventListener('resize', function () {
+        updateGeometry();
+        render(currentT);
+      }, { passive: true });
+    }
+
+    // ------------------------------------------------------------------
+    // 10. Public deterministic test hook: window.mlTest
+    // ------------------------------------------------------------------
+    function serializeRun(run) {
+      return {
+        k: run.k,
+        startId: run.startId,
+        initialCentres: run.initialCentres.map(function (c) {
+          return { tx: c.tx, cy: c.cy };
+        }),
+        iterations: run.iterations.map(function (it) {
+          return {
+            iter: it.iter,
+            prevCentres: it.prevCentres.map(function (c) { return { tx: c.tx, cy: c.cy, count: c.count }; }),
+            assignments: it.assignments.slice(),
+            changed: it.changed,
+            sseAfterAssign: it.sseAfterAssign,
+            nextCentres: it.nextCentres.map(function (c) { return { tx: c.tx, cy: c.cy, count: c.count }; }),
+            sseAfterUpdate: it.sseAfterUpdate,
+            movedMaxDist: it.movedMaxDist,
+            movedMaxIndex: it.movedMaxIndex
+          };
+        }),
+        finalCentres: run.finalCentres.map(function (c) { return { tx: c.tx, cy: c.cy, count: c.count }; }),
+        finalAssignments: run.finalAssignments.slice(),
+        finalSse: run.finalSse,
+        initialSse: run.initialSse
+      };
+    }
+
+    function buildSnapshot() {
+      var s = lastRenderedState || computeState(currentT, userK, userStart);
+      return {
+        t: Number(s.t.toFixed(6)),
+        playing: playing,
+        reducedMotion: isReducedMotion(),
+        stepId: s.step.id,
+        stepIndex: s.stepIndex,
+        part: s.part,
+        phase: s.phase,
+        caption: s.caption,
+        stock: STOCK,
+        theme: getTheme(),
+        scaling: { tMin: T_MIN, tMax: T_MAX, cMin: C_MIN, cMax: C_MAX },
+        k: s.k,
+        startId: s.startId,
+        iterIdx: s.iterIdx,
+        manualMode: s.manualMode,
+        showCentres: s.showCentres,
+        showRegions: s.showRegions,
+        showGhost: s.showGhost,
+        sse: s.sse,
+        centres: s.centres.map(function (c, i) {
+          return { index: i, tx: c.tx, cy: c.cy, count: c.count };
+        }),
+        assignments: s.assignments ? s.assignments.slice() : null,
+        formula: {
+          groupText: valGroup.textContent,
+          tempText: valAvgT.textContent,
+          cloudText: valAvgC.textContent
+        },
+        runs: {
+          A: serializeRun(RUN_A),
+          B: serializeRun(RUN_B),
+          active: serializeRun(s.run)
+        },
+        startsDiffer: A_AND_B_DIFFER,
+        dots: lastDotsCoords.slice(),
+        geometry: {
+          plotX: geom.plotX,
+          plotY: geom.plotY,
+          plotW: geom.plotW,
+          plotH: geom.plotH,
+          svgW: geom.w,
+          svgH: geom.h
+        }
+      };
+    }
+
+    window.mlTest = {
+      duration: DURATION,
+      steps: STEPS.map(function (st) {
+        return { id: st.id, part: st.part, start: st.start, end: st.end, phase: st.phase };
+      }),
+      seek: function (t) {
+        stopPlayback();
+        userK = null;
+        userStart = null;
+        selectedGroup = null;
+        render(clamp(Number(t) || 0, 0, DURATION));
+        return buildSnapshot();
+      },
+      setK: function (k) {
+        stopPlayback();
+        userK = clampK(k);
+        if (userStart === null) userStart = 'A';
+        if (selectedGroup !== null && selectedGroup >= userK) selectedGroup = 0;
+        render(STEPS[chooseKIdx].start);
+        return buildSnapshot();
+      },
+      setStart: function (which) {
+        stopPlayback();
+        userStart = which === 'B' ? 'B' : 'A';
+        if (userK === null) userK = 3;
+        render(STEPS[chooseKIdx].start);
+        return buildSnapshot();
+      },
+      selectGroup: function (idx) {
+        stopPlayback();
+        selectedGroup = clamp(Math.round(Number(idx) || 0), 0, 4);
+        render(currentT);
+        return buildSnapshot();
+      },
+      runKmeans: function (k, startId) {
+        return serializeRun(getRun(k, startId));
+      },
+      snapshot: buildSnapshot
+    };
+
+    // ------------------------------------------------------------------
+    // 11. Initialize
+    // ------------------------------------------------------------------
+    updateGeometry();
+    if (isReducedMotion()) {
+      render(STEPS[0].end - 0.05);
+    } else {
+      render(0);
+      startPlayback();
+    }
+  })();
+  </script>
+</body>
+</html>
