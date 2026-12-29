@@ -368,6 +368,8 @@
       display: none;
     }
 
+    .mlm-legend-item.is-yes { color: var(--mlm-yes); }
+    .mlm-legend-item.is-no { color: var(--mlm-no); }
     .mlm-legend-item.is-wknd { color: var(--mlm-wknd); }
     .mlm-legend-item.is-bad { color: var(--mlm-bad); }
     .mlm-legend-item.is-repeat { color: var(--site-accent); }
@@ -382,6 +384,15 @@
       border: 2px solid var(--mlm-wknd-ring);
       background: transparent;
       flex-shrink: 0;
+    }
+
+    .mlm-legend-swatch.is-yes {
+      border-color: var(--mlm-yes-stroke);
+      background: var(--mlm-yes);
+    }
+    .mlm-legend-swatch.is-no {
+      border-color: var(--mlm-no-stroke);
+      background: var(--mlm-no);
     }
 
     .mlm-legend-swatch.is-bad { border-color: var(--mlm-bad); }
@@ -511,6 +522,12 @@
 
     .mlm-tree-card.is-no {
       border-color: var(--mlm-no-stroke);
+    }
+
+    .mlm-tree-card.is-pending {
+      border-style: dashed;
+      border-color: var(--mlm-node-border);
+      background: transparent;
     }
 
     .mlm-tree-head {
@@ -1066,15 +1083,32 @@
         flex: 0 0 336px;
       }
       .mlm-forest-panel {
-        padding: 8px;
-        gap: 8px;
+        padding: 7px 8px;
+        gap: 6px;
       }
       .mlm-trees-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(154px, 46%);
         gap: 7px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        padding-bottom: 4px;
+        scrollbar-width: thin;
+      }
+      .mlm-tree-card {
+        scroll-snap-align: start;
+        padding: 5px 5px;
+      }
+      .mlm-conn {
+        height: 12px;
       }
       .mlm-tally-card {
-        padding: 8px 9px;
+        padding: 6px 8px;
+        gap: 5px;
       }
       .mlm-tally-counts {
         font-size: 11.5px;
@@ -1192,6 +1226,8 @@
           <span class="mlm-meter-num" id="meter-num">2/40</span>
         </div>
         <div class="mlm-stage-right">
+          <span class="mlm-legend-item is-yes" id="legend-yes"><span class="mlm-legend-swatch is-yes" aria-hidden="true"></span>Sold out</span>
+          <span class="mlm-legend-item is-no" id="legend-no"><span class="mlm-legend-swatch is-no" aria-hidden="true"></span>Not sold out</span>
           <span class="mlm-legend-item is-wknd" id="legend-wknd"><span class="mlm-legend-swatch" aria-hidden="true"></span>Weekend</span>
           <span class="mlm-legend-item is-bad" id="legend-bad" hidden><span class="mlm-legend-swatch is-bad" aria-hidden="true"></span>2 days left out</span>
           <span class="mlm-legend-item is-out" id="legend-out" hidden><span class="mlm-legend-swatch is-out" aria-hidden="true"></span>Left out</span>
@@ -1708,16 +1744,35 @@
       }
     }
 
+    function fmtCut(val) {
+      return (Math.floor(val * 10 + 0.5 + 1e-9) / 10).toFixed(1);
+    }
+
+    var jumpedTrees = FOREST.filter(function (tr) {
+      return tr.root.split && tr.root.split.feature === 'temp'
+        && Math.abs(tr.root.split.threshold - SWAY_SPLIT_1_TEMP) < 0.05;
+    });
+    var heldAtFull = FOREST.filter(function (tr) {
+      return tr.root.split && tr.root.split.feature === SPLIT_1.feature
+        && Math.abs(tr.root.split.threshold - SPLIT_1_TEMP) < 0.05;
+    });
+    var otherTreeCount = NUM_TREES - jumpedTrees.length;
+    var voteSwayText = jumpedTrees.length === 1
+      ? (jumpedTrees[0].label + ' jumped to ' + fmtCut(jumpedTrees[0].root.split.threshold) + '\u00b0C like Part 1, while ' + otherTreeCount + (heldAtFull.length === otherTreeCount ? ' other trees held steady.' : ' other trees picked other splits.'))
+      : (jumpedTrees.length > 1
+        ? (jumpedTrees.length + ' of ' + NUM_TREES + ' trees jumped near ' + fmtCut(SWAY_SPLIT_1_TEMP) + '\u00b0C like Part 1; ' + otherTreeCount + ' picked other splits.')
+        : 'Try changing temperature or weekend.');
+
     // ------------------------------------------------------------------
     // 3. Timeline definition (6 plain steps, pure function of t)
     // ------------------------------------------------------------------
     var STEPS = [
       { id: 'p1_single', part: 1, pIdx: 1, pTotal: 2, start: 0.0,  end: 4.5,  caption: 'One tree asks two yes-or-no questions to guess sold out.' },
-      { id: 'p1_sway',   part: 1, pIdx: 2, pTotal: 2, start: 4.5,  end: 10.5, caption: 'Drop just two nearby days and the first cut jumps from ' + SPLIT_1_TEMP.toFixed(1) + '\u00b0C to ' + SWAY_SPLIT_1_TEMP.toFixed(1) + '\u00b0C.' },
+      { id: 'p1_sway',   part: 1, pIdx: 2, pTotal: 2, start: 4.5,  end: 10.5, caption: 'Drop just two nearby days and the first cut jumps from ' + fmtCut(SPLIT_1_TEMP) + '\u00b0C to ' + fmtCut(SWAY_SPLIT_1_TEMP) + '\u00b0C.' },
       { id: 'p2_draw',   part: 2, pIdx: 1, pTotal: 4, start: 10.5, end: 17.5, caption: 'Draw 40 days with repeats: some picked twice, some left out.' },
-      { id: 'p2_grow',   part: 2, pIdx: 2, pTotal: 4, start: 17.5, end: 22.5, caption: 'Grow 7 small trees from 7 random draws using the same Gini search.' },
+      { id: 'p2_grow',   part: 2, pIdx: 2, pTotal: 4, start: 17.5, end: 22.5, caption: 'Grow 7 trees from 7 row draws (real forests also sample features per split; with 2 here, we show rows).' },
       { id: 'p2_walk',   part: 2, pIdx: 3, pTotal: 4, start: 22.5, end: 28.0, caption: 'One new day walks down every tree. Each tree casts a vote.' },
-      { id: 'p2_vote',   part: 2, pIdx: 4, pTotal: 4, start: 28.0, end: 32.0, caption: 'Majority wins — try changing temperature or weekend.' }
+      { id: 'p2_vote',   part: 2, pIdx: 4, pTotal: 4, start: 28.0, end: 32.0, caption: 'Majority wins. ' + voteSwayText }
     ];
     var DURATION = STEPS[STEPS.length - 1].end; // 32.0
 
@@ -1831,7 +1886,7 @@
         var sYes = singleRes.pred === 1 ? 1 : 0;
         var sNo = sYes ? 0 : 1;
         formula = {
-          modeLabel: swayAlpha >= 0.5 ? '1 tree (38d)' : '1 tree (40d)',
+          modeLabel: SWAY_DEMO_TEMP.toFixed(1) + '\u00b0C Wknd',
           yesText: sYes + '/1',
           noText: sNo + '/1',
           answerText: singleRes.prediction + ' (' + singleRes.stats.predPct + '%)'
@@ -1843,8 +1898,8 @@
         meterText = activeMistakes + '/' + activeTotal;
         meterValueText = activeMistakes + ' of ' + activeTotal + ' mistakes';
         stageNote = swayAlpha >= 0.5
-          ? 'Cut shifted to ' + SWAY_SPLIT_1_TEMP.toFixed(1) + '\u00b0C'
-          : 'Cut: ' + SPLIT_1_TEMP.toFixed(1) + '\u00b0C \u00b7 70+ cups = sold out';
+          ? '38 days \u00b7 cut ' + fmtCut(SWAY_SPLIT_1_TEMP) + '\u00b0C'
+          : 'All 40 \u00b7 cut ' + fmtCut(SPLIT_1_TEMP) + '\u00b0C';
       } else if (showDraw) {
         var t1 = FOREST[0];
         formula = {
@@ -1858,8 +1913,8 @@
         meterText = drawCount + '/40 picks';
         meterValueText = drawCount + ' of 40 picks drawn';
         stageNote = drawCount === 40
-          ? t1.uniqueCount + ' used \u00b7 ' + t1.repeatDaysCount + ' dup \u00b7 ' + t1.leftOutCount + ' out'
-          : 'Seed ' + FOREST_SEED + ' \u00b7 with repeats';
+          ? t1.uniqueCount + ' unique + ' + t1.extraPicksCount + ' repeats \u00b7 ' + t1.leftOutCount + ' out'
+          : '40 picks with repeats';
       } else if (!walkerVisible) {
         formula = {
           modeLabel: '7 trees',
@@ -1871,7 +1926,7 @@
         meterPct = (visibleTrees / NUM_TREES) * 100;
         meterText = visibleTrees + '/' + NUM_TREES;
         meterValueText = visibleTrees + ' of ' + NUM_TREES + ' trees grown';
-        stageNote = 'Same best Gini search per tree';
+        stageNote = 'Best split (cleanest cut) per tree \u00b7 rows sampled';
       } else {
         var allVoted = votedCount === NUM_TREES;
         formula = {
@@ -1882,10 +1937,10 @@
             ? (fullTally.majorityLabel + ' (' + fullTally.sharePct + '%)')
             : (votedCount > 0 ? 'voting\u2026' : 'walking\u2026')
         };
-        meterLabel = 'Majority share';
+        meterLabel = 'Tree agreement';
         meterPct = votedCount > 0 ? curSharePct : 0;
-        meterText = votedCount > 0 ? (curWin + '/' + votedCount + ' (' + curSharePct + '%)') : '0/7';
-        meterValueText = votedCount > 0 ? (curSharePct + '% majority share') : '0 of 7 votes cast';
+        meterText = votedCount > 0 ? (curWin + '/' + votedCount + ' agree') : '0/7';
+        meterValueText = votedCount > 0 ? (curWin + ' of ' + votedCount + ' trees agree') : '0 of 7 votes cast';
         stageNote = wTemp.toFixed(1) + '\u00b0C \u00b7 ' + (wWknd ? 'Weekend' : 'Weekday');
       }
 
@@ -1965,6 +2020,8 @@
     var meterBar = document.getElementById('meter-bar');
     var meterFill = document.getElementById('meter-fill');
     var meterNum = document.getElementById('meter-num');
+    var legendYes = document.getElementById('legend-yes');
+    var legendNo = document.getElementById('legend-no');
     var legendWknd = document.getElementById('legend-wknd');
     var legendBad = document.getElementById('legend-bad');
     var legendOut = document.getElementById('legend-out');
@@ -2003,8 +2060,8 @@
     var tryReadout = document.getElementById('try-readout');
 
     // Fill static sway comparison chips from real computed math
-    swayFullChip.textContent = 'All 40: cut ' + SPLIT_1_TEMP.toFixed(1) + '\u00b0C';
-    swayDropChip.textContent = 'Drop 2 days: cut ' + SWAY_SPLIT_1_TEMP.toFixed(1) + '\u00b0C';
+    swayFullChip.textContent = 'All 40: cut ' + fmtCut(SPLIT_1_TEMP) + '\u00b0C';
+    swayDropChip.textContent = 'Drop 2 days: cut ' + fmtCut(SWAY_SPLIT_1_TEMP) + '\u00b0C';
     swayFlipChip.textContent = SWAY_DEMO_TEMP.toFixed(1) + '\u00b0C Wknd: '
       + SWAY_FULL_DEMO.prediction + ' \u2192 ' + SWAY_DROP_DEMO.prediction;
 
@@ -2046,6 +2103,11 @@
     var wkdyBadgeText = svgEl('text', { id: 'badge-wkdy-text', 'font-family': 'var(--site-f-mono)', 'font-weight': 600, fill: 'var(--mlm-no)', 'text-anchor': 'middle' }, singleTreeLayer);
     var wkdySub = svgEl('text', { id: 'wkdy-sub', 'font-family': 'var(--site-f-mono)', 'font-weight': 500, fill: 'var(--site-muted)' }, singleTreeLayer);
 
+    var droppedTrayGroup = svgEl('g', { id: 'dropped-tray-group' }, singleTreeLayer);
+    var droppedTrayRect = svgEl('rect', { id: 'dropped-tray-rect', rx: 9, ry: 9, fill: 'var(--site-surface)', stroke: 'var(--mlm-bad)', 'stroke-width': 1.4, 'stroke-dasharray': '4 3' }, droppedTrayGroup);
+    var droppedTrayLbl = svgEl('text', { id: 'dropped-tray-lbl', 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--mlm-bad)', 'text-anchor': 'middle' }, droppedTrayGroup);
+    droppedTrayLbl.textContent = 'Left out';
+
     // Persistent 40 rings + 40 dots inside #scene-single
     var singleWkndRingsLayer = svgEl('g', { id: 'single-wknd-rings' }, sceneSingle);
     var singleBadRingsLayer = svgEl('g', { id: 'single-bad-rings' }, sceneSingle);
@@ -2078,6 +2140,13 @@
     var br2WkdyBg = svgEl('rect', { rx: 6, ry: 6, fill: 'var(--site-surface)', stroke: 'var(--mlm-node-border)', 'stroke-width': 1 }, singlePillsLayer);
     var br2WkdyTxt = svgEl('text', { id: 'br2-wkdy-text', 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'middle' }, singlePillsLayer);
     br2WkdyTxt.textContent = 'No';
+
+    // Visible 25.8°C Weekend demo day indicator for Part 1 (explains top formula bar answer)
+    var singleDemoGroup = svgEl('g', { id: 'single-demo-group' }, singlePillsLayer);
+    var singleDemoBg = svgEl('rect', { id: 'single-demo-bg', rx: 10, ry: 10, fill: 'var(--site-surface)', stroke: 'var(--site-accent)', 'stroke-width': 1.5 }, singleDemoGroup);
+    var singleDemoTxt = svgEl('text', { id: 'single-demo-txt', 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-accent)', 'text-anchor': 'middle' }, singleDemoGroup);
+    var singleDemoRing = svgEl('circle', { id: 'single-demo-ring', r: 8.5, fill: 'none', stroke: 'var(--site-accent)', 'stroke-width': 1.8 }, singleDemoGroup);
+    var singleDemoDot = svgEl('circle', { id: 'single-demo-dot', r: 5, fill: 'var(--site-accent)', stroke: 'var(--site-surface)', 'stroke-width': 1.6 }, singleDemoGroup);
 
     // ------------------------------------------------------------------
     // 6. Scene B: Bootstrap draw with repeats (#scene-draw)
@@ -2118,6 +2187,8 @@
       traySlotItems.push({ halo: sHalo, dot: sDot, wk: sWk });
     }
 
+    var drawFlyTrail = svgEl('line', { id: 'draw-fly-trail', stroke: 'var(--site-accent)', 'stroke-width': 1.8, 'stroke-dasharray': '4 3', 'stroke-linecap': 'round' }, sceneDraw);
+    var drawFlyRing = svgEl('circle', { id: 'draw-fly-ring', r: 10.5, fill: 'none', stroke: 'var(--site-accent)', 'stroke-width': 2.2 }, sceneDraw);
     var drawFlyDot = svgEl('circle', { id: 'draw-fly-dot', r: 7, fill: 'var(--site-accent)', stroke: 'var(--site-surface)', 'stroke-width': 2 }, sceneDraw);
 
     // ------------------------------------------------------------------
@@ -2126,17 +2197,22 @@
     function fmtSplitQ(split) {
       if (!split) return 'Leaf';
       return split.feature === 'temp'
-        ? ('>' + split.threshold.toFixed(1) + '\u00b0?')
+        ? ('>' + fmtCut(split.threshold) + '\u00b0?')
         : 'Wknd?';
     }
 
     function fmtCond(split, side) {
       if (split.feature === 'temp') {
         return side === 'left'
-          ? ('\u2264' + split.threshold.toFixed(1) + '\u00b0')
-          : ('>' + split.threshold.toFixed(1) + '\u00b0');
+          ? ('\u2264' + fmtCut(split.threshold) + '\u00b0')
+          : ('>' + fmtCut(split.threshold) + '\u00b0');
       }
       return side === 'left' ? 'Wknd' : 'Wkdy';
+    }
+
+    function fmtLeafPred(stats) {
+      if (stats.n > 0 && stats.yes === stats.no) return 'Tie \u2192 No';
+      return stats.predLabel + ' ' + stats.predPct + '%';
     }
 
     function makeConnector(mode, splitSide) {
@@ -2173,14 +2249,14 @@
 
       var head = elHtml('div', 'mlm-tree-head', null, card);
       elHtml('span', 'mlm-tree-name', tree.label, head);
-      elHtml('span', 'mlm-tree-uniq', tree.uniqueCount + '/40', head);
+      elHtml('span', 'mlm-tree-uniq', tree.uniqueCount + ' unique', head);
       var drawSummary = elHtml(
         'div',
         'mlm-tree-draw',
-        tree.leftOutCount + ' out \u00b7 ' + tree.repeatDaysCount + ' dup',
+        tree.extraPicksCount + ' dup \u00b7 ' + tree.leftOutCount + ' out',
         card
       );
-      drawSummary.title = tree.uniqueCount + ' unique days, ' + tree.repeatDaysCount + ' repeated days, ' + tree.leftOutCount + ' left out';
+      drawSummary.title = tree.uniqueCount + ' unique + ' + tree.extraPicksCount + ' repeats = 40 (' + tree.leftOutCount + ' left out)';
 
       var body = elHtml('div', 'mlm-tree-body', null, card);
       var rootEl = elHtml('div', 'mlm-node', null, body);
@@ -2205,7 +2281,7 @@
           elHtml('span', 'mlm-node-cond', fmtCond(parentSplit, side), box);
           if (node.isLeaf) {
             box.classList.add(node.stats.pred === 1 ? 'is-leaf-yes' : 'is-leaf-no');
-            elHtml('span', 'mlm-node-pred', node.stats.predLabel + ' ' + node.stats.predPct + '%', box);
+            elHtml('span', 'mlm-node-pred', fmtLeafPred(node.stats), box);
             elHtml('span', 'mlm-node-cnt', node.stats.yes + 'Y\u00b7' + node.stats.no + 'N', box);
           } else {
             elHtml('span', 'mlm-node-q', fmtSplitQ(node.split), box);
@@ -2226,7 +2302,7 @@
           function buildGrandBox(gNode, side, gSplit) {
             var box = elHtml('div', 'mlm-node ' + (gNode.stats.pred === 1 ? 'is-leaf-yes' : 'is-leaf-no'), null, row2);
             elHtml('span', 'mlm-node-cond', fmtCond(gSplit, side), box);
-            elHtml('span', 'mlm-node-pred', gNode.stats.predLabel + ' ' + gNode.stats.predPct + '%', box);
+            elHtml('span', 'mlm-node-pred', fmtLeafPred(gNode.stats), box);
             elHtml('span', 'mlm-node-cnt', gNode.stats.yes + 'Y\u00b7' + gNode.stats.no + 'N', box);
             return box;
           }
@@ -2241,6 +2317,9 @@
 
       treeCardRefs.push({
         card: card,
+        head: head,
+        drawSummary: drawSummary,
+        body: body,
         rootEl: rootEl,
         conn1: conn1,
         leftEl: leftEl,
@@ -2301,40 +2380,50 @@
 
       var T;
       if (compact) {
-        var root = { x: Math.round((w - 200) / 2), y: 10, w: 200, h: 44 };
-        var cool = { x: 10, y: 86, w: Math.round((w - 34) * 0.48), h: 104 };
-        var warmNode = { x: cool.x + cool.w + 14, y: 86, w: w - (cool.x + cool.w + 14) - 10, h: 46 };
-        var wkndW = Math.round((w - 34) * 0.59);
-        var wknd = { x: 10, y: 218, w: wkndW, h: 98 };
-        var wkdy = { x: wknd.x + wknd.w + 14, y: 218, w: w - (wknd.x + wknd.w + 14) - 10, h: 98 };
+        var rootW = Math.min(192, w - 130);
+        var root = { x: Math.round((w - rootW) / 2), y: 8, w: rootW, h: 42 };
+        var dTrayW = Math.min(62, w - (root.x + root.w) - 10);
+        var dTray = { x: root.x + root.w + 5, y: 8, w: Math.max(56, dTrayW), h: 42 };
+        var cool = { x: 8, y: 80, w: Math.round((w - 30) * 0.48), h: 98 };
+        var warmNode = { x: cool.x + cool.w + 14, y: 80, w: w - (cool.x + cool.w + 14) - 8, h: 44 };
+        var wkndW = Math.round((w - 30) * 0.59);
+        var wknd = { x: 8, y: 204, w: wkndW, h: 94 };
+        var wkdy = { x: wknd.x + wknd.w + 14, y: 204, w: w - (wknd.x + wknd.w + 14) - 8, h: 94 };
         T = {
           root: root, cool: cool, warmNode: warmNode, wknd: wknd, wkdy: wkdy,
+          droppedTray: dTray,
+          droppedPts: [
+            { x: dTray.x + dTray.w / 2 - 11, y: dTray.y + 30 },
+            { x: dTray.x + dTray.w / 2 + 11, y: dTray.y + 30 }
+          ],
+          demoCool: { x: cool.x + cool.w / 2, y: 317, pillW: 132 },
+          demoWknd: { x: wknd.x + wknd.w / 2, y: 317, pillW: 136 },
           dotR: 3.3,
-          coolGrid: { cols: 6, dx: 18, dy: 14, top: 50 },
-          wkndGrid: { cols: 6, dx: 20, dy: 14, top: 52 },
+          coolGrid: { cols: 6, dx: 18, dy: 13, top: 48 },
+          wkndGrid: { cols: 6, dx: 20, dy: 14, top: 50 },
           wkdyGrid: { cols: 2, dx: 24, dy: 13, top: 48 },
-          busY: 203
+          busY: 190
         };
       } else {
         var sidePad = Math.max(24, Math.round(w * 0.04));
         var innerW = w - sidePad * 2;
         var rootW = clamp(Math.round(innerW * 0.25), 220, 280);
-        var rootH = 50;
+        var rootH = 46;
         var rootX = Math.round(w / 2 - rootW / 2);
-        var rootY = 12;
-        var row1Y = 92;
-        var boxH = Math.min(118, Math.max(106, Math.round((h - 132) * 0.5)));
+        var rootY = 8;
+        var row1Y = 84;
+        var boxH = Math.min(104, Math.max(96, Math.round((h - 130) * 0.48)));
         var coolW = Math.round(innerW * 0.36);
         var warmGap = Math.round(innerW * 0.06);
         var warmW = Math.round(innerW * 0.38);
         var pairW = coolW + warmGap + warmW;
         var coolX = Math.round(w / 2 - pairW / 2);
-        var warmNodeH = 52;
-        var row2Y = Math.max(row1Y + warmNodeH + 46, h - boxH - 12);
+        var warmNodeH = 46;
+        var row2Y = Math.max(row1Y + warmNodeH + 46, h - boxH - 30);
         var wkndW = Math.round(innerW * 0.33);
         var wkdyW = Math.round(innerW * 0.23);
         var leafGap = Math.max(22, Math.round(innerW * 0.025));
-        var wkndX = Math.max(coolX + coolW + 24, Math.min(coolX + coolW + 24, w - sidePad - wkndW - leafGap - wkdyW));
+        var wkndX = coolX + coolW + 24;
         var wkdyX = wkndX + wkndW + leafGap;
         if (wkdyX + wkdyW > w - sidePad) {
           var scale = (w - sidePad - wkndX - leafGap) / (wkndW + wkdyW);
@@ -2345,20 +2434,41 @@
         var warmCenter = (wkndX + wkdyX + wkdyW) / 2;
         var warmNodeW = clamp(Math.round(innerW * 0.23), 205, 255);
         var warmNodeX = Math.round(clamp(warmCenter - warmNodeW / 2, coolX + coolW + 24, w - sidePad - warmNodeW));
+        var dTrayD = { x: rootX + rootW + 26, y: rootY + 5, w: 132, h: 36 };
         T = {
           root: { x: rootX, y: rootY, w: rootW, h: rootH },
           cool: { x: coolX, y: row1Y, w: coolW, h: boxH },
           warmNode: { x: warmNodeX, y: row1Y, w: warmNodeW, h: warmNodeH },
           wknd: { x: wkndX, y: row2Y, w: wkndW, h: boxH },
           wkdy: { x: wkdyX, y: row2Y, w: wkdyW, h: boxH },
+          droppedTray: dTrayD,
+          droppedPts: [
+            { x: dTrayD.x + 88, y: dTrayD.y + 18 },
+            { x: dTrayD.x + 112, y: dTrayD.y + 18 }
+          ],
+          demoCool: { x: coolX + coolW / 2, y: row1Y + boxH + 34, pillW: 162 },
+          demoWknd: { x: wkndX + wkndW / 2, y: row2Y + boxH + 15, pillW: 168 },
           dotR: 5.2,
-          coolGrid: { cols: 11, dx: Math.min(24, (coolW - 44) / 10), dy: 20, top: 64 },
-          wkndGrid: { cols: 8, dx: Math.min(24, (wkndW - 44) / 7), dy: 20, top: 64 },
-          wkdyGrid: { cols: 4, dx: 24, dy: 20, top: 70 },
+          coolGrid: { cols: 11, dx: Math.min(24, (coolW - 44) / 10), dy: 18, top: 60 },
+          wkndGrid: { cols: 8, dx: Math.min(24, (wkndW - 44) / 7), dy: 18, top: 58 },
+          wkdyGrid: { cols: 4, dx: 24, dy: 18, top: 60 },
           busY: Math.round((row1Y + warmNodeH + row2Y) / 2)
         };
       }
       singleGeom.tree = T;
+
+      setRect(droppedTrayRect, T.droppedTray.x, T.droppedTray.y, T.droppedTray.w, T.droppedTray.h);
+      if (compact) {
+        droppedTrayLbl.textContent = 'Out (2)';
+        droppedTrayLbl.setAttribute('text-anchor', 'middle');
+        droppedTrayLbl.setAttribute('x', T.droppedTray.x + T.droppedTray.w / 2);
+        droppedTrayLbl.setAttribute('y', T.droppedTray.y + 15);
+      } else {
+        droppedTrayLbl.textContent = 'Left out';
+        droppedTrayLbl.setAttribute('text-anchor', 'start');
+        droppedTrayLbl.setAttribute('x', T.droppedTray.x + 12);
+        droppedTrayLbl.setAttribute('y', T.droppedTray.y + 22);
+      }
 
       setRect(boxRoot, T.root.x, T.root.y, T.root.w, T.root.h);
       rootTitle.setAttribute('font-size', compact ? 11.5 : 13);
@@ -2665,14 +2775,14 @@
       var kSt = useSway ? SWAY_WKND_STATS : WKND_STATS;
       var dSt = useSway ? SWAY_WKDY_STATS : WKDY_STATS;
 
-      rootTitle.textContent = 'Warmer than ' + cutT.toFixed(1) + '\u00b0C?';
+      rootTitle.textContent = 'Warmer than ' + fmtCut(cutT) + '\u00b0C?';
       rootSub.textContent = compact
         ? rSt.n + 'd \u00b7 ' + rSt.yes + 'Y, ' + rSt.no + 'N'
         : rSt.n + ' days \u00b7 ' + rSt.yes + ' Yes, ' + rSt.no + ' No';
       boxRoot.setAttribute('stroke', useSway ? palette.bad : palette.nodeBorder);
       boxRoot.setAttribute('stroke-width', useSway ? 2 : 1.5);
 
-      coolTitle.textContent = compact ? 'Cooler' : 'Cooler (\u2264 ' + cutT.toFixed(1) + '\u00b0C)';
+      coolTitle.textContent = compact ? 'Cooler' : 'Cooler (\u2264 ' + fmtCut(cutT) + '\u00b0C)';
       coolBadgeText.textContent = cSt.predLabel.toUpperCase() + ' ' + cSt.predPct + '%';
       coolSub.textContent = compact
         ? cSt.n + 'd \u00b7 ' + cSt.yes + 'Y, ' + cSt.no + 'N'
@@ -2692,8 +2802,29 @@
         ? dSt.n + 'd \u00b7 ' + dSt.yes + 'Y, ' + dSt.no + 'N'
         : dSt.n + ' days \u00b7 ' + dSt.yes + ' Yes, ' + dSt.no + ' No';
 
-      br1CoolTxt.textContent = compact ? ('\u2264 ' + cutT.toFixed(1) + '\u00b0') : ('\u2264 ' + cutT.toFixed(1) + '\u00b0C');
-      br1WarmTxt.textContent = compact ? ('> ' + cutT.toFixed(1) + '\u00b0') : ('above ' + cutT.toFixed(1) + '\u00b0C');
+      br1CoolTxt.textContent = compact ? ('\u2264 ' + fmtCut(cutT) + '\u00b0') : ('\u2264 ' + fmtCut(cutT) + '\u00b0C');
+      br1WarmTxt.textContent = compact ? ('> ' + fmtCut(cutT) + '\u00b0') : ('above ' + fmtCut(cutT) + '\u00b0C');
+
+      var showTray = s.swayActive && sw > 0.02;
+      droppedTrayGroup.style.visibility = showTray ? 'visible' : 'hidden';
+      droppedTrayGroup.style.opacity = showTray ? easeOutCubic(progress(sw, 0.02, 0.35)).toFixed(2) : '0';
+
+      // Visible 25.8°C Weekend demo-day pill & dot in Part 1
+      var demoPillW = useSway ? T.demoWknd.pillW : T.demoCool.pillW;
+      var demoRawX = lerp(T.demoCool.x, T.demoWknd.x, sw);
+      var demoY = lerp(T.demoCool.y, T.demoWknd.y, sw);
+      var demoCx = clamp(demoRawX, demoPillW / 2 + 22, singleGeom.w - demoPillW / 2 - 8);
+      setRect(singleDemoBg, demoCx - demoPillW / 2, demoY - 10, demoPillW, 20);
+      singleDemoTxt.textContent = compact
+        ? (SWAY_DEMO_TEMP.toFixed(1) + '\u00b0C Wknd: ' + s.singleRes.prediction)
+        : ('New: ' + SWAY_DEMO_TEMP.toFixed(1) + '\u00b0C Wknd \u2192 ' + s.singleRes.prediction);
+      singleDemoTxt.setAttribute('x', demoCx.toFixed(1));
+      singleDemoTxt.setAttribute('y', (demoY + 4).toFixed(1));
+      var demoDotX = demoCx - demoPillW / 2 - 11;
+      singleDemoRing.setAttribute('cx', demoDotX.toFixed(1));
+      singleDemoRing.setAttribute('cy', demoY.toFixed(1));
+      singleDemoDot.setAttribute('cx', demoDotX.toFixed(1));
+      singleDemoDot.setAttribute('cy', demoY.toFixed(1));
 
       var coords = [];
       for (var i = 0; i < DAYS.length; i++) {
@@ -2724,8 +2855,12 @@
             swayPos = gridPos(T.wkdy, SWAY_WKDY_IDX[d.id], SWAY_WKDY_STATS.n, T.wkdyGrid.cols, T.wkdyGrid.dx, T.wkdyGrid.dy, T.wkdyGrid.top);
             if (useSway) activeBox = 'wkdy';
           }
-        } else if (useSway) {
-          activeBox = 'dropped';
+        } else {
+          var dropIdx = DROPPED_IDS.indexOf(d.id);
+          if (dropIdx >= 0 && T.droppedPts[dropIdx]) {
+            swayPos = T.droppedPts[dropIdx];
+          }
+          if (useSway) activeBox = 'dropped';
         }
 
         var cx = lerp(fullPos.x, swayPos.x, sw);
@@ -2789,19 +2924,31 @@
         }
       }
 
+      var drawDone = s.drawCount === 40;
+      var liveExtra = s.drawCount - uniq;
       drawPoolSub.textContent = s.drawCount + '/40 picked';
-      drawTraySub.textContent = uniq + ' used \u00b7 ' + dupDays + ' dup \u00b7 ' + leftOut + ' out';
+      drawTraySub.textContent = uniq + ' unique + ' + liveExtra + ' repeats = ' + s.drawCount;
 
       for (i = 0; i < 40; i++) {
         var d = DAYS[i];
         var cnt = liveCounts[d.id];
         var item = poolDotItems[i];
         if (cnt === 0) {
-          item.dot.setAttribute('fill', palette.surface);
-          item.dot.setAttribute('stroke', palette.noStroke);
-          item.dot.setAttribute('stroke-dasharray', s.drawCount >= 10 ? '2.5 2' : 'none');
-          item.dot.style.opacity = s.drawCount === 40 ? '0.45' : '0.85';
-          item.wk.style.visibility = d.weekend && s.drawCount < 40 ? 'visible' : 'hidden';
+          if (drawDone) {
+            item.dot.setAttribute('fill', palette.surface);
+            item.dot.setAttribute('stroke', palette.noStroke);
+            item.dot.setAttribute('stroke-dasharray', '2.5 2');
+            item.dot.style.opacity = '0.65';
+            item.wk.style.visibility = d.weekend ? 'visible' : 'hidden';
+            item.wk.style.opacity = '0.75';
+          } else {
+            item.dot.setAttribute('fill', d.soldOut ? palette.yes : palette.no);
+            item.dot.setAttribute('stroke', d.soldOut ? palette.yesStroke : palette.noStroke);
+            item.dot.setAttribute('stroke-dasharray', 'none');
+            item.dot.style.opacity = '0.9';
+            item.wk.style.visibility = d.weekend ? 'visible' : 'hidden';
+            item.wk.style.opacity = '1';
+          }
           item.halo.style.visibility = 'hidden';
           item.bg.style.visibility = 'hidden';
           item.txt.style.visibility = 'hidden';
@@ -2811,6 +2958,7 @@
           item.dot.setAttribute('stroke-dasharray', 'none');
           item.dot.style.opacity = '1';
           item.wk.style.visibility = d.weekend ? 'visible' : 'hidden';
+          item.wk.style.opacity = '1';
           var isDup = cnt >= 2;
           item.halo.style.visibility = isDup ? 'visible' : 'hidden';
           item.bg.style.visibility = isDup ? 'visible' : 'hidden';
@@ -2829,19 +2977,23 @@
           var repeatPick = seenInTray[pid] >= 2;
           slot.dot.setAttribute('fill', pd.soldOut ? palette.yes : palette.no);
           slot.dot.setAttribute('stroke', pd.soldOut ? palette.yesStroke : palette.noStroke);
+          slot.dot.setAttribute('stroke-width', '1.2');
+          slot.dot.setAttribute('stroke-opacity', '1');
           slot.dot.setAttribute('stroke-dasharray', 'none');
           slot.wk.style.visibility = pd.weekend ? 'visible' : 'hidden';
           slot.halo.style.visibility = repeatPick ? 'visible' : 'hidden';
         } else {
           slot.dot.setAttribute('fill', palette.surface);
-          slot.dot.setAttribute('stroke', palette.nodeBorder);
+          slot.dot.setAttribute('stroke', palette.noStroke);
+          slot.dot.setAttribute('stroke-width', '1.5');
+          slot.dot.setAttribute('stroke-opacity', '0.72');
           slot.dot.setAttribute('stroke-dasharray', '2 2');
           slot.wk.style.visibility = 'hidden';
           slot.halo.style.visibility = 'hidden';
         }
       }
 
-      // Single calm flying dot for the active pick
+      // Single flying dot with subtle purple ring & dashed trail
       var rawFloat = s.drawU * 40;
       var flyIdx = Math.floor(rawFloat);
       if (s.drawU > 0.001 && s.drawU < 0.999 && flyIdx >= 0 && flyIdx < 40) {
@@ -2849,12 +3001,24 @@
         var srcIdx = DAY_INDEX_BY_ID[t1.picks[flyIdx]];
         var src = drawGeom.poolPts[srcIdx];
         var dst = drawGeom.trayPts[flyIdx];
-        drawFlyDot.setAttribute('cx', lerp(src.x, dst.x, localU).toFixed(1));
-        drawFlyDot.setAttribute('cy', lerp(src.y, dst.y, localU).toFixed(1));
+        var fx = lerp(src.x, dst.x, localU);
+        var fy = lerp(src.y, dst.y, localU);
+        drawFlyTrail.setAttribute('x1', src.x.toFixed(1));
+        drawFlyTrail.setAttribute('y1', src.y.toFixed(1));
+        drawFlyTrail.setAttribute('x2', fx.toFixed(1));
+        drawFlyTrail.setAttribute('y2', fy.toFixed(1));
+        drawFlyTrail.style.visibility = 'visible';
+        drawFlyRing.setAttribute('cx', fx.toFixed(1));
+        drawFlyRing.setAttribute('cy', fy.toFixed(1));
+        drawFlyRing.style.visibility = 'visible';
+        drawFlyDot.setAttribute('cx', fx.toFixed(1));
+        drawFlyDot.setAttribute('cy', fy.toFixed(1));
         var fd = DAYS[srcIdx];
         drawFlyDot.setAttribute('fill', fd.soldOut ? palette.yes : palette.no);
         drawFlyDot.style.visibility = 'visible';
       } else {
+        drawFlyTrail.style.visibility = 'hidden';
+        drawFlyRing.style.visibility = 'hidden';
         drawFlyDot.style.visibility = 'hidden';
       }
     }
@@ -2863,7 +3027,7 @@
       if (!pathEl) return;
       pathEl.setAttribute('stroke', active ? palette.accent : palette.branch);
       pathEl.setAttribute('stroke-width', active ? '2.8' : '1.8');
-      if (active && pathEl.parentNode) {
+      if (active && pathEl.parentNode && pathEl.parentNode.lastChild !== pathEl) {
         pathEl.parentNode.appendChild(pathEl);
       }
     }
@@ -2876,8 +3040,20 @@
         var voteObj = ts.voteObj;
         var path = voteObj.path; // ['root', 'left'|'right', ('left'|'right')]
 
-        ref.card.style.opacity = ts.appear.toFixed(3);
-        ref.card.style.visibility = ts.appear > 0.02 ? 'visible' : 'hidden';
+        var isPending = ts.appear < 0.05;
+        var innerOp = ts.appear.toFixed(3);
+        var innerVis = ts.appear > 0.02 ? 'visible' : 'hidden';
+        ref.card.style.opacity = '1';
+        ref.card.style.visibility = 'visible';
+        ref.card.classList.toggle('is-pending', isPending);
+        ref.head.style.opacity = innerOp;
+        ref.head.style.visibility = innerVis;
+        ref.drawSummary.style.opacity = innerOp;
+        ref.drawSummary.style.visibility = innerVis;
+        ref.body.style.opacity = innerOp;
+        ref.body.style.visibility = innerVis;
+        ref.voteEl.style.opacity = innerOp;
+        ref.voteEl.style.visibility = innerVis;
         ref.card.classList.toggle('is-yes', ts.voted && voteObj.vote === 1);
         ref.card.classList.toggle('is-no', ts.voted && voteObj.vote === 0);
 
@@ -2960,6 +3136,8 @@
       meterNum.textContent = s.meterText;
       stageNote.textContent = s.stageNote;
 
+      legendYes.hidden = s.showForest;
+      legendNo.hidden = s.showForest;
       legendWknd.hidden = s.showForest;
       legendBad.hidden = !s.swayActive;
       legendOut.hidden = !s.showDraw;
@@ -2972,9 +3150,13 @@
       sceneDrawWrap.hidden = !s.showDraw;
       forestPanel.hidden = !s.showForest;
 
-      if (s.showSingle) renderSingleTree(s);
-      else if (s.showDraw) renderDraw(s);
-      else renderForest(s);
+      if (s.showSingle) {
+        renderSingleTree(s);
+      } else {
+        lastDotsCoords = [];
+        if (s.showDraw) renderDraw(s);
+        else renderForest(s);
+      }
 
       // Playback controls
       scrubber.value = currentT.toFixed(2);
@@ -2991,9 +3173,8 @@
         }
         btnWkdy.setAttribute('aria-pressed', s.wWknd ? 'false' : 'true');
         btnWknd.setAttribute('aria-pressed', s.wWknd ? 'true' : 'false');
-        var prefix = s.wTemp.toFixed(1) + '\u00b0C \u00b7 ' + (s.wWknd ? 'Weekend' : 'Weekday');
-        tryReadout.textContent = prefix + ' \u2192 ' + s.fullTally.majorityLabel
-          + ' (' + s.fullTally.winCount + '/7, ' + s.fullTally.sharePct + '%)';
+        var prefix = s.wTemp.toFixed(1) + '\u00b0C ' + (s.wWknd ? 'Wknd' : 'Wkdy');
+        tryReadout.textContent = prefix + ' \u2192 ' + s.fullTally.sharePct + '% ' + s.fullTally.majorityLabel;
       }
     }
 

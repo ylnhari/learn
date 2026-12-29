@@ -752,6 +752,41 @@ async def check_viewport_theme(
             for item in await page.evaluate(CHECK_CONTRAST_JS):
                 errors.append(f"[{label} @ {step_label}] {item}")
 
+            if step_label == "p1_single":
+                demo_txt = await page.evaluate("() => (document.getElementById('single-demo-txt')?.textContent || '').trim()")
+                if "25.8°C" not in demo_txt:
+                    errors.append(f"[{label} @ {step_label}] missing visible 25.8°C demo label: {demo_txt!r}")
+
+            if step_label == "p1_sway":
+                cool_check = await page.evaluate(
+                    """() => {
+                      const box = document.getElementById('box-cool').getBoundingClientRect();
+                      const dots = Array.from(document.querySelectorAll('#dots-layer circle.dot'));
+                      const inside = dots.filter((d) => {
+                        const r = d.getBoundingClientRect();
+                        const cx = r.left + r.width / 2;
+                        const cy = r.top + r.height / 2;
+                        return cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom;
+                      }).map((d) => d.getAttribute('data-id'));
+                      return { count: inside.length, hasD21: inside.includes('d21'), hasD22: inside.includes('d22') };
+                    }"""
+                )
+                if cool_check["count"] != 19 or cool_check["hasD21"] or cool_check["hasD22"]:
+                    errors.append(f"[{label} @ {step_label}] Cooler box should hold exactly 19 dots without d21/d22: {cool_check}")
+
+            if step_label == "p2_draw_end":
+                draw_check = await page.evaluate(
+                    """() => {
+                      const t1 = window.mlTest.snapshot().forest[0];
+                      return {
+                        traySub: (document.getElementById('draw-tray-sub')?.textContent || '').trim(),
+                        expected: `${t1.uniqueCount} unique + ${t1.extraPicksCount} repeats = 40`,
+                      };
+                    }"""
+                )
+                if draw_check["traySub"] != draw_check["expected"]:
+                    errors.append(f"[{label} @ {step_label}] draw header mismatch: {draw_check['traySub']!r} != {draw_check['expected']!r}")
+
             if step_label == "p2_vote" and width == 1280:
                 row_check = await page.evaluate(
                     """() => {
@@ -768,11 +803,22 @@ async def check_viewport_theme(
                     """() => {
                       const cards = Array.from(document.querySelectorAll('.mlm-tree-card'));
                       const widths = cards.map(c => Math.round(c.getBoundingClientRect().width));
-                      return { count: cards.length, minW: Math.min(...widths) };
+                      const tops = cards.map(c => Math.round(c.getBoundingClientRect().top));
+                      const tryBottom = document.getElementById('try-row').getBoundingClientRect().bottom;
+                      return {
+                        count: cards.length,
+                        minW: Math.min(...widths),
+                        rowSpread: Math.max(...tops) - Math.min(...tops),
+                        tryBottom: Math.round(tryBottom),
+                      };
                     }"""
                 )
                 if phone_check["count"] != 7 or phone_check["minW"] < 140:
                     errors.append(f"[{label} @ {step_label}] phone trees too narrow or missing: {phone_check}")
+                if phone_check["rowSpread"] > 2:
+                    errors.append(f"[{label} @ {step_label}] phone trees should be a single horizontal carousel row: {phone_check}")
+                if phone_check["tryBottom"] > height + 2:
+                    errors.append(f"[{label} @ {step_label}] phone #try-row bottom {phone_check['tryBottom']}px exceeds {height}px viewport")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:
@@ -924,6 +970,8 @@ async def check_math_and_invariants(
             s_now = res["snap"]
             if abs(float(s_now["t"]) - 31.5) > 1e-6:
                 errors.append(f"[{label}] interactive try mutated currentT from 31.5 to {s_now['t']}")
+            if abs(float(s_now["walker"]["temp"]) - temp) > 1e-6:
+                errors.append(f"[{label}] slider snapped temp {temp} to {s_now['walker']['temp']}")
             ind_yes = 0
             for idx, ind_root in enumerate(ind_trees):
                 ind_leaf = predict_tree_ind(ind_root, temp, is_wknd)
