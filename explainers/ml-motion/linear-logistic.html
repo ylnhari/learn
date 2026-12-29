@@ -1,0 +1,2226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linear to Logistic Regression — Learn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script src="../../assets/site.js"></script>
+  <style>
+    :root {
+      --mlm-w: #6a4fd0;
+      --mlm-w-soft: rgba(106, 79, 208, 0.14);
+      --mlm-b: #0d9488;
+      --mlm-b-soft: rgba(13, 148, 136, 0.14);
+      --mlm-sig: #7c3aed;
+      --mlm-sig-soft: rgba(124, 58, 237, 0.14);
+      --mlm-miss: #c96f07;
+      --mlm-miss-soft: rgba(217, 119, 6, 0.13);
+      --mlm-miss-stroke: rgba(201, 111, 7, 0.42);
+      --mlm-dot: #c9860a;
+      --mlm-dot-stroke: #8f5c00;
+      --mlm-yes: #0d9488;
+      --mlm-yes-stroke: #08635b;
+      --mlm-no: #64748b;
+      --mlm-no-stroke: #475569;
+      --mlm-bad: #dc2626;
+      --mlm-bad-soft: rgba(220, 38, 38, 0.08);
+      --mlm-yes-zone: rgba(13, 148, 136, 0.06);
+      --mlm-no-zone: rgba(100, 116, 139, 0.06);
+      --mlm-grid: rgba(28, 26, 43, 0.08);
+      --mlm-axis: rgba(28, 26, 43, 0.24);
+      --mlm-predict: #1c1a2b;
+      --mlm-shadow: 0 1px 2px rgba(18, 16, 30, 0.04), 0 8px 24px rgba(18, 16, 30, 0.05);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --mlm-w: #b7a3ff;
+        --mlm-w-soft: rgba(183, 163, 255, 0.20);
+        --mlm-b: #2dd4bf;
+        --mlm-b-soft: rgba(45, 212, 191, 0.18);
+        --mlm-sig: #c4b5fd;
+        --mlm-sig-soft: rgba(196, 181, 253, 0.20);
+        --mlm-miss: #f59e0b;
+        --mlm-miss-soft: rgba(245, 158, 11, 0.15);
+        --mlm-miss-stroke: rgba(245, 158, 11, 0.48);
+        --mlm-dot: #f3c449;
+        --mlm-dot-stroke: #a16207;
+        --mlm-yes: #2dd4bf;
+        --mlm-yes-stroke: #0f766e;
+        --mlm-no: #94a3b8;
+        --mlm-no-stroke: #475569;
+        --mlm-bad: #f87171;
+        --mlm-bad-soft: rgba(248, 113, 113, 0.12);
+        --mlm-yes-zone: rgba(45, 212, 191, 0.08);
+        --mlm-no-zone: rgba(148, 163, 184, 0.08);
+        --mlm-grid: rgba(236, 233, 246, 0.08);
+        --mlm-axis: rgba(236, 233, 246, 0.26);
+        --mlm-predict: #ece9f6;
+        --mlm-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --mlm-w: #b7a3ff;
+      --mlm-w-soft: rgba(183, 163, 255, 0.20);
+      --mlm-b: #2dd4bf;
+      --mlm-b-soft: rgba(45, 212, 191, 0.18);
+      --mlm-sig: #c4b5fd;
+      --mlm-sig-soft: rgba(196, 181, 253, 0.20);
+      --mlm-miss: #f59e0b;
+      --mlm-miss-soft: rgba(245, 158, 11, 0.15);
+      --mlm-miss-stroke: rgba(245, 158, 11, 0.48);
+      --mlm-dot: #f3c449;
+      --mlm-dot-stroke: #a16207;
+      --mlm-yes: #2dd4bf;
+      --mlm-yes-stroke: #0f766e;
+      --mlm-no: #94a3b8;
+      --mlm-no-stroke: #475569;
+      --mlm-bad: #f87171;
+      --mlm-bad-soft: rgba(248, 113, 113, 0.12);
+      --mlm-yes-zone: rgba(45, 212, 191, 0.08);
+      --mlm-no-zone: rgba(148, 163, 184, 0.08);
+      --mlm-grid: rgba(236, 233, 246, 0.08);
+      --mlm-axis: rgba(236, 233, 246, 0.26);
+      --mlm-predict: #ece9f6;
+      --mlm-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 30px rgba(0, 0, 0, 0.24);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--site-bg);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    .mlm-page {
+      width: 100%;
+      max-width: var(--site-max-w, 2400px);
+      min-height: calc(100svh - var(--site-bar-h, 0px));
+      margin: 0 auto;
+      padding: 12px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Compact header row */
+    .mlm-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      min-width: 0;
+    }
+
+    .mlm-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 12px;
+      min-width: 0;
+    }
+
+    .mlm-title {
+      margin: 0;
+      font-family: var(--site-f-display);
+      font-size: clamp(18px, 2vw, 22px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--site-ink);
+    }
+
+    .mlm-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      color: var(--site-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+
+    .mlm-parts {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+    }
+
+    .mlm-part-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--site-muted);
+      font-family: var(--site-f-body);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .mlm-part-btn:hover {
+      color: var(--site-ink);
+    }
+
+    .mlm-part-btn[aria-pressed="true"] {
+      background: var(--site-surface);
+      color: var(--site-accent);
+      box-shadow: 0 1px 2px rgba(18, 16, 30, 0.08);
+    }
+
+    /* Formula bar — single calm formula at the top */
+    .mlm-formula-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 20px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--mlm-shadow);
+      min-width: 0;
+    }
+
+    .mlm-formula {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 6px;
+      font-family: var(--site-f-mono);
+      font-size: clamp(14px, 1.8vw, 19px);
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--site-ink);
+      min-width: 0;
+    }
+
+    .mlm-eq-lhs {
+      font-weight: 600;
+      color: var(--site-ink);
+    }
+
+    .mlm-eq-op {
+      color: var(--site-muted);
+    }
+
+    .mlm-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 3px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      transition: background-color 0.25s ease, border-color 0.25s ease, padding 0.25s ease;
+    }
+
+    .mlm-wrap.is-wrapped {
+      padding: 2px 8px;
+      border-color: color-mix(in srgb, var(--mlm-sig) 45%, transparent);
+      background: var(--mlm-sig-soft);
+    }
+
+    .mlm-sig-tok {
+      font-weight: 700;
+      color: var(--mlm-sig);
+      display: none;
+    }
+
+    .mlm-wrap.is-wrapped .mlm-sig-tok {
+      display: inline;
+    }
+
+    .mlm-core {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 7px;
+      background: var(--site-surface-2);
+    }
+
+    .mlm-wrap.is-wrapped .mlm-core {
+      background: var(--site-surface);
+    }
+
+    .mlm-sym {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.3em;
+      padding: 1px 5px;
+      border-radius: 6px;
+      font-weight: 600;
+      transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .mlm-sym-w {
+      color: var(--mlm-w);
+      background: transparent;
+    }
+
+    .mlm-sym-w.is-active {
+      background: var(--mlm-w-soft);
+      box-shadow: inset 0 0 0 1.5px var(--mlm-w);
+    }
+
+    .mlm-sym-b {
+      color: var(--mlm-b);
+      background: transparent;
+    }
+
+    .mlm-sym-b.is-active {
+      background: var(--mlm-b-soft);
+      box-shadow: inset 0 0 0 1.5px var(--mlm-b);
+    }
+
+    .mlm-vals {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 14px;
+      font-family: var(--site-f-mono);
+      font-size: clamp(12px, 1.15vw, 13.5px);
+      font-variant-numeric: tabular-nums;
+      color: var(--site-muted);
+    }
+
+    .mlm-val-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .mlm-val-chip.is-w.is-active {
+      border-color: var(--mlm-w);
+      background: var(--mlm-w-soft);
+      color: var(--site-ink);
+    }
+
+    .mlm-val-chip.is-b.is-active {
+      border-color: var(--mlm-b);
+      background: var(--mlm-b-soft);
+      color: var(--site-ink);
+    }
+
+    .mlm-val-k-w { color: var(--mlm-w); font-weight: 600; }
+    .mlm-val-k-b { color: var(--mlm-b); font-weight: 600; }
+    .mlm-val-num { color: var(--site-ink); font-weight: 600; }
+
+    /* One short sentence at a time */
+    .mlm-caption-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px 16px;
+      min-height: 28px;
+      padding-inline: 2px;
+    }
+
+    .mlm-caption {
+      margin: 0;
+      font-size: clamp(14.5px, 1.45vw, 17px);
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--site-ink);
+      max-width: 72ch;
+    }
+
+    .mlm-step-meta {
+      font-family: var(--site-f-mono);
+      font-size: 12px;
+      color: var(--site-muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main visual stage */
+    .mlm-stage {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 330px;
+      max-height: max(54vh, 420px);
+      border-radius: 16px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--mlm-shadow);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .mlm-stage-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      min-height: 38px;
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--site-line);
+      background: color-mix(in srgb, var(--site-surface-2) 52%, var(--site-surface));
+      font-size: 12px;
+      color: var(--site-muted);
+    }
+
+    .mlm-miss-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 220px;
+      min-width: 0;
+    }
+
+    .mlm-miss-label {
+      white-space: nowrap;
+      font-weight: 500;
+      color: var(--site-muted);
+    }
+
+    .mlm-miss-track {
+      position: relative;
+      flex: 1 1 140px;
+      max-width: 320px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--site-surface-2);
+      border: 1px solid var(--site-line);
+      overflow: hidden;
+    }
+
+    .mlm-miss-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--mlm-miss);
+      transition: width 0.04s linear;
+    }
+
+    .mlm-miss-num {
+      font-family: var(--site-f-mono);
+      font-weight: 600;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-stage-note {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      color: var(--site-muted);
+      white-space: nowrap;
+      margin-left: auto;
+    }
+
+    .mlm-svg-box {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 290px;
+      min-width: 0;
+    }
+
+    #scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+    }
+
+    /* Controls */
+    .mlm-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      box-shadow: var(--mlm-shadow);
+      min-width: 0;
+    }
+
+    .mlm-controls-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+
+    .mlm-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mlm-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface-2);
+      color: var(--site-ink);
+      font-family: var(--site-f-body);
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mlm-btn:hover:not(:disabled) {
+      border-color: var(--site-accent);
+      color: var(--site-accent);
+    }
+
+    .mlm-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .mlm-btn-primary {
+      background: var(--site-accent);
+      border-color: var(--site-accent);
+      color: var(--site-on-accent);
+      min-width: 82px;
+    }
+
+    .mlm-btn-primary:hover:not(:disabled) {
+      color: var(--site-on-accent);
+      filter: brightness(1.06);
+    }
+
+    .mlm-btn:focus-visible,
+    .mlm-part-btn:focus-visible,
+    .mlm-range:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: 2px;
+    }
+
+    .mlm-scrubber-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    .mlm-range {
+      width: 100%;
+      min-width: 0;
+      height: 24px;
+      margin: 0;
+      accent-color: var(--site-accent);
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .mlm-time {
+      font-family: var(--site-f-mono);
+      font-size: 11.5px;
+      color: var(--site-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Interactive temperature slider (shown at end of each part) */
+    .mlm-try-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      padding-top: 8px;
+      border-top: 1px solid var(--site-line);
+      font-size: 13px;
+      min-width: 0;
+    }
+
+    .mlm-try-row[hidden] {
+      display: none;
+    }
+
+    .mlm-try-label {
+      font-weight: 600;
+      color: var(--site-ink);
+      white-space: nowrap;
+    }
+
+    .mlm-try-slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 180px;
+      max-width: 360px;
+      min-width: 0;
+    }
+
+    .mlm-try-readout {
+      margin-left: auto;
+      font-family: var(--site-f-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-accent);
+      background: var(--site-accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .mlm-sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Mobile fit (<= 640px, including 375px and 390x844) */
+    @media (max-width: 640px) {
+      .mlm-page {
+        padding-top: 10px;
+        gap: 8px;
+      }
+      .mlm-formula-card {
+        padding: 9px 12px;
+        gap: 6px 12px;
+      }
+      .mlm-vals {
+        width: 100%;
+        justify-content: flex-start;
+      }
+      .mlm-stage {
+        min-height: 330px;
+        max-height: none;
+      }
+      .mlm-svg-box {
+        height: 330px;
+        flex: 0 0 330px;
+      }
+      .mlm-stage-top {
+        padding: 7px 12px;
+      }
+      .mlm-stage-note {
+        margin-left: 0;
+      }
+      .mlm-controls {
+        padding: 9px 12px;
+      }
+      .mlm-btn {
+        height: 34px;
+        padding: 0 9px;
+        font-size: 12px;
+      }
+      .mlm-btn-primary {
+        min-width: 74px;
+      }
+      .mlm-scrubber-wrap {
+        flex: 1 1 100%;
+      }
+      .mlm-try-readout {
+        margin-left: 0;
+      }
+    }
+
+    /* Wide desktop screens: comfortably tall, never squished */
+    @media (min-width: 900px) and (min-height: 700px) {
+      .mlm-svg-box {
+        height: clamp(350px, calc(100svh - var(--site-bar-h, 0px) - 310px), 560px);
+        flex: 0 0 auto;
+      }
+      .mlm-stage {
+        max-height: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="mlm-page">
+    <header class="mlm-head">
+      <div class="mlm-title-group">
+        <h1 class="mlm-title">From Linear to Logistic Regression</h1>
+        <span class="mlm-badge">Example data &middot; 40 days</span>
+      </div>
+      <div class="mlm-parts" role="group" aria-label="Jump to part">
+        <button type="button" class="mlm-part-btn" id="part-btn-1" aria-pressed="true">1 &middot; Cups sold</button>
+        <button type="button" class="mlm-part-btn" id="part-btn-2" aria-pressed="false">2 &middot; Sold out?</button>
+      </div>
+    </header>
+
+    <section class="mlm-formula-card" aria-label="Active formula">
+      <div class="mlm-formula" id="formula-display">
+        <span class="mlm-eq-lhs" id="eq-lhs">cups</span>
+        <span class="mlm-eq-op">=</span>
+        <span class="mlm-wrap" id="eq-wrap">
+          <span class="mlm-sig-tok" id="eq-sig-open">&sigma;(</span>
+          <span class="mlm-core">
+            <span class="mlm-sym mlm-sym-w" id="eq-w">w</span>
+            <span class="mlm-eq-op">&times;</span>
+            <span>temp</span>
+            <span class="mlm-eq-op">+</span>
+            <span class="mlm-sym mlm-sym-b" id="eq-b">b</span>
+          </span>
+          <span class="mlm-sig-tok" id="eq-sig-close">)</span>
+        </span>
+      </div>
+      <div class="mlm-vals" aria-live="off">
+        <span class="mlm-val-chip is-w" id="chip-w"><span class="mlm-val-k-w">w</span><span>=</span><span class="mlm-val-num" id="val-w">0.00</span></span>
+        <span class="mlm-val-chip is-b" id="chip-b"><span class="mlm-val-k-b">b</span><span>=</span><span class="mlm-val-num" id="val-b">40.0</span></span>
+      </div>
+    </section>
+
+    <div class="mlm-caption-row">
+      <p class="mlm-caption" id="caption" aria-live="polite">Each dot is one day at our lemonade stall &mdash; hotter days sell more cups.</p>
+      <span class="mlm-step-meta" id="step-meta">Part 1 &middot; 1/6</span>
+    </div>
+
+    <section class="mlm-stage" aria-label="Lemonade stall regression animation">
+      <div class="mlm-stage-top">
+        <div class="mlm-miss-wrap" id="miss-wrap">
+          <span class="mlm-miss-label">Total squared miss</span>
+          <div class="mlm-miss-track" role="progressbar" aria-label="Total squared miss" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="miss-bar">
+            <div class="mlm-miss-fill" id="miss-fill"></div>
+          </div>
+          <span class="mlm-miss-num" id="miss-num">&mdash;</span>
+        </div>
+        <span class="mlm-stage-note" id="stage-note">Stock: 70 cups/day</span>
+      </div>
+      <div class="mlm-svg-box" id="svg-box">
+        <svg id="scene" role="img" aria-label="Interactive scatter plot of temperature versus lemonade cups sold transitioning into sell-out probability"></svg>
+      </div>
+    </section>
+
+    <section class="mlm-controls" aria-label="Playback controls">
+      <div class="mlm-controls-main">
+        <div class="mlm-btns">
+          <button type="button" class="mlm-btn" id="btn-prev" aria-label="Previous step">&larr; Prev</button>
+          <button type="button" class="mlm-btn mlm-btn-primary" id="btn-play" aria-label="Play or pause">Play</button>
+          <button type="button" class="mlm-btn" id="btn-next" aria-label="Next step">Next &rarr;</button>
+          <button type="button" class="mlm-btn" id="btn-restart" aria-label="Restart">Restart</button>
+        </div>
+        <div class="mlm-scrubber-wrap">
+          <label class="mlm-sr" for="scrubber">Timeline position</label>
+          <input class="mlm-range" id="scrubber" type="range" min="0" max="40" step="0.05" value="0">
+          <span class="mlm-time" id="time-label">0.0 / 40.0s</span>
+        </div>
+      </div>
+
+      <div class="mlm-try-row" id="try-row" hidden>
+        <label class="mlm-try-label" for="temp-slider" id="try-label">Try a temperature:</label>
+        <div class="mlm-try-slider-wrap">
+          <span class="mlm-time">14&deg;C</span>
+          <input class="mlm-range" id="temp-slider" type="range" min="14" max="36" step="0.5" value="29">
+          <span class="mlm-time">36&deg;C</span>
+        </div>
+        <span class="mlm-try-readout" id="try-readout">29.0&deg;C &rarr; &mdash;</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ------------------------------------------------------------------
+    // 1. Fixed example dataset: small lemonade stall (40 days)
+    // ------------------------------------------------------------------
+    var STOCK = 70;
+    var RAW_DAYS = [
+      { id: 'd01', temp: 14.0, cups: 14 },
+      { id: 'd02', temp: 14.8, cups: 11 },
+      { id: 'd03', temp: 15.5, cups: 22 },
+      { id: 'd04', temp: 16.2, cups: 18 },
+      { id: 'd05', temp: 16.9, cups: 27 },
+      { id: 'd06', temp: 17.4, cups: 23 },
+      { id: 'd07', temp: 18.0, cups: 31 },
+      { id: 'd08', temp: 18.6, cups: 26 },
+      { id: 'd09', temp: 19.3, cups: 38 },
+      { id: 'd10', temp: 19.8, cups: 32 },
+      { id: 'd11', temp: 20.5, cups: 42 },
+      { id: 'd12', temp: 21.1, cups: 36 },
+      { id: 'd13', temp: 21.7, cups: 48 },
+      { id: 'd14', temp: 22.3, cups: 44 },
+      { id: 'd15', temp: 22.8, cups: 52 },
+      { id: 'd16', temp: 23.4, cups: 46 },
+      { id: 'd17', temp: 23.9, cups: 57 },
+      { id: 'd18', temp: 24.4, cups: 54 },
+      { id: 'd19', temp: 24.9, cups: 63 },
+      { id: 'd20', temp: 25.4, cups: 72 },
+      { id: 'd21', temp: 25.8, cups: 58 },
+      { id: 'd22', temp: 26.2, cups: 66 },
+      { id: 'd23', temp: 26.6, cups: 75 },
+      { id: 'd24', temp: 27.0, cups: 64 },
+      { id: 'd25', temp: 27.4, cups: 74 },
+      { id: 'd26', temp: 27.9, cups: 79 },
+      { id: 'd27', temp: 28.3, cups: 68 },
+      { id: 'd28', temp: 28.8, cups: 83 },
+      { id: 'd29', temp: 29.2, cups: 77 },
+      { id: 'd30', temp: 29.8, cups: 86 },
+      { id: 'd31', temp: 30.4, cups: 81 },
+      { id: 'd32', temp: 31.0, cups: 92 },
+      { id: 'd33', temp: 31.6, cups: 87 },
+      { id: 'd34', temp: 32.2, cups: 98 },
+      { id: 'd35', temp: 32.7, cups: 91 },
+      { id: 'd36', temp: 33.3, cups: 103 },
+      { id: 'd37', temp: 33.9, cups: 96 },
+      { id: 'd38', temp: 34.5, cups: 108 },
+      { id: 'd39', temp: 35.1, cups: 104 },
+      { id: 'd40', temp: 35.8, cups: 114 }
+    ];
+
+    var DAYS = RAW_DAYS.map(function (d) {
+      return {
+        id: d.id,
+        temp: d.temp,
+        cups: d.cups,
+        soldOut: d.cups >= STOCK ? 1 : 0
+      };
+    });
+
+    // ------------------------------------------------------------------
+    // 2. Real math: exact OLS & exact Logistic Regression (Newton-Raphson)
+    // ------------------------------------------------------------------
+    function mean(arr) {
+      var s = 0;
+      for (var i = 0; i < arr.length; i++) s += arr[i];
+      return s / arr.length;
+    }
+
+    function fitOLS(xs, ys) {
+      var mx = mean(xs);
+      var my = mean(ys);
+      var sxx = 0;
+      var sxy = 0;
+      for (var i = 0; i < xs.length; i++) {
+        var dx = xs[i] - mx;
+        sxx += dx * dx;
+        sxy += dx * (ys[i] - my);
+      }
+      var w = sxy / sxx;
+      var b = my - w * mx;
+      return { w: w, b: b, mx: mx, my: my, sxx: sxx };
+    }
+
+    function computeSSE(xs, ys, w, b) {
+      var s = 0;
+      for (var i = 0; i < xs.length; i++) {
+        var err = ys[i] - (w * xs[i] + b);
+        s += err * err;
+      }
+      return s;
+    }
+
+    function sigmoid(z) {
+      if (z >= 0) {
+        var ez = Math.exp(-z);
+        return 1 / (1 + ez);
+      }
+      var en = Math.exp(z);
+      return en / (1 + en);
+    }
+
+    function fitLogistic(xs, ys) {
+      var n = xs.length;
+      var mx = mean(xs);
+      var varx = 0;
+      for (var i = 0; i < n; i++) {
+        var dx = xs[i] - mx;
+        varx += dx * dx;
+      }
+      var sx = Math.sqrt(varx / n) || 1;
+      var zs = xs.map(function (x) { return (x - mx) / sx; });
+
+      var wz = 0;
+      var bz = 0;
+      for (var iter = 0; iter < 50; iter++) {
+        var gw = 0;
+        var gb = 0;
+        var hww = 0;
+        var hbb = 0;
+        var hwb = 0;
+        for (var j = 0; j < n; j++) {
+          var p = sigmoid(wz * zs[j] + bz);
+          var diff = p - ys[j];
+          var wt = Math.max(p * (1 - p), 1e-12);
+          gw += diff * zs[j];
+          gb += diff;
+          hww += wt * zs[j] * zs[j];
+          hbb += wt;
+          hwb += wt * zs[j];
+        }
+        var det = hww * hbb - hwb * hwb;
+        if (Math.abs(det) < 1e-18) break;
+        var dw = (hbb * gw - hwb * gb) / det;
+        var db = (-hwb * gw + hww * gb) / det;
+        wz -= dw;
+        bz -= db;
+        if (Math.max(Math.abs(dw), Math.abs(db)) < 1e-12) break;
+      }
+
+      var w = wz / sx;
+      var b = bz - (wz * mx) / sx;
+      return { w: w, b: b };
+    }
+
+    var XS = DAYS.map(function (d) { return d.temp; });
+    var Y_CUPS = DAYS.map(function (d) { return d.cups; });
+    var Y_BIN = DAYS.map(function (d) { return d.soldOut; });
+
+    var OLS_LINEAR = fitOLS(XS, Y_CUPS);
+    var OLS_BINARY = fitOLS(XS, Y_BIN);
+    var LOGISTIC = fitLogistic(XS, Y_BIN);
+    var DECISION_TEMP = -LOGISTIC.b / LOGISTIC.w;
+
+    var BAD_W = 0;
+    var BAD_B = 40;
+    var SSE_START = computeSSE(XS, Y_CUPS, BAD_W, BAD_B);
+    var SSE_MIN = computeSSE(XS, Y_CUPS, OLS_LINEAR.w, OLS_LINEAR.b);
+
+    // Plot data domains
+    var X_MIN = 12;
+    var X_MAX = 38;
+    var CUPS_MIN = 0;
+    var CUPS_MAX = 125;
+    var PROB_MIN = -0.35;
+    var PROB_MAX = 1.35;
+
+    var DEFAULT_PRED_P1 = 29.0;
+    var DEFAULT_PRED_P2 = 28.0;
+
+    // ------------------------------------------------------------------
+    // 3. Timeline definition (10 plain steps, pure function of t)
+    // ------------------------------------------------------------------
+    var STEPS = [
+      { id: 'p1_dots',        part: 1, pIdx: 1, pTotal: 6, start: 0.0,  end: 3.5,  caption: 'Each dot is one day at our lemonade stall \u2014 hotter days sell more cups.' },
+      { id: 'p1_bad_line',    part: 1, pIdx: 2, pTotal: 6, start: 3.5,  end: 6.5,  caption: 'Start with a rough flat guess: 40 cups every day, no matter the weather.' },
+      { id: 'p1_squares',     part: 1, pIdx: 3, pTotal: 6, start: 6.5,  end: 10.0, caption: 'Draw each miss as a square \u2014 big squares mean big misses.' },
+      { id: 'p1_lift_b',      part: 1, pIdx: 4, pTotal: 6, start: 10.0, end: 13.0, caption: 'First, lift b up until the misses balance out.' },
+      { id: 'p1_tilt_w',      part: 1, pIdx: 5, pTotal: 6, start: 13.0, end: 19.0, caption: 'Now tilt w step by step to shrink the total miss as small as it gets.' },
+      { id: 'p1_predict',     part: 1, pIdx: 6, pTotal: 6, start: 19.0, end: 23.0, caption: 'Read one guess: trace up from temperature, then across to cups.' },
+      { id: 'p2_rows',        part: 2, pIdx: 1, pTotal: 4, start: 23.0, end: 27.5, caption: 'New question: did we sell out? The same 40 dots glide to No or Yes.' },
+      { id: 'p2_linear_fail', part: 2, pIdx: 2, pTotal: 4, start: 27.5, end: 31.5, caption: 'A straight line fails here \u2014 it predicts below 0% and above 100%.' },
+      { id: 'p2_bend',        part: 2, pIdx: 3, pTotal: 4, start: 31.5, end: 35.5, caption: 'Wrap the same formula in \u03c3(\u2026) so it bends into an S-curve between 0% and 100%.' },
+      { id: 'p2_predict_cut', part: 2, pIdx: 4, pTotal: 4, start: 35.5, end: 40.0, caption: 'Read a percent chance \u2014 the 50% cut splits Yes from No.' }
+    ];
+    var DURATION = STEPS[STEPS.length - 1].end; // 40.0
+
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    function lerp(a, b, u) {
+      return a + (b - a) * u;
+    }
+
+    function easeOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      var inv = 1 - x;
+      return 1 - inv * inv * inv;
+    }
+
+    function easeInOutCubic(u) {
+      var x = clamp(u, 0, 1);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+
+    function stepEase(u, n) {
+      var c = clamp(u, 0, 1);
+      if (c >= 1) return 1;
+      var seg = c * n;
+      var i = Math.floor(seg);
+      var frac = seg - i;
+      var move = easeInOutCubic(clamp(frac / 0.62, 0, 1));
+      return (i + move) / n;
+    }
+
+    function progress(t, a, b) {
+      return clamp((t - a) / (b - a), 0, 1);
+    }
+
+    function findStep(t) {
+      for (var i = 0; i < STEPS.length; i++) {
+        if (t < STEPS[i].end || i === STEPS.length - 1) {
+          return { step: STEPS[i], index: i };
+        }
+      }
+      return { step: STEPS[0], index: 0 };
+    }
+
+    // Pure model state at time t (plus optional user slider override)
+    function computeState(rawT, sliderOverrideP1, sliderOverrideP2) {
+      var t = clamp(rawT, 0, DURATION);
+      var found = findStep(t);
+      var step = found.step;
+      var part = step.part;
+
+      // Active linear parameters (Part 1)
+      var wLin = BAD_W;
+      var bLin = BAD_B;
+      var hlW = false;
+      var hlB = false;
+
+      if (t >= 10.0 && t < 13.0) {
+        var uLift = easeInOutCubic(progress(t, 10.0, 12.7));
+        wLin = BAD_W;
+        bLin = lerp(BAD_B, OLS_LINEAR.my, uLift);
+        hlB = true;
+      } else if (t >= 13.0 && t < 19.0) {
+        var uTilt = stepEase(progress(t, 13.0, 18.7), 5);
+        wLin = lerp(0, OLS_LINEAR.w, uTilt);
+        bLin = OLS_LINEAR.my - wLin * OLS_LINEAR.mx;
+        hlW = true;
+      } else if (t >= 19.0) {
+        wLin = OLS_LINEAR.w;
+        bLin = OLS_LINEAR.b;
+      }
+
+      var sse = computeSSE(XS, Y_CUPS, wLin, bLin);
+
+      // Visibility / morphing scalars
+      var dotsBaseAlpha = t < 3.5 ? progress(t, 0.0, 2.2) : 1;
+      var lineAlpha = easeOutCubic(progress(t, 3.5, 4.6));
+      var sqAlpha = 0;
+      if (t >= 6.5 && t < 23.0) {
+        sqAlpha = easeOutCubic(progress(t, 6.5, 8.2));
+        if (t >= 19.0) {
+          sqAlpha *= 1 - 0.55 * easeInOutCubic(progress(t, 19.0, 20.0));
+        }
+      } else if (t >= 23.0 && t < 24.0) {
+        sqAlpha = 0.45 * (1 - easeInOutCubic(progress(t, 23.0, 23.9)));
+      }
+
+      // Miss bar shows during squares + lift + tilt + P1 predict
+      var missBarAlpha = 0;
+      if (t >= 6.5 && t < 23.8) {
+        missBarAlpha = Math.min(easeOutCubic(progress(t, 6.5, 7.2)), 1 - easeInOutCubic(progress(t, 23.0, 23.8)));
+      }
+
+      // Stock line (Part 1 end -> start of Part 2 row glide)
+      var stockLineAlpha = 0;
+      if (t >= 23.0 && t < 26.2) {
+        stockLineAlpha = Math.min(
+          easeOutCubic(progress(t, 23.0, 23.7)),
+          1 - easeInOutCubic(progress(t, 25.0, 26.2))
+        );
+      }
+
+      // Axis & dot morph: 0 = cups [0..125], 1 = binary probability [-0.35..1.35]
+      var rowMorph = easeInOutCubic(progress(t, 23.9, 26.3));
+      var colorMorph = easeInOutCubic(progress(t, 23.2, 24.8));
+
+      // Line morph from Part 1 OLS line to Part 2 straight OLS line on {0,1}
+      // During p2_rows, the line smoothly glides into the Part 2 OLS straight line
+      var lineToBinMorph = easeInOutCubic(progress(t, 25.2, 28.8));
+      var badZoneAlpha = 0;
+      if (t >= 27.5 && t < 35.5) {
+        badZoneAlpha = Math.min(
+          easeOutCubic(progress(t, 27.8, 29.0)),
+          1 - 0.55 * easeInOutCubic(progress(t, 32.0, 35.0))
+        );
+      } else if (t >= 35.5) {
+        badZoneAlpha = 0.45 * (1 - easeInOutCubic(progress(t, 35.5, 36.2)));
+      }
+
+      // S-curve bend: 0 = straight line (OLS binary), 1 = exact logistic sigmoid
+      var bend = easeInOutCubic(progress(t, 31.8, 34.8));
+      var wrapped = t >= 31.6;
+      var hlSig = t >= 31.5 && t < 35.5;
+
+      // Active formula parameters & mode
+      var mode = 'linear';
+      var activeW = wLin;
+      var activeB = bLin;
+      if (t >= 27.5 && t < 31.5) {
+        mode = 'logistic_linear';
+        activeW = lerp(OLS_LINEAR.w, OLS_BINARY.w, lineToBinMorph);
+        activeB = lerp(OLS_LINEAR.b, OLS_BINARY.b, lineToBinMorph);
+      } else if (t >= 31.5 && t < 35.5) {
+        mode = 'logistic_bend';
+        activeW = lerp(OLS_BINARY.w, LOGISTIC.w, bend);
+        activeB = lerp(OLS_BINARY.b, LOGISTIC.b, bend);
+      } else if (t >= 35.5) {
+        mode = 'logistic';
+        activeW = LOGISTIC.w;
+        activeB = LOGISTIC.b;
+      }
+
+      // Prediction overlays (guide lines first, number second!)
+      var pred = {
+        visible: false,
+        part: part,
+        temp: DEFAULT_PRED_P1,
+        vertU: 0,
+        horizU: 0,
+        numAlpha: 0,
+        value: 0,
+        shownText: ''
+      };
+
+      var cutAlpha = 0;
+
+      if (t >= 19.0 && t < 23.3) {
+        var useUserP1 = sliderOverrideP1 !== null;
+        var pTemp1 = useUserP1 ? sliderOverrideP1 : DEFAULT_PRED_P1;
+        var pVal1 = OLS_LINEAR.w * pTemp1 + OLS_LINEAR.b;
+        var fadeOut1 = 1 - easeInOutCubic(progress(t, 23.0, 23.3));
+        pred.visible = true;
+        pred.part = 1;
+        pred.temp = pTemp1;
+        pred.vertU = useUserP1 ? 1 : easeOutCubic(progress(t, 19.2, 20.4));
+        pred.horizU = useUserP1 ? 1 : easeOutCubic(progress(t, 20.4, 21.4));
+        pred.numAlpha = (useUserP1 ? 1 : easeOutCubic(progress(t, 21.4, 22.1))) * fadeOut1;
+        pred.vertU *= fadeOut1 > 0.001 ? 1 : 0;
+        pred.value = pVal1;
+        pred.shownText = Math.round(pVal1) + ' cups';
+        pred.opacity = fadeOut1;
+      } else if (t >= 35.5) {
+        var useUserP2 = sliderOverrideP2 !== null;
+        var pTemp2 = useUserP2 ? sliderOverrideP2 : DEFAULT_PRED_P2;
+        var pVal2 = sigmoid(LOGISTIC.w * pTemp2 + LOGISTIC.b);
+        var pct2 = Math.round(pVal2 * 100);
+        pred.visible = true;
+        pred.part = 2;
+        pred.temp = pTemp2;
+        pred.vertU = useUserP2 ? 1 : easeOutCubic(progress(t, 35.7, 36.7));
+        pred.horizU = useUserP2 ? 1 : easeOutCubic(progress(t, 36.7, 37.5));
+        pred.numAlpha = useUserP2 ? 1 : easeOutCubic(progress(t, 37.5, 38.1));
+        pred.value = pVal2;
+        pred.shownText = pct2 + '% chance';
+        pred.opacity = 1;
+        cutAlpha = useUserP2 ? 1 : easeOutCubic(progress(t, 38.1, 39.4));
+      }
+
+      // Compute normalized y in [0..1] screen fraction of plot height for morphing
+      // Using a unified virtual y coordinate mapped linearly between Cups and Prob frames
+      var curveEvalNorm = function (x) {
+        var yCups = wLin * x + bLin;
+        var normCups = (yCups - CUPS_MIN) / (CUPS_MAX - CUPS_MIN);
+        var yBinLin = OLS_BINARY.w * x + OLS_BINARY.b;
+        var yLog = sigmoid(LOGISTIC.w * x + LOGISTIC.b);
+        var yPart2 = lerp(yBinLin, yLog, bend);
+        var normProb = (yPart2 - PROB_MIN) / (PROB_MAX - PROB_MIN);
+        return lerp(normCups, normProb, lineToBinMorph);
+      };
+
+      var curveEvalData = function (x) {
+        if (t < 27.5) {
+          if (lineToBinMorph < 0.001) return wLin * x + bLin;
+          var norm = curveEvalNorm(x);
+          return lerp(CUPS_MIN + norm * (CUPS_MAX - CUPS_MIN), PROB_MIN + norm * (PROB_MAX - PROB_MIN), rowMorph);
+        }
+        var yBinLin = OLS_BINARY.w * x + OLS_BINARY.b;
+        var yLog = sigmoid(LOGISTIC.w * x + LOGISTIC.b);
+        return lerp(yBinLin, yLog, bend);
+      };
+
+      return {
+        t: t,
+        step: step,
+        stepIndex: found.index,
+        part: part,
+        mode: mode,
+        wLin: wLin,
+        bLin: bLin,
+        activeW: activeW,
+        activeB: activeB,
+        hlW: hlW,
+        hlB: hlB,
+        hlSig: hlSig,
+        wrapped: wrapped,
+        sse: sse,
+        dotsBaseAlpha: dotsBaseAlpha,
+        lineAlpha: lineAlpha,
+        sqAlpha: sqAlpha,
+        missBarAlpha: missBarAlpha,
+        stockLineAlpha: stockLineAlpha,
+        rowMorph: rowMorph,
+        colorMorph: colorMorph,
+        lineToBinMorph: lineToBinMorph,
+        badZoneAlpha: badZoneAlpha,
+        bend: bend,
+        cutAlpha: cutAlpha,
+        pred: pred,
+        curveEvalNorm: curveEvalNorm,
+        curveEvalData: curveEvalData,
+        showSliderP1: t >= 19.0 && t < 23.0,
+        showSliderP2: t >= 35.5
+      };
+    }
+
+    // ------------------------------------------------------------------
+    // 4. DOM references & persistent SVG layer setup
+    // ------------------------------------------------------------------
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs, parent) {
+      var el = document.createElementNS(SVG_NS, tag);
+      if (attrs) {
+        var keys = Object.keys(attrs);
+        for (var i = 0; i < keys.length; i++) {
+          el.setAttribute(keys[i], String(attrs[keys[i]]));
+        }
+      }
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+
+    var svg = document.getElementById('scene');
+    var svgBox = document.getElementById('svg-box');
+
+    var eqLhs = document.getElementById('eq-lhs');
+    var eqWrap = document.getElementById('eq-wrap');
+    var eqW = document.getElementById('eq-w');
+    var eqB = document.getElementById('eq-b');
+    var chipW = document.getElementById('chip-w');
+    var chipB = document.getElementById('chip-b');
+    var valW = document.getElementById('val-w');
+    var valB = document.getElementById('val-b');
+
+    var captionEl = document.getElementById('caption');
+    var stepMetaEl = document.getElementById('step-meta');
+    var missWrap = document.getElementById('miss-wrap');
+    var missBar = document.getElementById('miss-bar');
+    var missFill = document.getElementById('miss-fill');
+    var missNum = document.getElementById('miss-num');
+    var stageNote = document.getElementById('stage-note');
+
+    var partBtn1 = document.getElementById('part-btn-1');
+    var partBtn2 = document.getElementById('part-btn-2');
+    var btnPrev = document.getElementById('btn-prev');
+    var btnPlay = document.getElementById('btn-play');
+    var btnNext = document.getElementById('btn-next');
+    var btnRestart = document.getElementById('btn-restart');
+    var scrubber = document.getElementById('scrubber');
+    var timeLabel = document.getElementById('time-label');
+
+    var tryRow = document.getElementById('try-row');
+    var tryLabel = document.getElementById('try-label');
+    var tempSlider = document.getElementById('temp-slider');
+    var tryReadout = document.getElementById('try-readout');
+
+    // Clip path for plot frame
+    var defs = svgEl('defs', null, svg);
+    var clipPath = svgEl('clipPath', { id: 'plot-clip' }, defs);
+    var clipRect = svgEl('rect', { x: 0, y: 0, width: 100, height: 100 }, clipPath);
+
+    // Static background layers
+    var zonesLayer = svgEl('g', { id: 'zones-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var gridLayer = svgEl('g', { id: 'grid-layer' }, svg);
+    var axesLayer = svgEl('g', { id: 'axes-layer' }, svg);
+
+    // Impossible bands (>100% and <0%)
+    var badTopRect = svgEl('rect', { fill: 'var(--mlm-bad-soft)' }, zonesLayer);
+    var badBotRect = svgEl('rect', { fill: 'var(--mlm-bad-soft)' }, zonesLayer);
+    var badTopLabel = svgEl('text', {
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 12,
+      'font-weight': 600,
+      fill: 'var(--mlm-bad)',
+      'text-anchor': 'end'
+    }, zonesLayer);
+    badTopLabel.textContent = 'Above 100% (impossible)';
+    var badBotLabel = svgEl('text', {
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 12,
+      'font-weight': 600,
+      fill: 'var(--mlm-bad)',
+      'text-anchor': 'start'
+    }, zonesLayer);
+    badBotLabel.textContent = 'Below 0% (impossible)';
+
+    // Decision split zones (50% cut)
+    var noZoneRect = svgEl('rect', { fill: 'var(--mlm-no-zone)' }, zonesLayer);
+    var yesZoneRect = svgEl('rect', { fill: 'var(--mlm-yes-zone)' }, zonesLayer);
+    var noZoneText = svgEl('text', {
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 600,
+      fill: 'var(--mlm-no)',
+      'text-anchor': 'start'
+    }, zonesLayer);
+    noZoneText.textContent = 'Predict: No';
+    var yesZoneText = svgEl('text', {
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 600,
+      fill: 'var(--mlm-yes)',
+      'text-anchor': 'end'
+    }, zonesLayer);
+    yesZoneText.textContent = 'Predict: Yes';
+
+    // Stock line
+    var stockLayer = svgEl('g', { id: 'stock-layer' }, svg);
+    var stockLine = svgEl('line', {
+      stroke: 'var(--mlm-yes)',
+      'stroke-width': 1.75,
+      'stroke-dasharray': '6 5'
+    }, stockLayer);
+    var stockTagBg = svgEl('rect', {
+      rx: 6,
+      ry: 6,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--mlm-yes)',
+      'stroke-width': 1
+    }, stockLayer);
+    var stockTag = svgEl('text', {
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 12,
+      'font-weight': 600,
+      fill: 'var(--mlm-yes)'
+    }, stockLayer);
+    stockTag.textContent = 'Stock: 70 cups';
+
+    // 50% decision cut lines
+    var cutLayer = svgEl('g', { id: 'cut-layer' }, svg);
+    var cutHLine = svgEl('line', {
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1.5,
+      'stroke-dasharray': '5 5'
+    }, cutLayer);
+    var cutVLine = svgEl('line', {
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1.75,
+      'stroke-dasharray': '5 5'
+    }, cutLayer);
+    var cutDot = svgEl('circle', {
+      r: 5,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 2.25
+    }, cutLayer);
+    var cutLabelBg = svgEl('rect', {
+      rx: 6,
+      ry: 6,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1
+    }, cutLayer);
+    var cutLabel = svgEl('text', {
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11.5,
+      'font-weight': 600,
+      fill: 'var(--site-accent)',
+      'text-anchor': 'middle'
+    }, cutLayer);
+
+    // Persistent miss squares layer (40 rects + 40 vertical gap lines)
+    var squaresLayer = svgEl('g', { id: 'squares-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var sqNodes = DAYS.map(function (d) {
+      var rect = svgEl('rect', {
+        class: 'miss-sq',
+        'data-id': d.id,
+        fill: 'var(--mlm-miss-soft)',
+        stroke: 'var(--mlm-miss-stroke)',
+        'stroke-width': 1
+      }, squaresLayer);
+      var stem = svgEl('line', {
+        class: 'miss-stem',
+        stroke: 'var(--mlm-miss)',
+        'stroke-width': 1.1,
+        'stroke-opacity': 0.55
+      }, squaresLayer);
+      return { rect: rect, stem: stem };
+    });
+
+    // Persistent single model curve path (never swapped!)
+    var curveLayer = svgEl('g', { id: 'curve-layer', 'clip-path': 'url(#plot-clip)' }, svg);
+    var modelCurve = svgEl('path', {
+      id: 'model-curve',
+      fill: 'none',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 3,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    }, curveLayer);
+
+    // Persistent single dots layer (40 circles, exact same DOM elements forever!)
+    var dotsLayer = svgEl('g', { id: 'dots-layer' }, svg);
+    var dotNodes = DAYS.map(function (d) {
+      var c = svgEl('circle', {
+        class: 'dot',
+        'data-id': d.id,
+        r: 5.5,
+        'stroke-width': 1.25
+      }, dotsLayer);
+      var title = svgEl('title', null, c);
+      title.textContent = 'Day ' + d.id.slice(1) + ': ' + d.temp.toFixed(1) + '\u00b0C, ' + d.cups + ' cups' + (d.soldOut ? ' (sold out)' : '');
+      return c;
+    });
+
+    // Prediction overlay (guide lines first, readout pill second)
+    var predictLayer = svgEl('g', { id: 'predict-layer' }, svg);
+    var predVLine = svgEl('line', {
+      stroke: 'var(--mlm-predict)',
+      'stroke-width': 1.8,
+      'stroke-dasharray': '5 4'
+    }, predictLayer);
+    var predHLine = svgEl('line', {
+      stroke: 'var(--mlm-predict)',
+      'stroke-width': 1.8,
+      'stroke-dasharray': '5 4'
+    }, predictLayer);
+    var predXDot = svgEl('circle', { r: 4, fill: 'var(--mlm-predict)' }, predictLayer);
+    var predHitDot = svgEl('circle', {
+      r: 6.5,
+      fill: 'var(--site-accent)',
+      stroke: 'var(--site-surface)',
+      'stroke-width': 2
+    }, predictLayer);
+    var predBadgeBg = svgEl('rect', {
+      rx: 8,
+      ry: 8,
+      fill: 'var(--site-ink)'
+    }, predictLayer);
+    var predBadgeText = svgEl('text', {
+      id: 'pred-badge-text',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 12.5,
+      'font-weight': 600,
+      fill: 'var(--site-surface)',
+      'text-anchor': 'middle'
+    }, predictLayer);
+
+    // Axis title & dynamic ticks container
+    var xTicksGroup = svgEl('g', { id: 'x-ticks' }, axesLayer);
+    var yCupsTicksGroup = svgEl('g', { id: 'y-cups-ticks' }, axesLayer);
+    var yProbTicksGroup = svgEl('g', { id: 'y-prob-ticks' }, axesLayer);
+    var xGridGroup = svgEl('g', { id: 'x-grid' }, gridLayer);
+    var yCupsGridGroup = svgEl('g', { id: 'y-cups-grid' }, gridLayer);
+    var yProbGridGroup = svgEl('g', { id: 'y-prob-grid' }, gridLayer);
+    var xAxisLine = svgEl('line', { stroke: 'var(--mlm-axis)', 'stroke-width': 1.2 }, axesLayer);
+    var yAxisLine = svgEl('line', { stroke: 'var(--mlm-axis)', 'stroke-width': 1.2 }, axesLayer);
+    var xAxisTitle = svgEl('text', {
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'middle'
+    }, axesLayer);
+    xAxisTitle.textContent = 'Temperature (\u00b0C)';
+    var yAxisTitle = svgEl('text', {
+      'font-family': 'var(--site-f-body)',
+      'font-size': 12,
+      'font-weight': 600,
+      fill: 'var(--site-muted)',
+      'text-anchor': 'start'
+    }, axesLayer);
+
+    // Reusable axis tick elements
+    var xTickVals = [15, 20, 25, 30, 35];
+    var xTickEls = xTickVals.map(function (v) {
+      var gLine = svgEl('line', { stroke: 'var(--mlm-grid)', 'stroke-width': 1 }, xGridGroup);
+      var lbl = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11.5,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'middle'
+      }, xTicksGroup);
+      lbl.textContent = v + '\u00b0';
+      return { val: v, line: gLine, lbl: lbl };
+    });
+
+    var yCupsVals = [0, 25, 50, 75, 100, 125];
+    var yCupsEls = yCupsVals.map(function (v) {
+      var gLine = svgEl('line', { stroke: 'var(--mlm-grid)', 'stroke-width': 1 }, yCupsGridGroup);
+      var lbl = svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11.5,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, yCupsTicksGroup);
+      lbl.textContent = String(v);
+      return { val: v, line: gLine, lbl: lbl };
+    });
+
+    var yProbSpec = [
+      { val: 0, text: 'No', sub: '0%' },
+      { val: 0.5, text: '50%', sub: '' },
+      { val: 1, text: 'Yes', sub: '100%' }
+    ];
+    var yProbEls = yProbSpec.map(function (item) {
+      var gLine = svgEl('line', {
+        stroke: item.val === 0.5 ? 'var(--mlm-axis)' : 'var(--mlm-grid)',
+        'stroke-width': item.val === 0.5 ? 1 : 1.2,
+        'stroke-dasharray': item.val === 0.5 ? '4 4' : ''
+      }, yProbGridGroup);
+      var lbl = svgEl('text', {
+        'font-family': item.val === 0.5 ? 'var(--site-f-mono)' : 'var(--site-f-body)',
+        'font-size': 12,
+        'font-weight': item.val === 0.5 ? 500 : 600,
+        fill: item.val === 1 ? 'var(--mlm-yes)' : (item.val === 0 ? 'var(--mlm-no)' : 'var(--site-muted)'),
+        'text-anchor': 'end'
+      }, yProbTicksGroup);
+      lbl.textContent = item.text;
+      var subLbl = item.sub ? svgEl('text', {
+        'font-family': 'var(--site-f-mono)',
+        'font-size': 11.5,
+        fill: 'var(--site-muted)',
+        'text-anchor': 'end'
+      }, yProbTicksGroup) : null;
+      if (subLbl) subLbl.textContent = item.sub;
+      return { val: item.val, line: gLine, lbl: lbl, subLbl: subLbl };
+    });
+
+    // Plot layout geometry synced 1:1 to rendered CSS pixels
+    var geom = {
+      w: 800,
+      h: 400,
+      padL: 56,
+      padR: 26,
+      padT: 28,
+      padB: 42,
+      plotW: 718,
+      plotH: 330,
+      compact: false
+    };
+
+    function updateGeometry() {
+      var rect = svgBox.getBoundingClientRect();
+      var w = Math.max(260, Math.round(rect.width || 800));
+      var h = Math.max(260, Math.round(rect.height || 400));
+      var compact = w < 520;
+      geom.w = w;
+      geom.h = h;
+      geom.compact = compact;
+      geom.padL = compact ? 44 : 58;
+      geom.padR = compact ? 16 : 26;
+      geom.padT = 28;
+      geom.padB = 42;
+      geom.plotW = Math.max(120, w - geom.padL - geom.padR);
+      geom.plotH = Math.max(120, h - geom.padT - geom.padB);
+
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      svg.setAttribute('width', String(w));
+      svg.setAttribute('height', String(h));
+
+      clipRect.setAttribute('x', geom.padL);
+      clipRect.setAttribute('y', geom.padT);
+      clipRect.setAttribute('width', geom.plotW);
+      clipRect.setAttribute('height', geom.plotH);
+
+      var yBottom = geom.padT + geom.plotH;
+      xAxisLine.setAttribute('x1', geom.padL);
+      xAxisLine.setAttribute('x2', geom.padL + geom.plotW);
+      xAxisLine.setAttribute('y1', yBottom);
+      xAxisLine.setAttribute('y2', yBottom);
+
+      yAxisLine.setAttribute('x1', geom.padL);
+      yAxisLine.setAttribute('x2', geom.padL);
+      yAxisLine.setAttribute('y1', geom.padT);
+      yAxisLine.setAttribute('y2', yBottom);
+
+      xAxisTitle.setAttribute('x', geom.padL + geom.plotW / 2);
+      xAxisTitle.setAttribute('y', h - 8);
+
+      yAxisTitle.setAttribute('x', geom.padL);
+      yAxisTitle.setAttribute('y', 16);
+
+      // Update x ticks
+      for (var i = 0; i < xTickEls.length; i++) {
+        var tx = px(xTickEls[i].val);
+        xTickEls[i].line.setAttribute('x1', tx);
+        xTickEls[i].line.setAttribute('x2', tx);
+        xTickEls[i].line.setAttribute('y1', geom.padT);
+        xTickEls[i].line.setAttribute('y2', yBottom);
+        xTickEls[i].lbl.setAttribute('x', tx);
+        xTickEls[i].lbl.setAttribute('y', yBottom + 16);
+      }
+
+      // Update y cups ticks
+      for (var j = 0; j < yCupsEls.length; j++) {
+        var ty = pyCups(yCupsEls[j].val);
+        yCupsEls[j].line.setAttribute('x1', geom.padL);
+        yCupsEls[j].line.setAttribute('x2', geom.padL + geom.plotW);
+        yCupsEls[j].line.setAttribute('y1', ty);
+        yCupsEls[j].line.setAttribute('y2', ty);
+        yCupsEls[j].lbl.setAttribute('x', geom.padL - 8);
+        yCupsEls[j].lbl.setAttribute('y', ty + 4);
+      }
+
+      // Update y prob ticks
+      for (var k = 0; k < yProbEls.length; k++) {
+        var py = pyProb(yProbEls[k].val);
+        yProbEls[k].line.setAttribute('x1', geom.padL);
+        yProbEls[k].line.setAttribute('x2', geom.padL + geom.plotW);
+        yProbEls[k].line.setAttribute('y1', py);
+        yProbEls[k].line.setAttribute('y2', py);
+        yProbEls[k].lbl.setAttribute('x', geom.padL - 8);
+        yProbEls[k].lbl.setAttribute('y', yProbEls[k].subLbl ? py - 1 : py + 4);
+        if (yProbEls[k].subLbl) {
+          yProbEls[k].subLbl.setAttribute('x', geom.padL - 8);
+          yProbEls[k].subLbl.setAttribute('y', py + 12);
+        }
+      }
+
+      // Impossible zones geometry
+      var yOne = pyProb(1);
+      var yZero = pyProb(0);
+      badTopRect.setAttribute('x', geom.padL);
+      badTopRect.setAttribute('y', geom.padT);
+      badTopRect.setAttribute('width', geom.plotW);
+      badTopRect.setAttribute('height', Math.max(0, yOne - geom.padT));
+
+      badBotRect.setAttribute('x', geom.padL);
+      badBotRect.setAttribute('y', yZero);
+      badBotRect.setAttribute('width', geom.plotW);
+      badBotRect.setAttribute('height', Math.max(0, yBottom - yZero));
+
+      badTopLabel.setAttribute('x', geom.padL + geom.plotW - 8);
+      badTopLabel.setAttribute('y', geom.padT + (yOne - geom.padT) / 2 + 4);
+      badTopLabel.textContent = compact ? '> 100% ?' : 'Above 100% (impossible)';
+
+      badBotLabel.setAttribute('x', geom.padL + 8);
+      badBotLabel.setAttribute('y', yZero + (yBottom - yZero) / 2 + 4);
+      badBotLabel.textContent = compact ? '< 0% ?' : 'Below 0% (impossible)';
+
+      // Decision split zones (left/right of 50% cut)
+      var cutX = clamp(px(DECISION_TEMP), geom.padL, geom.padL + geom.plotW);
+      noZoneRect.setAttribute('x', geom.padL);
+      noZoneRect.setAttribute('y', yOne);
+      noZoneRect.setAttribute('width', Math.max(0, cutX - geom.padL));
+      noZoneRect.setAttribute('height', Math.max(0, yZero - yOne));
+
+      yesZoneRect.setAttribute('x', cutX);
+      yesZoneRect.setAttribute('y', yOne);
+      yesZoneRect.setAttribute('width', Math.max(0, geom.padL + geom.plotW - cutX));
+      yesZoneRect.setAttribute('height', Math.max(0, yZero - yOne));
+
+      noZoneText.setAttribute('x', geom.padL + 10);
+      noZoneText.setAttribute('y', pyProb(0.5) - 8);
+      yesZoneText.setAttribute('x', geom.padL + geom.plotW - 10);
+      yesZoneText.setAttribute('y', pyProb(0.5) - 8);
+
+      // Stock line at 70 cups
+      var yStock = pyCups(STOCK);
+      stockLine.setAttribute('x1', geom.padL);
+      stockLine.setAttribute('x2', geom.padL + geom.plotW);
+      stockLine.setAttribute('y1', yStock);
+      stockLine.setAttribute('y2', yStock);
+      var stW = compact ? 96 : 114;
+      stockTagBg.setAttribute('x', geom.padL + 8);
+      stockTagBg.setAttribute('y', yStock - 26);
+      stockTagBg.setAttribute('width', stW);
+      stockTagBg.setAttribute('height', 21);
+      stockTag.setAttribute('x', geom.padL + 15);
+      stockTag.setAttribute('y', yStock - 11.5);
+      stockTag.textContent = compact ? 'Stock: 70' : 'Stock: 70 cups';
+
+      // 50% cut static positions
+      var yHalf = pyProb(0.5);
+      cutHLine.setAttribute('x1', geom.padL);
+      cutHLine.setAttribute('x2', cutX);
+      cutHLine.setAttribute('y1', yHalf);
+      cutHLine.setAttribute('y2', yHalf);
+      cutVLine.setAttribute('x1', cutX);
+      cutVLine.setAttribute('x2', cutX);
+      cutVLine.setAttribute('y1', yHalf);
+      cutVLine.setAttribute('y2', yBottom);
+      cutDot.setAttribute('cx', cutX);
+      cutDot.setAttribute('cy', yHalf);
+
+      var cutTxt = compact ? (DECISION_TEMP.toFixed(1) + '\u00b0') : ('50% cut \u2248 ' + DECISION_TEMP.toFixed(1) + '\u00b0C');
+      var cutW = compact ? 56 : 128;
+      var cutLabelX = clamp(cutX, geom.padL + cutW / 2 + 4, geom.padL + geom.plotW - cutW / 2 - 4);
+      cutLabelBg.setAttribute('x', cutLabelX - cutW / 2);
+      cutLabelBg.setAttribute('y', yBottom - 26);
+      cutLabelBg.setAttribute('width', cutW);
+      cutLabelBg.setAttribute('height', 20);
+      cutLabel.setAttribute('x', cutLabelX);
+      cutLabel.setAttribute('y', yBottom - 12);
+      cutLabel.textContent = cutTxt;
+
+      // Dot radius responsive
+      var rDot = compact ? 4.6 : 5.6;
+      for (var d = 0; d < dotNodes.length; d++) {
+        dotNodes[d].setAttribute('r', rDot);
+      }
+    }
+
+    function px(temp) {
+      return geom.padL + ((temp - X_MIN) / (X_MAX - X_MIN)) * geom.plotW;
+    }
+
+    function pyCups(cups) {
+      return geom.padT + geom.plotH - ((cups - CUPS_MIN) / (CUPS_MAX - CUPS_MIN)) * geom.plotH;
+    }
+
+    function pyProb(p) {
+      return geom.padT + geom.plotH - ((p - PROB_MIN) / (PROB_MAX - PROB_MIN)) * geom.plotH;
+    }
+
+    function pyNorm(norm) {
+      return geom.padT + geom.plotH - norm * geom.plotH;
+    }
+
+    // Color interpolation helper driven by live CSS custom properties
+    var palette = {
+      dot: [201, 134, 10],
+      dotStroke: [143, 92, 0],
+      yes: [13, 148, 136],
+      yesStroke: [8, 99, 91],
+      no: [100, 116, 139],
+      noStroke: [71, 85, 105]
+    };
+
+    function parseColor(str, fallback) {
+      var s = (str || '').trim();
+      if (/^#[0-9a-f]{6}$/i.test(s)) {
+        return [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+      }
+      var m = s.match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+      if (m) {
+        return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
+      }
+      return fallback;
+    }
+
+    function refreshPalette() {
+      var cs = getComputedStyle(document.documentElement);
+      palette.dot = parseColor(cs.getPropertyValue('--mlm-dot'), palette.dot);
+      palette.dotStroke = parseColor(cs.getPropertyValue('--mlm-dot-stroke'), palette.dotStroke);
+      palette.yes = parseColor(cs.getPropertyValue('--mlm-yes'), palette.yes);
+      palette.yesStroke = parseColor(cs.getPropertyValue('--mlm-yes-stroke'), palette.yesStroke);
+      palette.no = parseColor(cs.getPropertyValue('--mlm-no'), palette.no);
+      palette.noStroke = parseColor(cs.getPropertyValue('--mlm-no-stroke'), palette.noStroke);
+    }
+
+    function mixRgb(a, b, u) {
+      var r = Math.round(lerp(a[0], b[0], u));
+      var g = Math.round(lerp(a[1], b[1], u));
+      var bl = Math.round(lerp(a[2], b[2], u));
+      return 'rgb(' + r + ',' + g + ',' + bl + ')';
+    }
+
+    function getTheme() {
+      var dt = document.documentElement.getAttribute('data-theme');
+      if (dt === 'dark' || dt === 'light') return dt;
+      return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Render state into DOM (pure projection of computeState())
+    // ------------------------------------------------------------------
+    var currentT = 0;
+    var playing = false;
+    var rafId = null;
+    var lastFrameTs = null;
+    var sliderOverrideP1 = null;
+    var sliderOverrideP2 = null;
+    var reducedMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+    function isReducedMotion() {
+      return !!(reducedMq && reducedMq.matches);
+    }
+
+    function formatW(w, mode) {
+      if (mode === 'linear') return w.toFixed(2);
+      return w.toFixed(3);
+    }
+
+    function formatB(b, mode) {
+      if (mode === 'linear') return b.toFixed(1);
+      return b.toFixed(2);
+    }
+
+    var lastDotsCoords = [];
+    var lastCurveSample = [];
+    var lastRenderedState = null;
+
+    function render(t) {
+      currentT = clamp(t, 0, DURATION);
+      var s = computeState(currentT, sliderOverrideP1, sliderOverrideP2);
+      lastRenderedState = s;
+
+      // Top part switcher
+      partBtn1.setAttribute('aria-pressed', s.part === 1 ? 'true' : 'false');
+      partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
+
+      // Formula bar
+      eqLhs.textContent = s.part === 1 ? 'cups' : (s.wrapped ? 'p' : 'chance');
+      eqWrap.classList.toggle('is-wrapped', s.wrapped);
+      eqW.classList.toggle('is-active', s.hlW);
+      eqB.classList.toggle('is-active', s.hlB);
+      chipW.classList.toggle('is-active', s.hlW);
+      chipB.classList.toggle('is-active', s.hlB);
+      valW.textContent = formatW(s.activeW, s.mode);
+      valB.textContent = formatB(s.activeB, s.mode);
+
+      // Caption & step meta
+      captionEl.textContent = s.step.caption;
+      stepMetaEl.textContent = 'Part ' + s.part + ' \u00b7 ' + s.step.pIdx + '/' + s.step.pTotal;
+
+      // Stage header: total-miss bar (Part 1) or calm status note (Part 2)
+      var missPct = clamp((s.sse / SSE_START) * 100, 0, 100);
+      missWrap.style.opacity = s.missBarAlpha.toFixed(3);
+      missWrap.style.visibility = s.missBarAlpha > 0.01 ? 'visible' : 'hidden';
+      missFill.style.width = missPct.toFixed(2) + '%';
+      missBar.setAttribute('aria-valuenow', String(Math.round(missPct)));
+      missNum.textContent = Math.round(s.sse).toLocaleString('en-US');
+
+      if (s.part === 1) {
+        stageNote.textContent = s.t >= 19.0 ? 'Least-squares fit' : 'Example stall data';
+      } else if (s.t < 27.5) {
+        stageNote.textContent = 'Stock: 70 cups/day';
+      } else if (s.t < 31.5) {
+        stageNote.textContent = 'Straight line escapes 0%\u2013100%';
+      } else if (s.t < 35.5) {
+        stageNote.textContent = 'Sigmoid keeps range 0%\u2013100%';
+      } else {
+        stageNote.textContent = '50% cut: ' + DECISION_TEMP.toFixed(1) + '\u00b0C';
+      }
+
+      // Controls state
+      scrubber.value = currentT.toFixed(2);
+      timeLabel.textContent = currentT.toFixed(1) + ' / ' + DURATION.toFixed(1) + 's';
+      btnPlay.textContent = playing ? 'Pause' : (currentT >= DURATION - 0.001 ? 'Replay' : 'Play');
+      btnPrev.disabled = s.stepIndex === 0 && currentT <= 0.01;
+      btnNext.disabled = s.stepIndex === STEPS.length - 1 && currentT >= DURATION - 0.01;
+
+      // Interactive temperature slider at the end of each part
+      var showSlider = s.showSliderP1 || s.showSliderP2;
+      tryRow.hidden = !showSlider;
+      if (showSlider) {
+        var activeTemp = s.pred.temp;
+        if (document.activeElement !== tempSlider) {
+          tempSlider.value = String(activeTemp);
+        }
+        if (s.showSliderP1) {
+          tryLabel.textContent = 'Try a temperature:';
+          tryReadout.textContent = activeTemp.toFixed(1) + '\u00b0C \u2192 ' + s.pred.shownText;
+        } else {
+          var call = s.pred.value >= 0.5 ? 'Yes' : 'No';
+          tryLabel.textContent = 'Try a temperature:';
+          tryReadout.textContent = activeTemp.toFixed(1) + '\u00b0C \u2192 ' + s.pred.shownText + ' (' + call + ')';
+        }
+      }
+
+      // Axis cross-fade
+      var cupsAxisAlpha = 1 - s.rowMorph;
+      var probAxisAlpha = s.rowMorph;
+      yCupsTicksGroup.style.opacity = cupsAxisAlpha.toFixed(3);
+      yCupsGridGroup.style.opacity = cupsAxisAlpha.toFixed(3);
+      yProbTicksGroup.style.opacity = probAxisAlpha.toFixed(3);
+      yProbGridGroup.style.opacity = probAxisAlpha.toFixed(3);
+      yAxisTitle.textContent = s.rowMorph < 0.5 ? 'Cups sold' : 'Chance of selling out';
+
+      // Impossible zones & decision split zones
+      zonesLayer.style.opacity = '1';
+      badTopRect.style.opacity = s.badZoneAlpha.toFixed(3);
+      badBotRect.style.opacity = s.badZoneAlpha.toFixed(3);
+      badTopLabel.style.opacity = s.badZoneAlpha.toFixed(3);
+      badBotLabel.style.opacity = s.badZoneAlpha.toFixed(3);
+
+      noZoneRect.style.opacity = s.cutAlpha.toFixed(3);
+      yesZoneRect.style.opacity = s.cutAlpha.toFixed(3);
+      noZoneText.style.opacity = s.cutAlpha.toFixed(3);
+      yesZoneText.style.opacity = s.cutAlpha.toFixed(3);
+
+      // Stock line
+      stockLayer.style.opacity = s.stockLineAlpha.toFixed(3);
+
+      // 50% cut line
+      cutLayer.style.opacity = s.cutAlpha.toFixed(3);
+
+      // Miss squares (Part 1)
+      squaresLayer.style.opacity = s.sqAlpha.toFixed(3);
+      if (s.sqAlpha > 0.005) {
+        for (var i = 0; i < DAYS.length; i++) {
+          var d = DAYS[i];
+          var xPx = px(d.temp);
+          var yDotPx = pyCups(d.cups);
+          var yPredPx = pyCups(s.wLin * d.temp + s.bLin);
+          var side = Math.abs(yDotPx - yPredPx);
+          var topY = Math.min(yDotPx, yPredPx);
+          var leftX = xPx + side > geom.padL + geom.plotW ? Math.max(geom.padL, xPx - side) : xPx;
+          sqNodes[i].rect.setAttribute('x', leftX.toFixed(1));
+          sqNodes[i].rect.setAttribute('y', topY.toFixed(1));
+          sqNodes[i].rect.setAttribute('width', side.toFixed(1));
+          sqNodes[i].rect.setAttribute('height', side.toFixed(1));
+          sqNodes[i].stem.setAttribute('x1', xPx.toFixed(1));
+          sqNodes[i].stem.setAttribute('x2', xPx.toFixed(1));
+          sqNodes[i].stem.setAttribute('y1', yDotPx.toFixed(1));
+          sqNodes[i].stem.setAttribute('y2', yPredPx.toFixed(1));
+        }
+      }
+
+      // Single persistent model path
+      curveLayer.style.opacity = s.lineAlpha.toFixed(3);
+      var samples = 80;
+      var dStr = '';
+      var cSample = [];
+      for (var k = 0; k <= samples; k++) {
+        var frac = k / samples;
+        var temp = lerp(X_MIN, X_MAX, frac);
+        var normY = s.curveEvalNorm(temp);
+        var sx = px(temp);
+        var sy = pyNorm(normY);
+        dStr += (k === 0 ? 'M' : 'L') + sx.toFixed(2) + ',' + sy.toFixed(2);
+        if (k % 2 === 0) {
+          cSample.push({ temp: temp, y: s.curveEvalData(temp) });
+        }
+      }
+      modelCurve.setAttribute('d', dStr);
+      lastCurveSample = cSample;
+
+      // Single persistent 40 dots (never swapped!)
+      dotsLayer.style.opacity = '1';
+      var dotCoords = [];
+      for (var j = 0; j < DAYS.length; j++) {
+        var day = DAYS[j];
+        var cx = px(day.temp);
+        var normCups = (day.cups - CUPS_MIN) / (CUPS_MAX - CUPS_MIN);
+        var normRow = (day.soldOut - PROB_MIN) / (PROB_MAX - PROB_MIN);
+        var normDot = lerp(normCups, normRow, s.rowMorph);
+        var cy = pyNorm(normDot);
+        var dotAppear = s.t < 3.5 ? easeOutCubic(progress(s.t, j * 0.035, j * 0.035 + 0.55)) : 1;
+        var targetFill = day.soldOut ? palette.yes : palette.no;
+        var targetStroke = day.soldOut ? palette.yesStroke : palette.noStroke;
+        var fillCol = mixRgb(palette.dot, targetFill, s.colorMorph);
+        var strokeCol = mixRgb(palette.dotStroke, targetStroke, s.colorMorph);
+
+        dotNodes[j].setAttribute('cx', cx.toFixed(2));
+        dotNodes[j].setAttribute('cy', cy.toFixed(2));
+        dotNodes[j].setAttribute('fill', fillCol);
+        dotNodes[j].setAttribute('stroke', strokeCol);
+        dotNodes[j].setAttribute('fill-opacity', (lerp(0.88, 0.78, s.rowMorph) * dotAppear).toFixed(3));
+        dotNodes[j].setAttribute('stroke-opacity', dotAppear.toFixed(3));
+
+        var plottedDataY = s.rowMorph < 0.5
+          ? lerp(day.cups, day.soldOut * 125, s.rowMorph)
+          : lerp(day.cups / 125, day.soldOut, s.rowMorph);
+        dotCoords.push({
+          id: day.id,
+          temp: day.temp,
+          cups: day.cups,
+          soldOut: day.soldOut,
+          cx: cx,
+          cy: cy,
+          dataY: plottedDataY
+        });
+      }
+      lastDotsCoords = dotCoords;
+
+      // Prediction guide lines & badge (guide lines first, number second)
+      if (s.pred.visible && s.pred.opacity > 0.01) {
+        predictLayer.style.opacity = s.pred.opacity.toFixed(3);
+        var pX = px(s.pred.temp);
+        var yAxisBottom = geom.padT + geom.plotH;
+        var pY = s.pred.part === 1 ? pyCups(s.pred.value) : pyProb(s.pred.value);
+        var currVTop = lerp(yAxisBottom, pY, s.pred.vertU);
+        var currHLeft = lerp(pX, geom.padL, s.pred.horizU);
+
+        predXDot.setAttribute('cx', pX.toFixed(1));
+        predXDot.setAttribute('cy', yAxisBottom.toFixed(1));
+        predVLine.setAttribute('x1', pX.toFixed(1));
+        predVLine.setAttribute('x2', pX.toFixed(1));
+        predVLine.setAttribute('y1', yAxisBottom.toFixed(1));
+        predVLine.setAttribute('y2', currVTop.toFixed(1));
+
+        predHLine.style.opacity = s.pred.horizU > 0.01 ? '1' : '0';
+        predHLine.setAttribute('x1', pX.toFixed(1));
+        predHLine.setAttribute('x2', currHLeft.toFixed(1));
+        predHLine.setAttribute('y1', pY.toFixed(1));
+        predHLine.setAttribute('y2', pY.toFixed(1));
+
+        predHitDot.style.opacity = s.pred.vertU >= 0.96 ? '1' : '0';
+        predHitDot.setAttribute('cx', pX.toFixed(1));
+        predHitDot.setAttribute('cy', pY.toFixed(1));
+
+        var txt = s.pred.shownText;
+        var badgeW = Math.max(82, txt.length * 8.1 + 18);
+        var badgeH = 26;
+        var bx = clamp(pX + 12, geom.padL + 6, geom.padL + geom.plotW - badgeW - 6);
+        if (pX > geom.padL + geom.plotW - badgeW - 22) {
+          bx = clamp(pX - badgeW - 12, geom.padL + 6, geom.padL + geom.plotW - badgeW - 6);
+        }
+        var by = clamp(pY - badgeH - 12, geom.padT + 4, yAxisBottom - badgeH - 6);
+
+        predBadgeBg.style.opacity = s.pred.numAlpha.toFixed(3);
+        predBadgeText.style.opacity = s.pred.numAlpha.toFixed(3);
+        predBadgeBg.setAttribute('x', bx.toFixed(1));
+        predBadgeBg.setAttribute('y', by.toFixed(1));
+        predBadgeBg.setAttribute('width', badgeW.toFixed(1));
+        predBadgeBg.setAttribute('height', String(badgeH));
+        predBadgeText.setAttribute('x', (bx + badgeW / 2).toFixed(1));
+        predBadgeText.setAttribute('y', (by + 17.5).toFixed(1));
+        predBadgeText.textContent = txt;
+      } else {
+        predictLayer.style.opacity = '0';
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 6. Playback engine & user controls
+    // ------------------------------------------------------------------
+    function stopPlayback() {
+      playing = false;
+      lastFrameTs = null;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function tick(ts) {
+      if (!playing) return;
+      if (lastFrameTs === null) {
+        lastFrameTs = ts;
+      }
+      var dt = Math.min(0.05, Math.max(0, (ts - lastFrameTs) / 1000));
+      lastFrameTs = ts;
+      var nextT = currentT + dt;
+      if (nextT >= DURATION) {
+        nextT = DURATION;
+        stopPlayback();
+        render(nextT);
+        return;
+      }
+      render(nextT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startPlayback() {
+      if (currentT >= DURATION - 0.001) {
+        currentT = 0;
+        sliderOverrideP1 = null;
+        sliderOverrideP2 = null;
+      }
+      playing = true;
+      lastFrameTs = null;
+      render(currentT);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function togglePlay() {
+      if (playing) {
+        stopPlayback();
+        render(currentT);
+      } else {
+        startPlayback();
+      }
+    }
+
+    function jumpTo(targetT) {
+      stopPlayback();
+      sliderOverrideP1 = null;
+      sliderOverrideP2 = null;
+      render(clamp(targetT, 0, DURATION));
+    }
+
+    function stepDelta(dir) {
+      stopPlayback();
+      sliderOverrideP1 = null;
+      sliderOverrideP2 = null;
+      var found = findStep(currentT);
+      var targetIdx = clamp(found.index + dir, 0, STEPS.length - 1);
+      if (dir < 0 && currentT > STEPS[found.index].start + 0.35 && !isReducedMotion()) {
+        targetIdx = found.index;
+      }
+      // Reduced motion lands on the clean settled end of each step
+      var dest = isReducedMotion() ? (STEPS[targetIdx].end - 0.05) : STEPS[targetIdx].start;
+      render(dest);
+    }
+
+    btnPlay.addEventListener('click', togglePlay);
+    btnPrev.addEventListener('click', function () { stepDelta(-1); });
+    btnNext.addEventListener('click', function () { stepDelta(1); });
+    btnRestart.addEventListener('click', function () {
+      sliderOverrideP1 = null;
+      sliderOverrideP2 = null;
+      if (isReducedMotion()) {
+        stopPlayback();
+        render(STEPS[0].end - 0.05);
+      } else {
+        currentT = 0;
+        startPlayback();
+      }
+    });
+
+    partBtn1.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[0].end - 0.05) : 0);
+    });
+    partBtn2.addEventListener('click', function () {
+      jumpTo(isReducedMotion() ? (STEPS[6].end - 0.05) : STEPS[6].start);
+    });
+
+    scrubber.addEventListener('input', function () {
+      jumpTo(parseFloat(scrubber.value) || 0);
+    });
+
+    tempSlider.addEventListener('input', function () {
+      var val = parseFloat(tempSlider.value);
+      if (currentT >= 19.0 && currentT < 23.0) {
+        stopPlayback();
+        sliderOverrideP1 = val;
+        render(Math.max(currentT, 22.2));
+      } else if (currentT >= 35.5) {
+        stopPlayback();
+        sliderOverrideP2 = val;
+        render(Math.max(currentT, 39.5));
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepDelta(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepDelta(-1);
+      } else if (e.code === 'Space' || e.key === ' ') {
+        if (tag === 'button' || tag === 'a') return;
+        e.preventDefault();
+        togglePlay();
+      }
+    });
+
+    // Live theme synchronization (site.js dispatches learn:theme)
+    window.addEventListener('learn:theme', function () {
+      refreshPalette();
+      render(currentT);
+    });
+    if (window.matchMedia) {
+      var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (darkMq.addEventListener) {
+        darkMq.addEventListener('change', function () {
+          refreshPalette();
+          render(currentT);
+        });
+      }
+    }
+
+    // ResizeObserver for crisp 1:1 CSS pixel SVG viewBox
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () {
+        updateGeometry();
+        render(currentT);
+      });
+      ro.observe(svgBox);
+    } else {
+      window.addEventListener('resize', function () {
+        updateGeometry();
+        render(currentT);
+      }, { passive: true });
+    }
+
+    // ------------------------------------------------------------------
+    // 7. Public deterministic test hook: window.mlTest
+    // ------------------------------------------------------------------
+    function buildSnapshot() {
+      var s = lastRenderedState || computeState(currentT, sliderOverrideP1, sliderOverrideP2);
+      return {
+        t: Number(s.t.toFixed(6)),
+        playing: playing,
+        reducedMotion: isReducedMotion(),
+        part: s.part,
+        stepId: s.step.id,
+        stepIndex: s.stepIndex,
+        caption: s.step.caption,
+        stock: STOCK,
+        params: {
+          mode: s.mode,
+          w: s.activeW,
+          b: s.activeB,
+          bend: s.bend,
+          olsLinear: { w: OLS_LINEAR.w, b: OLS_LINEAR.b },
+          olsBinary: { w: OLS_BINARY.w, b: OLS_BINARY.b },
+          logistic: { w: LOGISTIC.w, b: LOGISTIC.b },
+          decisionTemp: DECISION_TEMP
+        },
+        sse: s.sse,
+        sseStart: SSE_START,
+        sseMin: SSE_MIN,
+        prediction: {
+          visible: s.pred.visible,
+          temp: s.pred.temp,
+          value: s.pred.value,
+          shownText: s.pred.shownText
+        },
+        dots: lastDotsCoords.slice(),
+        curveSample: lastCurveSample.slice(),
+        theme: getTheme()
+      };
+    }
+
+    window.mlTest = {
+      duration: DURATION,
+      steps: STEPS.map(function (st) {
+        return { id: st.id, part: st.part, start: st.start, end: st.end };
+      }),
+      seek: function (t) {
+        stopPlayback();
+        sliderOverrideP1 = null;
+        sliderOverrideP2 = null;
+        render(clamp(Number(t) || 0, 0, DURATION));
+        return buildSnapshot();
+      },
+      snapshot: buildSnapshot
+    };
+
+    // ------------------------------------------------------------------
+    // 8. Initialize
+    // ------------------------------------------------------------------
+    refreshPalette();
+    updateGeometry();
+    if (isReducedMotion()) {
+      render(STEPS[0].end - 0.05);
+    } else {
+      render(0);
+      startPlayback();
+    }
+  })();
+  </script>
+</body>
+</html>
