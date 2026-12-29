@@ -366,7 +366,7 @@
       opacity: 0.36;
     }
 
-    /* Thin drop line connecting the lit source word down to the flying note it makes */
+    /* Thin drop lines connecting lit source word down to the flying note it makes */
     .drop-line-svg {
       position: absolute;
       inset: 0;
@@ -376,6 +376,24 @@
       z-index: 6;
       overflow: visible;
     }
+    .drop-line-path-left {
+      fill: none;
+      stroke: var(--made-hot);
+      stroke-width: 1.75;
+      stroke-dasharray: 4 3;
+      stroke-linecap: round;
+      opacity: 0.85;
+    }
+    .drop-line-dot-left { fill: var(--made-hot); opacity: 0.92; }
+    .drop-line-path-right {
+      fill: none;
+      stroke: var(--kept-border);
+      stroke-width: 1.75;
+      stroke-dasharray: 4 3;
+      stroke-linecap: round;
+      opacity: 0.85;
+    }
+    .drop-line-dot-right { fill: var(--kept-border); opacity: 0.92; }
 
     .sentence-inner {
       display: flex;
@@ -1156,8 +1174,10 @@
         <div class="sentence-inner" id="sentenceInner"></div>
       </div>
       <svg class="drop-line-svg" id="dropLineSvg" hidden aria-hidden="true">
-        <path id="dropLinePath" fill="none" stroke="var(--made-border)" stroke-width="1.5" stroke-dasharray="3 3" stroke-linecap="round"/>
-        <circle id="dropLineDot" r="2.8" fill="var(--made-hot)"/>
+        <path class="drop-line-path-left" id="dropLinePath"/>
+        <circle class="drop-line-dot-left" id="dropLineDot" r="3"/>
+        <path class="drop-line-path-right" id="dropLinePathRight" hidden/>
+        <circle class="drop-line-dot-right" id="dropLineDotRight" r="3" hidden/>
       </svg>
 
       <div class="stage-wrap" id="stageWrap">
@@ -1169,12 +1189,12 @@
           <h2 class="stage-title" id="closeupTitle" hidden>Close-up: one note for “cat”</h2>
           <div class="closeup-cards" id="closeupCards" hidden>
             <div class="kv-callout is-k" id="cardK">
-              <h3>K — Key (find label)</h3>
-              <p>e.g. “cat” gets a label so later words like “sat” know to look at it.</p>
+              <h3>K — Key</h3>
+              <p>Find label: lets later words like “sat” know to look at “cat”.</p>
             </div>
             <div class="kv-callout is-v" id="cardV">
-              <h3>V — Value (what it shares)</h3>
-              <p>e.g. “cat” passes on what it is (a small animal), so “sat” fits next.</p>
+              <h3>V — Value</h3>
+              <p>What it shares: “cat” is a small animal, so “sat” fits next.</p>
             </div>
           </div>
 
@@ -1193,7 +1213,7 @@
           <!-- Memory-mode overlay -->
           <div class="mem-header" id="memHeader" hidden>
             <h2 class="stage-title" id="memTitle">Example 80 GB graphics card</h2>
-            <p class="stage-subline" id="memSub">Long chats stack thousands of tiny notes. Example smaller model keeping full notes; newer models need much less memory per chat.</p>
+            <p class="stage-subline" id="memSub">Long chats stack thousands of tiny notes. This example uses a smaller model that keeps full notes; newer models need much less memory per chat.</p>
           </div>
           <aside class="mem-readout" id="memReadout" hidden>
             <p class="mem-kicker">Memory capacity</p>
@@ -1259,7 +1279,7 @@
         <p class="end-headline" id="endHeadline"></p>
         <p class="end-sub" id="endScale"></p>
         <div class="end-row">
-          <p class="end-catch">Reading the notes still grows; the cache only saves remaking them.</p>
+          <p class="end-catch">Reading all the notes still takes longer as the sentence grows; the cache only saves remaking them.</p>
           <a class="end-link" href="../../notebooks/kv-cache/">Math and code notebook</a>
         </div>
       </div>
@@ -1449,36 +1469,36 @@
     const GPU_MAX_THEORETICAL = Math.floor(GPU_FREE_GB / GPU_USER_GB); // 33
     const GPU_USERS_SHOWN = Math.floor((GPU_FREE_GB - GPU_SPARE_GB) / GPU_USER_GB); // 30
 
-    // Tight 44.0s timeline: sentence intro -> 2s K + 2s V close-up -> accelerating cycles (read >= 1.0s) -> longer 27 vs 7 hold -> 80 GB card
+    // Balanced 44.0s timeline: intro -> 2.6s K + 2.6s V + 1.3s summary -> accelerating cycles (read >= 1.0s) -> 3.2s hold -> 30/30 memory filled by ~40.9s (3.1s hold)
     const INTRO_END = 1.40;
-    const CLOSEUP_END = 6.80; // 1.40..3.40 K (2.0s), 3.40..5.40 V (2.0s), 5.40..6.80 summary (1.4s)
+    const CLOSEUP_END = 7.90; // 1.40..4.00 K (2.6s), 4.00..6.60 V (2.6s), 6.60..7.90 summary (1.3s)
     const STEP_SPECS = [
-      { teardown: 0.00, build: 2.30, read: 1.30, reveal: 1.00,
+      { teardown: 0.00, build: 2.00, read: 1.15, reveal: 0.85,
         capTeardown: '',
         capBuild: 'Without a cache, it makes one note for each given word. With a cache, it does the same to start.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the next word: “sat”.' },
-      { teardown: 1.05, build: 2.15, read: 1.15, reveal: 0.85,
+      { teardown: 0.95, build: 1.95, read: 1.05, reveal: 0.75,
         capTeardown: 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.',
         capBuild: 'With a cache, it makes only the newest note. Without a cache, it remakes every note.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the next word: “on”.' },
-      { teardown: 0.85, build: 1.90, read: 1.05, reveal: 0.75,
+      { teardown: 0.80, build: 1.75, read: 1.00, reveal: 0.65,
         capTeardown: 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.',
         capBuild: 'With a cache, it makes only the newest note. Without a cache, it remakes every note.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the next word: “the”.' },
-      { teardown: 0.75, build: 1.75, read: 1.00, reveal: 0.70,
+      { teardown: 0.70, build: 1.65, read: 1.00, reveal: 0.60,
         capTeardown: 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.',
         capBuild: 'With a cache, it makes only the newest note. Without a cache, it remakes every note.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the next word: “warm”.' },
-      { teardown: 0.70, build: 1.68, read: 1.00, reveal: 0.67,
+      { teardown: 0.65, build: 1.55, read: 1.00, reveal: 0.60,
         capTeardown: 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.',
         capBuild: 'With a cache, it makes only the newest note. Without a cache, it remakes every note.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
         capReveal: 'Both pick the next word: “red”.' },
-      { teardown: 0.65, build: 1.75, read: 1.00, reveal: 0.65,
+      { teardown: 0.60, build: 1.60, read: 1.00, reveal: 0.55,
         capTeardown: 'Without a cache, it tosses old notes onto the pile. With a cache, it keeps them.',
         capBuild: 'With a cache, it makes only the newest note. Without a cache, it remakes every note.',
         capRead: 'Without a cache, it reads every note. With a cache, it still reads every note.',
@@ -1504,9 +1524,9 @@
       cursor = tEnd;
     }
 
-    const DONE_HOLD_START = cursor; // 33.45 (after 1.4s intro + 5.4s close-up + 26.65s steps)
-    const MEMORY_START = DONE_HOLD_START + 4.25; // 37.70 (4.25s hold on 27 vs 7)
-    const MEMORY_DUR = 6.30;
+    const DONE_HOLD_START = cursor; // 32.30 (after 1.4s intro + 6.5s close-up + 24.4s steps)
+    const MEMORY_START = DONE_HOLD_START + 3.20; // 35.50 (3.2s hold on 27 vs 7)
+    const MEMORY_DUR = 8.50; // fills 30/30 by 40.90s, holds full card for 3.1s
     const TOTAL_DURATION = MEMORY_START + MEMORY_DUR; // 44.00
 
     function computeNotesForSteps(givenCount, writtenCount) {
@@ -1559,9 +1579,9 @@
     // Reduced-motion stops: intro -> K -> V -> summary -> teardown/build/read/reveal -> Done -> FULL memory card (Replay!)
     const REDUCED_STOPS = [
       { t: 0.00 },  // intro sentence visible
-      { t: 2.40 },  // close-up K
-      { t: 4.40 },  // close-up V
-      { t: 6.10 }   // close-up summary (both K & V)
+      { t: 2.50 },  // close-up K
+      { t: 5.00 },  // close-up V
+      { t: 7.10 }   // close-up summary (both K & V)
     ];
     for (let i = 0; i < STEPS.length; i++) {
       const st = STEPS[i];
@@ -1595,6 +1615,8 @@
     const elDropLineSvg = $('dropLineSvg');
     const elDropLinePath = $('dropLinePath');
     const elDropLineDot = $('dropLineDot');
+    const elDropLinePathRight = $('dropLinePathRight');
+    const elDropLineDotRight = $('dropLineDotRight');
     const elMemHeader = $('memHeader');
     const elMemTitle = $('memTitle');
     const elMemSub = $('memSub');
@@ -1683,7 +1705,7 @@
         with: { slices: [], emptySlots: [], pile: [], flying: null, readWave: -1, risingWord: null, notesMade: 0, thrownCount: 0, showKeptLabel: false, keptCount: 0, status: 'Ready' }
       };
 
-      // 1. Intro sentence beat (0 -> INTRO_END), then Close-up of single 3D "cat" slice (2s K, 2s V, 1.4s summary)
+      // 1. Intro sentence beat (0 -> INTRO_END), then Close-up of single 3D "cat" note (2.6s K, 2.6s V, 1.3s summary)
       if (t < CLOSEUP_END) {
         state.mode = 'closeup';
         if (t < INTRO_END) {
@@ -1692,11 +1714,11 @@
           return state;
         }
         state.phase = 'closeup';
-        if (t < INTRO_END + 2.00) {
+        if (t < INTRO_END + 2.60) {
           state.closeup.kActive = true;
           state.closeup.kGlow = 1;
           state.caption = 'Each note has two parts: K is the key (find label) that other words match against.';
-        } else if (t < INTRO_END + 4.00) {
+        } else if (t < INTRO_END + 5.20) {
           state.closeup.vActive = true;
           state.closeup.vGlow = 1;
           state.caption = 'V is the value (what it shares) — what it passes on to the next word.';
@@ -1705,12 +1727,12 @@
           state.closeup.vActive = true;
           state.closeup.kGlow = 0.85;
           state.closeup.vGlow = 0.85;
-          state.caption = 'Stack slices like this to build the KV cache.';
+          state.caption = 'Each note (one slice) holds both K and V. Stack them to build the KV cache.';
         }
         return state;
       }
 
-      // 2. Ending 3D 80 GB graphics card
+      // 2. Ending 3D 80 GB graphics card (fills 30/30 by ~40.9s, holds full card for ~3.1s)
       if (t >= MEMORY_START) {
         state.mode = 'memory';
         state.phase = 'memory';
@@ -1718,7 +1740,7 @@
         state.revealedCount = ALL_WORDS.length;
         state.newestWordIdx = ALL_WORDS.length - 1;
         state.showEndCard = true;
-        state.memoryProgress = reduced ? 1 : clamp((t - MEMORY_START) / (MEMORY_DUR - 1.3), 0, 1);
+        state.memoryProgress = reduced ? 1 : clamp((t - MEMORY_START) / 5.40, 0, 1);
         state.without.notesMade = ACTUAL_TOTALS.withoutTotal;
         state.with.notesMade = ACTUAL_TOTALS.withTotal;
         state.without.thrownCount = ACTUAL_TOTALS.withoutThrown;
@@ -2161,6 +2183,9 @@
     const sceneLeft = createStudioScene(5.5, 5.5);
     const sceneRight = createStudioScene(5.5, 5.5);
     const sceneMemory = createStudioScene(6.0, 6.0);
+    // Keep comparison key lights centered overhead (kx = 0) so shadows stay inside each half and never cut off at the seam!
+    sceneLeft.userData.key.position.set(0, 14.0, 2.8);
+    sceneRight.userData.key.position.set(0, 14.0, 2.8);
 
     const camCloseup = new THREE.PerspectiveCamera(32, 1, 0.2, 60);
     const camLeft = new THREE.PerspectiveCamera(34, 1, 0.2, 60);
@@ -2297,19 +2322,20 @@
       return tex;
     }
 
-    /* ---------- Build Reusable Frosted Translucent 3D Rounded Slice Prefab ---------- */
+    /* ---------- Build Reusable Opaque Crisp-Faced 3D Rounded Slice Prefab ---------- */
     function createSliceMesh(w, h, d, radius = 0.048) {
       const grp = new THREE.Group();
       const bodyGeo = new RoundedBoxGeometry(w, h, d, 3, radius);
       const bodyMat = new THREE.MeshPhysicalMaterial({
-        color: 0x9d4329,
-        roughness: 0.24,
+        color: 0x8e3b24,
+        roughness: 0.28,
         metalness: 0.04,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.16,
-        envMapIntensity: 0.78,
-        transparent: true,
-        opacity: 0.86,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.20,
+        envMapIntensity: 0.55,
+        transparent: false,
+        depthWrite: true,
+        opacity: 1,
         emissive: 0x000000,
         emissiveIntensity: 0
       });
@@ -2318,17 +2344,15 @@
       body.receiveShadow = true;
       grp.add(body);
 
-      // Matte, low-reflection front plate flush inside bevel flat area -> deep refined colour, zero washout!
+      // Unlit tone-mapping-disabled front plate matches legend palette 1:1 with zero ACES washout!
       const plateW = Math.max(0.1, w - radius * 2.04);
       const plateH = Math.max(0.08, h - radius * 2.04);
       const plateD = Math.max(0.08, d - radius * 2.04);
       const frontGeo = new THREE.PlaneGeometry(plateW, plateH);
-      const frontMat = new THREE.MeshStandardMaterial({
-        roughness: 0.90,
-        metalness: 0.0,
-        envMapIntensity: 0.05,
-        emissive: 0x000000,
-        emissiveIntensity: 0
+      const frontMat = new THREE.MeshBasicMaterial({
+        toneMapped: false,
+        transparent: false,
+        depthWrite: true
       });
       const front = new THREE.Mesh(frontGeo, frontMat);
       front.position.z = d / 2 + 0.006;
@@ -2336,11 +2360,11 @@
 
       const topGeo = new THREE.PlaneGeometry(plateW, plateD);
       const topMat = new THREE.MeshPhysicalMaterial({
-        roughness: 0.42,
+        roughness: 0.44,
         metalness: 0.02,
-        clearcoat: 0.55,
-        clearcoatRoughness: 0.22,
-        envMapIntensity: 0.38,
+        clearcoat: 0.48,
+        clearcoatRoughness: 0.24,
+        envMapIntensity: 0.30,
         emissive: 0x000000,
         emissiveIntensity: 0
       });
@@ -2349,14 +2373,20 @@
       top.position.y = h / 2 + 0.006;
       grp.add(top);
 
-      // Luminous K-end highlight bar seated VISIBLY ON TOP of the block (protrudes cleanly above top face!)
-      const glowStripGeo = new THREE.BoxGeometry(plateW * 0.17, h * 0.046, plateD * 0.74);
-      const glowStripMat = new THREE.MeshBasicMaterial({ color: 0xa2b6ff, transparent: true, opacity: 0 });
+      // Flush neutral-gold/white K-end face rim pulse (NO protruding tab, NO blue-on-terracotta pink!)
+      const glowStripGeo = new THREE.PlaneGeometry(plateW * 0.175, plateH * 0.90);
+      const glowStripMat = new THREE.MeshBasicMaterial({
+        color: 0xfff5dc,
+        toneMapped: false,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false
+      });
       const glowStrip = new THREE.Mesh(glowStripGeo, glowStripMat);
-      glowStrip.position.set(-plateW * 0.405, h / 2 + h * 0.032, 0);
+      glowStrip.position.set(-plateW * 0.405, 0, d / 2 + 0.011);
       grp.add(glowStrip);
 
-      grp.userData = { body, bodyMat, front, frontMat, top, topMat, glowStrip, glowStripMat, lastKey: '', w, h, d, plateW, plateH, plateD };
+      grp.userData = { body, bodyMat, front, frontMat, top, topMat, glowStrip, glowStripMat, lastKey: '', kind: 'made', w, h, d, plateW, plateH, plateD };
       return grp;
     }
 
@@ -2365,26 +2395,29 @@
       const isWaste = kind === 'waste';
       const pal = lightMode ? FACE_PALETTE.light : FACE_PALETTE.dark;
       const bodyColor = isWaste ? pal.waste : (kind === 'kept' ? pal.kept : pal.made);
+      const isTrans = alpha < 0.99;
 
+      u.kind = kind;
       u.bodyMat.color.set(bodyColor);
-      u.bodyMat.roughness = isWaste ? 0.55 : 0.24;
-      u.bodyMat.clearcoat = isWaste ? 0.22 : 0.85;
-      u.bodyMat.clearcoatRoughness = isWaste ? 0.38 : 0.16;
-      u.bodyMat.envMapIntensity = isWaste ? 0.32 : (lightMode ? 0.82 : 0.74);
-      u.bodyMat.transparent = true;
-      u.bodyMat.opacity = alpha * (isWaste ? 0.88 : 0.86);
+      u.bodyMat.roughness = isWaste ? 0.56 : 0.28;
+      u.bodyMat.clearcoat = isWaste ? 0.18 : 0.72;
+      u.bodyMat.clearcoatRoughness = isWaste ? 0.40 : 0.20;
+      u.bodyMat.envMapIntensity = isWaste ? 0.25 : (lightMode ? 0.58 : 0.48);
+      if (u.bodyMat.transparent !== isTrans) {
+        u.bodyMat.transparent = isTrans;
+        u.bodyMat.depthWrite = !isTrans;
+        u.bodyMat.needsUpdate = true;
+      }
+      u.bodyMat.opacity = isTrans ? alpha : 1;
 
-      // Soft luminous glow on frosted shell + K-end top sweep bar (zero washout on matte front!)
-      const glow = readAmt > 0.02 ? readAmt : Math.max(kGlow || 0, vGlow || 0) * 0.22;
-      u.bodyMat.emissive.setHex(lightMode ? 0x6b8cff : 0x9ab6ff);
-      u.bodyMat.emissiveIntensity = readAmt > 0.02 ? readAmt * 0.34 : glow * 0.14;
-      u.frontMat.emissive.setHex(0x000000);
-      u.frontMat.emissiveIntensity = 0;
-      u.topMat.emissive.setHex(lightMode ? 0x6b8cff : 0xa6c0ff);
-      u.topMat.emissiveIntensity = readAmt > 0.02 ? readAmt * 0.28 : 0;
+      // Subtle pure warm-white / soft gold read rim pulse (NO blue tint mixed onto terracotta!)
+      u.bodyMat.emissive.setHex(lightMode ? 0xffe4ad : 0xffeed0);
+      u.bodyMat.emissiveIntensity = readAmt > 0.02 ? readAmt * 0.16 : 0;
+      u.topMat.emissive.setHex(lightMode ? 0xffe4ad : 0xffeed0);
+      u.topMat.emissiveIntensity = readAmt > 0.02 ? readAmt * 0.14 : 0;
 
-      u.glowStripMat.color.setHex(lightMode ? 0x2f4799 : 0xbfd0ff);
-      u.glowStripMat.opacity = readAmt > 0.05 ? clamp(readAmt * 0.96) : 0;
+      u.glowStripMat.color.setHex(lightMode ? 0xffffff : 0xfff5dc);
+      u.glowStripMat.opacity = readAmt > 0.04 ? clamp(readAmt * 0.42) : 0;
 
       // Compute exact rendered plane aspects for front & top so CanvasTexture matches 1:1 (<= 0.5% error!)
       const frontAspect = (u.plateW * sx) / (u.plateH * sy);
@@ -2398,32 +2431,40 @@
         u.topMat.needsUpdate = true;
         u.lastKey = key;
       }
-      u.frontMat.transparent = alpha < 0.99;
-      u.frontMat.opacity = alpha;
-      u.topMat.transparent = alpha < 0.99;
-      u.topMat.opacity = alpha;
+      if (u.frontMat.transparent !== isTrans) {
+        u.frontMat.transparent = isTrans;
+        u.frontMat.depthWrite = !isTrans;
+        u.frontMat.needsUpdate = true;
+      }
+      u.frontMat.opacity = isTrans ? alpha : 1;
+      if (u.topMat.transparent !== isTrans) {
+        u.topMat.transparent = isTrans;
+        u.topMat.depthWrite = !isTrans;
+        u.topMat.needsUpdate = true;
+      }
+      u.topMat.opacity = isTrans ? alpha : 1;
     }
 
-    /* ---------- Populate Close-up Scene (soft top glow strips, zero wireframes or stray floor squares!) ---------- */
+    /* ---------- Populate Close-up Scene (bold high-contrast K/V highlight bands on top!) ---------- */
     const closeupSlice = createSliceMesh(3.35, 0.92, 1.18, 0.085);
     closeupSlice.position.set(0, 0.92, 0);
     sceneCloseup.add(closeupSlice);
 
-    // Sleek glowing K and V highlight bars seated VISIBLY ON TOP of the close-up slice!
-    const kvLipGeo = new THREE.BoxGeometry(0.54, 0.036, 0.15);
-    const kLipMat = new THREE.MeshBasicMaterial({ color: 0xa2b6ff, transparent: true, opacity: 0 });
-    const vLipMat = new THREE.MeshBasicMaterial({ color: 0xf49bc6, transparent: true, opacity: 0 });
+    // Thick high-contrast K and V highlight bands seated visibly on top of the close-up slice
+    const kvLipGeo = new THREE.BoxGeometry(0.60, 0.068, 0.22);
+    const kLipMat = new THREE.MeshBasicMaterial({ color: 0x7ca0ff, toneMapped: false, transparent: true, opacity: 0 });
+    const vLipMat = new THREE.MeshBasicMaterial({ color: 0xff80bf, toneMapped: false, transparent: true, opacity: 0 });
     const kLip = new THREE.Mesh(kvLipGeo, kLipMat);
-    kLip.position.set(-1.26, 0.46 + 0.026, 0.28);
+    kLip.position.set(-1.26, 0.46 + 0.042, 0.22);
     const vLip = new THREE.Mesh(kvLipGeo, vLipMat);
-    vLip.position.set(1.26, 0.46 + 0.026, 0.28);
+    vLip.position.set(1.26, 0.46 + 0.042, 0.22);
     closeupSlice.add(kLip);
     closeupSlice.add(vLip);
 
     /* ---------- Populate Side-by-Side Comparison Pools (left + right) ---------- */
-    const leftLivePool = Array.from({ length: MAX_SLICES }, () => { const m = createSliceMesh(1, 1, 1, 0.065); m.visible = false; sceneLeft.add(m); return m; });
-    const rightLivePool = Array.from({ length: MAX_SLICES }, () => { const m = createSliceMesh(1, 1, 1, 0.065); m.visible = false; sceneRight.add(m); return m; });
-    const leftPilePool = Array.from({ length: 20 }, () => { const m = createSliceMesh(1, 1, 1, 0.055); m.visible = false; sceneLeft.add(m); return m; });
+    const leftLivePool = Array.from({ length: MAX_SLICES }, () => { const m = createSliceMesh(1, 1, 1, 0.045); m.visible = false; sceneLeft.add(m); return m; });
+    const rightLivePool = Array.from({ length: MAX_SLICES }, () => { const m = createSliceMesh(1, 1, 1, 0.045); m.visible = false; sceneRight.add(m); return m; });
+    const leftPilePool = Array.from({ length: 20 }, () => { const m = createSliceMesh(1, 1, 1, 0.036); m.visible = false; sceneLeft.add(m); return m; });
     // Faint empty slot plates preserve readable stack height when old notes lift off to the pile (no note copy!)
     const slotPlateGeo = new RoundedBoxGeometry(1, 0.88, 0.06, 1, 0.018);
     const slotPlateMat = new THREE.MeshStandardMaterial({ color: 0x9a8f80, transparent: true, opacity: 0.12, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.05, depthWrite: false });
@@ -2492,9 +2533,9 @@
     const modelPlateW = BOX_W - 0.32, modelPlateH = MODEL_H - 0.12;
     const modelPlate = new THREE.Mesh(
       new THREE.PlaneGeometry(modelPlateW, modelPlateH),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshBasicMaterial({
         map: makeLabelTexture('Model · 14 GB', FACE_PALETTE.dark.model, '#ffffff', modelPlateW, modelPlateH),
-        roughness: 0.94, metalness: 0, envMapIntensity: 0.06
+        toneMapped: false
       })
     );
     modelPlate.position.z = (BOX_D - 0.14) / 2 + 0.006;
@@ -2541,9 +2582,9 @@
     const sparePlateW = BOX_W * 0.68, sparePlateH = (SPARE_H - 0.04) * 0.84;
     const sparePlate = new THREE.Mesh(
       new THREE.PlaneGeometry(sparePlateW, sparePlateH),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshBasicMaterial({
         map: makeLabelTexture('~6 GB spare', FACE_PALETTE.dark.spare, '#ffffff', sparePlateW, sparePlateH),
-        roughness: 0.94, metalness: 0, envMapIntensity: 0.06
+        toneMapped: false
       })
     );
     sparePlate.position.z = (BOX_D - 0.16) / 2 + 0.006;
@@ -2556,19 +2597,21 @@
       const light = isLight();
       renderer.toneMappingExposure = light ? 1.0 : 1.05;
       [sceneCloseup, sceneLeft, sceneRight, sceneMemory].forEach(sc => {
-        sc.environmentIntensity = light ? 0.80 : 0.56;
+        sc.environmentIntensity = light ? 0.56 : 0.44;
         const u = sc.userData;
         u.hemi.color.setHex(light ? 0xffffff : 0xdce6ff);
         u.hemi.groundColor.setHex(light ? 0xbec7d8 : 0x3b445e);
-        u.hemi.intensity = light ? 0.72 : 0.62;
+        u.hemi.intensity = light ? 0.62 : 0.54;
         u.key.color.setHex(0xffffff);
-        u.key.intensity = light ? 1.90 : 2.05;
+        u.key.intensity = light ? 1.55 : 1.65;
         u.rim.color.setHex(light ? 0xcad8ff : 0xb9c8ff);
-        u.rim.intensity = light ? 0.62 : 0.78;
+        u.rim.intensity = light ? 0.55 : 0.68;
         u.floor.material.opacity = light ? 0.18 : 0.36;
         u.floorBase.material.map = light ? floorTexLight : floorTexDark;
         u.floorBase.material.needsUpdate = true;
       });
+      kLipMat.color.setHex(light ? 0x1e3a9a : 0x7ca0ff);
+      vLipMat.color.setHex(light ? 0x8a1855 : 0xff80bf);
       gpuFrameMat.color.setHex(light ? 0x64748b : 0x9aa6bf);
       glassMat.color.setHex(light ? 0x64748b : 0xcbd8eb);
       glassMat.opacity = light ? 0.08 : 0.07;
@@ -2744,15 +2787,14 @@
             m.position.set(x, y, z);
             m.rotation.set(0, lerp(0, slot.ry, fp), lerp(0, slot.rz, fp));
             m.scale.set(sx, sy, sz);
-            const fKind = fp >= 0.80 ? 'waste' : 'made';
-            const fAlpha = fp >= 0.80 ? lerp(0.95, 0.88, (fp - 0.80) / 0.20) : 1.0;
-            styleSlice(m, entry.word, fKind, 0, 0, 0, lightMode, fAlpha, sx, sy, sz);
+            const fKind = fp >= 0.98 ? 'waste' : 'made';
+            styleSlice(m, entry.word, fKind, 0, 0, 0, lightMode, 1, sx, sy, sz);
           } else {
             m.userData.isFlying = false;
             m.position.set(slot.x, slot.y, slot.z);
             m.rotation.set(0, slot.ry, slot.rz);
             m.scale.set(cfg.pileW, cfg.pileH, cfg.pileD);
-            styleSlice(m, entry.word, 'waste', 0, 0, 0, lightMode, 0.88, cfg.pileW, cfg.pileH, cfg.pileD);
+            styleSlice(m, entry.word, 'waste', 0, 0, 0, lightMode, 1, cfg.pileW, cfg.pileH, cfg.pileD);
           }
         }
       }
@@ -2932,7 +2974,14 @@
       elFromTagRight.hidden = !(isComp && state.with.flying);
       elRiseLeft.hidden = !(isComp && state.without.risingWord);
       elRiseRight.hidden = !(isComp && state.with.risingWord);
-      elDropLineSvg.hidden = !(isComp && state.without.flying);
+      // SVG elements do not support the HTMLElement .hidden property — use toggleAttribute('hidden', ...)
+      const showLeftDrop = isComp && Boolean(state.without.flying);
+      const showRightDrop = isComp && Boolean(state.with.flying);
+      elDropLineSvg.toggleAttribute('hidden', !(showLeftDrop || showRightDrop));
+      elDropLinePath.toggleAttribute('hidden', !showLeftDrop);
+      elDropLineDot.toggleAttribute('hidden', !showLeftDrop);
+      elDropLinePathRight.toggleAttribute('hidden', !showRightDrop);
+      elDropLineDotRight.toggleAttribute('hidden', !showRightDrop);
 
       // Re-sync canvas size if metaStrip toggled visibility
       const r = elStageWrap.getBoundingClientRect();
@@ -2995,7 +3044,7 @@
         elSegModel.style.width = `${(modelGBCounted / GPU_TOTAL_GB) * 100}%`;
         elSegUsers.style.width = `${(shownUsers * GPU_USER_GB / GPU_TOTAL_GB) * 100}%`;
         elSegSpare.style.width = allUsersIn ? `${(GPU_SPARE_GB / GPU_TOTAL_GB) * 100}%` : '0%';
-        setText(elMemDetail, `${GPU_TOTAL_GB} − ${GPU_MODEL_GB} = ${GPU_FREE_GB} GB left ÷ ${GPU_USER_GB} GB/chat = ${GPU_MAX_THEORETICAL} max (${GPU_USERS_SHOWN} users with ${GPU_SPARE_GB} GB spare). Each long chat: ${GPU_CHAT_PIECES.toLocaleString('en-US')} word pieces.`);
+        setText(elMemDetail, `${GPU_TOTAL_GB} − ${GPU_MODEL_GB} = ${GPU_FREE_GB} GB left ÷ about ${GPU_USER_GB} GB/chat = ${GPU_MAX_THEORETICAL} max (${GPU_USERS_SHOWN} users with ${GPU_SPARE_GB} GB spare). Each long chat: ${GPU_CHAT_PIECES.toLocaleString('en-US')} word pieces.`);
 
         // Render whole 3D graphics card cleanly into its unobstructed sub-viewport (ABOVE text card on phones, LEFT of card on desktop!)
         let memVpLeft = 0, memVpBottom = 0, memVpW = stageW, memVpH = stageH;
@@ -3036,13 +3085,14 @@
         const ox = cfg.isNarrow ? 0.0 : 0.28;
         const oy = cfg.isNarrow ? 0.52 : 0.82;
 
-        // Fit each panel, then lock BOTH halves to the SAME camera distance so block scale matches!
+        // Fit each panel with capped min distance so 8s/10s/12s blocks stay sleek, then lock BOTH halves to same scale!
         const rightW = stageW - half;
-        const dL = fitCameraToObjects(camLeft, leftObjs, half / stageH, 0.045, ox, oy, 2.8);
-        const dR = fitCameraToObjects(camRight, rightObjs, rightW / stageH, 0.065, -ox, oy, 2.8);
-        const sharedDist = Math.max(dL, dR);
-        fitCameraToObjects(camLeft, leftObjs, half / stageH, 0.045, ox, oy, 2.8, sharedDist);
-        fitCameraToObjects(camRight, rightObjs, rightW / stageH, 0.065, -ox, oy, 2.8, sharedDist);
+        const minCompareDist = cfg.isNarrow ? 8.2 : 5.4;
+        const dL = fitCameraToObjects(camLeft, leftObjs, half / stageH, 0.045, ox, oy, minCompareDist);
+        const dR = fitCameraToObjects(camRight, rightObjs, rightW / stageH, 0.065, -ox, oy, minCompareDist);
+        const sharedDist = Math.max(dL, dR, minCompareDist);
+        fitCameraToObjects(camLeft, leftObjs, half / stageH, 0.045, ox, oy, minCompareDist, sharedDist);
+        fitCameraToObjects(camRight, rightObjs, rightW / stageH, 0.065, -ox, oy, minCompareDist, sharedDist);
 
         // Ensure right panel leaves crisp room for the slim teal Kept bracket + label WITHOUT overlapping any V cap!
         if (state.with.showKeptLabel && state.with.keptCount > 0) {
@@ -3093,7 +3143,10 @@
           }
         }
 
-        // Position "From <word>" drop-trail tags & thin drop line from the lit source word down to left flying note!
+        // Update playfield-relative SVG viewBox & draw dashed drop lines ending just above each "From" tag
+        const pfR = elPlayfield.getBoundingClientRect();
+        elDropLineSvg.setAttribute('viewBox', `0 0 ${Math.max(1, pfR.width).toFixed(0)} ${Math.max(1, pfR.height).toFixed(0)}`);
+
         if (state.without.flying && leftFlyMesh.visible) {
           const fb = projectObjectBounds(leftFlyMesh, camLeft, 0, half, stageH);
           if (fb) {
@@ -3103,22 +3156,23 @@
             elFromTagLeft.style.left = `${tagCx}px`;
             elFromTagLeft.style.top = `${tagBottom}px`;
 
-            // Thin drop line connecting bottom of lit source word in sentence bar to top of left flying note
             const srcEl = state.sourceMakingIdx >= 0 ? wordEls[state.sourceMakingIdx] : null;
             if (srcEl) {
-              const pfR = elPlayfield.getBoundingClientRect();
               const srR = srcEl.getBoundingClientRect();
-              const stR = elStageWrap.getBoundingClientRect();
+              const tagR = elFromTagLeft.getBoundingClientRect();
               const x1 = (srR.left + srR.right) / 2 - pfR.left;
               const y1 = srR.bottom - pfR.top + 1;
-              const x2 = (fb.left + fb.right) / 2 + (stR.left - pfR.left);
-              const y2 = Math.max(y1 + 6, fb.top + (stR.top - pfR.top) - 2);
+              const x2 = (tagR.left + tagR.right) / 2 - pfR.left;
+              const y2 = Math.max(y1 + 6, tagR.top - pfR.top - 4);
               const midY = y1 + (y2 - y1) * 0.45;
               elDropLinePath.setAttribute('d', `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`);
               elDropLineDot.setAttribute('cx', x2.toFixed(1));
               elDropLineDot.setAttribute('cy', y2.toFixed(1));
+              elDropLinePath.toggleAttribute('hidden', false);
+              elDropLineDot.toggleAttribute('hidden', false);
             } else {
-              elDropLineSvg.hidden = true;
+              elDropLinePath.toggleAttribute('hidden', true);
+              elDropLineDot.toggleAttribute('hidden', true);
             }
           }
         }
@@ -3128,6 +3182,25 @@
             setText(elFromTagRight, `From “${state.with.flying.word}”`);
             elFromTagRight.style.left = `${Math.round(clamp((fb.left + fb.right) / 2, half + 46, stageW - 46))}px`;
             elFromTagRight.style.top = `${Math.round(Math.max(26, fb.top - 9))}px`;
+
+            const rSrcEl = state.with.flying.slotIdx >= 0 ? wordEls[state.with.flying.slotIdx] : null;
+            if (rSrcEl) {
+              const srR = rSrcEl.getBoundingClientRect();
+              const tagR = elFromTagRight.getBoundingClientRect();
+              const x1 = (srR.left + srR.right) / 2 - pfR.left;
+              const y1 = srR.bottom - pfR.top + 1;
+              const x2 = (tagR.left + tagR.right) / 2 - pfR.left;
+              const y2 = Math.max(y1 + 6, tagR.top - pfR.top - 4);
+              const midY = y1 + (y2 - y1) * 0.45;
+              elDropLinePathRight.setAttribute('d', `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`);
+              elDropLineDotRight.setAttribute('cx', x2.toFixed(1));
+              elDropLineDotRight.setAttribute('cy', y2.toFixed(1));
+              elDropLinePathRight.toggleAttribute('hidden', false);
+              elDropLineDotRight.toggleAttribute('hidden', false);
+            } else {
+              elDropLinePathRight.toggleAttribute('hidden', true);
+              elDropLineDotRight.toggleAttribute('hidden', true);
+            }
           }
         }
 
@@ -3471,13 +3544,41 @@
         for (const f of rightFly) for (const r of rightRest) if (boxOverlap3D(f.box, r.box)) flyOverlap.push(`${f.name}x${r.name}`);
       }
 
-      // Check highlight strips stay within parent X/Z footprint AND protrude visibly ABOVE parent top face!
+      // Check highlight cues: close-up K/V top bands sit visibly ABOVE top face; compare K-end rim stays flush on front face (NO poking tab!)
       const glowOutOfBounds = [];
       const glowHiddenInside = [];
-      function checkHighlightStrip(grp, child, label) {
+      const glowProtrudesTop = [];
+      let flyingWasteCount = 0;
+      let opaqueSliceViolations = 0;
+      let readGlowBlueTint = false;
+
+      if (state.mode === 'compare') {
+        for (let i = 0; i < state.without.pile.length && i < leftPilePool.length; i++) {
+          const m = leftPilePool[i];
+          if (!m.visible) continue;
+          const entry = state.without.pile[i];
+          if (entry.flyP !== undefined && entry.flyP < 0.98 && m.userData.kind === 'waste') flyingWasteCount++;
+          if (m.userData.bodyMat.transparent || m.userData.bodyMat.opacity < 0.99) opaqueSliceViolations++;
+        }
+        for (const m of leftLivePool) {
+          if (!m.visible) continue;
+          if (m.userData.bodyMat.transparent || m.userData.bodyMat.opacity < 0.99) opaqueSliceViolations++;
+          if (state.phase === 'read' && m.userData.bodyMat.emissiveIntensity > 0.01 && m.userData.bodyMat.emissive.b > m.userData.bodyMat.emissive.r + 0.02) {
+            readGlowBlueTint = true;
+          }
+        }
+        for (const m of rightLivePool) {
+          if (!m.visible) continue;
+          if (m.userData.bodyMat.transparent || m.userData.bodyMat.opacity < 0.99) opaqueSliceViolations++;
+          if (state.phase === 'read' && m.userData.bodyMat.emissiveIntensity > 0.01 && m.userData.bodyMat.emissive.b > m.userData.bodyMat.emissive.r + 0.02) {
+            readGlowBlueTint = true;
+          }
+        }
+      }
+
+      function checkCloseupBand(grp, child, label) {
         if (!grp.visible || !child.visible) return;
-        const bodyMat = child.material;
-        if (bodyMat && bodyMat.opacity !== undefined && bodyMat.opacity <= 0.01) return;
+        if (child.material && child.material.opacity !== undefined && child.material.opacity <= 0.01) return;
         grp.updateWorldMatrix(true, true);
         const parentBox = new THREE.Box3().setFromObject(grp.userData.body);
         const childBox = new THREE.Box3().setFromObject(child);
@@ -3490,13 +3591,64 @@
           glowHiddenInside.push(label);
         }
       }
-      if (state.mode === 'closeup') {
-        checkHighlightStrip(closeupSlice, kLip, 'kLip');
-        checkHighlightStrip(closeupSlice, vLip, 'vLip');
-      } else if (state.mode === 'compare') {
-        for (let i = 0; i < leftLivePool.length; i++) checkHighlightStrip(leftLivePool[i], leftLivePool[i].userData.glowStrip, `leftGlow${i}`);
-        for (let i = 0; i < rightLivePool.length; i++) checkHighlightStrip(rightLivePool[i], rightLivePool[i].userData.glowStrip, `rightGlow${i}`);
+      function checkCompareRim(grp, child, label) {
+        if (!grp.visible || !child.visible) return;
+        if (child.material && child.material.opacity !== undefined && child.material.opacity <= 0.01) return;
+        grp.updateWorldMatrix(true, true);
+        const parentBox = new THREE.Box3().setFromObject(grp.userData.body);
+        const childBox = new THREE.Box3().setFromObject(child);
+        const eps = 0.01;
+        if (childBox.min.x < parentBox.min.x - eps || childBox.max.x > parentBox.max.x + eps ||
+            childBox.min.y < parentBox.min.y - eps || childBox.max.y > parentBox.max.y + eps) {
+          glowProtrudesTop.push(label);
+        }
+        if (childBox.max.z <= parentBox.max.z + 0.001) {
+          glowHiddenInside.push(label);
+        }
       }
+      if (state.mode === 'closeup') {
+        checkCloseupBand(closeupSlice, kLip, 'kLip');
+        checkCloseupBand(closeupSlice, vLip, 'vLip');
+      } else if (state.mode === 'compare') {
+        for (let i = 0; i < leftLivePool.length; i++) checkCompareRim(leftLivePool[i], leftLivePool[i].userData.glowStrip, `leftGlow${i}`);
+        for (let i = 0; i < rightLivePool.length; i++) checkCompareRim(rightLivePool[i], rightLivePool[i].userData.glowStrip, `rightGlow${i}`);
+      }
+
+      const svgShown = !elDropLineSvg.hasAttribute('hidden') && getComputedStyle(elDropLineSvg).display !== 'none';
+      const pfSnapR = elPlayfield.getBoundingClientRect();
+      const dropLineLeftVisible = svgShown && !elDropLinePath.hasAttribute('hidden') && getComputedStyle(elDropLinePath).display !== 'none';
+      const dropLineLeftLen = dropLineLeftVisible && elDropLinePath.getAttribute('d') ? elDropLinePath.getTotalLength() : 0;
+      const dropLineRightVisible = svgShown && !elDropLinePathRight.hasAttribute('hidden') && getComputedStyle(elDropLinePathRight).display !== 'none';
+      const dropLineRightLen = dropLineRightVisible && elDropLinePathRight.getAttribute('d') ? elDropLinePathRight.getTotalLength() : 0;
+      const leftEndY = dropLineLeftVisible ? parseFloat(elDropLineDot.getAttribute('cy')) : null;
+      const leftTagTop = !elFromTagLeft.hidden ? elFromTagLeft.getBoundingClientRect().top - pfSnapR.top : null;
+      const rightEndY = dropLineRightVisible ? parseFloat(elDropLineDotRight.getAttribute('cy')) : null;
+      const rightTagTop = !elFromTagRight.hidden ? elFromTagRight.getBoundingClientRect().top - pfSnapR.top : null;
+
+      // Project ground shadows (y = 0) of visible blocks in each compare panel to verify they stay inside their half
+      function projectGroundShadowBounds(objs, keyPos, cam, vpLeft, vpW, vpH) {
+        if (!keyPos || keyPos.y <= 0.1) return null;
+        let minX = Infinity, maxX = -Infinity;
+        for (const obj of objs) {
+          if (!obj || !obj.visible) continue;
+          const bx = new THREE.Box3().setFromObject(obj);
+          if (bx.isEmpty()) continue;
+          const xs = [bx.min.x, bx.max.x], ys = [Math.max(0, bx.min.y), Math.max(0, bx.max.y)], zs = [bx.min.z, bx.max.z];
+          for (const x of xs) for (const y of ys) for (const z of zs) {
+            const sx = x - y * (keyPos.x / keyPos.y);
+            const sz = z - y * (keyPos.z / keyPos.y);
+            _tmpVec.set(sx, 0, sz).project(cam);
+            const px = vpLeft + (_tmpVec.x * 0.5 + 0.5) * vpW;
+            if (px < minX) minX = px;
+            if (px > maxX) maxX = px;
+          }
+        }
+        return minX < maxX ? { left: minX, right: maxX } : null;
+      }
+      const shadowBounds = state.mode === 'compare' ? {
+        left: projectGroundShadowBounds(leftLivePool.concat(leftPilePool), sceneLeft.userData.key.position, camLeft, 0, half, stageH),
+        right: projectGroundShadowBounds(rightLivePool, sceneRight.userData.key.position, camRight, half, stageW - half, stageH)
+      } : null;
 
       // Projected memory model bounds & readout card box (stageWrap-relative CSS px)
       const stageR = elStageWrap.getBoundingClientRect();
@@ -3598,8 +3750,26 @@
         visibleNoteIds,
         flyOverlap,
         flyingSizeRatios,
+        flyingWasteCount,
+        opaqueSliceViolations,
+        readGlowBlueTint,
         glowOutOfBounds,
         glowHiddenInside,
+        glowProtrudesTop,
+        dropLine: {
+          left: dropLineLeftVisible,
+          leftLen: dropLineLeftLen,
+          leftEndY,
+          leftTagTop,
+          right: dropLineRightVisible,
+          rightLen: dropLineRightLen,
+          rightEndY,
+          rightTagTop
+        },
+        leftFlyActive: Boolean(state.mode === 'compare' && state.without.flying && leftFlyMesh.visible),
+        rightFlyActive: Boolean(state.mode === 'compare' && state.with.flying && rightFlyMesh.visible),
+        shadowBounds,
+        memoryFullAt: MEMORY_START + 5.40,
         keptLabelBox,
         rightVCapBoxes,
         memoryModelBounds,

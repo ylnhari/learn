@@ -310,11 +310,50 @@ def main() -> int:
                             for fo in snap.get("flyOverlap", []):
                                 errors.append(f"{tag}: flying/resting 3D overlap: {fo}")
 
-                            # Highlight strips stay within parent X/Z bounds AND sit visibly on top of parent mesh
+                            # Highlight cues: close-up bands visible on top; compare K-end rim flush with zero top protrusion
                             for gb in snap.get("glowOutOfBounds", []):
                                 errors.append(f"{tag}: glow strip outside block footprint: {gb}")
                             for gh in snap.get("glowHiddenInside", []):
                                 errors.append(f"{tag}: highlight strip buried inside block: {gh}")
+                            for gp in snap.get("glowProtrudesTop", []):
+                                errors.append(f"{tag}: compare read rim protrudes outside slice face: {gp}")
+
+                            # Waste grey colour synced to landing (never grey while mid-air)
+                            if snap.get("flyingWasteCount", 0) > 0:
+                                errors.append(f"{tag}: {snap['flyingWasteCount']} flying slice(s) turned waste grey before landing")
+
+                            # Solid slice shells must be opaque (prevents depth-sorting artifacts)
+                            if snap.get("opaqueSliceViolations", 0) > 0:
+                                errors.append(f"{tag}: {snap['opaqueSliceViolations']} slice shell(s) still transparent")
+
+                            # Read glow must stay neutral warm-gold/white (never blue tint on warm blocks)
+                            if snap.get("readGlowBlueTint"):
+                                errors.append(f"{tag}: read glow emissive has blue tint (washes warm blocks pink)")
+
+                            # Drop line SVG must be rendered (toggleAttribute('hidden') fix) with real length and end above From tag
+                            dl = snap.get("dropLine")
+                            if snap.get("leftFlyActive") and dl:
+                                if not dl["left"] or dl["leftLen"] <= 5.0:
+                                    errors.append(f"{tag}: #dropLineSvg left path hidden or zero-length during build flight")
+                                if dl.get("leftEndY") is not None and dl.get("leftTagTop") is not None and dl["leftEndY"] > dl["leftTagTop"] + 1.0:
+                                    errors.append(f"{tag}: left drop line crosses into From tag ({dl['leftEndY']:.1f} > {dl['leftTagTop']:.1f})")
+                            if snap.get("rightFlyActive") and dl:
+                                if not dl["right"] or dl["rightLen"] <= 5.0:
+                                    errors.append(f"{tag}: #dropLineSvg right path hidden or zero-length during build flight")
+                                if dl.get("rightEndY") is not None and dl.get("rightTagTop") is not None and dl["rightEndY"] > dl["rightTagTop"] + 1.0:
+                                    errors.append(f"{tag}: right drop line crosses into From tag ({dl['rightEndY']:.1f} > {dl['rightTagTop']:.1f})")
+
+                            # Compare-mode cast ground shadows must stay inside their own panel half (not cut off at the seam)
+                            sb = snap.get("shadowBounds")
+                            if snap["mode"] == "compare" and sb:
+                                for side in ("left", "right"):
+                                    sbox = sb.get(side)
+                                    panel = snap["panels"][side]
+                                    if sbox:
+                                        if sbox["left"] < panel["left"] - TOL_PX:
+                                            errors.append(f"{tag}: {side} ground shadow clips left ({sbox['left']:.1f} < {panel['left']})")
+                                        if sbox["right"] > panel["right"] + TOL_PX:
+                                            errors.append(f"{tag}: {side} ground shadow clips right ({sbox['right']:.1f} > {panel['right']})")
 
                             # Flying blocks must not balloon larger than 1.15x resting slice size
                             for fs in snap.get("flyingSizeRatios", []):
@@ -438,6 +477,12 @@ def main() -> int:
                                     errors.append(
                                         f"{tag}: spare slab/segment visible before all users complete "
                                         f"({snap['counters']['memoryUsers']}/{snap.get('memUsersTotal', 30)})"
+                                    )
+                                # Full 30/30 memory card must hold for at least ~2.5s before end
+                                mem_full_at = float(snap.get("memoryFullAt", duration))
+                                if duration - mem_full_at < 2.5:
+                                    errors.append(
+                                        f"{tag}: 30/30 memory hold too short ({duration - mem_full_at:.1f}s < 2.5s)"
                                     )
 
                         # Hidden site footer must be inert / non-focusable on this full-viewport page
