@@ -1428,13 +1428,17 @@
     getAllEvents(false).forEach(function (ev) {
       if (ev.date === day.isoDate) {
         var stH = parseTimeToH(ev.startTime);
-        var enH = parseTimeToH(ev.endTime) || (stH != null ? stH + 1.5 : null);
+        var enH = parseTimeToH(ev.endTime);
+        var timeLbl = stH != null
+          ? (fmtClock(stH) + (enH != null ? "–" + fmtClock(enH) : ""))
+          : "Event";
+        var effEnH = enH != null ? enH : (stH != null ? stH + 1.5 : null);
         timeline.push({
           kind: "event", eventId: ev.id,
-          time: ev.startTime ? (ev.startTime + (ev.endTime ? "–" + ev.endTime : "")) : "Event",
+          time: timeLbl,
           title: ev.title,
           sub: (ev.venue ? ev.venue + " · " : "") + (ev.category || "Event") + (ev.costPerPerson ? " · " + inr(ev.costPerPerson) + "/person" : ""),
-          workWarn: stH != null && enH != null ? overlapsWorkHours(stH, enH) : false,
+          workWarn: stH != null && effEnH != null ? overlapsWorkHours(stH, effEnH) : false,
           q: ev.q || (ev.venue ? ev.venue + ", " + (ev.area || "Goa") : ev.title)
         });
       }
@@ -1442,7 +1446,10 @@
 
     var waypoints = [];
     beforeSights.forEach(function (m) { waypoints.push(m.s.q); });
+    customStops.filter(function (st) { return st.at === "before"; }).forEach(function (cs) { waypoints.push(cs.q || cs.name); });
     routeEvents.forEach(function (ev) { waypoints.push(ev.q); });
+    afterSights.forEach(function (m) { waypoints.push(m.s.q); });
+    customStops.filter(function (st) { return st.at === "after"; }).forEach(function (cs) { waypoints.push(cs.q || cs.name); });
     arrGoaIds.forEach(function (id) { var it = getGoaItemById(id); if (it) waypoints.push(it.q); });
     if (!waypoints.length && leg.via && leg.via.length) waypoints = leg.via.slice();
 
@@ -1527,15 +1534,26 @@
     getAllEvents(false).forEach(function (ev) {
       if (ev.date === day.isoDate && (gDay.items || []).indexOf(ev.id) < 0) {
         var stH = parseTimeToH(ev.startTime);
-        var enH = parseTimeToH(ev.endTime) || (stH != null ? stH + 1.5 : null);
+        var enH = parseTimeToH(ev.endTime);
+        var effEnH = enH != null ? enH : (stH != null ? stH + 1.5 : null);
+        var evTimeLbl = stH != null
+          ? (fmtClock(stH) + (enH != null ? "–" + fmtClock(enH) : ""))
+          : "Event";
         rows.push({
           id: ev.id, isEvent: true,
           item: { id: ev.id, n: ev.title, loc: ev.venue || ev.area || "Goa", q: ev.q || ev.venue || ev.title, hrs: ev.category || "Event", kind: "event" },
-          time: ev.startTime ? (ev.startTime + (ev.endTime ? "–" + ev.endTime : "")) : "Event",
-          stH: stH, enH: enH, durMin: 90, freeNote: ev.costPerPerson ? inr(ev.costPerPerson) + "/person" : "",
-          warn: "", workWarn: stH != null && enH != null ? overlapsWorkHours(stH, enH) : false, xferLabel: ""
+          time: evTimeLbl,
+          stH: stH, enH: effEnH, durMin: 90, freeNote: ev.costPerPerson ? inr(ev.costPerPerson) + "/person" : "",
+          warn: "", workWarn: stH != null && effEnH != null ? overlapsWorkHours(stH, effEnH) : false, xferLabel: ""
         });
       }
+    });
+
+    // Sort timed rows chronologically when events/custom stops are present
+    rows.sort(function (a, b) {
+      var ta = a.stH != null ? a.stH : 99;
+      var tb = b.stH != null ? b.stH : 99;
+      return ta - tb;
     });
 
     var objs = rows.map(function (r) { return r.item; });
@@ -1558,7 +1576,6 @@
 
     var lines = [];
     var notes = [];
-    var fuelNeedsInput = false;
     var evInfo = null;
     var fuelInfo = null;
 
@@ -1683,7 +1700,7 @@
     });
 
     return {
-      totalKm: totalKm, evInfo: evInfo, fuelInfo: fuelInfo, fuelNeedsInput: fuelNeedsInput,
+      totalKm: totalKm, evInfo: evInfo, fuelInfo: fuelInfo,
       lines: lines, notes: notes, dayStayCosts: dayStayCosts, peakNightsCount: peakNightsCount,
       totLo: lines.reduce(function (s, l) { return s + l.lo; }, 0),
       totHi: lines.reduce(function (s, l) { return s + l.hi; }, 0)
@@ -1844,7 +1861,10 @@
       var activeLegSet = {};
       sched.days.forEach(function (d) { if (d.type === "drive") activeLegSet[d.leg.id] = d.dayNum; });
       D.routes.forEach(function (r) {
-        r.goLegs.concat(r.backLegs).forEach(function (lid) {
+        var rLids = r.goLegs.slice();
+        r.goLegs.forEach(function (lid) { if (r.altGoLegs && r.altGoLegs[lid]) rLids.push(r.altGoLegs[lid]); });
+        rLids = rLids.concat(r.backLegs);
+        rLids.forEach(function (lid) {
           getLegFoodStops(lid, true).forEach(function (fs) {
             var hay = (fs.name + " " + (fs.food || "")).toLowerCase();
             if (hay.indexOf(q) < 0) return;
@@ -2450,8 +2470,8 @@
             '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
               (isEditing(editKey)
                 ? '<button type="button" class="btn-icon" data-edit-charger="' + esc(c.id) + '" title="Edit charger" aria-label="Edit charger">✎</button>' +
-                  '<button type="button" class="btn-icon" data-move-charger="' + esc(c.id) + '" data-move-leg="' + esc(leg.id) + '" data-move-dir="-1" title="Move earlier" aria-label="Move earlier"' + (i === 0 ? " disabled" : "") + '>←</button>' +
-                  '<button type="button" class="btn-icon" data-move-charger="' + esc(c.id) + '" data-move-leg="' + esc(leg.id) + '" data-move-dir="1" title="Move later" aria-label="Move later"' + (i === shown.length - 1 ? " disabled" : "") + '>→</button>'
+                  '<button type="button" class="btn-icon" data-move-charger="' + esc(c.id) + '" data-move-leg="' + esc(leg.id) + '" data-swap-id="' + esc(i > 0 ? shown[i - 1].c.id : "") + '" title="Move earlier" aria-label="Move earlier"' + (i === 0 ? " disabled" : "") + '>←</button>' +
+                  '<button type="button" class="btn-icon" data-move-charger="' + esc(c.id) + '" data-move-leg="' + esc(leg.id) + '" data-swap-id="' + esc(i < shown.length - 1 ? shown[i + 1].c.id : "") + '" title="Move later" aria-label="Move later"' + (i === shown.length - 1 ? " disabled" : "") + '>→</button>'
                 : '') +
               hideBtn(c) +
             '</div>' +
@@ -2471,7 +2491,7 @@
 
     var mList = '<div class="ch-mobile-list">' +
       (interactive ? '<p class="ch-mobile-hint">Tick <b>Use</b> on a charger to add it as a stop in your day plan.</p>' : '') +
-      mShown.map(function (x) {
+      mShown.map(function (x, mi) {
       var c = x.c, e = x.e, tier = kwTier(c), isClosed = c.status === "closed";
       var mode = (!isClosed && !c.hidden) ? picks[c.id] : null, isSel = !!mode;
       var st = chargerStatus(c);
@@ -2496,8 +2516,12 @@
         (c.note ? '<div class="cs-note">' + esc(c.note) + '</div>' : '') +
         (interactive && isSel ? '<div class="cs-dur"><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="meal" aria-pressed="' + (mode === "meal") + '">' + D.mealChargeMin + 'm meal</button><button type="button" data-ch-dur-leg="' + leg.id + '" data-ch-dur-id="' + c.id + '" data-ch-dur="topup" aria-pressed="' + (mode === "topup") + '">' + D.topupMin + 'm top-up</button></div>' : '') +
         '<div class="ch-mrow-foot">' +
-          '<div style="display:flex;gap:4px">' +
-            (isEditing(editKey) ? '<button type="button" class="btn-icon" data-edit-charger="' + esc(c.id) + '" aria-label="Edit charger">✎</button>' : '') +
+          '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
+            (isEditing(editKey)
+              ? '<button type="button" class="btn-icon" data-edit-charger="' + esc(c.id) + '" aria-label="Edit charger">✎</button>' +
+                '<button type="button" class="btn-icon" data-move-charger="' + esc(c.id) + '" data-move-leg="' + esc(leg.id) + '" data-swap-id="' + esc(mi > 0 ? mShown[mi - 1].c.id : "") + '" aria-label="Move earlier"' + (mi === 0 ? " disabled" : "") + '>↑</button>' +
+                '<button type="button" class="btn-icon" data-move-charger="' + esc(c.id) + '" data-move-leg="' + esc(leg.id) + '" data-swap-id="' + esc(mi < mShown.length - 1 ? mShown[mi + 1].c.id : "") + '" aria-label="Move later"' + (mi === mShown.length - 1 ? " disabled" : "") + '>↓</button>'
+              : '') +
             hideBtn(c) +
           '</div>' +
           '<a class="gmaps-btn alt" href="' + gmapsSearch(c.q) + '" target="_blank" rel="noopener">Maps ↗</a>' +
@@ -2561,9 +2585,9 @@
     );
 
     var tabs = '<div class="view-tabs" role="tablist">' +
-      '<button type="button" class="chip" role="tab" data-route-tab="picker" aria-pressed="' + (tab === "picker") + '">Compare &amp; Pick Route</button>' +
-      '<button type="button" class="chip" role="tab" id="tab-all-chargers" data-route-tab="all-chargers" aria-pressed="' + (tab === "all-chargers") + '">' + (isEV() ? "All Chargers Reference" : "Food & Break Stops") + '</button>' +
-      (isEV() ? '<button type="button" class="chip" role="tab" data-route-tab="apps" aria-pressed="' + (tab === "apps") + '">Apps &amp; Basics</button>' : '') +
+      '<button type="button" class="chip" role="tab" data-route-tab="picker" aria-pressed="' + (tab === "picker") + '"><span class="lbl-full">Compare &amp; Pick Route</span><span class="lbl-short">Compare</span></button>' +
+      '<button type="button" class="chip" role="tab" id="tab-all-chargers" data-route-tab="all-chargers" aria-pressed="' + (tab === "all-chargers") + '">' + (isEV() ? '<span class="lbl-full">All Chargers Reference</span><span class="lbl-short">Chargers</span>' : '<span class="lbl-full">Food &amp; Break Stops</span><span class="lbl-short">Stops</span>') + '</button>' +
+      (isEV() ? '<button type="button" class="chip" role="tab" data-route-tab="apps" aria-pressed="' + (tab === "apps") + '"><span class="lbl-full">Apps &amp; Basics</span><span class="lbl-short">Basics</span></button>' : '') +
     '</div>';
 
     var content = "";
@@ -2625,10 +2649,10 @@
         var focusedRoute = ui.routeChargersId && ROUTE_BY_ID[ui.routeChargersId] ? ROUTE_BY_ID[ui.routeChargersId] : null;
         var chDir = ui.chargerDir === "back" ? "back" : "go";
         var routeNavBar = '<nav class="route-charger-nav" aria-label="Chargers by route">' +
-          '<span class="route-charger-nav-lbl">Chargers by route</span>' +
-          '<a class="chip' + (!focusedRoute ? " active" : "") + '" href="#all-chargers" data-open-all-chargers>All routes</a>' +
+          '<span class="route-charger-nav-lbl">Route</span>' +
+          '<a class="chip' + (!focusedRoute ? " active" : "") + '" href="#all-chargers" data-open-all-chargers>All</a>' +
           D.routes.map(function (r) {
-            return '<a class="chip' + (focusedRoute && focusedRoute.id === r.id ? " active" : "") + '" href="#chargers-' + esc(r.id) + '" data-open-route-chargers="' + esc(r.id) + '">' + esc(r.name) + '</a>';
+            return '<a class="chip' + (focusedRoute && focusedRoute.id === r.id ? " active" : "") + '" href="#chargers-' + esc(r.id) + '" data-open-route-chargers="' + esc(r.id) + '" title="' + esc(r.name) + '" aria-label="' + esc(r.name) + ' chargers">' + esc(r.short) + '</a>';
           }).join("") +
         '</nav>';
         var dirToggle = '<div class="dir-toggle" role="group" aria-label="Which direction to show">' +
@@ -2741,7 +2765,7 @@
   /* ── VIEW 3: DAY-BY-DAY PLAN ── */
   function timeOptions(selected) {
     var out = "";
-    for (var h = 4; h <= 16; h += 0.5) {
+    for (var h = 0; h <= 23.5; h += 0.5) {
       out += '<option value="' + h + '"' + (Math.abs(h - selected) < 0.01 ? " selected" : "") + '>' + fmtClock(h) + '</option>';
     }
     return out;
@@ -2878,6 +2902,30 @@
               '</div>' +
             '</div>' +
 
+            (day.nightType === "goa"
+              ? (function () {
+                  var arrIds = state.arrivalGoaItems[leg.id] || [];
+                  var allGoaPool = getAllPlaces(false).filter(function (p) { return p.a === "N" || p.a === "S"; })
+                    .concat(getAllRestaurants(false));
+                  var arrOpts = allGoaPool.filter(function (x) { return arrIds.indexOf(x.id) < 0; })
+                    .map(function (x) { return '<option value="' + esc(x.id) + '">' + esc((x.a === "N" ? "N · " : "S · ") + x.n) + '</option>'; }).join("");
+                  return '<div class="sub-box" style="margin-top:12px"><h4>Arrival evening in Goa</h4>' +
+                    (arrIds.length
+                      ? '<div class="check-list" style="margin-bottom:8px">' + arrIds.map(function (aid) {
+                          var ait = getGoaItemById(aid);
+                          if (!ait) return "";
+                          return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)">' +
+                            '<span style="font-size:13px"><b>' + esc(ait.n) + '</b> <small style="color:var(--muted)">' + esc(ait.loc || "") + '</small></span>' +
+                            '<div style="display:flex;gap:4px"><a class="gmaps-btn alt" href="' + gmapsSearch(ait.q || ait.n) + '" target="_blank" rel="noopener">Maps ↗</a>' +
+                            '<button type="button" class="btn-icon" data-rm-arr-item="' + esc(leg.id) + '" data-item-id="' + esc(aid) + '" aria-label="Remove">×</button></div></div>';
+                        }).join("") + '</div>'
+                      : '<p style="font-size:12.5px;color:var(--muted);margin-bottom:8px">Optional: add a beach, viewpoint, or restaurant for the evening you arrive in Goa.</p>') +
+                    '<select data-add-arr-item="' + esc(leg.id) + '" aria-label="Add arrival evening stop" style="width:100%;min-height:44px;padding:6px 32px 6px 12px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface)">' +
+                      '<option value="">+ Add Goa beach, sight or restaurant…</option>' + arrOpts + '</select>' +
+                  '</div>';
+                })()
+              : '') +
+
             '<details class="acc" style="margin-top:12px" data-acc-key="stops-' + leg.id + '"' + (ui.openAccKeys["stops-" + leg.id] ? " open" : "") + '>' +
               '<summary><span>' + (isEV() ? "Change chargers (" + stopCount + " selected)" : "Change food &amp; break stops (" + stopCount + " selected)") + '</span><small>km order</small></summary>' +
               '<div class="acc-body">' + (isEV() ? renderChargerPicker(leg, "p", true, false) : renderFoodStopPicker(leg)) + '</div>' +
@@ -2917,23 +2965,28 @@
             '<div class="tl-box">' +
               '<div class="tl-head"><h4>Estimated Goa timeline</h4><span style="font-size:11.5px;color:var(--muted)">' + (gDay.manualOrder ? "Custom manual order" : "Auto-ordered by time of day") + '</span></div>' +
               (gTl.rows.length
-                ? '<ul class="tl-list">' + gTl.rows.map(function (r, rIdx) {
-                    var x = r.item;
-                    var canMove = !r.isCustomStop && !r.isEvent;
-                    return '<li class="tl-item"><span class="tl-time">' + esc(r.time) + '</span>' +
-                      '<div class="tl-body"><b>' + esc(x.n) + '</b><div class="tl-sub">' + esc(x.loc || "") + (r.durMin ? " · ~" + r.durMin + "m" : "") + (r.xferLabel ? " · " + esc(r.xferLabel) : "") + (x.hrs ? " · " + esc(x.hrs) : "") + (r.freeNote ? " · " + esc(r.freeNote) : "") + (x.ord ? " · Try: " + esc(x.ord) : "") + '</div>' +
-                        (r.warn ? '<div><span class="tl-warn">⚠ ' + esc(r.warn) + '</span></div>' : '') +
-                        (r.workWarn ? '<div><span class="tl-work-warn">🕒 Overlaps work hours</span></div>' : '') +
-                      '</div>' +
-                      '<div class="tl-acts">' +
-                        (canMove ? '<button type="button" class="btn-icon" data-gday-move="' + day.goaIdx + '" data-item-id="' + esc(r.id) + '" data-dir="-1" aria-label="Move up"' + (rIdx === 0 ? " disabled" : "") + '>↑</button>' +
-                                   '<button type="button" class="btn-icon" data-gday-move="' + day.goaIdx + '" data-item-id="' + esc(r.id) + '" data-dir="1" aria-label="Move down"' + (rIdx === gTl.rows.length - 1 ? " disabled" : "") + '>↓</button>' : '') +
-                        '<a class="gmaps-btn alt" href="' + gmapsSearch(x.q) + '" target="_blank" rel="noopener">Maps ↗</a>' +
-                        (r.isCustomStop
-                          ? '<button type="button" class="btn-icon" data-rm-custom-stop="' + esc(day.dayKey) + '" data-stop-id="' + esc(r.id) + '" aria-label="Remove">×</button>'
-                          : (!r.isEvent ? '<button type="button" class="btn-icon" data-rm-gday-item="' + day.goaIdx + '" data-item-id="' + esc(r.id) + '" aria-label="Remove">×</button>' : '')) +
-                      '</div></li>';
-                  }).join("") + '</ul>'
+                ? (function () {
+                    var movableCount = gTl.rows.filter(function (row) { return !row.isCustomStop && !row.isEvent; }).length;
+                    var movableIdx = 0;
+                    return '<ul class="tl-list">' + gTl.rows.map(function (r) {
+                      var x = r.item;
+                      var canMove = !r.isCustomStop && !r.isEvent;
+                      var mi = canMove ? movableIdx++ : -1;
+                      return '<li class="tl-item"><span class="tl-time">' + esc(r.time) + '</span>' +
+                        '<div class="tl-body"><b>' + esc(x.n) + '</b><div class="tl-sub">' + esc(x.loc || "") + (r.durMin ? " · ~" + r.durMin + "m" : "") + (r.xferLabel ? " · " + esc(r.xferLabel) : "") + (x.hrs ? " · " + esc(x.hrs) : "") + (r.freeNote ? " · " + esc(r.freeNote) : "") + (x.ord ? " · Try: " + esc(x.ord) : "") + '</div>' +
+                          (r.warn ? '<div><span class="tl-warn">⚠ ' + esc(r.warn) + '</span></div>' : '') +
+                          (r.workWarn ? '<div><span class="tl-work-warn">🕒 Overlaps work hours</span></div>' : '') +
+                        '</div>' +
+                        '<div class="tl-acts">' +
+                          (canMove ? '<button type="button" class="btn-icon" data-gday-move="' + day.goaIdx + '" data-item-id="' + esc(r.id) + '" data-dir="-1" aria-label="Move up"' + (mi === 0 ? " disabled" : "") + '>↑</button>' +
+                                     '<button type="button" class="btn-icon" data-gday-move="' + day.goaIdx + '" data-item-id="' + esc(r.id) + '" data-dir="1" aria-label="Move down"' + (mi === movableCount - 1 ? " disabled" : "") + '>↓</button>' : '') +
+                          '<a class="gmaps-btn alt" href="' + gmapsSearch(x.q) + '" target="_blank" rel="noopener">Maps ↗</a>' +
+                          (r.isCustomStop
+                            ? '<button type="button" class="btn-icon" data-rm-custom-stop="' + esc(day.dayKey) + '" data-stop-id="' + esc(r.id) + '" aria-label="Remove">×</button>'
+                            : (!r.isEvent ? '<button type="button" class="btn-icon" data-rm-gday-item="' + day.goaIdx + '" data-item-id="' + esc(r.id) + '" aria-label="Remove">×</button>' : '')) +
+                        '</div></li>';
+                    }).join("") + '</ul>';
+                  })()
                 : '<div class="empty-state" style="padding:18px"><p>No stops added yet. Add spots from Places &amp; Sights or Restaurants, or tap "+ Add custom stop".</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" data-nav-view="places">Browse Places</button><button type="button" class="btn btn-ghost btn-sm" data-nav-view="restaurants">Browse Restaurants</button></div></div>') +
               (gTl.routeLinks ? '<div class="gmaps-row">' + gTl.routeLinks.urls.map(function (u, i) {
                 var lbl = gTl.routeLinks.urls.length > 1
@@ -3019,8 +3072,10 @@
 
     var grid = visible.length
       ? '<div class="cards-grid">' + visible.map(function (f, i) {
-          var addSel = sched.goaDaysCount > 0 && !f.hidden
+          var arrLegsF = sched.days.filter(function (d) { return d.type === "drive" && d.nightType === "goa"; });
+          var addSel = (sched.goaDaysCount > 0 || arrLegsF.length > 0) && !f.hidden
             ? '<select class="quick-add-sel" data-quick-add="' + esc(f.id) + '" aria-label="Add to a Goa day"><option value="">+ Add to day</option>' +
+                arrLegsF.map(function (d) { return '<option value="arr:' + esc(d.leg.id) + '">Arrival eve (Day ' + d.dayNum + ')</option>'; }).join("") +
                 goaDayOptionsHtml(sched) + '</select>'
             : '';
           return '<article class="item-card' + (f.hidden ? " is-hidden" : "") + (f.isCustom ? " is-custom" : "") + '" id="food-card-' + esc(f.id) + '">' +
@@ -3119,8 +3174,10 @@
     var grid = visible.length
       ? '<div class="cards-grid">' + visible.map(function (p, i) {
           var addSel = "";
-          if (!p.hidden && p.a !== "R" && sched.goaDaysCount > 0) {
+          var arrLegsP = sched.days.filter(function (d) { return d.type === "drive" && d.nightType === "goa"; });
+          if (!p.hidden && p.a !== "R" && (sched.goaDaysCount > 0 || arrLegsP.length > 0)) {
             addSel = '<select class="quick-add-sel" data-quick-add="' + esc(p.id) + '" aria-label="Add to a Goa day"><option value="">+ Add to day</option>' +
+              arrLegsP.map(function (d) { return '<option value="arr:' + esc(d.leg.id) + '">Arrival eve (Day ' + d.dayNum + ')</option>'; }).join("") +
               goaDayOptionsHtml(sched) + '</select>';
           } else if (!p.hidden && p.isRouteSight && p.routeId) {
             var inRoute = (state.legSights[p.routeId] || []).indexOf(p.id) >= 0;
@@ -3197,7 +3254,7 @@
         '<div class="empty-state">' +
           '<span class="tile-icon" style="--tile-bg:var(--berry-soft);--tile-color:var(--berry);width:56px;height:56px">' + ICONS.events + '</span>' +
           '<h3>No events added yet</h3>' +
-          '<p>Because event lineups, New Year’s Eve venues, timings, and rules change constantly, this section starts empty with zero invented listings. Add your own events — each one gets a Google Maps link, shows up on its matching day in your itinerary, and counts in your Budget if you add a cost.</p>' +
+          '<p>Because event lineups, New Year’s Eve venues, timings, and rules change constantly, this section starts empty with no sample events preloaded. Add your own events — each one gets a Google Maps link, shows up on its matching day in your itinerary, and counts in your Budget if you add a cost.</p>' +
           '<button type="button" class="btn btn-primary" data-open-add-event>+ Add your first event</button>' +
         '</div>' +
       '</div>';
@@ -3215,7 +3272,11 @@
             '<div class="item-card-top"><h3>' + esc(ev.title) + '</h3><span class="loc">' + esc(ev.date ? fmtDateShort(ev.date) : "Date tbd") + '</span></div>' +
             '<div class="item-card-tags">' +
               '<span class="pill berry">' + esc(ev.category || "Event") + '</span>' +
-              (ev.startTime ? '<span class="pill">' + esc(ev.startTime + (ev.endTime ? "–" + ev.endTime : "")) + '</span>' : '') +
+              (ev.startTime ? (function () {
+                var stH = parseTimeToH(ev.startTime), enH = parseTimeToH(ev.endTime);
+                var lbl = stH != null ? (fmtClock(stH) + (enH != null ? "–" + fmtClock(enH) : "")) : (ev.startTime + (ev.endTime ? "–" + ev.endTime : ""));
+                return '<span class="pill">' + esc(lbl) + '</span>';
+              })() : '') +
               (ev.hidden ? '<span class="pill bad">Hidden</span>' : '') +
             '</div>' +
             (ev.venue || ev.area ? '<p><strong>Where:</strong> ' + esc([ev.venue, ev.area].filter(Boolean).join(", ")) + '</p>' : '') +
@@ -3257,7 +3318,7 @@
     );
 
     var nightsHtml = '<h2 style="font-size:20px;margin-bottom:10px">Trip nights (' + nights.length + ')</h2>' +
-      '<div class="cards-grid" style="margin-bottom:24px">' + nights.map(function (n) {
+      '<div class="stay-nights-grid" style="margin-bottom:24px">' + nights.map(function (n) {
         var sc = n.sc;
         var priceTxt = !sc ? "—" : sc.unknown ? sc.note : (inr(sc.lo) + "–" + inr(sc.hi) + (sc.isPeak ? " (peak)" : ""));
         return '<article class="item-card" id="stay-night-' + n.idx + '">' +
@@ -3331,13 +3392,13 @@
       '<p class="cost-legend"><span class="cl-lo"></span>Low estimate <span class="cl-hi"></span>High estimate</p>' +
       '<ul class="cost-list">' + costs.lines.map(function (l) {
         return '<li class="cost-row">' +
-          '<div class="cost-row-top"><b>' + esc(l.label) + '</b><span class="cost-amt">' + (l.missingInput ? "Needs input" : (inr(l.lo) + (l.hi !== l.lo ? " – " + inr(l.hi) : ""))) + '</span></div>' +
+          '<div class="cost-row-top"><b>' + esc(l.label) + '</b><span class="cost-amt">' + inr(l.lo) + (l.hi !== l.lo ? "–" + inr(l.hi) : "") + '</span></div>' +
           '<div class="rbar-track"><div class="rbar-hi" style="width:' + (l.hi ? Math.max(2, (l.hi / maxHi) * 100).toFixed(1) : 0) + '%"></div>' +
             '<div class="rbar-lo" style="width:' + (l.lo ? Math.max(1, (l.lo / maxHi) * 100).toFixed(1) : 0) + '%"></div></div>' +
           '<div class="cost-basis">' + esc(l.basis) + '</div>' +
         '</li>';
       }).join("") +
-        '<li class="cost-row cost-total"><div class="cost-row-top"><b>Total estimate</b><span class="cost-amt">' + inr(costs.totLo) + ' – ' + inr(costs.totHi) + '</span></div>' +
+        '<li class="cost-row cost-total"><div class="cost-row-top"><b>Total estimate</b><span class="cost-amt">' + inr(costs.totLo) + '–' + inr(costs.totHi) + '</span></div>' +
           '<div class="cost-basis">' + inr(costs.totLo / state.people) + '–' + inr(costs.totHi / state.people) + ' per person · ' + plural(state.people, "traveller") + '</div></li>' +
       '</ul>' +
       costs.notes.map(function (n) { return '<div class="callout warn" style="margin-top:8px"><div>' + esc(n) + '</div></div>'; }).join("") +
@@ -3446,7 +3507,9 @@
 
   function renderLedgerView() {
     var entries = state.ledger || [];
-    var cats = isEV() ? LEDGER_CATS_EV : LEDGER_CATS_FUEL;
+    var baseCats = isEV() ? LEDGER_CATS_EV : LEDGER_CATS_FUEL;
+    var cats = baseCats.slice();
+    entries.forEach(function (en) { if (en.cat && cats.indexOf(en.cat) < 0) cats.push(en.cat); });
     var filtered = ui.ledgerFilter.cat === "all" ? entries : entries.filter(function (e) { return e.cat === ui.ledgerFilter.cat; });
     var total = entries.reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
     var byCat = {}, byDay = {};
@@ -3471,7 +3534,7 @@
         '<div class="empty-state">' +
           '<span class="tile-icon" style="--tile-bg:var(--surface-2);--tile-color:var(--ink);width:56px;height:56px">' + ICONS.ledger + '</span>' +
           '<h3>Your ledger is empty</h3>' +
-          '<p>Record tolls, ' + (isEV() ? "charging" : "fuel") + ', meals, stays, activities, or event tickets here. Charts appear automatically as soon as you add an entry. Everything stays private inside your browser.</p>' +
+          '<p>Record tolls, ' + (isEV() ? "charging" : "fuel") + ', meals, stays, activities, or event tickets here. Category and daily charts appear automatically as soon as you add an entry. Everything stays private inside your browser.</p>' +
           '<button type="button" class="btn btn-primary" data-open-add-ledger>+ Log your first expense</button>' +
         '</div>' +
       '</div>';
@@ -3530,7 +3593,7 @@
 
   /* ── Main Render ── */
   var renderSeq = 0;
-  function render() {
+  function render(skipSave) {
     renderSeq++;
     updateTopBar();
     var sched = buildSchedule();
@@ -3551,7 +3614,7 @@
     else html = renderHubView(sched, costs, summary);
 
     rootEl.innerHTML = html;
-    saveLocal(false);
+    if (!skipSave) saveLocal(false);
   }
 
   function rerenderPreserveFocus(sel) {
@@ -3584,7 +3647,7 @@
     lines.push("Routes: Going " + sched.goR.name + (sched.backR ? " | Returning " + sched.backR.name : ""));
     if (state.workEnabled) lines.push("Working hours: " + fmtClock(state.workStartH) + "–" + fmtClock(state.workEndH) + (state.workNote ? " (" + state.workNote + ")" : ""));
     lines.push("Data snapshot checked: " + LAST_CHECKED_FMT);
-    lines.push("Budget estimate: " + (costs.fuelNeedsInput ? "Fuel details needed (excl. fuel: " : "") + inr(costs.totLo) + " – " + inr(costs.totHi) + (costs.fuelNeedsInput ? ")" : ""));
+    lines.push("Budget estimate: " + inr(costs.totLo) + "–" + inr(costs.totHi));
     lines.push("");
 
     sched.days.forEach(function (d, idx) {
@@ -3637,7 +3700,7 @@
 
     lines.push("BUDGET BREAKDOWN");
     costs.lines.forEach(function (l) {
-      lines.push("  - " + l.label + ": " + (l.missingInput ? "Needs input" : (inr(l.lo) + " – " + inr(l.hi))) + " (" + l.basis + ")");
+      lines.push("  - " + l.label + ": " + inr(l.lo) + (l.hi !== l.lo ? "–" + inr(l.hi) : "") + " (" + l.basis + ")");
     });
 
     if ((state.ledger || []).length) {
@@ -3669,6 +3732,8 @@
         var tl = computeDriveTimeline(d);
         return '<section class="card"><div class="kicker">Day ' + d.dayNum + ' · ' + esc(fmtDate(d.date)) + ' · ' + (d.kind === "go" ? "Going" : "Return") + '</div>' +
           '<h2>' + esc(meta.title || d.leg.title) + '</h2><p class="muted">' + d.leg.km + ' km · ' + fmtDrive(d.leg.driveH) + ' driving</p>' +
+          (meta.note ? '<p><strong>Note:</strong> ' + esc(meta.note) + '</p>' : '') +
+          (isEV() && d.leg.gap ? '<div class="warn"><strong>EV gap:</strong> ' + esc(d.leg.gap) + '</div>' : '') +
           (isEV() ? tl.gapInfo.flagged.map(function (fg) { return '<div class="bad"><strong>Range warning (' + fg.km + ' km):</strong> ' + esc(fg.from) + ' → ' + esc(fg.to) + '</div>'; }).join("") : '') +
           (tl.ghatAfterDark ? '<div class="warn"><strong>Ghat after dark:</strong> est. exit ' + esc(fmtClock(tl.ghatEndT)) + '</div>' : '') +
           '<ul>' + tl.timeline.map(function (it) {
@@ -3678,7 +3743,9 @@
               (pAddr ? '<span class="paddr"> · ' + esc(pAddr) + '</span>' : '') +
               (it.q ? ' <a class="pmaps" href="' + gmapsSearch(it.q) + '" target="_blank" rel="noopener">Maps ↗</a>' : '') +
               '<br><small>' + esc(it.sub) + '</small>' +
-              (it.backup ? '<br><small><strong>Backup:</strong> ' + esc(it.backup) + '</small>' : '') + '</li>';
+              (it.backup ? '<br><small><strong>Backup:</strong> ' + esc(it.backup) + '</small>' : '') +
+              (it.warn ? '<br><small class="bad">Warning: ' + esc(it.warn) + '</small>' : '') +
+              (it.workWarn ? '<br><small class="warn">Overlaps work hours</small>' : '') + '</li>';
           }).join("") + '</ul>' +
           '<p>' + tl.routeLinks.urls.map(function (u, i) { var stxt = u.wpCount > 0 ? plural(u.wpCount, "stop") : "final stretch"; return '<a class="btn" href="' + u.url + '" target="_blank" rel="noopener">Route ' + (tl.routeLinks.urls.length > 1 ? (i + 1) + "/" + tl.routeLinks.urls.length : "") + ' (' + stxt + ') ↗</a>'; }).join(" ") + '</p>' +
           '<p class="stay"><strong>Stay:</strong> ' + esc(stayLine) + '</p></section>';
@@ -3686,31 +3753,58 @@
         var gDay = ensureGoaDay(d.goaIdx), gTl = computeGoaTimeline(d);
         return '<section class="card"><div class="kicker">Day ' + d.dayNum + ' · ' + esc(fmtDate(d.date)) + ' · Goa</div>' +
           '<h2>' + esc(meta.title || defaultDayTitle(d)) + '</h2>' +
+          (meta.note ? '<p><strong>Note:</strong> ' + esc(meta.note) + '</p>' : '') +
           (gTl.rows.length ? '<ul>' + gTl.rows.map(function (r) {
-            return '<li><strong>' + esc(r.time) + '</strong> — ' + esc(r.item.n) + ' (' + esc(r.item.loc || "") + ') <a class="pmaps" href="' + gmapsSearch(r.item.q) + '" target="_blank" rel="noopener">Maps ↗</a>' + (printPlace(r.item.q || r.item.n, !!r.item.n) ? '<span class="paddr"> · ' + esc(printPlace(r.item.q || r.item.n, !!r.item.n)) + '</span>' : '') + '</li>';
+            var rAddr = printPlace(r.item.q || r.item.n, !!r.item.n);
+            return '<li><strong>' + esc(r.time) + '</strong> — ' + esc(r.item.n) + ' (' + esc(r.item.loc || "") + ')' +
+              (rAddr ? '<span class="paddr"> · ' + esc(rAddr) + '</span>' : '') +
+              ' <a class="pmaps" href="' + gmapsSearch(r.item.q) + '" target="_blank" rel="noopener">Maps ↗</a>' +
+              (r.warn ? '<br><small class="bad">Warning: ' + esc(r.warn) + '</small>' : '') +
+              (r.workWarn ? '<br><small class="warn">Overlaps work hours</small>' : '') + '</li>';
           }).join("") + '</ul>' : '<p class="muted">Free day in Goa.</p>') +
-          (gTl.routeLinks ? '<p>' + gTl.routeLinks.urls.map(function (u, i) { return '<a class="btn" href="' + u.url + '" target="_blank" rel="noopener">Goa route ' + (i + 1) + ' ↗</a>'; }).join(" ") + '</p>' : '') +
+          (gTl.routeLinks ? '<p>' + gTl.routeLinks.urls.map(function (u, i) {
+            var gStxt = u.wpCount > 0 ? plural(u.wpCount, "stop") : "final stretch";
+            var gLbl = gTl.routeLinks.urls.length > 1 ? ("Goa route " + (i + 1) + "/" + gTl.routeLinks.urls.length + " (" + gStxt + ") ↗") : ("Goa route (" + gStxt + ") ↗");
+            return '<a class="btn" href="' + u.url + '" target="_blank" rel="noopener">' + gLbl + '</a>';
+          }).join(" ") + '</p>' : '') +
           '<p class="stay"><strong>Stay:</strong> ' + esc(stayLine) + '</p></section>';
       }
     }).join("");
 
     var evs = getAllEvents(false);
     var evHtml = evs.length ? '<section class="card"><h2>Events</h2><ul>' + evs.map(function (ev) {
-      return '<li><strong>' + esc(ev.title) + '</strong>' + (ev.date ? ' · ' + esc(fmtIsoLong(ev.date)) : '') + (ev.venue ? ' · ' + esc(ev.venue) : '') + ' <a class="pmaps" href="' + gmapsSearch(ev.q || ev.venue || ev.title) + '" target="_blank" rel="noopener">Maps ↗</a>' + (printPlace(ev.q || ev.venue || ev.title, !!ev.title) ? '<span class="paddr"> · ' + esc(printPlace(ev.q || ev.venue || ev.title, !!ev.title)) + '</span>' : '') + '</li>';
+      var stH = parseTimeToH(ev.startTime), enH = parseTimeToH(ev.endTime);
+      var evTime = stH != null ? (fmtClock(stH) + (enH != null ? "–" + fmtClock(enH) : "")) : "";
+      var evAddr = printPlace(ev.q || ev.venue || ev.title, !!ev.title);
+      return '<li><strong>' + esc(ev.title) + '</strong>' + (ev.date ? ' · ' + esc(fmtIsoLong(ev.date)) : '') + (evTime ? ' ' + esc(evTime) : '') + (ev.venue ? ' · ' + esc(ev.venue) : '') + ' <a class="pmaps" href="' + gmapsSearch(ev.q || ev.venue || ev.title) + '" target="_blank" rel="noopener">Maps ↗</a>' + (evAddr ? '<span class="paddr"> · ' + esc(evAddr) + '</span>' : '') + '</li>';
     }).join("") + '</ul></section>' : '';
 
-    var costHtml = '<section class="card"><h2>Estimated budget</h2><table>' + costs.lines.map(function (l) {
-      return '<tr><td>' + esc(l.label) + '<br><small>' + esc(l.basis) + '</small></td><td style="text-align:right;white-space:nowrap">' + (l.missingInput ? "Needs input" : (inr(l.lo) + " – " + inr(l.hi))) + '</td></tr>';
-    }).join("") + '<tr><td><strong>Total estimate</strong></td><td style="text-align:right"><strong>' + inr(costs.totLo) + ' – ' + inr(costs.totHi) + '</strong></td></tr></table></section>';
+    var cst = getAllCustomStays(false);
+    var staysHtml = cst.length ? '<section class="card"><h2>Saved stay options</h2><ul>' + cst.map(function (st) {
+      var stAddr = printPlace(st.q || st.name, !!st.name);
+      return '<li><strong>' + esc(st.name) + '</strong>' + (st.area ? ' (' + esc(st.area) + ')' : '') + (st.nightlyRate ? ' · ' + inr(st.nightlyRate) + '/night' : '') + (isEV() && st.has15A ? ' · 15A socket noted' : '') + (stAddr ? '<span class="paddr"> · ' + esc(stAddr) + '</span>' : '') + ' <a class="pmaps" href="' + gmapsSearch(st.q || st.name) + '" target="_blank" rel="noopener">Maps ↗</a>' + (st.note ? '<br><small>' + esc(st.note) + '</small>' : '') + '</li>';
+    }).join("") + '</ul></section>' : '';
+
+    var costNotesHtml = costs.notes.map(function (n) { return '<div class="warn">' + esc(n) + '</div>'; }).join("");
+    var costHtml = '<section class="card"><h2>Estimated budget</h2>' + costNotesHtml + '<table>' + costs.lines.map(function (l) {
+      return '<tr><td>' + esc(l.label) + '<br><small>' + esc(l.basis) + '</small></td><td style="text-align:right;white-space:nowrap">' + inr(l.lo) + (l.hi !== l.lo ? "–" + inr(l.hi) : "") + '</td></tr>';
+    }).join("") + '<tr><td><strong>Total estimate</strong></td><td style="text-align:right"><strong>' + inr(costs.totLo) + '–' + inr(costs.totHi) + '</strong></td></tr></table></section>';
 
     var led = state.ledger || [];
+    var ledSum = led.reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
     var ledHtml = led.length ? '<section class="card"><h2>Trip ledger (' + plural(led.length, "entry", "entries") + ')</h2><table>' + led.map(function (e) {
       return '<tr><td>' + esc(e.date ? fmtIsoDay(e.date) : "") + ' · ' + esc(e.cat) + ' — ' + esc(e.desc) + '</td><td style="text-align:right">' + inr(e.amount) + '</td></tr>';
-    }).join("") + '</table></section>' : '';
+    }).join("") + '<tr><td><strong>Total spent</strong></td><td style="text-align:right"><strong>' + inr(ledSum) + '</strong></td></tr></table></section>' : '';
+
+    var pSources = isEV() ? D.sources : D.sources.filter(function (s) { return !/statiq|jio-bp|ev auto/i.test(s.label); });
+    var pCaveats = isEV() ? D.caveats : D.caveats.filter(function (c) { return !/^charger uptime|^closed chargers/i.test(c); });
+    var srcHtml = '<section class="card"><h2>Sources &amp; caveats</h2><ul>' +
+      pCaveats.map(function (c) { return '<li>' + esc(String(c).replace("{PEAK_WINDOW}", PEAK_LABEL)) + '</li>'; }).join("") +
+      '</ul><p class="muted" style="margin-top:8px">Sources: ' + pSources.map(function (s) { return '<a href="' + s.url + '" target="_blank" rel="noopener">' + esc(s.label) + '</a>'; }).join(" · ") + '</p></section>';
 
     return '<h1>Bengaluru to Goa Road Trip Plan</h1>' +
       '<p class="muted">From ' + esc(fmtIsoLong(state.startDate)) + ' · ' + plural(sched.effectiveTotal, "day") + ' · ' + esc(VEHICLE_LABELS[state.vehicleType]) + ' · ' + plural(state.people, "traveller") + ' · Checked ' + esc(LAST_CHECKED_FMT) + '</p>' +
-      daysHtml + evHtml + costHtml + ledHtml;
+      daysHtml + evHtml + staysHtml + costHtml + ledHtml + srcHtml;
   }
 
   function buildDownloadHtml() {
@@ -3787,9 +3881,11 @@
   /* ── Accessible Modal System ── */
   var modalRoot = document.getElementById("modal-root");
   var modalSubmitHandler = null;
+  var lastModalTrigger = null;
 
   function openModal(title, bodyHtml, footHtml, onSubmit) {
     hideToast();
+    if (modalRoot.hidden) lastModalTrigger = document.activeElement;
     modalSubmitHandler = onSubmit || null;
     modalRoot.innerHTML = '<div class="modal-backdrop" data-modal-backdrop>' +
       '<div class="modal-sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
@@ -3808,6 +3904,10 @@
     modalRoot.hidden = true;
     modalRoot.innerHTML = "";
     modalSubmitHandler = null;
+    if (lastModalTrigger && typeof lastModalTrigger.focus === "function") {
+      try { lastModalTrigger.focus({ preventScroll: true }); } catch (e) {}
+    }
+    lastModalTrigger = null;
   }
 
   function openExportModal() {
@@ -4097,10 +4197,13 @@
   }
 
   function openAddFoodStopModal(legId) {
+    var effLeg = getEffectiveLeg(legId);
+    var legMaxKm = effLeg ? effLeg.km : 300;
+    var defKm = Math.round(legMaxKm / 2);
     openModal("Add road food / break stop",
       '<div class="form-grid-2">' +
         '<div class="field"><label>Stop name *</label><input type="text" name="name" required placeholder="e.g. Highway café or dhaba"></div>' +
-        '<div class="field"><label>Position on leg (km)</label><input type="number" name="km" min="0" value="150"></div>' +
+        '<div class="field"><label>Position on leg (km, 0–' + legMaxKm + ')</label><input type="number" name="km" min="0" max="' + legMaxKm + '" value="' + defKm + '"></div>' +
       '</div>' +
       '<div class="field"><label>Food / facility note</label><input type="text" name="food" placeholder="e.g. Breakfast, clean washrooms"></div>' +
       '<div class="field"><label>Google Maps query</label><input type="text" name="q"></div>' +
@@ -4110,8 +4213,10 @@
         var name = String(fd.get("name") || "").trim();
         if (!name) return;
         var id = uid("cfs");
+        var rawKm = Number(fd.get("km"));
+        var clampedKm = Number.isFinite(rawKm) ? Math.max(0, Math.min(legMaxKm, rawKm)) : defKm;
         state.customFoodStops.push({
-          id: id, legId: legId, name: name, km: Number(fd.get("km")) || 0,
+          id: id, legId: legId, name: name, km: clampedKm,
           food: String(fd.get("food") || "Food / break stop").trim(),
           q: String(fd.get("q") || "").trim() || name,
           washroom: fd.get("washroom") === "on", planned: false
@@ -4125,28 +4230,33 @@
 
   function openDayEditModal(dayKey, curTitle, legId) {
     var meta = state.dayMeta[dayKey] || {};
-    var legOv = legId ? (state.legOverrides[legId] || {}) : null;
+    var legOv = legId ? (state.legOverrides[legId] || null) : null;
     var baseLeg = legId ? D.legs[legId] : null;
     openModal("Edit day details",
       '<div class="field"><label>Custom day title</label><input type="text" name="title" value="' + esc(meta.title || curTitle || "") + '"></div>' +
       '<div class="field"><label>Day note</label><textarea name="note" placeholder="Reminders, reservations, timings…">' + esc(meta.note || "") + '</textarea></div>' +
       (baseLeg
         ? '<div class="form-grid-2">' +
-            '<div class="field"><label>Distance override (km)</label><input type="number" name="km" min="1" value="' + esc(legOv.km != null ? legOv.km : baseLeg.km) + '"></div>' +
-            '<div class="field"><label>Drive time override (hours)</label><input type="number" name="driveH" step="0.25" min="0.5" value="' + esc(legOv.driveH != null ? legOv.driveH : baseLeg.driveH) + '"></div>' +
-          '</div>'
+            '<div class="field"><label>Distance override (km)</label><input type="number" name="km" min="1" value="' + esc(legOv && legOv.km != null ? legOv.km : baseLeg.km) + '"></div>' +
+            '<div class="field"><label>Drive time override (hours)</label><input type="number" name="driveH" step="0.25" min="0.5" value="' + esc(legOv && legOv.driveH != null ? legOv.driveH : baseLeg.driveH) + '"></div>' +
+          '</div>' +
+          (legOv ? '<p style="font-size:12px;color:var(--muted)">Baseline: ' + baseLeg.km + ' km · ' + fmtDrive(baseLeg.driveH) + '</p>' : '')
         : ''),
+      (baseLeg && legOv ? '<button type="button" class="btn btn-ghost" style="margin-right:auto" data-reset-leg-override="' + esc(legId) + '">Reset km/time</button>' : '') +
       '<button type="button" class="btn btn-ghost" data-close-modal>Cancel</button><button type="submit" class="btn btn-primary">Save</button>',
       function (fd) {
         state.dayMeta[dayKey] = {
           title: String(fd.get("title") || "").trim(),
           note: String(fd.get("note") || "").trim()
         };
-        if (legId) {
-          state.legOverrides[legId] = {
-            km: Number(fd.get("km")) || baseLeg.km,
-            driveH: Number(fd.get("driveH")) || baseLeg.driveH
-          };
+        if (legId && baseLeg) {
+          var newKm = Number(fd.get("km")) || baseLeg.km;
+          var newH = Number(fd.get("driveH")) || baseLeg.driveH;
+          if (newKm !== baseLeg.km || Math.abs(newH - baseLeg.driveH) > 0.001) {
+            state.legOverrides[legId] = { km: newKm, driveH: newH };
+          } else {
+            delete state.legOverrides[legId];
+          }
         }
         closeModal(); render(); showToast("Day updated");
       }
@@ -4205,7 +4315,8 @@
 
   function openLedgerModal(editId) {
     var existing = editId ? (state.ledger || []).filter(function (e) { return e.id === editId; })[0] : null;
-    var cats = isEV() ? LEDGER_CATS_EV : LEDGER_CATS_FUEL;
+    var cats = (isEV() ? LEDGER_CATS_EV : LEDGER_CATS_FUEL).slice();
+    if (existing && existing.cat && cats.indexOf(existing.cat) < 0) cats.unshift(existing.cat);
     var e = existing || { date: state.startDate, cat: cats[0], desc: "", amount: "", paidBy: "", note: "" };
     openModal(existing ? "Edit expense" : "Log expense",
       '<div class="form-grid-2">' +
@@ -4311,6 +4422,7 @@
     }
   });
   searchClear.addEventListener("click", function () { searchInput.value = ""; renderSearchDropdown(); searchInput.focus(); });
+
   document.addEventListener("click", function (e) {
     if (!e.target.closest("#global-search-wrap") && !e.target.closest("#m-btn-search")) {
       searchResults.hidden = true;
@@ -4391,7 +4503,7 @@
     if (parsed.routeTab) ui.routeTab = parsed.routeTab;
     ui.routeChargersId = parsed.routeChargersId || null;
     if (parsed.openSetup) ui.setupOpen = true;
-    render();
+    render(true);
     if (ui.routeChargersId) scrollToFocusedFirstCharger();
   });
 
@@ -4610,6 +4722,21 @@
     }
 
     // Add/Edit/Hide/Delete/Move modals & actions
+    var rlo = el.closest("[data-reset-leg-override]");
+    if (rlo) {
+      delete state.legOverrides[rlo.getAttribute("data-reset-leg-override")];
+      closeModal(); render(); showToast("Reset to baseline km & drive time");
+      return;
+    }
+
+    var rmArr = el.closest("[data-rm-arr-item]");
+    if (rmArr) {
+      var alid = rmArr.getAttribute("data-rm-arr-item"), aitemid = rmArr.getAttribute("data-item-id");
+      state.arrivalGoaItems[alid] = (state.arrivalGoaItems[alid] || []).filter(function (x) { return x !== aitemid; });
+      rerenderPreserveFocus();
+      return;
+    }
+
     if (el.closest("[data-open-add-place]")) { openPlaceModal(null); return; }
     var ep = el.closest("[data-edit-place]"); if (ep) { openPlaceModal(ep.getAttribute("data-edit-place")); return; }
     var hp = el.closest("[data-hide-place]"); if (hp) { toggleHidden("hiddenPlaces", hp.getAttribute("data-hide-place"), hp.getAttribute("data-hide-name")); return; }
@@ -4671,10 +4798,13 @@
     var hc = el.closest("[data-hide-charger]"); if (hc) { toggleHidden("hiddenChargers", hc.getAttribute("data-hide-charger"), hc.getAttribute("data-hide-name")); return; }
     var dc = el.closest("[data-del-charger]"); if (dc) { state.customChargers = state.customChargers.filter(function (x) { return x.id !== dc.getAttribute("data-del-charger"); }); closeModal(); render(); showToast("Charger deleted"); return; }
     var mc = el.closest("[data-move-charger]"); if (mc) {
-      var mleg = mc.getAttribute("data-move-leg"), mid = mc.getAttribute("data-move-charger"), mdir = Number(mc.getAttribute("data-move-dir"));
-      var curC = getLegChargers(mleg, true).map(function (x) { return x.c.id; });
-      state.chargerOrder[mleg] = moveInArray(curC, mid, mdir);
-      rerenderPreserveFocus(); return;
+      var mleg = mc.getAttribute("data-move-leg"), mid = mc.getAttribute("data-move-charger"), swapCh = mc.getAttribute("data-swap-id");
+      if (swapCh) {
+        var curC = getLegChargers(mleg, true).map(function (x) { return x.c.id; });
+        state.chargerOrder[mleg] = swapInOrder(curC, state.chargerOrder[mleg], mid, swapCh);
+        rerenderPreserveFocus();
+      }
+      return;
     }
 
     var addFs = el.closest("[data-open-add-foodstop]"); if (addFs) { openAddFoodStopModal(addFs.getAttribute("data-open-add-foodstop")); return; }
@@ -4846,11 +4976,31 @@
     }
     if (t.hasAttribute("data-gday-area")) { ensureGoaDay(Number(t.getAttribute("data-gday-area"))).area = t.value; rerenderPreserveFocus(); return; }
     if (t.hasAttribute("data-gday-start")) { ensureGoaDay(Number(t.getAttribute("data-gday-start"))).start = Number(t.value); rerenderPreserveFocus(); return; }
+    if (t.hasAttribute("data-add-arr-item") && t.value !== "") {
+      var alid2 = t.getAttribute("data-add-arr-item"), aItemId2 = t.value;
+      if (!Array.isArray(state.arrivalGoaItems[alid2])) state.arrivalGoaItems[alid2] = [];
+      if (state.arrivalGoaItems[alid2].indexOf(aItemId2) < 0) state.arrivalGoaItems[alid2].push(aItemId2);
+      var aObj = getGoaItemById(aItemId2);
+      t.value = "";
+      rerenderPreserveFocus();
+      showToast("Added " + (aObj ? aObj.n : "stop") + " to arrival evening");
+      return;
+    }
     if (t.hasAttribute("data-quick-add") && t.value !== "") {
-      var gi = Number(t.value), iid = t.getAttribute("data-quick-add");
+      var qVal = t.value, iid = t.getAttribute("data-quick-add");
+      var item = getGoaItemById(iid);
+      if (qVal.indexOf("arr:") === 0) {
+        var arrLegId = qVal.slice(4);
+        if (!Array.isArray(state.arrivalGoaItems[arrLegId])) state.arrivalGoaItems[arrLegId] = [];
+        if (state.arrivalGoaItems[arrLegId].indexOf(iid) < 0) state.arrivalGoaItems[arrLegId].push(iid);
+        t.value = "";
+        saveLocal(false);
+        showToast("Added " + (item ? item.n : "spot") + " to arrival evening");
+        return;
+      }
+      var gi = Number(qVal);
       var gd = ensureGoaDay(gi);
       if (gd.items.indexOf(iid) < 0) gd.items.push(iid);
-      var item = getGoaItemById(iid);
       t.value = "";
       saveLocal(false);
       showToast("Added " + (item ? item.n : "spot") + " to " + goaDayLabelByIdx(gi));
@@ -4860,13 +5010,16 @@
       var dkeyEn = t.value, pidEn = t.getAttribute("data-quick-add-enroute");
       var pEn = getAllPlaces(true).filter(function (x) { return x.id === pidEn; })[0];
       if (pEn) {
+        var targetLegId = dkeyEn.indexOf("leg-") === 0 ? dkeyEn.slice(4) : null;
+        var targetLeg = targetLegId ? getEffectiveLeg(targetLegId) : null;
+        var midKm = targetLeg ? Math.round(targetLeg.km / 2) : 0;
         if (!state.customDayStops[dkeyEn]) state.customDayStops[dkeyEn] = [];
         state.customDayStops[dkeyEn].push({
           id: uid("cds"), name: pEn.n, durMin: Number(pEn.durMin) || 60,
-          at: "enroute", km: 150, q: pEn.q || pEn.n, note: pEn.note || ""
+          at: "enroute", km: midKm, q: pEn.q || pEn.n, note: pEn.note || ""
         });
         saveLocal(false);
-        showToast("Added " + pEn.n + " to drive day");
+        showToast("Added " + pEn.n + " to drive day (km " + midKm + ")");
       }
       t.value = "";
       return;
@@ -4899,7 +5052,7 @@
     }
   });
 
-  render();
+  render(true);
   if (ui.view === "route" && ui.routeTab === "all-chargers" && ui.routeChargersId) {
     scrollToFocusedFirstCharger();
   }

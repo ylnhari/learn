@@ -612,7 +612,7 @@ window.TRIP_DATA = {
     },
     "cst-go-1": {
       id: "cst-go-1", title: "Bengaluru → Shivamogga → Jog Falls → Murudeshwar", dir: "go", from: "Bengaluru", to: "Murudeshwar, Karnataka",
-      km: 480, driveH: 10, defaultDep: 6, startSoc: "Leave at ~100%", nightKey: "coast",
+      km: 483, driveH: 10, defaultDep: 6, startSoc: "Leave at ~100%", nightKey: "coast",
       summary: "Long day (~10 h, ≈480–483 km). Charge to 90%+ in Shivamogga before crossing the Gersoppa ghat to Honnavar and Murudeshwar. Charger positions past Shivamogga are approximate (aligned with the Shivamogga–Jog Falls route).",
       summaryNonEv: "Long day (~10 h, ≈480–483 km). Good roads to Shivamogga, then the narrow Gersoppa ghat past Jog Falls down to Honnavar and Murudeshwar.",
       gap: "Shivamogga → Honnavar (≈160 km, Gersoppa ghat): no fast charger with recent reports. Leave Shivamogga at 90%+.",
@@ -637,7 +637,7 @@ window.TRIP_DATA = {
     },
     "cst-bk-2": {
       id: "cst-bk-2", title: "Murudeshwar → Bengaluru", dir: "back", from: "Murudeshwar, Karnataka", to: "Bengaluru",
-      km: 480, driveH: 10, defaultDep: 6, startSoc: "Leave near ~80%", nightKey: null,
+      km: 483, driveH: 10, defaultDep: 6, startSoc: "Leave near ~80%", nightKey: null,
       summary: "Leave near 80%: reach Shivamogga around 30%, charge to 90%, then top up at KTC Hotel. Long ~10 h day with the Gersoppa ghat.",
       summaryNonEv: "Long ~10 h return day over the narrow Gersoppa ghat past Jog Falls. Plan lunch around Shivamogga and a tea break at KTC Hotel.",
       gap: "Honnavar → Shivamogga (≈160 km, Gersoppa ghat): no fast charger with recent reports.",
