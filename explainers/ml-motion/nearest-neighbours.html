@@ -25,7 +25,6 @@
       --knn-warn: #b91c1c;
       --knn-warn-ink: #991b1b;
       --knn-warn-soft: rgba(185, 28, 28, 0.11);
-      --knn-wknd-ring: #c96f07;
       --knn-grid: rgba(28, 26, 43, 0.08);
       --knn-axis: rgba(28, 26, 43, 0.30);
       --knn-line-faint: rgba(28, 26, 43, 0.22);
@@ -49,7 +48,6 @@
         --knn-warn: #f87171;
         --knn-warn-ink: #fca5a5;
         --knn-warn-soft: rgba(248, 113, 113, 0.16);
-        --knn-wknd-ring: #f59e0b;
         --knn-grid: rgba(236, 233, 246, 0.09);
         --knn-axis: rgba(236, 233, 246, 0.32);
         --knn-line-faint: rgba(236, 233, 246, 0.24);
@@ -73,7 +71,6 @@
       --knn-warn: #f87171;
       --knn-warn-ink: #fca5a5;
       --knn-warn-soft: rgba(248, 113, 113, 0.16);
-      --knn-wknd-ring: #f59e0b;
       --knn-grid: rgba(236, 233, 246, 0.09);
       --knn-axis: rgba(236, 233, 246, 0.32);
       --knn-line-faint: rgba(236, 233, 246, 0.24);
@@ -410,6 +407,37 @@
       touch-action: none;
     }
 
+    #scene:focus-visible {
+      outline: 2px solid var(--site-accent);
+      outline-offset: -3px;
+    }
+
+    /* Compact 1-line top-3 strip on narrow screens (where side panel is hidden) */
+    .mlm-phone-top3 {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--site-line);
+      background: var(--site-surface);
+      font-family: var(--site-f-mono);
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--site-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (max-width: 719px) {
+      .mlm-phone-top3 {
+        display: flex;
+      }
+    }
+
     /* Controls */
     .mlm-controls {
       display: flex;
@@ -540,6 +568,12 @@
       color: var(--site-ink);
       white-space: nowrap;
       flex-shrink: 0;
+    }
+
+    .mlm-try-hint {
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--site-muted);
     }
 
     .mlm-slider-val {
@@ -677,6 +711,11 @@
       }
       .mlm-slider-group {
         flex: 1 1 100%;
+        flex-wrap: wrap;
+        gap: 2px 8px;
+      }
+      .mlm-slider-group .mlm-range {
+        flex: 1 1 140px;
       }
       .mlm-try-label {
         font-size: 11.5px;
@@ -735,7 +774,7 @@
     </section>
 
     <div class="mlm-caption-row">
-      <p class="mlm-caption" id="caption" aria-live="polite">No line or tree is learned. Just ask nearby past days.</p>
+      <p class="mlm-caption" id="caption" aria-live="polite">Past lemonade days are plotted here; 70+ cups sold out.</p>
       <span class="mlm-step-meta" id="step-meta">Step 1/11</span>
     </div>
 
@@ -751,13 +790,15 @@
             New day
           </span>
         </div>
-        <span class="mlm-stage-status" id="stage-status">Example data</span>
+        <span class="mlm-stage-status" id="stage-status">40 past days</span>
       </div>
       <div class="mlm-svg-box" id="svg-box">
         <canvas id="region-canvas" aria-hidden="true"></canvas>
-        <svg id="scene" role="img" aria-label="Interactive scatter map of temperature and example cloud cover showing K nearest past days voting on sell-out"></svg>
+        <svg id="scene" tabindex="0" role="img" aria-label="Interactive scatter map of temperature and example cloud cover showing K nearest past days voting on sell-out. Focus and use arrow keys to move the star."></svg>
       </div>
     </section>
+
+    <div class="mlm-phone-top3" id="phone-top3" aria-live="off">Top 3 closest: &mdash;</div>
 
     <section class="mlm-controls" aria-label="Playback and exploration controls">
       <div class="mlm-controls-main">
@@ -776,11 +817,11 @@
 
       <div class="mlm-try-row" id="try-row">
         <div class="mlm-slider-group">
-          <label class="mlm-try-label" for="k-slider" title="Choose how many nearest days vote (odd numbers 1 to 15)">Neighbours (K)</label>
+          <label class="mlm-try-label" for="k-slider">Neighbours (K) <span class="mlm-try-hint">&middot; odd K avoids ties</span></label>
           <input class="mlm-range" id="k-slider" type="range" min="1" max="15" step="2" value="5" aria-label="Number of nearest neighbours K">
           <span class="mlm-slider-val" id="k-val">K = 5</span>
         </div>
-        <span class="mlm-star-readout" id="star-readout">Star: 26.5&deg;C, 45% &middot; Drag star on map</span>
+        <span class="mlm-star-readout" id="star-readout">Star appears in Step 6</span>
       </div>
     </section>
   </main>
@@ -846,7 +887,7 @@
 
     // Example data: deterministic cloud cover (%) per day.
     // Cooler/cloudier days tend to stay below 70 cups; hot sunny days tend to sell out.
-    // d20 (Yes, 60%) and d27 (No, 28%) act as realistic odd days so K=1 looks jagged.
+    // d20 (Yes, 60%) and d27 (No, 28%) act as realistic unusual days so K=1 looks jagged.
     var CLOUD_COVER = {
       d01: 86, d02: 68, d03: 52, d04: 90, d05: 74,
       d06: 44, d07: 78, d08: 60, d09: 36, d10: 82,
@@ -982,28 +1023,52 @@
       };
     }
 
+    var DAYS_TX = DAYS.map(function (d) { return d.tx; });
+    var DAYS_CY = DAYS.map(function (d) { return d.cy; });
+    var DAYS_Y = DAYS.map(function (d) { return d.soldOut; });
+    var topD2Buf = new Float64Array(15);
+    var topIdxBuf = new Int32Array(15);
+
     function predictGridFast(tx, cy, k) {
-      // Fast k-nearest prediction for decision region map rendering
-      var dists = new Array(DAYS.length);
-      for (var i = 0; i < DAYS.length; i++) {
-        var d = DAYS[i];
-        var dt = d.tx - tx;
-        var dc = d.cy - cy;
-        dists[i] = { d2: dt * dt + dc * dc, soldOut: d.soldOut, id: d.id };
+      // Fast exact k-nearest prediction (DAYS is sorted by id, so lower index wins ties)
+      if (k === 1) {
+        var bestD2 = Infinity;
+        var bestY = 0;
+        for (var i = 0; i < DAYS_TX.length; i++) {
+          var dt = DAYS_TX[i] - tx;
+          var dc = DAYS_CY[i] - cy;
+          var d2 = dt * dt + dc * dc;
+          if (d2 < bestD2 - 1e-15) {
+            bestD2 = d2;
+            bestY = DAYS_Y[i];
+          }
+        }
+        return bestY;
       }
-      dists.sort(function (a, b) {
-        if (Math.abs(a.d2 - b.d2) > 1e-15) return a.d2 - b.d2;
-        return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
-      });
+      var len = 0;
+      for (var j = 0; j < DAYS_TX.length; j++) {
+        var dx = DAYS_TX[j] - tx;
+        var dy = DAYS_CY[j] - cy;
+        var dist2 = dx * dx + dy * dy;
+        if (len === k && dist2 >= topD2Buf[k - 1] - 1e-15) continue;
+        var pos = len < k ? len++ : k - 1;
+        while (pos > 0 && dist2 < topD2Buf[pos - 1] - 1e-15) {
+          topD2Buf[pos] = topD2Buf[pos - 1];
+          topIdxBuf[pos] = topIdxBuf[pos - 1];
+          pos--;
+        }
+        topD2Buf[pos] = dist2;
+        topIdxBuf[pos] = j;
+      }
       var yes = 0;
-      for (var j = 0; j < k; j++) yes += dists[j].soldOut;
+      for (var m = 0; m < k; m++) yes += DAYS_Y[topIdxBuf[m]];
       return yes > (k - yes) ? 1 : 0;
     }
 
     // ------------------------------------------------------------------
-    // 3. Cached decision-region map (sharp crisp pixels per odd K x theme)
+    // 3. Cached decision-region map (high-res + 3x3 supersampled smooth edges)
     // ------------------------------------------------------------------
-    var GRID_N = 92;
+    var GRID_N = 220;
     var regionGridCache = {}; // k -> Uint8Array (row 0 = top cloud=100)
     var regionCanvasCache = {}; // theme + ':' + k -> offscreen HTMLCanvasElement
 
@@ -1033,24 +1098,56 @@
       var data = img.data;
       var grid = getRegionGrid(k);
 
-      // Soft region tints + crisp boundary edge pixel
-      var yesRGBA = theme === 'dark' ? [45, 212, 191, 44] : [10, 102, 95, 34];
-      var noRGBA = theme === 'dark' ? [148, 163, 184, 34] : [71, 85, 105, 30];
-      var edgeRGBA = theme === 'dark' ? [236, 233, 246, 128] : [28, 26, 43, 98];
+      // Clear distinct region tints + anti-aliased hairline boundary
+      var yesRGBA = theme === 'dark' ? [45, 212, 191, 56] : [10, 102, 95, 54];
+      var noRGBA = theme === 'dark' ? [148, 163, 184, 38] : [71, 85, 105, 42];
+      var edgeRGBA = theme === 'dark' ? [236, 233, 246, 165] : [28, 26, 43, 155];
+      var SUB = 3;
 
       for (var r = 0; r < GRID_N; r++) {
         for (var c = 0; c < GRID_N; c++) {
           var idx = r * GRID_N + c;
           var v = grid[idx];
-          var isEdge = false;
-          if (c + 1 < GRID_N && grid[idx + 1] !== v) isEdge = true;
-          else if (r + 1 < GRID_N && grid[idx + GRID_N] !== v) isEdge = true;
-          var col = isEdge ? edgeRGBA : (v === 1 ? yesRGBA : noRGBA);
+          var nearEdge =
+            (c > 0 && grid[idx - 1] !== v) ||
+            (c + 1 < GRID_N && grid[idx + 1] !== v) ||
+            (r > 0 && grid[idx - GRID_N] !== v) ||
+            (r + 1 < GRID_N && grid[idx + GRID_N] !== v);
           var p = idx * 4;
-          data[p] = col[0];
-          data[p + 1] = col[1];
-          data[p + 2] = col[2];
-          data[p + 3] = col[3];
+          if (!nearEdge) {
+            var baseCol = v === 1 ? yesRGBA : noRGBA;
+            data[p] = baseCol[0];
+            data[p + 1] = baseCol[1];
+            data[p + 2] = baseCol[2];
+            data[p + 3] = baseCol[3];
+          } else {
+            var yesCount = 0;
+            for (var sr = 0; sr < SUB; sr++) {
+              var cySub = 1 - (r + (sr + 0.5) / SUB) / GRID_N;
+              for (var sc = 0; sc < SUB; sc++) {
+                var txSub = (c + (sc + 0.5) / SUB) / GRID_N;
+                yesCount += predictGridFast(txSub, cySub, k);
+              }
+            }
+            var f = yesCount / (SUB * SUB);
+            var bA = noRGBA[3] + (yesRGBA[3] - noRGBA[3]) * f;
+            var bR = (noRGBA[0] * noRGBA[3] * (1 - f) + yesRGBA[0] * yesRGBA[3] * f) / (bA || 1);
+            var bG = (noRGBA[1] * noRGBA[3] * (1 - f) + yesRGBA[1] * yesRGBA[3] * f) / (bA || 1);
+            var bB = (noRGBA[2] * noRGBA[3] * (1 - f) + yesRGBA[2] * yesRGBA[3] * f) / (bA || 1);
+            var eW = 4 * f * (1 - f);
+            if (eW < 0.45 && ((c + 1 < GRID_N && grid[idx + 1] !== v) || (r + 1 < GRID_N && grid[idx + GRID_N] !== v))) {
+              eW = 0.45;
+            }
+            var eA = (edgeRGBA[3] / 255) * eW;
+            var outA = eA + (bA / 255) * (1 - eA);
+            var outR = (edgeRGBA[0] * eA + bR * (bA / 255) * (1 - eA)) / (outA || 1);
+            var outG = (edgeRGBA[1] * eA + bG * (bA / 255) * (1 - eA)) / (outA || 1);
+            var outB = (edgeRGBA[2] * eA + bB * (bA / 255) * (1 - eA)) / (outA || 1);
+            data[p] = Math.round(outR);
+            data[p + 1] = Math.round(outG);
+            data[p + 2] = Math.round(outB);
+            data[p + 3] = Math.round(outA * 255);
+          }
         }
       }
       ctx.putImageData(img, 0, 0);
@@ -1062,16 +1159,16 @@
     // 4. Timeline (11 short plain sentences, pure function of t)
     // ------------------------------------------------------------------
     var STEPS = [
-      { id: 'open_cups',        part: 1, start: 0.0,  end: 3.0,  caption: 'No line or tree is learned. Just ask nearby past days.' },
+      { id: 'open_cups',        part: 1, start: 0.0,  end: 3.0,  caption: 'Past lemonade days are plotted here; 70+ cups sold out.' },
       { id: 'not_cups',         part: 1, start: 3.0,  end: 5.8,  caption: 'Cups decides the label, so a new day cannot use cups.' },
       { id: 'weekend_coarse',   part: 1, start: 5.8,  end: 9.2,  caption: 'Weekend has only two rows \u2014 too coarse to compare days.' },
       { id: 'cloud_map',        part: 1, start: 9.2,  end: 12.8, caption: 'Add cloud cover (%) \u2014 example data \u2014 to spread days out.' },
-      { id: 'scale_axes',       part: 1, start: 12.8, end: 16.5, caption: 'Scale both axes to 0\u20131 so cloud (%) does not outweigh \u00b0C.' },
+      { id: 'scale_axes',       part: 1, start: 12.8, end: 16.5, caption: 'Scale 12\u201338\u00b0C and 0\u2013100% to 0\u20131 so both axes weigh equally.' },
       { id: 'star_lines',       part: 2, start: 16.5, end: 20.5, caption: 'A new day appears as a star with lines to every past day.' },
-      { id: 'distance_formula', part: 2, start: 20.5, end: 24.5, caption: 'Measure distance using the scaled gaps to the closest day.' },
+      { id: 'distance_formula', part: 2, start: 20.5, end: 24.5, caption: 'Measure distance using both scaled gaps (shown on #2 d19).' },
       { id: 'k_nearest',        part: 2, start: 24.5, end: 28.5, caption: 'Keep only the K nearest days lit inside the circle.' },
       { id: 'majority_vote',    part: 2, start: 28.5, end: 32.5, caption: '__VOTE__' },
-      { id: 'sweep_k',          part: 3, start: 32.5, end: 39.5, caption: 'K = 1 is jagged around odd days; K = 15 is smooth.' },
+      { id: 'sweep_k',          part: 3, start: 32.5, end: 39.5, caption: '__SWEEP__' },
       { id: 'explore',          part: 3, start: 39.5, end: 42.0, caption: 'Drag the star or slide K to test any spot on the map.' }
     ];
     var DURATION = STEPS[STEPS.length - 1].end; // 42.0
@@ -1131,7 +1228,7 @@
           manualMode: true,
           manualK: userK !== null,
           manualStar: userStar !== null,
-          caption: 'K = ' + mk + ': ' + mv.yes + ' Yes vs ' + mv.no + ' No \u2192 ' + mv.predLabel + '. Drag the star or slide K.',
+          caption: 'Drag the star or slide K to test any spot on the map.',
           yMode: 'cloud',
           toWeekendU: 1,
           toCloudU: 1,
@@ -1141,6 +1238,8 @@
           warnCupsAlpha: 0,
           scaleNoteAlpha: 0,
           scaleNoteText: '',
+          showDistort: false,
+          distortAlpha: 0,
           showStar: true,
           starScale: 1,
           starColored: true,
@@ -1158,7 +1257,7 @@
           starCloud: starCloud,
           vote: mv,
           topTitle: 'Cloud cover (0\u20131)',
-          topNote: 'K = ' + mk,
+          topNote: 'Interactive',
           xTitle: 'Temperature (0\u20131 scaled)'
         };
       }
@@ -1172,6 +1271,8 @@
       var warnCupsAlpha = 0;
       var scaleNoteAlpha = 0;
       var scaleNoteText = '';
+      var showDistort = false;
+      var distortAlpha = 0;
       var showStar = false;
       var starScale = 0;
       var starColored = false;
@@ -1186,8 +1287,9 @@
       var regionsAlpha = 0;
       var activeK = DEFAULT_K;
       var topTitle = 'Cups sold';
-      var topNote = 'Example data';
+      var topNote = '40 past days';
       var xTitle = 'Temperature (\u00b0C)';
+      var sweepCaption = '';
 
       if (t < 3.0) {
         // 1: open_cups
@@ -1202,10 +1304,10 @@
         topTitle = 'Cups (not allowed)';
         topNote = 'Leaks the answer';
       } else if (t < 9.2) {
-        // 3: weekend_coarse
-        toWeekendU = easeInOutCubic(progress(t, 5.8, 7.6));
-        stockLineAlpha = 1 - easeOutCubic(progress(t, 5.8, 6.5));
-        warnCupsAlpha = 1 - easeOutCubic(progress(t, 5.8, 6.4));
+        // 3: weekend_coarse (snappy 0.8s morph so two flat rows rest cleanly)
+        toWeekendU = easeInOutCubic(progress(t, 5.8, 6.6));
+        stockLineAlpha = 1 - easeOutCubic(progress(t, 5.8, 6.3));
+        warnCupsAlpha = 1 - easeOutCubic(progress(t, 5.8, 6.2));
         yMode = toWeekendU >= 0.45 ? 'weekend' : 'cups';
         topTitle = yMode === 'weekend' ? 'Weekend (example)' : 'Cups sold';
         topNote = 'Only 2 rows';
@@ -1215,15 +1317,17 @@
         toCloudU = easeInOutCubic(progress(t, 9.2, 11.2));
         yMode = toCloudU >= 0.35 ? 'cloud' : 'weekend';
         topTitle = yMode === 'cloud' ? 'Cloud cover (%)' : 'Weekend (example)';
-        topNote = 'Example data';
+        topNote = '2D map';
       } else if (t < 16.5) {
-        // 5: scale_axes
+        // 5: scale_axes (show raw span distortion morphing to 1:1 square)
         toWeekendU = 1;
         toCloudU = 1;
         yMode = 'cloud';
-        scaledU = easeInOutCubic(progress(t, 13.8, 15.6));
-        scaleNoteAlpha = Math.min(easeOutCubic(progress(t, 12.9, 13.5)), 1 - easeOutCubic(progress(t, 16.0, 16.5)));
-        scaleNoteText = scaledU < 0.5 ? '\u00b0C span 26 \u00b7 Cloud span 100' : '1 unit across = 1 unit up';
+        scaledU = easeInOutCubic(progress(t, 14.2, 15.6));
+        showDistort = true;
+        distortAlpha = Math.min(easeOutCubic(progress(t, 12.9, 13.5)), 1 - easeOutCubic(progress(t, 16.0, 16.5)));
+        scaleNoteAlpha = distortAlpha;
+        scaleNoteText = scaledU < 0.5 ? '12\u201338\u00b0C (span 26) vs 0\u2013100%' : '12\u201338\u00b0C & 0\u2013100% \u2192 0\u20131';
         topTitle = scaledU >= 0.5 ? 'Cloud cover (0\u20131)' : 'Cloud cover (%)';
         xTitle = scaledU >= 0.5 ? 'Temperature (0\u20131 scaled)' : 'Temperature (\u00b0C)';
         topNote = scaledU >= 0.5 ? 'Same scale' : 'Raw spans differ';
@@ -1241,7 +1345,7 @@
         xTitle = 'Temperature (0\u20131 scaled)';
         topNote = '40 distances';
       } else if (t < 24.5) {
-        // 7: distance_formula
+        // 7: distance_formula (illustrate triangle on #2 d19 where both legs are clear)
         toWeekendU = 1;
         toCloudU = 1;
         yMode = 'cloud';
@@ -1254,7 +1358,7 @@
         triAlpha = easeOutCubic(progress(t, 20.8, 22.0));
         topTitle = 'Cloud cover (0\u20131)';
         xTitle = 'Temperature (0\u20131 scaled)';
-        topNote = 'Nearest day #1';
+        topNote = 'Triangle: #2 d19';
       } else if (t < 28.5) {
         // 8: k_nearest
         toWeekendU = 1;
@@ -1272,7 +1376,7 @@
         kLitAlpha = easeOutCubic(progress(t, 25.0, 26.4));
         topTitle = 'Cloud cover (0\u20131)';
         xTitle = 'Temperature (0\u20131 scaled)';
-        topNote = 'K = 5 nearest';
+        topNote = 'Closest days';
       } else if (t < 32.5) {
         // 9: majority_vote
         toWeekendU = 1;
@@ -1287,9 +1391,9 @@
         kLitAlpha = 1;
         topTitle = 'Cloud cover (0\u20131)';
         xTitle = 'Temperature (0\u20131 scaled)';
-        topNote = 'K = 5 vote';
+        topNote = 'Vote';
       } else if (t < 39.5) {
-        // 10: sweep_k (1 -> 15 odd values)
+        // 10: sweep_k (introduce regions briefly, then pause on K = 1 -> 5 -> 15)
         toWeekendU = 1;
         toCloudU = 1;
         yMode = 'cloud';
@@ -1301,13 +1405,23 @@
         ringAlpha = 0.85;
         kLitAlpha = 1;
         showRegions = true;
-        regionsAlpha = easeOutCubic(progress(t, 32.5, 33.4));
-        var uSweep = progress(t, 32.8, 39.1);
-        var idxK = clamp(Math.floor(uSweep * ODD_KS.length), 0, ODD_KS.length - 1);
-        activeK = ODD_KS[idxK];
+        regionsAlpha = easeOutCubic(progress(t, 32.5, 33.2));
+        if (t < 33.5) {
+          activeK = 1;
+          sweepCaption = 'Shaded regions show the prediction at every spot.';
+        } else if (t < 35.1) {
+          activeK = 1;
+          sweepCaption = 'K = 1 bends around unusual days (d20 and d27).';
+        } else if (t < 37.1) {
+          activeK = 5;
+          sweepCaption = 'K = 5 smooths out single unusual days.';
+        } else {
+          activeK = 15;
+          sweepCaption = 'K = 15 averages broadly for a smooth boundary.';
+        }
         topTitle = 'Cloud cover (0\u20131)';
         xTitle = 'Temperature (0\u20131 scaled)';
-        topNote = 'K = ' + activeK;
+        topNote = 'Regions';
       } else {
         // 11: explore (settles on K = 5 with full map + ring)
         toWeekendU = 1;
@@ -1325,13 +1439,15 @@
         activeK = DEFAULT_K;
         topTitle = 'Cloud cover (0\u20131)';
         xTitle = 'Temperature (0\u20131 scaled)';
-        topNote = 'K = 5';
+        topNote = 'Interactive';
       }
 
       var vote = computeKnn(starTemp, starCloud, activeK);
       var cap = step.caption;
       if (cap === '__VOTE__') {
         cap = 'The ' + vote.k + ' neighbours vote: ' + vote.yes + ' Yes to ' + vote.no + ' No, so ' + vote.predLabel + ' wins.';
+      } else if (cap === '__SWEEP__') {
+        cap = sweepCaption;
       }
 
       return {
@@ -1352,6 +1468,8 @@
         warnCupsAlpha: warnCupsAlpha,
         scaleNoteAlpha: scaleNoteAlpha,
         scaleNoteText: scaleNoteText,
+        showDistort: showDistort,
+        distortAlpha: distortAlpha,
         showStar: showStar,
         starScale: starScale,
         starColored: starColored,
@@ -1403,6 +1521,7 @@
     var stepMetaEl = document.getElementById('step-meta');
     var stageStatusEl = document.getElementById('stage-status');
     var legendStarEl = document.getElementById('legend-star');
+    var phoneTop3El = document.getElementById('phone-top3');
 
     var partBtn1 = document.getElementById('part-btn-1');
     var partBtn2 = document.getElementById('part-btn-2');
@@ -1606,6 +1725,33 @@
       'text-anchor': 'middle'
     }, scaleNoteLayer);
 
+    // Step 5 raw-vs-scaled unit box (shows 5°C vs 5% stretching into a 1:1 square)
+    var distortLayer = svgEl('g', { id: 'distort-layer' }, svg);
+    var distortBox = svgEl('rect', {
+      id: 'distort-box',
+      rx: 3,
+      ry: 3,
+      fill: 'var(--site-accent-soft)',
+      stroke: 'var(--site-accent)',
+      'stroke-width': 1.6
+    }, distortLayer);
+    var distortLblX = svgEl('text', {
+      id: 'distort-lbl-x',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-accent)',
+      'text-anchor': 'middle'
+    }, distortLayer);
+    var distortLblY = svgEl('text', {
+      id: 'distort-lbl-y',
+      'font-family': 'var(--site-f-mono)',
+      'font-size': 11,
+      'font-weight': 600,
+      fill: 'var(--site-accent)',
+      'text-anchor': 'start'
+    }, distortLayer);
+
     // K-radius circle layer (clipped neatly to plot square)
     var ringLayer = svgEl('g', { id: 'ring-layer', 'clip-path': 'url(#plot-clip)' }, svg);
     var kCircle = svgEl('circle', {
@@ -1638,7 +1784,38 @@
       }, kLinesLayer);
     });
 
-    // Right-triangle legs for #1 nearest day (Step 7)
+    // Persistent 40 dots (exact same DOM nodes forever!)
+    var dotsLayer = svgEl('g', { id: 'dots-layer' }, svg);
+    var dotNodes = DAYS.map(function (d) {
+      var c = svgEl('circle', {
+        class: 'dot',
+        'data-id': d.id,
+        r: 4.8,
+        fill: d.soldOut === 1 ? 'var(--knn-yes)' : 'var(--knn-no)',
+        stroke: d.soldOut === 1 ? 'var(--knn-yes-stroke)' : 'var(--knn-no-stroke)',
+        'stroke-width': 1.2
+      }, dotsLayer);
+      var title = svgEl('title', null, c);
+      title.textContent = d.id + ': ' + d.temp.toFixed(1) + '\u00b0C, ' + d.cloud + '% cloud, ' + (d.soldOut ? 'Sold out' : 'Not sold out') + (d.weekend ? ' (weekend)' : ' (weekday)');
+      return c;
+    });
+
+    // Star outer halo sits BELOW triLayer so triangle legs are never clipped by it
+    var starHaloLayer = svgEl('g', { id: 'star-halo-layer' }, svg);
+    var starHit = svgEl('circle', {
+      id: 'star-hit',
+      r: 20,
+      fill: 'transparent'
+    }, starHaloLayer);
+    var starHalo = svgEl('circle', {
+      id: 'star-halo',
+      r: 13,
+      fill: 'var(--site-surface)',
+      stroke: 'var(--knn-star)',
+      'stroke-width': 2
+    }, starHaloLayer);
+
+    // Right-triangle legs for #2 d19 (Step 7) — drawn ABOVE starHalo
     var triLayer = svgEl('g', { id: 'tri-layer', 'clip-path': 'url(#plot-clip)' }, svg);
     var triHoriz = svgEl('line', {
       id: 'tri-horiz',
@@ -1665,25 +1842,21 @@
       'stroke-opacity': 0.55
     }, triLayer);
 
-    // Persistent 40 dots (exact same DOM nodes forever!)
-    var dotsLayer = svgEl('g', { id: 'dots-layer' }, svg);
-    var dotNodes = DAYS.map(function (d) {
-      var c = svgEl('circle', {
-        class: 'dot',
-        'data-id': d.id,
-        r: 4.8,
-        fill: d.soldOut === 1 ? 'var(--knn-yes)' : 'var(--knn-no)',
-        stroke: d.soldOut === 1 ? 'var(--knn-yes-stroke)' : 'var(--knn-no-stroke)',
-        'stroke-width': 1.2
-      }, dotsLayer);
-      var title = svgEl('title', null, c);
-      title.textContent = 'Day ' + d.id.slice(1) + ': ' + d.temp.toFixed(1) + '\u00b0C, ' + d.cloud + '% cloud, ' + (d.soldOut ? 'Sold out' : 'Not sold out') + (d.weekend ? ' (weekend)' : ' (weekday)');
-      return c;
-    });
+    // Draggable Star shape sits ABOVE triLayer so vertex stays crisp
+    var starLayer = svgEl('g', { id: 'star-layer' }, svg);
+    var starShape = svgEl('path', {
+      id: 'star-shape',
+      d: 'M0,-10.5 L2.9,-3.4 L10.2,-2.9 L4.4,1.9 L6.3,9.1 L0,5.1 L-6.3,9.1 L-4.4,1.9 L-10.2,-2.9 L-2.9,-3.4 Z',
+      fill: 'var(--knn-star)',
+      stroke: 'var(--site-surface)',
+      'stroke-width': 1.4,
+      'stroke-linejoin': 'round'
+    }, starLayer);
 
-    // Nearest neighbour #1 pill (offset cleanly outside ring during Step 7)
+    // Triangle callout pill (offset cleanly in empty lower-left quadrant during Step 7)
     var triLabelLayer = svgEl('g', { id: 'tri-label-layer' }, svg);
     var triLeader = svgEl('line', {
+      id: 'tri-leader',
       stroke: 'var(--site-accent)',
       'stroke-width': 1.2,
       'stroke-dasharray': '3 2'
@@ -1704,29 +1877,6 @@
       fill: 'var(--site-accent)',
       'text-anchor': 'middle'
     }, triLabelLayer);
-
-    // Draggable Star (new day)
-    var starLayer = svgEl('g', { id: 'star-layer' }, svg);
-    var starHit = svgEl('circle', {
-      id: 'star-hit',
-      r: 20,
-      fill: 'transparent'
-    }, starLayer);
-    var starHalo = svgEl('circle', {
-      id: 'star-halo',
-      r: 13,
-      fill: 'var(--site-surface)',
-      stroke: 'var(--knn-star)',
-      'stroke-width': 2
-    }, starLayer);
-    var starShape = svgEl('path', {
-      id: 'star-shape',
-      d: 'M0,-10.5 L2.9,-3.4 L10.2,-2.9 L4.4,1.9 L6.3,9.1 L0,5.1 L-6.3,9.1 L-4.4,1.9 L-10.2,-2.9 L-2.9,-3.4 Z',
-      fill: 'var(--knn-star)',
-      stroke: 'var(--site-surface)',
-      'stroke-width': 1.4,
-      'stroke-linejoin': 'round'
-    }, starLayer);
 
     // ------------------------------------------------------------------
     // 7. Desktop Side Panel (drawn cleanly in same SVG when wide)
@@ -1769,9 +1919,9 @@
     // Intro guide group (shown before star appears)
     var spIntro = svgEl('g', { id: 'sp-intro' }, sidePanel);
     var spIntroLines = [
-      'No line or tree is fitted.',
-      'To guess a new day:',
-      '1. Put past days on one map.',
+      'Lemonade stall (70+ = sold out)',
+      'To predict a new day:',
+      '1. Plot past days on a map.',
       '2. Scale both axes to 0\u20131.',
       '3. Find the K closest days.',
       '4. Let them vote by majority.'
@@ -1779,38 +1929,32 @@
       var el = svgEl('text', {
         'font-family': 'var(--site-f-body)',
         'font-size': idx === 0 ? 12.5 : 12,
-        'font-weight': idx === 0 ? 600 : 400,
-        fill: idx === 0 ? 'var(--site-ink)' : 'var(--site-muted)',
+        'font-weight': idx === 0 ? 600 : (idx === 1 ? 500 : 400),
+        fill: idx <= 1 ? 'var(--site-ink)' : 'var(--site-muted)',
         'text-anchor': 'start'
       }, spIntro);
       el.textContent = txt;
       return el;
     });
-    var spIntroBadgeBg = svgEl('rect', {
-      rx: 8,
-      ry: 8,
-      fill: 'var(--site-surface)',
-      stroke: 'var(--site-line)',
-      'stroke-width': 1
-    }, spIntro);
-    var spIntroBadgeText = svgEl('text', {
+    var spIntroNoteText = svgEl('text', {
       'font-family': 'var(--site-f-body)',
       'font-size': 11.5,
-      'font-weight': 600,
+      'font-weight': 400,
       fill: 'var(--site-muted)',
-      'text-anchor': 'middle'
+      'text-anchor': 'start'
     }, spIntro);
-    spIntroBadgeText.textContent = 'Cloud cover (%) is example data';
+    spIntroNoteText.textContent = 'Cloud cover (%) is example data.';
 
-    // Live Vote group (shown from Step 6 onward)
+    // Live Vote group (shown from Step 6 onward; vote card hidden until Step 8)
     var spVote = svgEl('g', { id: 'sp-vote' }, sidePanel);
+    var spVoteCard = svgEl('g', { id: 'sp-vote-card' }, spVote);
     var spVoteBg = svgEl('rect', {
       rx: 9,
       ry: 9,
       fill: 'var(--site-surface)',
       stroke: 'var(--site-line)',
       'stroke-width': 1
-    }, spVote);
+    }, spVoteCard);
     var spYesLbl = svgEl('text', {
       id: 'sp-yes-lbl',
       'font-family': 'var(--site-f-mono)',
@@ -1818,7 +1962,7 @@
       'font-weight': 700,
       fill: 'var(--knn-yes-ink)',
       'text-anchor': 'start'
-    }, spVote);
+    }, spVoteCard);
     var spNoLbl = svgEl('text', {
       id: 'sp-no-lbl',
       'font-family': 'var(--site-f-mono)',
@@ -1826,49 +1970,50 @@
       'font-weight': 700,
       fill: 'var(--knn-no-ink)',
       'text-anchor': 'end'
-    }, spVote);
+    }, spVoteCard);
     var spTrack = svgEl('rect', {
       rx: 5,
       ry: 5,
       fill: 'var(--knn-no)'
-    }, spVote);
+    }, spVoteCard);
     var spYesFill = svgEl('rect', {
       rx: 5,
       ry: 5,
       fill: 'var(--knn-yes)'
-    }, spVote);
+    }, spVoteCard);
     var spWinnerBg = svgEl('rect', {
       id: 'sp-winner-bg',
       rx: 7,
       ry: 7
-    }, spVote);
+    }, spVoteCard);
     var spWinnerText = svgEl('text', {
       id: 'sp-winner-text',
       'font-family': 'var(--site-f-body)',
       'font-size': 12,
       'font-weight': 700,
       'text-anchor': 'middle'
-    }, spVote);
+    }, spVoteCard);
 
-    // Column headers for nearest neighbours table
+    // Table group (shifted up in Steps 6-7 when vote card is hidden)
+    var spTableGroup = svgEl('g', { id: 'sp-table-group' }, spVote);
     var spTblHead = {
-      rank: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'start' }, spVote),
-      temp: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spVote),
-      cloud: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spVote),
-      dist: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spVote),
-      vote: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spVote)
+      rank: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'start' }, spTableGroup),
+      temp: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spTableGroup),
+      cloud: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spTableGroup),
+      dist: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spTableGroup),
+      vote: svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11, 'font-weight': 600, fill: 'var(--site-muted)', 'text-anchor': 'end' }, spTableGroup)
     };
     spTblHead.rank.textContent = 'Day';
     spTblHead.temp.textContent = 'Temp';
     spTblHead.cloud.textContent = 'Cloud';
     spTblHead.dist.textContent = 'Dist';
     spTblHead.vote.textContent = 'Vote';
-    var spTblRule = svgEl('line', { stroke: 'var(--site-line)', 'stroke-width': 1 }, spVote);
+    var spTblRule = svgEl('line', { stroke: 'var(--site-line)', 'stroke-width': 1 }, spTableGroup);
 
     var MAX_TABLE_ROWS = 5;
     var spRows = [];
     for (var ri = 0; ri < MAX_TABLE_ROWS; ri++) {
-      var rg = svgEl('g', null, spVote);
+      var rg = svgEl('g', null, spTableGroup);
       var rBg = svgEl('rect', { rx: 6, ry: 6, fill: 'var(--site-surface)', stroke: 'var(--site-line)', 'stroke-width': 1 }, rg);
       var rRank = svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11.5, 'font-weight': 600, fill: 'var(--site-ink)', 'text-anchor': 'start' }, rg);
       var rTemp = svgEl('text', { 'font-family': 'var(--site-f-mono)', 'font-size': 11.5, fill: 'var(--site-ink)', 'text-anchor': 'end' }, rg);
@@ -1885,7 +2030,7 @@
       'font-weight': 500,
       fill: 'var(--site-muted)',
       'text-anchor': 'middle'
-    }, spVote);
+    }, spTableGroup);
 
     // ------------------------------------------------------------------
     // 8. Responsive 1:1 square map geometry
@@ -2077,7 +2222,7 @@
         yScaledEls[d].lbl.setAttribute('y', (ys + 3.5).toFixed(1));
       }
 
-      // 70-cup line + pill
+      // 70-cup line + pill (placed in empty left side above dashed line)
       var y70 = pyCups(STOCK);
       stockLine.setAttribute('x1', String(geom.plotX));
       stockLine.setAttribute('x2', String(geom.plotX + geom.plotW));
@@ -2085,8 +2230,8 @@
       stockLine.setAttribute('y2', y70.toFixed(1));
       var spw = 136;
       var sph = 19;
-      var spx = geom.plotX + geom.plotW - spw - 8;
-      var spy = y70 + 6;
+      var spx = geom.plotX + 8;
+      var spy = y70 - sph - 6;
       stockPillBg.setAttribute('x', spx.toFixed(1));
       stockPillBg.setAttribute('y', spy.toFixed(1));
       stockPillBg.setAttribute('width', String(spw));
@@ -2129,18 +2274,14 @@
         spKText.setAttribute('x', String(pRight - kw / 2));
         spKText.setAttribute('y', String(geom.panelY + 25.5));
 
-        // Intro guide positions
+        // Intro guide positions (plain muted footnote, not button-styled)
         var iy0 = geom.panelY + 62;
         for (var li = 0; li < spIntroLines.length; li++) {
           spIntroLines[li].setAttribute('x', String(pLeft));
           spIntroLines[li].setAttribute('y', String(iy0 + li * (li === 0 ? 28 : 26)));
         }
-        spIntroBadgeBg.setAttribute('x', String(pLeft));
-        spIntroBadgeBg.setAttribute('y', String(geom.panelY + geom.panelH - 46));
-        spIntroBadgeBg.setAttribute('width', String(pInnerW));
-        spIntroBadgeBg.setAttribute('height', '28');
-        spIntroBadgeText.setAttribute('x', String(geom.panelX + geom.panelW / 2));
-        spIntroBadgeText.setAttribute('y', String(geom.panelY + geom.panelH - 28));
+        spIntroNoteText.setAttribute('x', String(pLeft));
+        spIntroNoteText.setAttribute('y', String(geom.panelY + geom.panelH - 22));
 
         // Vote card positions
         var vy = geom.panelY + 42;
@@ -2246,8 +2387,36 @@
       var off = getRegionOffscreen(k, theme);
       var ctx = regionCanvas.getContext('2d');
       ctx.clearRect(0, 0, regionCanvas.width, regionCanvas.height);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(off, 0, 0, regionCanvas.width, regionCanvas.height);
+    }
+
+    function layoutSpTableColumns(showVoteCol) {
+      var pLeft = geom.panelX + 16;
+      var pRight = geom.panelX + geom.panelW - 16;
+      var pInnerW = geom.panelW - 32;
+      var colRank = pLeft + 8;
+      var colTemp = pLeft + Math.round(pInnerW * (showVoteCol ? 0.40 : 0.46));
+      var colCloud = pLeft + Math.round(pInnerW * (showVoteCol ? 0.59 : 0.70));
+      var colDist = showVoteCol ? (pLeft + Math.round(pInnerW * 0.79)) : (pRight - 8);
+      var colVote = pRight - 8;
+
+      spTblHead.rank.setAttribute('x', String(colRank));
+      spTblHead.temp.setAttribute('x', String(colTemp));
+      spTblHead.cloud.setAttribute('x', String(colCloud));
+      spTblHead.dist.setAttribute('x', String(colDist));
+      spTblHead.vote.setAttribute('x', String(colVote));
+      spTblHead.vote.style.display = showVoteCol ? '' : 'none';
+
+      for (var ri = 0; ri < MAX_TABLE_ROWS; ri++) {
+        spRows[ri].rank.setAttribute('x', String(colRank));
+        spRows[ri].temp.setAttribute('x', String(colTemp));
+        spRows[ri].cloud.setAttribute('x', String(colCloud));
+        spRows[ri].dist.setAttribute('x', String(colDist));
+        spRows[ri].vote.setAttribute('x', String(colVote));
+        spRows[ri].vote.style.display = showVoteCol ? '' : 'none';
+      }
     }
 
     function render(rawT) {
@@ -2257,6 +2426,21 @@
       var theme = getTheme();
       var vote = s.vote;
       var nearest1 = vote.neighbours[0];
+      // Step 7 illustrates the right triangle on #2 d19 where both Δt and Δc are clearly visible
+      var triNb = null;
+      if (s.showTri) {
+        for (var ti = 0; ti < vote.allSorted.length; ti++) {
+          if (vote.allSorted[ti].id === 'd19') {
+            triNb = vote.allSorted[ti];
+            triNb.rank = ti + 1;
+            break;
+          }
+        }
+        if (!triNb) {
+          triNb = nearest1;
+          triNb.rank = 1;
+        }
+      }
 
       // Build membership set for K nearest
       var neighSet = {};
@@ -2264,11 +2448,20 @@
         neighSet[vote.neighbours[ni].id] = true;
       }
 
-      // Formula bar live values (for #1 nearest neighbour)
-      valNeigh.textContent = '#1 ' + nearest1.id + ' (' + nearest1.temp.toFixed(1) + '\u00b0, ' + nearest1.cloud + '%)';
-      valDt.textContent = fmtAbs(nearest1.dt, 3);
-      valDc.textContent = fmtAbs(nearest1.dc, 3);
-      valDist.textContent = fmtAbs(nearest1.dist, 3);
+      // Formula bar live values (hidden as dashes before Step 6; matches #2 d19 triangle in Step 7)
+      if (!s.showStar) {
+        valNeigh.textContent = '#1 \u2014';
+        valDt.textContent = '\u2014';
+        valDc.textContent = '\u2014';
+        valDist.textContent = '\u2014';
+      } else {
+        var fNb = (s.showTri && triNb) ? triNb : nearest1;
+        var fRank = (s.showTri && triNb) ? triNb.rank : 1;
+        valNeigh.textContent = '#' + fRank + ' ' + fNb.id + ' (' + fNb.temp.toFixed(1) + '\u00b0, ' + fNb.cloud + '%)';
+        valDt.textContent = fmtAbs(fNb.dt, 3);
+        valDc.textContent = fmtAbs(fNb.dc, 3);
+        valDist.textContent = fmtAbs(fNb.dist, 3);
+      }
 
       // Caption & meta
       captionEl.textContent = s.caption;
@@ -2279,17 +2472,40 @@
       partBtn2.setAttribute('aria-pressed', s.part === 2 ? 'true' : 'false');
       partBtn3.setAttribute('aria-pressed', s.part === 3 ? 'true' : 'false');
 
-      // Stage top status & legend star visibility
-      // Also keep legendStar hidden only without shifting phone stage header height
+      // Stage top status & legend star visibility (avoid duplicating K or vote tallies)
       legendStarEl.style.visibility = s.showStar ? 'visible' : 'hidden';
-      if (s.showRegions) {
-        stageStatusEl.textContent = 'K=' + vote.k + ': ' + vote.yes + ' Yes, ' + vote.no + ' No \u2192 ' + vote.predLabel;
-      } else if (s.kLitAlpha > 0.25) {
-        stageStatusEl.textContent = vote.yes + ' Yes \u00b7 ' + vote.no + ' No' + (s.starColored ? (' \u2192 ' + vote.predLabel) : '');
+      if (s.starColored || s.showRegions) {
+        stageStatusEl.textContent = 'Prediction: ' + (vote.pred === 1 ? 'Sold out' : 'Not sold out');
+      } else if (s.showRing || s.kLitAlpha > 0.25) {
+        stageStatusEl.textContent = 'Counting closest days';
+      } else if (s.showTri) {
+        stageStatusEl.textContent = 'Distance triangle';
       } else if (s.showStar) {
-        stageStatusEl.textContent = 'Example data';
+        stageStatusEl.textContent = 'Measuring 40 gaps';
+      } else if (s.scaledU >= 0.5) {
+        stageStatusEl.textContent = 'Scaled 0\u20131';
+      } else if (s.yMode === 'cloud') {
+        stageStatusEl.textContent = '2 features';
+      } else if (s.yMode === 'weekend') {
+        stageStatusEl.textContent = '2 rows only';
+      } else if (s.warnCupsAlpha > 0.05) {
+        stageStatusEl.textContent = 'Cannot use cups';
       } else {
-        stageStatusEl.textContent = 'Example data';
+        stageStatusEl.textContent = '40 past days';
+      }
+
+      // Compact 1-line top-3 strip on narrow screens
+      if (!s.showStar) {
+        phoneTop3El.textContent = 'Top 3 closest: \u2014';
+      } else {
+        var n1 = vote.allSorted[0];
+        var n2 = vote.allSorted[1];
+        var n3 = vote.allSorted[2];
+        if (s.starColored || s.showRegions) {
+          phoneTop3El.textContent = vote.yes + 'Y/' + vote.no + 'N \u00b7 Top 3: ' + n1.id + ' ' + (n1.soldOut ? 'Y' : 'N') + ', ' + n2.id + ' ' + (n2.soldOut ? 'Y' : 'N') + ', ' + n3.id + ' ' + (n3.soldOut ? 'Y' : 'N');
+        } else {
+          phoneTop3El.textContent = 'Top 3: ' + n1.id + '\u00b7' + fmtAbs(n1.dist, 3) + '  ' + n2.id + '\u00b7' + fmtAbs(n2.dist, 3) + '  ' + n3.id + '\u00b7' + fmtAbs(n3.dist, 3);
+        }
       }
 
       // Plot titles & axis ticks visibility
@@ -2350,6 +2566,33 @@
       } else {
         scaleNoteLayer.style.opacity = '0';
         scaleNoteLayer.style.visibility = 'hidden';
+      }
+
+      // Step 5 raw-vs-scaled unit box (5°C vs 5% morphing to 0.15 × 0.15 square)
+      if (s.showDistort && s.distortAlpha > 0.02) {
+        distortLayer.style.opacity = s.distortAlpha.toFixed(3);
+        distortLayer.style.visibility = 'visible';
+        var rawW = (5 / T_SPAN) * geom.plotW;
+        var rawH = (5 / C_SPAN) * geom.plotH;
+        var sqSize = 0.15 * geom.plotW;
+        var boxW = lerp(rawW, sqSize, s.scaledU);
+        var boxH = lerp(rawH, sqSize, s.scaledU);
+        var bx = geom.plotX + 0.07 * geom.plotW;
+        var byBottom = geom.plotY + 0.87 * geom.plotH;
+        var by = byBottom - boxH;
+        distortBox.setAttribute('x', bx.toFixed(1));
+        distortBox.setAttribute('y', by.toFixed(1));
+        distortBox.setAttribute('width', boxW.toFixed(1));
+        distortBox.setAttribute('height', boxH.toFixed(1));
+        distortLblX.textContent = s.scaledU < 0.5 ? '5\u00b0C' : '0.15';
+        distortLblX.setAttribute('x', (bx + boxW / 2).toFixed(1));
+        distortLblX.setAttribute('y', (byBottom + 13).toFixed(1));
+        distortLblY.textContent = s.scaledU < 0.5 ? '5%' : '0.15';
+        distortLblY.setAttribute('x', (bx + boxW + 6).toFixed(1));
+        distortLblY.setAttribute('y', (by + boxH / 2 + 3.5).toFixed(1));
+      } else {
+        distortLayer.style.opacity = '0';
+        distortLayer.style.visibility = 'hidden';
       }
 
       // Decision region canvas
@@ -2451,15 +2694,15 @@
         });
       }
 
-      // Right-triangle for nearest day #1 (Step 7)
-      if (s.showTri && s.triAlpha > 0.02) {
+      // Right-triangle for #2 d19 (Step 7) — drawn above starHalo, pill offset in empty lower-left
+      if (s.showTri && s.triAlpha > 0.02 && triNb) {
         triLayer.style.opacity = s.triAlpha.toFixed(3);
         triLayer.style.visibility = 'visible';
         triLabelLayer.style.opacity = s.triAlpha.toFixed(3);
         triLabelLayer.style.visibility = 'visible';
 
-        var nx = px(nearest1.tx);
-        var ny = py(nearest1.cy);
+        var nx = px(triNb.tx);
+        var ny = py(triNb.cy);
         triHoriz.setAttribute('x1', starPx.toFixed(1));
         triHoriz.setAttribute('y1', starPy.toFixed(1));
         triHoriz.setAttribute('x2', nx.toFixed(1));
@@ -2481,13 +2724,12 @@
           triRightCorner.setAttribute('d', '');
         }
 
-        // Single offset callout pill (never overlaps triangle legs or star)
-        var tTxt = '#1 ' + nearest1.id + ': d = ' + fmtAbs(nearest1.dist, 3);
-        var tw = Math.max(122, tTxt.length * 6.8 + 14);
+        // Offset pill into empty lower-left quadrant; leader points straight to hypotenuse midpoint
+        var tTxt = '#' + triNb.rank + ' ' + triNb.id + ': d = ' + fmtAbs(triNb.dist, 3);
+        var tw = Math.max(126, tTxt.length * 6.8 + 14);
         var th = 22;
-        var placeRight = starPx < geom.plotX + geom.plotW * 0.56;
-        var tpx = placeRight ? clamp(starPx + 34, geom.plotX + 6, geom.plotX + geom.plotW - tw - 6) : clamp(starPx - tw - 34, geom.plotX + 6, geom.plotX + geom.plotW - tw - 6);
-        var tpy = clamp(starPy - 56, geom.plotY + 8, geom.plotY + geom.plotH - th - 8);
+        var tpx = clamp(geom.plotX + geom.plotW * 0.45 - tw, geom.plotX + 8, geom.plotX + geom.plotW - tw - 8);
+        var tpy = clamp(geom.plotY + geom.plotH - th - 10, geom.plotY + 8, geom.plotY + geom.plotH - th - 8);
         triPillBg.setAttribute('x', tpx.toFixed(1));
         triPillBg.setAttribute('y', tpy.toFixed(1));
         triPillBg.setAttribute('width', tw.toFixed(1));
@@ -2496,8 +2738,8 @@
         triPillText.setAttribute('y', (tpy + 14.5).toFixed(1));
         triPillText.textContent = tTxt;
 
-        var leadX = placeRight ? tpx : (tpx + tw);
-        var leadY = tpy + th / 2;
+        var leadX = tpx + tw - 6;
+        var leadY = tpy;
         triLeader.setAttribute('x1', leadX.toFixed(1));
         triLeader.setAttribute('y1', leadY.toFixed(1));
         triLeader.setAttribute('x2', ((starPx + nx) / 2).toFixed(1));
@@ -2510,51 +2752,66 @@
         triPillText.textContent = '';
       }
 
-      // Draggable Star
+      // Draggable Star (halo stays orange to match New day legend; shrinks in Step 7)
       if (s.showStar) {
+        var sXform = 'translate(' + starPx.toFixed(1) + ',' + starPy.toFixed(1) + ') scale(' + (s.showTri ? (s.starScale * 0.85) : s.starScale).toFixed(3) + ')';
+        starHaloLayer.style.opacity = '1';
+        starHaloLayer.style.visibility = 'visible';
+        starHaloLayer.setAttribute('transform', sXform);
+        starHalo.setAttribute('r', s.showTri ? '11' : '13');
+        starHalo.setAttribute('stroke', 'var(--knn-star)');
+
         starLayer.style.opacity = '1';
         starLayer.style.visibility = 'visible';
-        starLayer.setAttribute('transform', 'translate(' + starPx.toFixed(1) + ',' + starPy.toFixed(1) + ') scale(' + s.starScale.toFixed(3) + ')');
+        starLayer.setAttribute('transform', sXform);
         if (s.starColored) {
           starShape.setAttribute('fill', vote.pred === 1 ? 'var(--knn-yes)' : 'var(--knn-no)');
-          starHalo.setAttribute('stroke', vote.pred === 1 ? 'var(--knn-yes)' : 'var(--knn-no)');
         } else {
           starShape.setAttribute('fill', 'var(--knn-star)');
-          starHalo.setAttribute('stroke', 'var(--knn-star)');
         }
       } else {
+        starHaloLayer.style.opacity = '0';
+        starHaloLayer.style.visibility = 'hidden';
         starLayer.style.opacity = '0';
         starLayer.style.visibility = 'hidden';
       }
 
       // Desktop side panel
       if (geom.showPanel) {
-        var inVoteView = s.showStar;
-        spIntro.style.display = inVoteView ? 'none' : '';
-        spVote.style.display = inVoteView ? '' : 'none';
-        if (inVoteView) {
-          spTitle.textContent = 'Nearest neighbours';
-          spKBg.style.display = '';
-          spKText.style.display = '';
-          spKText.textContent = 'K = ' + vote.k;
-          spYesLbl.textContent = 'Yes: ' + vote.yes;
-          spNoLbl.textContent = 'No: ' + vote.no;
-          var barTotalW = Number(spTrack.getAttribute('width') || 200);
-          var yesRatio = vote.k > 0 ? vote.yes / vote.k : 0;
-          spYesFill.setAttribute('width', (barTotalW * yesRatio).toFixed(1));
+        var inDistView = s.showStar;
+        var showVoteCard = s.showRing || s.showRegions || s.kLitAlpha >= 0.05;
+        spIntro.style.display = inDistView ? 'none' : '';
+        spVote.style.display = inDistView ? '' : 'none';
+        spKBg.style.display = 'none';
+        spKText.style.display = 'none';
 
-          var winIsYes = vote.pred === 1;
-          spWinnerBg.setAttribute('fill', winIsYes ? 'var(--knn-yes-soft)' : 'var(--knn-no-soft)');
-          spWinnerText.setAttribute('fill', winIsYes ? 'var(--knn-yes-ink)' : 'var(--knn-no-ink)');
-          spWinnerText.textContent = s.starColored || s.showRegions || s.kLitAlpha > 0.85
-            ? ('Majority wins: ' + (winIsYes ? 'Sold out' : 'Not sold out'))
-            : 'Counting closest days\u2026';
+        if (inDistView) {
+          spTitle.textContent = showVoteCard ? 'Nearest neighbours' : 'Closest days (by distance)';
+          spVoteCard.style.display = showVoteCard ? '' : 'none';
+          spTableGroup.setAttribute('transform', showVoteCard ? '' : 'translate(0, -82)');
+          layoutSpTableColumns(showVoteCard);
 
-          var showCount = Math.min(MAX_TABLE_ROWS, vote.k);
+          if (showVoteCard) {
+            spYesLbl.textContent = 'Yes: ' + vote.yes;
+            spNoLbl.textContent = 'No: ' + vote.no;
+            var barTotalW = Number(spTrack.getAttribute('width') || 200);
+            var yesRatio = vote.k > 0 ? vote.yes / vote.k : 0;
+            spYesFill.setAttribute('width', (barTotalW * yesRatio).toFixed(1));
+
+            var winIsYes = vote.pred === 1;
+            spWinnerBg.setAttribute('fill', winIsYes ? 'var(--knn-yes-soft)' : 'var(--knn-no-soft)');
+            spWinnerText.setAttribute('fill', winIsYes ? 'var(--knn-yes-ink)' : 'var(--knn-no-ink)');
+            spWinnerText.textContent = (s.starColored || s.showRegions)
+              ? ('Majority wins: ' + (winIsYes ? 'Sold out' : 'Not sold out'))
+              : 'Counting closest days\u2026';
+          }
+
+          var showCount = showVoteCard ? Math.min(MAX_TABLE_ROWS, vote.k) : MAX_TABLE_ROWS;
+          var tableSource = showVoteCard ? vote.neighbours : vote.allSorted;
           for (var ri = 0; ri < MAX_TABLE_ROWS; ri++) {
             var row = spRows[ri];
             if (ri < showCount) {
-              var nb = vote.neighbours[ri];
+              var nb = tableSource[ri];
               row.g.style.display = '';
               row.rank.textContent = '#' + (ri + 1) + ' ' + nb.id;
               row.temp.textContent = nb.temp.toFixed(1) + '\u00b0';
@@ -2562,12 +2819,13 @@
               row.dist.textContent = fmtAbs(nb.dist, 3);
               row.vote.textContent = nb.soldOut === 1 ? 'Yes' : 'No';
               row.vote.setAttribute('fill', nb.soldOut === 1 ? 'var(--knn-yes-ink)' : 'var(--knn-no-ink)');
-              row.bg.setAttribute('stroke', ri === 0 ? 'var(--site-accent)' : 'var(--site-line)');
+              var isTriRow = s.showTri && triNb && nb.id === triNb.id;
+              row.bg.setAttribute('stroke', (isTriRow || (!s.showTri && ri === 0)) ? 'var(--site-accent)' : 'var(--site-line)');
             } else {
               row.g.style.display = 'none';
             }
           }
-          if (vote.k > MAX_TABLE_ROWS) {
+          if (showVoteCard && vote.k > MAX_TABLE_ROWS) {
             spMoreText.style.display = '';
             spMoreText.textContent = '+ ' + (vote.k - MAX_TABLE_ROWS) + ' more nearest days vote';
           } else {
@@ -2575,8 +2833,6 @@
           }
         } else {
           spTitle.textContent = 'How it works';
-          spKBg.style.display = 'none';
-          spKText.style.display = 'none';
         }
       }
 
@@ -2591,7 +2847,9 @@
         kSlider.value = String(vote.k);
       }
       kVal.textContent = 'K = ' + vote.k;
-      starReadout.textContent = 'Star: ' + s.starTemp.toFixed(1) + '\u00b0C, ' + Math.round(s.starCloud) + '% \u2192 ' + vote.predLabel + ' (' + vote.yes + '/' + vote.k + ')';
+      starReadout.textContent = s.showStar
+        ? ('Star: ' + s.starTemp.toFixed(1) + '\u00b0C, ' + Math.round(s.starCloud) + '% \u00b7 Drag or arrow keys')
+        : 'Star appears in Step 6';
     }
 
     // ------------------------------------------------------------------
@@ -2694,6 +2952,7 @@
 
     kSlider.addEventListener('input', function () {
       stopPlayback();
+      if (currentT < STEPS[5].start) currentT = STEPS[10].start;
       userK = clampOddK(kSlider.value);
       render(currentT);
     });
@@ -2747,6 +3006,25 @@
     document.addEventListener('keydown', function (e) {
       var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (document.activeElement === svg && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        stopPlayback();
+        if (currentT < STEPS[5].start) currentT = STEPS[10].start;
+        var baseT = userStar ? userStar.temp : DEFAULT_STAR.temp;
+        var baseC = userStar ? userStar.cloud : DEFAULT_STAR.cloud;
+        var stepT = e.shiftKey ? 2.0 : 0.5;
+        var stepC = e.shiftKey ? 10 : 2;
+        if (e.key === 'ArrowLeft') baseT -= stepT;
+        else if (e.key === 'ArrowRight') baseT += stepT;
+        else if (e.key === 'ArrowUp') baseC += stepC;
+        else if (e.key === 'ArrowDown') baseC -= stepC;
+        userStar = {
+          temp: Number(clamp(baseT, T_MIN + 0.5, T_MAX - 0.5).toFixed(2)),
+          cloud: Number(clamp(baseC, C_MIN + 2, C_MAX - 2).toFixed(1))
+        };
+        render(currentT);
+        return;
+      }
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         stepDelta(1);

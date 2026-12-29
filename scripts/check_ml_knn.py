@@ -704,6 +704,125 @@ async def check_viewport_theme(
                 errors.append(f"[{label}] phone layout jump: .mlm-stage top shifted by {stage_drift:.1f}px")
             if svg_drift > 1.5:
                 errors.append(f"[{label}] phone layout jump: #svg-box top shifted by {svg_drift:.1f}px")
+
+        # Verify step-specific visual & anti-spoiler checks in light/dark
+        step_checks = await page.evaluate(
+            """() => {
+              const out = [];
+              function overlaps(a, b) {
+                return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+              }
+              function checkPillNoDotOverlap(pillId, label) {
+                const pill = document.getElementById(pillId);
+                if (!pill) { out.push(`missing #${pillId}`); return; }
+                const pr = pill.getBoundingClientRect();
+                for (const dot of document.querySelectorAll('#dots-layer circle.dot')) {
+                  const dr = dot.getBoundingClientRect();
+                  if (overlaps(pr, dr)) {
+                    out.push(`${label}: #${pillId} overlaps dot ${dot.getAttribute('data-id')}`);
+                  }
+                }
+              }
+
+              // Step 1: no stock pill collision with dots, no answer spoilers
+              const s1 = window.mlTest.seek(1.8);
+              checkPillNoDotOverlap('stock-pill-bg', 'open_cups');
+              if (s1.formula.dtText !== '—' || s1.formula.dcText !== '—' || s1.formula.distText !== '—') {
+                out.push(`open_cups spoiled formula values: ${JSON.stringify(s1.formula)}`);
+              }
+              const sr1 = (document.getElementById('star-readout')?.textContent || '');
+              if (sr1.includes('→') || sr1.includes('Yes') || sr1.includes('No')) {
+                out.push(`open_cups spoiled star-readout: "${sr1}"`);
+              }
+
+              // Step 3: two clean flat Wknd/Wkdy rows shortly after morph completes (t=6.8)
+              const s3 = window.mlTest.seek(6.8);
+              const distinctYs = new Set(s3.dots.map(d => d.cy.toFixed(1)));
+              if (distinctYs.size !== 2) {
+                out.push(`weekend_coarse at t=6.8 expected 2 flat rows, got ${distinctYs.size}`);
+              }
+
+              // Step 5: exact 12–38°C scaling span in note pill
+              window.mlTest.seek(15.8);
+              const snTxt = document.getElementById('scale-note-text')?.textContent || '';
+              if (!snTxt.includes('12–38°C')) {
+                out.push(`scale_axes note pill missing 12–38°C span: "${snTxt}"`);
+              }
+
+              // Step 6: distances only on desktop side panel, orange halo captured
+              window.mlTest.seek(19.5);
+              const haloBefore = getComputedStyle(document.getElementById('star-halo')).stroke;
+              const vc6 = document.getElementById('sp-vote-card');
+              if (window.innerWidth >= 720 && vc6 && getComputedStyle(vc6).display !== 'none') {
+                out.push('star_lines showed vote card before Step 8');
+              }
+
+              // Step 7: both triangle legs visible, pill clears all dots, distances only
+              window.mlTest.seek(22.8);
+              const hLine = document.getElementById('tri-horiz');
+              const vLine = document.getElementById('tri-vert');
+              const dx = Math.abs(parseFloat(hLine.getAttribute('x2')) - parseFloat(hLine.getAttribute('x1')));
+              const dy = Math.abs(parseFloat(vLine.getAttribute('y2')) - parseFloat(vLine.getAttribute('y1')));
+              if (dx < 10 || dy < 10) {
+                out.push(`distance_formula triangle leg too small: dx=${dx.toFixed(1)}px dy=${dy.toFixed(1)}px`);
+              }
+              checkPillNoDotOverlap('tri-pill-bg', 'distance_formula');
+              const vc7 = document.getElementById('sp-vote-card');
+              if (window.innerWidth >= 720 && vc7 && getComputedStyle(vc7).display !== 'none') {
+                out.push('distance_formula showed vote card before Step 8');
+              }
+
+              // Step 8: no "Majority wins" yet
+              window.mlTest.seek(26.8);
+              if (window.innerWidth >= 720) {
+                const wt8 = document.getElementById('sp-winner-text')?.textContent || '';
+                if (wt8.includes('Majority wins')) {
+                  out.push(`k_nearest spoiled "Majority wins" early: "${wt8}"`);
+                }
+              }
+
+              // Step 9: "Majority wins" shown, star halo stays orange while inner star changes
+              window.mlTest.seek(30.8);
+              if (window.innerWidth >= 720) {
+                const wt9 = document.getElementById('sp-winner-text')?.textContent || '';
+                if (!wt9.includes('Majority wins')) {
+                  out.push(`majority_vote missing "Majority wins": "${wt9}"`);
+                }
+              }
+              const haloAfter = getComputedStyle(document.getElementById('star-halo')).stroke;
+              if (haloAfter !== haloBefore) {
+                out.push(`star-halo changed color after Step 9: ${haloBefore} -> ${haloAfter}`);
+              }
+
+              // Step 10: K = 1 -> 5 -> 15 pacing
+              const sk1 = window.mlTest.seek(33.2);
+              const sk5 = window.mlTest.seek(36.0);
+              const sk15 = window.mlTest.seek(38.8);
+              if (sk1.k !== 1 || sk5.k !== 5 || sk15.k !== 15) {
+                out.push(`sweep_k pacing expected 1->5->15, got ${sk1.k}->${sk5.k}->${sk15.k}`);
+              }
+
+              // Phone compact top-3 strip visibility
+              const strip = document.getElementById('phone-top3');
+              if (!strip) {
+                out.push('missing #phone-top3 strip');
+              } else if (window.innerWidth < 720) {
+                const sr = strip.getBoundingClientRect();
+                if (getComputedStyle(strip).display === 'none' || sr.height > 36) {
+                  out.push(`phone-top3 strip invalid on narrow screen: display=${getComputedStyle(strip).display} h=${sr.height}`);
+                }
+                if (!strip.textContent.includes('Top 3:')) {
+                  out.push(`phone-top3 missing Top 3 summary during Step 10: "${strip.textContent}"`);
+                }
+              } else if (getComputedStyle(strip).display !== 'none') {
+                out.push('phone-top3 strip should be hidden on desktop');
+              }
+
+              return out;
+            }"""
+        )
+        for item in step_checks:
+            errors.append(f"[{label}] {item}")
     except Exception as exc:
         errors.append(f"[{label}] exception: {str(exc)[:240]}")
     finally:
@@ -793,8 +912,46 @@ async def check_math_and_identity(
         # Cloud cover example-data label and odd-only K slider
         if "example data" not in snap0["mainText"]:
             errors.append(f"[{label}] missing 'example data' label in visible page text")
+        if "odd k avoids ties" not in snap0["mainText"]:
+            errors.append(f"[{label}] missing 'odd K avoids ties' hint in visible page text")
+        if "no line or tree" in snap0["mainText"]:
+            errors.append(f"[{label}] outdated 'No line or tree' phrasing still visible")
+        if "lemonade" not in snap0["mainText"]:
+            errors.append(f"[{label}] Step 1 should name the lemonade stall")
+        if "odd days" in snap0["mainText"]:
+            errors.append(f"[{label}] visible copy should use 'unusual days' instead of 'odd days'")
+        if "percent" in snap0["mainText"]:
+            errors.append(f"[{label}] visible copy should use '%' instead of the word 'percent'")
+        page_src = (root_resolved / PAGE_REL).read_text(encoding="utf-8")
+        if "--knn-wknd-ring" in page_src:
+            errors.append(f"[{label}] unused --knn-wknd-ring custom property should be removed")
+        title_texts = await page.evaluate(
+            "() => Array.from(document.querySelectorAll('#dots-layer circle.dot title')).map(t => t.textContent)"
+        )
+        if any(t.startswith("Day ") for t in title_texts):
+            errors.append(f"[{label}] dot <title> tooltips should use d01..d40 consistently instead of 'Day NN'")
         if snap0["kSlider"] != {"min": "1", "max": "15", "step": "2"}:
             errors.append(f"[{label}] k-slider must be odd 1..15 step 2, got {snap0['kSlider']}")
+
+        # Arrow-key star nudging when focused on #scene (also moves currentT to explore when before Step 6)
+        nudge = await page.evaluate(
+            """() => {
+              window.mlTest.seek(1.0);
+              const before = window.mlTest.snapshot();
+              const svg = document.getElementById('scene');
+              svg.focus();
+              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+              const after = window.mlTest.snapshot();
+              return { before, after };
+            }"""
+        )
+        if abs(nudge["after"]["star"]["temp"] - (nudge["before"]["star"]["temp"] + 0.5)) > 1e-6:
+            errors.append(f"[{label}] ArrowRight while focused on map did not nudge star temp by +0.5")
+        if abs(nudge["after"]["star"]["cloud"] - (nudge["before"]["star"]["cloud"] + 2.0)) > 1e-6:
+            errors.append(f"[{label}] ArrowUp while focused on map did not nudge star cloud by +2.0")
+        if nudge["after"]["t"] < 39.5 - 1e-6:
+            errors.append(f"[{label}] interacting before Step 6 did not advance currentT to explore step (got {nudge['after']['t']})")
 
         # Strict DOM identity across entire timeline (dots never replaced!)
         duration = float(await page.evaluate("() => window.mlTest.duration"))
