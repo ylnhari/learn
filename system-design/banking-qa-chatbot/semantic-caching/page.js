@@ -10,51 +10,53 @@
   function drawCaches() {
     const svg = q('#caches-svg');
     clear(svg);
-    const W = 820, H = 228;
+    const W = 820, H = 242;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
     // User question box
-    R(svg, 16, 62, 114, 68, 'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5', { rx: 9 });
-    T(svg, 73, 91, 'User question', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--ink)' });
-    T(svg, 73, 110, 'after login', { 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--muted)' });
-    arrow(svg, [[132, 96], [160, 96]], 'stroke:var(--muted);stroke-width:1.5');
+    R(svg, 12, 62, 112, 72, 'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5', { rx: 9 });
+    T(svg, 68, 93, 'User question', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--ink)' });
+    T(svg, 68, 113, 'after login', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
+    arrow(svg, [[126, 98], [150, 98]], 'stroke:var(--muted);stroke-width:1.5');
 
     // Group 1: BEFORE the model is called
-    R(svg, 162, 16, 326, 160, 'fill:var(--surface);stroke:var(--accent);stroke-width:1.3;stroke-dasharray:5 3', { rx: 10 });
-    T(svg, 325, 36, 'BEFORE the model is called', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--accent)' });
-    T(svg, 325, 52, 'Hit = skip the whole LLM call', { 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--muted)' });
+    R(svg, 152, 14, 342, 178, 'fill:var(--surface);stroke:var(--accent);stroke-width:1.3;stroke-dasharray:5 3', { rx: 10 });
+    T(svg, 323, 36, 'BEFORE the model is called', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--accent)' });
+    T(svg, 323, 54, 'Hit = skip the whole LLM call', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    R(svg, 176, 64, 132, 66, 'fill:color-mix(in srgb,var(--good) 14%,var(--surface));stroke:var(--good);stroke-width:1.6', { rx: 9 });
-    T(svg, 242, 92, '1. Exact cache', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--good)' });
-    T(svg, 242, 111, 'same words / key', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
+    R(svg, 164, 66, 138, 74, 'fill:color-mix(in srgb,var(--good) 14%,var(--surface));stroke:var(--good);stroke-width:1.6', { rx: 9 });
+    T(svg, 233, 96, '1. Exact cache', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--good)' });
+    T(svg, 233, 116, 'same words / key', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    arrow(svg, [[310, 97], [340, 97]], 'stroke:var(--muted);stroke-width:1.5');
-    T(svg, 325, 89, 'miss', { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:700;fill:var(--muted)' });
+    arrow(svg, [[304, 103], [342, 103]], 'stroke:var(--muted);stroke-width:1.5');
+    T(svg, 323, 93, 'miss', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--muted)' });
 
-    R(svg, 342, 64, 134, 66, 'fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6', { rx: 9 });
-    T(svg, 409, 92, '2. Semantic cache', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--accent)' });
-    T(svg, 409, 111, 'same meaning & scope', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
-    T(svg, 325, 156, 'Hits return cached text without calling the model', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
+    R(svg, 344, 66, 138, 74, 'fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6', { rx: 9 });
+    T(svg, 413, 92, '2. Semantic cache', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--accent)' });
+    T(svg, 413, 110, 'same meaning', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
+    T(svg, 413, 126, '& scope', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
+    T(svg, 323, 161, 'Hits return cached text', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
+    T(svg, 323, 177, 'without calling the model', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
     // Miss arrow into Model call
-    arrow(svg, [[490, 97], [522, 97]], 'stroke:var(--muted);stroke-width:1.6');
-    T(svg, 506, 89, 'miss', { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:700;fill:var(--muted)' });
+    arrow(svg, [[496, 103], [534, 103]], 'stroke:var(--muted);stroke-width:1.6');
+    T(svg, 515, 93, 'miss', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--muted)' });
 
     // Group 2: INSIDE every model call (no fallback arrow between 3 and 4)
-    R(svg, 524, 16, 280, 160, 'fill:var(--surface);stroke:var(--blue);stroke-width:1.3;stroke-dasharray:5 3', { rx: 10 });
-    T(svg, 664, 36, 'INSIDE every model call', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--blue)' });
-    T(svg, 664, 52, 'Model runs; reuses past work', { 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--muted)' });
+    R(svg, 536, 14, 272, 178, 'fill:var(--surface);stroke:var(--blue);stroke-width:1.3;stroke-dasharray:5 3', { rx: 10 });
+    T(svg, 672, 36, 'INSIDE every model call', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--blue)' });
+    T(svg, 672, 54, 'Model runs; reuses past work', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    R(svg, 540, 64, 248, 46, 'fill:color-mix(in srgb,var(--blue) 14%,var(--surface));stroke:var(--blue);stroke-width:1.6', { rx: 8 });
-    T(svg, 664, 84, '3. Prompt cache', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--blue)' });
-    T(svg, 664, 101, 'unchanged input prefix', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
+    R(svg, 550, 66, 244, 52, 'fill:color-mix(in srgb,var(--blue) 14%,var(--surface));stroke:var(--blue);stroke-width:1.6', { rx: 8 });
+    T(svg, 672, 88, '3. Prompt cache', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--blue)' });
+    T(svg, 672, 107, 'unchanged input prefix', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    R(svg, 540, 118, 248, 46, 'fill:color-mix(in srgb,var(--amber) 14%,var(--surface));stroke:var(--amber);stroke-width:1.6', { rx: 8 });
-    T(svg, 664, 138, '4. KV cache', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--amber)' });
-    T(svg, 664, 155, 'earlier tokens, every call', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
+    R(svg, 550, 126, 244, 52, 'fill:color-mix(in srgb,var(--amber) 14%,var(--surface));stroke:var(--amber);stroke-width:1.6', { rx: 8 });
+    T(svg, 672, 148, '4. KV cache', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--amber)' });
+    T(svg, 672, 167, 'earlier tokens, every call', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    T(svg, W / 2, 206, 'Exact and semantic misses reach the model; prompt and KV caches run inside every model call.', {
-      'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:700;fill:var(--muted)'
+    T(svg, W / 2, 220, 'Exact and semantic misses reach the model; prompt and KV caches run inside every model call.', {
+      'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--muted)'
     });
   }
 
@@ -62,45 +64,45 @@
   function drawSemFlow() {
     const svg = q('#sem-flow-svg');
     clear(svg);
-    const W = 860, H = 264;
+    const W = 860, H = 270;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
     const steps = [
-      { x: 16, w: 126, t: '1. Check scope', sub: 'entitlement scope', fill: 'color-mix(in srgb,var(--rose) 11%,var(--surface))', stroke: 'var(--rose)', tc: 'var(--rose)' },
-      { x: 166, w: 124, t: '2. Embed text', sub: 'words → numbers', fill: 'var(--surface-2)', stroke: 'var(--line)', tc: 'var(--ink)' },
-      { x: 314, w: 136, t: '3. Nearest match', sub: 'same scope & ver.', fill: 'var(--accent-soft)', stroke: 'var(--accent)', tc: 'var(--accent)' },
-      { x: 474, w: 146, t: '4. Score ≥ cutoff?', sub: 'all exact checks', fill: 'color-mix(in srgb,var(--amber) 13%,var(--surface))', stroke: 'var(--amber)', tc: 'var(--amber)' }
+      { x: 12, w: 142, t: '1. Check scope', sub: 'entitlement scope', fill: 'color-mix(in srgb,var(--rose) 11%,var(--surface))', stroke: 'var(--rose)', tc: 'var(--rose)' },
+      { x: 170, w: 126, t: '2. Embed text', sub: 'words → numbers', fill: 'var(--surface-2)', stroke: 'var(--line)', tc: 'var(--ink)' },
+      { x: 312, w: 144, t: '3. Nearest match', sub: 'same scope & ver.', fill: 'var(--accent-soft)', stroke: 'var(--accent)', tc: 'var(--accent)' },
+      { x: 472, w: 154, t: '4. Score ≥ cutoff?', sub: 'and all 4 checks', fill: 'color-mix(in srgb,var(--amber) 13%,var(--surface))', stroke: 'var(--amber)', tc: 'var(--amber)' }
     ];
 
-    const y = 78, h = 68;
+    const y = 78, h = 74;
     steps.forEach((s, i) => {
       if (i > 0) arrow(svg, [[steps[i - 1].x + steps[i - 1].w + 2, y + h / 2], [s.x - 2, y + h / 2]], 'stroke:var(--muted);stroke-width:1.5');
       R(svg, s.x, y, s.w, h, `fill:${s.fill};stroke:${s.stroke};stroke-width:1.6`, { rx: 9 });
-      const tt = T(svg, s.x + s.w / 2, y + 29, s.t, { 'text-anchor': 'middle', style: `font-size:11.5px;font-weight:800;fill:${s.tc}` });
-      const st = T(svg, s.x + s.w / 2, y + 48, s.sub, { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
-      fitText(tt, s.w - 10, 10);
-      fitText(st, s.w - 10, 10);
+      const tt = T(svg, s.x + s.w / 2, y + 30, s.t, { 'text-anchor': 'middle', style: `font-size:12.5px;font-weight:800;fill:${s.tc}` });
+      const st = T(svg, s.x + s.w / 2, y + 52, s.sub, { 'text-anchor': 'middle', style: 'font-size:12.5px;fill:var(--muted)' });
+      fitText(tt, s.w - 10, 12);
+      fitText(st, s.w - 10, 12);
     });
 
     // Hit branch (top right)
-    arrow(svg, [[622, 98], [652, 52]], 'stroke:var(--good);stroke-width:1.7');
-    R(svg, 654, 16, 190, 72, 'fill:color-mix(in srgb,var(--good) 14%,var(--surface));stroke:var(--good);stroke-width:1.8', { rx: 9 });
-    T(svg, 749, 39, 'YES → Hit', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--good)' });
-    T(svg, 749, 57, 'policy / definition text', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--ink)' });
-    T(svg, 749, 73, 'tagged with source version', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
+    arrow(svg, [[628, 102], [650, 56]], 'stroke:var(--good);stroke-width:1.7');
+    R(svg, 652, 14, 196, 82, 'fill:color-mix(in srgb,var(--good) 14%,var(--surface));stroke:var(--good);stroke-width:1.8', { rx: 9 });
+    T(svg, 750, 38, 'YES → Hit', { 'text-anchor': 'middle', style: 'font-size:12.5px;font-weight:800;fill:var(--good)' });
+    T(svg, 750, 57, 'policy / definition text', { 'text-anchor': 'middle', style: 'font-size:12.5px;fill:var(--ink)' });
+    T(svg, 750, 76, 'tagged: source version', { 'text-anchor': 'middle', style: 'font-size:12.5px;fill:var(--muted)' });
 
     // Miss branch (bottom right)
-    arrow(svg, [[622, 126], [652, 152]], 'stroke:var(--muted);stroke-width:1.7');
-    R(svg, 654, 106, 190, 114, 'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5', { rx: 9 });
-    T(svg, 749, 128, 'NO → Miss', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--ink)' });
-    T(svg, 749, 146, 'call model + tools for', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
-    T(svg, 749, 160, 'any data numbers', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
-    R(svg, 666, 170, 166, 38, 'fill:var(--surface);stroke:var(--accent);stroke-width:1.3', { rx: 7 });
-    T(svg, 749, 187, 'Output checks pass?', { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:800;fill:var(--accent)' });
-    T(svg, 749, 201, 'save only if passed', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    arrow(svg, [[628, 130], [650, 158]], 'stroke:var(--muted);stroke-width:1.7');
+    R(svg, 652, 108, 196, 124, 'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5', { rx: 9 });
+    T(svg, 750, 131, 'NO → Miss', { 'text-anchor': 'middle', style: 'font-size:12.5px;font-weight:800;fill:var(--ink)' });
+    T(svg, 750, 150, 'call model + tools for', { 'text-anchor': 'middle', style: 'font-size:12.5px;fill:var(--muted)' });
+    T(svg, 750, 167, 'any data numbers', { 'text-anchor': 'middle', style: 'font-size:12.5px;fill:var(--muted)' });
+    R(svg, 662, 177, 176, 46, 'fill:var(--surface);stroke:var(--accent);stroke-width:1.3', { rx: 7 });
+    T(svg, 750, 197, 'Output checks pass?', { 'text-anchor': 'middle', style: 'font-size:12.5px;font-weight:800;fill:var(--accent)' });
+    T(svg, 750, 214, 'save only if passed', { 'text-anchor': 'middle', style: 'font-size:12.5px;fill:var(--muted)' });
 
-    T(svg, W / 2, 246, 'Never cache a failure, denial, or error. Data numbers still run a tool this turn and pass post-check.', {
-      'text-anchor': 'middle', style: 'font-size:11px;font-weight:700;fill:var(--muted)'
+    T(svg, W / 2, 254, 'Never cache a failure, denial, or error. Data numbers still run a tool this turn and pass post-check.', {
+      'text-anchor': 'middle', style: 'font-size:12.5px;font-weight:700;fill:var(--muted)'
     });
   }
 
@@ -199,101 +201,104 @@
   function drawScopeExpiry() {
     const svg = q('#scope-svg');
     clear(svg);
-    const W = 820, H = 282;
+    const W = 820, H = 296;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
     // Left panel: Access scope isolation
-    R(svg, 16, 16, 384, 248, 'fill:var(--surface-2);stroke:var(--line);stroke-width:1.3', { rx: 12 });
-    T(svg, 208, 42, '1. CHECK ACCESS FIRST, THEN SEARCH', { 'text-anchor': 'middle', style: 'font-size:11px;font-weight:800;fill:var(--rose)' });
+    R(svg, 12, 14, 390, 268, 'fill:var(--surface-2);stroke:var(--line);stroke-width:1.3', { rx: 12 });
+    T(svg, 207, 40, '1. CHECK ACCESS FIRST, THEN SEARCH', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--rose)' });
 
-    R(svg, 112, 56, 192, 32, 'fill:var(--surface);stroke:var(--rose);stroke-width:1.4', { rx: 7 });
-    T(svg, 208, 76, 'Caller SSO + entitlement', { 'text-anchor': 'middle', style: 'font-size:11px;font-weight:700;fill:var(--ink)' });
+    R(svg, 92, 54, 230, 36, 'fill:var(--surface);stroke:var(--rose);stroke-width:1.4', { rx: 7 });
+    T(svg, 207, 76, 'Caller SSO + entitlement', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--ink)' });
 
-    arrow(svg, [[156, 88], [108, 118]], 'stroke:var(--good);stroke-width:1.5');
-    arrow(svg, [[260, 88], [308, 118]], 'stroke:var(--amber);stroke-width:1.5');
+    arrow(svg, [[156, 90], [110, 116]], 'stroke:var(--good);stroke-width:1.5');
+    arrow(svg, [[258, 90], [304, 116]], 'stroke:var(--amber);stroke-width:1.5');
 
-    R(svg, 26, 120, 168, 76, 'fill:var(--surface);stroke:var(--good);stroke-width:1.4', { rx: 8 });
-    const s1 = T(svg, 110, 142, 'Scope A: AM, fund list 1', { 'text-anchor': 'middle', style: 'font-size:11px;font-weight:700;fill:var(--good)' });
-    fitText(s1, 156, 9.5);
-    T(svg, 110, 161, 'Policy text · source ver.', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
-    T(svg, 110, 178, 'Data #: tool this turn', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, 22, 118, 176, 88, 'fill:var(--surface);stroke:var(--good);stroke-width:1.4', { rx: 8 });
+    const s1 = T(svg, 110, 139, 'Scope A: AM', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--good)' });
+    fitText(s1, 166, 12);
+    T(svg, 110, 156, 'fund list 1', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--good)' });
+    T(svg, 110, 176, 'Policy text + ver.', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
+    T(svg, 110, 194, 'Data #: tool this turn', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    L(svg, 208, 118, 208, 198, 'stroke:var(--rose);stroke-width:2;stroke-dasharray:4 3');
+    L(svg, 207, 116, 207, 208, 'stroke:var(--rose);stroke-width:2;stroke-dasharray:4 3');
 
-    R(svg, 222, 120, 168, 76, 'fill:var(--surface);stroke:var(--amber);stroke-width:1.4', { rx: 8 });
-    const s2 = T(svg, 306, 142, 'Scope B: AM, fund list 2', { 'text-anchor': 'middle', style: 'font-size:11px;font-weight:700;fill:var(--amber)' });
-    fitText(s2, 156, 9.5);
-    T(svg, 306, 161, 'Policy text · source ver.', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
-    T(svg, 306, 178, 'Data #: tool this turn', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, 216, 118, 176, 88, 'fill:var(--surface);stroke:var(--amber);stroke-width:1.4', { rx: 8 });
+    const s2 = T(svg, 304, 139, 'Scope B: AM', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--amber)' });
+    fitText(s2, 166, 12);
+    T(svg, 304, 156, 'fund list 2', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--amber)' });
+    T(svg, 304, 176, 'Policy text + ver.', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
+    T(svg, 304, 194, 'Data #: tool this turn', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    T(svg, 208, 224, 'Same division can have different access scopes.', { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:700;fill:var(--ink)' });
-    T(svg, 208, 241, 'No match can ever cross the dashed wall.', { 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--muted)' });
+    T(svg, 207, 234, 'Same division can have different access scopes.', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--ink)' });
+    T(svg, 207, 255, 'No match can ever cross the dashed wall.', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
     // Right panel: Expiry & invalidation
-    R(svg, 420, 16, 384, 248, 'fill:var(--surface-2);stroke:var(--line);stroke-width:1.3', { rx: 12 });
-    T(svg, 612, 42, '2. EXPIRY & INSTANT INVALIDATION', { 'text-anchor': 'middle', style: 'font-size:11px;font-weight:800;fill:var(--accent)' });
+    R(svg, 418, 14, 390, 268, 'fill:var(--surface-2);stroke:var(--line);stroke-width:1.3', { rx: 12 });
+    T(svg, 613, 40, '2. EXPIRY & INSTANT INVALIDATION', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--accent)' });
 
-    R(svg, 436, 62, 162, 54, 'fill:var(--surface);stroke:var(--good);stroke-width:1.4', { rx: 8 });
-    T(svg, 517, 84, 'Morning (v3)', { 'text-anchor': 'middle', style: 'font-size:11px;font-weight:700;fill:var(--good)' });
-    T(svg, 517, 101, 'policy_v3 · TTL 24h', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, 430, 60, 172, 58, 'fill:var(--surface);stroke:var(--good);stroke-width:1.4', { rx: 8 });
+    T(svg, 516, 84, 'Morning (v3)', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--good)' });
+    T(svg, 516, 103, 'policy_v3 · TTL 24h', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    L(svg, 612, 56, 612, 132, 'stroke:var(--rose);stroke-width:2.2');
-    R(svg, 568, 134, 88, 22, 'fill:color-mix(in srgb,var(--rose) 12%,var(--surface));stroke:var(--rose);stroke-width:1.1', { rx: 11 });
-    T(svg, 612, 149, 'Noon: v4', { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:800;fill:var(--rose)' });
+    L(svg, 613, 56, 613, 132, 'stroke:var(--rose);stroke-width:2.2');
+    R(svg, 563, 132, 100, 26, 'fill:color-mix(in srgb,var(--rose) 12%,var(--surface));stroke:var(--rose);stroke-width:1.1', { rx: 13 });
+    T(svg, 613, 149, 'Noon: v4', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--rose)' });
 
-    R(svg, 626, 62, 162, 54, 'fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4', { rx: 8 });
-    T(svg, 707, 84, 'After flush (v4)', { 'text-anchor': 'middle', style: 'font-size:11px;font-weight:700;fill:var(--accent)' });
-    T(svg, 707, 101, 'policy_v4 · fresh', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, 624, 60, 172, 58, 'fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4', { rx: 8 });
+    T(svg, 710, 84, 'After flush (v4)', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--accent)' });
+    T(svg, 710, 103, 'policy_v4 · fresh', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    R(svg, 434, 168, 356, 80, 'fill:var(--surface);stroke:var(--line);stroke-width:1.1', { rx: 8 });
-    T(svg, 612, 188, 'Clear cached answers when any of these happen:', { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:700;fill:var(--ink)' });
-    T(svg, 612, 207, '• Time to live (TTL) runs out · Policy ver. or as_of changes', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
-    T(svg, 612, 225, '• Doc permission change · System prompt or model change', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, 428, 170, 370, 100, 'fill:var(--surface);stroke:var(--line);stroke-width:1.1', { rx: 8 });
+    T(svg, 613, 192, 'Clear cached answers when any happen:', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:700;fill:var(--ink)' });
+    T(svg, 613, 212, '• Time to live (TTL) runs out', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
+    T(svg, 613, 231, '• Policy ver. or as_of changes', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
+    T(svg, 613, 250, '• Doc perm., prompt, or model changes', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
   }
 
   /* ==================== 05A: MODEL ROUTING SPLIT ==================== */
   function drawRouteCost() {
     const svg = q('#route-cost-svg');
     clear(svg);
-    const W = 820, H = 152;
+    const W = 820, H = 156;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
-    R(svg, 20, 44, 190, 62, 'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5', { rx: 10 });
-    T(svg, 115, 70, '46,000 misses / day', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--ink)' });
-    T(svg, 115, 89, 'after 54,000 cache hits', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, 16, 45, 204, 64, 'fill:var(--surface-2);stroke:var(--line);stroke-width:1.5', { rx: 10 });
+    T(svg, 118, 72, '46,000 misses / day', { 'text-anchor': 'middle', style: 'font-size:12.5px;font-weight:800;fill:var(--ink)' });
+    T(svg, 118, 92, 'after 54,000 cache hits', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    arrow(svg, [[212, 65], [274, 42]], 'stroke:var(--good);stroke-width:1.8');
-    arrow(svg, [[212, 85], [274, 108]], 'stroke:var(--accent);stroke-width:1.8');
+    arrow(svg, [[222, 66], [270, 42]], 'stroke:var(--good);stroke-width:1.8');
+    arrow(svg, [[222, 88], [270, 112]], 'stroke:var(--accent);stroke-width:1.8');
 
-    R(svg, 276, 16, 152, 50, 'fill:color-mix(in srgb,var(--good) 14%,var(--surface));stroke:var(--good);stroke-width:1.5', { rx: 9 });
-    T(svg, 352, 37, 'Easy / common', { 'text-anchor': 'middle', style: 'font-size:11px;font-weight:800;fill:var(--good)' });
-    T(svg, 352, 54, '10,000 calls', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, 272, 16, 158, 52, 'fill:color-mix(in srgb,var(--good) 14%,var(--surface));stroke:var(--good);stroke-width:1.5', { rx: 9 });
+    T(svg, 351, 38, 'Easy / common', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--good)' });
+    T(svg, 351, 56, '10,000 calls', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    arrow(svg, [[430, 41], [478, 41]], 'stroke:var(--good);stroke-width:1.6');
+    arrow(svg, [[432, 42], [476, 42]], 'stroke:var(--good);stroke-width:1.6');
 
-    R(svg, 480, 16, 320, 50, 'fill:var(--surface);stroke:var(--good);stroke-width:1.5', { rx: 9 });
-    T(svg, 640, 37, 'Smaller model ($0.08 each)', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--good)' });
-    T(svg, 640, 54, '10,000 × $0.08 = $800 / day', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, 478, 16, 326, 52, 'fill:var(--surface);stroke:var(--good);stroke-width:1.5', { rx: 9 });
+    T(svg, 641, 38, 'Smaller model ($0.08 each)', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--good)' });
+    T(svg, 641, 56, '10,000 × $0.08 = $800 / day', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    R(svg, 276, 84, 152, 50, 'fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5', { rx: 9 });
-    T(svg, 352, 105, 'Hard / unusual', { 'text-anchor': 'middle', style: 'font-size:11px;font-weight:800;fill:var(--accent)' });
-    T(svg, 352, 122, '36,000 calls', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, 272, 86, 158, 52, 'fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5', { rx: 9 });
+    T(svg, 351, 108, 'Hard / unusual', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--accent)' });
+    T(svg, 351, 126, '36,000 calls', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
 
-    arrow(svg, [[430, 109], [478, 109]], 'stroke:var(--accent);stroke-width:1.6');
+    arrow(svg, [[432, 112], [476, 112]], 'stroke:var(--accent);stroke-width:1.6');
 
-    R(svg, 480, 84, 320, 50, 'fill:var(--surface);stroke:var(--accent);stroke-width:1.5', { rx: 9 });
-    T(svg, 640, 105, 'More capable model ($0.40 each)', { 'text-anchor': 'middle', style: 'font-size:11.5px;font-weight:800;fill:var(--accent)' });
-    T(svg, 640, 122, '36,000 × $0.40 = $14,400 / day', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, 478, 86, 326, 52, 'fill:var(--surface);stroke:var(--accent);stroke-width:1.5', { rx: 9 });
+    T(svg, 641, 108, 'More capable model ($0.40 each)', { 'text-anchor': 'middle', style: 'font-size:12px;font-weight:800;fill:var(--accent)' });
+    T(svg, 641, 126, '36,000 × $0.40 = $14,400 / day', { 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--muted)' });
   }
 
   /* ==================== 05B: COST WATERFALL ==================== */
   function drawCostWaterfall() {
     const svg = q('#sc-waterfall-svg');
     clear(svg);
-    const W = 860, H = 330;
+    const W = 860, H = 364;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
-    const ml = 62, mr = 166, mt = 32, mb = 78;
+    const ml = 58, mr = 174, mt = 32, mb = 112;
     const pw = W - ml - mr, ph = H - mt - mb;
     const maxV = 44000;
     const yOf = v => mt + ph * (1 - v / maxV);
@@ -301,15 +306,15 @@
     [0, 10000, 20000, 30000, 40000].forEach(v => {
       const y = yOf(v);
       L(svg, ml, y, W - mr, y, 'stroke:var(--line);stroke-width:1');
-      T(svg, ml - 10, y + 4, v === 0 ? '$0' : `$${v / 1000}k`, { 'text-anchor': 'end', style: 'font-size:10.5px;fill:var(--muted)' });
+      T(svg, ml - 10, y + 4, v === 0 ? '$0' : `$${v / 1000}k`, { 'text-anchor': 'end', style: 'font-size:12.5px;fill:var(--muted)' });
     });
 
     const bars = [
-      { label: 'Today', sub: '100k × $0.40', top: 40000, bot: 0, val: '$40,000', fill: 'color-mix(in srgb,var(--rose) 22%,var(--surface))', stroke: 'var(--rose)', tc: 'var(--rose)', kind: 'total' },
-      { label: 'Cache 90% repeats', sub: '54k free (−$21.6k)', top: 40000, bot: 18400, val: '−$21,600', fill: 'color-mix(in srgb,var(--blue) 22%,var(--surface))', stroke: 'var(--blue)', tc: 'var(--blue)', kind: 'drop' },
-      { label: 'Cache only', sub: '46k × $0.40 (−54%)', top: 18400, bot: 0, val: '$18,400', fill: 'color-mix(in srgb,var(--amber) 22%,var(--surface))', stroke: 'var(--amber)', tc: 'var(--amber)', kind: 'total' },
-      { label: 'Route 10k easy', sub: '$0.40 → $0.08', top: 18400, bot: 15200, val: '−$3,200', fill: 'var(--accent-soft)', stroke: 'var(--accent)', tc: 'var(--accent)', kind: 'drop-below' },
-      { label: 'New daily bill', sub: '36k big + 10k small', top: 15200, bot: 0, val: '$15,200', val2: '−62%', fill: 'color-mix(in srgb,var(--good) 24%,var(--surface))', stroke: 'var(--good)', tc: 'var(--good)', kind: 'total-in' }
+      { label: ['Today'], sub: ['100k × $0.40'], top: 40000, bot: 0, val: '$40,000', fill: 'color-mix(in srgb,var(--rose) 22%,var(--surface))', stroke: 'var(--rose)', tc: 'var(--rose)', kind: 'total' },
+      { label: ['Cache 90%', 'repeats'], sub: ['54k free'], top: 40000, bot: 18400, val: '−$21,600', fill: 'color-mix(in srgb,var(--blue) 22%,var(--surface))', stroke: 'var(--blue)', tc: 'var(--blue)', kind: 'drop' },
+      { label: ['Cache only'], sub: ['46k × $0.40', '(−54%)'], top: 18400, bot: 0, val: '$18,400', fill: 'color-mix(in srgb,var(--amber) 22%,var(--surface))', stroke: 'var(--amber)', tc: 'var(--amber)', kind: 'total' },
+      { label: ['Route 10k', 'easy'], sub: ['$0.40 → $0.08'], top: 18400, bot: 15200, val: '−$3,200', fill: 'var(--accent-soft)', stroke: 'var(--accent)', tc: 'var(--accent)', kind: 'drop-below' },
+      { label: ['New daily', 'bill'], sub: ['36k big +', '10k small'], top: 15200, bot: 0, val: '$15,200', val2: '−62%', fill: 'color-mix(in srgb,var(--good) 24%,var(--surface))', stroke: 'var(--good)', tc: 'var(--good)', kind: 'total-in' }
     ];
 
     const step = pw / bars.length;
@@ -331,28 +336,32 @@
       R(svg, x, y1, bw, bh, `fill:${b.fill};stroke:${b.stroke};stroke-width:1.8`, { rx: 6 });
 
       if (b.kind === 'total-in') {
-        T(svg, x + bw / 2, y1 + 26, b.val, { 'text-anchor': 'middle', style: `font-size:11.5px;font-weight:800;fill:${b.tc}` });
-        T(svg, x + bw / 2, y1 + 43, b.val2, { 'text-anchor': 'middle', style: `font-size:10.5px;font-weight:700;fill:${b.tc}` });
+        T(svg, x + bw / 2, y1 + 31, b.val, { 'text-anchor': 'middle', style: `font-size:13px;font-weight:800;fill:${b.tc}` });
+        T(svg, x + bw / 2, y1 + 52, b.val2, { 'text-anchor': 'middle', style: `font-size:12.5px;font-weight:700;fill:${b.tc}` });
       } else if (b.kind === 'drop-below') {
-        T(svg, x + bw / 2, y2 + 16, b.val, { 'text-anchor': 'middle', style: `font-size:11px;font-weight:800;fill:${b.tc}` });
+        T(svg, x + bw / 2, y2 + 20, b.val, { 'text-anchor': 'middle', style: `font-size:12.5px;font-weight:800;fill:${b.tc}` });
       } else if (b.kind === 'drop') {
-        T(svg, x + bw / 2, y1 + bh / 2 + 4, b.val, { 'text-anchor': 'middle', style: `font-size:11px;font-weight:800;fill:${b.tc}` });
+        T(svg, x + bw / 2, y1 + bh / 2 + 4, b.val, { 'text-anchor': 'middle', style: `font-size:12.5px;font-weight:800;fill:${b.tc}` });
       } else {
-        T(svg, x + bw / 2, y1 - 8, b.val, { 'text-anchor': 'middle', style: `font-size:11.5px;font-weight:800;fill:${b.tc}` });
+        T(svg, x + bw / 2, y1 - 10, b.val, { 'text-anchor': 'middle', style: `font-size:13px;font-weight:800;fill:${b.tc}` });
       }
 
-      T(svg, x + bw / 2, mt + ph + 20, b.label, { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:700;fill:var(--ink)' });
-      T(svg, x + bw / 2, mt + ph + 35, b.sub, { 'text-anchor': 'middle', style: 'font-size:9.5px;fill:var(--muted)' });
+      b.label.forEach((ln, li) => {
+        T(svg, x + bw / 2, mt + ph + 20 + li * 16, ln, { 'text-anchor': 'middle', style: 'font-size:12.5px;font-weight:700;fill:var(--ink)' });
+      });
+      b.sub.forEach((ln, li) => {
+        T(svg, x + bw / 2, mt + ph + 54 + li * 16, ln, { 'text-anchor': 'middle', style: 'font-size:12.5px;fill:var(--muted)' });
+      });
     });
 
     const ty = yOf(16000);
     L(svg, ml, ty, W - mr + 6, ty, 'stroke:var(--rose);stroke-width:1.6;stroke-dasharray:6 4');
-    R(svg, W - mr + 8, ty - 20, 148, 38, 'fill:var(--surface);stroke:var(--rose);stroke-width:1.2', { rx: 8 });
-    T(svg, W - mr + 82, ty - 4, '60% target: $16k', { 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:800;fill:var(--rose)' });
-    T(svg, W - mr + 82, ty + 11, 'all 60k repeats free', { 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--muted)' });
+    R(svg, W - mr + 8, ty - 24, 160, 48, 'fill:var(--surface);stroke:var(--rose);stroke-width:1.2', { rx: 8 });
+    T(svg, W - mr + 88, ty - 5, '60% target: $16k', { 'text-anchor': 'middle', style: 'font-size:12.5px;font-weight:800;fill:var(--rose)' });
+    T(svg, W - mr + 88, ty + 14, '60k repeats free', { 'text-anchor': 'middle', style: 'font-size:12.5px;fill:var(--muted)' });
 
     T(svg, W / 2, H - 16, 'Caching alone stops above $16k at 90% hits ($18.4k); routing 10k easy calls reaches $15.2k (−62%).', {
-      'text-anchor': 'middle', style: 'font-size:11px;font-weight:700;fill:var(--muted)'
+      'text-anchor': 'middle', style: 'font-size:12.5px;font-weight:700;fill:var(--muted)'
     });
   }
 

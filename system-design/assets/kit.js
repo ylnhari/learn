@@ -137,8 +137,8 @@ SD.glance=function(sel,spec){
       if(i>0){
         const prev=nodes[i-1],ed=edgeBetween(prev.id,n.id);
         const step=document.createElement('span');step.className='sd-glance-step';step.setAttribute('role','listitem');
-        const arr=document.createElement('span');arr.className='sd-glance-arr'+(ed&&ed.dashed?' dashed':'');arr.setAttribute('aria-hidden','true');
-        arr.innerHTML=(ed&&ed.label?`<small>${_esc(ed.label)}</small>`:'')+`<span class="sd-glance-glyph">${ed&&ed.dashed?'⇢':'→'}</span>`;
+        const arr=document.createElement('span');arr.className='sd-glance-arr'+(ed&&ed.dashed?' dashed':'');
+        arr.innerHTML=(ed&&ed.label?`<small>${_esc(ed.label)}</small>`:'')+`<span class="sd-glance-glyph" aria-hidden="true">${ed&&ed.dashed?'⇢':'→'}</span>`;
         step.append(arr,pill);
         strip.appendChild(step);
       }else{
@@ -155,7 +155,7 @@ SD.glance=function(sel,spec){
     const br=document.createElement('div');
     br.className='sd-glance-branch';
     br.setAttribute('role','note');
-    br.innerHTML=`<span class="sd-glance-arr${b.dashed===false?'':' dashed'}" aria-hidden="true"><small>${_esc(b.edgeLabel||'async')}</small><span class="sd-glance-glyph">${b.dashed===false?'→':'⇢'}</span></span><div class="sd-glance-node is-${bKind}" style="background:${bfill}"><b>${_esc(b.label)}</b>${b.sub?`<span>${_esc(b.sub)}</span>`:''}</div>`;
+    br.innerHTML=`<span class="sd-glance-arr${b.dashed===false?'':' dashed'}"><small>${_esc(b.edgeLabel||'async')}</small><span class="sd-glance-glyph" aria-hidden="true">${b.dashed===false?'→':'⇢'}</span></span><div class="sd-glance-node is-${bKind}" style="background:${bfill}"><b>${_esc(b.label)}</b>${b.sub?`<span>${_esc(b.sub)}</span>`:''}</div>`;
     host.appendChild(br);
   }
   if(spec.caption){const cap=document.createElement('p');cap.className='sd-glance-cap';cap.innerHTML=glink(spec.caption);host.appendChild(cap);}

@@ -786,10 +786,15 @@
       }
       var smooth = !(reduceMq && reduceMq.matches);
       target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
-      if (!target.hasAttribute('tabindex')) {
-        target.setAttribute('tabindex', '-1');
-      }
       if (target.focus) {
+        if (!target.hasAttribute('tabindex')) {
+          target.setAttribute('tabindex', '-1');
+          target.addEventListener('blur', function () {
+            if (target.getAttribute('tabindex') === '-1') {
+              target.removeAttribute('tabindex');
+            }
+          }, { once: true });
+        }
         target.focus({ preventScroll: true });
       }
       setActive(id);
