@@ -270,7 +270,7 @@
       <p class="eyebrow"><span class="pip"></span> Frontier LLMs &middot; December 2026</p>
       <h1>The <span class="em">price</span> of intelligence</h1>
     </div>
-    <p class="lede">The current frontier, plotted by how much a unit of intelligence costs against how capable it is. The horizontal axis is the cost of one Artificial Analysis Intelligence Index v5.1.1 task (read 28 Dec 2026), reasoning tokens included. Hover, tap, or use arrow keys on the chart (or select a row in the table below) for exact figures; toggle the axis to see what a dollar of task-cost buys.</p>
+    <p class="lede">The current frontier, plotted by how much a unit of intelligence costs against how capable it is. The horizontal axis is the cost of one Artificial Analysis Intelligence Index v5.1.1 task (read 29 Dec 2026), reasoning tokens included. Hover, tap, or use arrow keys on the chart (or select a row in the table below) for exact figures; toggle the axis to see what a dollar of task-cost buys.</p>
   </header>
 
   <div class="panel">
@@ -326,7 +326,7 @@
     </div>
 
     <div class="foot">
-      <p>Vertical: Artificial Analysis Intelligence Index v5.1.1. Horizontal: cost (USD) per Intelligence Index task, log scale &mdash; lower is better. Scores, task costs and token prices read from Artificial Analysis model pages on 28 Dec 2026.</p>
+      <p>Vertical: Artificial Analysis Intelligence Index v5.1.1. Horizontal: cost (USD) per Intelligence Index task, log scale &mdash; lower is better. Scores, task costs and token prices read from Artificial Analysis model pages on 29 Dec 2026.</p>
       <p>Method: x = each model's published cost per Intelligence Index task, at the reasoning setting Artificial Analysis shows by default. The Index was rebased again for v5.1.1, so these scores are not comparable with earlier readings.</p>
       <p>Plotted: the models in Artificial Analysis's default comparison that publish an Index, a task cost, a run cost and token prices. K2 Horizon 375B A23B and Muse Wonder Full lack usable figures and are left out; any model outscored by at least 8 unrounded Index points by an equally cheap or cheaper model of the same type (paid or open-weight) is also omitted to keep the chart legible.</p>
       <p class="foot-links">
@@ -399,6 +399,7 @@ function loopBg() { stepBg(); drawBg(); bgRAF = requestAnimationFrame(loopBg); }
        task: <AA published cost (USD) per Intelligence Index task>,
        input: <AA input price per 1M tokens>,
        output: <AA output price per 1M tokens>,
+       slug: "<Artificial Analysis model page id>",
        lab: "l" | "t",   // optional: force label left / above the dot
        ldy: <number> }   // optional: vertical label nudge in px
    That's it — nothing else on the page needs to change. Colors, tooltip text,
@@ -419,32 +420,33 @@ function loopBg() { stepBg(); drawBg(); bgRAF = requestAnimationFrame(loopBg); }
      task = AA's published cost (USD) per Intelligence Index task. Tasks are
             weighted and not uniform, so never derive it from `cost`.
      input/output = AA's USD price per 1M input/output tokens (tooltip only).
+     slug = Artificial Analysis model page id used to verify removals.
    `per` (index points per task-$) is computed below — never set it by hand.
 
-   Read 28 Dec 2026 from each model's own page,
+   Read 29 Dec 2026 from each model's own page,
    artificialanalysis.ai/models/<slug>. Scope: AA's default comparison set,
    less deprecated models, any without a score, task cost, run cost or token
    prices, and any model dominated by a same-kind model costing no more per
    task and scoring at least 8 unrounded Index points higher. AA rebased the
    Index again for v5.1.1, so every point was replaced. */
 const MODELS = [
-  { name: "Claude Opus 5.6",           kind: "paid", idx: 65, cost: 7834.60, task: 11.535682, input: 4, output: 20 },
-  { name: "Claude Fable 5.2",          kind: "paid", idx: 62, cost: 23310.91, task: 32.670727, input: 8, output: 40 },
-  { name: "GPT-6.3 Astra",             kind: "paid", idx: 61, cost: 6440.87, task: 8.705128, input: 8, output: 40 },
-  { name: "Gemini 4 Neon",             kind: "paid", idx: 59, cost: 9693.28, task: 10.809637, input: 3, output: 15 },
-  { name: "Claude Sonnet 5.6",         kind: "paid", idx: 59, cost: 4989.03, task: 7.961837, input: 2, output: 10 },
-  { name: "Gemini 4 Carbon",           kind: "paid", idx: 55, cost: 7843.66, task: 8.746134, input: 4, output: 20 },
-  { name: "Gemini Helium",             kind: "paid", idx: 55, cost: 4270.77, task: 3.798397, input: 1.5, output: 7.5 },
-  { name: "GPT-6.2 Sol",               kind: "paid", idx: 54, cost: 1014.39, task: 1.142096, input: 2, output: 10 },
-  { name: "GPT-6.1 Terra",             kind: "paid", idx: 47, cost: 930.06, task: 1.077034, input: 1, output: 5 },
-  { name: "Kimi K3.1 Pro",             kind: "open", idx: 43, cost: 3161.84, task: 4.552916, input: 2, output: 10 },
-  { name: "DeepSeek V4.1 Flash 1214",  kind: "open", idx: 40, cost: 701.00, task: 1.172404, input: 0.3, output: 1.2 },
-  { name: "Muse Ember 1.1",            kind: "paid", idx: 37, cost: 76.02, task: 0.093191, input: 0.07, output: 0.35 },
-  { name: "GLM-5.4",                   kind: "open", idx: 37, cost: 5571.97, task: 9.249239, input: 1.4, output: 4.4 },
-  { name: "Mistral 5 Flash",           kind: "open", idx: 37, cost: 618.43, task: 0.965907, input: 0.21, output: 0.6 },
-  { name: "Amazon Ergo",               kind: "open", idx: 35, cost: 1488.40, task: 2.153946, input: 1, output: 3 },
-  { name: "Tencent Hy4",               kind: "open", idx: 32, cost: 967.15, task: 1.188348, input: 0.834, output: 2.501 },
-  { name: "Qwen4 35B A3B",             kind: "open", idx: 24, cost: 161.62, task: 0.240591, input: 0.06, output: 0.36 },
+  { name: "Claude Opus 5.6",           kind: "paid", idx: 65, cost: 7834.60, task: 11.535682, input: 4, output: 20, slug: "claude-opus-5-6" },
+  { name: "Claude Fable 5.2",          kind: "paid", idx: 62, cost: 23310.91, task: 32.670727, input: 8, output: 40, slug: "claude-fable-5-2" },
+  { name: "GPT-6.3 Astra",             kind: "paid", idx: 61, cost: 6440.87, task: 8.705128, input: 8, output: 40, slug: "gpt-6-3-astra" },
+  { name: "Gemini 4 Neon",             kind: "paid", idx: 59, cost: 9693.28, task: 10.809637, input: 3, output: 15, slug: "gemini-4-neon" },
+  { name: "Claude Sonnet 5.6",         kind: "paid", idx: 59, cost: 4989.03, task: 7.961837, input: 2, output: 10, slug: "claude-sonnet-5-6" },
+  { name: "Gemini 4 Carbon",           kind: "paid", idx: 55, cost: 7843.66, task: 8.746134, input: 4, output: 20, slug: "gemini-4-carbon" },
+  { name: "Gemini Helium",             kind: "paid", idx: 55, cost: 4270.77, task: 3.798397, input: 1.5, output: 7.5, slug: "gemini-helium" },
+  { name: "GPT-6.2 Sol",               kind: "paid", idx: 54, cost: 1014.39, task: 1.142096, input: 2, output: 10, slug: "gpt-6-2-sol" },
+  { name: "GPT-6.1 Terra",             kind: "paid", idx: 47, cost: 930.06, task: 1.077034, input: 1, output: 5, slug: "gpt-6-1-terra" },
+  { name: "Kimi K3.1 Pro",             kind: "open", idx: 43, cost: 3161.84, task: 4.552916, input: 2, output: 10, slug: "kimi-k3-1-pro" },
+  { name: "Ling 3.3 Flash",            kind: "open", idx: 41, cost: 2888.35, task: 4.580369, input: 0.35, output: 1.4, slug: "ling-3-3-flash" },
+  { name: "DeepSeek V4.1 Flash 1214",  kind: "open", idx: 40, cost: 701.00, task: 1.172404, input: 0.3, output: 1.2, slug: "deepseek-v4-1-flash" },
+  { name: "Muse Ember 1.1",            kind: "paid", idx: 37, cost: 76.02, task: 0.093191, input: 0.07, output: 0.35, slug: "muse-ember-1-1" },
+  { name: "GLM-5.4",                   kind: "open", idx: 37, cost: 5571.97, task: 9.249239, input: 1.4, output: 4.4, slug: "glm-5-4" },
+  { name: "Mistral 5 Flash",           kind: "open", idx: 37, cost: 618.43, task: 0.965907, input: 0.21, output: 0.6, slug: "mistral-5-0-flash" },
+  { name: "Amazon Ergo",               kind: "open", idx: 35, cost: 1488.40, task: 2.153946, input: 1, output: 3, slug: "amazon-ergo" },
+  { name: "Qwen4 35B A3B",             kind: "open", idx: 24, cost: 161.62, task: 0.240591, input: 0.06, output: 0.36, slug: "qwen4-35b-a3b" },
 ];
 MODELS.forEach(m => m.per = m.idx / m.task);
 
