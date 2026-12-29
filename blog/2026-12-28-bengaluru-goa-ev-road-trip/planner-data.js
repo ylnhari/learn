@@ -37,7 +37,7 @@
 
 window.TRIP_DATA = {
   lastChecked: "2026-12-28",
-  rangeAssumptionKm: 400,
+  rangeAssumptionKm: 300,
   mealChargeMin: 45,
   topupMin: 30,
   goaTransferSameZoneMin: 25,
@@ -415,7 +415,7 @@ window.TRIP_DATA = {
     "dir-go-1": {
       id: "dir-go-1", title: "Bengaluru → Goa (Candolim)", dir: "go", from: "Bengaluru", to: "Candolim Beach Road, Candolim, Goa",
       km: 596, driveH: 11.5, defaultDep: 5, startSoc: "Leave at ~100%", nightKey: "goa", arrivalArea: "North Goa (Candolim / Calangute / Anjuna)",
-      summary: "Longest single day (596 km Google Maps Candolim route; 621 km in general route estimates). Leave early at 100%, charge over breakfast near Hiriyur and again near Hubballi.",
+      summary: "Longest single day (596 km Google Maps Candolim route; 621 km in general route estimates). Leave early at 100%, charge over breakfast near Hiriyur, take a short top-up near Davanagere and charge again over lunch near Hubballi.",
       summaryNonEv: "Longest single day (596 km Google Maps Candolim route; 621 km in general route estimates). Leave early for breakfast near Hiriyur and lunch near Hubballi, and clear the Anmod ghat in daylight.",
       gap: "Ramnagar → Candolim (≈110 km, Anmod ghat): no charger. Leave Hubballi at 95% or more.",
       ghatStartKm: 486, ghatEndKm: 530,
@@ -424,7 +424,7 @@ window.TRIP_DATA = {
     "dir-bk-1": {
       id: "dir-bk-1", title: "Goa (Candolim) → Bengaluru", dir: "back", from: "Candolim Beach Road, Candolim, Goa", to: "Bengaluru",
       km: 596, driveH: 12.25, defaultDep: 5, startSoc: "Leave at ~100%", nightKey: null, departArea: "North Goa (Candolim / Calangute / Anjuna)",
-      summary: "Charge to 100% overnight before leaving. Two meal charging stops at Hubballi and Hiriyur get you to Bengaluru comfortably.",
+      summary: "Charge to 100% overnight before leaving. Meal charging stops at Hubballi and Hiriyur, with a short top-up near Davanagere in between, get you to Bengaluru comfortably.",
       summaryNonEv: "Leave early to clear the Anmod ghat in daylight. Two meal stops at Hubballi and Hiriyur break up the drive back to Bengaluru comfortably.",
       gap: "Candolim → Ramnagar (≈110 km, Anmod ghat): no charger. Leave Candolim at 100%.",
       ghatStartKm: 66, ghatEndKm: 110,
@@ -511,7 +511,7 @@ window.TRIP_DATA = {
     "dan-go-1": {
       id: "dan-go-1", title: "Bengaluru → Dandeli", dir: "go", from: "Bengaluru", to: "Dandeli, Karnataka",
       km: 479, driveH: 8.75, defaultDep: 6, startSoc: "Leave at ~100%", nightKey: "dandeli",
-      summary: "Long first day. Charge to 90%+ in Hubballi because Dandeli has no confirmed fast charger.",
+      summary: "Long first day. Charge at Hiriyur, top up near Davanagere, then charge to 90%+ in Hubballi because Dandeli has no confirmed fast charger.",
       summaryNonEv: "Long first day on NH48 to Hubballi, then two-lane forest road into Dandeli. Stop for breakfast near Hiriyur and lunch in Hubballi.",
       gap: "Hubballi → Dandeli: Haliyal 30 kW is closed/faulted and Dandeli only has a 7 kW AC unit. Leave Hubballi at 90%+ and ask your stay for a 15A socket.",
       via: ["Haliyal, Karnataka"]
@@ -537,7 +537,7 @@ window.TRIP_DATA = {
     "dan-bk-2": {
       id: "dan-bk-2", title: "Dandeli → Bengaluru", dir: "back", from: "Dandeli, Karnataka", to: "Bengaluru",
       km: 479, driveH: 8.75, defaultDep: 8, startSoc: "15A overnight (~70%+ recommended)", nightKey: null,
-      summary: "Charge over brunch in Hubballi and lunch around Hiriyur or Davanagere.",
+      summary: "Charge over brunch in Hubballi, take a short top-up near Davanagere, then lunch and charge at Hiriyur.",
       summaryNonEv: "Drive out to Hubballi for brunch, then cruise four-lane NH48 back to Bengaluru with a lunch or tea stop around Davanagere or Hiriyur.",
       gap: "",
       via: ["Haliyal, Karnataka"]
@@ -645,9 +645,9 @@ window.TRIP_DATA = {
       via: ["Jog Falls, Karnataka"]
     },
     "in-goa": {
-      id: "in-goa", title: "Inside Goa · Benaulim (South) ↔ Candolim (North)", dir: "goa", from: "Benaulim, Goa", to: "Candolim Beach Road, Candolim, Goa",
+      id: "in-goa", title: "Inside Goa · South Goa ↔ North Goa", dir: "goa", from: "Margao area, South Goa", to: "Calangute area, North Goa",
       km: 45, driveH: 1.5, defaultDep: 10, startSoc: "Any charge (45 km hop)", nightKey: "goa",
-      summary: "Short ~45 km hop between South and North Goa. Use these stations if your stay only has a slow wall socket.",
+      summary: "Short ~45 km hop between South Goa (Margao area) and North Goa (Calangute area); km markers are approximate. Use these stations if your stay only has a slow wall socket.",
       summaryNonEv: "Short ~45 km hop between South and North Goa.",
       gap: "",
       via: []
@@ -670,7 +670,7 @@ window.TRIP_DATA = {
     {
       id: "nanj", name: "Charge_in & Zeon, Hotel Sri Nanjundeshwara, Tumakuru (NH48)", q: "Hotel Sri Nanjundeshwara, Kyathasandra, Tumakuru, Karnataka",
       kw: 180, isAC: false, network: "Mahindra Charge_in / Zeon", app: "Mahindra Me4U / Zeon", food: "Veg restaurant", washroom: true,
-      status: "working", checkedDate: "2026-07", checkedSource: "Report", note: "180 kW ×2 plus a 24 kW Zeon unit.",
+      status: "working", checkedDate: "2026-07", checkedSource: "driver report", note: "180 kW ×2 plus a 24 kW Zeon unit.",
       legs: [
         { legId: "dir-go-1", km: 70 }, { legId: "dir-bk-1", km: 526 },
         { legId: "hmp-go-1", km: 70 }, { legId: "hmp-bk-2", km: 278 },
@@ -743,7 +743,7 @@ window.TRIP_DATA = {
     {
       id: "aromaJbp", name: "Jio-bp Pulse, Hotel Aroma (Hiriyur)", q: "13.8392,76.7392",
       kw: 60, kwApprox: true, isAC: false, network: "Jio-bp Pulse", app: "Jio-bp pulse", food: "Hotel Aroma, same stop", washroom: true,
-      status: "working", checkedDate: "2026-11-07", checkedSource: "Report", note: "Working backup right at the Aroma stop.",
+      status: "working", checkedDate: "2026-11-07", checkedSource: "driver report", note: "Working backup right at the Aroma stop.",
       legs: [
         { legId: "dir-go-1", km: 165, legNote: "Same stop" }, { legId: "dir-bk-1", km: 431, legNote: "Same stop" },
         { legId: "hmp-go-1", km: 165, legNote: "Same stop" }, { legId: "hmp-bk-2", km: 183, legNote: "Same stop" },
@@ -800,10 +800,12 @@ window.TRIP_DATA = {
       kw: 240, isAC: false, network: "ChargeZone", app: "ChargeZone / Statiq", food: "Restaurant and bar", washroom: true,
       status: "working", checkedDate: "2026-12-28", checkedSource: "Statiq", note: "240 + 120 kW; 4.5★ on Statiq (123 ratings). Check live before committing; Ranebennur ~35 km away is fallback.",
       legs: [
-        { legId: "dir-go-1", km: 250 }, { legId: "dir-bk-1", km: 346 },
+        { legId: "dir-go-1", km: 250, planned: true, stopType: "topup", legNote: "Short top-up · keeps the run to Hubballi under ~165 km" },
+        { legId: "dir-bk-1", km: 346, planned: true, stopType: "topup", legNote: "Short top-up · keeps the run from Hubballi under ~165 km" },
         { legId: "gok-go-1", km: 250, planned: true, stopType: "meal", legNote: "Lunch · charge to 90%+" },
         { legId: "gok-bk-2", km: 244, planned: true, stopType: "meal", legNote: "Lunch + charge" },
-        { legId: "dan-go-1", km: 250 }, { legId: "dan-bk-2", km: 229 }
+        { legId: "dan-go-1", km: 250, planned: true, stopType: "topup", legNote: "Short top-up · keeps the run to Hubballi under ~165 km" },
+        { legId: "dan-bk-2", km: 229, planned: true, stopType: "topup", legNote: "Short top-up · keeps the run from Hubballi under ~165 km" }
       ]
     },
     {
@@ -831,7 +833,6 @@ window.TRIP_DATA = {
       kw: 60, isAC: false, network: "HP e-Charge", app: "HP e-Charge / ionage", food: "Fuel station snacks", washroom: false,
       status: "working", checkedDate: "2026-08-02", checkedSource: "PlugShare", note: "Verified working at 60 kW on PlugShare. Sits on NH67 east of Hubballi — on the Hampi route, off-route from NH48.",
       legs: [
-        { legId: "dir-go-1", km: 396, legNote: "Off NH48 (on NH67 east of Hubballi)" }, { legId: "dir-bk-1", km: 200, legNote: "Off NH48 (on NH67 east of Hubballi)" },
         { legId: "hmp-go-2", km: 135 }, { legId: "hmp-go-2-alt", km: 135 }, { legId: "hmp-bk-1", km: 200 }
       ]
     },
@@ -984,7 +985,7 @@ window.TRIP_DATA = {
     {
       id: "chandrika", name: "Hotel Chandrika, Ankola (highway)", q: "14.660529,74.312686",
       kw: null, isAC: false, network: "VidyutYatraa", app: "see the listing on PlugShare", food: "Pure veg restaurant (4.6★)", washroom: true,
-      status: "working", checkedDate: "2026-11-06", checkedSource: "Report", note: "Main working stop near Ankola (not rechecked 13 Dec). Power (kW) unlisted — check PlugShare for kW and start/payment method, and leave extra time.",
+      status: "working", checkedDate: "2026-11-06", checkedSource: "driver report", note: "Main working stop near Ankola (not rechecked 13 Dec). Power (kW) unlisted — check PlugShare for kW and start/payment method, and leave extra time.",
       legs: [
         { legId: "hmp-go-2-alt", km: 305, planned: true, stopType: "topup", legNote: "See listing on PlugShare" },
         { legId: "gok-go-2", km: 25, planned: true, stopType: "topup", legNote: "Working · see PlugShare" },
@@ -1017,7 +1018,7 @@ window.TRIP_DATA = {
     {
       id: "polem", name: "HP pump, Polem (Goa border)", q: "14.91657,74.08077",
       kw: null, isAC: false, network: "chargeMOD", app: "chargeMOD", food: "Fuel station; WiFi", washroom: true,
-      status: "working", checkedDate: "2026-09-23", checkedSource: "Report", note: "Worked Sep 2026 (failed Dec 2025). The Statiq 60 kW unit at the same pump shows faulted.",
+      status: "working", checkedDate: "2026-09-23", checkedSource: "driver report", note: "Worked Sep 2026 (failed Dec 2025). The Statiq 60 kW unit at the same pump shows faulted.",
       legs: [
         { legId: "hmp-go-2-alt", km: 360 }, { legId: "gok-go-2", km: 70 }, { legId: "gok-bk-1", km: 85 },
         { legId: "smg-go-2", km: 247 }, { legId: "smg-bk-1", km: 95 },
@@ -1039,7 +1040,7 @@ window.TRIP_DATA = {
     {
       id: "pumerai", name: "Zeon, Hotel Pumerai, NH66 Honnavar", q: "14.29041,74.44618",
       kw: 60, isAC: false, network: "Zeon", app: "Zeon", food: "Restaurant & café", washroom: true,
-      status: "working", checkedDate: "2026-12-12", checkedSource: "Report", note: "2 CCS2 guns, open 24/7, clean washrooms.",
+      status: "working", checkedDate: "2026-12-12", checkedSource: "driver report", note: "2 CCS2 guns, open 24/7, clean washrooms.",
       legs: [
         { legId: "smg-go-2", km: 157, planned: true, stopType: "meal", legNote: "Lunch · ≈60% → 85%" },
         { legId: "smg-bk-1", km: 185, planned: true, stopType: "meal", legNote: "Lunch · ≈55% → 85%" },
@@ -1167,7 +1168,7 @@ window.TRIP_DATA = {
     {
       id: "birur", name: "Tecell, IOCL pump, Birur", q: "IOCL petrol pump, Ajjampura Road, Birur, Karnataka",
       kw: 60, isAC: false, network: "Statiq", app: "Statiq", food: "No restaurant listed", washroom: true,
-      status: "doubtful", checkedDate: "2026-12-07", checkedSource: "Report", note: "Charged 7 Dec 2026; only 1 gun worked in Nov at 20–30 kW.",
+      status: "doubtful", checkedDate: "2026-12-07", checkedSource: "driver report", note: "Charged 7 Dec 2026; only 1 gun worked in Nov at 20–30 kW.",
       legs: [
         { legId: "smg-go-1", km: 241 }, { legId: "smg-bk-2", km: 65 },
         { legId: "cst-go-1", km: 241 }, { legId: "cst-bk-2", km: 239 }
@@ -1176,7 +1177,7 @@ window.TRIP_DATA = {
     {
       id: "tipIocl", name: "Indian Oil, Tiptur (Channarayapatna road)", q: "Indian Oil petrol pump, Channarayapatna Road, Tiptur, Karnataka",
       kw: 30, isAC: false, network: "IOCL e-Charge", app: "IOCL e-Charge", food: "Fuel station snacks", washroom: false,
-      status: "working", checkedDate: "2026-10-02", checkedSource: "Report", note: "Slow 30 kW; use gun B.",
+      status: "working", checkedDate: "2026-10-02", checkedSource: "driver report", note: "Slow 30 kW; use gun B.",
       legs: [
         { legId: "smg-go-1", km: 173 }, { legId: "smg-bk-2", km: 133 },
         { legId: "bhd-go-1", km: 173 }, { legId: "bhd-bk-2", km: 113 },
@@ -1391,7 +1392,6 @@ window.TRIP_DATA = {
     { id: "f-gunp", n: "Gunpowder", a: "N", loc: "Assagao", pa: 800, durMin: 90, openH: 12, closeH: 23, hrs: "Lunch & dinner · book ahead", ord: "Malabar parotta, Kerala mutton curry, egg appam", note: "South Indian coastal food in a bungalow garden.", q: "Gunpowder, Assagao, Goa" },
     { id: "f-bomras", n: "Bomra’s", a: "N", loc: "Anjuna", pa: 1500, durMin: 105, openH: 13, closeH: 23, hrs: "1–11 pm · closed Wed", ord: "Tea-leaf salad, prawn curry rice, coconut panna cotta", note: "Burmese dishes on a shaded terrace.", q: "Bomra's, Anjuna, Goa" },
     { id: "f-vinayak", n: "Vinayak Family Restaurant", a: "N", loc: "Assagao", pa: 500, durMin: 75, openH: 12.25, closeH: 23, hrs: "12:15–4:30, 7:15–11 · closed Thu", ord: "Goan fish thali, crab masala, seradura", note: "Home-style Goan favourite.", q: "Vinayak Family Restaurant, Assagao, Goa" },
-    { id: "f-thal", n: "Thalassa", a: "N", loc: "Siolim", pa: 1500, durMin: 120, openH: 12, closeH: 23, isDinner: true, hrs: "Book sunset table", ord: "Greek mezze, grilled seafood", note: "Greek restaurant (likely Siolim — verify current location before going).", q: "Thalassa, Siolim, Goa" },
     { id: "f-artjuna", n: "Artjuna", a: "N", loc: "Anjuna", pa: 500, durMin: 60, openH: 7, closeH: 22.5, hrs: "7 am–10:30 pm", ord: "Humshuka, smoothie bowls, egg croissant", note: "Garden café with kids' play area.", q: "Artjuna, Anjuna, Goa" },
     { id: "f-baba", n: "Baba au Rhum", a: "N", loc: "Badem, Vagator", pa: 600, durMin: 60, openH: 9, closeH: 21.5, hrs: "9 am–9:30 pm · closed Wed", ord: "Salted-caramel pancakes, pain au chocolat, pizza", note: "French bakery-café in a quiet garden.", q: "Baba au Rhum, Badem, Vagator, Goa" },
     { id: "f-chocol", n: "Cafe Chocolatti", a: "N", loc: "Candolim", pa: 400, durMin: 60, openH: 9, closeH: 19, hrs: "9 am–7 pm", ord: "Akuri on toast, pancakes, hot chocolate", note: "Garden breakfast café on Fort Aguada road.", q: "Cafe Chocolatti, Candolim, Goa" },
@@ -1487,6 +1487,7 @@ window.TRIP_DATA = {
   ],
 
   caveats: [
+    "Restaurant and place opening hours and charger statuses come from Google Maps, PlugShare and operator apps as of the snapshot date. Check them live before you go.",
     "Charger uptime changes daily. Stations marked working carry their check date from PlugShare or operator apps (Aug–Dec 2026). Check live status the evening before each leg.",
     "Closed chargers are shown for awareness and blocked from selection so you do not accidentally route to them.",
     "Road conditions are seasonal. Anmod, Chorla, Gersoppa and Yellapur–Ankola ghats can deteriorate rapidly during and after monsoon.",

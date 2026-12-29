@@ -21,7 +21,7 @@
 <div class="appbar" role="navigation" aria-label="Trip planner navigation">
   <div class="wrap appbar-inner">
     <div class="appbar-left">
-      <button type="button" class="back-hub-btn" id="btn-hub" aria-label="All sections hub">
+      <button type="button" class="back-hub-btn" id="btn-hub" aria-label="Hub: all sections">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
         <span id="btn-hub-label">Hub</span>
       </button>
@@ -51,6 +51,157 @@
   <span id="route"></span><span id="all-chargers"></span><span id="chargers-direct"></span><span id="chargers-hampi"></span><span id="chargers-gokarna"></span><span id="chargers-dandeli"></span><span id="chargers-shimoga"></span><span id="chargers-bhadra"></span><span id="chargers-coast"></span><span id="places"></span><span id="restaurants"></span><span id="stays"></span><span id="events"></span><span id="costs"></span><span id="ledger"></span><span id="apps"></span><span id="goa"></span><span id="sources"></span>
 </div>
 
+<template id="route-map-tpl">
+  <h3 class="route-map-title">All seven routes at a glance</h3>
+  <svg class="ev-map-svg ev-map-desktop" viewBox="0 0 800 500" role="img" aria-labelledby="pmap-title pmap-desc">
+    <title id="pmap-title">Schematic map of seven Bengaluru to Goa EV road trip routes</title>
+    <desc id="pmap-desc">Shows Goa on the northwest coast, Bengaluru in the southeast, and the seven highway routes connecting them through NH48, Hampi, Gokarna, Dandeli, Shivamogga and Jog Falls, Bhadra Tiger Reserve, and Murudeshwar.</desc>
+
+    <!-- Sea & Land -->
+    <rect x="0" y="0" width="800" height="500" class="map-sea"/>
+    <path d="M 118,0 L 800,0 L 800,500 L 292,500 L 270,420 L 246,355 L 228,285 L 218,242 L 204,205 L 194,178 L 182,140 L 164,98 L 148,68 L 132,32 Z" class="map-land" stroke-width="1.5"/>
+    <!-- Western Ghats belt -->
+    <path d="M 185,40 Q 225,130 260,210 Q 290,285 330,365 Q 355,415 390,465 L 330,480 Q 285,390 255,310 Q 220,220 185,130 Q 168,85 152,55 Z" class="map-ghat"/>
+    <path d="M 118,0 L 132,32 L 148,68 L 164,98 L 182,140 L 194,178 L 204,205 L 218,242 L 228,285 L 246,355 L 270,420 L 292,500" fill="none" class="map-coast" stroke-width="3"/>
+
+    <!-- Route 7: Coast via Murudeshwar -->
+    <path d="M 648,422 L 575,382 L 502,360 L 404,316 L 306,266 L 234,244 L 240,278 L 222,250 L 206,192 L 186,144 L 168,104 L 154,74" fill="none" stroke="#08819e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+    <!-- Route 6: Via Bhadra Tiger Reserve -->
+    <path d="M 648,422 L 575,382 L 502,360 L 434,344 L 404,316 L 338,264 L 292,216 L 214,210 L 202,188 L 186,144 L 168,104 L 154,74" fill="none" stroke="#b5336a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+    <!-- Route 5: Via Shivamogga & Jog Falls -->
+    <path d="M 648,422 L 575,382 L 502,360 L 404,316 L 306,266 L 224,238 L 206,192 L 186,144 L 168,104 L 154,74" fill="none" stroke="#1e64b7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Route 3: Via Gokarna -->
+    <path d="M 648,422 L 575,382 L 498,292 L 464,256 L 396,240 L 362,214 L 292,216 L 214,210 L 202,188 L 186,144 L 168,104 L 154,74" fill="none" stroke="#c26a0a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Route 4: Via Dandeli -->
+    <path d="M 648,422 L 575,382 L 498,292 L 464,256 L 396,240 L 330,156 L 266,166 L 226,118 L 168,104 L 154,74" fill="none" stroke="#6b7280" stroke-width="3.2" stroke-dasharray="7 5" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Route 2: Via Hampi -->
+    <path d="M 648,422 L 575,382 L 498,292 L 464,256 L 494,148 L 398,144 L 330,156 L 226,118 L 168,104 L 154,74" fill="none" stroke="#6a4fd0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Route 1: Direct NH48 (on top) -->
+    <path d="M 648,422 L 575,382 L 498,292 L 464,256 L 396,240 L 362,214 L 330,156 L 226,118 L 154,74" fill="none" stroke="#0b6e69" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Major labels -->
+    <text x="58" y="315" class="map-sea-lbl" font-size="13" letter-spacing="1.5" transform="rotate(-76 75 315)">ARABIAN SEA</text>
+    <text x="278" y="346" class="map-sub" font-size="11" transform="rotate(64 278 346)">Western Ghats</text>
+
+    <!-- Nodes (adjusted labels to avoid collisions) -->
+    <circle cx="154" cy="74" r="9" class="map-hub" stroke-width="2.5"/>
+    <text x="169" y="59" class="map-lbl" font-size="15">Goa</text>
+    <text x="169" y="74" class="map-sub" font-size="11">North (Candolim) / South (Benaulim)</text>
+
+    <circle cx="648" cy="422" r="9" class="map-hub" stroke-width="2.5"/>
+    <text x="648" y="450" class="map-lbl" font-size="15" text-anchor="middle">Bengaluru</text>
+
+    <circle cx="226" cy="118" r="4.5" class="map-dot" stroke-width="2"/>
+    <text x="236" y="104" class="map-sub" font-size="10.5" text-anchor="start">Anmod / Ramnagar</text>
+
+    <circle cx="330" cy="156" r="5" class="map-dot" stroke-width="2"/>
+    <text x="336" y="143" class="map-lbl" font-size="12">Hubballi</text>
+
+    <circle cx="494" cy="148" r="5.5" class="map-dot" stroke-width="2"/>
+    <text x="506" y="145" class="map-lbl" font-size="12.5">Hampi</text>
+    <text x="506" y="159" class="map-sub" font-size="10">Hosapete</text>
+
+    <circle cx="266" cy="166" r="4.5" class="map-dot" stroke-width="2"/>
+    <text x="275" y="183" class="map-lbl" font-size="11" text-anchor="start">Dandeli</text>
+
+    <circle cx="186" cy="144" r="4" class="map-dot" stroke-width="1.8"/>
+    <text x="175" y="147" class="map-sub" font-size="10.5" text-anchor="end">Karwar</text>
+
+    <circle cx="202" cy="188" r="4.5" class="map-dot" stroke-width="2"/>
+    <text x="191" y="192" class="map-lbl" font-size="11.5" text-anchor="end">Gokarna</text>
+
+    <circle cx="224" cy="238" r="4" class="map-dot" stroke-width="1.8"/>
+    <text x="212" y="241" class="map-sub" font-size="10.5" text-anchor="end">Honnavar</text>
+
+    <circle cx="240" cy="278" r="4.5" class="map-dot" stroke-width="2"/>
+    <text x="228" y="287" class="map-lbl" font-size="11" text-anchor="end">Murudeshwar</text>
+
+    <circle cx="292" cy="216" r="4" class="map-dot" stroke-width="1.8"/>
+    <text x="292" y="203" class="map-sub" font-size="10.5" text-anchor="middle">Sirsi</text>
+
+    <circle cx="306" cy="266" r="4.5" class="map-dot" stroke-width="2"/>
+    <text x="306" y="290" class="map-sub" font-size="10.5" text-anchor="middle">Jog Falls</text>
+
+    <circle cx="396" cy="240" r="4.5" class="map-dot" stroke-width="2"/>
+    <text x="405" y="236" class="map-sub" font-size="10.5">Davanagere</text>
+
+    <circle cx="498" cy="292" r="4.5" class="map-dot" stroke-width="2"/>
+    <text x="510" y="295" class="map-sub" font-size="10.5">Hiriyur</text>
+
+    <circle cx="404" cy="316" r="5" class="map-dot" stroke-width="2"/>
+    <text x="415" y="313" class="map-lbl" font-size="12">Shivamogga</text>
+
+    <circle cx="434" cy="344" r="4.5" class="map-dot" stroke-width="2"/>
+    <text x="424" y="362" class="map-lbl" font-size="11" text-anchor="end">Bhadra</text>
+    <text x="424" y="375" class="map-sub" font-size="9.5" text-anchor="end">Tiger Reserve</text>
+
+    <circle cx="502" cy="360" r="4" class="map-dot" stroke-width="1.8"/>
+    <text x="502" y="376" class="map-sub" font-size="10" text-anchor="middle">Tiptur / KTC</text>
+
+    <circle cx="575" cy="382" r="4" class="map-dot" stroke-width="1.8"/>
+    <text x="585" y="378" class="map-sub" font-size="10.5">Tumakuru</text>
+  </svg>
+
+  <!-- Simplified mobile SVG (viewBox 360×320 so labels stay ≥11px rendered at 360px wide) -->
+  <svg class="ev-map-svg ev-map-mobile" viewBox="0 0 360 320" role="img" aria-label="Simplified map of seven Bengaluru to Goa EV road trip routes">
+    <rect x="0" y="0" width="360" height="320" class="map-sea"/>
+    <path d="M 48,0 L 360,0 L 360,320 L 146,320 L 130,248 L 112,190 L 94,132 L 72,72 L 58,34 Z" class="map-land" stroke-width="1.5"/>
+    <path d="M 48,0 L 58,34 L 72,72 L 94,132 L 112,190 L 130,248 L 146,320" fill="none" class="map-coast" stroke-width="2.5"/>
+
+    <!-- Route lines (scaled & simplified to match desktop) -->
+    <path d="M 294,264 L 222,232 L 166,196 L 112,162 L 118,186 L 96,128 L 76,78 L 62,46" fill="none" stroke="#08819e" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+    <path d="M 294,264 L 222,232 L 182,216 L 166,196 L 122,138 L 92,122 L 76,78 L 62,46" fill="none" stroke="#b5336a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+    <path d="M 294,264 L 222,232 L 166,196 L 112,162 L 96,128 L 76,78 L 62,46" fill="none" stroke="#1e64b7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 294,264 L 246,196 L 180,152 L 122,138 L 92,122 L 76,78 L 62,46" fill="none" stroke="#c26a0a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 294,264 L 246,196 L 180,152 L 142,96 L 106,102 L 62,46" fill="none" stroke="#6b7280" stroke-width="2.6" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 294,264 L 246,196 L 236,88 L 142,96 L 62,46" fill="none" stroke="#6a4fd0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 294,264 L 246,196 L 180,152 L 142,96 L 62,46" fill="none" stroke="#0b6e69" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <text x="28" y="308" class="map-sea-lbl" font-size="12" letter-spacing="0.8" transform="rotate(-76 28 308)">ARABIAN SEA</text>
+
+    <circle cx="62" cy="46" r="7.5" class="map-hub" stroke-width="2"/>
+    <text x="76" y="42" class="map-lbl" font-size="16">Goa</text>
+
+    <circle cx="294" cy="264" r="7.5" class="map-hub" stroke-width="2"/>
+    <text x="294" y="294" class="map-lbl" font-size="15.5" text-anchor="middle">Bengaluru</text>
+
+    <circle cx="142" cy="96" r="4.5" class="map-dot" stroke-width="1.8"/>
+    <text x="148" y="83" class="map-lbl" font-size="14">Hubballi</text>
+
+    <circle cx="236" cy="88" r="4.5" class="map-dot" stroke-width="1.8"/>
+    <text x="246" y="93" class="map-lbl" font-size="14">Hampi</text>
+
+    <circle cx="92" cy="122" r="4" class="map-dot" stroke-width="1.6"/>
+    <text x="84" y="130" class="map-lbl" font-size="13.5" text-anchor="end">Gokarna</text>
+
+    <circle cx="118" cy="186" r="4" class="map-dot" stroke-width="1.6"/>
+    <text x="110" y="186" class="map-lbl" font-size="13" text-anchor="end">Murudeshwar</text>
+
+    <circle cx="166" cy="196" r="4.5" class="map-dot" stroke-width="1.8"/>
+    <text x="160" y="215" class="map-lbl" font-size="13" text-anchor="end">Shivamogga</text>
+
+    <circle cx="182" cy="216" r="4" class="map-dot" stroke-width="1.6"/>
+    <text x="180" y="242" class="map-lbl" font-size="13.5" text-anchor="middle">Bhadra</text>
+
+    <circle cx="122" cy="138" r="3.5" class="map-dot" stroke-width="1.6"/>
+    <text x="130" y="152" class="map-sub" font-size="12">Sirsi</text>
+  </svg>
+
+  <div class="ev-map-legend" aria-label="Route colours">
+    <span class="ev-leg-item"><span class="ev-leg-line" style="background:#0b6e69"></span>Direct NH48</span>
+    <span class="ev-leg-item"><span class="ev-leg-line" style="background:#6a4fd0"></span>Via Hampi</span>
+    <span class="ev-leg-item"><span class="ev-leg-line" style="background:#c26a0a"></span>Via Gokarna</span>
+    <span class="ev-leg-item"><span class="ev-leg-line" style="background:repeating-linear-gradient(90deg,#6b7280 0 6px,transparent 6px 9px)"></span>Via Dandeli (dashed)</span>
+    <span class="ev-leg-item"><span class="ev-leg-line" style="background:#1e64b7"></span>Via Shivamogga &amp; Jog Falls</span>
+    <span class="ev-leg-item"><span class="ev-leg-line" style="background:#b5336a"></span>Via Bhadra Tiger Reserve</span>
+    <span class="ev-leg-item"><span class="ev-leg-line" style="background:#08819e"></span>Coast via Murudeshwar</span>
+  </div>
+  <p class="ev-map-cap">Schematic map, not to GPS scale. Pick your routes in the cards below.</p>
+</template>
+
+<!-- Empty first <article>: the shared site script adds an article table of contents to the first <article> it finds; this keeps it out of the planner's cards. -->
+<article class="toc-sentinel" hidden aria-hidden="true"></article>
+
 <main id="planner-root" class="planner-root">
   <noscript>
     <div class="wrap" style="padding-block:32px">
@@ -71,10 +222,9 @@
 </footer>
 
 <div class="mobile-nav-bar" aria-label="Quick mobile actions">
-  <button type="button" id="m-btn-hub">Hub</button>
-  <button type="button" id="m-btn-search">Search</button>
-  <button type="button" id="m-btn-plan">Plan</button>
-  <button type="button" class="primary" id="m-btn-export">Export</button>
+  <button type="button" id="m-btn-search" aria-controls="global-search">Search</button>
+  <button type="button" id="m-btn-plan">Day plan</button>
+  <button type="button" class="primary" id="m-btn-export">Save &amp; Share</button>
 </div>
 
 <div id="modal-root" hidden></div>
