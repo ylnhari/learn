@@ -669,7 +669,8 @@
         line-height: 1.32;
       }
       .mlm-stage {
-        min-height: 290px;
+        flex: 0 0 auto;
+        min-height: 0;
         max-height: none;
       }
       .mlm-svg-box {
@@ -987,14 +988,14 @@
     // ------------------------------------------------------------------
     var STEPS = [
       { id: 'p1_dots',        part: 1, pIdx: 1, pTotal: 6, start: 0.0,  end: 3.5,  caption: 'Each dot is one day at our lemonade stall \u2014 hotter days sell more cups.' },
-      { id: 'p1_bad_line',    part: 1, pIdx: 2, pTotal: 6, start: 3.5,  end: 6.5,  caption: 'Start with a flat guess: 40 cups every day (w tilt = 0, b shift = 40).' },
+      { id: 'p1_bad_line',    part: 1, pIdx: 2, pTotal: 6, start: 3.5,  end: 6.5,  caption: 'Start with a flat guess: 40 cups every day \u2014 tilt w is 0 and shift b is 40.' },
       { id: 'p1_squares',     part: 1, pIdx: 3, pTotal: 6, start: 6.5,  end: 10.0, caption: 'Draw each miss as a square \u2014 add up the square areas so big misses count extra.' },
       { id: 'p1_lift_b',      part: 1, pIdx: 4, pTotal: 6, start: 10.0, end: 13.0, caption: 'First, shift height b up until the misses above and below balance out.' },
       { id: 'p1_tilt_w',      part: 1, pIdx: 5, pTotal: 6, start: 13.0, end: 19.0, caption: 'Tilt w (cups per \u00b0C) around the middle \u2014 w and b adjust together to shrink the total miss.' },
       { id: 'p1_predict',     part: 1, pIdx: 6, pTotal: 6, start: 19.0, end: 23.0, caption: 'Read one guess: trace up from temperature, then across to cups.' },
       { id: 'p2_rows',        part: 2, pIdx: 1, pTotal: 4, start: 23.0, end: 27.5, caption: '70 cups means sold out \u2014 the same 40 dots glide to No or Yes.' },
       { id: 'p2_linear_fail', part: 2, pIdx: 2, pTotal: 4, start: 27.5, end: 31.5, caption: 'A straight line fails here \u2014 it predicts below 0% and above 100%.' },
-      { id: 'p2_bend',        part: 2, pIdx: 3, pTotal: 4, start: 31.5, end: 35.5, caption: 'Wrap a linear rule in \u03c3(\u2026) and refit w and b so it hugs the dots between 0 and 100.' },
+      { id: 'p2_bend',        part: 2, pIdx: 3, pTotal: 4, start: 31.5, end: 35.5, caption: 'Wrap a linear rule in \u03c3(\u2026) and refit w and b so it hugs the dots between 0% and 100%.' },
       { id: 'p2_predict_cut', part: 2, pIdx: 4, pTotal: 4, start: 35.5, end: 40.0, caption: 'Read a percent chance \u2014 the 50% cut splits Yes from No.' }
     ];
     var DURATION = STEPS[STEPS.length - 1].end; // 40.0
@@ -1742,8 +1743,8 @@
       cutDot.setAttribute('cx', cutX);
       cutDot.setAttribute('cy', yHalf);
 
-      var cutTxt = '50: ' + DECISION_TEMP.toFixed(1) + '\u00b0C';
-      var cutW = compact ? 84 : 90;
+      var cutTxt = '50%: ' + DECISION_TEMP.toFixed(1) + '\u00b0C';
+      var cutW = compact ? 92 : 98;
       var cutLeft = clamp(cutX - cutW - 8, geom.padL + 4, geom.padL + geom.plotW - cutW - 4);
       var cutLabelX = cutLeft + cutW / 2;
       cutLabelBg.setAttribute('x', cutLeft);
@@ -1866,8 +1867,8 @@
       eqLhs.textContent = s.part === 1 ? 'cups' : (s.wrapped ? 'p' : 'chance');
       eqWrap.classList.toggle('is-wrapped', s.wrapped);
       if (s.wrapped) {
-        eqWrap.setAttribute('title', 'S-curve squasher (0 to 100)');
-        eqWrap.setAttribute('aria-label', 'S-curve squasher (0 to 100)');
+        eqWrap.setAttribute('title', 'S-curve squasher (0% to 100%)');
+        eqWrap.setAttribute('aria-label', 'S-curve squasher (0% to 100%)');
       } else {
         eqWrap.removeAttribute('title');
         eqWrap.removeAttribute('aria-label');
@@ -1915,11 +1916,11 @@
       } else if (s.t < 27.5) {
         stageNote.textContent = '70+ cups = sold out';
       } else if (s.t < 31.8) {
-        stageNote.textContent = 'Straight line escapes 0\u2013100';
+        stageNote.textContent = 'Straight line escapes 0%\u2013100%';
       } else if (s.t < 35.5) {
-        stageNote.textContent = '\u03c3(\u2026) S-curve squasher (0\u2013100)';
+        stageNote.textContent = '\u03c3(\u2026) S-curve squasher (0%\u2013100%)';
       } else {
-        stageNote.textContent = 'Logistic S-curve: 0\u2013100';
+        stageNote.textContent = 'Logistic S-curve: 0%\u2013100%';
       }
 
       // Controls state

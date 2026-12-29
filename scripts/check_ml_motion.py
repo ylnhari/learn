@@ -694,6 +694,15 @@ async def check_viewport_theme(
                     miss_disp = await page.evaluate("() => getComputedStyle(document.getElementById('miss-wrap')).display")
                     if miss_disp != "none":
                         errors.append(f"[{label} @ {step_label}] expected #miss-wrap display:none on mobile, got {miss_disp!r}")
+                stage_gap = await page.evaluate(
+                    """() => {
+                      const st = document.querySelector('.mlm-stage').getBoundingClientRect();
+                      const bx = document.getElementById('svg-box').getBoundingClientRect();
+                      return st.bottom - bx.bottom;
+                    }"""
+                )
+                if stage_gap > 4:
+                    errors.append(f"[{label} @ {step_label}] empty space under chart on mobile: {stage_gap:.1f}px")
                 if step_label in ("p1_predict", "p2_predict_cut"):
                     try_bottom = await page.evaluate(
                         "() => { const el = document.getElementById('try-row'); return el.hidden ? 0 : el.getBoundingClientRect().bottom; }"
@@ -905,6 +914,12 @@ async def check_math_and_identity(
                     predHidden: hidden('predict-layer'),
                     badTopHidden: hidden('bad-top-label'),
                     badBotHidden: hidden('bad-bot-label'),
+                    cutHidden: hidden('cut-label'),
+                    cutText: (document.getElementById('cut-label').textContent || '').trim(),
+                    stageNote: (document.getElementById('stage-note').textContent || '').trim(),
+                    captionText: (document.getElementById('caption').textContent || '').trim(),
+                    eqWrapTitle: (document.getElementById('eq-wrap').getAttribute('title') || '').trim(),
+                    eqWrapAria: (document.getElementById('eq-wrap').getAttribute('aria-label') || '').trim(),
                   };
                 }""",
                 t,
@@ -970,6 +985,25 @@ async def check_math_and_identity(
             # Impossible zone labels must be hidden once bend finishes (t >= 35.0)
             if t >= 35.0 and (not res["badTopHidden"] or not res["badBotHidden"]):
                 errors.append(f"[{label}] impossible-zone labels still visible at t={t:.2f} (must hide by 35.0s)")
+
+            # Percentage signs must appear on every 0–100 range and on the 50% cut pill
+            pct_texts = [
+                ("stage-note", res["stageNote"]),
+                ("caption", res["captionText"]),
+                ("eq-wrap title", res["eqWrapTitle"]),
+                ("eq-wrap aria-label", res["eqWrapAria"]),
+            ]
+            if not res["cutHidden"]:
+                pct_texts.append(("cut-label", res["cutText"]))
+                if "%" not in res["cutText"]:
+                    errors.append(f"[{label}] cut label missing '%' at t={t:.2f}: {res['cutText']!r}")
+            for field_name, txt in pct_texts:
+                if not txt:
+                    continue
+                if re.search(r"\b0\s*(?:%?\s*[–—-]\s*|%?\s+(?:and|to)\s+)100(?!\s*%)", txt) or re.search(
+                    r"(?<!\d)0(?!\s*%)(?:\s*[–—-]\s*|\s+(?:and|to)\s+)100%?", txt
+                ):
+                    errors.append(f"[{label}] percentage range missing '%' in {field_name} at t={t:.2f}: {txt!r}")
 
         # Verify teaching copy requirements
         s_tilt = await page.evaluate("() => window.mlTest.seek(15.0)")
