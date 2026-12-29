@@ -1,0 +1,3260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>KV Cache — A Motion Explainer</title>
+  <meta name="description" content="A cinematic, layman-friendly motion explainer showing how a chatbot's KV cache trades GPU memory for speed.">
+  <style>
+    :root {
+      --bg-0: #050402;
+      --bg-1: #0c0804;
+      --bg-2: #1c1206;
+      --ink: #fbf4e4;
+      --ink-dim: #bba88a;
+      --ink-mute: #9e8c72;
+      --gold: #f5b841;
+      --gold-hot: #ffe49a;
+      --amber: #d97706;
+      --amber-deep: #78350f;
+      --ember: #f97316;
+      --danger: #ef4444;
+      --steel: #6b6560;
+      --steel-light: #a8a29e;
+      --glass: rgba(22, 15, 8, 0.72);
+      --line: rgba(245, 184, 65, 0.22);
+      --line-soft: rgba(245, 184, 65, 0.12);
+      --display: "Impact", "Bahnschrift Condensed", "DIN Condensed", "Franklin Gothic Heavy", "Arial Narrow", sans-serif;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      --ease-slam: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-0);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      touch-action: manipulation;
+    }
+
+    .hud-top,
+    .hud-bottom,
+    .pill-btn,
+    .nav-bar,
+    .cta-link,
+    .cta-ghost {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Stage & Atmospheric Depth */
+    .reel {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 42%, rgba(217, 119, 6, 0.22) 0%, rgba(120, 53, 15, 0.08) 38%, transparent 72%),
+        radial-gradient(ellipse 100% 70% at 50% 105%, rgba(245, 184, 65, 0.14) 0%, transparent 55%),
+        linear-gradient(180deg, #070503 0%, #090603 55%, #040301 100%);
+    }
+
+    .stage-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    #ambientCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Subtle volumetric diagonal light cone */
+    .stage-beam {
+      position: absolute;
+      top: -25%;
+      left: 50%;
+      width: min(120vw, 1100px);
+      height: 150%;
+      transform: translateX(-50%) rotate(-12deg);
+      background: radial-gradient(ellipse 40% 55% at 50% 35%, rgba(255, 212, 112, 0.07) 0%, rgba(217, 119, 6, 0.03) 45%, transparent 72%);
+      opacity: 0.9;
+      will-change: transform, opacity;
+    }
+
+    /* Anamorphic floor horizon glow */
+    .stage-horizon {
+      position: absolute;
+      left: 50%;
+      bottom: -8%;
+      width: 130%;
+      height: 44%;
+      transform: translateX(-50%);
+      background: radial-gradient(ellipse 55% 60% at 50% 80%, rgba(245, 184, 65, 0.14) 0%, rgba(180, 83, 9, 0.05) 45%, transparent 75%);
+    }
+
+    /* Anamorphic camera cut sweep */
+    .sweep-bar {
+      position: absolute;
+      top: -20%;
+      left: 0;
+      width: 34vw;
+      min-width: 180px;
+      height: 140%;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 228, 154, 0.08) 38%, rgba(255, 228, 154, 0.24) 50%, rgba(245, 184, 65, 0.08) 62%, transparent 100%);
+      transform: translate3d(-140%, 0, 0) skewX(-20deg);
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
+    /* Vignette frame */
+    .vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(ellipse 85% 80% at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.72) 100%);
+    }
+
+    /* Top HUD */
+    .progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: rgba(255, 244, 228, 0.09);
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 100%;
+      transform-origin: left center;
+      transform: scaleX(0.1428);
+      background: linear-gradient(90deg, var(--amber), var(--gold), var(--gold-hot));
+      box-shadow: 0 0 12px rgba(245, 184, 65, 0.8);
+      transition: transform 0.45s var(--ease-slam);
+      will-change: transform;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: calc(env(safe-area-inset-top, 0px) + 12px) clamp(12px, 3vw, 28px) 8px;
+      pointer-events: none;
+    }
+
+    .scene-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: clamp(11px, 1.4vw, 12px);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-dim);
+      pointer-events: auto;
+    }
+
+    .scene-tag .num {
+      color: var(--gold-hot);
+      font-weight: 700;
+    }
+
+    .hud-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: rgba(15, 10, 5, 0.72);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 7px 12px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform 0.18s var(--ease-out), border-color 0.2s, background-color 0.2s, color 0.2s;
+      white-space: nowrap;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--gold);
+      background: rgba(245, 184, 65, 0.16);
+      color: var(--gold-hot);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.95);
+    }
+
+    .pill-btn[aria-pressed="true"] {
+      border-color: var(--gold-hot);
+      background: rgba(245, 184, 65, 0.22);
+      color: var(--gold-hot);
+      box-shadow: 0 0 18px rgba(245, 184, 65, 0.28);
+    }
+
+    .pill-btn svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+    }
+
+    /* Bottom HUD */
+    .hud-bottom {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      padding: 8px clamp(12px, 3vw, 28px) calc(env(safe-area-inset-bottom, 0px) + 12px);
+      pointer-events: none;
+    }
+
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      gap: clamp(8px, 2vw, 14px);
+      pointer-events: auto;
+      background: rgba(12, 8, 4, 0.65);
+      border: 1px solid var(--line-soft);
+      border-radius: 999px;
+      padding: 5px 10px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .nav-arrow {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-dim);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: color 0.18s, background-color 0.18s, transform 0.15s;
+    }
+
+    .nav-arrow:hover:not(:disabled) {
+      color: var(--gold-hot);
+      background: rgba(245, 184, 65, 0.15);
+    }
+
+    .nav-arrow:disabled {
+      opacity: 0.28;
+      cursor: default;
+    }
+
+    .nav-arrow svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      appearance: none;
+      border: 0;
+      padding: 0;
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: rgba(251, 244, 228, 0.24);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.25s var(--ease-slam), background-color 0.25s, box-shadow 0.25s;
+    }
+
+    .dot::after {
+      content: "";
+      position: absolute;
+      inset: -8px;
+    }
+
+    .dot:hover {
+      background: rgba(245, 184, 65, 0.65);
+    }
+
+    .dot[aria-current="step"] {
+      background: var(--gold-hot);
+      transform: scale(1.38);
+      box-shadow: 0 0 12px rgba(245, 184, 65, 0.9);
+    }
+
+    .foot-note {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: 0.04em;
+      color: var(--ink-mute);
+      text-align: center;
+      line-height: 1.25;
+      max-width: 92vw;
+    }
+
+    /* Accessible Focus */
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--gold-hot);
+      outline-offset: 3px;
+    }
+
+    /* Scene Container */
+    .scenes {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+    }
+
+    .scene {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(env(safe-area-inset-top, 0px) + 56px) clamp(16px, 4vw, 48px) calc(env(safe-area-inset-bottom, 0px) + 74px);
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transform-origin: center center;
+      will-change: transform, opacity;
+      overflow: hidden;
+    }
+
+    .scene.is-active {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .scene.is-exiting {
+      visibility: visible;
+      pointer-events: none;
+    }
+
+    .scene-inner {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(12px, 2.4vh, 26px);
+      text-align: center;
+      position: relative;
+    }
+
+    /* Kinetic Condensed Headlines */
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: clamp(10.5px, 1.3vw, 12px);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin: 0;
+    }
+
+    .headline {
+      margin: 0;
+      font-family: var(--display);
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 0.96;
+      letter-spacing: 0.015em;
+      font-size: clamp(2.35rem, min(9.2vw, 9.6vh), 6.2rem);
+      color: var(--ink);
+      max-width: 16ch;
+      text-wrap: balance;
+    }
+
+    .headline .w {
+      display: inline-block;
+      margin: 0 0.09em;
+      transform-origin: center 75%;
+      will-change: transform, opacity;
+      text-shadow: 0 6px 28px rgba(0, 0, 0, 0.75);
+    }
+
+    .headline .w.is-gold {
+      color: var(--gold-hot);
+      text-shadow: 0 0 26px rgba(245, 184, 65, 0.55), 0 6px 24px rgba(0, 0, 0, 0.8);
+    }
+
+    .headline .w.is-ember {
+      color: #ffb070;
+      text-shadow: 0 0 26px rgba(249, 115, 22, 0.55), 0 6px 24px rgba(0, 0, 0, 0.8);
+    }
+
+    .sub {
+      margin: 0;
+      font-size: clamp(0.95rem, min(2.4vw, 2.3vh), 1.28rem);
+      line-height: 1.38;
+      color: var(--ink-dim);
+      max-width: 44ch;
+      font-weight: 400;
+      text-wrap: balance;
+    }
+
+    /* Glass Hero Stage */
+    .hero-frame {
+      position: relative;
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ---------- SCENE 1: HOOK ---------- */
+    .hook-orb-wrap {
+      position: relative;
+      width: clamp(148px, min(42vw, 28vh), 240px);
+      height: clamp(148px, min(42vw, 28vh), 240px);
+      display: grid;
+      place-items: center;
+      margin: 2px 0;
+    }
+
+    .orb-halo {
+      position: absolute;
+      inset: -16%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(245, 184, 65, 0.36) 0%, rgba(217, 119, 6, 0.14) 42%, transparent 72%);
+      will-change: transform, opacity;
+    }
+
+    .orb-ring {
+      position: absolute;
+      inset: 4%;
+      border-radius: 50%;
+      border: 1.5px solid rgba(245, 184, 65, 0.42);
+      box-shadow: 0 0 22px rgba(245, 184, 65, 0.2), inset 0 0 18px rgba(245, 184, 65, 0.12);
+      will-change: transform;
+    }
+
+    .orb-ring::before {
+      content: "";
+      position: absolute;
+      top: -4px;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold-hot);
+      box-shadow: 0 0 14px var(--gold-hot);
+      transform: translateX(-50%);
+    }
+
+    .orb-ring.r2 {
+      inset: 16%;
+      border-color: rgba(255, 228, 154, 0.28);
+      border-style: dashed;
+    }
+
+    .orb-ring.r2::before {
+      top: auto;
+      bottom: -3px;
+      width: 6px;
+      height: 6px;
+      background: var(--amber);
+      box-shadow: 0 0 10px var(--amber);
+    }
+
+    .orb-core {
+      position: relative;
+      width: 48%;
+      height: 48%;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 35% 30%, #fff4cf 0%, #f5b841 36%, #b45309 78%, #3b1704 100%);
+      box-shadow:
+        0 0 42px rgba(245, 184, 65, 0.58),
+        0 0 90px rgba(217, 119, 6, 0.34),
+        inset 0 -8px 18px rgba(0, 0, 0, 0.48);
+      display: grid;
+      place-items: center;
+      font-family: var(--display);
+      font-size: clamp(1.3rem, min(5vw, 4vh), 2.1rem);
+      letter-spacing: 0.04em;
+      color: #1a0f04;
+      will-change: transform;
+    }
+
+    .stream-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: 16px;
+      background: var(--glass);
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 228, 154, 0.14);
+      max-width: min(92vw, 680px);
+    }
+
+    .stream-word {
+      font-family: var(--mono);
+      font-size: clamp(0.9rem, 2.5vw, 1.15rem);
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(245, 184, 65, 0.12);
+      border: 1px solid rgba(245, 184, 65, 0.25);
+      color: var(--ink);
+      opacity: 0;
+      transform: translateY(12px) scale(0.85);
+      will-change: transform, opacity;
+    }
+
+    .stream-word.is-latest {
+      background: rgba(245, 184, 65, 0.32);
+      border-color: var(--gold-hot);
+      color: var(--gold-hot);
+      box-shadow: 0 0 18px rgba(245, 184, 65, 0.45);
+    }
+
+    .cursor-bar {
+      width: 3px;
+      height: 1.35em;
+      border-radius: 2px;
+      background: var(--gold-hot);
+      box-shadow: 0 0 12px var(--gold-hot);
+      will-change: opacity;
+    }
+
+    /* ---------- SCENE 2: THE PROBLEM ---------- */
+    .scan-panel {
+      position: relative;
+      width: 100%;
+      max-width: 780px;
+      padding: clamp(14px, 2.2vh, 22px) clamp(12px, 2.5vw, 24px);
+      border-radius: 20px;
+      background: var(--glass);
+      border: 1px solid rgba(249, 115, 22, 0.32);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 190, 120, 0.14);
+      overflow: hidden;
+    }
+
+    .scan-track {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: clamp(4px, 1vw, 8px);
+      padding: 10px 4px;
+      overflow: hidden;
+    }
+
+    .scan-chip {
+      position: relative;
+      font-family: var(--mono);
+      font-size: clamp(0.62rem, 1.8vw, 0.86rem);
+      font-weight: 700;
+      padding: 8px 2px;
+      border-radius: 8px;
+      background: rgba(255, 244, 228, 0.05);
+      border: 1px solid rgba(255, 244, 228, 0.12);
+      color: var(--ink-mute);
+      opacity: 0.25;
+      transform: scale(0.92);
+      will-change: transform, opacity, background-color, border-color;
+      transition: background-color 0.16s, border-color 0.16s, color 0.16s;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .scan-chip.is-seen {
+      opacity: 1;
+      transform: scale(1);
+      color: var(--ink);
+      background: rgba(245, 184, 65, 0.14);
+      border-color: rgba(245, 184, 65, 0.34);
+    }
+
+    .scan-chip.is-hit {
+      background: rgba(249, 115, 22, 0.38);
+      border-color: #ffb070;
+      color: #fff6e6;
+      box-shadow: 0 0 16px rgba(249, 115, 22, 0.55);
+    }
+
+    .scan-chip.is-new {
+      background: rgba(255, 228, 154, 0.32);
+      border-color: var(--gold-hot);
+      color: var(--gold-hot);
+    }
+
+    .scan-beam {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 14%;
+      background: linear-gradient(90deg, transparent 0%, rgba(249, 115, 22, 0.55) 50%, rgba(255, 228, 154, 0.72) 56%, transparent 100%);
+      pointer-events: none;
+      transform: translate3d(-120%, 0, 0);
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
+    .scan-stats {
+      margin-top: clamp(10px, 1.8vh, 18px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: center;
+      gap: 10px 22px;
+    }
+
+    .mega-counter {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(2.4rem, min(11vw, 9vh), 4.8rem);
+      font-weight: 800;
+      line-height: 0.96;
+      color: var(--gold-hot);
+      text-shadow: 0 0 32px rgba(249, 115, 22, 0.55);
+      letter-spacing: -0.02em;
+    }
+
+    .mega-counter.is-hot {
+      color: #ff9c5a;
+    }
+
+    .counter-unit {
+      font-family: var(--mono);
+      font-size: clamp(0.75rem, 1.8vw, 0.95rem);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-dim);
+      display: block;
+      margin-top: 4px;
+    }
+
+    .math-chip {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(0.76rem, 1.9vw, 0.95rem);
+      color: var(--gold-hot);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(249, 115, 22, 0.16);
+      border: 1px solid rgba(249, 115, 22, 0.36);
+    }
+
+    .tri-canvas {
+      width: 100%;
+      height: clamp(68px, 12vh, 116px);
+      display: block;
+      margin-top: clamp(8px, 1.4vh, 14px);
+    }
+
+    /* ---------- SCENE 3: THE IDEA (KV SHELF) ---------- */
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--mono);
+      font-size: clamp(0.74rem, 1.8vw, 0.88rem);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(22, 15, 8, 0.82);
+      border: 1px solid var(--line);
+      color: var(--ink);
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .legend-swatch.k {
+      background: var(--gold-hot);
+      box-shadow: 0 0 10px rgba(255, 228, 154, 0.8);
+    }
+
+    .legend-swatch.v {
+      background: var(--amber);
+      box-shadow: 0 0 10px rgba(217, 119, 6, 0.8);
+    }
+
+    .shelf-stage {
+      position: relative;
+      width: 100%;
+      max-width: 820px;
+      padding: clamp(14px, 2.2vh, 26px) clamp(8px, 2vw, 22px) clamp(18px, 2.4vh, 28px);
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(28, 18, 8, 0.45) 0%, rgba(16, 10, 5, 0.88) 100%);
+      border: 1px solid var(--line);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 228, 154, 0.14);
+      overflow: hidden;
+    }
+
+    .shelf-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: clamp(10px, 1.8vh, 18px);
+    }
+
+    .shelf-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(5px, 1.4vw, 14px);
+      align-items: end;
+      padding-bottom: 12px;
+    }
+
+    .kv-card {
+      position: relative;
+      border-radius: 12px;
+      background: linear-gradient(165deg, rgba(44, 28, 10, 0.96) 0%, rgba(18, 11, 5, 0.98) 100%);
+      border: 1px solid rgba(245, 184, 65, 0.46);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6), 0 0 22px rgba(245, 184, 65, 0.12);
+      padding: clamp(7px, 1.3vw, 12px) clamp(4px, 1vw, 10px);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(5px, 0.9vh, 8px);
+      opacity: 0;
+      transform: translate3d(0, -110px, 0) scale(1.16) rotate(-6deg);
+      will-change: transform, opacity;
+      min-width: 0;
+    }
+
+    .kv-word {
+      font-family: var(--display);
+      font-size: clamp(1rem, 3.2vw, 1.65rem);
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      line-height: 1;
+      text-transform: uppercase;
+    }
+
+    .kv-part {
+      border-radius: 7px;
+      padding: 4px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: left;
+      min-width: 0;
+    }
+
+    .kv-part.key {
+      background: rgba(255, 228, 154, 0.16);
+      border: 1px solid rgba(255, 228, 154, 0.36);
+    }
+
+    .kv-part.val {
+      background: rgba(217, 119, 6, 0.18);
+      border: 1px solid rgba(217, 119, 6, 0.4);
+    }
+
+    .kv-part .lbl {
+      font-family: var(--mono);
+      font-size: clamp(0.5rem, 1.1vw, 0.62rem);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kv-part.key .lbl {
+      color: var(--gold-hot);
+    }
+
+    .kv-part.val .lbl {
+      color: #fbbf77;
+    }
+
+    .kv-part .txt {
+      font-family: var(--sans);
+      font-size: clamp(0.58rem, 1.35vw, 0.78rem);
+      color: var(--ink);
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .shelf-rail {
+      height: 6px;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(120, 53, 15, 0.4), var(--gold), var(--gold-hot), var(--gold), rgba(120, 53, 15, 0.4));
+      box-shadow: 0 0 24px rgba(245, 184, 65, 0.6), 0 6px 20px rgba(0, 0, 0, 0.8);
+    }
+
+    /* ---------- SCENE 4: THE PAYOFF (RACE) ---------- */
+    .race-wrap {
+      width: 100%;
+      max-width: 800px;
+      padding: clamp(16px, 2.8vh, 28px) clamp(14px, 3vw, 28px);
+      border-radius: 22px;
+      background: var(--glass);
+      border: 1px solid var(--line);
+      box-shadow: 0 26px 70px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 228, 154, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(18px, 3vh, 28px);
+    }
+
+    .race-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: clamp(0.74rem, 1.8vw, 0.88rem);
+      color: var(--ink-dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .race-head strong {
+      color: var(--gold-hot);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .race-lane {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .race-meta {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .race-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      text-align: right;
+    }
+
+    .race-unit {
+      font-family: var(--mono);
+      font-size: clamp(0.6rem, 1.35vw, 0.72rem);
+      letter-spacing: 0.04em;
+      color: var(--ink-dim);
+      line-height: 1.15;
+    }
+
+    .race-title {
+      font-family: var(--display);
+      font-size: clamp(1.15rem, 3vw, 1.6rem);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .race-title.slow {
+      color: #ffb070;
+    }
+
+    .race-title.fast {
+      color: var(--gold-hot);
+    }
+
+    .race-num {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(1.4rem, 4.4vw, 2.3rem);
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .race-num.slow {
+      color: #ff9c5a;
+    }
+
+    .race-num.fast {
+      color: var(--gold-hot);
+    }
+
+    .race-track {
+      position: relative;
+      height: clamp(24px, 4vh, 36px);
+      width: 100%;
+      border-radius: 999px;
+      background: rgba(255, 244, 228, 0.06);
+      border: 1px solid rgba(255, 244, 228, 0.12);
+      overflow: hidden;
+    }
+
+    .race-min-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 2px;
+      background: var(--gold-hot);
+      box-shadow: 0 0 8px rgba(255, 228, 154, 0.9);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 2;
+      transition: opacity 0.15s ease;
+    }
+
+    .race-fill {
+      position: absolute;
+      inset: 0;
+      transform-origin: left center;
+      transform: scaleX(0);
+      border-radius: 999px;
+      will-change: transform;
+    }
+
+    .race-fill.slow {
+      background: linear-gradient(90deg, #9a3412, #ea580c 55%, #fb923c);
+      box-shadow: 0 0 26px rgba(249, 115, 22, 0.55);
+    }
+
+    .race-fill.fast {
+      background: linear-gradient(90deg, var(--gold), var(--gold-hot));
+      box-shadow: 0 0 28px rgba(255, 228, 154, 0.85);
+    }
+
+    .race-sub {
+      font-family: var(--mono);
+      font-size: clamp(0.68rem, 1.6vw, 0.82rem);
+      color: var(--ink-mute);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 10px;
+    }
+
+    .race-note {
+      margin: -8px 0 0;
+      font-family: var(--mono);
+      font-size: clamp(0.64rem, 1.4vw, 0.74rem);
+      color: var(--ink-mute);
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    .speedup-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--display);
+      font-size: clamp(1.1rem, 2.8vw, 1.5rem);
+      letter-spacing: 0.04em;
+      color: #160d04;
+      background: linear-gradient(135deg, var(--gold-hot), var(--gold));
+      padding: 6px 16px;
+      border-radius: 999px;
+      box-shadow: 0 0 32px rgba(245, 184, 65, 0.55);
+      align-self: center;
+      opacity: 0;
+      transform: scale(0.75) translateY(10px);
+      will-change: transform, opacity;
+    }
+
+    /* ---------- SCENE 5: ATTENTION BEAMS ---------- */
+    .attn-stage {
+      position: relative;
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .query-orb {
+      position: relative;
+      z-index: 3;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: clamp(9px, 1.5vh, 13px) clamp(18px, 3.6vw, 28px);
+      border-radius: 999px;
+      background: linear-gradient(145deg, rgba(255, 228, 154, 0.28), rgba(217, 119, 6, 0.24));
+      border: 1.5px solid var(--gold-hot);
+      box-shadow: 0 0 36px rgba(245, 184, 65, 0.48), 0 12px 32px rgba(0, 0, 0, 0.6);
+      will-change: transform, opacity;
+    }
+
+    .query-orb .q-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold-hot);
+    }
+
+    .query-orb .q-word {
+      font-family: var(--display);
+      font-size: clamp(1.3rem, 3.4vw, 1.9rem);
+      letter-spacing: 0.03em;
+      color: var(--ink);
+      line-height: 1;
+    }
+
+    .attn-svg {
+      width: 100%;
+      height: clamp(68px, 14vh, 130px);
+      display: block;
+      margin: -4px 0 -4px;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .beam-path {
+      fill: none;
+      stroke-linecap: round;
+      stroke-dasharray: 260;
+      stroke-dashoffset: 260;
+      transition: stroke-dashoffset 0.7s var(--ease-slam), opacity 0.5s ease;
+    }
+
+    .attn-cards {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(5px, 1.4vw, 14px);
+    }
+
+    .attn-card {
+      position: relative;
+      border-radius: 14px;
+      padding: clamp(9px, 1.6vh, 16px) clamp(4px, 1vw, 10px);
+      background: rgba(24, 16, 9, 0.85);
+      border: 1px solid rgba(245, 184, 65, 0.24);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      opacity: 0.82;
+      transform: translate3d(0, 0, 0) scale(0.98);
+      transition: transform 0.55s var(--ease-slam), opacity 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease, background-color 0.45s ease;
+      will-change: transform, opacity;
+      min-width: 0;
+    }
+
+    .attn-card .a-word {
+      font-family: var(--display);
+      font-size: clamp(1rem, 3vw, 1.6rem);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--ink);
+      line-height: 1;
+    }
+
+    .attn-card .a-key {
+      font-family: var(--mono);
+      font-size: clamp(0.56rem, 1.25vw, 0.72rem);
+      color: var(--ink-mute);
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .attn-card .a-score {
+      margin-top: 4px;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(0.68rem, 1.6vw, 0.88rem);
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 244, 228, 0.06);
+      color: var(--ink-dim);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    .attn-card.is-dim {
+      opacity: 1;
+      transform: scale(0.95);
+      background: rgba(18, 13, 8, 0.78);
+      border-color: rgba(245, 184, 65, 0.14);
+      box-shadow: none;
+    }
+
+    .attn-card.is-dim .a-word {
+      color: #b8aa95;
+    }
+
+    .attn-card.is-dim .a-key {
+      color: var(--ink-mute);
+    }
+
+    .attn-card.is-mid {
+      opacity: 1;
+      border-color: rgba(245, 184, 65, 0.52);
+      background: rgba(48, 30, 10, 0.9);
+      box-shadow: 0 0 22px rgba(245, 184, 65, 0.22);
+    }
+
+    .attn-card.is-mid .a-score {
+      color: var(--gold);
+      background: rgba(245, 184, 65, 0.16);
+      opacity: 1;
+    }
+
+    .attn-card.is-dim .a-score {
+      opacity: 1;
+      color: #b8a488;
+      background: rgba(255, 244, 228, 0.05);
+    }
+
+    .attn-result {
+      margin-top: clamp(10px, 1.8vh, 16px);
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 10px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(217, 119, 6, 0.16);
+      border: 1px solid rgba(245, 184, 65, 0.48);
+      box-shadow: 0 0 22px rgba(245, 184, 65, 0.22);
+      font-family: var(--mono);
+      font-size: clamp(0.72rem, 1.7vw, 0.86rem);
+      color: var(--ink);
+      opacity: 0;
+      transform: translateY(6px) scale(0.96);
+      transition: opacity 0.4s ease, transform 0.45s var(--ease-slam);
+    }
+
+    .attn-result.is-shown {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .attn-result .ar-lbl {
+      font-size: 0.9em;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #fbbf77;
+      font-weight: 700;
+    }
+
+    .attn-result strong {
+      color: var(--gold-hot);
+    }
+
+    .attn-caption {
+      margin: 8px 0 0;
+      font-family: var(--mono);
+      font-size: clamp(0.64rem, 1.4vw, 0.74rem);
+      color: var(--ink-mute);
+      line-height: 1.3;
+    }
+
+    .attn-card.is-winner {
+      opacity: 1;
+      transform: translate3d(0, -10px, 0) scale(1.09);
+      border-color: var(--gold-hot);
+      background: linear-gradient(165deg, rgba(112, 66, 12, 0.95) 0%, rgba(42, 24, 6, 0.98) 100%);
+      box-shadow: 0 0 46px rgba(245, 184, 65, 0.65), 0 18px 36px rgba(0, 0, 0, 0.65);
+      z-index: 4;
+    }
+
+    .attn-card.is-winner .a-word {
+      color: var(--gold-hot);
+    }
+
+    .attn-card.is-winner .a-key {
+      color: #fde68a;
+    }
+
+    .attn-card.is-winner .a-score {
+      color: #160d04;
+      background: var(--gold-hot);
+      opacity: 1;
+    }
+
+    /* ---------- SCENE 6: THE CATCH (GPU MEMORY) ---------- */
+    .gpu-layout {
+      width: 100%;
+      max-width: 780px;
+      display: grid;
+      grid-template-columns: minmax(140px, 230px) minmax(0, 1fr);
+      gap: clamp(16px, 4vw, 38px);
+      align-items: center;
+      padding: clamp(14px, 2.2vh, 24px) clamp(14px, 3vw, 28px);
+      border-radius: 22px;
+      background: var(--glass);
+      border: 1px solid var(--line);
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 228, 154, 0.12);
+    }
+
+    .gpu-tower-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .gpu-cap {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-dim);
+    }
+
+    .gpu-tower {
+      position: relative;
+      width: 100%;
+      max-width: 196px;
+      height: clamp(176px, 34vh, 270px);
+      border-radius: 16px;
+      border: 2px solid rgba(245, 184, 65, 0.38);
+      background: linear-gradient(180deg, rgba(14, 10, 6, 0.96) 0%, rgba(22, 16, 10, 0.96) 100%);
+      overflow: hidden;
+      box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.8), 0 0 36px rgba(245, 184, 65, 0.14);
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .gpu-tower.is-full {
+      border-color: var(--danger);
+      box-shadow: inset 0 0 26px rgba(239, 68, 68, 0.22), 0 0 42px rgba(239, 68, 68, 0.48);
+    }
+
+    .gpu-weights {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 17.5%; /* 14 / 80 exact */
+      background: linear-gradient(180deg, #8a837d 0%, #524c48 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #f5f2ed;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+      z-index: 2;
+    }
+
+    .gpu-kv {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 17.5%;
+      height: 82.5%; /* 66 / 80 exact */
+      transform-origin: bottom center;
+      transform: scaleY(0);
+      background: linear-gradient(0deg, #b45309 0%, #f5b841 62%, #ffe49a 100%);
+      box-shadow: 0 -4px 20px rgba(245, 184, 65, 0.55);
+      will-change: transform;
+      z-index: 1;
+    }
+
+    .gpu-kv.is-full {
+      background: linear-gradient(0deg, #b91c1c 0%, #f97316 58%, #fbbf24 100%);
+    }
+
+    .gpu-ticks {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 17.5%;
+      height: 82.5%; /* 30 fixed 2.15 GB user slices above weights (out of 66 GB) */
+      background: repeating-linear-gradient(
+        to top,
+        transparent 0,
+        transparent calc(3.2538% - 1px),
+        rgba(8, 5, 2, 0.42) calc(3.2538% - 1px),
+        rgba(8, 5, 2, 0.42) 3.2538%
+      );
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .gpu-full-badge {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.8);
+      z-index: 4;
+      max-width: calc(100% - 12px);
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      line-height: 1.2;
+      text-align: center;
+      padding: 4px 8px;
+      border-radius: 10px;
+      background: rgba(220, 38, 38, 0.94);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.7);
+      opacity: 0;
+      transition: opacity 0.25s, transform 0.3s var(--ease-slam);
+    }
+
+    .gpu-tower.is-full .gpu-full-badge {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    .gpu-stats {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 1.8vh, 16px);
+      text-align: left;
+    }
+
+    .example-tag {
+      display: inline-flex;
+      align-self: flex-start;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold-hot);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(245, 184, 65, 0.14);
+      border: 1px solid rgba(245, 184, 65, 0.35);
+    }
+
+    .gpu-readout-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-box {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 244, 228, 0.04);
+      border: 1px solid rgba(255, 244, 228, 0.1);
+    }
+
+    .stat-box .s-lbl {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-mute);
+    }
+
+    .stat-box .s-val {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(1.06rem, 2.8vw, 1.7rem);
+      font-weight: 800;
+      color: var(--gold-hot);
+      line-height: 1.1;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .stat-box.is-total .s-val {
+      color: var(--ink);
+    }
+
+    .stat-box.is-total.is-full .s-val {
+      color: #fca5a5;
+    }
+
+    .formula-line {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(0.7rem, 1.55vw, 0.8rem);
+      line-height: 1.4;
+      color: var(--ink-dim);
+      margin: 0;
+    }
+
+    .plain-note {
+      font-family: var(--sans);
+      font-size: clamp(0.74rem, 1.55vw, 0.82rem);
+      line-height: 1.38;
+      color: var(--ink-mute);
+      margin: -2px 0 0;
+    }
+
+    .user-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 2px;
+      min-height: 44px;
+      touch-action: pan-x;
+    }
+
+    .user-slider-row label {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-dim);
+      white-space: nowrap;
+    }
+
+    .user-slider {
+      flex: 1;
+      min-width: 0;
+      height: 40px;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      touch-action: pan-x;
+    }
+
+    .user-slider::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 244, 228, 0.16);
+      border: 1px solid rgba(245, 184, 65, 0.28);
+    }
+
+    .user-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      margin-top: -9px;
+      background: radial-gradient(circle at 35% 30%, #fff4cf, var(--gold) 62%, var(--amber));
+      border: 2px solid #1a0f04;
+      box-shadow: 0 0 14px rgba(245, 184, 65, 0.72), 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    .user-slider::-moz-range-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 244, 228, 0.16);
+      border: 1px solid rgba(245, 184, 65, 0.28);
+    }
+
+    .user-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fff4cf, var(--gold) 62%, var(--amber));
+      border: 2px solid #1a0f04;
+      box-shadow: 0 0 14px rgba(245, 184, 65, 0.72), 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    /* ---------- SCENE 7: RECAP ---------- */
+    .recap-halo {
+      position: absolute;
+      width: min(76vw, 480px);
+      height: min(76vw, 480px);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(245, 184, 65, 0.22) 0%, rgba(217, 119, 6, 0.08) 44%, transparent 72%);
+      pointer-events: none;
+      z-index: -1;
+      will-change: transform, opacity;
+    }
+
+    .recap-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(4px, 1.2vh, 12px);
+    }
+
+    .recap-line {
+      margin: 0;
+      font-family: var(--display);
+      font-weight: 900;
+      text-transform: uppercase;
+      line-height: 0.94;
+      letter-spacing: 0.015em;
+      font-size: clamp(2.6rem, min(11vw, 10.5vh), 6.4rem);
+      color: var(--ink);
+      opacity: 0;
+      transform: translate3d(0, 34px, 0) scale(1.16);
+      will-change: transform, opacity;
+      text-shadow: 0 8px 32px rgba(0, 0, 0, 0.85);
+    }
+
+    .recap-line.is-accent {
+      color: var(--gold-hot);
+      text-shadow: 0 0 38px rgba(245, 184, 65, 0.6), 0 8px 32px rgba(0, 0, 0, 0.85);
+    }
+
+    .recap-line.is-ember {
+      color: #ffb070;
+      text-shadow: 0 0 34px rgba(249, 115, 22, 0.55), 0 8px 32px rgba(0, 0, 0, 0.85);
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: clamp(6px, 1.6vh, 14px);
+    }
+
+    .cta-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 13px 26px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--gold-hot) 0%, var(--gold) 58%, var(--amber) 100%);
+      color: #180e04;
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 0 12px 34px rgba(245, 184, 65, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      transition: transform 0.2s var(--ease-out), box-shadow 0.2s;
+    }
+
+    .cta-link:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 16px 40px rgba(245, 184, 65, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .cta-ghost {
+      appearance: none;
+      padding: 12px 20px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(15, 10, 5, 0.78);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+    }
+
+    .cta-ghost:hover {
+      border-color: var(--gold-hot);
+      color: var(--gold-hot);
+      background: rgba(245, 184, 65, 0.14);
+    }
+
+    /* Responsive tuning for phone (390x844) & short laptop (1280x720) */
+    @media (max-width: 680px) {
+      .shelf-stage {
+        padding: 12px 10px 16px;
+      }
+
+      .shelf-label {
+        margin-bottom: 10px;
+      }
+
+      .shelf-grid {
+        grid-template-columns: 1fr;
+        gap: 7px;
+        align-items: stretch;
+        padding-bottom: 10px;
+      }
+
+      .kv-card {
+        display: grid;
+        grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr);
+        align-items: center;
+        gap: 6px;
+        padding: 7px 8px;
+        border-radius: 10px;
+      }
+
+      .kv-word {
+        font-size: 1.08rem;
+        text-align: center;
+      }
+
+      .kv-part {
+        padding: 5px 6px;
+        gap: 1px;
+        border-radius: 6px;
+      }
+
+      .kv-part .lbl {
+        font-size: 0.56rem;
+        letter-spacing: 0.04em;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        line-height: 1.15;
+      }
+
+      .kv-part .txt {
+        display: block;
+        font-size: 0.72rem;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        line-height: 1.2;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .gpu-layout {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 12px 14px;
+      }
+
+      .gpu-tower-wrap {
+        flex-direction: row;
+        justify-content: center;
+        gap: 12px;
+      }
+
+      .gpu-cap {
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+      }
+
+      .gpu-tower {
+        width: 124px;
+        height: 146px;
+      }
+
+      .gpu-full-badge {
+        font-size: 8.5px;
+        letter-spacing: 0.04em;
+        padding: 3px 6px;
+      }
+
+      .gpu-stats {
+        gap: 7px;
+      }
+
+      .stat-box {
+        padding: 7px 9px;
+      }
+
+      .stat-box .s-val {
+        font-size: 1.04rem;
+        white-space: nowrap;
+      }
+
+      .attn-card .a-key {
+        font-size: 0.56rem;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        line-height: 1.15;
+      }
+
+      .scan-track {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .pill-btn .btn-lbl {
+        display: none;
+      }
+
+      .pill-btn {
+        padding: 7px 9px;
+      }
+    }
+
+    @media (max-height: 740px) and (min-width: 561px) {
+      .scene {
+        padding-top: 52px;
+        padding-bottom: 66px;
+      }
+
+      .scene-inner {
+        gap: 12px;
+      }
+
+      .headline {
+        font-size: clamp(2.2rem, 7.8vh, 4.4rem);
+      }
+
+      .hook-orb-wrap {
+        width: 162px;
+        height: 162px;
+      }
+
+      .gpu-tower {
+        height: 204px;
+      }
+
+      .recap-line {
+        font-size: clamp(2.4rem, 9.2vh, 5.2rem);
+      }
+
+      .race-wrap { padding-top: 10px; padding-bottom: 10px; gap: 8px; }
+      .race-sub, .race-note { margin-top: 2px; }
+      .race-head { margin-bottom: 0; }
+    }
+
+    /* Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="sr-only" aria-live="polite" aria-atomic="true" id="liveAnnouncer"></div>
+
+  <div class="reel" id="reel">
+    <div class="stage-bg" aria-hidden="true">
+      <div class="stage-beam" id="stageBeam"></div>
+      <div class="stage-horizon"></div>
+      <canvas id="ambientCanvas"></canvas>
+    </div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="sweep-bar" id="sweepBar" aria-hidden="true"></div>
+
+    <!-- Top progress bar -->
+    <div class="progress-track" aria-hidden="true">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <!-- Top chrome -->
+    <header class="hud-top">
+      <div class="scene-tag">
+        <span class="num" id="sceneNum">01 / 07</span>
+        <span id="sceneLabel">Hook</span>
+      </div>
+      <div class="hud-actions">
+        <button type="button" class="pill-btn" id="playAllBtn" aria-pressed="false" aria-label="Play all scenes automatically">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" id="playAllIcon">
+            <path d="M4 2.5l9 5.5-9 5.5z"/>
+          </svg>
+          <span class="btn-lbl" id="playAllLbl">Play all</span>
+        </button>
+        <button type="button" class="pill-btn" id="replayBtn" aria-label="Replay current scene animation">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 8a5.5 5.5 0 1 1 1.6 3.9"/>
+            <path d="M2.5 4v4h4"/>
+          </svg>
+          <span class="btn-lbl">Replay</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="scenes" id="scenesRoot">
+      <!-- SCENE 1: HOOK -->
+      <section class="scene is-active" data-scene="0" data-name="Hook" aria-label="Scene 1 of 7: A chatbot writes one word at a time">
+        <div class="scene-inner">
+          <p class="eyebrow">How chatbots work</p>
+          <h1 class="headline" data-kinetic>
+            <span class="w" data-gold>One</span>
+            <span class="w" data-gold>word</span>
+            <span class="w">at</span>
+            <span class="w">a</span>
+            <span class="w">time.</span>
+          </h1>
+          <p class="sub">Every reply grows word by word, left to right.</p>
+          <div class="hook-orb-wrap" aria-hidden="true">
+            <div class="orb-halo" id="hookHalo"></div>
+            <div class="orb-ring r1" id="hookRing1"></div>
+            <div class="orb-ring r2" id="hookRing2"></div>
+            <div class="orb-core" id="hookCore">AI</div>
+          </div>
+          <div class="stream-line" id="streamLine" aria-label="Example sentence written one word at a time: The cat sat on the mat.">
+            <span class="stream-word">The</span>
+            <span class="stream-word">cat</span>
+            <span class="stream-word">sat</span>
+            <span class="stream-word">on</span>
+            <span class="stream-word">the</span>
+            <span class="stream-word">mat.</span>
+            <span class="cursor-bar" id="hookCursor" aria-hidden="true"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 2: THE PROBLEM -->
+      <section class="scene" data-scene="1" data-name="The Problem" aria-label="Scene 2 of 7: Without the cache, it redoes every old word">
+        <div class="scene-inner">
+          <p class="eyebrow">Without memory</p>
+          <h2 class="headline" data-kinetic>
+            <span class="w">It</span>
+            <span class="w" data-ember>redoes</span>
+            <span class="w" data-ember>everything.</span>
+          </h2>
+          <p class="sub">For every new word, it redoes the work on every old word all over again.</p>
+          <div class="scan-panel">
+            <div class="scan-track" id="scanTrack" aria-hidden="true">
+              <div class="scan-beam" id="scanBeam"></div>
+              <span class="scan-chip">Once</span>
+              <span class="scan-chip">upon</span>
+              <span class="scan-chip">a</span>
+              <span class="scan-chip">time</span>
+              <span class="scan-chip">there</span>
+              <span class="scan-chip">was</span>
+              <span class="scan-chip">a</span>
+              <span class="scan-chip">fox</span>
+            </div>
+            <canvas class="tri-canvas" id="triCanvas" aria-hidden="true"></canvas>
+            <div class="scan-stats">
+              <div>
+                <div class="mega-counter is-hot" id="problemCounter">5,050</div>
+                <span class="counter-unit">times a word is worked on (100 words, simplified)</span>
+              </div>
+              <span class="math-chip" id="problemFormula">1 + 2 + 3 + … + 100 = 5,050</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 3: THE IDEA -->
+      <section class="scene" data-scene="2" data-name="The Idea" aria-label="Scene 3 of 7: Keep notes once in the KV cache">
+        <div class="scene-inner">
+          <p class="eyebrow">The big idea</p>
+          <h2 class="headline" data-kinetic>
+            <span class="w">Keep</span>
+            <span class="w">notes</span>
+            <span class="w" data-gold>once.</span>
+          </h2>
+          <p class="sub">Each word saves a glowing card on a shelf — the <strong>KV cache</strong>.</p>
+          <div class="legend-row">
+            <span class="legend-pill"><span class="legend-swatch k" aria-hidden="true"></span><strong>KEY</strong> = a tag</span>
+            <span class="legend-pill"><span class="legend-swatch v" aria-hidden="true"></span><strong>VALUE</strong> = the content</span>
+          </div>
+          <div class="shelf-stage" role="img" aria-label="Five word cards from 'The cat sat on the mat.' (second 'the' left out) resting on the KV cache shelf, each showing a Key tag and Value content.">
+            <div class="shelf-label">The KV Cache Shelf · “The cat sat on the mat.” (second “the” left out)</div>
+            <div class="shelf-grid" id="shelfGrid">
+              <div class="kv-card">
+                <div class="kv-word">The</div>
+                <div class="kv-part key"><span class="lbl">Key · tag</span><span class="txt">pointer</span></div>
+                <div class="kv-part val"><span class="lbl">Val · content</span><span class="txt">next noun</span></div>
+              </div>
+              <div class="kv-card">
+                <div class="kv-word">cat</div>
+                <div class="kv-part key"><span class="lbl">Key · tag</span><span class="txt">animal</span></div>
+                <div class="kv-part val"><span class="lbl">Val · content</span><span class="txt">furry pet</span></div>
+              </div>
+              <div class="kv-card">
+                <div class="kv-word">sat</div>
+                <div class="kv-part key"><span class="lbl">Key · tag</span><span class="txt">action</span></div>
+                <div class="kv-part val"><span class="lbl">Val · content</span><span class="txt">resting</span></div>
+              </div>
+              <div class="kv-card">
+                <div class="kv-word">on</div>
+                <div class="kv-part key"><span class="lbl">Key · tag</span><span class="txt">where</span></div>
+                <div class="kv-part val"><span class="lbl">Val · content</span><span class="txt">above</span></div>
+              </div>
+              <div class="kv-card">
+                <div class="kv-word">mat</div>
+                <div class="kv-part key"><span class="lbl">Key · tag</span><span class="txt">object</span></div>
+                <div class="kv-part val"><span class="lbl">Val · content</span><span class="txt">soft rug</span></div>
+              </div>
+            </div>
+            <div class="shelf-rail" aria-hidden="true"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 4: THE PAYOFF -->
+      <section class="scene" data-scene="3" data-name="The Payoff" aria-label="Scene 4 of 7: Each word is worked on once and its notes are saved; new words look them up">
+        <div class="scene-inner">
+          <p class="eyebrow">The payoff</p>
+          <h2 class="headline" data-kinetic>
+            <span class="w">Work</span>
+            <span class="w">once,</span>
+            <span class="w" data-gold>look</span>
+            <span class="w" data-gold>up.</span>
+          </h2>
+          <p class="sub">Each word is worked on once and its notes are saved — new words just look those notes up.</p>
+          <div class="race-wrap">
+            <div class="race-head">
+              <span>Race to 100 words written</span>
+              <span>Word <strong id="raceStep">100</strong> / 100</span>
+            </div>
+            <div class="race-lane">
+              <div class="race-meta">
+                <span class="race-title slow">No cache</span>
+                <span class="race-stat">
+                  <span class="race-num slow" id="raceSlowNum">5,050</span>
+                  <span class="race-unit">times a word is worked on</span>
+                </span>
+              </div>
+              <div class="race-track" aria-hidden="true">
+                <div class="race-fill slow" id="raceSlowFill"></div>
+              </div>
+              <div class="race-sub">
+                <span>Redoes the work on every old word each time</span>
+              </div>
+            </div>
+            <div class="race-lane">
+              <div class="race-meta">
+                <span class="race-title fast">With KV cache</span>
+                <span class="race-stat">
+                  <span class="race-num fast" id="raceFastNum">100</span>
+                  <span class="race-unit">times a word is worked on</span>
+                </span>
+              </div>
+              <div class="race-track" aria-hidden="true">
+                <div class="race-fill fast" id="raceFastFill"></div>
+                <div class="race-min-marker" id="raceFastMarker"></div>
+              </div>
+              <div class="race-sub">
+                <span>Worked on once · saved notes looked up later</span>
+                
+              </div>
+            </div>
+            <div class="speedup-badge" id="speedupBadge">~50× less work</div>
+            <p class="race-note">Simplified count: ignores the cheaper note lookup, so real speedups are smaller.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 5: HOW A NEW WORD USES THE SHELF -->
+      <section class="scene" data-scene="4" data-name="Attention" aria-label="Scene 5 of 7: A new word asks a question and relevant cards glow brightest">
+        <div class="scene-inner">
+          <p class="eyebrow">How it reads the shelf</p>
+          <h2 class="headline" data-kinetic>
+            <span class="w">Ask.</span>
+            <span class="w">Match.</span>
+            <span class="w" data-gold>Glow.</span>
+          </h2>
+          <p class="sub">A new word shines light on every card. The best matches light up.</p>
+          <div class="attn-stage">
+            <div class="query-orb" id="queryOrb">
+              <span class="q-tag">New word asks</span>
+              <span class="q-word">“purred” → who?</span>
+            </div>
+            <svg class="attn-svg" viewBox="0 0 800 130" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="beamHot" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffe49a"/>
+                  <stop offset="100%" stop-color="#f5b841"/>
+                </linearGradient>
+                <linearGradient id="beamSoft" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f5b841" stop-opacity="0.55"/>
+                  <stop offset="100%" stop-color="#b45309" stop-opacity="0.25"/>
+                </linearGradient>
+              </defs>
+              <path class="beam-path" data-idx="0" d="M400 2 C 300 48, 150 56, 80 128" stroke="url(#beamSoft)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+              <path class="beam-path" data-idx="1" d="M400 2 C 350 48, 285 68, 240 128" stroke="#f5b841" stroke-opacity="0.26" stroke-width="18" vector-effect="non-scaling-stroke"/>
+              <path class="beam-path" data-idx="1" d="M400 2 C 350 48, 285 68, 240 128" stroke="url(#beamHot)" stroke-width="5.5" vector-effect="non-scaling-stroke"/>
+              <path class="beam-path" data-idx="2" d="M400 2 L 400 128" stroke="url(#beamSoft)" stroke-width="3.2" vector-effect="non-scaling-stroke"/>
+              <path class="beam-path" data-idx="3" d="M400 2 C 450 48, 515 68, 560 128" stroke="url(#beamSoft)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+              <path class="beam-path" data-idx="4" d="M400 2 C 500 48, 650 56, 720 128" stroke="url(#beamSoft)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+            </svg>
+            <div class="attn-cards" id="attnCards">
+              <div class="attn-card" data-weight="2">
+                <span class="a-word">The</span>
+                <span class="a-key">pointer</span>
+                <span class="a-score">2%</span>
+              </div>
+              <div class="attn-card" data-weight="82">
+                <span class="a-word">cat</span>
+                <span class="a-key">animal</span>
+                <span class="a-score">82%</span>
+              </div>
+              <div class="attn-card" data-weight="12">
+                <span class="a-word">sat</span>
+                <span class="a-key">action</span>
+                <span class="a-score">12%</span>
+              </div>
+              <div class="attn-card" data-weight="1">
+                <span class="a-word">on</span>
+                <span class="a-key">where</span>
+                <span class="a-score">1%</span>
+              </div>
+              <div class="attn-card" data-weight="3">
+                <span class="a-word">mat</span>
+                <span class="a-key">object</span>
+                <span class="a-score">3%</span>
+              </div>
+            </div>
+            <div class="attn-result" id="attnResult">
+              <span class="ar-lbl">Value read</span>
+              <span class="ar-val">“cat” → <strong>furry pet</strong></span>
+            </div>
+            <p class="attn-caption">“The cat sat on the mat.” (second “the” left out)</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 6: THE CATCH -->
+      <section class="scene" data-scene="5" data-name="The Catch" aria-label="Scene 6 of 7: The shelf eats GPU memory as words and users grow">
+        <div class="scene-inner">
+          <p class="eyebrow">The catch</p>
+          <h2 class="headline" data-kinetic>
+            <span class="w">Pay</span>
+            <span class="w">in</span>
+            <span class="w" data-ember>memory.</span>
+          </h2>
+          <p class="sub">Every word and every user adds more cards to the GPU.</p>
+          <div class="gpu-layout">
+            <div class="gpu-tower-wrap">
+              <span class="gpu-cap">80 GB GPU</span>
+              <div class="gpu-tower" id="gpuTower" aria-label="80 gigabyte GPU memory bar showing 14 gigabytes for the model itself (weights) and growing KV cache memory per user">
+                <div class="gpu-full-badge" id="gpuFullBadge">NO ROOM FOR ONE MORE</div>
+                <div class="gpu-kv" id="gpuKv"></div>
+                <div class="gpu-ticks" aria-hidden="true"></div>
+                <div class="gpu-weights">14 GB Weights</div>
+              </div>
+            </div>
+            <div class="gpu-stats">
+              <span class="example-tag">Example model · 4,096 tokens / user</span>
+              <div class="gpu-readout-grid">
+                <div class="stat-box">
+                  <div class="s-lbl">Users</div>
+                  <div class="s-val" id="gpuUsers">30</div>
+                </div>
+                <div class="stat-box">
+                  <div class="s-lbl">KV Cache</div>
+                  <div class="s-val" id="gpuCacheGB">64.4 GB</div>
+                </div>
+                <div class="stat-box is-total" id="gpuTotalBox">
+                  <div class="s-lbl">Used / Total</div>
+                  <div class="s-val" id="gpuTotalGB">78.4 / 80 GB</div>
+                </div>
+                <div class="stat-box">
+                  <div class="s-lbl">Per User</div>
+                  <div class="s-val" id="gpuPerUser">2.15 GB</div>
+                </div>
+              </div>
+              <p class="formula-line" id="gpuFormula">
+                Example model: 0.524 MB/token × 4,096 tokens = 2.15 GB/user + 14 GB weights → fits 30 users (78.4 GB) on an 80 GB GPU.
+              </p>
+              <p class="plain-note">
+                A real model stores thousands of numbers per word across many layers (about half a megabyte each). “Weights” means the model itself.
+              </p>
+              <div class="user-slider-row">
+                <label for="userSlider">Users</label>
+                <input type="range" id="userSlider" class="user-slider" min="0" max="30" value="30" aria-label="Number of active users sharing the 80 GB GPU" aria-valuetext="30 users, 78.4 of 80 GB used, no room for one more">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 7: RECAP -->
+      <section class="scene" data-scene="6" data-name="Recap" aria-label="Scene 7 of 7: Compute once. Reuse. Pay in memory.">
+        <div class="scene-inner">
+          <div class="recap-halo" id="recapHalo" aria-hidden="true"></div>
+          <p class="eyebrow">The whole idea</p>
+          <div class="recap-stack">
+            <h2 class="recap-line" data-recap="0">Compute once.</h2>
+            <p class="recap-line is-accent" data-recap="1">Reuse.</p>
+            <p class="recap-line is-ember" data-recap="2">Pay in memory.</p>
+          </div>
+          <p class="sub">Same exact answer, vastly less work — traded for precious GPU memory.</p>
+          <div class="cta-row">
+            <a class="cta-link" href="../../notebooks/kv-cache/">
+              Read the details
+              <span aria-hidden="true">→</span>
+            </a>
+            <button type="button" class="cta-ghost" id="restartReelBtn">Watch again</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom chrome -->
+    <footer class="hud-bottom">
+      <nav class="nav-bar" aria-label="Scene navigation">
+        <button type="button" class="nav-arrow" id="prevBtn" aria-label="Previous scene">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 3L5 8l5 5"/>
+          </svg>
+        </button>
+        <div class="dots" id="dots"></div>
+        <button type="button" class="nav-arrow" id="nextBtn" aria-label="Next scene">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 3l5 5-5 5"/>
+          </svg>
+        </button>
+      </nav>
+      <div class="foot-note">Word counts are simplified — a token is a piece of a word. Scroll, tap, or use arrow keys.</div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ---------- Exact Model Constants (Scene 6: Example Model) ----------
+      const EXAMPLE_MODEL = {
+        kibPerToken: 512,      // 512 KiB per token (decimal GB: 1 GB = 10^9 B)
+        tokensPerUser: 4096,   // 4,096 tokens per user
+        weightsGB: 14,         // 14 GB fixed model weights
+        gpuGB: 80              // 80 GB total GPU memory
+      };
+      const PER_USER_GB = (EXAMPLE_MODEL.tokensPerUser * EXAMPLE_MODEL.kibPerToken * 1024) / 1e9; // 2.147483648 GB (2.15 GB)
+      const MB_PER_TOKEN = (EXAMPLE_MODEL.kibPerToken * 1024) / 1e6; // 0.524288 MB
+      const MAX_USERS = Math.floor((EXAMPLE_MODEL.gpuGB - EXAMPLE_MODEL.weightsGB) / PER_USER_GB); // 30
+
+      const TOTAL_WORDS_DEMO = 100;
+      const NAIVE_TOTAL_READS = (TOTAL_WORDS_DEMO * (TOTAL_WORDS_DEMO + 1)) / 2; // 5,050
+      const CACHED_TOTAL_READS = TOTAL_WORDS_DEMO; // 100
+
+      // ---------- Scene metadata & auto-advance durations ----------
+      const SCENE_META = [
+        { name: 'Hook',      announce: 'One word at a time.',                    duration: 5400 },
+        { name: 'Problem',   announce: 'Without the cache, it redoes every old word. 5,050 times a word is worked on for 100 words (simplified).', duration: 6400 },
+        { name: 'The Idea',  announce: 'Keep notes once. Each word drops a Key and Value card into the KV cache shelf.', duration: 5800 },
+        { name: 'Payoff',    announce: 'Work once, look up. 100 times a word is worked on versus 5,050 — about 50 times less work (simplified; real speedups are smaller).', duration: 5800 },
+        { name: 'Attention', announce: 'Ask. Match. Glow. The glowing cat card returns the value furry pet.', duration: 5800 },
+        { name: 'The Catch', announce: 'Pay in memory. About half a megabyte per token times 4,096 tokens is 2.15 GB per user, fitting 30 users (78.4 GB) on an 80 GB GPU.', duration: 6600 },
+        { name: 'Recap',     announce: 'Compute once. Reuse. Pay in memory.',    duration: 7000 }
+      ];
+
+      // ---------- Reduced Motion ----------
+      const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let prefersReduced = motionQuery.matches;
+
+      // ---------- DOM References ----------
+      const reel = document.getElementById('reel');
+      const scenes = Array.from(document.querySelectorAll('.scene'));
+      const dotsWrap = document.getElementById('dots');
+      const progressFill = document.getElementById('progressFill');
+      const sceneNumEl = document.getElementById('sceneNum');
+      const sceneLabelEl = document.getElementById('sceneLabel');
+      const liveAnnouncer = document.getElementById('liveAnnouncer');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const playAllBtn = document.getElementById('playAllBtn');
+      const playAllLbl = document.getElementById('playAllLbl');
+      const playAllIcon = document.getElementById('playAllIcon');
+      const replayBtn = document.getElementById('replayBtn');
+      const restartReelBtn = document.getElementById('restartReelBtn');
+      const sweepBar = document.getElementById('sweepBar');
+      const stageBeam = document.getElementById('stageBeam');
+
+      // Scene-specific elements
+      const hookHalo = document.getElementById('hookHalo');
+      const hookRing1 = document.getElementById('hookRing1');
+      const hookRing2 = document.getElementById('hookRing2');
+      const hookCore = document.getElementById('hookCore');
+      const hookCursor = document.getElementById('hookCursor');
+      const streamWords = Array.from(document.querySelectorAll('#streamLine .stream-word'));
+
+      const scanChips = Array.from(document.querySelectorAll('#scanTrack .scan-chip'));
+      const scanBeam = document.getElementById('scanBeam');
+      const triCanvas = document.getElementById('triCanvas');
+      const problemCounter = document.getElementById('problemCounter');
+      const problemFormula = document.getElementById('problemFormula');
+
+      const kvCards = Array.from(document.querySelectorAll('#shelfGrid .kv-card'));
+
+      const raceStepEl = document.getElementById('raceStep');
+      const raceSlowNum = document.getElementById('raceSlowNum');
+      const raceFastNum = document.getElementById('raceFastNum');
+      const raceSlowFill = document.getElementById('raceSlowFill');
+      const raceFastFill = document.getElementById('raceFastFill');
+      const raceFastMarker = document.getElementById('raceFastMarker');
+      const speedupBadge = document.getElementById('speedupBadge');
+
+      const queryOrb = document.getElementById('queryOrb');
+      const beamPaths = Array.from(document.querySelectorAll('.beam-path'));
+      const attnCards = Array.from(document.querySelectorAll('#attnCards .attn-card'));
+      const attnResult = document.getElementById('attnResult');
+
+      const gpuTower = document.getElementById('gpuTower');
+      const gpuKv = document.getElementById('gpuKv');
+      const gpuUsersEl = document.getElementById('gpuUsers');
+      const gpuCacheGBEl = document.getElementById('gpuCacheGB');
+      const gpuTotalGBEl = document.getElementById('gpuTotalGB');
+      const gpuTotalBox = document.getElementById('gpuTotalBox');
+      const gpuPerUserEl = document.getElementById('gpuPerUser');
+      const gpuFormulaEl = document.getElementById('gpuFormula');
+      const userSlider = document.getElementById('userSlider');
+
+      const recapLines = Array.from(document.querySelectorAll('[data-recap]'));
+      const recapHalo = document.getElementById('recapHalo');
+
+      // ---------- State ----------
+      let current = 0;
+      let lastTriSteps = 100;
+      let gpuScrubbedUsers = null;
+      let isTransitioning = false;
+      let isPlayingAll = false;
+      let playAllTimer = null;
+      let activeRafIds = [];
+      let activeTimers = [];
+      let activeAnims = [];
+      let transitionAnims = [];
+      let sweepAnims = [];
+      let ambientRaf = null;
+      let wheelLocked = false;
+      let wheelUnlockTimer = null;
+      let activeTouchId = null;
+      let touchBlocked = false;
+      let touchStartX = 0;
+      let touchStartY = 0;
+
+      // Build navigation dots
+      const dots = SCENE_META.map((meta, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'dot';
+        b.setAttribute('aria-label', `Scene ${idx + 1}: ${meta.name}`);
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          stopPlayAll();
+          goTo(idx);
+        });
+        dotsWrap.appendChild(b);
+        return b;
+      });
+
+      // ---------- Utilities for clean cancellation ----------
+      function trackRaf(id) {
+        activeRafIds.push(id);
+        return id;
+      }
+      function trackTimer(id) {
+        activeTimers.push(id);
+        return id;
+      }
+      function trackAnim(anim) {
+        if (anim) activeAnims.push(anim);
+        return anim;
+      }
+      function stopSceneLoops() {
+        while (activeRafIds.length) cancelAnimationFrame(activeRafIds.pop());
+        while (activeTimers.length) clearTimeout(activeTimers.pop());
+        while (activeAnims.length) {
+          const a = activeAnims.pop();
+          try { a.cancel(); } catch (_) {}
+        }
+      }
+      function cancelTransitions() {
+        while (transitionAnims.length) {
+          const a = transitionAnims.pop();
+          try { a.onfinish = null; a.cancel(); } catch (_) {}
+        }
+        isTransitioning = false;
+      }
+      function cancelSweeps() {
+        while (sweepAnims.length) {
+          const a = sweepAnims.pop();
+          try { a.onfinish = null; a.cancel(); } catch (_) {}
+        }
+      }
+
+      // ---------- Ambient Gold Dust Canvas (capped particles, pauses when hidden) ----------
+      const ambientCanvas = document.getElementById('ambientCanvas');
+      const aCtx = ambientCanvas.getContext('2d', { alpha: true });
+      let ambientW = 0;
+      let ambientH = 0;
+      let particles = [];
+
+      function initAmbientSize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        ambientW = window.innerWidth;
+        ambientH = window.innerHeight;
+        ambientCanvas.width = Math.max(1, Math.floor(ambientW * dpr));
+        ambientCanvas.height = Math.max(1, Math.floor(ambientH * dpr));
+        ambientCanvas.style.width = ambientW + 'px';
+        ambientCanvas.style.height = ambientH + 'px';
+        aCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const cap = ambientW < 600 ? 22 : 40;
+        particles = [];
+        for (let i = 0; i < cap; i++) {
+          particles.push({
+            x: Math.random() * ambientW,
+            y: Math.random() * ambientH,
+            r: 0.9 + Math.random() * 2.2,
+            vx: (Math.random() - 0.5) * 0.22,
+            vy: -(0.12 + Math.random() * 0.32),
+            a: 0.14 + Math.random() * 0.42,
+            phase: Math.random() * Math.PI * 2,
+            spd: 0.008 + Math.random() * 0.015
+          });
+        }
+      }
+
+      function drawAmbientFrame() {
+        if (prefersReduced || document.hidden) {
+          ambientRaf = null;
+          return;
+        }
+        aCtx.clearRect(0, 0, ambientW, ambientH);
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.phase += p.spd;
+          if (p.y < -12) { p.y = ambientH + 12; p.x = Math.random() * ambientW; }
+          if (p.x < -12) p.x = ambientW + 12;
+          if (p.x > ambientW + 12) p.x = -12;
+
+          const twinkle = 0.65 + 0.35 * Math.sin(p.phase);
+          aCtx.fillStyle = `rgba(255, 214, 118, ${(p.a * twinkle).toFixed(3)})`;
+          aCtx.beginPath();
+          aCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          aCtx.fill();
+        }
+        ambientRaf = requestAnimationFrame(drawAmbientFrame);
+      }
+
+      function syncAmbientLoop() {
+        if (prefersReduced || document.hidden) {
+          if (ambientRaf) { cancelAnimationFrame(ambientRaf); ambientRaf = null; }
+          aCtx.clearRect(0, 0, ambientW, ambientH);
+        } else if (!ambientRaf) {
+          ambientRaf = requestAnimationFrame(drawAmbientFrame);
+        }
+      }
+
+      // ---------- Kinetic Headline Slam ----------
+      function animateHeadline(sceneEl, finalOnly) {
+        const words = Array.from(sceneEl.querySelectorAll('.headline .w'));
+        words.forEach((w, i) => {
+          w.getAnimations().forEach(a => a.cancel());
+          if (finalOnly) {
+            w.style.opacity = '1';
+            w.style.transform = 'translate3d(0,0,0) scale(1)';
+            w.classList.toggle('is-gold', w.hasAttribute('data-gold'));
+            w.classList.toggle('is-ember', w.hasAttribute('data-ember'));
+            return;
+          }
+          w.style.opacity = '0';
+          const tilt = (i % 2 === 0 ? -1 : 1) * 1.4;
+          const anim = w.animate(
+            [
+              { opacity: 0, transform: `translate3d(0, 40px, 0) scale(1.22) rotate(${tilt}deg)` },
+              { opacity: 1, transform: 'translate3d(0, -4px, 0) scale(0.98) rotate(0deg)', offset: 0.72 },
+              { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)' }
+            ],
+            {
+              duration: 480,
+              delay: 50 + i * 85,
+              easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+              fill: 'forwards'
+            }
+          );
+          trackAnim(anim);
+
+          // Traveling spotlight flash as each word lands
+          const isStaticGold = w.hasAttribute('data-gold');
+          const isStaticEmber = w.hasAttribute('data-ember');
+          if (!isStaticGold && !isStaticEmber) {
+            trackTimer(setTimeout(() => w.classList.add('is-gold'), 50 + i * 85));
+            trackTimer(setTimeout(() => w.classList.remove('is-gold'), 310 + i * 85));
+          }
+        });
+      }
+
+      // ---------- Triangular Work Chart Canvas (Scene 2) ----------
+      function drawTriChart(stepsDone) {
+        lastTriSteps = stepsDone;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = triCanvas.clientWidth || 320;
+        const h = triCanvas.clientHeight || 84;
+        if (triCanvas.width !== Math.floor(w * dpr) || triCanvas.height !== Math.floor(h * dpr)) {
+          triCanvas.width = Math.floor(w * dpr);
+          triCanvas.height = Math.floor(h * dpr);
+        }
+        const ctx = triCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        const bars = 25; // compact visual grouping of 100 steps (4 words each)
+        const activeBars = Math.round((stepsDone / 100) * bars);
+        const gap = Math.max(2, w * 0.008);
+        const bw = (w - gap * (bars - 1)) / bars;
+
+        for (let i = 0; i < bars; i++) {
+          const frac = (i + 1) / bars;
+          const bh = Math.max(3, frac * (h - 6));
+          const x = i * (bw + gap);
+          const y = h - bh;
+          if (i < activeBars) {
+            const grad = ctx.createLinearGradient(0, y, 0, h);
+            grad.addColorStop(0, i === activeBars - 1 ? '#ffe49a' : '#fb923c');
+            grad.addColorStop(1, '#7c2d12');
+            ctx.fillStyle = grad;
+          } else {
+            ctx.fillStyle = 'rgba(255, 244, 228, 0.06)';
+          }
+          ctx.fillRect(x, y, bw, bh);
+        }
+      }
+
+      // ---------- Scene 6 Readout Updater (computed from EXAMPLE_MODEL) ----------
+      function renderGpuState(users) {
+        const u = Math.max(0, Math.min(MAX_USERS, Math.round(users)));
+        const kvGB = u * PER_USER_GB;
+        const totalGB = EXAMPLE_MODEL.weightsGB + kvGB;
+        const kvFrac = kvGB / (EXAMPLE_MODEL.gpuGB - EXAMPLE_MODEL.weightsGB);
+        const isFull = u >= MAX_USERS;
+        const maxTotalGB = EXAMPLE_MODEL.weightsGB + MAX_USERS * PER_USER_GB;
+
+        gpuKv.style.transform = `scaleY(${kvFrac.toFixed(4)})`;
+        gpuKv.classList.toggle('is-full', isFull);
+        gpuTower.classList.toggle('is-full', isFull);
+        gpuTotalBox.classList.toggle('is-full', isFull);
+
+        gpuUsersEl.textContent = String(u);
+        gpuCacheGBEl.textContent = `${kvGB.toFixed(1)} GB`;
+        gpuTotalGBEl.textContent = `${totalGB.toFixed(1)} / ${EXAMPLE_MODEL.gpuGB} GB`;
+        gpuPerUserEl.textContent = `${PER_USER_GB.toFixed(2)} GB`;
+        gpuFormulaEl.textContent =
+          `Example model: ${MB_PER_TOKEN.toFixed(3)} MB/token × ${EXAMPLE_MODEL.tokensPerUser.toLocaleString()} tokens = ${PER_USER_GB.toFixed(2)} GB/user + ${EXAMPLE_MODEL.weightsGB} GB weights → fits ${MAX_USERS} users (${maxTotalGB.toFixed(1)} GB) on an ${EXAMPLE_MODEL.gpuGB} GB GPU.`;
+        userSlider.max = String(MAX_USERS);
+        userSlider.value = String(u);
+        const statusText = isFull ? ', no room for one more' : '';
+        userSlider.setAttribute(
+          'aria-valuetext',
+          `${u} ${u === 1 ? 'user' : 'users'}, ${totalGB.toFixed(1)} of ${EXAMPLE_MODEL.gpuGB} GB used${statusText}`
+        );
+      }
+
+      // ---------- Scene Playbook ----------
+      const PLAY_SCENE = [
+        // SCENE 1: HOOK
+        (finalOnly) => {
+          animateHeadline(scenes[0], finalOnly);
+          streamWords.forEach(w => {
+            w.getAnimations().forEach(a => a.cancel());
+            w.classList.remove('is-latest');
+          });
+          if (finalOnly) {
+            streamWords.forEach((w, i) => {
+              w.style.opacity = '1';
+              w.style.transform = 'translate3d(0,0,0) scale(1)';
+              if (i === streamWords.length - 1) w.classList.add('is-latest');
+            });
+            hookCursor.style.opacity = '1';
+            return;
+          }
+
+          // Continuous slow orbital motion on hero core
+          trackAnim(hookRing1.animate(
+            [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
+            { duration: 11000, iterations: Infinity, easing: 'linear' }
+          ));
+          trackAnim(hookRing2.animate(
+            [{ transform: 'rotate(360deg)' }, { transform: 'rotate(0deg)' }],
+            { duration: 16000, iterations: Infinity, easing: 'linear' }
+          ));
+          trackAnim(hookHalo.animate(
+            [{ transform: 'scale(0.92)', opacity: 0.72 }, { transform: 'scale(1.1)', opacity: 1 }, { transform: 'scale(0.92)', opacity: 0.72 }],
+            { duration: 2800, iterations: Infinity, easing: 'ease-in-out' }
+          ));
+          trackAnim(hookCursor.animate(
+            [{ opacity: 1 }, { opacity: 0.15 }, { opacity: 1 }],
+            { duration: 720, iterations: Infinity, easing: 'steps(2, end)' }
+          ));
+
+          streamWords.forEach(w => {
+            w.style.opacity = '0';
+            w.style.transform = 'translate3d(0,12px,0) scale(0.85)';
+          });
+
+          streamWords.forEach((wordEl, idx) => {
+            const delay = 480 + idx * 430;
+            trackTimer(setTimeout(() => {
+              streamWords.forEach(el => el.classList.remove('is-latest'));
+              wordEl.classList.add('is-latest');
+              trackAnim(wordEl.animate(
+                [
+                  { opacity: 0, transform: 'translate3d(0, 14px, 0) scale(0.82)' },
+                  { opacity: 1, transform: 'translate3d(0, -3px, 0) scale(1.06)', offset: 0.7 },
+                  { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
+                ],
+                { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }
+              ));
+              trackAnim(hookCore.animate(
+                [
+                  { transform: 'scale(1)' },
+                  { transform: 'scale(1.08)' },
+                  { transform: 'scale(1)' }
+                ],
+                { duration: 240, easing: 'ease-out' }
+              ));
+            }, delay));
+          });
+        },
+
+        // SCENE 2: THE PROBLEM
+        (finalOnly) => {
+          animateHeadline(scenes[1], finalOnly);
+          scanChips.forEach(c => c.classList.remove('is-seen', 'is-hit', 'is-new'));
+          scanBeam.style.opacity = '0';
+
+          if (finalOnly) {
+            scanChips.forEach(c => c.classList.add('is-seen'));
+            scanChips[scanChips.length - 1].classList.add('is-new');
+            problemCounter.textContent = NAIVE_TOTAL_READS.toLocaleString();
+            problemFormula.textContent = `1 + 2 + 3 + … + 100 = ${NAIVE_TOTAL_READS.toLocaleString()}`;
+            drawTriChart(100);
+            return;
+          }
+
+          problemCounter.textContent = '0';
+          problemFormula.textContent = '1 time worked on';
+          drawTriChart(0);
+
+          // Phase A: Sweep beam across growing prefix chips (words 1..8)
+          let step = 0;
+          function runScanStep() {
+            if (current !== 1) return;
+            step++;
+            if (step > scanChips.length) return;
+            for (let i = 0; i < step; i++) {
+              scanChips[i].classList.add('is-seen');
+              scanChips[i].classList.remove('is-new', 'is-hit');
+            }
+            scanChips[step - 1].classList.add('is-new');
+
+            const endPct = (step / scanChips.length) * 100;
+            const beamAnim = scanBeam.animate(
+              [
+                { transform: 'translate3d(-15%, 0, 0)', opacity: 0.95 },
+                { transform: `translate3d(${Math.max(40, endPct * 6.4)}%, 0, 0)`, opacity: 0.95, offset: 0.85 },
+                { transform: `translate3d(${Math.max(40, endPct * 6.4)}%, 0, 0)`, opacity: 0 }
+              ],
+              { duration: Math.min(340, 140 + step * 24), easing: 'ease-in-out' }
+            );
+            trackAnim(beamAnim);
+
+            for (let i = 0; i < step; i++) {
+              const hitDelay = Math.round((i / Math.max(1, step)) * 180);
+              trackTimer(setTimeout(() => {
+                scanChips[i].classList.add('is-hit');
+                trackTimer(setTimeout(() => scanChips[i].classList.remove('is-hit'), 110));
+              }, hitDelay));
+            }
+            trackTimer(setTimeout(runScanStep, 300));
+          }
+          trackTimer(setTimeout(runScanStep, 340));
+
+          // Phase B: Climbing triangular counter up to 100 words = 5,050 reads
+          const startAt = performance.now() + 340;
+          const totalDur = 3600;
+          function tickProblem(now) {
+            if (current !== 1) return;
+            const t = Math.max(0, Math.min(1, (now - startAt) / totalDur));
+            // Smooth acceleration so the viewer feels the quadratic blowup
+            const eased = t < 0.25 ? t * 0.6 : 0.15 + Math.pow((t - 0.25) / 0.75, 1.35) * 0.85;
+            const words = Math.max(1, Math.round(eased * TOTAL_WORDS_DEMO));
+            const reads = (words * (words + 1)) / 2;
+            problemCounter.textContent = reads.toLocaleString();
+            problemFormula.textContent =
+              words <= 3
+                ? `step ${words}: ${Array.from({ length: words }, (_, i) => i + 1).join(' + ')} = ${reads}`
+                : `1 + 2 + … + ${words} = ${reads.toLocaleString()}`;
+            drawTriChart(words);
+            if (t < 1) {
+              trackRaf(requestAnimationFrame(tickProblem));
+            } else {
+              problemCounter.textContent = NAIVE_TOTAL_READS.toLocaleString();
+              problemFormula.textContent = `1 + 2 + 3 + … + 100 = ${NAIVE_TOTAL_READS.toLocaleString()}`;
+              drawTriChart(100);
+            }
+          }
+          trackRaf(requestAnimationFrame(tickProblem));
+        },
+
+        // SCENE 3: THE IDEA (KV CACHE SHELF)
+        (finalOnly) => {
+          animateHeadline(scenes[2], finalOnly);
+          kvCards.forEach(c => c.getAnimations().forEach(a => a.cancel()));
+          if (finalOnly) {
+            kvCards.forEach(c => {
+              c.style.opacity = '1';
+              c.style.transform = 'translate3d(0,0,0) scale(1) rotate(0deg)';
+            });
+            return;
+          }
+
+          kvCards.forEach((card, i) => {
+            card.style.opacity = '0';
+            card.style.transform = 'translate3d(0, -110px, 0) scale(1.16) rotate(-6deg)';
+            const startTilt = (i % 2 === 0 ? -1 : 1) * (5 + i);
+            trackAnim(card.animate(
+              [
+                { opacity: 0, transform: `translate3d(0, -120px, 0) scale(1.18) rotate(${startTilt}deg)` },
+                { opacity: 1, transform: 'translate3d(0, 6px, 0) scale(0.97) rotate(0deg)', offset: 0.72 },
+                { opacity: 1, transform: 'translate3d(0, -3px, 0) scale(1.02) rotate(0deg)', offset: 0.88 },
+                { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)' }
+              ],
+              {
+                duration: 560,
+                delay: 420 + i * 260,
+                easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+                fill: 'forwards'
+              }
+            ));
+          });
+
+          // Spotlight lift on the "cat" card once all cards land
+          trackTimer(setTimeout(() => {
+            if (current !== 2) return;
+            const cat = kvCards[1];
+            const liftScale = window.innerWidth <= 680 ? 1.03 : 1.08;
+            trackAnim(cat.animate(
+              [
+                { transform: 'translate3d(0,0,0) scale(1)' },
+                { transform: `translate3d(0,-10px,0) scale(${liftScale})` },
+                { transform: 'translate3d(0,0,0) scale(1)' }
+              ],
+              { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            ));
+          }, 2150));
+        },
+
+        // SCENE 4: THE PAYOFF (RACE)
+        (finalOnly) => {
+          animateHeadline(scenes[3], finalOnly);
+          speedupBadge.getAnimations().forEach(a => a.cancel());
+
+          const trueFastEnd = CACHED_TOTAL_READS / NAIVE_TOTAL_READS; // 100 / 5050 ≈ 0.01980 (true scale)
+          if (finalOnly) {
+            raceStepEl.textContent = '100';
+            raceSlowNum.textContent = NAIVE_TOTAL_READS.toLocaleString();
+            raceFastNum.textContent = String(CACHED_TOTAL_READS);
+            raceSlowFill.style.transform = 'scaleX(1)';
+            raceFastFill.style.transform = `scaleX(${trueFastEnd.toFixed(5)})`;
+            raceFastMarker.style.opacity = '1';
+            speedupBadge.style.opacity = '1';
+            speedupBadge.style.transform = 'scale(1) translateY(0)';
+            return;
+          }
+
+          raceStepEl.textContent = '0';
+          raceSlowNum.textContent = '0';
+          raceFastNum.textContent = '0';
+          raceSlowFill.style.transform = 'scaleX(0)';
+          raceFastFill.style.transform = 'scaleX(0)';
+          raceFastMarker.style.opacity = '0';
+          speedupBadge.style.opacity = '0';
+          speedupBadge.style.transform = 'scale(0.75) translateY(10px)';
+
+          const startAt = performance.now() + 420;
+          const dur = 3100;
+          function tickRace(now) {
+            if (current !== 3) return;
+            const t = Math.max(0, Math.min(1, (now - startAt) / dur));
+            const eased = 1 - Math.pow(1 - t, 1.8);
+            const words = Math.round(eased * TOTAL_WORDS_DEMO);
+            const slow = (words * (words + 1)) / 2;
+            const fast = words;
+
+            raceStepEl.textContent = String(words);
+            raceSlowNum.textContent = slow.toLocaleString();
+            raceFastNum.textContent = String(fast);
+            raceSlowFill.style.transform = `scaleX(${(slow / NAIVE_TOTAL_READS).toFixed(5)})`;
+            raceFastFill.style.transform = `scaleX(${(fast / NAIVE_TOTAL_READS).toFixed(5)})`;
+            raceFastMarker.style.opacity = fast > 0 ? '1' : '0';
+
+            if (t < 1) {
+              trackRaf(requestAnimationFrame(tickRace));
+            } else {
+              raceStepEl.textContent = '100';
+              raceSlowNum.textContent = NAIVE_TOTAL_READS.toLocaleString();
+              raceFastNum.textContent = String(CACHED_TOTAL_READS);
+              raceSlowFill.style.transform = 'scaleX(1)';
+              raceFastFill.style.transform = `scaleX(${trueFastEnd.toFixed(5)})`;
+              raceFastMarker.style.opacity = '1';
+              trackAnim(speedupBadge.animate(
+                [
+                  { opacity: 0, transform: 'scale(0.72) translateY(12px)' },
+                  { opacity: 1, transform: 'scale(1.06) translateY(-2px)', offset: 0.7 },
+                  { opacity: 1, transform: 'scale(1) translateY(0)' }
+                ],
+                { duration: 460, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }
+              ));
+            }
+          }
+          trackRaf(requestAnimationFrame(tickRace));
+        },
+
+        // SCENE 5: ATTENTION BEAMS
+        (finalOnly) => {
+          animateHeadline(scenes[4], finalOnly);
+          queryOrb.getAnimations().forEach(a => a.cancel());
+          queryOrb.style.opacity = '1';
+          queryOrb.style.transform = 'translate3d(0,0,0) scale(1)';
+          attnCards.forEach(c => c.classList.remove('is-dim', 'is-mid', 'is-winner'));
+          attnResult.classList.remove('is-shown');
+          beamPaths.forEach(p => {
+            const len = p.getTotalLength ? p.getTotalLength() : 260;
+            p.style.strokeDasharray = `${len}`;
+            p.style.strokeDashoffset = finalOnly ? '0' : `${len}`;
+            p.style.opacity = finalOnly ? (p.dataset.idx === '1' ? '1' : '0.45') : '0';
+          });
+          if (finalOnly) {
+            attnCards[0].classList.add('is-dim');
+            attnCards[1].classList.add('is-winner');
+            attnCards[2].classList.add('is-mid');
+            attnCards[3].classList.add('is-dim');
+            attnCards[4].classList.add('is-dim');
+            attnResult.classList.add('is-shown');
+            return;
+          }
+
+          trackAnim(queryOrb.animate(
+            [
+              { opacity: 0, transform: 'translate3d(0, -18px, 0) scale(0.84)' },
+              { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
+            ],
+            { duration: 480, delay: 320, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }
+          ));
+
+          // Fire all 5 beams across the shelf
+          trackTimer(setTimeout(() => {
+            if (current !== 4) return;
+            beamPaths.forEach((p) => {
+              const idx = Number(p.dataset.idx);
+              trackTimer(setTimeout(() => {
+                p.style.opacity = idx === 1 ? '1' : '0.6';
+                p.style.strokeDashoffset = '0';
+              }, idx * 55));
+            });
+          }, 760));
+
+          // Reveal relevance glow and the value read from the winning card
+          trackTimer(setTimeout(() => {
+            if (current !== 4) return;
+            attnCards[0].classList.add('is-dim');
+            attnCards[1].classList.add('is-winner');
+            attnCards[2].classList.add('is-mid');
+            attnCards[3].classList.add('is-dim');
+            attnCards[4].classList.add('is-dim');
+            attnResult.classList.add('is-shown');
+            beamPaths.forEach((p) => {
+              const idx = Number(p.dataset.idx);
+              p.style.opacity = idx === 1 ? '1' : idx === 2 ? '0.6' : '0.22';
+            });
+          }, 1360));
+        },
+
+        // SCENE 6: THE CATCH (GPU MEMORY FILL)
+        (finalOnly) => {
+          animateHeadline(scenes[5], finalOnly);
+          if (finalOnly || gpuScrubbedUsers !== null) {
+            renderGpuState(gpuScrubbedUsers !== null ? gpuScrubbedUsers : MAX_USERS);
+            return;
+          }
+
+          renderGpuState(0);
+          const startAt = performance.now() + 500;
+          const dur = 3300;
+          function tickGpu(now) {
+            if (current !== 5) return;
+            const t = Math.max(0, Math.min(1, (now - startAt) / dur));
+            const eased = t < 0.1 ? 0 : Math.pow((t - 0.1) / 0.9, 1.05);
+            const users = Math.round(eased * MAX_USERS);
+            renderGpuState(users);
+            if (t < 1) {
+              trackRaf(requestAnimationFrame(tickGpu));
+            } else {
+              renderGpuState(MAX_USERS);
+            }
+          }
+          trackRaf(requestAnimationFrame(tickGpu));
+        },
+
+        // SCENE 7: RECAP
+        (finalOnly) => {
+          recapLines.forEach(line => line.getAnimations().forEach(a => a.cancel()));
+          if (finalOnly) {
+            recapLines.forEach(line => {
+              line.style.opacity = '1';
+              line.style.transform = 'translate3d(0,0,0) scale(1)';
+            });
+            return;
+          }
+
+          recapLines.forEach((line, i) => {
+            line.style.opacity = '0';
+            line.style.transform = 'translate3d(0, 34px, 0) scale(1.16)';
+            trackAnim(line.animate(
+              [
+                { opacity: 0, transform: 'translate3d(0, 38px, 0) scale(1.22)' },
+                { opacity: 1, transform: 'translate3d(0, -4px, 0) scale(0.98)', offset: 0.7 },
+                { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
+              ],
+              {
+                duration: 540,
+                delay: 140 + i * 520,
+                easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+                fill: 'forwards'
+              }
+            ));
+          });
+
+          trackAnim(recapHalo.animate(
+            [
+              { transform: 'scale(0.86)', opacity: 0.65 },
+              { transform: 'scale(1.12)', opacity: 1 },
+              { transform: 'scale(0.86)', opacity: 0.65 }
+            ],
+            { duration: 3200, iterations: Infinity, easing: 'ease-in-out' }
+          ));
+        }
+      ];
+
+      // ---------- HUD Update ----------
+      function updateHud(idx) {
+        const meta = SCENE_META[idx];
+        sceneNumEl.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(scenes.length).padStart(2, '0')}`;
+        sceneLabelEl.textContent = meta.name;
+        progressFill.style.transform = `scaleX(${((idx + 1) / scenes.length).toFixed(4)})`;
+        dots.forEach((d, i) => {
+          if (i === idx) d.setAttribute('aria-current', 'step');
+          else d.removeAttribute('aria-current');
+        });
+        prevBtn.disabled = idx === 0;
+        nextBtn.disabled = idx === scenes.length - 1;
+        liveAnnouncer.textContent = `Scene ${idx + 1} of ${scenes.length}: ${meta.announce}`;
+      }
+
+      // ---------- Camera Sweep Flash ----------
+      function triggerSweep() {
+        if (prefersReduced || document.hidden) return;
+        cancelSweeps();
+        sweepAnims.push(sweepBar.animate(
+          [
+            { transform: 'translate3d(-140%, 0, 0) skewX(-20deg)', opacity: 0 },
+            { transform: 'translate3d(40%, 0, 0) skewX(-20deg)', opacity: 1, offset: 0.45 },
+            { transform: 'translate3d(340%, 0, 0) skewX(-20deg)', opacity: 0 }
+          ],
+          { duration: 540, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        ));
+        sweepAnims.push(stageBeam.animate(
+          [
+            { transform: 'translateX(-50%) rotate(-12deg) scale(1)', opacity: 0.85 },
+            { transform: 'translateX(-48%) rotate(-10deg) scale(1.06)', opacity: 1, offset: 0.5 },
+            { transform: 'translateX(-50%) rotate(-12deg) scale(1)', opacity: 0.85 }
+          ],
+          { duration: 600, easing: 'ease-out' }
+        ));
+      }
+
+      // ---------- Go To Scene ----------
+      function goTo(targetIdx, { forceReplay = false } = {}) {
+        const nextIdx = Math.max(0, Math.min(scenes.length - 1, targetIdx));
+        if (nextIdx === current && !forceReplay) return;
+        if (isTransitioning && !forceReplay) return;
+
+        const prevIdx = current;
+        const dir = nextIdx >= prevIdx ? 1 : -1;
+        current = nextIdx;
+        if (prevIdx !== current || forceReplay) gpuScrubbedUsers = null;
+
+        cancelTransitions();
+        cancelSweeps();
+        stopSceneLoops();
+        updateHud(current);
+
+        if (prevIdx !== current && !prefersReduced && !document.hidden) {
+          isTransitioning = true;
+          const outEl = scenes[prevIdx];
+          const inEl = scenes[current];
+
+          scenes.forEach((s, i) => {
+            if (i !== prevIdx && i !== current) {
+              s.classList.remove('is-active', 'is-exiting');
+            }
+          });
+          outEl.classList.remove('is-active');
+          outEl.classList.add('is-exiting');
+          inEl.classList.add('is-active');
+
+          triggerSweep();
+
+          const outAnim = outEl.animate(
+            [
+              { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+              { opacity: 0, transform: `translate3d(0, ${-28 * dir}px, 0) scale(${dir > 0 ? 0.91 : 1.09})` }
+            ],
+            { duration: 360, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
+          );
+          const inAnim = inEl.animate(
+            [
+              { opacity: 0, transform: `translate3d(0, ${38 * dir}px, 0) scale(${dir > 0 ? 1.12 : 0.9})` },
+              { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
+            ],
+            { duration: 520, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }
+          );
+
+          transitionAnims.push(outAnim, inAnim);
+          outAnim.onfinish = () => {
+            outAnim.onfinish = null;
+            outEl.classList.remove('is-exiting');
+            outAnim.cancel();
+            transitionAnims = transitionAnims.filter(a => a !== outAnim);
+          };
+          inAnim.onfinish = () => {
+            inAnim.onfinish = null;
+            inAnim.cancel();
+            transitionAnims = transitionAnims.filter(a => a !== inAnim);
+            isTransitioning = false;
+          };
+        } else {
+          scenes.forEach((s, i) => {
+            s.classList.toggle('is-active', i === current);
+            s.classList.remove('is-exiting');
+            s.getAnimations().forEach(a => a.cancel());
+          });
+          isTransitioning = false;
+        }
+
+        if (!document.hidden) {
+          PLAY_SCENE[current](prefersReduced);
+          if (isPlayingAll) scheduleNextAuto();
+        }
+      }
+
+      // ---------- Play All Auto-Advance ----------
+      function scheduleNextAuto() {
+        clearTimeout(playAllTimer);
+        playAllTimer = null;
+        if (!isPlayingAll || document.hidden) return;
+        const delay = prefersReduced ? 3600 : SCENE_META[current].duration;
+        playAllTimer = setTimeout(() => {
+          if (!isPlayingAll || document.hidden) return;
+          if (current < scenes.length - 1) {
+            goTo(current + 1);
+          } else {
+            stopPlayAll();
+          }
+        }, delay);
+      }
+
+      function startPlayAll() {
+        isPlayingAll = true;
+        playAllBtn.setAttribute('aria-pressed', 'true');
+        playAllLbl.textContent = 'Pause';
+        playAllIcon.innerHTML = '<rect x="3" y="2.5" width="3.5" height="11"/><rect x="9.5" y="2.5" width="3.5" height="11"/>';
+        if (current === scenes.length - 1) {
+          goTo(0, { forceReplay: true });
+        } else {
+          scheduleNextAuto();
+        }
+      }
+
+      function stopPlayAll() {
+        isPlayingAll = false;
+        clearTimeout(playAllTimer);
+        playAllBtn.setAttribute('aria-pressed', 'false');
+        playAllLbl.textContent = 'Play all';
+        playAllIcon.innerHTML = '<path d="M4 2.5l9 5.5-9 5.5z"/>';
+      }
+
+      // ---------- Event Listeners ----------
+      prevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stopPlayAll();
+        goTo(current - 1);
+      });
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stopPlayAll();
+        goTo(current + 1);
+      });
+      playAllBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (isPlayingAll) stopPlayAll();
+        else startPlayAll();
+      });
+      replayBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stopPlayAll();
+        goTo(current, { forceReplay: true });
+      });
+      restartReelBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        goTo(0, { forceReplay: true });
+        startPlayAll();
+      });
+
+      // Live GPU user scrubber (stops running scene fill loop cleanly)
+      userSlider.addEventListener('input', (e) => {
+        e.stopPropagation();
+        stopSceneLoops();
+        gpuScrubbedUsers = Number(userSlider.value);
+        renderGpuState(gpuScrubbedUsers);
+      });
+      ['click', 'pointerdown', 'touchstart', 'touchmove', 'touchend'].forEach((ev) => {
+        userSlider.addEventListener(ev, (e) => e.stopPropagation(), { passive: ev !== 'click' });
+      });
+
+      const INTERACTIVE_OR_DATA = 'button, a, input, label, nav, header, footer, .gpu-stats, .gpu-layout, .user-slider-row, .stat-box, .scan-stats';
+
+      // Tap anywhere on the stage to advance/go back
+      reel.addEventListener('click', (e) => {
+        if (e.target.closest(INTERACTIVE_OR_DATA)) return;
+        const sel = window.getSelection && window.getSelection();
+        if (sel && !sel.isCollapsed) return;
+        stopPlayAll();
+        const rect = reel.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        if (x < rect.width * 0.25) goTo(current - 1);
+        else goTo(current + 1);
+      });
+
+      // Wheel / trackpad navigation (ignores zoom; one inertia swipe = one scene)
+      window.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || e.metaKey) return;
+        const rawDelta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+        const absDelta = Math.abs(rawDelta);
+
+        clearTimeout(wheelUnlockTimer);
+        wheelUnlockTimer = setTimeout(() => {
+          wheelLocked = false;
+        }, 240);
+
+        if (wheelLocked || absDelta < 18) return;
+        wheelLocked = true;
+        stopPlayAll();
+        if (rawDelta > 0) goTo(current + 1);
+        else goTo(current - 1);
+      }, { passive: true });
+
+      // Touch swipe navigation (single active touch only; ignores pinch/multi-touch)
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) {
+          touchBlocked = true;
+          activeTouchId = null;
+          return;
+        }
+        if (activeTouchId !== null) return;
+        if (e.target.closest(INTERACTIVE_OR_DATA)) {
+          touchBlocked = true;
+          activeTouchId = null;
+          return;
+        }
+        const t = e.touches[0];
+        touchBlocked = false;
+        activeTouchId = t.identifier;
+        touchStartX = t.clientX;
+        touchStartY = t.clientY;
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 1) {
+          touchBlocked = true;
+          activeTouchId = null;
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        let matched = null;
+        if (activeTouchId !== null) {
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === activeTouchId) {
+              matched = e.changedTouches[i];
+              break;
+            }
+          }
+        }
+        const blocked = touchBlocked;
+        if (matched) activeTouchId = null;
+        if (e.touches.length === 0) {
+          activeTouchId = null;
+          touchBlocked = false;
+        }
+        if (!matched || blocked) return;
+        if (e.target.closest(INTERACTIVE_OR_DATA)) return;
+
+        const dx = matched.clientX - touchStartX;
+        const dy = matched.clientY - touchStartY;
+        const adx = Math.abs(dx);
+        const ady = Math.abs(dy);
+        if (Math.max(adx, ady) < 42) return;
+        stopPlayAll();
+        if (ady >= adx) {
+          if (dy < 0) goTo(current + 1);
+          else goTo(current - 1);
+        } else {
+          if (dx < 0) goTo(current + 1);
+          else goTo(current - 1);
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchcancel', (e) => {
+        activeTouchId = null;
+        touchBlocked = e.touches.length > 0;
+      }, { passive: true });
+
+      // Keyboard navigation
+      window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea') return;
+        if (e.key === ' ' && (tag === 'button' || tag === 'a')) return;
+        switch (e.key) {
+          case 'ArrowRight':
+          case 'ArrowDown':
+          case 'PageDown':
+          case ' ':
+            e.preventDefault();
+            stopPlayAll();
+            goTo(current + 1);
+            break;
+          case 'ArrowLeft':
+          case 'ArrowUp':
+          case 'PageUp':
+            e.preventDefault();
+            stopPlayAll();
+            goTo(current - 1);
+            break;
+          case 'Home':
+            e.preventDefault();
+            stopPlayAll();
+            goTo(0);
+            break;
+          case 'End':
+            e.preventDefault();
+            stopPlayAll();
+            goTo(scenes.length - 1);
+            break;
+          case 'r':
+          case 'R':
+            e.preventDefault();
+            stopPlayAll();
+            goTo(current, { forceReplay: true });
+            break;
+          case 'p':
+          case 'P':
+            e.preventDefault();
+            if (isPlayingAll) stopPlayAll();
+            else startPlayAll();
+            break;
+        }
+      });
+
+      // Resize & visibility hygiene
+      window.addEventListener('resize', () => {
+        initAmbientSize();
+        if (current === 1) drawTriChart(prefersReduced ? 100 : lastTriSteps);
+      });
+      function handleVisibilityChange() {
+        syncAmbientLoop();
+        if (document.hidden) {
+          clearTimeout(playAllTimer);
+          playAllTimer = null;
+          cancelTransitions();
+          cancelSweeps();
+          stopSceneLoops();
+          scenes.forEach((s, i) => {
+            s.classList.toggle('is-active', i === current);
+            s.classList.remove('is-exiting');
+            s.getAnimations().forEach(a => a.cancel());
+          });
+        } else {
+          PLAY_SCENE[current](prefersReduced);
+          if (isPlayingAll) scheduleNextAuto();
+        }
+      }
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      if (motionQuery.addEventListener) {
+        motionQuery.addEventListener('change', (e) => {
+          prefersReduced = e.matches;
+          syncAmbientLoop();
+          stopSceneLoops();
+          PLAY_SCENE[current](prefersReduced);
+        });
+      }
+
+      // ---------- Boot ----------
+      renderGpuState(MAX_USERS);
+      initAmbientSize();
+      syncAmbientLoop();
+      updateHud(0);
+      PLAY_SCENE[0](prefersReduced);
+    })();
+  </script>
+</body>
+</html>
