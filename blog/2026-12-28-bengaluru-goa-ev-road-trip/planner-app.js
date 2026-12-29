@@ -997,7 +997,7 @@
   /* ── Backup & Gap Helpers (EV mode) ── */
   function findBackupCharger(legId, chargerId, km) {
     var pool = getLegChargers(legId, false).filter(function (x) {
-      return x.c.id !== chargerId && x.c.status === "working" && x.e.km >= km - 70 && x.e.km <= km + 70;
+      return x.c.id !== chargerId && chargerStatus(x.c).key === "working" && x.e.km >= km - 70 && x.e.km <= km + 70;
     });
     if (!pool.length) return null;
     pool.sort(function (a, b) {
@@ -2148,7 +2148,7 @@
     sched.days.forEach(function (d) {
       if (d.type === "drive") {
         getLegChargers(d.leg.id, false).forEach(function (x) {
-          if (x.c.status === "working") activeRouteChargers[x.c.id] = true;
+          if (chargerStatus(x.c).key === "working") activeRouteChargers[x.c.id] = true;
         });
       }
     });
@@ -2382,7 +2382,7 @@
 
   function applyStripFilter(list, fObj) {
     return list.filter(function (x) {
-      if (fObj.base === "working" && x.c.status !== "working") return false;
+      if (fObj.base === "working" && chargerStatus(x.c).key !== "working") return false;
       if (fObj.fast60 && !(x.c.kw != null && x.c.kw >= 60)) return false;
       if (fObj.hideClosed && x.c.status === "closed") return false;
       return true;
@@ -2398,14 +2398,14 @@
 
   function renderChargerPicker(leg, prefix, interactive, includeHidden, defaultFilter) {
     var list = getLegChargers(leg.id, !!includeHidden);
-    var workingCount = list.filter(function (x) { return x.c.status === "working" && !x.c.hidden; }).length;
+    var workingCount = list.filter(function (x) { return chargerStatus(x.c).key === "working" && !x.c.hidden; }).length;
     var filterKey = prefix + "-" + leg.id;
     var editKey = "ch-" + filterKey;
     var fObj = getStripFilterObj(filterKey, defaultFilter, workingCount);
     if (fObj.base === "working") fObj = { base: "working", fast60: fObj.fast60, hideClosed: false, autoFallback: fObj.autoFallback };
     var shown = applyStripFilter(list, fObj);
     // Chip counts always come from the full leg list, so every page shows the same numbers.
-    var cntWorking = list.filter(function (x) { return x.c.status === "working"; }).length;
+    var cntWorking = list.filter(function (x) { return chargerStatus(x.c).key === "working"; }).length;
     var cntAll = list.length;
     var cnt60 = list.filter(function (x) { return x.c.kw != null && x.c.kw >= 60; }).length;
     var cntClosed = list.filter(function (x) { return x.c.status === "closed"; }).length;
@@ -2422,7 +2422,7 @@
         (interactive ? editToggleHtml(editKey) : '') +
         '<span class="strip-count">Showing ' + shown.length + ' of ' + list.length + '</span>' +
       '</div></div>' +
-      (fObj.autoFallback && list.length ? '<div class="callout info" style="margin:0 0 8px"><div>No charger on this leg has a working report — showing all listings so you can check them live.</div></div>' : '');
+      (fObj.autoFallback && list.length ? '<div class="callout info" style="margin:0 0 8px"><div>No charger on this leg has a recent working report — showing all listings so you can check them live.</div></div>' : '');
 
     if (!shown.length) {
       return toolbar + '<div class="empty-state" style="padding:18px"><p>No chargers match this filter on this leg (' + plural(list.length, "listing") + ' total).</p>' +
@@ -2848,7 +2848,7 @@
               // Suggest the working charger that best splits the gap, and only if it shortens it by a useful amount.
               var splitOf = function (x) { return Math.max(x.e.km - fg.fromKm, fg.toKm - x.e.km); };
               var inGap = getLegChargers(leg.id, false).filter(function (x) {
-                return x.c.status === "working" && x.e.km > fg.fromKm && x.e.km < fg.toKm && splitOf(x) <= fg.km - 30;
+                return chargerStatus(x.c).key === "working" && x.e.km > fg.fromKm && x.e.km < fg.toKm && splitOf(x) <= fg.km - 30;
               }).sort(function (a, b) { return (splitOf(a) - splitOf(b)) || ((b.c.kw || 0) - (a.c.kw || 0)); });
               var sug = inGap[0] || null;
               return '<div class="callout ' + (fg.level === "bad" ? "bad" : "warn") + '"><div><strong>Range warning (' + fg.km + ' km):</strong> ' + esc(fg.from) + ' → ' + esc(fg.to) + ' exceeds ' + (fg.level === "bad" ? "85%" : "70%") + ' of your ~' + state.evRangeKm + ' km range.' +
@@ -3570,6 +3570,17 @@
   }
 
   /* ── VIEW 10: SOURCES & CAVEATS ── */
+  function caveatsForMode() {
+    if (isEV()) return D.caveats;
+    return D.caveats
+      .filter(function (c) { return !/^charger uptime|^closed chargers/i.test(c); })
+      .map(function (c) {
+        return String(c)
+          .replace(" and charger statuses", "")
+          .replace(", PlugShare and operator apps", "");
+      });
+  }
+
   function renderSourcesView() {
     var dek = isEV()
       ? "Snapshot last checked <strong>" + esc(LAST_CHECKED_FMT) + "</strong>. Always verify live charger status, road conditions, and prices before travelling."
@@ -3577,9 +3588,7 @@
     var sourcesList = isEV() ? D.sources : D.sources.filter(function (s) {
       return !/statiq|jio-bp|ev auto/i.test(s.label);
     });
-    var caveatsList = isEV() ? D.caveats : D.caveats.filter(function (c) {
-      return !/^charger uptime|^closed chargers/i.test(c);
-    });
+    var caveatsList = caveatsForMode();
     var header = viewHeader("References", "Sources & Caveats", dek, "var(--muted)");
     return header + '<div class="wrap view-body"><div class="split-even">' +
       '<div class="panel"><h3>Published sources</h3><ul class="tips-list">' + sourcesList.map(function (s) {
@@ -3797,7 +3806,7 @@
     }).join("") + '<tr><td><strong>Total spent</strong></td><td style="text-align:right"><strong>' + inr(ledSum) + '</strong></td></tr></table></section>' : '';
 
     var pSources = isEV() ? D.sources : D.sources.filter(function (s) { return !/statiq|jio-bp|ev auto/i.test(s.label); });
-    var pCaveats = isEV() ? D.caveats : D.caveats.filter(function (c) { return !/^charger uptime|^closed chargers/i.test(c); });
+    var pCaveats = caveatsForMode();
     var srcHtml = '<section class="card"><h2>Sources &amp; caveats</h2><ul>' +
       pCaveats.map(function (c) { return '<li>' + esc(String(c).replace("{PEAK_WINDOW}", PEAK_LABEL)) + '</li>'; }).join("") +
       '</ul><p class="muted" style="margin-top:8px">Sources: ' + pSources.map(function (s) { return '<a href="' + s.url + '" target="_blank" rel="noopener">' + esc(s.label) + '</a>'; }).join(" · ") + '</p></section>';
@@ -4137,7 +4146,8 @@
           '<option value="closed"' + (c.status === "closed" ? " selected" : "") + '>Closed</option>' +
         '</select></div>' +
         '<div class="field"><label>Power (kW) <span class="field-hint">(leave blank for DC kW n/a)</span></label><input type="number" name="kw" min="1" value="' + esc(c.kw != null ? c.kw : "") + '"></div>' +
-        '<div class="field"><label>Network / App</label><input type="text" name="app" value="' + esc(c.app || "") + '"></div>' +
+        '<div class="field"><label>App</label><input type="text" name="app" value="' + esc(c.app || "") + '"></div>' +
+        '<div class="field"><label>Network</label><input type="text" name="network" placeholder="Same as app if blank" value="' + esc(c.network || "") + '"></div>' +
         (!existing ? '<div class="field field-wide"><label>Route leg</label><select name="legId">' + legOptions + '</select></div>' +
                      '<div class="field"><label>Position (km)</label><input type="number" name="km" min="0" value="' + esc(firstLeg.km) + '"></div>' +
                      '<div class="field" style="justify-content:center"><label class="check-row"><input type="checkbox" name="addReturn"> Also add to matching return/reverse leg</label></div>' : '') +
@@ -4150,11 +4160,13 @@
       (existing && existing.isCustom ? '<button type="button" class="btn btn-danger" style="margin-right:auto" data-del-charger="' + esc(existing.id) + '">Delete</button>' : '') +
       '<button type="button" class="btn btn-ghost" data-close-modal>Cancel</button><button type="submit" class="btn btn-primary">Save</button>',
       function (fd) {
+        var appVal = String(fd.get("app") || "").trim();
+        var netVal = String(fd.get("network") || "").trim();
         var obj = {
           name: String(fd.get("name") || "").trim(), status: String(fd.get("status") || "working"),
           kw: fd.get("kw") ? Number(fd.get("kw")) : null,
           isAC: fd.get("isAC") === "on",
-          app: String(fd.get("app") || "").trim(), network: String(fd.get("app") || "").trim(),
+          app: appVal, network: netVal || appVal,
           food: String(fd.get("food") || "").trim(), washroom: fd.get("washroom") === "on",
           q: String(fd.get("q") || "").trim() || String(fd.get("name") || "").trim(),
           note: String(fd.get("note") || "").trim()

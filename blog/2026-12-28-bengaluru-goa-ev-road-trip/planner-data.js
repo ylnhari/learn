@@ -664,7 +664,7 @@ window.TRIP_DATA = {
         { legId: "dir-go-1", km: 56 }, { legId: "dir-bk-1", km: 540 },
         { legId: "smg-go-1", km: 56 }, { legId: "smg-bk-2", km: 250 },
         { legId: "bhd-go-1", km: 56 }, { legId: "bhd-bk-2", km: 230 },
-        { legId: "cst-go-1", km: 56 }, { legId: "cst-bk-2", km: 424 }
+        { legId: "cst-go-1", km: 56 }, { legId: "cst-bk-2", km: 427 }
       ]
     },
     {
@@ -678,7 +678,7 @@ window.TRIP_DATA = {
         { legId: "dan-go-1", km: 70 }, { legId: "dan-bk-2", km: 409 },
         { legId: "smg-go-1", km: 70 }, { legId: "smg-bk-2", km: 236 },
         { legId: "bhd-go-1", km: 70 }, { legId: "bhd-bk-2", km: 216 },
-        { legId: "cst-go-1", km: 70 }, { legId: "cst-bk-2", km: 410 }
+        { legId: "cst-go-1", km: 70 }, { legId: "cst-bk-2", km: 413 }
       ]
     },
     {
@@ -689,7 +689,7 @@ window.TRIP_DATA = {
         { legId: "dir-go-1", km: 70 }, { legId: "dir-bk-1", km: 526 },
         { legId: "smg-go-1", km: 70 }, { legId: "smg-bk-2", km: 236 },
         { legId: "bhd-go-1", km: 70 }, { legId: "bhd-bk-2", km: 216 },
-        { legId: "cst-go-1", km: 70 }, { legId: "cst-bk-2", km: 410 }
+        { legId: "cst-go-1", km: 70 }, { legId: "cst-bk-2", km: 413 }
       ]
     },
     {
@@ -1401,6 +1401,7 @@ window.TRIP_DATA = {
     { id: "f-bsheep", n: "Black Sheep Bistro", a: "N", loc: "Panjim", pa: 1200, durMin: 90, openH: 12, closeH: 24, hrs: "Noon–midnight", ord: "Chicken bao, Basque cheesecake", note: "Seasonal bistro in a Portuguese villa.", q: "Black Sheep Bistro, Panjim, Goa" },
     { id: "f-lazyg", n: "The Lazy Goose", a: "N", loc: "Nerul", pa: 1500, durMin: 120, openH: 12, closeH: 24, hrs: "Noon–midnight (Fri till 5)", ord: "Stuffed mud crabs, river prawns recheado", note: "Riverside seafood under Nerul bridge.", q: "The Lazy Goose, Nerul, Goa" },
     { id: "f-second", n: "The Second House", a: "N", loc: "Saligao", pa: 2200, durMin: 120, openH: 12, closeH: 25, isDinner: true, hrs: "Noon–1 am · book ahead", ord: "Salmon toast, ceviche, pork ribs", note: "Restored bungalow art space & garden.", q: "The Second House, Saligao, Goa" },
+    { id: "f-thal", n: "Thalassa", a: "N", loc: "Siolim", pa: 1500, durMin: 120, openH: 12, closeH: 23, isDinner: true, hrs: "Book sunset table", ord: "Greek mezze, grilled seafood", note: "Greek restaurant in Siolim — confirm hours first.", q: "Thalassa, Siolim, Goa" },
     { id: "f-nustekar", n: "Susegado Nustekar", a: "N", loc: "Chimbel", pa: 800, durMin: 75, openH: 12.5, closeH: 22.5, hrs: "12:30–3:30, 7:30–10:30 · closed Tue", ord: "Tiger prawns tandoor, mackerel rava fry", note: "Goan seafood on the Kadamba bypass.", q: "Susegado Nustekar, Chimbel, Goa" },
     { id: "f-laceres", n: "La Ceres all-day kitchen", a: "N", loc: "Candolim", pa: 700, durMin: 75, openH: 8, closeH: 23, hrs: "8 am–11 pm", ord: "Prawn curry rice, pork sorpotel", note: "Rooftop kitchen near Candolim beach.", q: "La Ceres, Candolim, Goa" },
     { id: "f-ccrave", n: "Coastal Crave", a: "N", loc: "Candolim", pa: 900, durMin: 75, openH: 9, closeH: 24, hrs: "9 am–midnight", ord: "Fish curry rice, seafood thali", note: "Goan seafood with live music.", q: "Coastal Crave, Candolim, Goa" },
