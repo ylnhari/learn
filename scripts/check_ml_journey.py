@@ -449,7 +449,7 @@ def recompute_all_expected() -> dict:
         "knn": (knn_yes, 5 - knn_yes, nb5[1][1], math.sqrt(nb5[1][0]), math.sqrt(nb5[4][0])),
         "kmeans": km_sse,
         "neural": (nn_probe, nn_hot),
-        "nextword": (V, nw_top, nw_probs, sum(nw_probs)),
+        "nextword": (V, nw_top, nw_probs, sum(nw_probs), nw_sm, vocab, w2i),
     }
 
 
@@ -480,9 +480,12 @@ CHECK_HUD_JS = """
   }
   const topEl = document.getElementById('hud-top');
   const botEl = document.getElementById('hud-bottom');
+  let topBot = 0, botTop = vh;
   if (topEl && botEl) {
     const tr = topEl.getBoundingClientRect();
     const br = botEl.getBoundingClientRect();
+    topBot = tr.bottom;
+    botTop = br.top;
     if (tr.bottom >= br.top - 120) {
       issues.push(`HUD leaves too little 3D stage height: top.bottom=${tr.bottom.toFixed(0)} bot.top=${br.top.toFixed(0)}`);
     }
@@ -492,8 +495,8 @@ CHECK_HUD_JS = """
   const orbs = st.orbs || [];
   for (let i = 0; i < labels.length; i++) {
     const a = labels[i];
-    if (a.x < -1 || a.y < -1 || a.x + a.w > vw + 1 || a.y + a.h > vh + 1) {
-      issues.push(`label outside viewport: "${a.text}" [${a.x.toFixed(0)},${a.y.toFixed(0)},${(a.x+a.w).toFixed(0)},${(a.y+a.h).toFixed(0)}]`);
+    if (a.x < -1 || a.y < topBot - 1 || a.x + a.w > vw + 1 || a.y + a.h > botTop + 1) {
+      issues.push(`label clipped or behind HUD: "${a.text}" [${a.x.toFixed(0)},${a.y.toFixed(0)},${(a.x+a.w).toFixed(0)},${(a.y+a.h).toFixed(0)}] vs stage [${topBot.toFixed(0)},${botTop.toFixed(0)}]`);
     }
     for (let j = i + 1; j < labels.length; j++) {
       const b = labels[j];
@@ -511,6 +514,13 @@ CHECK_HUD_JS = """
         issues.push(`label covers orb ${o.id}: "${a.text}"`);
         break;
       }
+    }
+  }
+  for (let oi = 0; oi < orbs.length; oi++) {
+    const o = orbs[oi];
+    if (o.x - o.r < -2 || o.x + o.r > vw + 2 || o.y - o.r < -2 || o.y + o.r > vh + 2) {
+      issues.push(`orb ${o.id} clipped outside viewport: (${o.x.toFixed(0)},${o.y.toFixed(0)},r=${o.r.toFixed(1)})`);
+      break;
     }
   }
   const sb = st.sceneBounds;
@@ -689,11 +699,110 @@ def run_checks() -> int:
                         errors.append(
                             f"[{tag}] orb jump {sweep['maxMove']:.1f}px > {max_step_allowed:.1f}px ({sweep['worstId']} @ t={sweep['worstT']:.2f}s)"
                         )
-                    if vw == 1280 and sweep["avgMs"] > 30.0:
+                    if (vw == 1280 or vw == 1920) and sweep["avgMs"] > 30.0:
                         errors.append(f"[{tag}] avg seek render time {sweep['avgMs']:.2f}ms > 30ms")
 
-                # Independent math check on 1280x720 non-reduced
+                # Independent math, no-spoiler pills, caption pacing & forest coverage on 1280x720 non-reduced
                 if vw == 1280 and vh == 720 and not reduced:
+                    # Forbidden per-page theme toggle check
+                    theme_check = page.evaluate("""() => ({
+                      hasOwnBtn: Boolean(document.getElementById('btn-theme')),
+                      hasSiteBtn: Boolean(document.querySelector('.site-bar .site-theme'))
+                    })""")
+                    if theme_check["hasOwnBtn"]:
+                        errors.append("forbidden per-page #btn-theme button found")
+                    if not theme_check["hasSiteBtn"]:
+                        errors.append("shared .site-bar .site-theme button missing")
+
+                    # Dark theme canvas corner luminance check
+                    dark_lum = page.evaluate("""() => {
+                      window.mlTest.seek(10.0);
+                      const g = document.getElementById('stage').getContext('2d');
+                      const d = g.getImageData(12, 60, 1, 1).data;
+                      return (d[0] + d[1] + d[2]) / 3;
+                    }""")
+                    if dark_lum >= 90:
+                        errors.append(f"dark theme canvas not dark: lum={dark_lum:.1f}")
+
+                    # No-spoiler pill checks + pill matches drawn state
+                    def pill_at(ch_id, lt):
+                        t0 = next(c["t0"] for c in chs if c["id"] == ch_id)
+                        page.evaluate("(t) => window.mlTest.seek(t)", t0 + lt)
+                        return page.evaluate("() => ({ pill: document.getElementById('nums-pill').textContent || '', st: window.mlTest.state() })")
+
+                    lg8 = pill_at("logistic", 8.0)
+                    if "50% cut" in lg8["pill"] or "94%" in lg8["pill"]:
+                        errors.append(f"logistic spoiler pill at lt=8.0: {lg8['pill']!r}")
+                    if "0.26" in lg8["pill"]:
+                        errors.append(f"logistic wrong 4x slope in pill at lt=8.0: {lg8['pill']!r}")
+                    dt2 = pill_at("tree", 2.5)
+                    if "cut 2" in dt2["pill"] or "weekend" in dt2["pill"].lower():
+                        errors.append(f"decision tree spoiler pill at lt=2.5: {dt2['pill']!r}")
+                    rf2 = pill_at("forest", 2.0)
+                    if "1 yes" in rf2["pill"].lower() or "6 no" in rf2["pill"].lower():
+                        errors.append(f"forest spoiler pill at lt=2.0: {rf2['pill']!r}")
+                    rf10 = pill_at("forest", 10.0)
+                    if "winner" in rf10["pill"].lower():
+                        errors.append(f"forest spoiler winner at lt=10.0: {rf10['pill']!r}")
+                    kn2 = pill_at("knn", 2.0)
+                    if "k=1" in kn2["pill"].lower() or "r=" in kn2["pill"].lower():
+                        errors.append(f"knn spoiler pill at lt=2.0: {kn2['pill']!r}")
+                    nn20 = pill_at("neural", 20.0)
+                    if "mid-band" not in nn20["pill"].lower() or "hot+clear" not in nn20["pill"].lower():
+                        errors.append(f"neural pill missing explicit probe labels: {nn20['pill']!r}")
+
+                    # Explicit Forest coverage >= 60% across chapter
+                    for flt in (1.0, 4.0, 8.0, 14.0, 21.0):
+                        fst = pill_at("forest", flt)["st"]
+                        if fst["sceneBounds"]["maxPct"] < 0.60:
+                            errors.append(f"forest coverage < 60% at lt={flt}: {fst['sceneBounds']}")
+
+                    # Caption pacing check: <= 2.55 w/s and final caption held >= 3.0s
+                    cap_issues = page.evaluate("""() => {
+                      const out = [];
+                      const chs = window.mlTest.chapters;
+                      for (const c of chs) {
+                        const segs = [];
+                        for (let t = c.t0; t < c.t1 - 0.01; t += 0.25) {
+                          const st = window.mlTest.seek(t);
+                          const txt = (st.caption || '').trim();
+                          if (!segs.length || segs[segs.length - 1].txt !== txt) {
+                            segs.push({ txt, t0: t, t1: t + 0.25 });
+                          } else {
+                            segs[segs.length - 1].t1 = t + 0.25;
+                          }
+                        }
+                        for (const s of segs) {
+                          const dur = s.t1 - s.t0;
+                          const words = s.txt.split(/\\s+/).filter(Boolean).length;
+                          const wps = words / Math.max(0.25, dur);
+                          if (wps > 2.55) {
+                            out.push(`${c.id} caption too fast (${wps.toFixed(2)} w/s, ${words}w/${dur.toFixed(2)}s): "${s.txt}"`);
+                          }
+                        }
+                        const last = segs[segs.length - 1];
+                        if (!last || (last.t1 - last.t0) < 3.0) {
+                          out.push(`${c.id} final caption held < 3.0s (${last ? (last.t1 - last.t0).toFixed(2) : 0}s)`);
+                        }
+                      }
+                      return out;
+                    }""")
+                    for ci in cap_issues:
+                        errors.append(ci)
+
+                    # Check Next-Word reports active context dynamically across all 3 pairs
+                    e_nw = expected["nextword"]
+                    nw_sm_fn, nw_vocab, nw_w2i = e_nw[4], e_nw[5], e_nw[6]
+                    for nw_lt, exp_ctx in ((13.0, ["hot", "day"]), (17.5, ["day", "sell"]), (21.5, ["sell", "cold"])):
+                        nw_st = pill_at("nextword", nw_lt)["st"]["numbers"]["nextword"]
+                        if nw_st["context"] != exp_ctx:
+                            errors.append(f"nextword context mismatch at lt={nw_lt}: got {nw_st['context']} expected {exp_ctx}")
+                        ep = nw_sm_fn(nw_w2i[exp_ctx[0]], nw_w2i[exp_ctx[1]])
+                        etop = nw_vocab[max(range(len(ep)), key=lambda i: ep[i])]
+                        if nw_st["topWord"] != etop or abs(nw_st["probSum"] - 1.0) > 1e-6:
+                            errors.append(f"nextword mismatch for {exp_ctx}: {nw_st['topWord']} vs {etop} (sum={nw_st['probSum']})")
+
+                    page.evaluate("(t) => window.mlTest.seek(t)", 20.0)
                     nums = page.evaluate("() => window.mlTest.state().numbers")
                     e_lin = expected["linear"]
                     if abs(nums["linear"]["slope"] - e_lin[0]) > 1e-4 or abs(nums["linear"]["intercept"] - e_lin[1]) > 1e-3:
@@ -729,11 +838,33 @@ def run_checks() -> int:
                     e_nn = expected["neural"]
                     if abs(nums["neural"]["probeProb"] - e_nn[0]) > 1e-3 or abs(nums["neural"]["hotClearProb"] - e_nn[1]) > 1e-3:
                         errors.append(f"neural output mismatch: {nums['neural']} vs {e_nn}")
-                    e_nw = expected["nextword"]
-                    if abs(nums["nextword"]["probSum"] - 1.0) > 1e-6 or nums["nextword"]["topWord"] != e_nw[1]:
-                        errors.append(f"nextword mismatch: {nums['nextword']} vs {e_nw}")
 
                 context.close()
+
+            # Light theme check (prefers-color-scheme: light AND data-theme="light")
+            lctx = browser.new_context(viewport={"width": 1280, "height": 720}, color_scheme="light", device_scale_factor=1)
+            lpage = lctx.new_page()
+            lpage.route("**/*", lambda r: r.continue_() if r.request.url.startswith(f"http://127.0.0.1:{port}/") or r.request.url.startswith("data:") else r.abort())
+            lpage.goto(url, wait_until="load", timeout=30000)
+            lpage.wait_for_function("() => Boolean(window.mlTest && window.mlTest.seek && window.LearnTheme)")
+            linfo = lpage.evaluate("""() => {
+              window.mlTest.seek(10.0);
+              const g = document.getElementById('stage').getContext('2d');
+              const d = g.getImageData(12, 60, 1, 1).data;
+              return { theme: window.LearnTheme.getTheme(), lum: (d[0] + d[1] + d[2]) / 3 };
+            }""")
+            if linfo["theme"] != "light" or linfo["lum"] < 180:
+                errors.append(f"light theme did not activate properly: {linfo}")
+            dt_lum = lpage.evaluate("""() => {
+              document.documentElement.setAttribute('data-theme', 'dark');
+              window.mlTest.seek(10.0);
+              const g = document.getElementById('stage').getContext('2d');
+              const d = g.getImageData(12, 60, 1, 1).data;
+              return (d[0] + d[1] + d[2]) / 3;
+            }""")
+            if dt_lum >= 90:
+                errors.append(f"data-theme='dark' override failed: lum={dt_lum:.1f}")
+            lctx.close()
             browser.close()
     finally:
         httpd.shutdown()
