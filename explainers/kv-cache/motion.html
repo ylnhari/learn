@@ -773,13 +773,117 @@
         const h = hex.replace("#", "");
         return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
       }
-      function shadeHex(hex, mul, add = 0) {
+      function shadeHexRgb(hex, mul, add = 0) {
         const [r, g, b] = hexToRgb(hex);
-        return `rgb(${clamp(Math.round(r * mul + add), 0, 255)},${clamp(Math.round(g * mul + add), 0, 255)},${clamp(Math.round(b * mul + add), 0, 255)})`;
+        return [
+          clamp(Math.round(r * mul + add), 0, 255),
+          clamp(Math.round(g * mul + add), 0, 255),
+          clamp(Math.round(b * mul + add), 0, 255),
+        ];
+      }
+      function rgbStr(rgb) {
+        return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+      }
+      function shadeHex(hex, mul, add = 0) {
+        return rgbStr(shadeHexRgb(hex, mul, add));
       }
       function hexRgba(hex, a) {
         const [r, g, b] = hexToRgb(hex);
         return `rgba(${r},${g},${b},${a.toFixed(3)})`;
+      }
+
+      const WHITE_RGB = [255, 255, 255];
+      const NEAR_BLACK_RGB = [12, 16, 26]; // #0c101a
+      const FACE_MIN_CONTRAST = 4.5;
+      const FACE_TARGET_CONTRAST = 4.8;
+      const STAGE_BG_DARK = [5, 8, 18];
+      const STAGE_BG_LIGHT = [237, 241, 248];
+
+      function srgbRelLum(rgb) {
+        const ch = (v) => {
+          const x = clamp(v / 255, 0, 1);
+          return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2]);
+      }
+
+      function blendRgb(fg, bg, alpha) {
+        const a = clamp(alpha, 0, 1);
+        return [
+          fg[0] * a + bg[0] * (1 - a),
+          fg[1] * a + bg[1] * (1 - a),
+          fg[2] * a + bg[2] * (1 - a),
+        ];
+      }
+
+      function wcagContrast(fgRgb, bgRgb) {
+        const l1 = srgbRelLum(fgRgb);
+        const l2 = srgbRelLum(bgRgb);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      }
+
+      // Single shared helper: choose white or near-black text from a 3D face's final
+      // shaded luminance (composited over the stage background). If neither reaches
+      // 4.5:1, darken the face (for white text) or lighten it (for near-black text).
+      function resolveFaceContrast(shadedRgb, pal, bgAlpha = 1, fgAlpha = 1) {
+        const fallbackBg = pal.dark ? STAGE_BG_DARK : STAGE_BG_LIGHT;
+        const evalFace = (rgb) => {
+          const compBg = blendRgb(rgb, fallbackBg, bgAlpha);
+          const wCr = wcagContrast(blendRgb(WHITE_RGB, compBg, fgAlpha), compBg);
+          const dCr = wcagContrast(blendRgb(NEAR_BLACK_RGB, compBg, fgAlpha), compBg);
+          return { wCr, dCr };
+        };
+
+        const initial = evalFace(shadedRgb);
+        let useWhite = initial.wCr >= initial.dCr;
+        let cur = shadedRgb.slice();
+
+        if (bgAlpha > 0.05 && Math.max(initial.wCr, initial.dCr) < FACE_MIN_CONTRAST) {
+          const searchShift = (forWhite) => {
+            const targetBg = forWhite ? [0, 0, 0] : [255, 255, 255];
+            let lo = 0, hi = 1;
+            let best = null;
+            for (let i = 0; i < 18; i++) {
+              const mid = (lo + hi) * 0.5;
+              const cand = [
+                clamp(Math.round(lerp(shadedRgb[0], targetBg[0], mid)), 0, 255),
+                clamp(Math.round(lerp(shadedRgb[1], targetBg[1], mid)), 0, 255),
+                clamp(Math.round(lerp(shadedRgb[2], targetBg[2], mid)), 0, 255),
+              ];
+              const ev = evalFace(cand);
+              const cr = forWhite ? ev.wCr : ev.dCr;
+              if (cr >= FACE_TARGET_CONTRAST) {
+                best = { rgb: cand, cr, shift: mid };
+                hi = mid;
+              } else {
+                lo = mid;
+              }
+            }
+            return best;
+          };
+
+          const darkOpt = searchShift(true);   // darken face -> white text
+          const lightOpt = searchShift(false); // lighten face -> near-black text
+          if (darkOpt && lightOpt) {
+            if (darkOpt.shift <= lightOpt.shift) { cur = darkOpt.rgb; useWhite = true; }
+            else { cur = lightOpt.rgb; useWhite = false; }
+          } else if (darkOpt) {
+            cur = darkOpt.rgb; useWhite = true;
+          } else if (lightOpt) {
+            cur = lightOpt.rgb; useWhite = false;
+          } else {
+            const dEv = evalFace([0, 0, 0]);
+            const lEv = evalFace([255, 255, 255]);
+            if (dEv.wCr >= lEv.dCr) { cur = [0, 0, 0]; useWhite = true; }
+            else { cur = [255, 255, 255]; useWhite = false; }
+          }
+        }
+
+        return {
+          bgRgb: cur,
+          bgCss: rgbStr(cur),
+          textColor: useWhite ? "#ffffff" : "#0c101a",
+        };
       }
 
       function stepAt(t) {
@@ -1053,6 +1157,14 @@
         let frontPoly = null;
         let topPoly = null;
 
+        const hasFront = visible.some((v) => v.f.key === "front");
+        const hasTop = visible.some((v) => v.f.key === "top");
+        const effectiveTextAlpha = spec.textAlpha !== undefined ? spec.textAlpha : alpha;
+        const textFaceKey = spec.text && (hasFront || hasTop)
+          ? ((spec.textFace === "top" && hasTop) ? "top" : (hasFront ? "front" : "top"))
+          : (spec.matrix && hasFront ? "front" : null);
+        let textFaceDecision = null;
+
         for (const { f } of visible) {
           const pts = f.idx.map((i) => proj[i]);
           if (f.key === "front") frontPoly = pts;
@@ -1067,7 +1179,14 @@
           if (f.key === "left") mul += 0.04;
           if (f.key === "bot") mul = 0.40;
 
-          ctx.fillStyle = shadeHex(face.base, mul, add);
+          const shadedRgb = shadeHexRgb(face.base, mul, add);
+          const isTextFace = f.key === textFaceKey;
+          if (isTextFace) {
+            textFaceDecision = resolveFaceContrast(shadedRgb, pal, alpha, effectiveTextAlpha);
+            ctx.fillStyle = textFaceDecision.bgCss;
+          } else {
+            ctx.fillStyle = rgbStr(shadedRgb);
+          }
           polyPath(ctx, pts);
           ctx.fill();
 
@@ -1077,7 +1196,7 @@
           ctx.stroke();
 
           // Top-face glossy sheen gradient in dark mode for sculptural polish
-          if (f.key === "top" && !spec.noSheen) {
+          if (f.key === "top" && !spec.noSheen && !isTextFace) {
             const g = ctx.createLinearGradient(pts[3].x, pts[3].y, pts[1].x, pts[1].y);
             g.addColorStop(0, pal.dark ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.36)");
             g.addColorStop(0.55, "rgba(255,255,255,0.03)");
@@ -1100,32 +1219,34 @@
 
         // Optional crisp inner text on front face or top face (clipped with maxWidth!)
         if (spec.text && (frontPoly || topPoly)) {
-          const anchor = (spec.textFace === "top" && topPoly) ? topPoly : (frontPoly || topPoly);
+          const onTop = spec.textFace === "top" && Boolean(topPoly);
+          const anchor = onTop ? topPoly : (frontPoly || topPoly);
           const ax = (anchor[0].x + anchor[1].x + anchor[2].x + anchor[3].x) * 0.25;
           const ay = (anchor[0].y + anchor[1].y + anchor[2].y + anchor[3].y) * 0.25;
-          const faceW = Math.max(18, Math.abs(anchor[1].x - anchor[0].x) - 8);
+          const topW = onTop ? Math.min(Math.abs(anchor[1].x - anchor[0].x), Math.abs(anchor[2].x - anchor[3].x)) : Math.abs(anchor[1].x - anchor[0].x);
+          const faceW = Math.max(18, topW - 8);
           const fs = Math.max(13, spec.textSize ?? 13.5);
-          const tCol = spec.textColor || face.ink;
+          const tCol = textFaceDecision ? textFaceDecision.textColor : face.ink;
+          if (spec.textAlpha !== undefined) ctx.globalAlpha = spec.textAlpha;
           ctx.font = `${spec.textWeight ?? 700} ${fs}px ${spec.textMono !== false ? "'JetBrains Mono', ui-monospace, Menlo, monospace" : "'IBM Plex Sans', 'Segoe UI', sans-serif"}`;
           ctx.fillStyle = tCol;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           if (spec.subText) {
-            ctx.fillText(spec.text, ax, ay - fs * 0.52, faceW);
+            ctx.fillText(spec.text, ax, ay - fs * 0.50, faceW);
             ctx.font = `${spec.subWeight ?? 600} ${Math.max(13, spec.subSize ?? 13)}px 'JetBrains Mono', ui-monospace, Menlo, monospace`;
-            ctx.fillText(spec.subText, ax, ay + fs * 0.62, faceW);
+            ctx.fillText(spec.subText, ax, ay + fs * 0.58, faceW);
           } else {
             ctx.fillText(spec.text, ax, ay + 0.5, faceW);
           }
-          if (spec.faceSamples && frontPoly) {
-            const kdF = Math.max(0, v3Dot(v3(0, 0, 1), KEY_LIGHT));
-            const rdF = Math.max(0, v3Dot(v3(0, 0, 1), RIM_LIGHT));
-            const mulF = 0.56 + kdF * 0.62;
-            const addF = rdF * (pal.dark ? 28 : 16);
+          ctx.globalAlpha = alpha;
+          if (spec.faceSamples && textFaceDecision) {
             spec.faceSamples.push({
               text: String(spec.text),
-              color: tCol,
-              bg: shadeHex(face.base, mulF, addF),
+              color: textFaceDecision.textColor,
+              bg: textFaceDecision.bgCss,
+              bgAlpha: alpha,
+              fgAlpha: effectiveTextAlpha,
             });
           }
         }
@@ -1150,7 +1271,8 @@
           }
           const m = spec.matrix;
           const fs = Math.max(13, Math.min(spec.matSize ?? 14, Math.floor(fh * 0.28)));
-          const mCol = spec.textColor || face.ink;
+          const mCol = textFaceDecision ? textFaceDecision.textColor : face.ink;
+          if (spec.textAlpha !== undefined) ctx.globalAlpha = spec.textAlpha;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = mCol;
@@ -1162,13 +1284,14 @@
           ctx.font = `700 ${fs}px 'JetBrains Mono', ui-monospace, monospace`;
           ctx.fillText(`${m[0][0]}  ${m[0][1]}`, fx, fy + fh * (spec.matTitle ? 0.04 : -0.18), maxMW);
           ctx.fillText(`${m[1][0]}  ${m[1][1]}`, fx, fy + fh * (spec.matTitle ? 0.30 : 0.22), maxMW);
-          if (spec.faceSamples) {
-            const kdF = Math.max(0, v3Dot(v3(0, 0, 1), KEY_LIGHT));
-            const rdF = Math.max(0, v3Dot(v3(0, 0, 1), RIM_LIGHT));
+          ctx.globalAlpha = alpha;
+          if (spec.faceSamples && textFaceDecision) {
             spec.faceSamples.push({
               text: String(spec.matTitle || "matrix"),
-              color: mCol,
-              bg: shadeHex(face.base, 0.56 + kdF * 0.62, rdF * (pal.dark ? 28 : 16)),
+              color: textFaceDecision.textColor,
+              bg: textFaceDecision.bgCss,
+              bgAlpha: alpha,
+              fgAlpha: effectiveTextAlpha,
             });
           }
         }
@@ -1792,10 +1915,14 @@
         const avoidRects = [];
         const barProportions = [];
         let displayShares = null;
-        const drawList = []; // depth-sorted 3D items { z, draw() }
+        const overlayFns = [];
+        const shelfLabels = [];
+        const drawList = []; // EUCLIDEAN distance-sorted 3D items { z, fn }
         const pushItem = (worldPos, fn) => {
-          const p = cam.project(worldPos);
-          drawList.push({ z: p.z, fn });
+          const dx = worldPos.x - cam.pos.x;
+          const dy = worldPos.y - cam.pos.y;
+          const dz = worldPos.z - cam.pos.z;
+          drawList.push({ z: dx * dx + dy * dy + dz * dz, fn });
         };
 
         let caption = "";
@@ -1885,13 +2012,13 @@
           }
         }
 
-        // Permanent named deck badges anchored cleanly to platform front edges
+        // Permanent named deck badges anchored cleanly to platform edges (never touching blocks!)
         const memBadgeWorld = phone
-          ? v3(ws.mem.cx - ws.mem.w * 0.34, ws.mem.topY + 0.05, ws.mem.cz - ws.mem.d * 0.5 + 0.25)
-          : v3(ws.mem.cx, ws.mem.topY - 0.22, ws.mem.cz + ws.mem.d * 0.5 + 0.05);
+          ? v3(ws.mem.cx - ws.mem.w * 0.25, ws.mem.topY + 0.52, ws.mem.cz - ws.mem.d * 0.5 - 0.16)
+          : v3(ws.mem.cx, ws.mem.topY - 0.22, ws.mem.cz + ws.mem.d * 0.5 + 0.08);
         const compBadgeWorld = phone
-          ? v3(ws.comp.cx - ws.comp.w * 0.34, ws.comp.topY + 0.05, ws.comp.cz + ws.comp.d * 0.5 + 0.05)
-          : v3(ws.comp.cx, ws.comp.topY - 0.22, ws.comp.cz + ws.comp.d * 0.5 + 0.05);
+          ? v3(ws.comp.cx - ws.comp.w * 0.25, ws.comp.topY + 0.05, ws.comp.cz + ws.comp.d * 0.5 + 0.08)
+          : v3(ws.comp.cx, ws.comp.topY - 0.22, ws.comp.cz + ws.comp.d * 0.5 + 0.08);
         const mbp = cam.project(memBadgeWorld);
         const cbp = cam.project(compBadgeWorld);
         const isControlDeck = step.id === "budget" || step.id === "paged" || step.id === "batch" || step.id === "prefix";
@@ -1901,7 +2028,7 @@
             ? (phone ? "GPU 1 · Prefill" : "GPU 1 · Prefill (GPU memory + compute)")
             : (phone ? "GPU memory" : "GPU memory  ·  weights" + (t >= 96 ? " + KV cache" : "")),
           x: phone ? Math.max(66, mbp.x) : mbp.x,
-          y: phone ? mbp.y - 12 : mbp.y + 18,
+          y: phone ? Math.max(54, mbp.y - 16) : mbp.y + 18,
           size: phone ? 13 : 14,
           weight: 700,
           color: pal.memText,
@@ -1916,7 +2043,7 @@
           text: step.id === "disagg"
             ? (phone ? "GPU 2 · Decode" : "GPU 2 · Decode (GPU compute + memory)")
             : (isControlDeck
-              ? (phone ? "Serving engine" : "GPU compute  ·  serving engine control")
+              ? (phone ? "Serving engine" : "Serving engine  ·  memory & block control")
               : (phone ? "GPU compute" : "GPU compute  ·  maths happens here")),
           x: phone ? Math.max(68, cbp.x) : cbp.x,
           y: phone ? cbp.y + 18 : cbp.y + 18,
@@ -1963,6 +2090,7 @@
             w: tblHome.w, h: tblHome.h, d: tblHome.d,
             face: pal.blocks.table,
             alpha: lerp(1, 0.72, memDim),
+            textAlpha: 0.96,
             glow: tblGlow,
             shadowY: ws.mem.topY,
             text: phone ? "Table" : "Token",
@@ -2029,6 +2157,7 @@
               w: curW, h: curH, d: curD,
               face: wFace,
               alpha: u > 0.05 ? 1 : lerp(1, 0.72, memDim),
+              textAlpha: 0.96,
               glow,
               shadowY: place === "compute" ? ws.comp.topY : (place === "memory" ? ws.mem.topY : ws.floorY),
               matrix: WEIGHTS[wName],
@@ -2128,15 +2257,15 @@
             });
           });
 
-          // Shelf header label anchored cleanly in open aisle BETWEEN back weights and front shelf!
+          // Shelf header label cleanly separated from weights & K/V blocks!
           const shTitleP = phone
-            ? cam.project(v3(sh.cx, sh.topY + 0.52, sh.cz - sh.d * 0.5 - 0.14))
-            : cam.project(v3(sh.cx, sh.topY + 0.12, -0.78));
+            ? cam.project(v3(sh.cx, sh.topY - 0.14, ws.mem.cz + ws.mem.d * 0.5 + 0.16))
+            : cam.project(v3(sh.cx, sh.topY + 0.16, -0.52));
           lblMgr.add({
             id: "kv_shelf_lbl",
-            text: phone ? "KV cache · L1..32" : (showLayerStack ? "KV cache shelf · Layer 1..32 stack" : "KV cache shelf · per request, grows"),
+            text: phone ? "KV cache · L1..32" : (showLayerStack ? "KV cache shelf · Layer 1..32" : "KV cache shelf · grows per token"),
             x: shTitleP.x,
-            y: phone ? shTitleP.y - 6 : shTitleP.y,
+            y: phone ? shTitleP.y + 8 : shTitleP.y,
             size: 13.5,
             weight: 700,
             color: pal.memText,
@@ -2145,7 +2274,7 @@
             border: pal.shelfRim,
             alpha: rise,
             priority: 10,
-            fixed: true,
+            fixed: phone,
           });
 
           // 6 Slots inside the shelf holding WIDE, chunky front-facing K & V blocks (NEVER Q!)
@@ -2170,27 +2299,36 @@
               filled ? null : [4, 4]
             );
 
-            // Word label prominently along the bright front vertical lip of the shelf (100% readable!)
-            const wlP = cam.project(v3(sc.x, sh.topY + 0.12 * rise, sh.cz + sh.d * 0.5 + 0.05));
+            // Word label rendered in OVERLAY PASS AFTER drawList so shelf tray NEVER covers it!
+            const wlP = cam.project(v3(sc.x, sh.topY + 0.11 * rise, sh.cz + sh.d * 0.5 + 0.04));
             if (rise > 0.6) {
-              ctx.save();
-              ctx.globalAlpha = rise * (filled ? 1 : 0.75);
-              ctx.font = `700 ${phone ? 13 : 13.5}px 'JetBrains Mono', ui-monospace, monospace`;
-              ctx.fillStyle = filled ? pal.memText : pal.inkSoft;
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.fillText(tok, wlP.x, wlP.y + (phone ? 2 : 0));
-              ctx.restore();
-              avoidRects.push({ x: wlP.x - 18, y: wlP.y - 9, w: 36, h: 18 });
+              const tw = phone ? 28 : 34;
+              avoidRects.push({ x: wlP.x - tw / 2, y: wlP.y - 9, w: tw, h: 18 });
+              shelfLabels.push({
+                text: tok,
+                x: Math.round((stageLeft + wlP.x) * 10) / 10,
+                y: Math.round((stageTop + wlP.y) * 10) / 10,
+                slotIndex: i,
+              });
+              overlayFns.push(() => {
+                ctx.save();
+                ctx.globalAlpha = rise * (filled ? 1 : 0.85);
+                ctx.font = `700 ${phone ? 13 : 13.5}px 'JetBrains Mono', ui-monospace, monospace`;
+                ctx.fillStyle = filled ? pal.memText : pal.inkMuted;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(tok, wlP.x, wlP.y);
+                ctx.restore();
+              });
             }
 
             if (filled) {
-              const bw = (sc.w - 0.06) / 2;
-              const bh = phone ? 0.44 : 0.56;
-              const bd = phone ? 0.36 : 0.46; // compact chunky tiles so K side NEVER hides V front!
+              const bw = (sc.w - 0.10) / 2;
+              const bh = phone ? 0.44 : 0.54;
+              const bd = phone ? 0.30 : 0.38; // slim chunky tiles + Euclidean sort -> ZERO K-hides-V!
               const ky = sh.topY + 0.22 * rise + bh / 2;
-              const kx = sc.x - bw / 2 - 0.018;
-              const vx = sc.x + bw / 2 + 0.018;
+              const kx = sc.x - bw / 2 - 0.025;
+              const vx = sc.x + bw / 2 + 0.025;
 
               pushItem(v3(kx, ky, sc.z), () => {
                 const bk = drawBox3D(ctx, cam, pal, {
@@ -2760,22 +2898,22 @@
               });
             }
           });
-          // Plain-language helper pill right beside the bars (not beside Q!)
+          // Plain-language helper pills cleanly clear of Q and V blocks!
           if (sub === 0) {
-            const dpP = cam.project(v3(comp.cx + (phone ? 1.2 : 1.38), qPos.y + 0.14, qPos.z));
-            lblMgr.add({ id: "s5_dot_hint", text: phone ? "sat: 1×2+1×3=5" : "sat dot: (1×2)+(1×3) = 5", x: dpP.x, y: dpP.y, size: 13, weight: 700, mono: true, color: pal.textK, pill: true, bg: pal.pillBg, border: pal.blocks.k.rim, priority: 9 });
+            const dpP = cam.project(v3(comp.cx + (phone ? 1.2 : 1.48), qPos.y + 0.42, qPos.z));
+            lblMgr.add({ id: "s5_dot_hint", text: phone ? "sat: 1×2+1×3=5" : "sat dot: (1×2)+(1×3) = 5", x: dpP.x, y: Math.max(66, dpP.y - 10), size: 13, weight: 700, mono: true, color: pal.textK, pill: true, bg: pal.pillBg, border: pal.blocks.k.base, priority: 9 });
           } else if (sub === 1) {
-            const dkP = cam.project(v3(comp.cx + (phone ? 1.2 : 1.38), qPos.y + 0.14, qPos.z));
-            lblMgr.add({ id: "s5_dk_hint", text: phone ? "d_k=2 · ÷√2" : "d_k = 2 · Kᵀ flips K · ÷ √2", x: dkP.x, y: dkP.y, size: 13, weight: 700, color: pal.textQ, pill: true, bg: pal.pillBg, border: pal.blocks.q.base, priority: 9 });
+            const dkP = cam.project(v3(comp.cx + (phone ? 0.0 : 1.38), qPos.y + (phone ? 1.0 : 0.46), qPos.z));
+            lblMgr.add({ id: "s5_dk_hint", text: phone ? "d_k=2 · ÷√2" : "Kᵀ turns K sideways · bigger d_k → ÷√2", x: dkP.x, y: Math.max(66, dkP.y - 10), size: 13, weight: 700, color: pal.textQ, pill: true, bg: pal.pillBg, border: pal.blocks.q.base, priority: 9 });
           } else if (sub === 2) {
             const sumP = cam.project(v3(comp.cx, comp.topY + 0.10, comp.cz + (phone ? 1.38 : 1.65)));
-            lblMgr.add({ id: "s5_sum_100", text: "Shares sum = 100.0%", x: sumP.x, y: sumP.y, size: 13.5, weight: 700, color: pal.memText, pill: true, bg: pal.pillBg, border: pal.shelfRim, priority: 9 });
+            lblMgr.add({ id: "s5_sum_100", text: "softmax (exp) · Shares = 100.0%", x: sumP.x, y: sumP.y, size: 13, weight: 700, color: pal.memText, pill: true, bg: pal.pillBg, border: pal.shelfRim, priority: 9 });
           } else if (sub === 3) {
+            // Exact 1-decimal percentages matching 5(c): 8.4+17.1+70.3+4.2 = 100.0% -> [2.58, 4.24]!
             const wsTxt = phone
-              ? `Σ share×V = ${fmtVec(at.output)}`
-              : at.keys.map((kt, i) => `${at.shares[i].toFixed(2)}×${fmtVec(V_VEC[kt])}`).join(" + ");
-            const wsP = cam.project(v3(comp.cx, comp.topY + 0.92, comp.cz + 1.15));
-            lblMgr.add({ id: "s5_wsum", text: wsTxt, x: wsP.x, y: Math.max(66, wsP.y), size: 13, weight: 700, mono: true, color: pal.textV, pill: true, bg: pal.pillBg, border: pal.blocks.v.base, priority: 10 });
+              ? `8.4%…+4.2% = ${fmtVec(at.output)}`
+              : at.keys.map((kt, i) => `${fmtPct(at.shares[i])}×${fmtVec(V_VEC[kt])}`).join(" + ");
+            lblMgr.add({ id: "s5_wsum", text: wsTxt, x: phone ? cw * 0.5 : Math.min(cw - 245, cam.project(v3(comp.cx, 0, 0)).x), y: phone ? 62 : 68, size: 13, weight: 700, mono: true, color: pal.textV, pill: true, bg: pal.pillBg, border: pal.blocks.v.base, priority: 10, fixed: true });
           }
 
           // 4 extruded 3D key/value towers rising smoothly to softmax heights!
@@ -2791,13 +2929,13 @@
             const isHero = tok === "sat" && sub >= 2;
             const face = sub >= 2 ? pal.blocks.v : pal.blocks.k;
 
-            // Wrap scoring beam inside pushItem so it NEVER draws behind boxes!
+            // Scoring beam attaches to bottom-front edge of Q (never slashes Q text!)
             if (sub <= 1) {
-              const arcFrom = v3(qPos.x, qPos.y, qPos.z + 0.32);
-              const arcMid = v3((qPos.x + kx) / 2, qPos.y + 0.85, (qPos.z + kZ) / 2);
-              const arcTo = v3(kx, comp.topY + towerH + 0.06, kZ - 0.15);
+              const arcFrom = v3(qPos.x, qPos.y - 0.24, qPos.z + 0.30);
+              const arcMid = v3((qPos.x + kx) / 2, comp.topY + towerH + 0.42, (qPos.z + kZ) / 2);
+              const arcTo = v3(kx, comp.topY + towerH + 0.04, kZ - 0.22);
               pushItem(arcMid, () => {
-                drawArc3D(ctx, cam, arcFrom, arcMid, arcTo, pal.blocks.q.glow, isHero ? 2.6 : 1.8, 0.65, { glow: true, dark: pal.dark, arrow: true });
+                drawArc3D(ctx, cam, arcFrom, arcMid, arcTo, pal.blocks.q.glow, isHero ? 2.5 : 1.7, 0.65, { glow: true, dark: pal.dark, arrow: true });
               });
             }
 
@@ -2899,7 +3037,7 @@
           const noCacheVal = uRedo > 0.05 ? 4 + Math.round(uRedo * 5) : 4;
           lblMgr.add({
             id: "s6_cnt_no",
-            text: phone ? `No cache: 4→${noCacheVal}` : `Without cache: ${noCacheVal} (4+5=9)`,
+            text: uRedo >= 0.95 ? (phone ? "No cache: 4+5=9" : "Without cache: 9 (4+5=9)") : `Without cache: ${noCacheVal}`,
             x: lHdr.x,
             y: Math.max(66, lHdr.y),
             size: 13,
@@ -2938,8 +3076,10 @@
                 w: 1.55, h: hOld, d: 0.46,
                 face: pal.blocks.waste,
                 alpha: 1 - uDrop * 0.35,
+                textAlpha: 0.96,
                 shadowY: comp.topY,
                 text: `redo ${tok}`,
+                textFace: "top",
                 textSize: 13,
                 faceSamples,
               });
@@ -2967,6 +3107,7 @@
                   glow: 0.48,
                   shadow: false,
                   text: `same ${tok}`,
+                  textFace: "top",
                   textSize: 13,
                   faceSamples,
                 });
@@ -2975,18 +3116,19 @@
             }
           }
 
-          // RIGHT: With cache — 4 emerald-rimmed blocks stay locked & calm!
+          // RIGHT: With cache — 4 emerald-rimmed blocks stay locked & calm (top-face text!)
           for (let i = 0; i < 4; i++) {
             const z = comp.cz - 0.95 + i * 0.68;
             const tok = PROMPT_TOKENS[i];
             pushItem(v3(rightCx, comp.topY + 0.34, z), () => {
               const bk = drawBox3D(ctx, cam, pal, {
                 cx: rightCx, cy: comp.topY + 0.34, cz: z,
-                w: 1.55, h: 0.68, d: 0.46,
+                w: 1.55, h: 0.56, d: 0.50,
                 face: pal.blocks.out,
                 glow: 0.38,
                 shadowY: comp.topY,
                 text: `keep ${tok}`,
+                textFace: "top",
                 textSize: 13,
                 faceSamples,
               });
@@ -3011,25 +3153,26 @@
           });
         }
 
-        // --- STEP 7: KV Cache Kept vs Not Kept (prompt K,V glide in with WRITE!) ---
+        // --- STEP 7: KV Cache Kept vs Not Kept (SIDE-BY-SIDE so BOTH are 100% legible!) ---
         if (step.id === "cache") {
           caption = "The KV cache is a named shelf inside GPU memory. Kept: K and V of every token, layer & head. Not kept: Q, x, scores.";
           const comp = ws.comp;
-          const keptZ = comp.cz - (phone ? 1.05 : 1.38);
-          const nkZ = comp.cz + (phone ? 0.25 : 0.16);
+          const keptX = comp.cx - (phone ? 1.15 : 1.18);
+          const nkX = comp.cx + (phone ? 1.15 : 1.18);
+          const slabZ = comp.cz - 0.35;
 
-          pushItem(v3(comp.cx, comp.topY + 0.42, keptZ), () => {
+          pushItem(v3(keptX, comp.topY + 0.56, slabZ), () => {
             const bk = drawBox3D(ctx, cam, pal, {
-              cx: comp.cx, cy: comp.topY + 0.42, cz: keptZ,
-              w: phone ? 4.35 : 4.3, h: 0.82, d: phone ? 0.90 : 0.96,
+              cx: keptX, cy: comp.topY + 0.56, cz: slabZ,
+              w: phone ? 2.12 : 2.15, h: 1.12, d: 0.95,
               face: { base: pal.shelfBody, rim: pal.shelfRim, ink: pal.ink, glow: pal.shelfRim },
               glow: 0.42,
               shadowY: comp.topY,
-              text: phone ? "KEPT: K & V (all layers)" : "KEPT: K & V (every layer & head)",
-              subText: "per request · grows · until done",
+              text: "KEPT: K & V",
+              subText: "all layers · heads",
               textMono: false,
-              textSize: phone ? 14 : 16,
-              subSize: 13.5,
+              textSize: phone ? 14 : 15.5,
+              subSize: 13,
               faceSamples,
             });
             if (bk) objects.push({ id: "s7_kept_slab", kind: "table", label: "Kept: K & V", place: "compute", inCache: false, x: stageLeft + bk.x, y: stageTop + bk.y, w: bk.w, h: bk.h });
@@ -3040,9 +3183,9 @@
             const bi = Math.min(3, Math.floor(prog(t, 97.6, 102.0) * 4));
             const fu = (prog(t, 97.6, 102.0) * 4) - bi;
             const sc = slotCenter3D(ws, bi);
-            const src = v3(comp.cx - 1.2, comp.topY + 0.65, keptZ);
+            const src = v3(keptX, comp.topY + 0.85, slabZ);
             const dst = v3(sc.x, ws.shelf.topY + 0.56, sc.z);
-            const mid = v3(lerp(src.x, dst.x, 0.5), 1.95, lerp(src.z, dst.z, 0.5));
+            const mid = v3(lerp(src.x, dst.x, 0.5), 2.05, lerp(src.z, dst.z, 0.5));
             const cur = bezier3(src, mid, dst, easeSine(fu));
             pushItem(cur, () => {
               drawTrail3D(ctx, cam, src, mid, dst, easeSine(fu), pal.bridgeWrite, pal.dark, 0.28);
@@ -3056,19 +3199,19 @@
 
           const nkU = easeOut(prog(t, 99.0, 101.0));
           if (nkU > 0.04) {
-            pushItem(v3(comp.cx, comp.topY + 0.40, nkZ), () => {
+            pushItem(v3(nkX, comp.topY + 0.56, slabZ), () => {
               const bnk = drawBox3D(ctx, cam, pal, {
-                cx: comp.cx, cy: comp.topY + 0.40, cz: nkZ,
-                w: phone ? 4.35 : 4.3, h: 0.78, d: phone ? 0.88 : 0.94,
+                cx: nkX, cy: comp.topY + 0.56, cz: slabZ,
+                w: phone ? 2.12 : 2.15, h: 1.12, d: 0.95,
                 face: pal.blocks.waste,
                 alpha: nkU,
                 glow: 0.34,
                 shadowY: comp.topY,
-                text: "not kept: Q, x, scores",
-                subText: "temporary — used once",
+                text: "not kept",
+                subText: "Q, x, scores",
                 textMono: false,
-                textSize: phone ? 14 : 16,
-                subSize: 13.5,
+                textSize: phone ? 14 : 15.5,
+                subSize: 13,
                 faceSamples,
               });
               if (bnk) objects.push({ id: "s7_notkept_slab", kind: "table", label: "Not kept: Q, x, scores", place: "compute", inCache: false, x: stageLeft + bnk.x, y: stageTop + bnk.y, w: bnk.w, h: bnk.h });
@@ -3083,6 +3226,7 @@
                 w: 1.95, h: 0.44, d: 0.44,
                 face: pal.blocks.q,
                 alpha: qFade,
+                textAlpha: nkU * 0.96,
                 shadowY: comp.topY,
                 text: "Q (not kept)",
                 textSize: 14,
@@ -3147,12 +3291,13 @@
             });
           }
 
-          // Step 1: word -> x (smoothly fades as it splits into q, k, v at lt=1.6..2.2!)
-          if (lt < 2.2) {
+          // Step 1: word -> x (cleanly drifts UP & BACK as it splits into q, k, v — zero ghost behind K:mat!)
+          if (lt < 2.15) {
             const u = easeSine(prog(lt, 0.0, 1.4));
-            const fadeOut = lt >= 1.6 ? 1 - prog(lt, 1.6, 2.2) : 1;
+            const fadeOut = lt >= 1.6 ? 1 - prog(lt, 1.6, 2.15) : 1;
+            const driftUp = lt >= 1.6 ? prog(lt, 1.6, 2.15) : 0;
             const src = v3(ws.tableSmall.cx, ws.mem.topY + 0.9, ws.tableSmall.cz);
-            const dst = v3(comp.cx - 0.1, comp.topY + 0.45, comp.cz - 0.1);
+            const dst = v3(comp.cx - 0.1, comp.topY + 0.45 + driftUp * 0.75, comp.cz - 0.1 - driftUp * 0.85);
             const mid = v3(lerp(src.x, dst.x, 0.5), 1.72, lerp(src.z, dst.z, 0.5));
             const cur = bezier3(src, mid, dst, u);
             pushItem(cur, () => {
@@ -3289,13 +3434,15 @@
         // =============================================================
 
         // Helper: draw twin glowing 3D K/V cube towers (tokens × layers × heads)
-        function drawCubeTower(originX, originZ, topY, nCols, nLayers, nHeads, cellH, cellD, faceK, faceV, labelPrefix, glowBoost = 0) {
+        function drawCubeTower(originX, originZ, topY, nCols, nLayers, nHeads, cellH, cellD, faceK, faceV, labelPrefix, glowBoost = 0, opts = {}) {
           const colW = phone ? 0.42 : 0.44;
           const gap = 0.06;
           const totalW = nCols * colW + (nCols - 1) * gap;
           const towerGap = phone ? 0.34 : 0.40;
           const startX = originX - totalW / 2;
-          for (let h = nHeads - 1; h >= 0; h--) {
+          const extraHeadAlpha = opts.extraHeadAlpha ?? 0;
+          const drawHeadSlice = (h, aSlice) => {
+            if (aSlice <= 0.02) return;
             for (let l = 0; l < nLayers; l++) {
               for (let c = 0; c < nCols; c++) {
                 const cx = startX + c * (colW + gap) + colW / 2;
@@ -3307,20 +3454,22 @@
                 pushItem(v3(cx, cy, kz), () => {
                   drawBox3D(ctx, cam, pal, {
                     cx, cy, cz: kz, w: colW, h: cellH, d: cellD,
-                    face: faceK, glow: gAmt * 0.65, shadow: l === 0, shadowY: topY,
+                    face: faceK, alpha: aSlice, glow: gAmt * 0.65 * aSlice, shadow: l === 0 && h < nHeads, shadowY: topY,
                     rimAlpha: isLast ? 0.92 : 0.55, noSheen: true,
                   });
                 });
                 pushItem(v3(cx, cy, vz), () => {
                   drawBox3D(ctx, cam, pal, {
                     cx, cy, cz: vz, w: colW, h: cellH, d: cellD,
-                    face: faceV, glow: gAmt * 0.65, shadow: l === 0, shadowY: topY,
+                    face: faceV, alpha: aSlice, glow: gAmt * 0.65 * aSlice, shadow: l === 0 && h < nHeads, shadowY: topY,
                     rimAlpha: isLast ? 0.92 : 0.55, noSheen: true,
                   });
                 });
               }
             }
-          }
+          };
+          if (extraHeadAlpha > 0.02) drawHeadSlice(nHeads, extraHeadAlpha);
+          for (let h = nHeads - 1; h >= 0; h--) drawHeadSlice(h, opts.alpha ?? 1);
           // Single representative object per tower for viewport & label audit
           const towerH = nLayers * (cellH + 0.04);
           const ktP = boxScreenBounds(cam, originX, topY + towerH / 2, originZ - towerGap - (nHeads - 1) * (cellD + 0.05) * 0.5, totalW, towerH, nHeads * (cellD + 0.05));
@@ -3406,20 +3555,26 @@
           else if (phase === 2) caption = `FP8 lever: 8-bit (1 B) halves 16-bit BF16 (2 B): ${SIZE_CALC.gqaBf16Kib} → ${SIZE_CALC.gqaFp8Kib} KiB/token.`;
           else caption = "Keys alone can be compressed further by methods such as TurboQuant (quantizing key vectors to fewer bits).";
 
-          // Smooth continuous morph (NO 2→3→2 pop!) + TurboQuant glows ONLY blue K tower!
-          const gqaShow3 = st < 8.6;
-          const nHeadsVis = gqaShow3 ? 3 : 2;
+          // Smooth continuous morph (NO 3→2 snap!) + TurboQuant glows ONLY blue K tower!
+          const gqaSliceAlpha = st >= 5.5 && st < 9.5
+            ? clamp(Math.min(easeSine(prog(st, 5.5, 6.8)), 1 - easeSine(prog(st, 8.0, 9.5))))
+            : 0;
           const fp8Morph = easeSine(prog(st, 11.5, 13.5));
           const cellHVis = lerp(phone ? 0.26 : 0.30, phone ? 0.14 : 0.16, fp8Morph);
-          // K tower highlights alone in phase 3; V tower stays calm
+          // K tower highlights alone in phase 3; V tower stays calm translucent pink (never dark black!)
           const kGlow = phase === 3 ? 0.90 : 0.36;
-          drawCubeTower(ws.mem.cx, ws.mem.cz, ws.mem.topY, 5, 4, nHeadsVis, cellHVis, 0.24, pal.blocks.k, phase === 3 ? pal.blocks.card : pal.blocks.v, "s10", kGlow);
+          drawCubeTower(
+            ws.mem.cx, ws.mem.cz, ws.mem.topY, 5, 4, 2, cellHVis, 0.24,
+            pal.blocks.k,
+            phase === 3 ? { ...pal.blocks.v, base: pal.dark ? "#59354d" : "#d99ab5" } : pal.blocks.v,
+            "s10", kGlow, { extraHeadAlpha: gqaSliceAlpha }
+          );
 
           const noteTxt = phase === 3
-            ? "Keys only: further compression (e.g. TurboQuant)"
+            ? "Keys only (e.g. TurboQuant) · V unchanged"
             : (phase === 2 ? `FP8 (1 B): ${SIZE_CALC.gqaFp8Kib} KiB/token` : (phase === 1 ? `Grouped-Query Attention: 32 Q share 8 KV (4×)` : `BF16: ${SIZE_CALC.gqaBf16Kib} KiB/token (4L×2H proxy)`));
           const pNoteTxt = phase === 3
-            ? "TurboQuant on K"
+            ? "TurboQuant on K · V kept"
             : (phase === 2 ? `FP8: ${SIZE_CALC.gqaFp8Kib} KiB/tok` : (phase === 1 ? "GQA: 4× smaller" : `BF16: ${SIZE_CALC.gqaBf16Kib} KiB`));
           const np = cam.project(v3(ws.mem.cx, ws.mem.topY + 1.65, ws.mem.cz));
           lblMgr.add({ id: "s10_note", text: phone ? pNoteTxt : noteTxt, x: np.x, y: Math.max(58, np.y - 10), size: 13, weight: 700, color: pal.memText, pill: true, bg: pal.pillBg, border: pal.shelfRim, priority: 10, fixed: true });
@@ -3434,17 +3589,18 @@
           bars.forEach((br, idx) => {
             const bx = ws.comp.cx + (idx - 1) * 1.48;
             barProportions.push({ group: "size", id: br.id, value: br.val, renderedSize: br.h });
+            const showInside = br.h >= 0.72 && !phone;
             pushItem(v3(bx, ws.comp.topY + br.h / 2, ws.comp.cz), () => {
               const b = drawBox3D(ctx, cam, pal, {
                 cx: bx, cy: ws.comp.topY + br.h / 2, cz: ws.comp.cz,
                 w: 1.18, h: br.h, d: 0.90,
                 face: br.face, glow: br.active ? 0.72 : 0.16, shadowY: ws.comp.topY,
-                text: br.h >= 0.45 ? br.lbl : undefined, subText: br.h >= 0.45 ? `${br.val} KiB` : undefined,
+                text: showInside ? br.lbl : undefined, subText: showInside ? `${br.val} KiB` : undefined,
                 textSize: 14, subSize: 13, faceSamples,
               });
               if (b) {
-                if (br.h < 0.45) {
-                  lblMgr.add({ id: `s10_lbl_${br.id}`, text: `${br.lbl}: ${br.val} KiB`, x: b.center.x, y: b.y - 16, size: 13, weight: 700, color: pal.textOut, pill: true, bg: pal.pillBg, border: pal.blocks.out.base, priority: 9 });
+                if (!showInside) {
+                  lblMgr.add({ id: `s10_lbl_${br.id}`, text: `${br.lbl}: ${br.val} KiB`, x: b.center.x, y: b.y - 16, size: 13, weight: 700, color: br.id === "mha" ? pal.textWaste : (br.id === "gqa" ? pal.textK : pal.textOut), pill: true, bg: pal.pillBg, border: br.face.base, priority: 9 });
                 }
                 objects.push({ id: `s10_bar_${br.id}`, kind: "score", label: `${br.lbl} ${br.val} KiB/token`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
               }
@@ -3513,7 +3669,7 @@
           poolSummary = { totalBlocks: PAGED.totalBlocks, usedBlocks: nTaken + otherFilled.length, freeBlocks: PAGED.totalBlocks - nTaken - otherFilled.length };
           caption = nTaken < 3
             ? `Other requests fill neighbouring slots. Request takes non-neighbouring free blocks [${taken.join(", ")}] via the Block table.`
-            : `38 tokens = 3 blocks (${PAGED.reqBlocks.join(", ")}). 0 gaps between requests; 10 free slots inside last block #9 (6/16 full).`;
+            : `38 tokens = 3 blocks (${PAGED.reqBlocks.join(", ")}). 0 gaps between requests; 10 free slots inside #9 (last block, 6/16 full).`;
 
           for (let i = 0; i < PAGED.totalBlocks; i++) {
             const bp = poolBlockPos(i);
@@ -3525,25 +3681,28 @@
                 cx: bp.cx, cy: ws.mem.topY + (isMine ? 0.36 : (isOther ? 0.22 : 0.14)), cz: bp.cz,
                 w: bp.w, h: isMine ? 0.72 : (isOther ? 0.44 : 0.28), d: bp.d,
                 face: isMine ? pal.blocks.q : (isOther ? pal.blocks.w : pal.blocks.card),
-                alpha: isMine ? 1 : (isOther ? 0.78 : 0.48),
+                alpha: isMine ? 1 : (isOther ? 0.85 : 0.65),
                 glow: isMine ? 0.72 : 0.06,
                 shadowY: ws.mem.topY,
                 text: isPartial ? (phone ? "6/16" : `#${i} (6/16)`) : (isOther ? "other" : `#${i}`),
+                textFace: "top",
+                textAlpha: 0.96,
                 textSize: 13, faceSamples,
               });
               if (b) objects.push({ id: `s12_blk_${i}`, kind: "k", label: isMine ? `Block #${i} (16 tok)` : (isOther ? `Other req block #${i}` : `Free block #${i}`), place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
             });
             if (isMine) {
-              const tblSrc = v3(ws.comp.cx - 1.2, ws.comp.topY + 0.75, ws.comp.cz - 0.5 + taken.indexOf(i) * 0.55);
-              const dst = v3(bp.cx, ws.mem.topY + 0.76, bp.cz);
-              const midA = v3(0, 2.25, lerp(tblSrc.z, dst.z, 0.5));
+              // Arc attaches to LEFT edge of Block table card, curves cleanly over blocks (never slashes text!)
+              const tblSrc = v3(ws.comp.cx - 2.12, ws.comp.topY + 0.78, ws.comp.cz - 0.35 + taken.indexOf(i) * 0.35);
+              const dst = v3(bp.cx, ws.mem.topY + 0.76, bp.cz - 0.18);
+              const midA = v3(0, 2.55, lerp(tblSrc.z, dst.z, 0.5));
               pushItem(midA, () => {
-                drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.1, 0.78, { glow: true, dark: pal.dark });
+                drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.1, 0.76, { glow: true, dark: pal.dark });
               });
             }
           }
 
-          // Block table monolith (BIG crisp text + high-contrast pill!)
+          // Block table monolith (BIG crisp text + unambiguous wording!)
           const tp = v3(ws.comp.cx, ws.comp.topY + 0.54, ws.comp.cz);
           pushItem(tp, () => {
             const b = drawBox3D(ctx, cam, pal, {
@@ -3551,7 +3710,7 @@
               w: phone ? 4.3 : 4.25, h: 1.04, d: 1.25,
               face: pal.blocks.card, glow: 0.50, shadowY: ws.comp.topY,
               text: `Block table: [${taken.join(", ")}]`,
-              subText: nTaken === 3 ? "0 gaps between reqs · 10 free" : `${nTaken} of 3 blocks allocated`,
+              subText: nTaken === 3 ? "10 free slots inside #9" : `${nTaken} of 3 blocks allocated`,
               textSize: phone ? 16 : 19, subSize: phone ? 13 : 14, faceSamples,
             });
             if (b) objects.push({ id: "s12_table", kind: "table", label: `Block table [${taken.join(", ")}]`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
@@ -3581,22 +3740,34 @@
           for (const [req, blks] of Object.entries(ph.requests)) {
             for (const bi of blks) ownerOf[bi] = req;
           }
-          const transU = easeSine(prog(st % 4.5, 0.0, 0.65));
+          const phaseStarts = [0.0, 4.5, 9.0, 12.2];
+          const phaseT = st - phaseStarts[pIdx];
+          const transU = easeSine(prog(phaseT, 0.0, 0.65));
           for (let i = 0; i < PAGED.totalBlocks; i++) {
             const bp = poolBlockPos(i);
             const ow = ownerOf[i];
-            const hCur = ow ? lerp(0.28, 0.48, pIdx === 0 ? 1 : transU) : 0.28;
+            const prevOw = pIdx > 0 ? Object.entries(BATCH_PHASES[pIdx - 1].requests).find(([, arr]) => arr.includes(i))?.[0] : ow;
+            const changed = ow !== prevOw;
+            const hCur = ow ? (changed ? lerp(0.26, 0.48, transU) : 0.48) : (changed ? lerp(0.48, 0.26, transU) : 0.26);
             pushItem(v3(bp.cx, ws.mem.topY + hCur / 2, bp.cz), () => {
               const b = drawBox3D(ctx, cam, pal, {
                 cx: bp.cx, cy: ws.mem.topY + hCur / 2, cz: bp.cz,
                 w: bp.w, h: hCur, d: bp.d,
                 face: ow ? ownerColor[ow] : pal.blocks.card,
-                alpha: ow ? 1 : 0.48, glow: ow ? 0.48 : 0.04, shadowY: ws.mem.topY,
-                text: ow ? `${ow}` : "free", textSize: 14, faceSamples,
+                alpha: ow ? 1 : 0.65, glow: ow ? 0.48 : 0.04, shadowY: ws.mem.topY,
+                text: ow ? `${ow}` : "free", textFace: "top", textAlpha: 0.96, textSize: 14, faceSamples,
               });
               if (b) objects.push({ id: `s13_blk_${i}`, kind: "k", label: ow ? `Block #${i} (${ow})` : `Free block #${i}`, place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
             });
           }
+          // Compact user color legend above the pool
+          const legP = cam.project(v3(ws.mem.cx, ws.mem.topY + 1.25, ws.mem.cz - 1.95));
+          lblMgr.add({
+            id: "s13_legend",
+            text: phone ? "A:gold B:blue C:pink D:green E:red" : "Users: A (gold) · B (blue) · C (pink) · D (green) · E (red)",
+            x: phone ? cw * 0.5 : legP.x, y: Math.max(58, phone ? 56 : legP.y), size: 13, weight: 700,
+            color: pal.ink, pill: true, bg: pal.pillBg, border: pal.pillBorder, priority: 9, fixed: true,
+          });
 
           const cp = v3(ws.comp.cx, ws.comp.topY + 0.54, ws.comp.cz);
           pushItem(cp, () => {
@@ -3617,7 +3788,7 @@
         if (step.id === "prefix") {
           sharedBlocks = PREFIX.sharedBlocks.slice();
           poolSummary = { totalBlocks: PAGED.totalBlocks, usedBlocks: PREFIX.physicalUsed, freeBlocks: PAGED.totalBlocks - PREFIX.physicalUsed };
-          caption = `Prefix caching: A and B share "System prompt: You are…" in blocks #0 & #1 (${PREFIX.physicalUsed} used, ${PREFIX.savedBlocks} saved). Response caching skips the model; API prompt caching reuses KV blocks.`;
+          caption = `Prefix caching: A and B share "System prompt: You are…" in #0 & #1 (${PREFIX.physicalUsed} used, ${PREFIX.savedBlocks} saved; #2, #4, #5 reserved/free). Response caching skips the model; API prompt caching reuses KV blocks.`;
 
           for (let i = 0; i < PAGED.totalBlocks; i++) {
             const bp = poolBlockPos(i);
@@ -3630,18 +3801,19 @@
                 cx: bp.cx, cy: ws.mem.topY + (active ? 0.38 : 0.14), cz: bp.cz,
                 w: bp.w, h: active ? 0.76 : 0.28, d: bp.d,
                 face: isShared ? pal.blocks.out : (isA ? pal.blocks.q : (isB ? pal.blocks.k : pal.blocks.card)),
-                alpha: active ? 1 : 0.42, glow: isShared ? 0.85 : (active ? 0.50 : 0.04), shadowY: ws.mem.topY,
+                alpha: active ? 1 : 0.65, glow: isShared ? 0.85 : (active ? 0.50 : 0.04), shadowY: ws.mem.topY,
                 text: isShared ? (phone ? "A·B" : `A+B #${i}`) : (isA ? `A #${i}` : (isB ? `B #${i}` : "free")),
-                textSize: 13, faceSamples,
+                textFace: "top", textAlpha: 0.96, textSize: 13, faceSamples,
               });
               if (b) objects.push({ id: `s14_blk_${i}`, kind: "k", label: isShared ? `Shared block #${i}` : (active ? `Block #${i}` : `Free block #${i}`), place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
             });
             if (isShared) {
-              const aFrom = v3(ws.comp.cx - 1.2, ws.comp.topY + 0.82, ws.comp.cz - 0.55);
-              const bFrom = v3(ws.comp.cx - 1.2, ws.comp.topY + 0.35, ws.comp.cz + 0.55);
-              const dst = v3(bp.cx, ws.mem.topY + 0.80, bp.cz);
-              const midA = v3(0, 2.25, -0.7);
-              const midB = v3(0, 1.85, 0.2);
+              // Attach to LEFT edges of Req A/B cards, arching cleanly over top of #0/#1 (never slashing text!)
+              const aFrom = v3(ws.comp.cx - 2.02, ws.comp.topY + 0.88, ws.comp.cz - 0.82);
+              const bFrom = v3(ws.comp.cx - 2.02, ws.comp.topY + 0.36, ws.comp.cz + 0.68);
+              const dst = v3(bp.cx, ws.mem.topY + 0.80, bp.cz - 0.24);
+              const midA = v3(0, 2.55, -0.95);
+              const midB = v3(0, 2.25, 0.10);
               pushItem(midA, () => drawArc3D(ctx, cam, aFrom, midA, dst, pal.blocks.q.glow, 2.0, 0.76, { glow: true, dark: pal.dark }));
               pushItem(midB, () => drawArc3D(ctx, cam, bFrom, midB, dst, pal.blocks.k.glow, 2.0, 0.76, { glow: true, dark: pal.dark }));
             }
@@ -3684,23 +3856,34 @@
             ? "GPU 1 runs prefill on the prompt in parallel and builds the KV cache."
             : (st < 8.4 ? "GPU 1 ships the KV cache over the link to GPU 2 — no contention!" : "GPU 2 decodes word-by-word with the received K & V while GPU 1 starts the next prompt.");
 
-          // GPU 1 cube tower (Prefill — pulses again for next prompt at st >= 9.2!)
+          // GPU 1 cube tower + incoming "prompt 2" block sliding in at st >= 9.2!
           drawCubeTower(ws.mem.cx, ws.mem.cz, ws.mem.topY, 4, 3, 2, 0.24, 0.24, pal.blocks.k, pal.blocks.v, "s15_g1", st < 4.4 || st >= 9.2 ? 0.72 : 0.24);
           if (st >= 9.2) {
+            const p2U = easeSine(prog(st, 9.2, 10.6));
+            const p2X = lerp(ws.mem.cx - 2.1, ws.mem.cx - 0.6, p2U);
+            const p2Pos = v3(p2X, ws.mem.topY + 0.26, ws.mem.cz + 1.15);
+            pushItem(p2Pos, () => {
+              const bp2 = drawBox3D(ctx, cam, pal, {
+                cx: p2Pos.x, cy: p2Pos.y, cz: p2Pos.z, w: 1.55, h: 0.42, d: 0.48,
+                face: pal.blocks.q, glow: 0.65, shadowY: ws.mem.topY, text: "prompt 2", textSize: 13, faceSamples,
+              });
+              if (bp2) objects.push({ id: "s15_prompt2", kind: "token", label: "next prompt 2", place: "memory", x: stageLeft + bp2.x, y: stageTop + bp2.y, w: bp2.w, h: bp2.h });
+            });
             const npP = cam.project(v3(ws.mem.cx, ws.mem.topY + 1.45, ws.mem.cz));
             lblMgr.add({ id: "s15_next_prompt", text: "GPU 1: next prompt!", x: npP.x, y: Math.max(58, npP.y), size: 13, weight: 700, color: pal.memText, pill: true, bg: pal.pillBg, border: pal.memRim, priority: 10 });
           }
 
-          // GPU 2 cube tower (Decode — PRESERVES K=blue, V=pink!)
+          // GPU 2 cube tower smoothly RISES as shipment docks (NO single-frame pop!)
+          const decRise = st >= 8.4 ? easeOutCubic(prog(st, 8.4, 9.4)) : 0;
           if (decCols > 0) {
-            drawCubeTower(ws.comp.cx, ws.comp.cz, ws.comp.topY, decCols, 3, 2, 0.24, 0.24, pal.blocks.k, pal.blocks.v, "s15_g2", 0.62);
+            drawCubeTower(ws.comp.cx, ws.comp.cz, ws.comp.topY, decCols, 3, 2, 0.24 * decRise, 0.24, pal.blocks.k, pal.blocks.v, "s15_g2", 0.62);
           } else {
-            const waitFade = st >= 7.6 ? 1 - prog(st, 7.6, 8.4) : 0.78;
+            const waitFade = st >= 7.6 ? lerp(0.94, 0.0, prog(st, 7.6, 8.4)) : 0.94;
             const pEmpty = v3(ws.comp.cx, ws.comp.topY + 0.42, ws.comp.cz);
             pushItem(pEmpty, () => {
               const bw = drawBox3D(ctx, cam, pal, {
                 cx: pEmpty.x, cy: pEmpty.y, cz: pEmpty.z, w: 3.4, h: 0.72, d: 1.4,
-                face: pal.blocks.card, alpha: waitFade, shadowY: ws.comp.topY,
+                face: pal.blocks.card, rimColor: pal.compRim, glow: 0.28, alpha: waitFade, shadowY: ws.comp.topY,
                 text: "Waiting for KV cache…", textSize: 14, faceSamples,
               });
               if (bw && waitFade > 0.1) objects.push({ id: "s15_waiting", kind: "table", label: "GPU 2 waiting for KV cache", place: "compute", x: stageLeft + bw.x, y: stageTop + bw.y, w: bw.w, h: bw.h });
@@ -3807,12 +3990,13 @@
           // End card: glowing full-loop circuit uniting BOTH 3D platforms into one big picture!
           if (endCard) {
             const eu = easeSine(prog(t, 249.0, 250.8));
-            const mW = v3(ws.wSmall.W_V.cx, ws.mem.topY + 1.05, ws.wSmall.W_V.cz);
-            const cTop = v3(comp.cx - 0.6, comp.topY + 2.25, comp.cz - 0.4);
-            const mShelf = v3(ws.shelf.cx + 1.2, ws.shelf.topY + 0.95, ws.shelf.cz);
-            pushItem(v3(0, 2.75, -1.1), () => drawArc3D(ctx, cam, mW, v3(0, 2.75, -1.1), cTop, pal.blocks.q.glow, 2.6, 0.85 * eu, { glow: true, dark: pal.dark }));
-            pushItem(v3(0, 1.95, 0.6), () => drawArc3D(ctx, cam, cTop, v3(0, 1.95, 0.6), mShelf, pal.bridgeWrite, 2.6, 0.85 * eu, { glow: true, dark: pal.dark }));
-            pushItem(v3(0, 2.95, 1.2), () => drawArc3D(ctx, cam, mShelf, v3(0, 2.95, 1.2), v3(comp.cx, comp.topY + 1.2, comp.cz + 0.8), pal.bridgeReadK, 2.6, 0.85 * eu, { glow: true, dark: pal.dark }));
+            const mW = v3(ws.wSmall.W_V.cx, ws.mem.topY + 0.90, ws.wSmall.W_V.cz);
+            const cTop = v3(comp.cx - 0.6, comp.topY + 2.38, comp.cz - 1.25);
+            const mShelf = v3(ws.shelf.cx + 1.2, ws.shelf.topY + 0.95, ws.shelf.cz - 0.5);
+            // Loop high ABOVE No cache 15 so zero arcs slash across its front face!
+            pushItem(v3(0, 3.35, -1.3), () => drawArc3D(ctx, cam, mW, v3(0, 3.35, -1.3), cTop, pal.blocks.q.glow, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
+            pushItem(v3(0, 2.75, -0.1), () => drawArc3D(ctx, cam, cTop, v3(0, 2.75, -0.1), mShelf, pal.bridgeWrite, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
+            pushItem(v3(0, 3.55, 0.6), () => drawArc3D(ctx, cam, mShelf, v3(0, 3.55, 0.6), v3(comp.cx + 1.15, comp.topY + 1.05, comp.cz - 1.25), pal.bridgeReadK, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
 
             const bp = cam.project(v3(0, 2.85, -0.35));
             lblMgr.add({
@@ -3833,12 +4017,34 @@
           }
         }
 
-        // Depth-sort ALL 3D objects back-to-front and render!
+        // Depth-sort ALL 3D objects back-to-front by EUCLIDEAN distance and render!
         drawList.sort((a, b) => b.z - a.z);
         for (const item of drawList) item.fn();
+        // Overlay pass (shelf-lip token word tags — guaranteed ABOVE shelf tray!)
+        for (const fn of overlayFns) fn();
 
-        // Resolve & paint all screen-space labels with ZERO overlap (avoiding raw shelf-lip tags too!)
-        lblMgr.resolve(cw, ch, avoidRects);
+        // Smooth 0.8s studio dissolve across Act I <-> Act II transitions (no hard single-frame cut!)
+        const d134 = t >= 133.6 && t <= 134.4 ? Math.sin(Math.PI * prog(t, 133.6, 134.4)) : 0;
+        const d242 = t >= 241.6 && t <= 242.4 ? Math.sin(Math.PI * prog(t, 241.6, 242.4)) : 0;
+        const dissolve = Math.max(d134, d242);
+        if (dissolve > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = dissolve * 0.90;
+          ctx.fillStyle = pal.bgMid;
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.restore();
+        }
+
+        // Repel pills from raw shelf-lip tags AND visible weight/table objects on Act I/Recap!
+        const labelBoxesAvoid = avoidRects.slice();
+        if (step.id === "cache" || step.id === "loop" || step.id === "payoff") {
+          for (const ob of objects) {
+            if (ob.id.startsWith("weight_") || ob.id === "mem_token_table") {
+              labelBoxesAvoid.push({ x: ob.x - stageLeft, y: ob.y - stageTop, w: ob.w, h: ob.h });
+            }
+          }
+        }
+        lblMgr.resolve(cw, ch, labelBoxesAvoid);
         lblMgr.draw(ctx);
 
         ctx.restore();
@@ -3879,6 +4085,7 @@
           faceSamples,
           barProportions,
           displayShares,
+          shelfLabels,
           objects,
           cacheSlots: cacheSlots.slice(),
           sharedBlocks,
@@ -3985,6 +4192,7 @@
             faceSamples: lastState.faceSamples || [],
             barProportions: lastState.barProportions || [],
             displayShares: lastState.displayShares || null,
+            shelfLabels: lastState.shelfLabels || [],
             objects: lastState.objects,
             cacheSlots: lastState.cacheSlots,
             sharedBlocks: lastState.sharedBlocks || [],

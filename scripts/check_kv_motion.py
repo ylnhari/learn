@@ -83,7 +83,7 @@ REQUIRED_TEXTS_BY_STEP = {
     "prefill": ["prefill", "decode", "reading"],
     "size": ["128 kib", "512 kib", "64 kib", "gqa", "fp8", "turboquant"],
     "budget": ["example", "weights", "working", "kv pool", "16", "2", "6", "24", "49,152"],
-    "paged": ["block table", "16", "0", "4", "9", "between requests", "10 free"],
+    "paged": ["block table", "16", "0", "4", "9", "between requests", "10 free", "10 free slots inside #9"],
     "batch": ["continuous", "preempt", "12"],
     "prefix": ["prefix", "response", "prompt caching", "4", "2"],
     "disagg": ["gpu 1", "gpu 2", "prefill", "decode", "ship kv"],
@@ -120,18 +120,24 @@ def rel_lum(rgb: tuple[float, float, float]) -> float:
     return 0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2])
 
 
-def contrast_ratio(fg_str: str | None, bg_str: str | None, fallback_bg: tuple[float, float, float]) -> float | None:
+def contrast_ratio(
+    fg_str: str | None,
+    bg_str: str | None,
+    fallback_bg: tuple[float, float, float],
+    bg_alpha: float = 1.0,
+    fg_alpha: float = 1.0,
+) -> float | None:
     fg = parse_color(fg_str)
     bg = parse_color(bg_str)
     if fg is None or bg is None:
         return None
-    ba = bg[3]
+    ba = bg[3] * max(0.0, min(1.0, bg_alpha))
     bg_rgb = (
         bg[0] * ba + fallback_bg[0] * (1 - ba),
         bg[1] * ba + fallback_bg[1] * (1 - ba),
         bg[2] * ba + fallback_bg[2] * (1 - ba),
     )
-    fa = fg[3]
+    fa = fg[3] * max(0.0, min(1.0, fg_alpha))
     fg_rgb = (
         fg[0] * fa + bg_rgb[0] * (1 - fa),
         fg[1] * fa + bg_rgb[1] * (1 - fa),
@@ -154,6 +160,19 @@ def static_lint_source(html: str, errors: list[str]) -> None:
             line = body[line_start:m.start()]
             if "pushItem(" not in line and "pushItem(" not in ctx_prev:
                 errors.append(f"static: drawArc3D outside pushItem near: {line.strip()[:60]}")
+        # pushItem must sort by squared Euclidean distance (not camera-plane Z dot product)
+        m_push = re.search(r"const pushItem = \(worldPos, fn\) => \{.*?\n\s*\};", body, re.DOTALL)
+        if not m_push or "dx * dx + dy * dy + dz * dz" not in m_push.group(0):
+            errors.append("static: pushItem must sort by squared Euclidean distance (dx*dx + dy*dy + dz*dz)")
+        elif "v3Dot" in m_push.group(0):
+            errors.append("static: pushItem must not sort by v3Dot(d, cam.forward)")
+        # Shelf-lip word labels must render inside overlayFns after drawList.sort(...)
+        idx_sort = body.find("drawList.sort(")
+        idx_overlay_run = body.find("for (const fn of overlayFns) fn();")
+        if idx_sort < 0 or idx_overlay_run < 0 or idx_overlay_run < idx_sort:
+            errors.append("static: overlayFns must execute after drawList.sort(...) so shelf word tags stay visible")
+        if "overlayFns.push(" not in body or "shelfLabels.push(" not in body:
+            errors.append("static: shelf-lip word tags must be pushed into overlayFns and exported in shelfLabels")
     # No literal canvas font size < 13px
     for m in re.finditer(r"ctx\.font\s*=\s*[`'\"][^`'\"]*?\b(\d+(?:\.\d+)?)px", html):
         sz = float(m.group(1))
@@ -424,6 +443,30 @@ def main() -> int:
                     ctx = browser.new_context(viewport={"width": vw, "height": vh})
                     try:
                         page = ctx.new_page()
+                        # Runtime ctx.font spy to verify every rendered canvas string is >= 13px
+                        page.add_init_script(
+                            """(() => {
+                                window.__minCanvasFont = Infinity;
+                                window.__minCanvasFontInfo = "";
+                                const orig = CanvasRenderingContext2D.prototype.fillText;
+                                CanvasRenderingContext2D.prototype.fillText = function (text, x, y, maxWidth) {
+                                    const s = String(text ?? "").trim();
+                                    if (s.length > 0) {
+                                        const m = String(this.font || "").match(/(\\d+(?:\\.\\d+)?)px/);
+                                        if (m) {
+                                            const sz = parseFloat(m[1]);
+                                            if (sz < window.__minCanvasFont) {
+                                                window.__minCanvasFont = sz;
+                                                window.__minCanvasFontInfo = `${sz}px '${s.slice(0, 24)}'`;
+                                            }
+                                        }
+                                    }
+                                    return maxWidth === undefined
+                                        ? orig.call(this, text, x, y)
+                                        : orig.call(this, text, x, y, maxWidth);
+                                };
+                            })();"""
+                        )
                         console_errors: list[str] = []
                         page.on(
                             "console",
@@ -580,6 +623,64 @@ def main() -> int:
                                             f"'{lboxes[i]['text']}' vs '{lboxes[j]['text']}'"
                                         )
 
+                            # Shelf-lip word labels must exist for all 6 slots once cache is visible
+                            if sid in ("cache", "loop", "payoff") and c_len >= 4 and ts >= 98.0:
+                                sls = st.get("shelfLabels", [])
+                                if len(sls) < 6:
+                                    errors.append(f"{tag}: expected 6 shelfLabels, got {len(sls)}")
+                                else:
+                                    for sl in sls:
+                                        si = int(sl.get("slotIndex", -1))
+                                        if 0 <= si < len(TOKENS) and sl.get("text") != TOKENS[si]:
+                                            errors.append(f"{tag}: shelfLabel slot {si}='{sl.get('text')}' != '{TOKENS[si]}'")
+
+                            # Pill-vs-object overlap guards for key collision hotspots
+                            objs_by_id = {o["id"]: o for o in st.get("objects", [])}
+                            lb_by_id = {lb.get("id"): lb for lb in lboxes}
+                            if sid in ("cache", "loop", "payoff") and "kv_shelf_lbl" in lb_by_id:
+                                sh_lb = lb_by_id["kv_shelf_lbl"]
+                                for oid in ("weight_W_Q", "weight_W_K", "weight_W_V", "mem_token_table"):
+                                    if oid in objs_by_id:
+                                        ov = rect_overlap_area(sh_lb, objs_by_id[oid])
+                                        if ov > 4.0:
+                                            errors.append(f"{tag}: kv_shelf_lbl overlaps {oid} ({ov:.1f}px^2)")
+                            if sid == "attention":
+                                for pid in ("s5_wsum", "s5_dot_hint", "s5_dk_hint"):
+                                    if pid in lb_by_id:
+                                        plb = lb_by_id[pid]
+                                        for oid, ob in objs_by_id.items():
+                                            if oid == "s5_q_on" or oid.startswith("s5_k_"):
+                                                ov = rect_overlap_area(plb, ob)
+                                                if ov > 4.0:
+                                                    errors.append(f"{tag}: pill {pid} overlaps {oid} ({ov:.1f}px^2)")
+
+                            # Desktop right-deck label accuracy in Steps 11–14
+                            if vw >= 1200 and sid in ("budget", "paged", "batch", "prefix") and "zone_comp" in lb_by_id:
+                                zc_txt = lb_by_id["zone_comp"]["text"].lower()
+                                if "serving engine" not in zc_txt or "gpu compute" in zc_txt:
+                                    errors.append(f"{tag}: zone_comp should say 'Serving engine' (got '{lb_by_id['zone_comp']['text']}')")
+
+                            # Step 6 s6_cnt_no must not display '(4+5=9)' before count reaches 9
+                            if sid == "waste" and "s6_cnt_no" in lb_by_id:
+                                cnt_txt = lb_by_id["s6_cnt_no"]["text"]
+                                if "(4+5=9)" in cnt_txt:
+                                    m_num = re.search(r"(\d+)\s*\(4\+5=9\)", cnt_txt)
+                                    if m_num and int(m_num.group(1)) != 9:
+                                        errors.append(f"{tag}: s6_cnt_no shows mismatch '{cnt_txt}'")
+
+                            # Step 5 weighted-sum arithmetic consistency (percentages sum to 100.0% & match [2.58, 4.24])
+                            if vw >= 1200 and sid == "attention" and "s5_wsum" in lb_by_id:
+                                ws_txt = lb_by_id["s5_wsum"]["text"]
+                                terms = re.findall(r"(\d+(?:\.\d+)?)%\s*×\s*\[\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\]", ws_txt)
+                                if len(terms) == 4:
+                                    pct_sum = sum(float(p) for p, _, _ in terms)
+                                    out_x = sum((float(p) / 100.0) * float(vx) for p, vx, _ in terms)
+                                    out_y = sum((float(p) / 100.0) * float(vy) for p, _, vy in terms)
+                                    if abs(pct_sum - 100.0) > 0.15:
+                                        errors.append(f"{tag}: s5_wsum pct sum {pct_sum:.2f}% != 100.0% ('{ws_txt}')")
+                                    if abs(out_x - 2.58) > 0.03 or abs(out_y - 4.24) > 0.03:
+                                        errors.append(f"{tag}: s5_wsum yields [{out_x:.2f}, {out_y:.2f}] != [2.58, 4.24]")
+
                             t += SAMPLE_DT
 
                         # Verify required texts appeared in the right parts
@@ -592,6 +693,8 @@ def main() -> int:
                             errors.append(f"{vw}x{vh} step 'size': avoid acronym 'MHA'; use plain words")
                         if "no gaps wasted" in " || ".join(seen_text_by_step.get("paged", set())):
                             errors.append(f"{vw}x{vh} step 'paged': distinguish external gaps vs internal block slack")
+                        if "· 10 free" in " || ".join(seen_text_by_step.get("paged", set())):
+                            errors.append(f"{vw}x{vh} step 'paged': avoid ambiguous '· 10 free'; specify '10 free slots inside #9'")
                         for oid, times in qkv_seen_times.items():
                             if not times or (max(times) - min(times)) < 2.0:
                                 errors.append(f"{vw}x{vh} qkv: {oid} hold too short ({times[:2]}..{times[-2:]})")
@@ -600,35 +703,58 @@ def main() -> int:
                         if 4 not in cache_growth_seen or 5 not in cache_growth_seen or 6 not in cache_growth_seen:
                             errors.append(f"{vw}x{vh}: expected KV cache progression through 4,5,6; got {cache_growth_seen}")
 
-                        # Theme toggle + WCAG >= 4.5:1 pill & 3D block face contrast check in BOTH themes
+                        # Theme toggle + WCAG >= 4.5:1 pill & 3D block face contrast check across ALL 16 steps in BOTH themes
                         check_theme_switch(page, errors, f"{vw}x{vh}")
-                        if vw == 1280:
+                        if vw in (1280, 375):
                             orig_t = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+                            contrast_times = (
+                                (5.0, 15.0, 28.5, 55.0, 61.0, 67.0, 73.0, 80.5, 93.0, 106.5, 118.0, 144.5, 160.5, 165.5, 176.5, 193.0, 211.0, 223.0, 230.5, 237.5, 253.5)
+                                if vw == 1280
+                                else (80.5, 106.5, 165.5, 193.0, 230.5)
+                            )
                             try:
                                 for mode, fb_bg in (("dark", (5.0, 8.0, 18.0)), ("light", (237.0, 241.0, 248.0))):
                                     page.evaluate("(m) => document.documentElement.setAttribute('data-theme', m)", mode)
-                                    for sample_t in (28.5, 80.5, 93.0, 106.5, 118.0, 160.5, 176.5, 193.0, 211.0, 223.0, 253.5):
+                                    for sample_t in contrast_times:
                                         st_c = page.evaluate("(x) => window.kvTest.seek(x)", sample_t)
                                         for lb in st_c.get("labelBoxes", []):
                                             if lb.get("pill") and lb.get("bg"):
                                                 cr = contrast_ratio(lb.get("color"), lb.get("bg"), fb_bg)
                                                 if cr is not None and cr < 4.5:
-                                                    errors.append(f"{mode} t={sample_t:.1f}s pill '{lb['text']}' contrast {cr:.2f}:1 < 4.5:1")
+                                                    errors.append(f"{vw}x{vh} {mode} t={sample_t:.1f}s pill '{lb['text']}' contrast {cr:.2f}:1 < 4.5:1")
                                         for fs in st_c.get("faceSamples", []):
-                                            cr = contrast_ratio(fs.get("color"), fs.get("bg"), fb_bg)
+                                            cr = contrast_ratio(
+                                                fs.get("color"),
+                                                fs.get("bg"),
+                                                fb_bg,
+                                                bg_alpha=float(fs.get("bgAlpha", 1.0)),
+                                                fg_alpha=float(fs.get("fgAlpha", 1.0)),
+                                            )
                                             if cr is not None and cr < 4.5:
-                                                errors.append(f"{mode} t={sample_t:.1f}s face '{fs['text']}' contrast {cr:.2f}:1 < 4.5:1")
+                                                errors.append(f"{vw}x{vh} {mode} t={sample_t:.1f}s face '{fs['text']}' contrast {cr:.2f}:1 < 4.5:1")
                             finally:
                                 page.evaluate("(v) => v === null ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', v)", orig_t)
 
-                        # Phone minimum font size >= 13px
+                        # Phone minimum font size >= 13px (DOM + runtime ctx.font spy!)
                         if vw in (390, 375):
                             page.evaluate("(x) => window.kvTest.seek(x)", 70.0)
                             check_phone_min_font(page, errors, f"{vw}x{vh}")
+                            min_cf = page.evaluate("() => ({ sz: window.__minCanvasFont, info: window.__minCanvasFontInfo })")
+                            if min_cf and float(min_cf["sz"]) < 12.9:
+                                errors.append(f"{vw}x{vh}: runtime canvas ctx.font below 13px -> {min_cf['info']}")
 
                         # Smoothness check (1/30 s intervals on key motion & transition windows at 1280x720)
                         if vw == 1280:
-                            windows = [(10.5, 17.5), (20.2, 47.9), (110.0, 134.0), (133.5, 135.0), (232.0, 237.0), (241.5, 243.0)]
+                            windows = [
+                                (10.5, 17.5),
+                                (20.2, 47.9),
+                                (110.0, 134.0),
+                                (133.5, 135.0),
+                                (148.0, 168.0),
+                                (198.0, 214.0),
+                                (228.0, 242.0),
+                                (241.5, 243.0),
+                            ]
                             for w0, w1 in windows:
                                 prev_pos: dict[str, tuple[float, float]] = {}
                                 wt = w0
@@ -713,7 +839,7 @@ def main() -> int:
             print(f"  ... and {len(errors) - 30} more", file=sys.stderr)
         return 1
 
-    print("PASS: explainers/kv-cache/motion.html passed all checks (1280x720, 1920x1080, 390x844, reduced motion).")
+    print("PASS: explainers/kv-cache/motion.html passed all checks (1280x720, 1920x1080, 390x844, 375x812, reduced motion).")
     return 0
 
 
