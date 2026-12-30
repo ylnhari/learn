@@ -379,6 +379,32 @@ def point_in_poly(px: float, py: float, poly: list[dict]) -> bool:
     return inside
 
 
+def seg_intersects_rect(p0: dict, p1: dict, rect: dict) -> bool:
+    x0, y0 = float(p0["x"]), float(p0["y"])
+    x1, y1 = float(p1["x"]), float(p1["y"])
+    dx, dy = x1 - x0, y1 - y0
+    rmin_x, rmin_y = float(rect["x"]), float(rect["y"])
+    rmax_x, rmax_y = rmin_x + float(rect["w"]), rmin_y + float(rect["h"])
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x0 - rmin_x), (dx, rmax_x - x0), (-dy, y0 - rmin_y), (dy, rmax_y - y0)):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return False
+        else:
+            r = q / p
+            if p < 0:
+                if r > t1:
+                    return False
+                if r > t0:
+                    t0 = r
+            else:
+                if r < t0:
+                    return False
+                if r < t1:
+                    t1 = r
+    return t0 <= t1
+
+
 def check_theme_switch(page, errors: list[str], label: str) -> None:
     orig = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
     try:
@@ -730,6 +756,35 @@ def main() -> int:
                                                 hit = True
                                                 break
                                         if hit:
+                                            break
+
+                            # (h) Step 12 (paged): arcs from block table must never cross any block label text
+                            if sid == "paged":
+                                arcs = st.get("arcPaths", [])
+                                for blk in st.get("step6Boxes", []):
+                                    if not blk.get("hasText"):
+                                        continue
+                                    tw = float(blk.get("textW", 0.0))
+                                    th = float(blk.get("textH", 13.0))
+                                    if tw <= 0.0:
+                                        continue
+                                    pad = 2.0
+                                    trect = {
+                                        "x": float(blk["anchorX"]) - tw * 0.5 - pad,
+                                        "y": float(blk["anchorY"]) - th * 0.5 - pad,
+                                        "w": tw + pad * 2.0,
+                                        "h": th + pad * 2.0,
+                                    }
+                                    hit_arc = False
+                                    for ai, pts in enumerate(arcs):
+                                        for pi in range(len(pts) - 1):
+                                            if seg_intersects_rect(pts[pi], pts[pi + 1], trect):
+                                                errors.append(
+                                                    f"{tag}: paged arc #{ai} crosses label text of '{blk.get('id')}'"
+                                                )
+                                                hit_arc = True
+                                                break
+                                        if hit_arc:
                                             break
 
                             # Pill-vs-object overlap guards for key collision hotspots

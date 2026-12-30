@@ -1258,7 +1258,8 @@
           } else {
             ctx.fillText(spec.text, ax, ay + 0.5, faceW);
           }
-          textAnchorOut = { x: ax, y: ay };
+          const textW = Math.min(faceW, ctx.measureText(spec.text).width);
+          textAnchorOut = { x: ax, y: ay, w: textW, h: fs };
           ctx.globalAlpha = alpha;
           if (spec.faceSamples && textFaceDecision) {
             spec.faceSamples.push({
@@ -1356,6 +1357,8 @@
       }
 
       // 3D glowing arc path with optional animated comet trail & arrowhead
+      let activeArcPaths = null;
+      let activeArcOffset = { x: 0, y: 0 };
       function drawArc3D(ctx, cam, p0, p1, p2, color, width, alpha, opts = {}) {
         if (alpha <= 0.02) return;
         const segs = opts.segs ?? 26;
@@ -1367,6 +1370,12 @@
         for (let i = 0; i <= segs; i++) {
           const u = lerp(tStart, tEnd, i / segs);
           pts.push(cam.project(bezier3(p0, p1, p2, u)));
+        }
+        if (activeArcPaths) {
+          activeArcPaths.push(pts.map((p) => ({
+            x: Math.round((activeArcOffset.x + p.x) * 10) / 10,
+            y: Math.round((activeArcOffset.y + p.y) * 10) / 10,
+          })));
         }
 
         ctx.save();
@@ -2047,6 +2056,9 @@
         const faceSamples = [];
         const faceRowSamples = [];
         const step6Boxes = [];
+        const arcPaths = [];
+        activeArcPaths = arcPaths;
+        activeArcOffset = { x: stageLeft, y: stageTop };
         const avoidRects = [];
         const barProportions = [];
         let displayShares = null;
@@ -3920,6 +3932,8 @@
                   hasText: Boolean(b.textAnchor),
                   anchorX: b.textAnchor ? stageLeft + b.textAnchor.x : 0,
                   anchorY: b.textAnchor ? stageTop + b.textAnchor.y : 0,
+                  textW: b.textAnchor ? b.textAnchor.w : 0,
+                  textH: b.textAnchor ? b.textAnchor.h : 0,
                   faces: b.visibleFaces.map((f) => f.map((pt) => ({ x: stageLeft + pt.x, y: stageTop + pt.y }))),
                 });
               }
@@ -3941,13 +3955,34 @@
                   pushItem(midA, () => drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 1.9, 0.78, { glow: true, dark: pal.dark }));
                 }
               } else {
-                // Arc attaches to LEFT edge of Block table card, curves cleanly over blocks (never slashes text!)
-                const tblSrc = v3(ws.comp.cx - 2.12, ws.comp.topY + 0.78, ws.comp.cz - 0.35 + taken.indexOf(i) * 0.35);
-                const dst = v3(bp.cx, ws.mem.topY + 0.46, bp.cz - 0.18);
-                const midA = v3(0, 2.45, lerp(tblSrc.z, dst.z, 0.5));
-                pushItem(midA, () => {
-                  drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.1, 0.76, { glow: true, dark: pal.dark });
-                });
+                // On desktop, route low inside the open deck lanes (back apron, Gap 0-1, front apron)
+                // so arcs never cross any block or 'other' label at 1280x720 or 1920x1080!
+                const chasmX = -0.45;
+                if (i === 0) {
+                  const tblSrc = v3(ws.comp.cx - 2.12, ws.comp.topY + 0.06, ws.comp.cz - 0.52);
+                  const c0 = v3(chasmX, ws.mem.topY + 0.06, -2.38);
+                  const c0b = v3(bp.cx + bp.w * 0.5, ws.mem.topY + 0.06, -2.38);
+                  const dst = v3(bp.cx + bp.w * 0.5, ws.mem.topY + 0.44, bp.cz - bp.d * 0.5);
+                  pushItem(c0, () => drawArc3D(ctx, cam, tblSrc, v3(0.28, ws.mem.topY + 0.06, -2.38), c0, pal.blocks.q.glow, 2.0, 0.80, { glow: true, dark: pal.dark, arrow: false }));
+                  pushItem(c0b, () => drawArc3D(ctx, cam, c0, v3(-2.39, ws.mem.topY + 0.06, -2.38), c0b, pal.blocks.q.glow, 2.0, 0.80, { glow: true, dark: pal.dark, arrow: false }));
+                  pushItem(dst, () => drawArc3D(ctx, cam, c0b, v3(c0b.x, ws.mem.topY + 0.25, -2.09), dst, pal.blocks.q.glow, 2.0, 0.80, { glow: true, dark: pal.dark }));
+                } else if (i === 4) {
+                  const tblSrc = v3(ws.comp.cx - 2.12, ws.comp.topY + 0.04, ws.comp.cz);
+                  const c4 = v3(chasmX, ws.mem.topY + 0.04, -0.92);
+                  const c4b = v3(bp.cx + bp.w * 0.5, ws.mem.topY + 0.04, -0.92);
+                  const dst = v3(bp.cx + bp.w * 0.5, ws.mem.topY + 0.44, bp.cz - bp.d * 0.5);
+                  pushItem(c4, () => drawArc3D(ctx, cam, tblSrc, v3(0.28, ws.mem.topY + 0.04, -0.92), c4, pal.blocks.q.glow, 2.0, 0.80, { glow: true, dark: pal.dark, arrow: false }));
+                  pushItem(c4b, () => drawArc3D(ctx, cam, c4, v3(-2.39, ws.mem.topY + 0.04, -0.92), c4b, pal.blocks.q.glow, 2.0, 0.80, { glow: true, dark: pal.dark, arrow: false }));
+                  pushItem(dst, () => drawArc3D(ctx, cam, c4b, v3(c4b.x, ws.mem.topY + 0.24, -0.64), dst, pal.blocks.q.glow, 2.0, 0.80, { glow: true, dark: pal.dark }));
+                } else {
+                  const tblSrc = v3(ws.comp.cx - 2.12, ws.comp.topY + 0.06, ws.comp.cz + 0.52);
+                  const c9 = v3(chasmX, ws.mem.topY + 0.06, 2.18);
+                  const c9b = v3(bp.cx, ws.mem.topY + 0.06, 2.18);
+                  const dst = v3(bp.cx, ws.mem.topY + 0.08, bp.cz + bp.d * 0.5);
+                  pushItem(c9, () => drawArc3D(ctx, cam, tblSrc, v3(0.28, ws.mem.topY + 0.06, 2.18), c9, pal.blocks.q.glow, 2.0, 0.80, { glow: true, dark: pal.dark, arrow: false }));
+                  pushItem(c9b, () => drawArc3D(ctx, cam, c9, v3(-2.07, ws.mem.topY + 0.06, 2.18), c9b, pal.blocks.q.glow, 2.0, 0.80, { glow: true, dark: pal.dark, arrow: false }));
+                  pushItem(dst, () => drawArc3D(ctx, cam, c9b, v3(bp.cx, ws.mem.topY + 0.07, 1.99), dst, pal.blocks.q.glow, 2.0, 0.80, { glow: true, dark: pal.dark }));
+                }
               }
             }
           }
@@ -4346,6 +4381,7 @@
         }
         // Overlay pass (shelf-lip token word tags — guaranteed ABOVE shelf tray!)
         for (const fn of overlayFns) fn();
+        activeArcPaths = null;
 
         // Smooth 0.8s studio dissolve across Act I <-> Act II transitions (peaks at 1.0 -> zero ghost swap!)
         const d134 = t >= 133.6 && t <= 134.4 ? Math.sin(Math.PI * prog(t, 133.6, 134.4)) : 0;
@@ -4409,6 +4445,7 @@
           faceSamples,
           faceRowSamples,
           step6Boxes,
+          arcPaths,
           shelfTray,
           dissolveAlpha: dissolve,
           barProportions,
@@ -4520,6 +4557,7 @@
             faceSamples: lastState.faceSamples || [],
             faceRowSamples: lastState.faceRowSamples || [],
             step6Boxes: lastState.step6Boxes || [],
+            arcPaths: lastState.arcPaths || [],
             shelfTray: lastState.shelfTray || null,
             dissolveAlpha: lastState.dissolveAlpha || 0,
             barProportions: lastState.barProportions || [],
