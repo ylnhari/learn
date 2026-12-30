@@ -250,6 +250,30 @@
     bar.appendChild(inner);
     document.body.insertBefore(bar, document.body.firstChild);
 
+    // Keep --site-bar-h synced when the header wraps onto multiple rows on narrow screens.
+    function syncBarHeight() {
+      var isWrapped = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
+      if (!isWrapped) {
+        document.documentElement.style.removeProperty('--site-bar-h');
+        return;
+      }
+      var h = Math.round(bar.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty('--site-bar-h', h + 'px');
+      }
+    }
+    syncBarHeight();
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(syncBarHeight);
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(syncBarHeight, function () {});
+    }
+    window.addEventListener('resize', syncBarHeight, { passive: true });
+    if (window.ResizeObserver) {
+      new ResizeObserver(syncBarHeight).observe(bar);
+    }
+
     // Keep the active and keyboard-focused nav links centered horizontally without scrolling the page.
     var navEl = bar.querySelector('.site-nav-scroll');
     function centerNavLink(link) {

@@ -686,7 +686,7 @@
     q('#cohort-view').innerHTML = gs.map(g =>
       `<article class="cohort"><h3>${g.name}</h3>` +
       `<p class="small">${g.n} impressions → ${g.clicks} clicks (${pct(g.clicks / g.n)}) → ${g.observed} observed conversions` +
-      `<br>${g.truth - g.observed} true conversions hidden by delay</p>` +
+      ` · ${g.truth - g.observed} true conversions hidden by delay</p>` +
       `<div class="bars">${[
         [g.p * g.c, 'True pCTCVR', 'true'],
         [g.clickedJoint, 'Clicked-only product', 'click'],
@@ -696,7 +696,7 @@
         `<div class="bar-track"><i class="${c}" style="width:${Math.min(100, (100 * p) / maxScale)}%"></i></div></div>`
       ).join('')}</div>` +
       `<p class="small">ESMM: pCTR ${pct(g.ctr)} × pCVR ${pct(g.cvr)} = <b>${pct(g.joint, 2)}</b>` +
-      `<br>Clicked-only: pCTR ${pct(g.clicks / g.n)} × pCVR ${pct(g.clickedCVR)} = <b>${pct(g.clickedJoint, 2)}</b></p></article>`
+      ` · Clicked-only: pCTR ${pct(g.clicks / g.n)} × pCVR ${pct(g.clickedCVR)} = <b>${pct(g.clickedJoint, 2)}</b></p></article>`
     ).join('');
 
     const clicks = sum(gs.map(g => g.clicks));
@@ -1077,7 +1077,7 @@
       `<article class="item ${i >= r.slate.length ? 'excluded' : ''}">` +
       `<span class="position">${i < r.slate.length ? `SLOT ${i + 1}` : 'NOT SHOWN'} · ${item.category}</span>` +
       `<h3>${item.name}</h3>` +
-      `<p class="small">CTR ${pct(item.ctr)} · CVR|click ${pct(item.cvr)}<br>CTCVR ${pct(item.ctcvr)} · Value ${num(item.value, 0)} credits</p>` +
+      `<p class="small">CTR ${pct(item.ctr)} · CVR|click ${pct(item.cvr)} · CTCVR ${pct(item.ctcvr)} · Value ${num(item.value, 0)} credits</p>` +
       `<b>${num(item.ev, 2)} EV credits</b></article>`
     ).join('');
 

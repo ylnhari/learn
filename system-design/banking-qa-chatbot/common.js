@@ -64,7 +64,7 @@
     if (!svg) return;
     clear(svg);
     const act = new Set(opts.active || []);
-    const perRow = opts.perRow || 6, bw = 110, gap = 16, bh = 64, top = 14, rowGap = 34, W = 760;
+    const perRow = opts.perRow || 6, count = Math.min(perRow, nodes.length), gap = count > 5 ? 10 : 16, bw = Math.min(132, Math.floor((756 - (count - 1) * gap) / count)), bh = 64, top = 14, rowGap = 34, W = 760;
     const rows = Math.ceil(nodes.length / perRow);
     const H = top + rows * bh + (rows - 1) * rowGap + (opts.note ? 40 : 16);
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check rendered HTML pages (R1-R7) and sticky rail width CSS (R8).
+"""Check rendered HTML pages (R1-R7), sticky rail width CSS (R8), ds.css layout rules (R9-R14), and layout/mobile regressions (R15-R17).
 
 Dependencies: Python standard library + Playwright for Python (Chromium).
 Run from the repo root:
@@ -51,6 +51,7 @@ PX_RE = re.compile(r"(\d+(?:\.\d+)?)px\b", re.I)
 EFF_FONT_RE = re.compile(r"\beffective=(\d+(?:\.\d+)?)px\b")
 LOCAL_ORIGIN_PORT_RE = re.compile(r"(https?://127\.0\.0\.1):\d+")
 SVG_TEXT_SUFFIX_RE = re.compile(r'\s+text\s+".*"$')
+DS_CSS_RE = re.compile(r"(?:^|/)ds\.css(?:[?#]|$)", re.I)
 R3_EPS = 1e-6
 FAKE_HOST = "learn.local"
 FAKE_ORIGIN = f"http://{FAKE_HOST}"
@@ -469,6 +470,401 @@ CHECK_JS = r"""
     }
   }
 
+  // R9 & R10: ds.css wide-screen layout invariants at 1440 and 1920 wide.
+  const isDs = Array.from(document.querySelectorAll('link[rel~="stylesheet"]')).some(
+    (l) => /(?:^|\/)ds\.css(?:[?#]|$)/i.test(l.getAttribute('href') || '')
+  );
+  if (isDs && (vw === 1440 || vw === 1920)) {
+    function hasSideSibling(el) {
+      const parent = el.parentElement;
+      if (!parent) return false;
+      const er = el.getBoundingClientRect();
+      for (const sib of parent.children) {
+        if (sib === el || !isVisible(sib)) continue;
+        const sr = sib.getBoundingClientRect();
+        const ovY = Math.min(er.bottom, sr.bottom) - Math.max(er.top, sr.top);
+        if (ovY <= 4) continue;
+        const ovX = Math.min(er.right, sr.right) - Math.max(er.left, sr.left);
+        if (ovX <= 4) return true;
+      }
+      return false;
+    }
+
+    function measureTextLines(el) {
+      const fs = parseFloat(getComputedStyle(el).fontSize) || 15;
+      const lineTol = Math.max(6, fs * 0.5);
+      const lines = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p) return NodeFilter.FILTER_REJECT;
+          if (p.closest('svg, script, style, .badge, [hidden]')) return NodeFilter.FILTER_REJECT;
+          return isVisible(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        },
+      });
+      let node;
+      const range = document.createRange();
+      while ((node = walker.nextNode())) {
+        range.selectNodeContents(node);
+        for (const r of range.getClientRects()) {
+          if (r.width <= 1 || r.height <= 1) continue;
+          const midY = (r.top + r.bottom) / 2;
+          let line = lines.find((l) => Math.abs(l.midY - midY) <= lineTol);
+          if (!line) {
+            line = { midY, left: r.left, right: r.right };
+            lines.push(line);
+          } else {
+            line.left = Math.min(line.left, r.left);
+            line.right = Math.max(line.right, r.right);
+          }
+        }
+      }
+      let maxLineW = 0;
+      for (const l of lines) {
+        const w = l.right - l.left;
+        if (w > maxLineW) maxLineW = w;
+      }
+      return { lineCount: lines.length, maxLineW };
+    }
+
+    // R9 (a): visible paragraph, list item or callout wrapping to >=2 lines while filling <80% of container content width with no sibling beside it.
+    const r9Skip = 'nav, .site-bar, .site-footer, .site-gl-pop, .blog-chart-modal, svg, pre, table, .controls, .seg, .chips, .meta, .legend, .cost-prove-pills, .sd-glance, .stats, .metric-grid, .case-grid, .sd-tf-priv, [hidden]';
+    for (const el of document.querySelectorAll('main p, main li, main .note, main .failure, main .predict, main .thought, main .callout-note, main .callout-bad')) {
+      if (el.closest(r9Skip)) continue;
+      if (!isVisible(el)) continue;
+      const parent = el.parentElement;
+      if (!parent) continue;
+      if (el.tagName === 'LI') {
+        const pDisp = getComputedStyle(parent).display;
+        if (pDisp === 'flex' || pDisp === 'inline-flex') continue;
+      }
+      if (hasSideSibling(el)) continue;
+      const pcs = getComputedStyle(parent);
+      const parentContentW = parent.clientWidth - (parseFloat(pcs.paddingLeft) || 0) - (parseFloat(pcs.paddingRight) || 0);
+      if (parentContentW < 240) continue;
+      const { lineCount, maxLineW } = measureTextLines(el);
+      if (lineCount < 2) continue;
+      const cs = getComputedStyle(el);
+      const er = el.getBoundingClientRect();
+      const boxRatio = er.width / parentContentW;
+      const colCount = parseInt(cs.columnCount, 10);
+      const isMultiCol = Number.isFinite(colCount) && colCount >= 2;
+      let ratio = boxRatio;
+      if (!isMultiCol) {
+        const elContentW = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+        if (elContentW > 0 && maxLineW > 0) {
+          ratio = Math.min(boxRatio, maxLineW / elContentW);
+        }
+      }
+      if (ratio < 0.80) {
+        out.push({
+          rule: 'R9',
+          element: sig(el),
+          detail: `wraps to ${lineCount} lines filling ${Math.round(ratio * 100)}% (<80%) of ${Math.round(parentContentW)}px container (box=${Math.round(er.width)}px, maxLine=${Math.round(maxLineW)}px)`,
+        });
+      }
+    }
+
+    // R10 (b): direct section content whose left edge differs from page content column by >8px when nothing is beside it.
+    const mainEl = document.querySelector('main');
+    if (mainEl) {
+      const mcs = getComputedStyle(mainEl);
+      const mainLeft = mainEl.getBoundingClientRect().left + (parseFloat(mcs.paddingLeft) || 0) + (parseFloat(mcs.borderLeftWidth) || 0);
+      for (const sec of mainEl.querySelectorAll('section')) {
+        if (!isVisible(sec)) continue;
+        for (const ch of sec.children) {
+          if (ch.tagName === 'SCRIPT' || ch.tagName === 'STYLE' || ch.tagName === 'NOSCRIPT') continue;
+          if (ch.classList.contains('dd-anchor')) continue;
+          if (!isVisible(ch)) continue;
+          const cr = ch.getBoundingClientRect();
+          if (cr.width < 1 || cr.height < 1) continue;
+          if (ch.classList.contains('col-fig') && sec.classList.contains('split')) {
+            const sibText = sec.querySelector(':scope > .col-text');
+            const textBottom = sibText && isVisible(sibText) ? sibText.getBoundingClientRect().bottom : -Infinity;
+            for (const sub of ch.children) {
+              if (sub.tagName === 'SCRIPT' || sub.tagName === 'STYLE' || sub.tagName === 'NOSCRIPT') continue;
+              if (!isVisible(sub)) continue;
+              const sr = sub.getBoundingClientRect();
+              if (sr.width < 1 || sr.height < 1) continue;
+              if (sr.top >= textBottom - 4 && Math.abs(sr.left - mainLeft) > 8) {
+                out.push({
+                  rule: 'R10',
+                  element: sig(sub),
+                  detail: `left=${Math.round(sr.left)}px differs from mainLeft=${Math.round(mainLeft)}px by ${Math.round(sr.left - mainLeft)}px (nothing beside it below split column)`,
+                });
+              }
+            }
+            continue;
+          }
+          if (hasSideSibling(ch)) continue;
+          const diff = cr.left - mainLeft;
+          if (Math.abs(diff) > 8) {
+            out.push({
+              rule: 'R10',
+              element: sig(ch),
+              detail: `left=${Math.round(cr.left)}px differs from mainLeft=${Math.round(mainLeft)}px by ${Math.round(diff)}px`,
+            });
+          }
+        }
+      }
+    }
+
+    // R11: no orphan item on the last row of a multi-row card grid (>= 4 items, >= 2 cols).
+    for (const grid of document.querySelectorAll('main *')) {
+      if (grid.closest('nav, svg, table, .site-bar, .site-footer, [hidden]')) continue;
+      if (!isVisible(grid)) continue;
+      const gcs = getComputedStyle(grid);
+      if (gcs.display !== 'grid' && gcs.display !== 'inline-grid') continue;
+      const items = Array.from(grid.children).filter((ch) => {
+        if (ch.tagName === 'SCRIPT' || ch.tagName === 'STYLE' || ch.tagName === 'NOSCRIPT') return false;
+        return isVisible(ch);
+      });
+      if (items.length < 4) continue;
+      const cols = gcs.gridTemplateColumns.split(/\s+/).filter(Boolean).length;
+      if (cols < 2) continue;
+      const gridContentW = grid.clientWidth - (parseFloat(gcs.paddingLeft) || 0) - (parseFloat(gcs.paddingRight) || 0);
+      if (gridContentW < 240) continue;
+      const rows = [];
+      for (const it of items) {
+        const r = it.getBoundingClientRect();
+        let row = rows.find((rw) => Math.abs(rw.top - r.top) <= 6);
+        if (!row) { row = { top: r.top, items: [] }; rows.push(row); }
+        row.items.push({ el: it, width: r.width });
+      }
+      rows.sort((a, b) => a.top - b.top);
+      if (rows.length < 2) continue;
+      const last = rows[rows.length - 1];
+      if (last.items.length === 1 && last.items[0].width < gridContentW * 0.8) {
+        out.push({
+          rule: 'R11',
+          element: sig(grid),
+          detail: `orphan item on last row of ${rows.length} (${items.length} items, ${cols} cols, width=${Math.round(last.items[0].width)}/${Math.round(gridContentW)}px)`,
+        });
+      }
+    }
+
+    // R12: no lone select or range slider using < 25% of a card row.
+    for (const ctrl of document.querySelectorAll('main select, main input[type="range"]')) {
+      if (ctrl.closest('nav, svg, table, .site-bar, .site-footer, [hidden]')) continue;
+      if (!isVisible(ctrl)) continue;
+      const card = ctrl.closest('.lab, .mini, .fig, .panel-card');
+      if (!card || !isVisible(card)) continue;
+      const ccs = getComputedStyle(card);
+      const cardContentW = card.clientWidth - (parseFloat(ccs.paddingLeft) || 0) - (parseFloat(ccs.paddingRight) || 0);
+      if (cardContentW < 600) continue;
+      const cr = ctrl.getBoundingClientRect();
+      let hasSib = false;
+      let cur = ctrl;
+      while (cur && cur !== card) {
+        if (hasSideSibling(cur)) { hasSib = true; break; }
+        cur = cur.parentElement;
+      }
+      if (hasSib) continue;
+      const ratio = cr.width / cardContentW;
+      if (ratio < 0.25) {
+        out.push({
+          rule: 'R12',
+          element: sig(ctrl),
+          detail: `lone control uses ${Math.round(ratio * 100)}% (<25%) of ${Math.round(cardContentW)}px card row (${Math.round(cr.width)}px)`,
+        });
+      }
+    }
+
+    // R13: no diagram under 55% of a card >= 1000px wide unless something sits beside it.
+    for (const svg of document.querySelectorAll('main .lab svg, main .fig svg, main .bu-snap svg, main .panel-card svg')) {
+      if (svg.closest('defs, clipPath, mask, pattern, symbol, button, .badge, .dd-icon, .sd-lad-tier, nav, [hidden]')) continue;
+      if (!isVisible(svg)) continue;
+      const sr = svg.getBoundingClientRect();
+      if (sr.width < 120 || sr.height < 40) continue;
+      const card = svg.closest('.lab, .fig, .bu-snap, .panel-card');
+      if (!card || !isVisible(card)) continue;
+      const ccs = getComputedStyle(card);
+      const cardContentW = card.clientWidth - (parseFloat(ccs.paddingLeft) || 0) - (parseFloat(ccs.paddingRight) || 0);
+      if (cardContentW < 1000) continue;
+      let hasSib = false;
+      let cur = svg;
+      while (cur && cur !== card) {
+        if (hasSideSibling(cur)) { hasSib = true; break; }
+        cur = cur.parentElement;
+      }
+      if (hasSib) continue;
+      const ratio = sr.width / cardContentW;
+      if (ratio < 0.55) {
+        out.push({
+          rule: 'R13',
+          element: sig(svg),
+          detail: `diagram uses ${Math.round(ratio * 100)}% (<55%) of ${Math.round(cardContentW)}px card (${Math.round(sr.width)}px wide) with nothing beside it`,
+        });
+      }
+    }
+  }
+
+  // R14: no CSS multi-column layout on text elements of ds.css pages.
+  if (isDs) {
+    for (const el of document.querySelectorAll('main, main *')) {
+      if (el.closest('nav, svg, table, .site-bar, .site-footer, .site-gl-pop, .blog-chart-modal, [hidden]')) continue;
+      if (!isVisible(el)) continue;
+      const cs = getComputedStyle(el);
+      const colCount = parseInt(cs.columnCount, 10);
+      const hasColCount = Number.isFinite(colCount) && colCount >= 2;
+      const colWidth = (cs.columnWidth || '').trim().toLowerCase();
+      const hasColWidth = colWidth !== '' && colWidth !== 'auto';
+      if (!hasColCount && !hasColWidth) continue;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p || p.closest('svg, script, style, [hidden]')) return NodeFilter.FILTER_REJECT;
+          return isVisible(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        },
+      });
+      if (!walker.nextNode()) continue;
+      out.push({
+        rule: 'R14',
+        element: sig(el),
+        detail: `multi-column text forbidden (column-count=${cs.columnCount}, column-width=${cs.columnWidth})`,
+      });
+    }
+  }
+
+  // R15: no grid child sitting alone past the middle of its container with an empty track beside it.
+  for (const grid of document.querySelectorAll('body *')) {
+    if (grid.closest('nav, svg, table, .site-bar, .site-footer, .site-gl-pop, .blog-chart-modal, [hidden]')) continue;
+    if (!isVisible(grid)) continue;
+    const gcs = getComputedStyle(grid);
+    if (gcs.display !== 'grid' && gcs.display !== 'inline-grid') continue;
+    const cols = gcs.gridTemplateColumns.split(/\s+/).filter(Boolean).length;
+    if (cols < 2) continue;
+    const gridContentW = grid.clientWidth - (parseFloat(gcs.paddingLeft) || 0) - (parseFloat(gcs.paddingRight) || 0);
+    if (gridContentW < 240) continue;
+    const gr = grid.getBoundingClientRect();
+    const gridContentLeft = gr.left + (parseFloat(gcs.borderLeftWidth) || 0) + (parseFloat(gcs.paddingLeft) || 0);
+    const items = Array.from(grid.children).filter((ch) => {
+      if (ch.tagName === 'SCRIPT' || ch.tagName === 'STYLE' || ch.tagName === 'NOSCRIPT') return false;
+      const ccs = getComputedStyle(ch);
+      if (ccs.display === 'contents' || ccs.position === 'absolute' || ccs.position === 'fixed') return false;
+      return isVisible(ch);
+    });
+    for (const ch of items) {
+      const cr = ch.getBoundingClientRect();
+      const leftOff = cr.left - gridContentLeft;
+      if (leftOff <= gridContentW * 0.5 || cr.width >= gridContentW * 0.9) continue;
+      const ccs = getComputedStyle(ch);
+      if (ccs.gridColumnStart === '1' && ccs.gridColumnEnd === '-1') continue;
+      let hasOverlap = false;
+      for (const sib of items) {
+        if (sib === ch) continue;
+        const sr = sib.getBoundingClientRect();
+        const ovY = Math.min(cr.bottom, sr.bottom) - Math.max(cr.top, sr.top);
+        if (ovY > 4) { hasOverlap = true; break; }
+      }
+      if (!hasOverlap) {
+        out.push({
+          rule: 'R15',
+          element: sig(ch),
+          detail: `grid child alone past midpoint (left=${Math.round(leftOff)}px / ${Math.round(gridContentW)}px, cols=${cols}) with empty track beside it`,
+        });
+      }
+    }
+  }
+
+  // R16: at 390 wide, no <pre> whose content overflows its box horizontally.
+  if (isDs && vw === 390) {
+    for (const pre of document.querySelectorAll('pre')) {
+      if (pre.closest('svg, .site-bar, .site-footer, .site-gl-pop, .blog-chart-modal, [hidden]')) continue;
+      if (!isVisible(pre)) continue;
+      if (pre.clientWidth > 0 && pre.scrollWidth > pre.clientWidth + 1) {
+        out.push({
+          rule: 'R16',
+          element: sig(pre),
+          detail: `pre overflows at 390px: scrollWidth=${Math.round(pre.scrollWidth)}px > clientWidth=${Math.round(pre.clientWidth)}px`,
+        });
+      }
+    }
+  }
+
+  // R18: on ds.css pages a diagram label must fit inside its box with side padding.
+  if (isDs) {
+    for (const t of document.querySelectorAll('svg text')) {
+      if (!isVisible(t)) continue;
+      const tr = t.getBoundingClientRect();
+      const cx = tr.left + tr.width / 2, cy = tr.top + tr.height / 2;
+      let box = null;
+      for (const r of t.ownerSVGElement.querySelectorAll('rect')) {
+        const b = r.getBoundingClientRect();
+        if (cx < b.left || cx > b.right || cy < b.top || cy > b.bottom || b.height < tr.height) continue;
+        if (!box || b.width * b.height < box.width * box.height) box = b;
+      }
+      if (box && box.width >= 60 && box.height <= 160 && tr.width > box.width - 12) {
+        out.push({
+          rule: 'R18',
+          element: sig(t),
+          detail: `label "${t.textContent.trim().slice(0, 30)}" is ${Math.round(tr.width)}px in a ${Math.round(box.width)}px box`,
+        });
+      }
+    }
+  }
+
+  // R17: at 390 wide, no top bar link text clipped horizontally with no nav menu.
+  if (vw === 390) {
+    for (const bar of document.querySelectorAll('.site-bar')) {
+      if (!isVisible(bar)) continue;
+      const hasNavMenu = Array.from(
+        bar.querySelectorAll('button[aria-expanded]:not(#site-menu-btn), .site-nav-toggle, [data-nav-menu]')
+      ).some(isVisible);
+      if (hasNavMenu) continue;
+      const barRect = bar.getBoundingClientRect();
+      for (const a of bar.querySelectorAll('a')) {
+        if (a.closest('[hidden]') || !isVisible(a)) continue;
+        let clipL = Math.max(0, barRect.left);
+        let clipR = Math.min(vw, barRect.right);
+        let cur = a.parentElement;
+        while (cur && cur !== document.body) {
+          const ov = getComputedStyle(cur).overflowX;
+          if (ov === 'auto' || ov === 'scroll' || ov === 'hidden' || ov === 'clip') {
+            const r = cur.getBoundingClientRect();
+            clipL = Math.max(clipL, r.left);
+            clipR = Math.min(clipR, r.right);
+          }
+          if (cur === bar) break;
+          cur = cur.parentElement;
+        }
+        const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT, {
+          acceptNode(n) {
+            if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            const p = n.parentElement;
+            if (!p || p.closest('svg, script, style, [hidden]')) return NodeFilter.FILTER_REJECT;
+            return isVisible(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+          },
+        });
+        const range = document.createRange();
+        let node;
+        let minL = Infinity;
+        let maxR = -Infinity;
+        let maxB = -Infinity;
+        while ((node = walker.nextNode())) {
+          range.selectNodeContents(node);
+          for (const r of range.getClientRects()) {
+            if (r.width <= 0.5 || r.height <= 0.5) continue;
+            minL = Math.min(minL, r.left);
+            maxR = Math.max(maxR, r.right);
+            maxB = Math.max(maxB, r.bottom);
+          }
+        }
+        if (minL === Infinity) continue;
+        if (minL < clipL - 1 || maxR > clipR + 1 || maxB > barRect.bottom + 1) {
+          const txt = (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+          out.push({
+            rule: 'R17',
+            element: sig(a),
+            detail: `top bar link "${txt}" clipped at 390px: text=[${Math.round(minL)}..${Math.round(maxR)}] outside [${Math.round(clipL)}..${Math.round(clipR)}] (bottom=${Math.round(maxB)}/${Math.round(barRect.bottom)})`,
+          });
+        }
+      }
+    }
+  }
+
   return out;
 }
 """
@@ -480,6 +876,7 @@ class HTMLMetaExtractor(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.is_redirect = False
+        self.is_ds = False
         self.styles: list[str] = []
         self._in_style = False
         self._buf: list[str] = []
@@ -492,6 +889,12 @@ class HTMLMetaExtractor(HTMLParser):
                 r";\s*url\s*=", amap.get("content", ""), re.I
             ):
                 self.is_redirect = True
+        elif tag == "link":
+            amap = {k.lower(): (v or "") for k, v in attrs if k}
+            if "stylesheet" in amap.get("rel", "").lower().split() and DS_CSS_RE.search(
+                amap.get("href", "")
+            ):
+                self.is_ds = True
         elif tag == "style":
             self._in_style = True
             self._buf = []
@@ -959,6 +1362,8 @@ async def run_browser_checks(
     widths: list[int],
     jobs: int,
     root: Path = ROOT,
+    *,
+    include_1440_for_ds: bool = False,
 ) -> list[dict]:
     try:
         from playwright.async_api import async_playwright
@@ -975,11 +1380,13 @@ async def run_browser_checks(
         browser = await p.chromium.launch()
         try:
             sem = asyncio.Semaphore(max(1, jobs))
-            tasks = [
-                check_one_viewport(browser, sem, root_resolved, file_cache, rel, w)
-                for rel, _path, _styles in pages
-                for w in widths
-            ]
+            tasks = []
+            for rel, path, _styles in pages:
+                pw = list(widths)
+                if include_1440_for_ds and 1440 not in pw and extract_html_meta(path).is_ds:
+                    pw.append(1440)
+                for w in pw:
+                    tasks.append(check_one_viewport(browser, sem, root_resolved, file_cache, rel, w))
             results = await asyncio.gather(*tasks)
         finally:
             await browser.close()
@@ -1216,7 +1623,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     raw_violations = check_rail_width(pages, patterns, root)
-    raw_violations.extend(asyncio.run(run_browser_checks(pages, widths, args.jobs, root)))
+    raw_violations.extend(
+        asyncio.run(run_browser_checks(pages, widths, args.jobs, root, include_1440_for_ds=(not args.widths)))
+    )
 
     deduped: dict[tuple[str, int, str, str], dict] = {}
     for v in raw_violations:

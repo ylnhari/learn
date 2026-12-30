@@ -289,7 +289,7 @@ human_escalation(reason, context)     → ticket_id (HITL)</pre>
 <section id="architecture">
   <div class="sh"><span class="n">06</span><h2>Architecture, flows &amp; build-up</h2></div>
   <p class="cap">Gateway, router, division agents with skills, typed tools, governed data—wrapped by out-of-band governance.</p>
-  <p class="cap">Extended walkthroughs right after section 07: <a href="#structured-qa">07.1 Structured questions</a> · <a href="#hr-qa">07.2 HR counts</a> · <a href="#expert-routing">07.3 Directory routing</a> · <a href="#data-split">07.4 Structured vs. RAG</a> · <a href="#worked-example">07.5 Worked P/E trace</a> · <a href="#deep-dives">07.6 Sub-pages</a>.</p>
+  <p class="cap ext-links">Extended walkthroughs right after section 07: <span class="ext-item"><a href="#structured-qa">07.1 Structured questions</a> ·</span> <span class="ext-item"><a href="#hr-qa">07.2 HR counts</a> ·</span> <span class="ext-item"><a href="#expert-routing">07.3 Directory routing</a> ·</span> <span class="ext-item"><a href="#data-split">07.4 Structured vs. RAG</a> ·</span> <span class="ext-item"><a href="#worked-example">07.5 Worked P/E trace</a> ·</span> <span class="ext-item"><a href="#deep-dives">07.6 Sub-pages</a>.</span></p>
   <p class="predict"><b>Predict:</b> Where must caller identity travel so a shared tool cannot cross a division boundary?</p>
 
   <div class="arch-pillars">
@@ -308,12 +308,13 @@ human_escalation(reason, context)     → ticket_id (HITL)</pre>
     </div>
     <div class="controls" id="arch-ctl"></div>
     <div class="svgbox"><svg id="arch-svg" role="img" aria-label="Governance-wrapped banking Q&amp;A architecture with identity propagation to data layer"></svg></div>
-    <div class="note" id="arch-note"></div>
 
     <div class="node-inspector" id="node-inspector">
       <div class="node-pills" id="node-pills" role="group" aria-label="Inspect architecture component"></div>
       <div class="node-detail" id="node-detail" aria-live="polite"></div>
     </div>
+
+    <div class="note" id="arch-note"></div>
 
     <div class="failure"><b>Failure → decision.</b> Stopping identity checks at the gateway lets prompt injection leak across divisions inside shared tools. Propagate the caller’s identity token through the orchestrator, skills, and tools straight into warehouse RLS and RAG ACL pre-filters.</div>
   </div>
@@ -403,12 +404,14 @@ human_escalation(reason, context)     → ticket_id (HITL)</pre>
         <button id="hr-reset" type="button">Reset</button>
       </div>
     </div>
+    <div class="hr-controls">
     <div class="ev-toolbar">
       <div class="ev-pick"><span class="ev-lbl">1. Caller</span><div class="seg" id="hr-caller-seg" role="group" aria-label="Select the caller"></div></div>
       <div class="ev-pick"><span class="ev-lbl">2. Level</span><div class="seg" id="hr-lvl-seg" role="group" aria-label="Select the grade level"></div></div>
       <div class="ev-pick"><span class="ev-lbl">3. Step</span><div class="seg" id="hr-step-seg" role="group" aria-label="Select a pipeline step"></div></div>
     </div>
     <div class="ms-ctl"><label>Salary threshold <b id="hr-x-v">$120k</b><input id="hr-x" type="range" min="50" max="250" step="5" value="120" aria-label="Salary threshold in thousands"></label></div>
+    </div>
     <div class="svgbox"><svg id="hr-svg" class="fsvg" role="img" aria-label="HR count pipeline: resolve, aggregate view, SQL, access gate, execute, answer"></svg></div>
     <div class="trace-split">
       <div class="trace-panel" id="hr-detail" aria-live="polite"></div>
@@ -747,7 +750,10 @@ human_escalation(reason, context)     → ticket_id (HITL)</pre>
       <div><span>90% repeats cached</span><b>$18,400 / day</b><small>54,000 cached · 46,000 × $0.40 (54% cut)</small></div>
       <div class="is-win"><span>+ Route 10k easy</span><b>$15,200 / day</b><small>36,000 × $0.40 ($14,400) + 10,000 × $0.08 ($800) · 62% cut</small></div>
     </div>
-    <p class="small cost-note"><b>Ignored here:</b> the small cost of embeddings (lists of numbers that capture a question’s meaning), the router, checking hits and outputs, and refreshing expired answers. <b>Scope &amp; post-check rule:</b> store a cached answer only after output checks pass—never cache a failure, denial, or error. Data numbers are still fetched by a tool this turn and post-checked, so a shared semantic cache serves only policy or definition text tagged with its source version. Personal or entitled items keep the key <code>(metric_id, entity_id, as_of, entitlement_scope, user_id)</code>, where <code>as_of</code> is the data date.</p>
+    <div class="cost-note-grid">
+      <p class="small"><b>Ignored here:</b> the small cost of embeddings (lists of numbers that capture a question’s meaning), the router, checking hits and outputs, and refreshing expired answers.</p>
+      <p class="small"><b>Scope &amp; post-check rule:</b> store a cached answer only after output checks pass—never cache a failure, denial, or error. Data numbers are still fetched by a tool this turn and post-checked, so a shared semantic cache serves only policy or definition text tagged with its source version. Personal or entitled items keep the key <code>(metric_id, entity_id, as_of, entitlement_scope, user_id)</code>, where <code>as_of</code> is the data date.</p>
+    </div>
     <div class="cost-prove" role="group" aria-label="How to prove users do not notice">
       <span class="ev-lbl">How you prove users do not notice</span>
       <div class="cost-prove-pills">

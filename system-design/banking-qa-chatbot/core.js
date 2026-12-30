@@ -124,7 +124,7 @@
       {
         label: 'Blended LLM cost (USD/day)',
         f: v => estimate(v).dailyCostUsd,
-        fmt: 'num',
+        fmt: 'usd',
         formula: 'Q/day × prog. tokens ÷ 1M × (small×$0.15 + large×$3.00, illustrative)',
         warn: (x, v) => x > 300 || v.small_pct < 75,
         decision: (x, v) => ({
@@ -221,7 +221,7 @@
   };
 
   const archSpec = {
-    viewBox: [920, 490],
+    viewBox: [920, 452],
     controls: '#arch-ctl',
     note: '#arch-note',
     nodes: [
@@ -308,12 +308,16 @@
       T(wrap, 28, 34, 'GOVERNANCE WRAPS ALL · Identity (SSO/JWT) travels end-to-end to Data Layer · Audit & Checkpoints', {
         style: 'font-size:11px;font-weight:800;fill:var(--accent)'
       });
-      R(wrap, 28, 174, 864, 24, 'fill:var(--accent-soft);stroke:var(--line)', { rx: 6 });
-      T(wrap, 460, 190, 'ON-BEHALF-OF IDENTITY PROPAGATION LANE (Gateway -> Router -> Skills -> Tools -> RLS / ACL)', {
+      svg.prepend(wrap);
+    }
+    if (!svg.querySelector('.gov-lane-label')) {
+      const lane = S('g', { class: 'gov-lane-label', 'pointer-events': 'none' });
+      R(lane, 28, 174, 864, 24, 'fill:var(--accent-soft);stroke:var(--line)', { rx: 6 });
+      T(lane, 460, 190, 'ON-BEHALF-OF IDENTITY PROPAGATION LANE (Gateway -> Router -> Skills -> Tools -> RLS / ACL)', {
         'text-anchor': 'middle',
         style: 'font-size:10.5px;font-weight:700;fill:var(--ink)'
       });
-      svg.prepend(wrap);
+      svg.append(lane);
     }
 
     const rects = [...svg.querySelectorAll('rect')];
@@ -739,7 +743,7 @@
     const sl = q('#hr-x'); sl.value = hr.x; sl.oninput = e => { hr.x = +e.target.value; renderHr(); };
     const st = hr.step;
     flow('#hr-svg', [
-      { t: 'Resolve', sub: '“my firm” = caller', k: 'plain' },
+      { t: 'Resolve', sub: 'caller’s firm', k: 'plain' },
       { t: 'HR view', sub: 'aggregate only', k: 'accent' },
       { t: 'Governed SQL', sub: 'COUNT, no salary', k: 'plain' },
       { t: 'Access gate', sub: 'entitled · k ≥ 5', k: 'gate' },
@@ -1276,7 +1280,7 @@
   initMinis({
     ambiguity: {
       badge: 't-illustrative', badgeText: 'Illustrative',
-      title: 'Why Naive Prompt-to-SQL Fails on “P by E”',
+      title: 'Why Naive Prompt-to-SQL Fails on “P\u00a0by\u00a0E”',
       predict: 'Predict: without an ontology and metric catalog, what happens when AM, Risk, and Finance ask for "P by E"?',
       controls: [{ id: 'mode', label: 'Resolution mode', opts: [['naive', 'Naive Text-to-SQL (no catalog)'], ['governed', 'resolve_terms + Metric Catalog v3']] }],
       def: { mode: 'naive' },

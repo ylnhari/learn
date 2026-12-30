@@ -33,8 +33,8 @@ body { font-size: 16px; line-height: 1.65; }
   padding: 0 var(--site-gutter, clamp(14px, 2.5vw, 40px)) 64px;
 }
 main { min-width: 0; max-width: none; }
-p { max-width: var(--site-measure, 70ch); }
-.cap { font-size: 16px; max-width: var(--site-measure, 70ch); }
+p { max-width: none; }
+.cap { font-size: 16px; max-width: none; }
 
 section {
   padding: 40px 0;
@@ -66,7 +66,7 @@ h3 { font: 700 18px/1.3 var(--f-display); margin: 0 0 8px; }
   letter-spacing: -.03em;
   margin: 0 0 14px;
 }
-.dek { font-size: 17.5px; line-height: 1.65; max-width: var(--site-measure, 70ch); margin: 0; }
+.dek { font-size: 17.5px; line-height: 1.65; max-width: none; margin: 0; }
 
 .case-card {
   margin-top: 22px;
@@ -90,13 +90,7 @@ h3 { font: 700 18px/1.3 var(--f-display); margin: 0 0 8px; }
   text-transform: uppercase;
   color: var(--accent);
 }
-.case-desc { margin: 0 0 14px; font-size: 14.5px; color: var(--ink); max-width: 72ch; }
-.case-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
-  gap: 8px;
-  margin-bottom: 16px;
-}
+.case-desc { margin: 0 0 14px; font-size: 14.5px; color: var(--ink); max-width: none; }
 .case-kv {
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -186,7 +180,7 @@ h3 { font: 700 18px/1.3 var(--f-display); margin: 0 0 8px; }
   border-radius: 0 10px 10px 0;
   font-weight: 500;
   margin: 18px 0;
-  max-width: 68ch;
+  max-width: none;
 }
 
 .control-grid, #est .controls {
@@ -355,7 +349,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 #est-svg { min-width: 580px; max-height: none; margin-top: 12px; }
 
 /* Grids for Req / Data / API */
-.req, .data-grid, .api-grid {
+.req {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.data-grid, .api-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
@@ -368,7 +368,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-radius: 12px;
   min-width: 0;
 }
-.req > div:last-child { grid-column: 1 / -1; }
 .data-grid p, .api-grid p, .req p { font-size: 14px; margin-bottom: 0; }
 .data-grid .badge { margin-bottom: 10px; }
 code { font-family: var(--f-mono); font-size: 12.5px; overflow-wrap: anywhere; color: var(--accent); }
@@ -481,7 +480,8 @@ details p { font-size: 14px; }
 #pace-svg { min-width: 640px; max-height: none; }
 
 /* Glossary & Go Deeper */
-.gl-list { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.gl-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.gl-list > .gl-i:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .go-deeper {
   margin-top: 28px;
   background: var(--surface);
