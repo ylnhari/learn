@@ -364,6 +364,21 @@ def rect_overlap_area(a: dict, b: dict) -> float:
     return (x1 - x0) * (y1 - y0)
 
 
+def point_in_poly(px: float, py: float, poly: list[dict]) -> bool:
+    inside = False
+    n = len(poly)
+    if n < 3:
+        return False
+    j = n - 1
+    for i in range(n):
+        xi, yi = float(poly[i]["x"]), float(poly[i]["y"])
+        xj, yj = float(poly[j]["x"]), float(poly[j]["y"])
+        if ((yi > py) != (yj > py)) and (px < (xj - xi) * (py - yi) / ((yj - yi) or 1e-9) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
 def check_theme_switch(page, errors: list[str], label: str) -> None:
     orig = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
     try:
@@ -515,7 +530,16 @@ def main() -> int:
                         t = 0.0
                         while t <= duration + 1e-6:
                             ts = min(duration, round(t, 2))
-                            st = page.evaluate("(x) => window.kvTest.seek(x)", ts)
+                            res = page.evaluate(
+                                """(x) => {
+                                    const st = window.kvTest.seek(x);
+                                    const r = document.getElementById('stageWrap').getBoundingClientRect();
+                                    return { st, wrap: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } };
+                                }""",
+                                ts,
+                            )
+                            st = res["st"]
+                            wrap_rect = res["wrap"]
                             tag = f"{vw}x{vh} t={ts:.2f}s"
 
                             if not numbers_verified:
@@ -634,14 +658,85 @@ def main() -> int:
                                         if 0 <= si < len(TOKENS) and sl.get("text") != TOKENS[si]:
                                             errors.append(f"{tag}: shelfLabel slot {si}='{sl.get('text')}' != '{TOKENS[si]}'")
 
+                            # (a) Shelf-tray vs kv_k_*/kv_v_* draw order (tray must never paint over slot blocks)
+                            st_tray = st.get("shelfTray")
+                            if st_tray is not None:
+                                tray_idx = int(st_tray.get("drawIndex", -1))
+                                for ob in st.get("objects", []):
+                                    if str(ob.get("id", "")).startswith(("kv_k_", "kv_v_")):
+                                        oidx = int(ob.get("drawIndex", -1))
+                                        if oidx <= tray_idx:
+                                            errors.append(
+                                                f"{tag}: {ob.get('id')} drawIndex={oidx} <= shelfTray drawIndex={tray_idx}"
+                                            )
+
+                            # (b) Matrix / two-line 3D face height vs rendered row height
+                            for fr in st.get("faceRowSamples", []):
+                                rows = int(fr.get("textRows", 1))
+                                fs = float(fr.get("fontSize", 13.0))
+                                fh = float(fr.get("faceH", 0.0))
+                                if rows >= 2 and fh < rows * fs * 0.95:
+                                    errors.append(
+                                        f"{tag}: face '{fr.get('id')}' ({fr.get('kind')}) faceH={fh:.1f}px < {rows*fs*0.95:.1f}px"
+                                    )
+
+                            # (c) Post-caption-reflow clipping: every labelBox must stay inside stageWrap
+                            for lb in lboxes:
+                                if float(lb["y"]) + float(lb["h"]) > float(wrap_rect["bottom"]) + 1.0:
+                                    errors.append(
+                                        f"{tag}: label '{lb['text']}' bottom {float(lb['y'])+float(lb['h']):.1f}px clipped by stageWrap bottom {float(wrap_rect['bottom']):.1f}px"
+                                    )
+                                if float(lb["y"]) < float(wrap_rect["top"]) - 1.0:
+                                    errors.append(
+                                        f"{tag}: label '{lb['text']}' top {float(lb['y']):.1f}px clipped by stageWrap top {float(wrap_rect['top']):.1f}px"
+                                    )
+
+                            # (d) labelBoxes must not overlap raw shelf-lip word tags (shelfLabels)
+                            for sl in st.get("shelfLabels", []):
+                                sw = float(sl.get("w", 30.0))
+                                sh = float(sl.get("h", 16.0))
+                                srect = {
+                                    "x": float(sl["x"]) - sw * 0.5,
+                                    "y": float(sl["y"]) - sh * 0.5,
+                                    "w": sw,
+                                    "h": sh,
+                                }
+                                for lb in lboxes:
+                                    ov = rect_overlap_area(lb, srect)
+                                    if ov > OVERLAP_TOL_AREA:
+                                        errors.append(
+                                            f"{tag}: label '{lb['text']}' overlaps shelfLabel '{sl['text']}' ({ov:.1f}px^2)"
+                                        )
+
+                            # (e) Step 6 (waste): no later-drawn box may occlude an earlier labeled block's text anchor
+                            if sid == "waste":
+                                s6b = st.get("step6Boxes", [])
+                                for a in s6b:
+                                    if not a.get("hasText"):
+                                        continue
+                                    ax, ay = float(a["anchorX"]), float(a["anchorY"])
+                                    a_idx = int(a["drawIndex"])
+                                    for b in s6b:
+                                        if int(b["drawIndex"]) <= a_idx:
+                                            continue
+                                        for poly in b.get("faces", []):
+                                            if point_in_poly(ax, ay, poly):
+                                                errors.append(
+                                                    f"{tag}: Step 6 box '{b.get('id')}' occludes text anchor of '{a.get('id')}'"
+                                                )
+                                                break
+
                             # Pill-vs-object overlap guards for key collision hotspots
                             objs_by_id = {o["id"]: o for o in st.get("objects", [])}
                             lb_by_id = {lb.get("id"): lb for lb in lboxes}
                             if sid in ("cache", "loop", "payoff") and "kv_shelf_lbl" in lb_by_id:
                                 sh_lb = lb_by_id["kv_shelf_lbl"]
-                                for oid in ("weight_W_Q", "weight_W_K", "weight_W_V", "mem_token_table"):
-                                    if oid in objs_by_id:
-                                        ov = rect_overlap_area(sh_lb, objs_by_id[oid])
+                                for oid, ob in objs_by_id.items():
+                                    if (
+                                        oid in ("weight_W_Q", "weight_W_K", "weight_W_V", "mem_token_table")
+                                        or oid.startswith(("kv_k_", "kv_v_"))
+                                    ):
+                                        ov = rect_overlap_area(sh_lb, ob)
                                         if ov > 4.0:
                                             errors.append(f"{tag}: kv_shelf_lbl overlaps {oid} ({ov:.1f}px^2)")
                             if sid == "attention":
@@ -710,7 +805,7 @@ def main() -> int:
                             contrast_times = (
                                 (5.0, 15.0, 28.5, 55.0, 61.0, 67.0, 73.0, 80.5, 93.0, 106.5, 118.0, 144.5, 160.5, 165.5, 176.5, 193.0, 211.0, 223.0, 230.5, 237.5, 253.5)
                                 if vw == 1280
-                                else (80.5, 106.5, 165.5, 193.0, 230.5)
+                                else (80.5, 106.5, 165.5, 193.0, 230.5, 236.0)
                             )
                             try:
                                 for mode, fb_bg in (("dark", (5.0, 8.0, 18.0)), ("light", (237.0, 241.0, 248.0))):
@@ -745,6 +840,12 @@ def main() -> int:
 
                         # Smoothness check (1/30 s intervals on key motion & transition windows at 1280x720)
                         if vw == 1280:
+                            # (g) Act I<->II dissolve must peak at full opacity (>= 0.99)
+                            for dt_peak in (134.0, 242.0):
+                                st_d = page.evaluate("(x) => window.kvTest.seek(x)", dt_peak)
+                                da = float(st_d.get("dissolveAlpha", 0.0))
+                                if da < 0.99:
+                                    errors.append(f"{vw}x{vh} t={dt_peak:.1f}s: dissolveAlpha={da:.3f} < 0.99")
                             windows = [
                                 (10.5, 17.5),
                                 (20.2, 47.9),

@@ -791,6 +791,13 @@
         const [r, g, b] = hexToRgb(hex);
         return `rgba(${r},${g},${b},${a.toFixed(3)})`;
       }
+      function lerpHex(hexA, hexB, u) {
+        const a = hexToRgb(hexA), b = hexToRgb(hexB);
+        const r = clamp(Math.round(lerp(a[0], b[0], u)), 0, 255);
+        const g = clamp(Math.round(lerp(a[1], b[1], u)), 0, 255);
+        const bl = clamp(Math.round(lerp(a[2], b[2], u)), 0, 255);
+        return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${bl.toString(16).padStart(2, "0")}`;
+      }
 
       const WHITE_RGB = [255, 255, 255];
       const NEAR_BLACK_RGB = [12, 16, 26]; // #0c101a
@@ -1218,6 +1225,7 @@
         }
 
         // Optional crisp inner text on front face or top face (clipped with maxWidth!)
+        let textAnchorOut = null;
         if (spec.text && (frontPoly || topPoly)) {
           const onTop = spec.textFace === "top" && Boolean(topPoly);
           const anchor = onTop ? topPoly : (frontPoly || topPoly);
@@ -1225,7 +1233,9 @@
           const ay = (anchor[0].y + anchor[1].y + anchor[2].y + anchor[3].y) * 0.25;
           const topW = onTop ? Math.min(Math.abs(anchor[1].x - anchor[0].x), Math.abs(anchor[2].x - anchor[3].x)) : Math.abs(anchor[1].x - anchor[0].x);
           const faceW = Math.max(18, topW - 8);
+          const faceH = Math.abs((anchor[0].y + anchor[1].y) * 0.5 - (anchor[2].y + anchor[3].y) * 0.5);
           const fs = Math.max(13, spec.textSize ?? 13.5);
+          const subFs = spec.subText ? Math.max(13, spec.subSize ?? 13) : 0;
           const tCol = textFaceDecision ? textFaceDecision.textColor : face.ink;
           if (spec.textAlpha !== undefined) ctx.globalAlpha = spec.textAlpha;
           ctx.font = `${spec.textWeight ?? 700} ${fs}px ${spec.textMono !== false ? "'JetBrains Mono', ui-monospace, Menlo, monospace" : "'IBM Plex Sans', 'Segoe UI', sans-serif"}`;
@@ -1234,11 +1244,21 @@
           ctx.textBaseline = "middle";
           if (spec.subText) {
             ctx.fillText(spec.text, ax, ay - fs * 0.50, faceW);
-            ctx.font = `${spec.subWeight ?? 600} ${Math.max(13, spec.subSize ?? 13)}px 'JetBrains Mono', ui-monospace, Menlo, monospace`;
+            ctx.font = `${spec.subWeight ?? 600} ${subFs}px 'JetBrains Mono', ui-monospace, Menlo, monospace`;
             ctx.fillText(spec.subText, ax, ay + fs * 0.58, faceW);
+            if (spec.faceRowSamples && alpha >= 0.5 && effectiveTextAlpha >= 0.5) {
+              spec.faceRowSamples.push({
+                id: spec.sampleId || String(spec.text),
+                kind: "two-line",
+                textRows: 2,
+                fontSize: (fs + subFs) * 0.5,
+                faceH,
+              });
+            }
           } else {
             ctx.fillText(spec.text, ax, ay + 0.5, faceW);
           }
+          textAnchorOut = { x: ax, y: ay };
           ctx.globalAlpha = alpha;
           if (spec.faceSamples && textFaceDecision) {
             spec.faceSamples.push({
@@ -1257,18 +1277,7 @@
           const fy = (frontPoly[0].y + frontPoly[1].y + frontPoly[2].y + frontPoly[3].y) * 0.25;
           const fw = Math.abs(frontPoly[1].x - frontPoly[0].x);
           const fh = Math.abs((frontPoly[0].y + frontPoly[1].y) * 0.5 - (frontPoly[2].y + frontPoly[3].y) * 0.5);
-          if (spec.highlightCol === 0 || spec.highlightCol === 1) {
-            const colX = spec.highlightCol === 0 ? frontPoly[0].x + fw * 0.14 : fx + fw * 0.04;
-            const colW = fw * 0.34;
-            ctx.save();
-            ctx.fillStyle = pal.dark ? "rgba(255,255,255,0.24)" : "rgba(255,255,255,0.42)";
-            drawRoundRect(ctx, colX, fy - fh * 0.14, colW, fh * 0.56, 4);
-            ctx.fill();
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 1.6;
-            ctx.stroke();
-            ctx.restore();
-          }
+          const compactMatrix = Boolean(spec.matTitle) && fh < 3 * 13 * 0.95;
           const m = spec.matrix;
           const fs = Math.max(13, Math.min(spec.matSize ?? 14, Math.floor(fh * 0.28)));
           const mCol = textFaceDecision ? textFaceDecision.textColor : face.ink;
@@ -1277,13 +1286,49 @@
           ctx.textBaseline = "middle";
           ctx.fillStyle = mCol;
           const maxMW = Math.max(16, fw - 6);
-          if (spec.matTitle) {
-            ctx.font = `700 ${Math.max(13, fs)}px 'JetBrains Mono', ui-monospace, monospace`;
-            ctx.fillText(spec.matTitle, fx, fy - fh * 0.28, maxMW);
+          if (compactMatrix) {
+            ctx.font = `700 13px 'JetBrains Mono', ui-monospace, monospace`;
+            ctx.fillText(spec.matTitle, fx, fy + 0.5, maxMW);
+            if (spec.faceRowSamples && alpha >= 0.5 && effectiveTextAlpha >= 0.5) {
+              spec.faceRowSamples.push({
+                id: spec.sampleId || String(spec.matTitle),
+                kind: "matrix-compact",
+                textRows: 1,
+                fontSize: 13,
+                faceH: fh,
+              });
+            }
+          } else {
+            if (spec.highlightCol === 0 || spec.highlightCol === 1) {
+              const colX = spec.highlightCol === 0 ? frontPoly[0].x + fw * 0.14 : fx + fw * 0.04;
+              const colW = fw * 0.34;
+              ctx.save();
+              ctx.fillStyle = pal.dark ? "rgba(255,255,255,0.24)" : "rgba(255,255,255,0.42)";
+              drawRoundRect(ctx, colX, fy - fh * 0.14, colW, fh * 0.56, 4);
+              ctx.fill();
+              ctx.strokeStyle = "#ffffff";
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+              ctx.restore();
+            }
+            if (spec.matTitle) {
+              ctx.font = `700 ${Math.max(13, fs)}px 'JetBrains Mono', ui-monospace, monospace`;
+              ctx.fillText(spec.matTitle, fx, fy - fh * 0.32, maxMW);
+            }
+            ctx.font = `700 ${fs}px 'JetBrains Mono', ui-monospace, monospace`;
+            ctx.fillText(`${m[0][0]}  ${m[0][1]}`, fx, fy + fh * (spec.matTitle ? 0.01 : -0.18), maxMW);
+            ctx.fillText(`${m[1][0]}  ${m[1][1]}`, fx, fy + fh * (spec.matTitle ? 0.34 : 0.22), maxMW);
+            if (spec.faceRowSamples && alpha >= 0.5 && effectiveTextAlpha >= 0.5) {
+              spec.faceRowSamples.push({
+                id: spec.sampleId || String(spec.matTitle || "matrix"),
+                kind: "matrix",
+                textRows: spec.matTitle ? 3 : 2,
+                fontSize: fs,
+                faceH: fh,
+              });
+            }
           }
-          ctx.font = `700 ${fs}px 'JetBrains Mono', ui-monospace, monospace`;
-          ctx.fillText(`${m[0][0]}  ${m[0][1]}`, fx, fy + fh * (spec.matTitle ? 0.04 : -0.18), maxMW);
-          ctx.fillText(`${m[1][0]}  ${m[1][1]}`, fx, fy + fh * (spec.matTitle ? 0.30 : 0.22), maxMW);
+          textAnchorOut = { x: fx, y: fy };
           ctx.globalAlpha = alpha;
           if (spec.faceSamples && textFaceDecision) {
             spec.faceSamples.push({
@@ -1306,7 +1351,8 @@
           if (p.y < minY) minY = p.y;
           if (p.y > maxY) maxY = p.y;
         }
-        return { x: minX, y: minY, w: maxX - minX, h: maxY - minY, center: centerProj };
+        const visibleFaces = visible.map(({ f }) => f.idx.map((i) => ({ x: proj[i].x, y: proj[i].y })));
+        return { x: minX, y: minY, w: maxX - minX, h: maxY - minY, center: centerProj, textAnchor: textAnchorOut, visibleFaces };
       }
 
       // 3D glowing arc path with optional animated comet trail & arrowhead
@@ -1502,15 +1548,15 @@
                 }
               }
             }
-            // Gently nudge non-fixed pills away from raw shelf-lip word tags
-            if (avoidRects.length > 0 && iter < 12) {
+            // Enforce pushing non-fixed pills cleanly away from raw shelf-lip word tags on all iterations
+            if (avoidRects.length > 0) {
               for (const item of this.items) {
                 if (item.fixed) continue;
                 for (const ar of avoidRects) {
                   const ax = ar.x + ar.w / 2;
                   const ay = ar.y + ar.h / 2;
-                  const ox = (item.w + ar.w) / 2 + 2 - Math.abs(item.cx - ax);
-                  const oy = (item.h + ar.h) / 2 + 2 - Math.abs(item.cy - ay);
+                  const ox = (item.w + ar.w) / 2 + 3 - Math.abs(item.cx - ax);
+                  const oy = (item.h + ar.h) / 2 + 3 - Math.abs(item.cy - ay);
                   if (ox > 0 && oy > 0) {
                     item.cy += (item.cy <= ay ? -oy : oy);
                     moved = true;
@@ -1600,16 +1646,16 @@
           floorY: -0.82,
           // Memory centered & large during parts 1–6; compact back rail during parts 7–8 & Recap!
           tableBig:   { cx: -4.90, cz: -0.05, w: 1.04, d: 2.15, h: 1.08 },
-          tableSmall: { cx: -4.90, cz: -1.96, w: 0.94, d: 0.82, h: 0.56 },
+          tableSmall: { cx: -4.90, cz: -1.96, w: 0.94, d: 0.82, h: 0.64 },
           wBig: {
             W_Q: { cx: -3.62, cz: -0.05, w: 1.00, d: 1.75, h: 1.16 },
             W_K: { cx: -2.44, cz: -0.05, w: 1.00, d: 1.75, h: 1.16 },
             W_V: { cx: -1.26, cz: -0.05, w: 1.00, d: 1.75, h: 1.16 },
           },
           wSmall: {
-            W_Q: { cx: -3.64, cz: -1.96, w: 0.96, d: 0.82, h: 0.58 },
-            W_K: { cx: -2.48, cz: -1.96, w: 0.96, d: 0.82, h: 0.58 },
-            W_V: { cx: -1.32, cz: -1.96, w: 0.96, d: 0.82, h: 0.58 },
+            W_Q: { cx: -3.64, cz: -1.96, w: 0.96, d: 0.82, h: 0.66 },
+            W_K: { cx: -2.48, cz: -1.96, w: 0.96, d: 0.82, h: 0.66 },
+            W_V: { cx: -1.32, cz: -1.96, w: 0.96, d: 0.82, h: 0.66 },
           },
           shelf: { cx: -3.12, cz: 0.98, w: 4.72, d: 2.38, topY: 0.0 },
         };
@@ -1891,6 +1937,90 @@
         );
       }
 
+      function getCaptionForTime(t, stepId) {
+        if (stepId === "places") {
+          return t < 5
+            ? "Each word counts as 1 token. The model writes one word at a time: \"the\", then \"mat\"."
+            : "Two places stay on screen: GPU memory holds weights (later KV cache). GPU compute does the maths. Real models use thousands of numbers, many layers and heads.";
+        }
+        if (stepId === "embed") return "Each word is looked up in the Token table inside GPU memory and arrives in GPU compute as a list of numbers x.";
+        if (stepId === "qkv") {
+          const phase = t < 31.6 ? "V" : (t < 40.7 ? "K" : "Q");
+          if (phase === "V") return "Fixed grid W_V moves to GPU compute. v = x × W_V: multiply each pair of numbers, then add them up.";
+          if (phase === "K") return "K is made the exact same way using W_K: k = x × W_K.";
+          return "Q is made the exact same way using W_Q: q = x × W_Q.";
+        }
+        if (stepId === "roles") return "Q asks what to look for. K labels what each word offers. V holds what a word passes on if picked.";
+        if (stepId === "attention") {
+          const at = ATTN.on;
+          const p = t - 58;
+          const sub = p < 6.0 ? 0 : (p < 12.0 ? 1 : (p < 18.0 ? 2 : 3));
+          if (sub === 0) return `(a) Score = Q of "on" [1,1] dot K: for "sat" [2,3], (1×2)+(1×3) = 5. Words never look ahead.`;
+          if (sub === 1) return `(b) d_k = 2 (vector length); Kᵀ aligns K rows. Divide every score by √2 ≈ 1.41 so values stay steady.`;
+          if (sub === 2) return `(c) Softmax turns scores into positive shares summing to 100%, boosting the best match (sat: 70.3%).`;
+          return `(d) Weighted sum: each share × its V vector, added up → output ${fmtVec(at.output)} picks "the"!`;
+        }
+        if (stepId === "waste") return "Without a cache, writing \"the\" recomputes 4 old K,V pairs + 1 new = 5 (total 9). With a cache: 4 kept + 1 new = 5 (0 redone).";
+        if (stepId === "cache") return "The KV cache is a named shelf inside GPU memory. Kept: K and V of every token, layer & head. Not kept: Q, x, scores.";
+        if (stepId === "loop") {
+          const isSecond = t >= 122;
+          const curTok = isSecond ? "mat" : "the";
+          const nextTok = isSecond ? "." : "mat";
+          const slotIdx = isSecond ? 5 : 4;
+          const lt = isSecond ? t - 122 : t - 110;
+          const attnObj = isSecond ? ATTN.mat : ATTN.the;
+          if (lt < 1.6) return `Loop ${isSecond ? 2 : 1} (step 1): New word "${curTok}" becomes x ${fmtVec(EMBEDDINGS[curTok])}.`;
+          if (lt < 3.5) return `Loop ${isSecond ? 2 : 1} (step 2): Compute q, k, v for "${curTok}" only — old words stay cached.`;
+          if (lt < 5.0) return `Loop ${isSecond ? 2 : 1} (step 3): WRITE new K and V of "${curTok}" into KV cache slot ${slotIdx + 1}.`;
+          if (lt < 7.4) return `Loop ${isSecond ? 2 : 1} (step 4): READ copies of ALL ${attnObj.keys.length} K from the shelf (originals stay!) to score vs Q.`;
+          if (lt < 9.7) return `Loop ${isSecond ? 2 : 1} (step 5): READ raw V copies from the shelf and blend them by attention shares (sum = 100%).`;
+          return isSecond
+            ? `Loop 2 (step 6): Pick "${nextTok}". Every layer (1..32) has its own stacked shelf!`
+            : `Loop 1 (step 6): Pick "${nextTok}". Now repeat the same loop for "mat"!`;
+        }
+        if (stepId === "prefill") {
+          return t >= 139.2
+            ? "Decode adds 1 column per new word — speed is limited by reading the whole cache every step."
+            : "Prefill fills the 3D KV cube tower (tokens × layers × heads) for all 4 prompt words at once.";
+        }
+        if (stepId === "size") {
+          const st = t - 148;
+          const phase = st < 5.5 ? 0 : (st < 11.0 ? 1 : (st < 16.0 ? 2 : 3));
+          if (phase === 0) return `head size = 128 numbers per head. Llama-3.1-8B BF16: 32L × 8 KV × 128 × 2 (K&V) × 2 B = ${SIZE_CALC.gqaBf16Kib} KiB/token.`;
+          if (phase === 1) return `Grouped-Query Attention (GQA): instead of every head having its own K and V (${SIZE_CALC.mhaKib} KiB), 32 query heads share 8 KV heads → 4× smaller (${SIZE_CALC.gqaBf16Kib} KiB).`;
+          if (phase === 2) return `FP8 lever: 8-bit (1 B) halves 16-bit BF16 (2 B): ${SIZE_CALC.gqaBf16Kib} → ${SIZE_CALC.gqaFp8Kib} KiB/token.`;
+          return "Keys alone can be compressed further by methods such as TurboQuant (quantizing key vectors to fewer bits).";
+        }
+        if (stepId === "budget") return `Example for a ${BUDGET.totalGib} GiB GPU card (not a fixed rule): the engine reserves Weights (${BUDGET.weightsGib}), Working space (${BUDGET.workspaceGib}), and KV pool (${BUDGET.kvPoolGib} GiB ≈ ${BUDGET.maxTokensBf16.toLocaleString("en-US")} tokens).`;
+        if (stepId === "paged") {
+          const st = t - 182;
+          const nTaken = st < 4.0 ? 1 : (st < 8.5 ? 2 : 3);
+          const taken = PAGED.reqBlocks.slice(0, nTaken);
+          return nTaken < 3
+            ? `Other requests fill neighbouring slots. Request takes non-neighbouring free blocks [${taken.join(", ")}] via the Block table.`
+            : `38 tokens = 3 blocks (${PAGED.reqBlocks.join(", ")}). 0 gaps between requests; 10 free slots inside #9 (last block, 6/16 full).`;
+        }
+        if (stepId === "batch") {
+          const st = t - 198;
+          const pIdx = st < 4.5 ? 0 : (st < 9.0 ? 1 : (st < 12.2 ? 2 : 3));
+          const ph = BATCH_PHASES[pIdx];
+          if (pIdx === 0) return `Users A (4), B (3), and C (3) share the ${PAGED.totalBlocks}-block KV pool (${ph.used} used, ${ph.free} free).`;
+          if (pIdx === 1) return `Continuous batching: A finishes (frees 4), waiting user D joins (3) → ${ph.used}/${PAGED.totalBlocks} used, ${ph.free} free.`;
+          if (pIdx === 2) return `Pool hits FULL (${ph.used}/${PAGED.totalBlocks}) when user E joins!`;
+          return `Preemption: user C (3 blocks) is pushed out (recompute later or swap to CPU RAM) → ${ph.used}/${PAGED.totalBlocks} used, ${ph.free} free.`;
+        }
+        if (stepId === "prefix") return `Prefix caching: A and B share "System prompt: You are…" in #0 & #1 (${PREFIX.physicalUsed} used, ${PREFIX.savedBlocks} saved; #2, #4, #5 reserved/free). Response caching skips the model; API prompt caching reuses KV blocks.`;
+        if (stepId === "disagg") {
+          const st = t - 228;
+          if (st < 4.2) return "GPU 1 runs prefill on the prompt in parallel and builds the KV cache.";
+          if (st < 8.4) return "GPU 1 ships the KV cache over the link to GPU 2 — no contention!";
+          return "GPU 2 decodes word-by-word with the received K & V while GPU 1 starts the next prompt.";
+        }
+        if (t >= 249.0) return "The KV cache trades memory for speed: compute each token's K and V once, read them every step after.";
+        if (t < 246.0) return `On this example: 4 + 5 + 6 = ${COUNTS.withoutCache} k/v pairs without cache vs 4 + 1 + 1 = ${COUNTS.withCache} with cache (${COUNTS.saved} saved).`;
+        return `Llama-3.1-8B: ${LLAMA.layers} layers × ${LLAMA.kvHeads} heads × ${LLAMA.headDim} × 2 B × 2 = ${LLAMA.kibPerToken} KiB/token → ${LLAMA.mibFor1000} MiB per 1,000 tokens.`;
+      }
+
       /* =================================================================
          10. PURE-FUNCTION SCENE RENDERER: renderFrame(t)
          ================================================================= */
@@ -1898,6 +2028,9 @@
         const t = clamp(rawT, 0, DURATION);
         currentTime = t;
         const { step, index: stepIdx } = stepAt(t);
+        // Update caption BEFORE resizeCanvas() so stageWrap height reflects final caption line count!
+        let caption = getCaptionForTime(t, step.id);
+        if (captionBar.textContent !== caption) captionBar.textContent = caption;
         const { w: cw, h: ch, dpr, left: stageLeft, top: stageTop } = resizeCanvas();
         const pal = getPalette();
         const phone = cw < 680 || cw / Math.max(1, ch) < 1.02;
@@ -1912,20 +2045,29 @@
         const lblMgr = new LabelManager(ctx);
         const objects = [];
         const faceSamples = [];
+        const faceRowSamples = [];
+        const step6Boxes = [];
         const avoidRects = [];
         const barProportions = [];
         let displayShares = null;
+        let shelfTray = null;
+        let curDrawIdx = 0;
         const overlayFns = [];
         const shelfLabels = [];
-        const drawList = []; // EUCLIDEAN distance-sorted 3D items { z, fn }
+        const drawList = []; // Layered + EUCLIDEAN distance-sorted 3D items { layer, z, fn }
         const pushItem = (worldPos, fn) => {
           const dx = worldPos.x - cam.pos.x;
           const dy = worldPos.y - cam.pos.y;
           const dz = worldPos.z - cam.pos.z;
-          drawList.push({ z: dx * dx + dy * dy + dz * dz, fn });
+          drawList.push({ layer: 3, z: dx * dx + dy * dy + dz * dz, fn });
+        };
+        const pushLayer = (layer, worldPos, fn) => {
+          const dx = worldPos.x - cam.pos.x;
+          const dy = worldPos.y - cam.pos.y;
+          const dz = worldPos.z - cam.pos.z;
+          drawList.push({ layer, z: dx * dx + dy * dy + dz * dz, fn });
         };
 
-        let caption = "";
         let cacheSlots = [];
         let sharedBlocks = [];
         let poolSummary = null;
@@ -2084,7 +2226,8 @@
           h: lerp(ws.tableBig.h, ws.tableSmall.h, shelfU),
         };
         const tblGlow = step.id === "embed" ? 0.72 : (step.id === "loop" && ((t >= 110 && t < 112) || (t >= 122 && t < 124)) ? 0.85 : 0.16);
-        pushItem(v3(tblHome.cx, ws.mem.topY + tblHome.h / 2, tblHome.cz), () => {
+        const compactTable = phone && shelfU > 0.3;
+        pushLayer(t >= 96 ? 1 : 3, v3(tblHome.cx, ws.mem.topY + tblHome.h / 2, tblHome.cz), () => {
           const b = drawBox3D(ctx, cam, pal, {
             cx: tblHome.cx, cy: ws.mem.topY + tblHome.h / 2, cz: tblHome.cz,
             w: tblHome.w, h: tblHome.h, d: tblHome.d,
@@ -2094,10 +2237,12 @@
             glow: tblGlow,
             shadowY: ws.mem.topY,
             text: phone ? "Table" : "Token",
-            subText: phone ? "x" : "table",
+            subText: compactTable ? undefined : (phone ? "x" : "table"),
             textMono: false,
-            textSize: 13.5,
+            textSize: compactTable ? 13 : 13.5,
+            sampleId: "mem_token_table",
             faceSamples,
+            faceRowSamples,
           });
           if (b) {
             objects.push({
@@ -2147,11 +2292,8 @@
             drawPlaneRect3D(ctx, cam, home.cx, ws.mem.topY + 0.01, home.cz, home.w, home.d, hexRgba(pal.memRim, 0.7), hexRgba(pal.memRim, 0.10), 0.9, [5, 4]);
           }
 
-          pushItem(curP, () => {
-            if (u > 0.03 && u < 0.97) {
-              drawArc3D(ctx, cam, p0, p1, p2, wFace.glow, 2.0, 0.45, { dash: [5, 5], glow: true, dark: pal.dark, arrow: false });
-              drawTrail3D(ctx, cam, p0, p1, p2, u, wFace.glow, pal.dark, 0.30);
-            }
+          const compactWeight = phone && shelfU > 0.3 && u < 0.05;
+          const drawWeightBox = () => {
             const b = drawBox3D(ctx, cam, pal, {
               cx: curP.x, cy: curP.y, cz: curP.z,
               w: curW, h: curH, d: curD,
@@ -2160,11 +2302,15 @@
               textAlpha: 0.96,
               glow,
               shadowY: place === "compute" ? ws.comp.topY : (place === "memory" ? ws.mem.topY : ws.floorY),
-              matrix: WEIGHTS[wName],
-              matTitle: phone ? wName : `${wName}`,
+              text: compactWeight ? wName : undefined,
+              textSize: compactWeight ? 13 : undefined,
+              matrix: compactWeight ? undefined : WEIGHTS[wName],
+              matTitle: compactWeight ? undefined : wName,
               matSize: phone ? 13 : 14,
               highlightCol: hiCol,
+              sampleId: `weight_${wName}`,
               faceSamples,
+              faceRowSamples,
             });
             if (b) {
               if (place !== "memory") {
@@ -2194,7 +2340,18 @@
                 h: b.h,
               });
             }
-          });
+          };
+          if (t >= 96 && u <= 0.05) {
+            pushLayer(1, curP, drawWeightBox);
+          } else {
+            pushItem(curP, () => {
+              if (u > 0.03 && u < 0.97) {
+                drawArc3D(ctx, cam, p0, p1, p2, wFace.glow, 2.0, 0.45, { dash: [5, 5], glow: true, dark: pal.dark, arrow: false });
+                drawTrail3D(ctx, cam, p0, p1, p2, u, wFace.glow, pal.dark, 0.30);
+              }
+              drawWeightBox();
+            });
+          }
         }
 
         // Fixed note behind weights on desktop
@@ -2231,7 +2388,7 @@
             const drop = (0.14 + li * 0.14) * layerReveal;
             const zShift = li * 0.08 * layerReveal;
             if (drop < 0.02) continue;
-            pushItem(v3(sh.cx, sh.topY - 0.05 - drop, sh.cz - zShift), () => {
+            pushLayer(0, v3(sh.cx, sh.topY - 0.05 - drop, sh.cz - zShift), () => {
               drawBox3D(ctx, cam, pal, {
                 cx: sh.cx, cy: sh.topY + 0.06 - drop * 1.15, cz: sh.cz - zShift * 0.6,
                 w: sh.w - li * 0.06, h: 0.12, d: sh.d - li * 0.05,
@@ -2244,9 +2401,9 @@
             });
           }
 
-          // Active Layer-1 KV cache shelf tray
-          pushItem(v3(sh.cx, sh.topY + 0.12, sh.cz), () => {
-            drawBox3D(ctx, cam, pal, {
+          // Active Layer-1 KV cache shelf tray (strictly Layer 1 — always painted BEFORE slot K/V blocks on Layer 2!)
+          pushLayer(1, v3(sh.cx, sh.topY + 0.12, sh.cz), () => {
+            const bShelf = drawBox3D(ctx, cam, pal, {
               cx: sh.cx, cy: sh.topY + 0.11 * rise, cz: sh.cz,
               w: sh.w, h: 0.22 * rise, d: sh.d,
               face: { base: pal.shelfBody, rim: pal.shelfRim, ink: pal.ink, glow: pal.shelfRim },
@@ -2255,12 +2412,22 @@
               rimAlpha: 0.85,
               shadowY: sh.topY,
             });
+            if (bShelf) {
+              shelfTray = {
+                drawIndex: curDrawIdx,
+                layer: 1,
+                x: Math.round((stageLeft + bShelf.x) * 10) / 10,
+                y: Math.round((stageTop + bShelf.y) * 10) / 10,
+                w: Math.round(bShelf.w * 10) / 10,
+                h: Math.round(bShelf.h * 10) / 10,
+              };
+            }
           });
 
-          // Shelf header label cleanly separated from weights & K/V blocks!
+          // Shelf header label cleanly separated from weights, shelf words & K/V blocks!
           const shTitleP = phone
             ? cam.project(v3(sh.cx, sh.topY - 0.14, ws.mem.cz + ws.mem.d * 0.5 + 0.16))
-            : cam.project(v3(sh.cx, sh.topY + 0.16, -0.52));
+            : cam.project(v3(sh.cx, sh.topY - 0.02, ws.shelf.cz + ws.shelf.d * 0.5 + 0.41));
           lblMgr.add({
             id: "kv_shelf_lbl",
             text: phone ? "KV cache · L1..32" : (showLayerStack ? "KV cache shelf · Layer 1..32" : "KV cache shelf · grows per token"),
@@ -2302,12 +2469,16 @@
             // Word label rendered in OVERLAY PASS AFTER drawList so shelf tray NEVER covers it!
             const wlP = cam.project(v3(sc.x, sh.topY + 0.11 * rise, sh.cz + sh.d * 0.5 + 0.04));
             if (rise > 0.6) {
-              const tw = phone ? 28 : 34;
-              avoidRects.push({ x: wlP.x - tw / 2, y: wlP.y - 9, w: tw, h: 18 });
+              ctx.font = `700 ${phone ? 13 : 13.5}px 'JetBrains Mono', ui-monospace, monospace`;
+              const tw = Math.ceil(ctx.measureText(tok).width) + 2;
+              const th = phone ? 15 : 16;
+              avoidRects.push({ x: wlP.x - tw / 2, y: wlP.y - th / 2, w: tw, h: th });
               shelfLabels.push({
                 text: tok,
                 x: Math.round((stageLeft + wlP.x) * 10) / 10,
                 y: Math.round((stageTop + wlP.y) * 10) / 10,
+                w: tw,
+                h: th,
                 slotIndex: i,
               });
               overlayFns.push(() => {
@@ -2325,12 +2496,12 @@
             if (filled) {
               const bw = (sc.w - 0.10) / 2;
               const bh = phone ? 0.44 : 0.54;
-              const bd = phone ? 0.30 : 0.38; // slim chunky tiles + Euclidean sort -> ZERO K-hides-V!
+              const bd = phone ? 0.30 : 0.38; // slim chunky tiles + Layer 2 sort -> ZERO K-hides-V or tray-hides-K!
               const ky = sh.topY + 0.22 * rise + bh / 2;
               const kx = sc.x - bw / 2 - 0.025;
               const vx = sc.x + bw / 2 + 0.025;
 
-              pushItem(v3(kx, ky, sc.z), () => {
+              pushLayer(2, v3(kx, ky, sc.z), () => {
                 const bk = drawBox3D(ctx, cam, pal, {
                   cx: kx, cy: ky, cz: sc.z,
                   w: bw, h: bh, d: bd,
@@ -2350,6 +2521,8 @@
                     place: "memory",
                     inCache: true,
                     slotIndex: i,
+                    layer: 2,
+                    drawIndex: curDrawIdx,
                     x: stageLeft + bk.x,
                     y: stageTop + bk.y,
                     w: bk.w,
@@ -2358,7 +2531,7 @@
                 }
               });
 
-              pushItem(v3(vx, ky, sc.z), () => {
+              pushLayer(2, v3(vx, ky, sc.z), () => {
                 const bv = drawBox3D(ctx, cam, pal, {
                   cx: vx, cy: ky, cz: sc.z,
                   w: bw, h: bh, d: bd,
@@ -2378,6 +2551,8 @@
                     place: "memory",
                     inCache: true,
                     slotIndex: i,
+                    layer: 2,
+                    drawIndex: curDrawIdx,
                     x: stageLeft + bv.x,
                     y: stageTop + bv.y,
                     w: bv.w,
@@ -2814,8 +2989,10 @@
                 glow: 0.62,
                 shadowY: comp.topY,
                 text: `${d.id.toUpperCase()}`,
-                subText: fmtVec(d.val),
+                subText: h >= 0.62 ? fmtVec(d.val) : undefined,
                 textSize: phone ? 15 : 18,
+                sampleId: `s4_${d.id}_sat`,
+                faceRowSamples,
               });
               if (b) {
                 lblMgr.add({
@@ -2949,10 +3126,12 @@
                 glow: isHero ? 0.85 : 0.28,
                 shadowY: comp.topY,
                 text: tok,
-                subText: phone ? undefined : subVec,
+                subText: (!phone && Math.max(0.32, towerH) >= 0.36 && uIn > 0.85) ? subVec : undefined,
                 textSize: 13,
                 subSize: 13,
+                sampleId: `s5_k_${tok}`,
                 faceSamples,
+                faceRowSamples,
               });
               if (b) {
                 const readTxt = sub === 0
@@ -3064,54 +3243,78 @@
             fixed: true,
           });
 
-          // LEFT: Without cache — 4 coral wasted K/V stacks dropped & redone!
+          // LEFT: Without cache — 4 coral wasted K/V stacks dropped, then cleanly replaced by identical blue K/V!
+          const wasteAlpha = clamp(1 - prog(t, 88.5, 89.2));
+          const sameAlpha = easeSine(prog(t, 89.2, 90.4));
           for (let i = 0; i < 4; i++) {
             const z = comp.cz - 0.95 + i * 0.68;
             const tok = PROMPT_TOKENS[i];
             const hOld = 0.42;
             const yDrop = comp.topY + hOld / 2 + lerp(0.55, 0.0, uDrop);
-            pushItem(v3(leftCx, yDrop, z), () => {
-              const b = drawBox3D(ctx, cam, pal, {
-                cx: leftCx, cy: yDrop, cz: z,
-                w: 1.55, h: hOld, d: 0.46,
-                face: pal.blocks.waste,
-                alpha: 1 - uDrop * 0.35,
-                textAlpha: 0.96,
-                shadowY: comp.topY,
-                text: `redo ${tok}`,
-                textFace: "top",
-                textSize: 13,
-                faceSamples,
-              });
-              if (b) {
-                objects.push({
-                  id: `s6_waste_${tok}`,
-                  kind: "k",
-                  label: `recomputed K/V of ${tok}`,
-                  place: "compute",
-                  x: stageLeft + b.x,
-                  y: stageTop + b.y,
-                  w: b.w,
-                  h: b.h,
+            if (wasteAlpha > 0.04) {
+              pushItem(v3(leftCx, yDrop, z), () => {
+                const b = drawBox3D(ctx, cam, pal, {
+                  cx: leftCx, cy: yDrop, cz: z,
+                  w: 1.55, h: hOld, d: 0.46,
+                  face: pal.blocks.waste,
+                  alpha: wasteAlpha,
+                  textAlpha: wasteAlpha,
+                  shadowY: comp.topY,
+                  text: `redo ${tok}`,
+                  textFace: "top",
+                  textSize: 13,
+                  faceSamples,
                 });
-              }
-            });
-            if (uRedo > 0.05) {
-              const yr = comp.topY + 0.92 * uRedo;
+                if (b) {
+                  objects.push({
+                    id: `s6_waste_${tok}`,
+                    kind: "k",
+                    label: `recomputed K/V of ${tok}`,
+                    place: "compute",
+                    x: stageLeft + b.x,
+                    y: stageTop + b.y,
+                    w: b.w,
+                    h: b.h,
+                  });
+                  step6Boxes.push({
+                    id: `s6_waste_${tok}`,
+                    drawIndex: curDrawIdx,
+                    hasText: Boolean(b.textAnchor) && wasteAlpha >= 0.35,
+                    anchorX: b.textAnchor ? stageLeft + b.textAnchor.x : 0,
+                    anchorY: b.textAnchor ? stageTop + b.textAnchor.y : 0,
+                    faces: b.visibleFaces.map((f) => f.map((pt) => ({ x: stageLeft + pt.x, y: stageTop + pt.y }))),
+                  });
+                }
+              });
+            }
+            if (sameAlpha > 0.04) {
+              const hs = 0.56 * lerp(0.65, 1.0, sameAlpha);
+              const yr = comp.topY + 0.06 + hs / 2;
               pushItem(v3(leftCx, yr, z), () => {
                 const bs = drawBox3D(ctx, cam, pal, {
                   cx: leftCx, cy: yr, cz: z,
-                  w: 1.50, h: 0.36, d: 0.42,
+                  w: 1.55, h: hs, d: 0.50,
                   face: pal.blocks.k,
-                  alpha: uRedo,
+                  alpha: sameAlpha,
+                  textAlpha: sameAlpha,
                   glow: 0.48,
-                  shadow: false,
+                  shadowY: comp.topY,
                   text: `same ${tok}`,
                   textFace: "top",
                   textSize: 13,
                   faceSamples,
                 });
-                if (bs) objects.push({ id: `s6_same_${tok}`, kind: "k", label: `identical K/V of ${tok}`, place: "compute", x: stageLeft + bs.x, y: stageTop + bs.y, w: bs.w, h: bs.h });
+                if (bs) {
+                  objects.push({ id: `s6_same_${tok}`, kind: "k", label: `identical K/V of ${tok}`, place: "compute", x: stageLeft + bs.x, y: stageTop + bs.y, w: bs.w, h: bs.h });
+                  step6Boxes.push({
+                    id: `s6_same_${tok}`,
+                    drawIndex: curDrawIdx,
+                    hasText: Boolean(bs.textAnchor) && sameAlpha >= 0.35,
+                    anchorX: bs.textAnchor ? stageLeft + bs.textAnchor.x : 0,
+                    anchorY: bs.textAnchor ? stageTop + bs.textAnchor.y : 0,
+                    faces: bs.visibleFaces.map((f) => f.map((pt) => ({ x: stageLeft + pt.x, y: stageTop + pt.y }))),
+                  });
+                }
               });
             }
           }
@@ -3132,7 +3335,17 @@
                 textSize: 13,
                 faceSamples,
               });
-              if (bk) objects.push({ id: `s6_keep_${tok}`, kind: "k", label: `kept K/V of ${tok}`, place: "compute", x: stageLeft + bk.x, y: stageTop + bk.y, w: bk.w, h: bk.h });
+              if (bk) {
+                objects.push({ id: `s6_keep_${tok}`, kind: "k", label: `kept K/V of ${tok}`, place: "compute", x: stageLeft + bk.x, y: stageTop + bk.y, w: bk.w, h: bk.h });
+                step6Boxes.push({
+                  id: `s6_keep_${tok}`,
+                  drawIndex: curDrawIdx,
+                  hasText: Boolean(bk.textAnchor),
+                  anchorX: bk.textAnchor ? stageLeft + bk.textAnchor.x : 0,
+                  anchorY: bk.textAnchor ? stageTop + bk.textAnchor.y : 0,
+                  faces: bk.visibleFaces.map((f) => f.map((pt) => ({ x: stageLeft + pt.x, y: stageTop + pt.y }))),
+                });
+              }
             });
           }
 
@@ -3173,7 +3386,9 @@
               textMono: false,
               textSize: phone ? 14 : 15.5,
               subSize: 13,
+              sampleId: "s7_kept_slab",
               faceSamples,
+              faceRowSamples,
             });
             if (bk) objects.push({ id: "s7_kept_slab", kind: "table", label: "Kept: K & V", place: "compute", inCache: false, x: stageLeft + bk.x, y: stageTop + bk.y, w: bk.w, h: bk.h });
           });
@@ -3212,7 +3427,9 @@
                 textMono: false,
                 textSize: phone ? 14 : 15.5,
                 subSize: 13,
+                sampleId: "s7_notkept_slab",
                 faceSamples,
+                faceRowSamples,
               });
               if (bnk) objects.push({ id: "s7_notkept_slab", kind: "table", label: "Not kept: Q, x, scores", place: "compute", inCache: false, x: stageLeft + bnk.x, y: stageTop + bnk.y, w: bnk.w, h: bnk.h });
             });
@@ -3291,23 +3508,25 @@
             });
           }
 
-          // Step 1: word -> x (cleanly drifts UP & BACK as it splits into q, k, v — zero ghost behind K:mat!)
-          if (lt < 2.15) {
-            const u = easeSine(prog(lt, 0.0, 1.4));
-            const fadeOut = lt >= 1.6 ? 1 - prog(lt, 1.6, 2.15) : 1;
-            const driftUp = lt >= 1.6 ? prog(lt, 1.6, 2.15) : 0;
+          // Step 1: word -> x (cleanly drifts UP & BACK and fades out before K:mat appears — zero ghost behind K:mat!)
+          if (lt < 1.72) {
+            const u = easeSine(prog(lt, 0.0, 1.35));
+            const fadeOut = lt >= 1.40 ? clamp(1 - prog(lt, 1.40, 1.72)) : 1;
+            const driftUp = lt >= 1.40 ? prog(lt, 1.40, 1.72) : 0;
             const src = v3(ws.tableSmall.cx, ws.mem.topY + 0.9, ws.tableSmall.cz);
-            const dst = v3(comp.cx - 0.1, comp.topY + 0.45 + driftUp * 0.75, comp.cz - 0.1 - driftUp * 0.85);
+            const dst = v3(comp.cx - 0.1, comp.topY + 0.45 + driftUp * 1.25, comp.cz - 0.1 - driftUp * 1.15);
             const mid = v3(lerp(src.x, dst.x, 0.5), 1.72, lerp(src.z, dst.z, 0.5));
             const cur = bezier3(src, mid, dst, u);
-            pushItem(cur, () => {
-              if (u < 0.96) drawTrail3D(ctx, cam, src, mid, dst, u, pal.blocks.x.glow, pal.dark, 0.30);
-              const b = drawBox3D(ctx, cam, pal, {
-                cx: cur.x, cy: cur.y, cz: cur.z, w: 1.25, h: 0.65, d: 0.60,
-                face: pal.blocks.x, alpha: fadeOut, glow: 0.68, shadowY: u > 0.9 ? comp.topY : ws.floorY, text: `x:${curTok}`, textSize: 13, faceSamples,
+            if (fadeOut > 0.03) {
+              pushItem(cur, () => {
+                if (u < 0.96) drawTrail3D(ctx, cam, src, mid, dst, u, pal.blocks.x.glow, pal.dark, 0.30);
+                const b = drawBox3D(ctx, cam, pal, {
+                  cx: cur.x, cy: cur.y, cz: cur.z, w: 1.25, h: 0.65, d: 0.60,
+                  face: pal.blocks.x, alpha: fadeOut, textAlpha: fadeOut, glow: 0.68, shadowY: u > 0.9 ? comp.topY : ws.floorY, text: `x:${curTok}`, textSize: 13, faceSamples,
+                });
+                if (b && fadeOut > 0.1) objects.push({ id: `s8_${curTok}_x`, kind: "x", label: `x of ${curTok}`, place: u >= 0.96 ? "compute" : "moving", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
               });
-              if (b && fadeOut > 0.1) objects.push({ id: `s8_${curTok}_x`, kind: "x", label: `x of ${curTok}`, place: u >= 0.96 ? "compute" : "moving", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
-            });
+            }
           }
 
           // Steps 2 & 3: compute k, v then WRITE them into slot (STOPS strictly at lt=5.0 -> ZERO duplicate overlap!)
@@ -3535,7 +3754,9 @@
               text: isDecode ? "DECODE: 1 word / step" : "PREFILL: 4 tokens at once",
               subText: isDecode ? "limited by reading cache" : "parallel matrix maths",
               textMono: false, textSize: phone ? 16 : 18.5, subSize: phone ? 13.5 : 14.5,
+              sampleId: "s9p_phase",
               faceSamples,
+              faceRowSamples,
             });
             if (b) objects.push({ id: "s9p_phase", kind: "score", label: isDecode ? "Decode phase" : "Prefill phase", place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
           });
@@ -3596,7 +3817,7 @@
                 w: 1.18, h: br.h, d: 0.90,
                 face: br.face, glow: br.active ? 0.72 : 0.16, shadowY: ws.comp.topY,
                 text: showInside ? br.lbl : undefined, subText: showInside ? `${br.val} KiB` : undefined,
-                textSize: 14, subSize: 13, faceSamples,
+                textSize: 14, subSize: 13, sampleId: `s10_bar_${br.id}`, faceSamples, faceRowSamples,
               });
               if (b) {
                 if (!showInside) {
@@ -3634,7 +3855,7 @@
                 face: sl.face, glow: sl.id === "kv" ? 0.68 : 0.22, shadowY: mem.topY,
                 text: sl.id === "wk" ? undefined : sl.lbl,
                 subText: sl.id === "wk" ? undefined : `${sl.gib} GiB`,
-                textSize: phone ? 13.5 : 15, subSize: 13.5, faceSamples,
+                textSize: phone ? 13.5 : 15, subSize: 13.5, sampleId: `s11_${sl.id}`, faceSamples, faceRowSamples,
               });
               if (b) {
                 if (sl.id === "wk") {
@@ -3654,7 +3875,7 @@
               face: pal.blocks.card, glow: 0.45, shadowY: ws.comp.topY,
               text: `Example: ${BUDGET.totalGib} GiB card`,
               subText: `${BUDGET.weightsGib} + ${BUDGET.workspaceGib} + ${BUDGET.kvPoolGib} ≈ ${BUDGET.maxTokensBf16.toLocaleString("en-US")} tok`,
-              textSize: phone ? 15.5 : 18, subSize: phone ? 13.5 : 15, faceSamples,
+              textSize: phone ? 15.5 : 18, subSize: phone ? 13.5 : 15, sampleId: "s11_sum", faceSamples, faceRowSamples,
             });
             if (b) objects.push({ id: "s11_sum", kind: "score", label: `Budget ${BUDGET.totalGib} GiB example`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
           });
@@ -3692,13 +3913,30 @@
               if (b) objects.push({ id: `s12_blk_${i}`, kind: "k", label: isMine ? `Block #${i} (16 tok)` : (isOther ? `Other req block #${i}` : `Free block #${i}`), place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
             });
             if (isMine) {
-              // Arc attaches to LEFT edge of Block table card, curves cleanly over blocks (never slashes text!)
-              const tblSrc = v3(ws.comp.cx - 2.12, ws.comp.topY + 0.78, ws.comp.cz - 0.35 + taken.indexOf(i) * 0.35);
-              const dst = v3(bp.cx, ws.mem.topY + 0.76, bp.cz - 0.18);
-              const midA = v3(0, 2.55, lerp(tblSrc.z, dst.z, 0.5));
-              pushItem(midA, () => {
-                drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.1, 0.76, { glow: true, dark: pal.dark });
-              });
+              if (phone) {
+                // On phone, route #0 and #4 along outer left gutter (x < -2.13) to each block's left rim;
+                // route #9 straight across the empty chasm from the card's top rim to #9's front rim (never slashes 6/16!)
+                if (i === 9) {
+                  const tblSrc = v3(bp.cx, ws.comp.topY + 0.72, ws.comp.cz - 0.62);
+                  const dst = v3(bp.cx, ws.mem.topY + 0.72, bp.cz + bp.d * 0.5);
+                  const midA = v3(bp.cx, 0.96, lerp(tblSrc.z, dst.z, 0.5));
+                  pushItem(midA, () => drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.1, 0.78, { glow: true, dark: pal.dark }));
+                } else {
+                  const gutterX = i === 0 ? -2.42 : -2.32;
+                  const tblSrc = v3(-2.15, ws.comp.topY + 0.62, ws.comp.cz - 0.25 + (i === 0 ? 0 : 0.25));
+                  const dst = v3(bp.cx - bp.w * 0.5, ws.mem.topY + 0.66, bp.cz);
+                  const midA = v3(gutterX, 0.72, bp.cz);
+                  pushItem(midA, () => drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.1, 0.78, { glow: true, dark: pal.dark }));
+                }
+              } else {
+                // Arc attaches to LEFT edge of Block table card, curves cleanly over blocks (never slashes text!)
+                const tblSrc = v3(ws.comp.cx - 2.12, ws.comp.topY + 0.78, ws.comp.cz - 0.35 + taken.indexOf(i) * 0.35);
+                const dst = v3(bp.cx, ws.mem.topY + 0.76, bp.cz - 0.18);
+                const midA = v3(0, 2.55, lerp(tblSrc.z, dst.z, 0.5));
+                pushItem(midA, () => {
+                  drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.1, 0.76, { glow: true, dark: pal.dark });
+                });
+              }
             }
           }
 
@@ -3711,7 +3949,7 @@
               face: pal.blocks.card, glow: 0.50, shadowY: ws.comp.topY,
               text: `Block table: [${taken.join(", ")}]`,
               subText: nTaken === 3 ? "10 free slots inside #9" : `${nTaken} of 3 blocks allocated`,
-              textSize: phone ? 16 : 19, subSize: phone ? 13 : 14, faceSamples,
+              textSize: phone ? 16 : 19, subSize: phone ? 13 : 14, sampleId: "s12_table", faceSamples, faceRowSamples,
             });
             if (b) objects.push({ id: "s12_table", kind: "table", label: `Block table [${taken.join(", ")}]`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
           });
@@ -3749,13 +3987,24 @@
             const prevOw = pIdx > 0 ? Object.entries(BATCH_PHASES[pIdx - 1].requests).find(([, arr]) => arr.includes(i))?.[0] : ow;
             const changed = ow !== prevOw;
             const hCur = ow ? (changed ? lerp(0.26, 0.48, transU) : 0.48) : (changed ? lerp(0.48, 0.26, transU) : 0.26);
+            const curFaceObj = ow ? ownerColor[ow] : pal.blocks.card;
+            const prevFaceObj = prevOw ? ownerColor[prevOw] : pal.blocks.card;
+            const blkFace = changed ? {
+              base: lerpHex(prevFaceObj.base, curFaceObj.base, transU),
+              rim: lerpHex(prevFaceObj.rim, curFaceObj.rim, transU),
+              ink: curFaceObj.ink,
+              glow: lerpHex(prevFaceObj.glow, curFaceObj.glow, transU),
+            } : curFaceObj;
+            const blkAlpha = changed ? lerp(prevOw ? 1 : 0.65, ow ? 1 : 0.65, transU) : (ow ? 1 : 0.65);
+            const blkGlow = ow ? (changed ? lerp(0.95, 0.48, transU) : 0.48) : (changed ? lerp(0.75, 0.04, transU) : 0.04);
+            const dispTxt = (changed && transU < 0.35) ? (prevOw ? `${prevOw}` : "free") : (ow ? `${ow}` : "free");
             pushItem(v3(bp.cx, ws.mem.topY + hCur / 2, bp.cz), () => {
               const b = drawBox3D(ctx, cam, pal, {
                 cx: bp.cx, cy: ws.mem.topY + hCur / 2, cz: bp.cz,
                 w: bp.w, h: hCur, d: bp.d,
-                face: ow ? ownerColor[ow] : pal.blocks.card,
-                alpha: ow ? 1 : 0.65, glow: ow ? 0.48 : 0.04, shadowY: ws.mem.topY,
-                text: ow ? `${ow}` : "free", textFace: "top", textAlpha: 0.96, textSize: 14, faceSamples,
+                face: blkFace,
+                alpha: blkAlpha, glow: blkGlow, shadowY: ws.mem.topY,
+                text: dispTxt, textFace: "top", textAlpha: 0.96, textSize: 14, faceSamples,
               });
               if (b) objects.push({ id: `s13_blk_${i}`, kind: "k", label: ow ? `Block #${i} (${ow})` : `Free block #${i}`, place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
             });
@@ -3778,7 +4027,7 @@
               glow: 0.52, shadowY: ws.comp.topY,
               text: pIdx === 3 ? "C preempted!" : (pIdx === 1 ? "Batch: A done → D joins" : `Pool: ${ph.used}/${PAGED.totalBlocks} used`),
               subText: pIdx === 3 ? `recompute/swap · ${ph.free} free` : `${ph.free} free · total = ${PAGED.totalBlocks}`,
-              textSize: phone ? 16 : 19, subSize: phone ? 13.5 : 14.5, faceSamples,
+              textSize: phone ? 16 : 19, subSize: phone ? 13.5 : 14.5, sampleId: "s13_status", faceSamples, faceRowSamples,
             });
             if (b) objects.push({ id: "s13_status", kind: "score", label: `Pool ${ph.used}/${PAGED.totalBlocks}`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
           });
@@ -3808,14 +4057,40 @@
               if (b) objects.push({ id: `s14_blk_${i}`, kind: "k", label: isShared ? `Shared block #${i}` : (active ? `Block #${i}` : `Free block #${i}`), place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
             });
             if (isShared) {
-              // Attach to LEFT edges of Req A/B cards, arching cleanly over top of #0/#1 (never slashing text!)
-              const aFrom = v3(ws.comp.cx - 2.02, ws.comp.topY + 0.88, ws.comp.cz - 0.82);
-              const bFrom = v3(ws.comp.cx - 2.02, ws.comp.topY + 0.36, ws.comp.cz + 0.68);
-              const dst = v3(bp.cx, ws.mem.topY + 0.80, bp.cz - 0.24);
-              const midA = v3(0, 2.55, -0.95);
-              const midB = v3(0, 2.25, 0.10);
-              pushItem(midA, () => drawArc3D(ctx, cam, aFrom, midA, dst, pal.blocks.q.glow, 2.0, 0.76, { glow: true, dark: pal.dark }));
-              pushItem(midB, () => drawArc3D(ctx, cam, bFrom, midB, dst, pal.blocks.k.glow, 2.0, 0.76, { glow: true, dark: pal.dark }));
+              if (phone) {
+                // On phone, route #0 along outer LEFT gutter and #1 along outer RIGHT + BACK gutter
+                // so zero arcs slash through A·B or free labels inside the block grid!
+                if (i === 0) {
+                  const aFrom = v3(-2.08, ws.comp.topY + 0.72, ws.comp.cz - 0.82);
+                  const bFrom = v3(-2.08, ws.comp.topY + 0.36, ws.comp.cz + 0.68);
+                  const dstA = v3(bp.cx - bp.w * 0.5, ws.mem.topY + 0.72, bp.cz + 0.10);
+                  const dstB = v3(bp.cx - bp.w * 0.5, ws.mem.topY + 0.72, bp.cz - 0.12);
+                  const midA = v3(-2.36, 0.72, bp.cz + 0.10);
+                  const midB = v3(-2.46, 0.60, bp.cz - 0.12);
+                  pushItem(midA, () => drawArc3D(ctx, cam, aFrom, midA, dstA, pal.blocks.q.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
+                  pushItem(midB, () => drawArc3D(ctx, cam, bFrom, midB, dstB, pal.blocks.k.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
+                } else {
+                  const aFrom = v3(2.08, ws.comp.topY + 0.72, ws.comp.cz - 0.82);
+                  const bFrom = v3(2.08, ws.comp.topY + 0.36, ws.comp.cz + 0.68);
+                  const cA1 = v3(2.30, 0.66, -3.96);
+                  const cB1 = v3(2.40, 0.56, -4.08);
+                  const dstA = v3(bp.cx + 0.14, ws.mem.topY + 0.72, bp.cz - bp.d * 0.5);
+                  const dstB = v3(bp.cx - 0.14, ws.mem.topY + 0.72, bp.cz - bp.d * 0.5);
+                  pushItem(cA1, () => drawArc3D(ctx, cam, aFrom, v3(2.32, 0.66, -1.2), cA1, pal.blocks.q.glow, 2.0, 0.78, { glow: true, dark: pal.dark, arrow: false }));
+                  pushItem(cA1, () => drawArc3D(ctx, cam, cA1, v3(bp.cx + 0.14, 0.66, -4.02), dstA, pal.blocks.q.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
+                  pushItem(cB1, () => drawArc3D(ctx, cam, bFrom, v3(2.42, 0.56, -1.2), cB1, pal.blocks.k.glow, 2.0, 0.78, { glow: true, dark: pal.dark, arrow: false }));
+                  pushItem(cB1, () => drawArc3D(ctx, cam, cB1, v3(bp.cx - 0.14, 0.56, -4.14), dstB, pal.blocks.k.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
+                }
+              } else {
+                // Attach to LEFT edges of Req A/B cards, arching cleanly over top of #0/#1 (never slashing text!)
+                const aFrom = v3(ws.comp.cx - 2.02, ws.comp.topY + 0.88, ws.comp.cz - 0.82);
+                const bFrom = v3(ws.comp.cx - 2.02, ws.comp.topY + 0.36, ws.comp.cz + 0.68);
+                const dst = v3(bp.cx, ws.mem.topY + 0.80, bp.cz - 0.24);
+                const midA = v3(0, 2.55, -0.95);
+                const midB = v3(0, 2.25, 0.10);
+                pushItem(midA, () => drawArc3D(ctx, cam, aFrom, midA, dst, pal.blocks.q.glow, 2.0, 0.76, { glow: true, dark: pal.dark }));
+                pushItem(midB, () => drawArc3D(ctx, cam, bFrom, midB, dst, pal.blocks.k.glow, 2.0, 0.76, { glow: true, dark: pal.dark }));
+              }
             }
           }
 
@@ -3826,7 +4101,7 @@
             const ba = drawBox3D(ctx, cam, pal, {
               cx: ra.x, cy: ra.y, cz: ra.z, w: phone ? 4.15 : 4.05, h: 0.66, d: 0.78,
               face: pal.blocks.q, glow: 0.45, shadowY: ws.comp.topY,
-              text: `Req A: [${PREFIX.reqABlocks.join(", ")}]`, subText: "#3 = A's suffix", textSize: phone ? 14.5 : 16, subSize: 13, faceSamples,
+              text: `Req A: [${PREFIX.reqABlocks.join(", ")}]`, subText: "#3 = A's suffix", textSize: phone ? 14.5 : 16, subSize: 13, sampleId: "s14_req_a", faceSamples, faceRowSamples,
             });
             if (ba) objects.push({ id: "s14_req_a", kind: "table", label: "Req A block table", place: "compute", x: stageLeft + ba.x, y: stageTop + ba.y, w: ba.w, h: ba.h });
           });
@@ -3834,7 +4109,7 @@
             const bb = drawBox3D(ctx, cam, pal, {
               cx: rb2.x, cy: rb2.y, cz: rb2.z, w: phone ? 4.15 : 4.05, h: 0.66, d: 0.78,
               face: pal.blocks.k, glow: 0.45, shadowY: ws.comp.topY,
-              text: `Req B: [${PREFIX.reqBBlocks.join(", ")}]`, subText: "#6 = B's suffix", textSize: phone ? 14.5 : 16, subSize: 13, faceSamples,
+              text: `Req B: [${PREFIX.reqBBlocks.join(", ")}]`, subText: "#6 = B's suffix", textSize: phone ? 14.5 : 16, subSize: 13, sampleId: "s14_req_b", faceSamples, faceRowSamples,
             });
             if (bb) objects.push({ id: "s14_req_b", kind: "table", label: "Req B block table", place: "compute", x: stageLeft + bb.x, y: stageTop + bb.y, w: bb.w, h: bb.h });
           });
@@ -3878,12 +4153,12 @@
           if (decCols > 0) {
             drawCubeTower(ws.comp.cx, ws.comp.cz, ws.comp.topY, decCols, 3, 2, 0.24 * decRise, 0.24, pal.blocks.k, pal.blocks.v, "s15_g2", 0.62);
           } else {
-            const waitFade = st >= 7.6 ? lerp(0.94, 0.0, prog(st, 7.6, 8.4)) : 0.94;
+            const waitFade = st >= 8.0 ? lerp(1.0, 0.0, prog(st, 8.0, 8.4)) : 1.0;
             const pEmpty = v3(ws.comp.cx, ws.comp.topY + 0.42, ws.comp.cz);
             pushItem(pEmpty, () => {
               const bw = drawBox3D(ctx, cam, pal, {
                 cx: pEmpty.x, cy: pEmpty.y, cz: pEmpty.z, w: 3.4, h: 0.72, d: 1.4,
-                face: pal.blocks.card, rimColor: pal.compRim, glow: 0.28, alpha: waitFade, shadowY: ws.comp.topY,
+                face: pal.blocks.card, rimColor: pal.compRim, glow: 0.42, alpha: waitFade, textAlpha: waitFade, shadowY: ws.comp.topY,
                 text: "Waiting for KV cache…", textSize: 14, faceSamples,
               });
               if (bw && waitFade > 0.1) objects.push({ id: "s15_waiting", kind: "table", label: "GPU 2 waiting for KV cache", place: "compute", x: stageLeft + bw.x, y: stageTop + bw.y, w: bw.w, h: bw.h });
@@ -3901,7 +4176,7 @@
               drawTrail3D(ctx, cam, src, mid, dst, shipU, pal.bridgeWrite, pal.dark, 0.34);
               const b = drawBox3D(ctx, cam, pal, {
                 cx: cur.x, cy: cur.y, cz: cur.z, w: 1.45, h: 0.74, d: 0.72,
-                face: pal.blocks.out, glow: 0.88, shadowY: ws.floorY, text: "KV cache", textSize: 13.5, faceSamples,
+                face: pal.blocks.out, glow: 0.88, shadow: shipU < 0.72, shadowY: shipU < 0.72 ? ws.floorY : undefined, text: "KV cache", textSize: 13.5, faceSamples,
               });
               if (b) objects.push({ id: "s15_ship_kv", kind: "v", label: "Shipped KV cache", place: shipU >= 0.96 ? "compute" : "moving", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
             });
@@ -3919,8 +4194,9 @@
 
           const comp = ws.comp;
           const growU = easeOutCubic(prog(t, 242.2, 244.2));
-          const hNo = 2.25 * growU;
-          const hYes = 2.25 * (COUNTS.withCache / COUNTS.withoutCache) * growU; // exact 40% height, ZERO additive floor!
+          const maxBarPay = phone ? 1.75 : 2.25;
+          const hNo = maxBarPay * growU;
+          const hYes = maxBarPay * (COUNTS.withCache / COUNTS.withoutCache) * growU; // exact 40% height, ZERO additive floor!
           if (growU > 0.95) {
             barProportions.push({ group: "payoff", id: "without", value: COUNTS.withoutCache, renderedSize: hNo });
             barProportions.push({ group: "payoff", id: "with",    value: COUNTS.withCache,    renderedSize: hYes });
@@ -3930,42 +4206,50 @@
           const tz = comp.cz - (phone ? 0.90 : 1.25);
 
           pushItem(v3(txNo, comp.topY + Math.max(0.24, hNo) / 2, tz), () => {
+            const hDrawNo = Math.max(0.24, hNo);
             const b = drawBox3D(ctx, cam, pal, {
-              cx: txNo, cy: comp.topY + Math.max(0.24, hNo) / 2, cz: tz,
-              w: 1.65, h: Math.max(0.24, hNo), d: 0.82,
+              cx: txNo, cy: comp.topY + hDrawNo / 2, cz: tz,
+              w: 1.65, h: hDrawNo, d: 0.82,
               face: pal.blocks.waste, glow: 0.38, shadowY: comp.topY,
-              text: "No cache", subText: `${COUNTS.withoutCache}`, textSize: 14, subSize: 21, faceSamples,
+              text: "No cache", subText: hDrawNo >= 0.62 ? `${COUNTS.withoutCache}` : undefined,
+              textSize: phone ? 13 : 14, subSize: phone ? 16 : 21, sampleId: "s9_cnt_without", faceSamples, faceRowSamples,
             });
             if (b) objects.push({ id: "s9_cnt_without", kind: "score", label: `Without cache ${COUNTS.withoutCache} pairs`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
           });
           pushItem(v3(txYes, comp.topY + Math.max(0.24, hYes) / 2, tz), () => {
+            const hDrawYes = Math.max(0.24, hYes);
             const b = drawBox3D(ctx, cam, pal, {
-              cx: txYes, cy: comp.topY + Math.max(0.24, hYes) / 2, cz: tz,
-              w: 1.65, h: Math.max(0.24, hYes), d: 0.82,
+              cx: txYes, cy: comp.topY + hDrawYes / 2, cz: tz,
+              w: 1.65, h: hDrawYes, d: 0.82,
               face: pal.blocks.out, glow: 0.72, shadowY: comp.topY,
-              text: "Cached", subText: `${COUNTS.withCache}`, textSize: 14, subSize: 21, faceSamples,
+              text: "Cached", subText: hDrawYes >= 0.62 ? `${COUNTS.withCache}` : undefined,
+              textSize: phone ? 13 : 14, subSize: phone ? 16 : 21, sampleId: "s9_cnt_with", faceSamples, faceRowSamples,
             });
             if (b) objects.push({ id: "s9_cnt_with", kind: "score", label: `With cache ${COUNTS.withCache} pairs`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
           });
 
-          // Explicit pass breakdown pill connecting Step 6 to Step 16!
+          // Explicit pass breakdown pill cleanly clear of shelf-lip words on phone and above bars on desktop!
+          const bdP = phone
+            ? cam.project(v3(comp.cx, comp.topY + 0.05, comp.cz - 0.05))
+            : cam.project(v3(comp.cx, comp.topY + 2.55, tz));
           lblMgr.add({
             id: "s9_breakdown",
             text: phone ? "4+5+6=15 vs 4+1+1=6" : "4 + 5 + 6 = 15  vs  4 + 1 + 1 = 6  (9 saved)",
-            x: cam.project(v3(comp.cx, comp.topY + 2.55, tz)).x,
-            y: Math.max(66, cam.project(v3(comp.cx, comp.topY + 2.55, tz)).y),
+            x: bdP.x,
+            y: Math.max(66, bdP.y),
             size: 13.5, weight: 700, mono: true, color: pal.ink, pill: true, bg: pal.pillBg, border: pal.pillBorder, priority: 10,
           });
 
           // Llama-3.1-8B 3D slab card low in front (exported to objects[]!)
-          const lp = v3(comp.cx, comp.topY + 0.30, comp.cz + (phone ? 1.15 : 1.48));
+          const lpH = phone ? 0.78 : 0.58;
+          const lp = v3(comp.cx, comp.topY + lpH / 2, comp.cz + (phone ? 1.15 : 1.48));
           pushItem(lp, () => {
             const bl = drawBox3D(ctx, cam, pal, {
-              cx: lp.x, cy: lp.y, cz: lp.z, w: phone ? 4.35 : 4.3, h: 0.58, d: 0.76,
+              cx: lp.x, cy: lp.y, cz: lp.z, w: phone ? 4.35 : 4.3, h: lpH, d: 0.76,
               face: pal.blocks.card, glow: 0.42, shadowY: comp.topY,
               text: `Llama-3.1-8B: ${LLAMA.kibPerToken} KiB/token`,
               subText: `${LLAMA.sampleTokens} tokens ≈ ${LLAMA.mibFor1000} MiB`,
-              textSize: phone ? 13.5 : 15, subSize: phone ? 13 : 14, faceSamples,
+              textSize: phone ? 13.5 : 15, subSize: phone ? 13 : 14, sampleId: "s9_llama_slab", faceSamples, faceRowSamples,
             });
             if (bl) objects.push({ id: "s9_llama_slab", kind: "table", label: "Llama-3.1-8B size card", place: "compute", x: stageLeft + bl.x, y: stageTop + bl.y, w: bl.w, h: bl.h });
           });
@@ -3987,16 +4271,30 @@
             });
           }
 
-          // End card: glowing full-loop circuit uniting BOTH 3D platforms into one big picture!
+          // End card: glowing full-loop circuit routed cleanly through open gutters/chasm (zero slashes across text!)
           if (endCard) {
             const eu = easeSine(prog(t, 249.0, 250.8));
-            const mW = v3(ws.wSmall.W_V.cx, ws.mem.topY + 0.90, ws.wSmall.W_V.cz);
-            const cTop = v3(comp.cx - 0.6, comp.topY + 2.38, comp.cz - 1.25);
-            const mShelf = v3(ws.shelf.cx + 1.2, ws.shelf.topY + 0.95, ws.shelf.cz - 0.5);
-            // Loop high ABOVE No cache 15 so zero arcs slash across its front face!
-            pushItem(v3(0, 3.35, -1.3), () => drawArc3D(ctx, cam, mW, v3(0, 3.35, -1.3), cTop, pal.blocks.q.glow, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
-            pushItem(v3(0, 2.75, -0.1), () => drawArc3D(ctx, cam, cTop, v3(0, 2.75, -0.1), mShelf, pal.bridgeWrite, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
-            pushItem(v3(0, 3.55, 0.6), () => drawArc3D(ctx, cam, mShelf, v3(0, 3.55, 0.6), v3(comp.cx + 1.15, comp.topY + 1.05, comp.cz - 1.25), pal.bridgeReadK, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
+            if (phone) {
+              const pWV = v3(ws.wSmall.W_V.cx + ws.wSmall.W_V.w * 0.5, ws.mem.topY + 0.25, ws.wSmall.W_V.cz);
+              const pCR = v3(txYes + 0.82, comp.topY + 0.55, tz);
+              const pCL = v3(txNo - 0.82, comp.topY + 0.85, tz);
+              const pSL = v3(ws.shelf.cx - ws.shelf.w * 0.5, ws.shelf.topY + 0.32, ws.shelf.cz);
+              const pSF = v3(0.45, ws.mem.topY, ws.mem.cz + ws.mem.d * 0.5);
+              const pCT = v3(txYes, comp.topY + 0.70, tz - 0.41);
+              pushItem(v3(2.68, 0.55, -1.0), () => drawArc3D(ctx, cam, pWV, v3(2.68, 0.55, -1.0), pCR, pal.blocks.q.glow, 2.3, 0.85 * eu, { glow: true, dark: pal.dark }));
+              pushItem(v3(-2.68, 0.55, 0.0), () => drawArc3D(ctx, cam, pCL, v3(-2.68, 0.55, 0.0), pSL, pal.bridgeWrite, 2.3, 0.85 * eu, { glow: true, dark: pal.dark }));
+              pushItem(v3(0.85, 0.65, 0.25), () => drawArc3D(ctx, cam, pSF, v3(0.85, 0.65, 0.25), pCT, pal.bridgeReadK, 2.3, 0.85 * eu, { glow: true, dark: pal.dark }));
+            } else {
+              const mW = v3(ws.wSmall.W_V.cx + ws.wSmall.W_V.w * 0.5, ws.mem.topY + 0.35, ws.wSmall.W_V.cz);
+              const cTL = v3(txNo - 0.82, comp.topY + 2.20, tz);
+              const cML = v3(txNo - 0.82, comp.topY + 1.32, tz);
+              const mSR = v3(ws.shelf.cx + ws.shelf.w * 0.5, ws.shelf.topY + 0.35, ws.shelf.cz - 0.72);
+              const mSF = v3(ws.shelf.cx + ws.shelf.w * 0.5, ws.shelf.topY + 0.35, ws.shelf.cz + 0.45);
+              const cLL = v3(comp.cx - 2.15, comp.topY + 0.30, comp.cz + 1.48);
+              pushItem(v3(0.2, 1.95, -2.05), () => drawArc3D(ctx, cam, mW, v3(0.2, 1.95, -2.05), cTL, pal.blocks.q.glow, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
+              pushItem(v3(0.0, 1.15, -0.45), () => drawArc3D(ctx, cam, cML, v3(0.0, 1.15, -0.45), mSR, pal.bridgeWrite, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
+              pushItem(v3(0.15, 0.65, 1.55), () => drawArc3D(ctx, cam, mSF, v3(0.15, 0.65, 1.55), cLL, pal.bridgeReadK, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
+            }
 
             const bp = cam.project(v3(0, 2.85, -0.35));
             lblMgr.add({
@@ -4017,19 +4315,22 @@
           }
         }
 
-        // Depth-sort ALL 3D objects back-to-front by EUCLIDEAN distance and render!
-        drawList.sort((a, b) => b.z - a.z);
-        for (const item of drawList) item.fn();
+        // Depth-sort ALL 3D objects by explicit layer, then back-to-front by EUCLIDEAN distance!
+        drawList.sort((a, b) => (a.layer - b.layer) || (b.z - a.z));
+        for (let di = 0; di < drawList.length; di++) {
+          curDrawIdx = di;
+          drawList[di].fn();
+        }
         // Overlay pass (shelf-lip token word tags — guaranteed ABOVE shelf tray!)
         for (const fn of overlayFns) fn();
 
-        // Smooth 0.8s studio dissolve across Act I <-> Act II transitions (no hard single-frame cut!)
+        // Smooth 0.8s studio dissolve across Act I <-> Act II transitions (peaks at 1.0 -> zero ghost swap!)
         const d134 = t >= 133.6 && t <= 134.4 ? Math.sin(Math.PI * prog(t, 133.6, 134.4)) : 0;
         const d242 = t >= 241.6 && t <= 242.4 ? Math.sin(Math.PI * prog(t, 241.6, 242.4)) : 0;
         const dissolve = Math.max(d134, d242);
         if (dissolve > 0.01) {
           ctx.save();
-          ctx.globalAlpha = dissolve * 0.90;
+          ctx.globalAlpha = dissolve;
           ctx.fillStyle = pal.bgMid;
           ctx.fillRect(0, 0, cw, ch);
           ctx.restore();
@@ -4083,6 +4384,10 @@
           labels: labelBoxes.map((b) => b.text),
           labelBoxes,
           faceSamples,
+          faceRowSamples,
+          step6Boxes,
+          shelfTray,
+          dissolveAlpha: dissolve,
           barProportions,
           displayShares,
           shelfLabels,
@@ -4190,6 +4495,10 @@
             labels: lastState.labels,
             labelBoxes: lastState.labelBoxes,
             faceSamples: lastState.faceSamples || [],
+            faceRowSamples: lastState.faceRowSamples || [],
+            step6Boxes: lastState.step6Boxes || [],
+            shelfTray: lastState.shelfTray || null,
+            dissolveAlpha: lastState.dissolveAlpha || 0,
             barProportions: lastState.barProportions || [],
             displayShares: lastState.displayShares || null,
             shelfLabels: lastState.shelfLabels || [],
