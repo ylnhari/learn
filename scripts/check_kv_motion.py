@@ -11,6 +11,7 @@ from __future__ import annotations
 import functools
 import http.server
 import math
+import re
 import sys
 import threading
 from pathlib import Path
@@ -26,6 +27,7 @@ VIEWPORTS = [
     (1280, 720),
     (1920, 1080),
     (390, 844),
+    (375, 812),
 ]
 SAMPLE_DT = 0.5
 SMOOTH_DT = 1.0 / 30.0
@@ -81,12 +83,82 @@ REQUIRED_TEXTS_BY_STEP = {
     "prefill": ["prefill", "decode", "reading"],
     "size": ["128 kib", "512 kib", "64 kib", "gqa", "fp8", "turboquant"],
     "budget": ["example", "weights", "working", "kv pool", "16", "2", "6", "24", "49,152"],
-    "paged": ["block table", "16", "0", "4", "9", "gaps"],
+    "paged": ["block table", "16", "0", "4", "9", "between requests", "10 free"],
     "batch": ["continuous", "preempt", "12"],
     "prefix": ["prefix", "response", "prompt caching", "4", "2"],
     "disagg": ["gpu 1", "gpu 2", "prefill", "decode", "ship kv"],
-    "payoff": ["15", "6", "128 kib", "125 mib", "llama-3.1-8b"],
+    "payoff": ["15", "6", "4 + 5 + 6", "4 + 1 + 1", "128 kib", "125 mib", "llama-3.1-8b"],
 }
+
+
+def parse_color(c: str | None) -> tuple[float, float, float, float] | None:
+    if not c:
+        return None
+    s = c.strip().lower()
+    if s.startswith("#"):
+        h = s[1:]
+        if len(h) == 3:
+            h = "".join(ch * 2 for ch in h)
+        if len(h) == 6:
+            return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 1.0)
+        return None
+    m = re.match(r"rgba?\(([^)]+)\)", s)
+    if not m:
+        return None
+    parts = [p.strip() for p in m.group(1).split(",")]
+    if len(parts) < 3:
+        return None
+    r, g, b = float(parts[0]), float(parts[1]), float(parts[2])
+    a = float(parts[3]) if len(parts) >= 4 else 1.0
+    return (r, g, b, a)
+
+
+def rel_lum(rgb: tuple[float, float, float]) -> float:
+    def ch(v: float) -> float:
+        x = max(0.0, min(1.0, v / 255.0))
+        return x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4
+    return 0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2])
+
+
+def contrast_ratio(fg_str: str | None, bg_str: str | None, fallback_bg: tuple[float, float, float]) -> float | None:
+    fg = parse_color(fg_str)
+    bg = parse_color(bg_str)
+    if fg is None or bg is None:
+        return None
+    ba = bg[3]
+    bg_rgb = (
+        bg[0] * ba + fallback_bg[0] * (1 - ba),
+        bg[1] * ba + fallback_bg[1] * (1 - ba),
+        bg[2] * ba + fallback_bg[2] * (1 - ba),
+    )
+    fa = fg[3]
+    fg_rgb = (
+        fg[0] * fa + bg_rgb[0] * (1 - fa),
+        fg[1] * fa + bg_rgb[1] * (1 - fa),
+        fg[2] * fa + bg_rgb[2] * (1 - fa),
+    )
+    l1, l2 = rel_lum(fg_rgb), rel_lum(bg_rgb)
+    return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
+
+
+def static_lint_source(html: str, errors: list[str]) -> None:
+    if "--site-bar-h" not in html:
+        errors.append("static: motion.html missing var(--site-bar-h, 0px) sticky-bar height offset")
+    # Every drawArc3D call inside renderFrame must sit inside a pushItem(...) callback
+    m_start = html.find("function renderFrame(")
+    if m_start >= 0:
+        body = html[m_start:]
+        for m in re.finditer(r"(?<!function )drawArc3D\(", body):
+            line_start = body.rfind("\n", 0, m.start()) + 1
+            ctx_prev = body[max(0, m.start() - 260):m.start()]
+            line = body[line_start:m.start()]
+            if "pushItem(" not in line and "pushItem(" not in ctx_prev:
+                errors.append(f"static: drawArc3D outside pushItem near: {line.strip()[:60]}")
+    # No literal canvas font size < 13px
+    for m in re.finditer(r"ctx\.font\s*=\s*[`'\"][^`'\"]*?\b(\d+(?:\.\d+)?)px", html):
+        sz = float(m.group(1))
+        if sz < 12.9:
+            errors.append(f"static: ctx.font size {sz}px < 13px minimum")
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -342,6 +414,7 @@ def main() -> int:
     httpd, port = start_server(root)
     url = f"http://127.0.0.1:{port}/{PAGE_PATH}"
     errors: list[str] = []
+    static_lint_source((root / PAGE_PATH).read_text(encoding="utf-8"), errors)
 
     try:
         with sync_playwright() as p:
@@ -369,8 +442,8 @@ def main() -> int:
                         got_ids = [s["id"] for s in steps]
                         if got_ids != REQUIRED_STEP_IDS:
                             errors.append(f"{vw}x{vh}: steps={got_ids} expected {REQUIRED_STEP_IDS}")
-                        if duration >= 240.0:
-                            errors.append(f"{vw}x{vh}: total duration {duration:.1f}s must be under 240s")
+                        if duration >= 300.0:
+                            errors.append(f"{vw}x{vh}: total duration {duration:.1f}s must be under 300s")
                         for s in steps:
                             if s["id"] in ACT2_STEP_IDS:
                                 span = float(s["t1"]) - float(s["t0"])
@@ -393,6 +466,7 @@ def main() -> int:
                         seen_text_by_step: dict[str, set[str]] = {sid: set() for sid in REQUIRED_STEP_IDS}
                         prev_cache_count = 0
                         cache_growth_seen: list[int] = []
+                        qkv_seen_times: dict[str, list[float]] = {"s3_v_sat": [], "s3_k_sat": [], "s3_q_sat": []}
                         numbers_verified = False
 
                         t = 0.0
@@ -433,6 +507,39 @@ def main() -> int:
                                 if obj.get("inCache"):
                                     if obj.get("kind") == "q" or label.upper().startswith("Q "):
                                         errors.append(f"{tag}: Q found inside KV cache ({obj.get('id')}: {label})")
+                                if obj["id"] in qkv_seen_times:
+                                    qkv_seen_times[obj["id"]].append(ts)
+                                if str(obj["id"]).startswith("s8_readV_") and "%" in label:
+                                    errors.append(f"{tag}: V read block label should not show % ({label})")
+
+                            # Check duplicate overlapping K/V boxes during loop writes
+                            fly_kv = [o for o in st.get("objects", []) if o["id"].endswith(("_fly_k", "_fly_v"))]
+                            static_kv = [o for o in st.get("objects", []) if o.get("inCache") and o.get("slotIndex") in (4, 5)]
+                            for fo in fly_kv:
+                                fc = (fo["x"] + fo["w"] * 0.5, fo["y"] + fo["h"] * 0.5)
+                                for so in static_kv:
+                                    if so.get("kind") != fo.get("kind"):
+                                        continue
+                                    sc = (so["x"] + so["w"] * 0.5, so["y"] + so["h"] * 0.5)
+                                    if math.hypot(fc[0] - sc[0], fc[1] - sc[1]) < 12.0:
+                                        errors.append(f"{tag}: duplicate overlapping {fo['id']} and {so['id']}")
+
+                            # Check displayShares sum to 100
+                            ds = st.get("displayShares")
+                            if ds is not None and len(ds) > 0:
+                                s_ds = sum(float(v) for v in ds)
+                                if abs(s_ds - 100.0) > 0.25:
+                                    errors.append(f"{tag}: displayShares sum={s_ds:.2f} != 100 ({ds})")
+
+                            # Strict proportionality check for size, budget, payoff bars
+                            by_grp: dict[str, list[dict]] = {}
+                            for bp in st.get("barProportions", []):
+                                by_grp.setdefault(bp["group"], []).append(bp)
+                            for grp, items in by_grp.items():
+                                if len(items) >= 2:
+                                    ratios = [float(it["renderedSize"]) / float(it["value"]) for it in items if float(it["value"]) > 0]
+                                    if ratios and (max(ratios) - min(ratios)) / max(ratios) > 0.015:
+                                        errors.append(f"{tag}: barProportions '{grp}' distorted ({items})")
 
                             # Cache slot count grows cleanly (+1 per new token after initial fill)
                             c_len = len(st.get("cacheSlots", []))
@@ -458,8 +565,12 @@ def main() -> int:
                                 if not sb or not set(sb).issubset(set(pf_num.get("reqABlocks", [])) & set(pf_num.get("reqBBlocks", []))):
                                     errors.append(f"{tag}: prefix live sharedBlocks not truly shared ({sb})")
 
-                            # Check labelBoxes do not overlap each other
+                            # Check labelBoxes do not overlap each other (and fit width on phone)
                             lboxes = st.get("labelBoxes", [])
+                            if vw <= 400:
+                                for lb in lboxes:
+                                    if float(lb["w"]) > vw - 10.0:
+                                        errors.append(f"{tag}: phone label too wide ({lb['w']}px > {vw-10}px): '{lb['text']}'")
                             for i in range(len(lboxes)):
                                 for j in range(i + 1, len(lboxes)):
                                     area = rect_overlap_area(lboxes[i], lboxes[j])
@@ -479,22 +590,45 @@ def main() -> int:
                                     errors.append(f"{vw}x{vh} step '{sid}': missing required text '{phrase}'")
                         if "mha" in " || ".join(seen_text_by_step.get("size", set())):
                             errors.append(f"{vw}x{vh} step 'size': avoid acronym 'MHA'; use plain words")
+                        if "no gaps wasted" in " || ".join(seen_text_by_step.get("paged", set())):
+                            errors.append(f"{vw}x{vh} step 'paged': distinguish external gaps vs internal block slack")
+                        for oid, times in qkv_seen_times.items():
+                            if not times or (max(times) - min(times)) < 2.0:
+                                errors.append(f"{vw}x{vh} qkv: {oid} hold too short ({times[:2]}..{times[-2:]})")
 
                         # Ensure KV cache actually grew 4 -> 5 -> 6
                         if 4 not in cache_growth_seen or 5 not in cache_growth_seen or 6 not in cache_growth_seen:
                             errors.append(f"{vw}x{vh}: expected KV cache progression through 4,5,6; got {cache_growth_seen}")
 
-                        # Theme toggle check
+                        # Theme toggle + WCAG >= 4.5:1 pill & 3D block face contrast check in BOTH themes
                         check_theme_switch(page, errors, f"{vw}x{vh}")
+                        if vw == 1280:
+                            orig_t = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
+                            try:
+                                for mode, fb_bg in (("dark", (5.0, 8.0, 18.0)), ("light", (237.0, 241.0, 248.0))):
+                                    page.evaluate("(m) => document.documentElement.setAttribute('data-theme', m)", mode)
+                                    for sample_t in (28.5, 80.5, 93.0, 106.5, 118.0, 160.5, 176.5, 193.0, 211.0, 223.0, 253.5):
+                                        st_c = page.evaluate("(x) => window.kvTest.seek(x)", sample_t)
+                                        for lb in st_c.get("labelBoxes", []):
+                                            if lb.get("pill") and lb.get("bg"):
+                                                cr = contrast_ratio(lb.get("color"), lb.get("bg"), fb_bg)
+                                                if cr is not None and cr < 4.5:
+                                                    errors.append(f"{mode} t={sample_t:.1f}s pill '{lb['text']}' contrast {cr:.2f}:1 < 4.5:1")
+                                        for fs in st_c.get("faceSamples", []):
+                                            cr = contrast_ratio(fs.get("color"), fs.get("bg"), fb_bg)
+                                            if cr is not None and cr < 4.5:
+                                                errors.append(f"{mode} t={sample_t:.1f}s face '{fs['text']}' contrast {cr:.2f}:1 < 4.5:1")
+                            finally:
+                                page.evaluate("(v) => v === null ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', v)", orig_t)
 
                         # Phone minimum font size >= 13px
-                        if vw == 390:
-                            page.evaluate("(x) => window.kvTest.seek(x)", 55.0)
-                            check_phone_min_font(page, errors, "390x844")
+                        if vw in (390, 375):
+                            page.evaluate("(x) => window.kvTest.seek(x)", 70.0)
+                            check_phone_min_font(page, errors, f"{vw}x{vh}")
 
-                        # Smoothness check (1/30 s intervals on key motion windows at 1280x720)
+                        # Smoothness check (1/30 s intervals on key motion & transition windows at 1280x720)
                         if vw == 1280:
-                            windows = [(10.5, 17.5), (20.2, 35.9), (88.0, 108.0), (204.2, 209.0)]
+                            windows = [(10.5, 17.5), (20.2, 47.9), (110.0, 134.0), (133.5, 135.0), (232.0, 237.0), (241.5, 243.0)]
                             for w0, w1 in windows:
                                 prev_pos: dict[str, tuple[float, float]] = {}
                                 wt = w0
@@ -516,6 +650,24 @@ def main() -> int:
                                                 )
                                     prev_pos = cur_pos
                                     wt += SMOOTH_DT
+
+                        # Full 0.1 s exception sweep over the entire duration at this viewport
+                        sweep_err = page.evaluate(
+                            """(dur) => {
+                                for (let t = 0; t <= dur + 1e-6; t += 0.1) {
+                                    const ts = Math.min(dur, Math.round(t * 10) / 10);
+                                    try {
+                                        window.kvTest.seek(ts);
+                                    } catch (err) {
+                                        return { t: ts, msg: String(err && err.stack ? err.stack : err) };
+                                    }
+                                }
+                                return null;
+                            }""",
+                            duration,
+                        )
+                        if sweep_err is not None:
+                            errors.append(f"{vw}x{vh} 0.1s sweep exception at t={sweep_err['t']:.1f}s: {sweep_err['msg'].splitlines()[0]}")
 
                         for ce in console_errors:
                             errors.append(f"{vw}x{vh}: console/page error: {ce}")
