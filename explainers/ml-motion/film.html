@@ -1,0 +1,1958 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Important Classical ML Algorithms — Learn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="../../assets/site.css">
+  <script src="../../assets/site.js"></script>
+  <!-- Built to SCRIPT.md in this folder. Check: python scripts/check_ml_film.py -->
+  <style>
+    :root {
+      --yes: #0a665f; --yes-soft: #dcecea; --on-yes: #ffffff;
+      --no: #475569; --no-soft: #e4e7ed; --on-no: #ffffff;
+      --wk: #c96f07; --cups: #c96f07; --cups-soft: #f8ead7; --on-cups: #111018;
+      --lemon: #f2c230; --bad: #b91c1c; --bad-soft: #f8e6e8;
+      --grid: #eceaf2; --axis: #b9b5c8; --branch: #a7a2ba;
+      --low: #dfe2ea; --third: #1d5fa8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --yes: #2dd4bf; --yes-soft: #17413f; --on-yes: #06201d;
+        --no: #a3b2c6; --no-soft: #333647; --on-no: #14131c;
+        --wk: #f59e0b; --cups: #f0a63a; --cups-soft: #41311c; --on-cups: #111018;
+        --lemon: #f5cf55; --bad: #f87171; --bad-soft: #3b2029;
+        --grid: #282635; --axis: #5a566e; --branch: #6c6884;
+        --low: #3a3d50; --third: #7db6f5;
+      }
+    }
+    :root[data-theme="dark"] {
+      --yes: #2dd4bf; --yes-soft: #17413f; --on-yes: #06201d;
+      --no: #a3b2c6; --no-soft: #333647; --on-no: #14131c;
+      --wk: #f59e0b; --cups: #f0a63a; --cups-soft: #41311c; --on-cups: #111018;
+      --lemon: #f5cf55; --bad: #f87171; --bad-soft: #3b2029;
+      --grid: #282635; --axis: #5a566e; --branch: #6c6884;
+      --low: #3a3d50; --third: #7db6f5;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--site-bg); color: var(--site-ink); font-family: var(--site-f-body); }
+    .site-footer { display: none; }
+    .film {
+      height: calc(100vh - var(--site-bar-h, 0px)); height: calc(100dvh - var(--site-bar-h, 0px));
+      min-height: 560px; max-width: var(--site-max-w); margin: 0 auto;
+      padding: 8px var(--site-gutter) 10px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px;
+    }
+    .fh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .fh h1 { margin: 0; font: 800 21px/1.2 var(--site-f-display); letter-spacing: -0.01em; }
+    .fh span { font-size: 13px; color: var(--site-muted); white-space: nowrap; }
+    .view {
+      min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 540px);
+      border: 1px solid var(--site-line); border-radius: 14px; background: var(--site-surface); overflow: hidden;
+    }
+    .stage { position: relative; min-width: 0; min-height: 0; }
+    .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; font-family: var(--site-f-body); }
+    .stage svg .m { font-family: var(--site-f-mono); }
+    .stage svg .d { font-family: var(--site-f-display); }
+    .panel {
+      border-left: 1px solid var(--site-line); background: var(--site-surface-2); padding: clamp(14px, 1.5vw, 26px);
+      display: flex; flex-direction: column; gap: clamp(10px, 1.7vh, 20px); min-height: 0; overflow: hidden;
+    }
+    .p-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .p-head h2 { margin: 0; font: 800 clamp(20px, 1.7vw, 30px)/1.15 var(--site-f-display); }
+    .p-head a { font-size: 13px; color: var(--site-accent); white-space: nowrap; }
+    .panel p { margin: 0; }
+    .p-does { font-size: clamp(15px, 1.2vw, 20px); line-height: 1.42; color: var(--site-ink); }
+    .p-now { border-left: 4px solid var(--site-accent); padding: 2px 0 2px 12px; }
+    .p-now b, .p-see > b { display: block; font-size: 13px; font-weight: 600; color: var(--site-muted); margin-bottom: 3px; }
+    .p-now p { font-size: clamp(17px, 1.48vw, 25px); line-height: 1.4; font-weight: 500; min-height: 5.6em; }
+    .p-see ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+    .p-see li { display: flex; align-items: center; gap: 9px; font-size: clamp(14.5px, 1.15vw, 19px); line-height: 1.3; }
+    .p-see svg { flex: 0 0 26px; width: 26px; height: 18px; }
+    .p-num > b { display: block; font-size: 13px; font-weight: 600; color: var(--site-muted); margin-bottom: 3px; }
+    .p-read { font: 500 clamp(13px, 1.02vw, 17px)/1.4 var(--site-f-mono); color: var(--site-ink); min-height: 2.8em; }
+    .ctl { display: flex; align-items: center; gap: 8px; }
+    .ctl button, .ctl select {
+      font: 600 14px/1 var(--site-f-body); height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--site-line);
+      background: var(--site-surface); color: var(--site-ink); cursor: pointer; white-space: nowrap;
+    }
+    .ctl button.main { background: var(--site-accent); border-color: var(--site-accent); color: var(--site-on-accent); min-width: 78px; }
+    .ctl button:focus-visible, .ctl select:focus-visible, .ctl input:focus-visible, .p-head a:focus-visible { outline: 3px solid var(--site-accent); outline-offset: 2px; }
+    .ctl .grp { display: flex; align-items: center; gap: 6px; }
+    .ctl .line { flex: 1 1 auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .ctl input[type=range] { accent-color: var(--site-accent); height: 24px; margin: 0; cursor: pointer; }
+    #scrub { flex: 1 1 auto; min-width: 0; width: 100%; }
+    #vol { width: 84px; }
+    #time { font: 500 13px/1 var(--site-f-mono); color: var(--site-muted); white-space: nowrap; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 760px) {
+      .film { padding: 5px 9px 7px; gap: 5px; }
+      .fh h1 { font-size: 17px; }
+      .fh span { font-size: 12px; }
+      .view { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 266px; }
+      .panel { border-left: 0; border-top: 1px solid var(--site-line); padding: 8px 11px 7px; gap: 6px; }
+      .p-head h2 { font-size: 17px; }
+      .p-does { font-size: 13.5px; line-height: 1.32; }
+      .p-now { padding: 0 0 0 9px; }
+      .p-now b { display: none; }
+      .p-now p { font-size: 15px; line-height: 1.32; min-height: 5.28em; }
+      .p-see > b, .p-num > b { display: none; }
+      .p-see ul { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+      .p-see li { font-size: 12.5px; gap: 5px; line-height: 1.25; }
+      .p-see svg { flex-basis: 20px; width: 20px; height: 14px; }
+      .p-read { font-size: 12px; min-height: 1.35em; line-height: 1.35; }
+      .ctl { flex-wrap: wrap; gap: 4px 6px; }
+      .ctl button, .ctl select { height: 34px; padding: 0 9px; font-size: 13px; }
+      .ctl .grp.a { flex: 1 1 auto; justify-content: space-between; }
+      .ctl .line { flex: 1 0 100%; }
+      #vol { width: 62px; }
+      #jump { width: 128px; }
+    }
+    /* A video stage needs the height: keep the site bar to one row on small screens. */
+    @media (max-width: 820px) { .site-bar .site-nav-scroll { display: none; } .site-bar .site-theme { font-size: 13px; } }
+  </style>
+</head>
+<body>
+  <main class="film" id="film" data-no-concept>
+    <header class="fh">
+      <h1>Important Classical ML Algorithms</h1>
+      <span>Made-up data</span>
+    </header>
+    <section class="view" aria-label="Film">
+      <div class="stage" id="stage"><svg id="scene" role="img" aria-label="Animated picture, explained in the text beside it"></svg></div>
+      <aside class="panel" id="panel">
+        <div class="p-head"><h2 id="p-name"></h2><a id="p-deep" href="#">Try it yourself</a></div>
+        <p class="p-does" id="p-does"></p>
+        <div class="p-now"><b>Happening now</b><p id="p-now" aria-live="polite"></p></div>
+        <div class="p-see"><b>What you see</b><ul id="p-keys"></ul></div>
+        <div class="p-num"><b>The numbers</b><p class="p-read" id="p-read"></p></div>
+      </aside>
+    </section>
+    <footer class="ctl" aria-label="Player controls">
+      <div class="grp a">
+        <button type="button" id="prev" aria-label="Previous step">Back</button>
+        <button type="button" id="play" class="main">Play</button>
+        <button type="button" id="next" aria-label="Next step">Next</button>
+        <button type="button" id="sound" aria-pressed="true">Sound on</button>
+        <input type="range" id="vol" min="0" max="100" value="70" aria-label="Volume">
+      </div>
+      <div class="line">
+        <select id="jump" aria-label="Go to scene"></select>
+        <input type="range" id="scrub" min="0" step="0.1" value="0" aria-label="Film position">
+        <span id="time"></span>
+      </div>
+    </footer>
+  </main>
+  <script>
+  (function () {
+    'use strict';
+    // =========================================================================
+    var STOCK = 70;
+    var RAW_DAYS = [
+      { id: 'd01', temp: 14.0, cups: 14 }, { id: 'd02', temp: 14.8, cups: 11 },
+      { id: 'd03', temp: 15.5, cups: 22 }, { id: 'd04', temp: 16.2, cups: 18 },
+      { id: 'd05', temp: 16.9, cups: 27 }, { id: 'd06', temp: 17.4, cups: 23 },
+      { id: 'd07', temp: 18.0, cups: 31 }, { id: 'd08', temp: 18.6, cups: 26 },
+      { id: 'd09', temp: 19.3, cups: 38 }, { id: 'd10', temp: 19.8, cups: 32 },
+      { id: 'd11', temp: 20.5, cups: 42 }, { id: 'd12', temp: 21.1, cups: 36 },
+      { id: 'd13', temp: 21.7, cups: 48 }, { id: 'd14', temp: 22.3, cups: 44 },
+      { id: 'd15', temp: 22.8, cups: 52 }, { id: 'd16', temp: 23.4, cups: 46 },
+      { id: 'd17', temp: 23.9, cups: 57 }, { id: 'd18', temp: 24.4, cups: 54 },
+      { id: 'd19', temp: 24.9, cups: 63 }, { id: 'd20', temp: 25.4, cups: 72 },
+      { id: 'd21', temp: 25.8, cups: 58 }, { id: 'd22', temp: 26.2, cups: 66 },
+      { id: 'd23', temp: 26.6, cups: 75 }, { id: 'd24', temp: 27.0, cups: 64 },
+      { id: 'd25', temp: 27.4, cups: 74 }, { id: 'd26', temp: 27.9, cups: 79 },
+      { id: 'd27', temp: 28.3, cups: 68 }, { id: 'd28', temp: 28.8, cups: 83 },
+      { id: 'd29', temp: 29.2, cups: 77 }, { id: 'd30', temp: 29.8, cups: 86 },
+      { id: 'd31', temp: 30.4, cups: 81 }, { id: 'd32', temp: 31.0, cups: 92 },
+      { id: 'd33', temp: 31.6, cups: 87 }, { id: 'd34', temp: 32.2, cups: 98 },
+      { id: 'd35', temp: 32.7, cups: 91 }, { id: 'd36', temp: 33.3, cups: 103 },
+      { id: 'd37', temp: 33.9, cups: 96 }, { id: 'd38', temp: 34.5, cups: 108 },
+      { id: 'd39', temp: 35.1, cups: 104 }, { id: 'd40', temp: 35.8, cups: 114 }
+    ];
+
+    var WEEKEND_IDS = {
+      d03: 1, d08: 1, d14: 1, d19: 1,
+      d23: 1, d25: 1, d26: 1, d28: 1, d29: 1, d30: 1, d31: 1, d32: 1,
+      d33: 1, d34: 1, d35: 1, d36: 1, d37: 1, d38: 1, d39: 1
+    };
+
+    var CLOUD_COVER = {
+      d01: 86, d02: 68, d03: 52, d04: 90, d05: 74, d06: 44, d07: 78, d08: 60, d09: 36, d10: 82,
+      d11: 66, d12: 48, d13: 88, d14: 58, d15: 72, d16: 34, d17: 62, d18: 80, d19: 50, d20: 60,
+      d21: 70, d22: 66, d23: 38, d24: 62, d25: 32, d26: 26, d27: 28, d28: 20, d29: 42, d30: 14,
+      d31: 54, d32: 24, d33: 36, d34: 12, d35: 48, d36: 18, d37: 40, d38: 10, d39: 30, d40: 22
+    };
+
+    var T_MIN = 12, T_MAX = 38, T_SPAN = 26;
+    var C_MIN = 0, C_MAX = 100, C_SPAN = 100;
+    var CUPS_MAX = 125;
+    var RULE_TEMP_MIN = 29.5, RULE_CLOUD_MAX = 30;
+
+    var DAYS = RAW_DAYS.map(function (d, idx) {
+      var cloud = CLOUD_COVER[d.id];
+      var soldOut = d.cups >= STOCK ? 1 : 0;
+      var hotClear = d.temp >= RULE_TEMP_MIN && cloud <= RULE_CLOUD_MAX;
+      return {
+        idx: idx, id: d.id, temp: d.temp, cups: d.cups, soldOut: soldOut,
+        weekend: WEEKEND_IDS[d.id] ? 1 : 0, cloud: cloud,
+        tx: (d.temp - T_MIN) / T_SPAN, cy: (cloud - C_MIN) / C_SPAN,
+        nnLabel: (soldOut === 1 && !hotClear) ? 1 : 0,
+        nnFlipped: (soldOut === 1 && hotClear) ? 1 : 0
+      };
+    });
+
+    // =========================================================================
+    // 2. MATH HELPERS & EXACT MODEL FITS
+    // =========================================================================
+    function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+    function lerp(a, b, u) { return a + (b - a) * u; }
+    function prog(t, a, b) { return clamp((t - a) / (b - a), 0, 1); }
+    function smooth5(u) {
+      var x = clamp(u, 0, 1);
+      return x * x * x * (x * (x * 6 - 15) + 10);
+    }
+    function easeIO(u) {
+      var x = clamp(u, 0, 1);
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    }
+    function easeOut(u) {
+      var x = clamp(u, 0, 1), i = 1 - x;
+      return 1 - i * i * i;
+    }
+    function mean(arr) {
+      var s = 0; for (var i = 0; i < arr.length; i++) s += arr[i];
+      return arr.length ? s / arr.length : 0;
+    }
+    function sumSq(arr) {
+      var s = 0; for (var i = 0; i < arr.length; i++) s += arr[i] * arr[i];
+      return s;
+    }
+    function sigmoid(z) {
+      if (z >= 0) { var ez = Math.exp(-z); return 1 / (1 + ez); }
+      var en = Math.exp(z); return en / (1 + en);
+    }
+    function mulberry32(seed) {
+      var a = seed >>> 0;
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // --- 2.1 Linear Regression (OLS) ---
+    var XS = DAYS.map(function (d) { return d.temp; });
+    var Y_CUPS = DAYS.map(function (d) { return d.cups; });
+    var Y_BIN = DAYS.map(function (d) { return d.soldOut; });
+    function fitOLS(xs, ys) {
+      var mx = mean(xs), my = mean(ys), sxx = 0, sxy = 0;
+      for (var i = 0; i < xs.length; i++) { var dx = xs[i] - mx; sxx += dx * dx; sxy += dx * (ys[i] - my); }
+      var w = sxy / sxx;
+      return { w: w, b: my - w * mx, mx: mx, my: my };
+    }
+    function computeSSE(xs, ys, w, b) {
+      var s = 0; for (var i = 0; i < xs.length; i++) { var e = ys[i] - (w * xs[i] + b); s += e * e; }
+      return s;
+    }
+    var OLS_LIN = fitOLS(XS, Y_CUPS);
+    var OLS_BIN = fitOLS(XS, Y_BIN);
+    var LIN_BAD_W = 0, LIN_BAD_B = 40;
+    var LIN_SSE_START = computeSSE(XS, Y_CUPS, LIN_BAD_W, LIN_BAD_B);
+    var LIN_SSE_MIN = computeSSE(XS, Y_CUPS, OLS_LIN.w, OLS_LIN.b);
+    var LIN_PROBE_T = 29.0;
+    var LIN_PROBE_CUPS = OLS_LIN.w * LIN_PROBE_T + OLS_LIN.b;
+
+    // --- 2.2 Logistic Regression (Newton-Raphson MLE) ---
+    function fitLogistic(xs, ys) {
+      var n = xs.length, mx = mean(xs), varx = 0;
+      for (var i = 0; i < n; i++) { var dx = xs[i] - mx; varx += dx * dx; }
+      var sx = Math.sqrt(varx / n) || 1;
+      var zs = xs.map(function (x) { return (x - mx) / sx; });
+      var wz = 0, bz = 0;
+      for (var it = 0; it < 60; it++) {
+        var gw = 0, gb = 0, hww = 0, hbb = 0, hwb = 0;
+        for (var j = 0; j < n; j++) {
+          var p = sigmoid(wz * zs[j] + bz), diff = p - ys[j], wt = Math.max(p * (1 - p), 1e-12);
+          gw += diff * zs[j]; gb += diff;
+          hww += wt * zs[j] * zs[j]; hbb += wt; hwb += wt * zs[j];
+        }
+        var det = hww * hbb - hwb * hwb;
+        if (Math.abs(det) < 1e-18) break;
+        var dw = (hbb * gw - hwb * gb) / det, db = (-hwb * gw + hww * gb) / det;
+        wz -= dw; bz -= db;
+        if (Math.max(Math.abs(dw), Math.abs(db)) < 1e-12) break;
+      }
+      return { w: wz / sx, b: bz - (wz * mx) / sx };
+    }
+    var LOGISTIC = fitLogistic(XS, Y_BIN);
+    var LOG_CUT_T = -LOGISTIC.b / LOGISTIC.w;
+    var LOG_PROBE_T = 29.5;
+    var LOG_PROBE_P = sigmoid(LOGISTIC.w * LOG_PROBE_T + LOGISTIC.b);
+
+    // --- 2.3 Decision Tree (Exact Gini) ---
+    function groupStats(rows) {
+      var n = rows.length, yes = 0;
+      for (var i = 0; i < n; i++) yes += rows[i].soldOut;
+      var no = n - yes;
+      if (n === 0) return { n: 0, yes: 0, no: 0, pYes: 0, pNo: 0, gini: 0, pred: 0, predLabel: 'No', predPct: 0, mistakes: 0 };
+      var pYes = yes / n, pNo = no / n, gini = 1 - pYes * pYes - pNo * pNo;
+      var pred = yes > no ? 1 : 0, mistakes = pred === 1 ? no : yes;
+      return { n: n, yes: yes, no: no, pYes: pYes, pNo: pNo, gini: gini, pred: pred, predLabel: pred === 1 ? 'Yes' : 'No', predPct: Math.round((pred === 1 ? pYes : pNo) * 100), mistakes: mistakes };
+    }
+    function evalTempCut(rows, cutTemp) {
+      var L = [], R = [];
+      for (var i = 0; i < rows.length; i++) (rows[i].temp <= cutTemp ? L : R).push(rows[i]);
+      var sL = groupStats(L), sR = groupStats(R), n = rows.length || 1;
+      return { feature: 'temp', threshold: cutTemp, left: L, right: R, leftStats: sL, rightStats: sR,
+        weightedGini: (sL.n / n) * sL.gini + (sR.n / n) * sR.gini, mistakes: sL.mistakes + sR.mistakes };
+    }
+    function findBestTempCut(rows) {
+      var temps = rows.map(function (r) { return r.temp; }).sort(function (a, b) { return a - b; });
+      var uniq = [];
+      for (var i = 0; i < temps.length; i++) if (i === 0 || temps[i] !== temps[i - 1]) uniq.push(temps[i]);
+      var best = null;
+      for (var j = 0; j < uniq.length - 1; j++) {
+        var cand = evalTempCut(rows, (uniq[j] + uniq[j + 1]) / 2);
+        if (!best || cand.weightedGini < best.weightedGini - 1e-12) best = cand;
+      }
+      return best;
+    }
+    function evalWeekendSplit(rows) {
+      var L = [], R = [];
+      for (var i = 0; i < rows.length; i++) (rows[i].weekend === 1 ? L : R).push(rows[i]);
+      var sL = groupStats(L), sR = groupStats(R), n = rows.length || 1;
+      return { feature: 'weekend', threshold: 0.5, left: L, right: R, leftStats: sL, rightStats: sR,
+        weightedGini: (sL.n / n) * sL.gini + (sR.n / n) * sR.gini, mistakes: sL.mistakes + sR.mistakes };
+    }
+    function findBestSplit(rows) {
+      var bt = findBestTempCut(rows), bw = evalWeekendSplit(rows);
+      if (bw.leftStats.n === 0 || bw.rightStats.n === 0) return bt;
+      if (!bt) return bw;
+      return bw.weightedGini < bt.weightedGini - 1e-12 ? bw : bt;
+    }
+    var TREE_ROOT = groupStats(DAYS);
+    var TREE_S1 = findBestSplit(DAYS);
+    var TREE_S2 = findBestSplit(TREE_S1.right);
+    var TREE_WEIGHTED_GINI = (TREE_S1.leftStats.n / 40) * TREE_S1.leftStats.gini +
+      (TREE_S2.leftStats.n / 40) * TREE_S2.leftStats.gini +
+      (TREE_S2.rightStats.n / 40) * TREE_S2.rightStats.gini;
+    var TREE_MISTAKES = TREE_S1.leftStats.mistakes + TREE_S2.mistakes;
+    function treePredictFull(d) {
+      if (d.temp <= TREE_S1.threshold) return TREE_S1.leftStats.pred;
+      return d.weekend === 1 ? TREE_S2.leftStats.pred : TREE_S2.rightStats.pred;
+    }
+
+    // --- 2.4 Random Forest (7 bootstrap trees, seed 202604) ---
+    var SWAY_ROWS = DAYS.filter(function (d) { return d.id !== 'd21' && d.id !== 'd22'; });
+    var SWAY_S1 = findBestSplit(SWAY_ROWS);
+    function growSmallTree(rows) {
+      var totalN = rows.length || 1, rootStats = groupStats(rows);
+      var rootSplit = rootStats.gini > 1e-12 ? findBestSplit(rows) : null;
+      if (!rootSplit || rootSplit.weightedGini >= rootStats.gini - 1e-12) {
+        return { isLeaf: true, stats: rootStats, split: null, left: null, right: null };
+      }
+      var leftNode = { isLeaf: true, stats: rootSplit.leftStats, split: null, left: null, right: null };
+      var rightNode = { isLeaf: true, stats: rootSplit.rightStats, split: null, left: null, right: null };
+      var leftCand = (rootSplit.leftStats.n >= 2 && rootSplit.leftStats.gini > 1e-12) ? findBestSplit(rootSplit.left) : null;
+      var rightCand = (rootSplit.rightStats.n >= 2 && rootSplit.rightStats.gini > 1e-12) ? findBestSplit(rootSplit.right) : null;
+      var leftGain = (leftCand && leftCand.weightedGini < rootSplit.leftStats.gini - 1e-12)
+        ? (rootSplit.leftStats.n / totalN) * (rootSplit.leftStats.gini - leftCand.weightedGini) : 0;
+      var rightGain = (rightCand && rightCand.weightedGini < rootSplit.rightStats.gini - 1e-12)
+        ? (rootSplit.rightStats.n / totalN) * (rootSplit.rightStats.gini - rightCand.weightedGini) : 0;
+      if (leftGain > 1e-12 || rightGain > 1e-12) {
+        var side = rightGain > leftGain + 1e-12 ? 'right' : 'left';
+        var cand = side === 'right' ? rightCand : leftCand;
+        var child = {
+          isLeaf: false, stats: side === 'right' ? rootSplit.rightStats : rootSplit.leftStats,
+          split: { feature: cand.feature, threshold: cand.threshold },
+          left: { isLeaf: true, stats: cand.leftStats, split: null, left: null, right: null },
+          right: { isLeaf: true, stats: cand.rightStats, split: null, left: null, right: null }
+        };
+        if (side === 'right') rightNode = child; else leftNode = child;
+      }
+      return { isLeaf: false, stats: rootStats, split: { feature: rootSplit.feature, threshold: rootSplit.threshold }, left: leftNode, right: rightNode };
+    }
+    function predictTreePath(node, temp, isWknd) {
+      var path = [], cur = node;
+      while (!cur.isLeaf && cur.split) {
+        var goL = cur.split.feature === 'temp' ? (temp <= cur.split.threshold) : !!isWknd;
+        path.push(goL ? 'L' : 'R');
+        cur = goL ? cur.left : cur.right;
+      }
+      return { pred: cur.stats.pred, path: path };
+    }
+    var NUM_TREES = 7, FOREST_SEED = 202604, fRng = mulberry32(FOREST_SEED), FOREST = [];
+    for (var ti = 0; ti < NUM_TREES; ti++) {
+      var sRows = [], picks = [], counts = new Array(40).fill(0);
+      for (var pi = 0; pi < 40; pi++) { var di = Math.floor(fRng() * 40); sRows.push(DAYS[di]); picks.push(di); counts[di] += 1; }
+      FOREST.push({ idx: ti, counts: counts, picks: picks, root: growSmallTree(sRows) });
+    }
+    function tallyForest(temp, wknd) {
+      var votes = [], paths = [], yes = 0;
+      for (var i = 0; i < FOREST.length; i++) {
+        var res = predictTreePath(FOREST[i].root, temp, wknd);
+        votes.push(res.pred); paths.push(res.path); yes += res.pred;
+      }
+      return { votes: votes, paths: paths, yes: yes, no: NUM_TREES - yes, majority: yes > (NUM_TREES - yes) ? 1 : 0, majorityLabel: yes > (NUM_TREES - yes) ? 'Yes' : 'No' };
+    }
+    var RF_CANDS = [
+      { temp: 25.8, weekend: 1 }, { temp: 27.5, weekend: 0 }, { temp: 26.8, weekend: 0 },
+      { temp: 26.0, weekend: 1 }, { temp: 25.5, weekend: 1 }, { temp: 28.0, weekend: 0 }, { temp: 27.0, weekend: 0 }
+    ];
+    var RF_PROBE_T = 25.8, RF_PROBE_WKND = 1;
+    for (var rc = 0; rc < RF_CANDS.length; rc++) {
+      var ct = tallyForest(RF_CANDS[rc].temp, RF_CANDS[rc].weekend);
+      if (ct.yes >= 1 && ct.no >= 1) { RF_PROBE_T = RF_CANDS[rc].temp; RF_PROBE_WKND = RF_CANDS[rc].weekend; break; }
+    }
+    var RF_TALLY = tallyForest(RF_PROBE_T, RF_PROBE_WKND);
+
+    // --- 2.5 Gradient Boosting (Exact stumps, LR=0.5, 30 rounds) ---
+    var GB_LR = 0.5, GB_MAX_ROUNDS = 30;
+    function findBestStump(rows, residuals) {
+      var temps = rows.map(function (r) { return r.temp; }).sort(function (a, b) { return a - b; });
+      var uniq = [];
+      for (var i = 0; i < temps.length; i++) if (i === 0 || temps[i] !== temps[i - 1]) uniq.push(temps[i]);
+      var best = null;
+      for (var j = 0; j < uniq.length - 1; j++) {
+        var mid = (uniq[j] + uniq[j + 1]) / 2, sL = 0, sR = 0, nL = 0, nR = 0;
+        for (var k = 0; k < rows.length; k++) {
+          if (rows[k].temp <= mid) { sL += residuals[k]; nL++; } else { sR += residuals[k]; nR++; }
+        }
+        if (!nL || !nR) continue;
+        var mL = sL / nL, mR = sR / nR, sse = 0;
+        for (var m = 0; m < rows.length; m++) { var df = residuals[m] - (rows[m].temp <= mid ? mL : mR); sse += df * df; }
+        if (!best || sse < best.stumpSSE - 1e-12) best = { threshold: mid, leftMean: mL, rightMean: mR, stumpSSE: sse };
+      }
+      return best;
+    }
+    var GB_BASE = mean(Y_CUPS), GB_ROUNDS = [];
+    (function () {
+      var preds = DAYS.map(function () { return GB_BASE; });
+      var res = DAYS.map(function (d, i) { return d.cups - preds[i]; });
+      GB_ROUNDS.push({ r: 0, threshold: null, leftMean: 0, rightMean: 0, preds: preds.slice(), res: res.slice(), sse: sumSq(res) });
+      for (var r = 1; r <= GB_MAX_ROUNDS; r++) {
+        var st = findBestStump(DAYS, res), nP = [], nR = [];
+        for (var i = 0; i < DAYS.length; i++) {
+          var p = preds[i] + GB_LR * (DAYS[i].temp <= st.threshold ? st.leftMean : st.rightMean);
+          nP.push(p); nR.push(DAYS[i].cups - p);
+        }
+        GB_ROUNDS.push({ r: r, threshold: st.threshold, leftMean: st.leftMean, rightMean: st.rightMean, preds: nP, res: nR, sse: sumSq(nR) });
+        preds = nP; res = nR;
+      }
+    })();
+    var GB_SSE_BY_ROUND = GB_ROUNDS.map(function (rec) { return rec.sse; });
+    function gbEvalAtTemp(maxR, temp) {
+      var v = GB_BASE;
+      for (var r = 1; r <= maxR; r++) {
+        var st = GB_ROUNDS[r];
+        v += GB_LR * (temp <= st.threshold ? st.leftMean : st.rightMean);
+      }
+      return v;
+    }
+    function gbBreaksUpTo(maxR) {
+      var pts = [T_MIN, T_MAX];
+      for (var r = 1; r <= maxR; r++) pts.push(GB_ROUNDS[r].threshold);
+      pts.sort(function (a, b) { return a - b; });
+      var out = [pts[0]];
+      for (var i = 1; i < pts.length; i++) if (pts[i] - out[out.length - 1] > 1e-6) out.push(pts[i]);
+      return out;
+    }
+
+    // --- 2.6 Nearest Neighbours ---
+    var KNN_STAR = { temp: 26.5, cloud: 45, tx: (26.5 - T_MIN) / T_SPAN, cy: 0.45 };
+    function computeKnn(kVal) {
+      var list = DAYS.map(function (d) {
+        var dt = d.tx - KNN_STAR.tx, dc = d.cy - KNN_STAR.cy, d2 = dt * dt + dc * dc;
+        return { idx: d.idx, id: d.id, soldOut: d.soldOut, d2: d2, dist: Math.sqrt(d2) };
+      });
+      list.sort(function (a, b) {
+        if (Math.abs(a.d2 - b.d2) > 1e-15) return a.d2 - b.d2;
+        return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+      });
+      var nb = list.slice(0, kVal), yes = 0;
+      for (var i = 0; i < nb.length; i++) yes += nb[i].soldOut;
+      return { k: kVal, neighbours: nb, yes: yes, no: kVal - yes, pred: yes > (kVal - yes) ? 1 : 0, predLabel: yes > (kVal - yes) ? 'Yes' : 'No', radiusDist: nb[nb.length - 1].dist, sorted: list };
+    }
+    var KNN_1 = computeKnn(1), KNN_5 = computeKnn(5), KNN_15 = computeKnn(15);
+
+    // --- 2.7 K-Means (K=3, Start A) ---
+    var KM_START_A = [{ tx: 0.14, cy: 0.88 }, { tx: 0.52, cy: 0.86 }, { tx: 0.86, cy: 0.18 }];
+    var KM_ITERS = [];
+    (function () {
+      var ctrs = KM_START_A.map(function (c) { return { tx: c.tx, cy: c.cy }; }), prev = null;
+      for (var it = 0; it < 20; it++) {
+        var asn = [], chg = 0;
+        for (var i = 0; i < 40; i++) {
+          var bestG = 0, bestD2 = Infinity;
+          for (var g = 0; g < 3; g++) {
+            var dx = DAYS[i].tx - ctrs[g].tx, dy = DAYS[i].cy - ctrs[g].cy, d2 = dx * dx + dy * dy;
+            if (d2 < bestD2 - 1e-15) { bestD2 = d2; bestG = g; }
+          }
+          asn.push(bestG); if (!prev || prev[i] !== bestG) chg++;
+        }
+        var sseAssign = 0, sTx = [0, 0, 0], sCy = [0, 0, 0], cnt = [0, 0, 0];
+        for (var a = 0; a < 40; a++) {
+          var dx1 = DAYS[a].tx - ctrs[asn[a]].tx, dy1 = DAYS[a].cy - ctrs[asn[a]].cy;
+          sseAssign += dx1 * dx1 + dy1 * dy1;
+          sTx[asn[a]] += DAYS[a].tx; sCy[asn[a]] += DAYS[a].cy; cnt[asn[a]]++;
+        }
+        var nCtrs = ctrs.map(function (c, g) { return cnt[g] > 0 ? { tx: sTx[g] / cnt[g], cy: sCy[g] / cnt[g] } : { tx: c.tx, cy: c.cy }; });
+        var sseUpd = 0;
+        for (var e = 0; e < 40; e++) {
+          var dx2 = DAYS[e].tx - nCtrs[asn[e]].tx, dy2 = DAYS[e].cy - nCtrs[asn[e]].cy;
+          sseUpd += dx2 * dx2 + dy2 * dy2;
+        }
+        KM_ITERS.push({ prevCtrs: ctrs.map(function (c) { return { tx: c.tx, cy: c.cy }; }), assignments: asn, changed: chg, sseAssign: sseAssign, nextCtrs: nCtrs, sseUpd: sseUpd });
+        ctrs = nCtrs; prev = asn;
+        if (chg === 0) break;
+      }
+    })();
+    var KM_SSE_HISTORY = [];
+    for (var ki = 0; ki < KM_ITERS.length; ki++) {
+      KM_SSE_HISTORY.push(KM_ITERS[ki].sseAssign);
+      if (ki < KM_ITERS.length - 1) KM_SSE_HISTORY.push(KM_ITERS[ki].sseUpd);
+    }
+
+    // --- 2.8 Neural Network (2->3->1 full-batch GD) ---
+    var NN_LR = 1.2, NN_TOTAL_STEPS = 2800, NN_SNAP_EVERY = 40;
+    var NN_INIT = {
+      h: [{ w1: 4.0, w2: -0.8, b: -1.7 }, { w1: -0.8, w2: 3.2, b: -0.5 }, { w1: -3.0, w2: 1.0, b: 1.75 }],
+      out: { v: [1.4, 0.9, 0.9], b: -2.6 }
+    };
+    function nnClone(p) {
+      return {
+        h: [{ w1: p.h[0].w1, w2: p.h[0].w2, b: p.h[0].b }, { w1: p.h[1].w1, w2: p.h[1].w2, b: p.h[1].b }, { w1: p.h[2].w1, w2: p.h[2].w2, b: p.h[2].b }],
+        out: { v: [p.out.v[0], p.out.v[1], p.out.v[2]], b: p.out.b }
+      };
+    }
+    function nnForward(p, tx, cy) {
+      var h0 = sigmoid(p.h[0].w1 * tx + p.h[0].w2 * cy + p.h[0].b);
+      var h1 = sigmoid(p.h[1].w1 * tx + p.h[1].w2 * cy + p.h[1].b);
+      var h2 = sigmoid(p.h[2].w1 * tx + p.h[2].w2 * cy + p.h[2].b);
+      return { h: [h0, h1, h2], p: sigmoid(p.out.v[0] * h0 + p.out.v[1] * h1 + p.out.v[2] * h2 + p.out.b) };
+    }
+    function nnEval(p) {
+      var loss = 0, miss = 0;
+      for (var i = 0; i < 40; i++) {
+        var f = nnForward(p, DAYS[i].tx, DAYS[i].cy), pc = clamp(f.p, 1e-12, 1 - 1e-12), y = DAYS[i].nnLabel;
+        loss += -(y * Math.log(pc) + (1 - y) * Math.log(1 - pc));
+        if ((f.p >= 0.5 ? 1 : 0) !== y) miss++;
+      }
+      return { loss: loss / 40, mistakes: miss };
+    }
+    var NN_HISTORY = [];
+    (function () {
+      var p = nnClone(NN_INIT);
+      for (var s = 0; s <= NN_TOTAL_STEPS; s++) {
+        if (s % NN_SNAP_EVERY === 0 || s === NN_TOTAL_STEPS) {
+          var ev = nnEval(p); NN_HISTORY.push({ step: s, params: nnClone(p), loss: ev.loss, mistakes: ev.mistakes });
+        }
+        if (s < NN_TOTAL_STEPS) {
+          var gh = [{ w1: 0, w2: 0, b: 0 }, { w1: 0, w2: 0, b: 0 }, { w1: 0, w2: 0, b: 0 }], gv = [0, 0, 0], gbO = 0;
+          for (var i = 0; i < 40; i++) {
+            var d = DAYS[i], f = nnForward(p, d.tx, d.cy), dzO = (f.p - d.nnLabel) / 40; gbO += dzO;
+            for (var j = 0; j < 3; j++) {
+              gv[j] += dzO * f.h[j];
+              var dzH = dzO * p.out.v[j] * f.h[j] * (1 - f.h[j]);
+              gh[j].w1 += dzH * d.tx; gh[j].w2 += dzH * d.cy; gh[j].b += dzH;
+            }
+          }
+          for (var k = 0; k < 3; k++) {
+            p.h[k].w1 -= NN_LR * gh[k].w1; p.h[k].w2 -= NN_LR * gh[k].w2; p.h[k].b -= NN_LR * gh[k].b;
+            p.out.v[k] -= NN_LR * gv[k];
+          }
+          p.out.b -= NN_LR * gbO;
+        }
+      }
+    })();
+    var NN_FINAL = NN_HISTORY[NN_HISTORY.length - 1];
+    var NN_PROBE_T = 26.5, NN_PROBE_C = 45, NN_HOT_T = 31.0, NN_HOT_C = 20;
+    var NN_PROBE_P = nnForward(NN_FINAL.params, (NN_PROBE_T - T_MIN) / T_SPAN, NN_PROBE_C / 100).p;
+    var NN_HOT_P = nnForward(NN_FINAL.params, (NN_HOT_T - T_MIN) / T_SPAN, NN_HOT_C / 100).p;
+
+    // --- 2.9 Next-Word Prediction (8-line stall diary, 15 words, seed 42) ---
+    var DIARY = [
+      'hot day sell cold cups', 'cool day close early', 'rain day close early', 'sun day buy more lemons',
+      'hot sun add cold ice', 'cool sun sell more cups', 'hot rain add more ice', 'cool rain close early'
+    ];
+    var TOK_LINES = DIARY.map(function (l) { return l.toLowerCase().split(/\s+/); });
+    var vMap = {};
+    TOK_LINES.forEach(function (ls) { ls.forEach(function (w) { vMap[w] = true; }); });
+    var VOCAB = Object.keys(vMap).sort(), V = VOCAB.length, W2I = {};
+    for (var vi = 0; vi < V; vi++) W2I[VOCAB[vi]] = vi;
+    var TRIGRAM_EX = [];
+    for (var li = 0; li < TOK_LINES.length; li++) {
+      var tk = TOK_LINES[li];
+      for (var ti2 = 2; ti2 < tk.length; ti2++) TRIGRAM_EX.push({ p2: W2I[tk[ti2 - 2]], p1: W2I[tk[ti2 - 1]], y: W2I[tk[ti2]] });
+    }
+    var NW_LR = 1.2, NW_TOTAL_STEPS = 800, NW_SNAP_EVERY = 20;
+    function nwSoftmax(scores) {
+      var mx = -Infinity, i, j, k;
+      for (i = 0; i < V; i++) if (scores[i] > mx) mx = scores[i];
+      var ex = new Array(V), sm = 0;
+      for (j = 0; j < V; j++) { ex[j] = Math.exp(scores[j] - mx); sm += ex[j]; }
+      var pr = new Array(V);
+      for (k = 0; k < V; k++) pr[k] = ex[k] / sm;
+      return pr;
+    }
+    function nwScores(p, p2, p1) {
+      var out = new Array(V);
+      for (var j = 0; j < V; j++) out[j] = p.W1[p2][j] + p.W2[p1][j] + p.b[j];
+      return out;
+    }
+    function nwClone(p) {
+      return { W1: p.W1.map(function (r) { return r.slice(); }), W2: p.W2.map(function (r) { return r.slice(); }), b: p.b.slice() };
+    }
+    function nwEval(p) {
+      var loss = 0;
+      for (var i = 0; i < TRIGRAM_EX.length; i++) {
+        var ex = TRIGRAM_EX[i], pr = nwSoftmax(nwScores(p, ex.p2, ex.p1));
+        loss += -Math.log(clamp(pr[ex.y], 1e-12, 1));
+      }
+      return loss / TRIGRAM_EX.length;
+    }
+    var NW_HISTORY = [];
+    (function () {
+      var rng = mulberry32(42), W1 = [], W2 = [], b = [];
+      for (var r = 0; r < V; r++) {
+        W1.push([]); W2.push([]);
+        for (var c = 0; c < V; c++) { W1[r].push((rng() * 2 - 1) * 0.08); W2[r].push((rng() * 2 - 1) * 0.08); }
+      }
+      for (var j = 0; j < V; j++) b.push((rng() * 2 - 1) * 0.04);
+      var p = { W1: W1, W2: W2, b: b };
+      for (var s = 0; s <= NW_TOTAL_STEPS; s++) {
+        if (s % NW_SNAP_EVERY === 0 || s === NW_TOTAL_STEPS) NW_HISTORY.push({ step: s, params: nwClone(p), loss: nwEval(p) });
+        if (s < NW_TOTAL_STEPS) {
+          var g1 = [], g2 = [], gb = new Array(V).fill(0), n = TRIGRAM_EX.length;
+          for (var rr = 0; rr < V; rr++) { g1.push(new Array(V).fill(0)); g2.push(new Array(V).fill(0)); }
+          for (var i = 0; i < n; i++) {
+            var ex = TRIGRAM_EX[i], pr = nwSoftmax(nwScores(p, ex.p2, ex.p1));
+            for (var y = 0; y < V; y++) {
+              var df = (pr[y] - (y === ex.y ? 1 : 0)) / n;
+              g1[ex.p2][y] += df; g2[ex.p1][y] += df; gb[y] += df;
+            }
+          }
+          for (var r2 = 0; r2 < V; r2++) for (var c2 = 0; c2 < V; c2++) { p.W1[r2][c2] -= NW_LR * g1[r2][c2]; p.W2[r2][c2] -= NW_LR * g2[r2][c2]; }
+          for (var b2 = 0; b2 < V; b2++) p.b[b2] -= NW_LR * gb[b2];
+        }
+      }
+    })();
+    var NW_FINAL = NW_HISTORY[NW_HISTORY.length - 1];
+    function nwProbsAt(snap, w2, w1) { return nwSoftmax(nwScores(snap.params, W2I[w2], W2I[w1])); }
+    var NW_CTX_SEQ = [['hot', 'day'], ['day', 'sell'], ['sell', 'cold']];
+    function argmax(arr) {
+      var bi = 0, bv = -Infinity;
+      for (var i = 0; i < arr.length; i++) if (arr[i] > bv) { bv = arr[i]; bi = i; }
+      return bi;
+    }
+
+
+    // --- 2.10 One neuron alone on the network scene's labels (Newton's method, 2 inputs) ---
+    var ONE = (function () {
+      var w = [0, 0, 0];
+      for (var it = 0; it < 80; it++) {
+        var g = [0, 0, 0], H = [[1e-9, 0, 0], [0, 1e-9, 0], [0, 0, 1e-9]];
+        DAYS.forEach(function (d) {
+          var x = [d.tx, d.cy, 1], p = sigmoid(w[0] * x[0] + w[1] * x[1] + w[2]), v = p * (1 - p);
+          for (var r = 0; r < 3; r++) { g[r] += (p - d.nnLabel) * x[r]; for (var c = 0; c < 3; c++) H[r][c] += v * x[r] * x[c]; }
+        });
+        var A = H.map(function (row, i) { return row.concat(g[i]); });
+        for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) if (i !== j) {
+          var f = A[j][i] / A[i][i]; for (var k = i; k < 4; k++) A[j][k] -= f * A[i][k];
+        }
+        var mxs = 0;
+        for (var q = 0; q < 3; q++) { var dl = A[q][3] / A[q][q]; w[q] -= dl; mxs = Math.max(mxs, Math.abs(dl)); }
+        if (mxs < 1e-11) break;
+      }
+      var miss = 0; DAYS.forEach(function (d) { if ((w[0] * d.tx + w[1] * d.cy + w[2] >= 0 ? 1 : 0) !== d.nnLabel) miss++; });
+      return { w1: w[0], w2: w[1], b: w[2], mistakes: miss };
+    })();
+
+    // =========================================================================
+    // 3. DRAWING ENGINE: every frame is a pure function of film time
+    // =========================================================================
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.getElementById('scene'), stage = document.getElementById('stage');
+    function mk(tag, attrs, parent) {
+      var e = document.createElementNS(NS, tag);
+      for (var k in attrs) e.setAttribute(k, attrs[k]);
+      if (parent) parent.appendChild(e);
+      return e;
+    }
+    var defs = mk('defs', {}, svg);
+    var clip = mk('clipPath', { id: 'open' }, defs);
+    var clipR = mk('rect', { x: 0, y: 0, width: 0, height: 0 }, clip), clipC = mk('circle', { cx: 0, cy: 0, r: 0 }, clip);
+    function Layer(id) { this.g = mk('g', { id: id }, svg); this.map = {}; this.cur = []; }
+    Layer.prototype.end = function () {
+      var node = this.g.firstChild, live = {}, i, k;
+      for (i = 0; i < this.cur.length; i++) {
+        var rec = this.cur[i]; live[rec.k] = 1;
+        if (rec.n === node) node = node.nextSibling; else this.g.insertBefore(rec.n, node);
+      }
+      for (k in this.map) if (!live[k]) { this.g.removeChild(this.map[k].n); delete this.map[k]; }
+      this.cur = [];
+    };
+    Layer.prototype.put = function (tag, k, a, txt) {
+      var rec = this.map[k];
+      if (!rec || rec.tag !== tag) {
+        if (rec) this.g.removeChild(rec.n);
+        rec = this.map[k] = { k: k, tag: tag, n: document.createElementNS(NS, tag), a: {}, x: null };
+      }
+      var key;
+      for (key in a) { var v = a[key]; if (typeof v === 'number') v = Math.round(v * 100) / 100; if (rec.a[key] !== v) { rec.n.setAttribute(key, v); rec.a[key] = v; } }
+      for (key in rec.a) if (!(key in a)) { rec.n.removeAttribute(key); delete rec.a[key]; }
+      if (txt !== undefined && rec.x !== txt) { rec.n.textContent = txt; rec.x = txt; }
+      this.cur.push(rec);
+    };
+    var back = new Layer('back'), front = new Layer('front'), L = front;
+    var txtO = 1, dayPos = [];
+    var INK = 'var(--site-ink)', MUT = 'var(--site-muted)', ACC = 'var(--site-accent)', ACS = 'var(--site-accent-soft)', SURF = 'var(--site-surface)',
+        YES = 'var(--yes)', NO = 'var(--no)', WK = 'var(--wk)', CUPS = 'var(--cups)', BAD = 'var(--bad)', GRID = 'var(--grid)', AXIS = 'var(--axis)', BR = 'var(--branch)';
+    var EPS = 0.012;
+
+    function paint(a, o) {
+      a.fill = o.f || 'none';
+      if (o.s) { a.stroke = o.s; a['stroke-width'] = o.sw || 1.5; }
+      if (o.dash) a['stroke-dasharray'] = o.dash;
+      if (o.cap) { a['stroke-linecap'] = 'round'; a['stroke-linejoin'] = 'round'; }
+      if (o.o !== undefined && o.o < 1) a.opacity = o.o;
+      if (o.c) a['class'] = o.c;
+      return a;
+    }
+    function vis(o) { return !o || o.o === undefined || o.o > EPS; }
+    function circ(k, x, y, r, o) { if (vis(o) && r > 0.05) L.put('circle', k, paint({ cx: x, cy: y, r: r }, o)); }
+    function rect(k, x, y, w, h, o) { if (vis(o) && w > 0.05 && h > 0.05) L.put('rect', k, paint({ x: x, y: y, width: w, height: h, rx: o.r || 0 }, o)); }
+    function path(k, d, o) { if (vis(o)) L.put('path', k, paint({ d: d }, o)); }
+    function n1(v) { return Math.round(v * 10) / 10; }
+    function poly(k, pts, o, close) {
+      if (!vis(o) || pts.length < 2) return;
+      var d = 'M'; for (var i = 0; i < pts.length; i++) d += (i ? 'L' : '') + n1(pts[i][0]) + ' ' + n1(pts[i][1]);
+      path(k, d + (close ? 'Z' : ''), o);
+    }
+    function line(k, x1, y1, x2, y2, o) {
+      if (vis(o) && Math.abs(x2 - x1) + Math.abs(y2 - y1) > 0.3) L.put('line', k, paint({ x1: x1, y1: y1, x2: x2, y2: y2 }, o));
+    }
+    // Text. y is the middle of the line. a: s m e
+    var mctx = document.createElement('canvas').getContext('2d'), mcache = {};
+    var FONT = { b: '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif', m: '"JetBrains Mono", ui-monospace, Consolas, monospace', d: '"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif' };
+    function tw(str, size, weight, fam) {
+      var f = (weight || 500) + ' 100px ' + FONT[fam || 'b'], key = f + '|' + str;
+      if (mcache[key] === undefined) { mctx.font = f; mcache[key] = mctx.measureText(str).width / 100; }
+      return mcache[key] * size;
+    }
+    function text(k, x, y, str, o) {
+      var op = (o.o === undefined ? 1 : o.o) * txtO;
+      if (op <= EPS || str === '') return;
+      var a = { x: x, y: y + o.z * 0.35, 'font-size': o.z, 'font-weight': o.w || 500, fill: o.f || INK, 'text-anchor': o.a === 'm' ? 'middle' : (o.a === 'e' ? 'end' : 'start') };
+      if (o.m) a['class'] = 'm'; else if (o.d) a['class'] = 'd';
+      if (op < 1) a.opacity = op;
+      L.put('text', k, a, str);
+    }
+    // A label on its own solid plate.
+    function plate(k, cx, cy, str, o) {
+      var op = (o.o === undefined ? 1 : o.o) * txtO; if (op <= EPS) return;
+      var w = tw(str, o.z, o.w || 600, o.m ? 'm' : 'b') + o.z * 1.1, h = o.z * 1.75;
+      rect(k + 'r', cx - w / 2, cy - h / 2, w, h, { f: o.bg || SURF, s: o.s || o.f || INK, sw: 1.4, r: 6, o: op });
+      text(k + 't', cx, cy, str, { z: o.z, w: o.w || 600, f: o.f || INK, a: 'm', m: o.m, o: o.o });
+    }
+    function plateW(str, z, m) { return tw(str, z, 600, m ? 'm' : 'b') + z * 1.1; }
+    function dot(i, x, y, r, fill, o) {
+      o = o || {};
+      circ('d' + i, x, y, r, { f: fill, o: o.o });
+      if (o.ring) circ('dr' + i, x, y, r + (o.gap || 2), { s: o.ring, sw: o.rw || 1.8, o: (o.o === undefined ? 1 : o.o) * (o.ro === undefined ? 1 : o.ro) });
+      if (L === front) dayPos[i] = { x: x, y: y };
+    }
+    function mix(a, b, u) { return u <= 0 ? a : (u >= 1 ? b : 'color-mix(in srgb, ' + b + ' ' + Math.round(u * 50) * 2 + '%, ' + a + ')'); }
+    function partial(pts, u) {
+      var tot = 0, seg = [], i;
+      for (i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); tot += l; }
+      var left = tot * clamp(u, 0, 1), out = [pts[0]];
+      for (i = 0; i < seg.length; i++) {
+        if (left >= seg[i]) { out.push(pts[i + 1]); left -= seg[i]; } else {
+          var q = seg[i] ? left / seg[i] : 0;
+          out.push([lerp(pts[i][0], pts[i + 1][0], q), lerp(pts[i][1], pts[i + 1][1], q)]); break;
+        }
+      }
+      return out;
+    }
+    function commas(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ','); }
+    function deg(v) { return (+v.toFixed(2)) + '°'; }
+    function signed(v) { return (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1); }
+
+    // Axes in an outer rectangle. Labels stay outside the plotting box.
+    function axes(k, R, F, o) {
+      var ml = o.ml === undefined ? F * 2.9 : o.ml, mb = o.mb === undefined ? F * 3.5 : o.mb, mt = o.mt === undefined ? F * 2.1 : o.mt;
+      var B = { x0: R.x + ml, x1: R.x + R.w - (o.mr || F * 0.8), y0: R.y + mt, y1: R.y + R.h - mb }, op = o.o === undefined ? 1 : o.o, to = o.to === undefined ? op : o.to;
+      B.X = function (v) { return lerp(B.x0, B.x1, (v - o.x[0]) / (o.x[1] - o.x[0])); };
+      B.Y = function (v) { return lerp(B.y1, B.y0, (v - o.y[0]) / (o.y[1] - o.y[0])); };
+      (o.yt || []).forEach(function (q, i) {
+        line(k + 'gy' + i, B.x0, B.Y(q[0]), B.x1, B.Y(q[0]), { s: q[2] || GRID, sw: q[2] ? 1.4 : 1, dash: q[2] ? '5 4' : undefined, o: op });
+        text(k + 'ty' + i, B.x0 - F * 0.5, B.Y(q[0]), q[1], { z: F, f: q[2] || MUT, w: q[2] ? 600 : 500, a: 'e', o: to * (q[3] === undefined ? 1 : q[3]) });
+      });
+      (o.xt || []).forEach(function (q, i) {
+        line(k + 'gx' + i, B.X(q[0]), B.y0, B.X(q[0]), B.y1, { s: GRID, sw: 1, o: op });
+        if (q[1]) text(k + 'tx' + i, B.X(q[0]), B.y1 + F * 0.95, q[1], { z: F, f: MUT, a: 'm', o: to });
+      });
+      line(k + 'ax', B.x0, B.y1, B.x1, B.y1, { s: AXIS, sw: 1.5, o: op }); line(k + 'ay', B.x0, B.y0, B.x0, B.y1, { s: AXIS, sw: 1.5, o: op });
+      if (o.xl) text(k + 'xl', (B.x0 + B.x1) / 2, B.y1 + F * 2.5, o.xl, { z: F, f: MUT, a: 'm', o: to });
+      if (o.yl) text(k + 'yl', B.x0, B.y0 - F * 1.05, o.yl, { z: F, f: INK, w: 600, o: to });
+      return B;
+    }
+    var TEMPS = [[15, '15°'], [20, '20°'], [25, '25°'], [30, '30°'], [35, '35°']];
+
+    // Orthographic 3D: ground x to the right, y away from the viewer, both 0..1, height 0..1
+    function cam(cx, cy, R, az, el, hz) {
+      var ca = Math.cos(az), sa = Math.sin(az), se = Math.sin(el), ce = Math.cos(el);
+      return function (x, y, h) {
+        var X = x - 0.5, Y = 0.5 - y, rx = X * ca - Y * sa, ry = X * sa + Y * ca;
+        return [cx + R * rx, cy + R * ry * se - R * h * hz * ce, ry];
+      };
+    }
+
+    // =========================================================================
+    // 4. SCENES (words, order and durations follow SCRIPT.md)
+    // =========================================================================
+    var ND = DAYS.length, SOLD = DAYS.filter(function (d) { return d.soldOut; }).length;
+    var SCENES = [];
+    function scene(s) { SCENES.push(s); }
+
+    // ---------- 0. Opening ----------
+    function glass(k, cx, top, w, h, fill, color, o) {
+      var b = w * 0.74, f = clamp(fill, 0, 1), wl = lerp(b, w, f), yb = top + h, yl = top + h * (1 - f);
+      if (f > 0.004) poly(k + 'f', [[cx - wl / 2, yl], [cx + wl / 2, yl], [cx + b / 2, yb], [cx - b / 2, yb]], { f: color, o: o }, true);
+      poly(k + 'g', [[cx - w / 2, top], [cx - b / 2, yb], [cx + b / 2, yb], [cx + w / 2, top]], { s: NO, sw: Math.max(1.3, w * 0.05), cap: 1, o: o });
+    }
+    scene({
+      id: 'opening', name: 'Forty days at a lemonade stall', short: 'Opening', join: 'cut',
+      does: 'Every method in this film learns from the same 40 made-up days at a lemonade stall.',
+      keys: [['glass', 'lemon', 'one day; fill is cups sold'], ['glass', 'yes', 'sold out: 70 cups or more']],
+      steps: [
+        [6, 'One small set of data, and several ways to learn from it. Press Play.'],
+        [7, 'Each glass is one day. The fuller the glass, the more cups we sold.'],
+        [10, 'On 17 of the 40 days we sold 70 cups or more, so we sold out. Can past days tell us about a new one?']
+      ],
+      read: function (g) { return g.si < 1 ? ND + ' days, made-up numbers' : 'coolest day: ' + DAYS[0].cups + ' cups · hottest day: ' + DAYS[ND - 1].cups + ' cups'; },
+      cues: [[1, 0.4, 'drop', 14, 0.16], [2, 0.6, 'chime']],
+      draw: function (g) {
+        var W = g.W, H = g.H, F = g.F;
+        if (g.si === 0) {
+          var l1 = 'Important Classical', l2 = 'ML Algorithms', z = Math.min((W - 44) / tw(l1, 1, 800, 'd'), H * 0.13, 76), gh = H * 0.3, gt = H * 0.12;
+          glass('tg', W / 2, gt, gh * 0.72, gh, 0.86 * g.P(0, 0.2, 3.2), 'var(--lemon)');
+          text('t1', W / 2, H * 0.57, l1, { z: z, w: 800, d: 1, a: 'm' });
+          text('t2', W / 2, H * 0.57 + z * 1.32, l2, { z: z, w: 800, d: 1, a: 'm' });
+          text('t3', W / 2, H * 0.57 + z * 2.55, ND + ' days at one lemonade stall', { z: F * 1.15, f: MUT, a: 'm' });
+          return;
+        }
+        var cols = g.cp ? 8 : 10, rows = 40 / cols, foot = F * 3.6, cw = (W - 16) / cols, ch = (H - foot - 8) / rows;
+        var gh2 = ch - F * 1.5 - (g.cp ? 6 : 14), gw = Math.min(cw * 0.6, gh2 * 0.82), teal = g.P(2, 0.3, 1.3);
+        DAYS.forEach(function (d, i) {
+          var cx = 8 + cw * (i % cols + 0.5), top = 8 + ch * Math.floor(i / cols), u = g.P(1, 0.2 + i * 0.07, 1.5 + i * 0.07);
+          glass('g' + i, cx, top, gw, gh2, d.cups / 125 * u, d.soldOut ? mix('var(--lemon)', YES, teal) : 'var(--lemon)');
+          text('gn' + i, cx, top + gh2 + F * 0.85, String(d.cups), { z: F, f: d.soldOut && teal > 0.5 ? YES : MUT, w: 600, a: 'm', o: g.P(1, 0.9 + i * 0.07, 1.3 + i * 0.07) });
+        });
+        text('gf', W / 2, H - foot + F * 0.9, (g.cp ? 'Number: cups sold that day. Coolest day first.' : 'Number under each glass: cups sold that day. Coolest day first.'), { z: Math.min(F, (W - 16) / tw((g.cp ? 'Number: cups sold that day. Coolest day first.' : 'Number under each glass: cups sold that day. Coolest day first.'), 1, 500)), f: MUT, a: 'm' });
+        text('gc', W / 2, H - foot + F * 2.5, SOLD + ' days sold out, ' + (ND - SOLD) + ' days did not', { z: F * 1.1, w: 600, f: YES, a: 'm', o: g.P(2, 1.2, 1.8) });
+      }
+    });
+
+    // ---------- 1. Linear regression ----------
+    var SXX = 0; XS.forEach(function (x) { SXX += (x - OLS_LIN.mx) * (x - OLS_LIN.mx); });
+    var BOWL_U0 = Math.sqrt(40) * (40 - OLS_LIN.my), BOWL_V0 = Math.sqrt(SXX) * (0 - OLS_LIN.w), BOWL_N = Math.hypot(BOWL_U0, BOWL_V0) / 0.9;
+    function linAt(f) { // f 1 = first guess, 0 = best line; a straight downhill roll
+      var a = OLS_LIN.my + (40 - OLS_LIN.my) * f, w = OLS_LIN.w * (1 - f);
+      return { w: w, b: a - w * OLS_LIN.mx, sse: LIN_SSE_MIN + f * f * (LIN_SSE_START - LIN_SSE_MIN) };
+    }
+    scene({
+      id: 'linear', name: 'Linear regression', short: '1 Linear', join: 'cut',
+      does: 'Draws the straight line that fits past days best, then reads a number off it.',
+      keys: [['dot', 'cups', 'one day'], ['line', 'acc', 'the guess'], ['stick', 'cups', 'a miss: guess to dot'], ['bowl', 'acc', 'total miss of any line'], ['ball', 'lemon', 'our line right now']],
+      steps: [
+        [9, 'Each dot is one day. Hotter days sit further right. Days that sold more cups sit higher.'],
+        [8, 'Start with a poor guess: 40 cups every day. The orange sticks show how far off each day is.'],
+        [11, 'Square each miss and add them all up. Every spot in the bowl is one possible line. Higher up means a bigger total.'],
+        [10, 'Training rolls the ball downhill. As it sinks, the line lifts and tilts, and the sticks shrink.'],
+        [9, 'At the bottom is the best line: 4.6 more cups for each extra degree. At 29°C it says 79 cups.'],
+        [7, 'Use it when a number rises or falls steadily. It cannot follow a bend.']
+      ],
+      f: function (g) { return 1 - g.P(3, 0.8, 7.5); },
+      read: function (g) {
+        if (g.si < 1) return 'cups = tilt × temperature + start';
+        var m = linAt(this.f(g));
+        return 'cups = ' + m.w.toFixed(1) + ' × temp ' + (m.b < 0 ? '− ' : '+ ') + Math.abs(m.b).toFixed(1) + (g.si > 1 ? ' · total squared miss ' + commas(m.sse) : '');
+      },
+      cues: [[0, 0.3, 'drop', 16, 0.18], [1, 0, 'tick'], [2, 0.6, 'tick'], [3, 0.8, 'fall', 8, 0.7], [4, 0.8, 'chime']],
+      draw: function (g) {
+        var W = g.W, H = g.H, F = g.F, u = g.P(2, 0, 1), f = this.f(g), m = linAt(f);
+        var R = g.cp ? { x: 0, y: 0, w: W, h: lerp(H, H * 0.57, u) } : { x: 6, y: 4, w: lerp(W - 12, W * 0.58, u), h: H - 8 };
+        var B = axes('c', R, F, { x: [12, 38], y: [0, 125], xt: g.cp && u > 0.5 ? TEMPS : TEMPS, yt: [[0, '0'], [40, '40'], [80, '80'], [120, '120']], xl: 'Temperature (°C)', yl: 'Cups sold' });
+        var lo = g.P(1, 0.2, 1), so = g.P(1, 1.4, 3), r = g.cp ? 3.8 : F * 0.38;
+        DAYS.forEach(function (d, i) {
+          var y1 = B.Y(d.cups), y0 = B.Y(clamp(m.w * d.temp + m.b, 0, 125));
+          line('s' + i, B.X(d.temp), y0, B.X(d.temp), lerp(y0, y1, so), { s: CUPS, sw: g.cp ? 1.4 : 2, o: so * 0.75 });
+        });
+        var xa = 12, xb = 38, ya = m.w * xa + m.b, yb = m.w * xb + m.b;
+        if (ya < 0) { xa = -m.b / m.w; ya = 0; }
+        if (yb > 125) { xb = (125 - m.b) / m.w; yb = 125; }
+        if (lo > 0) line('fit', B.X(xa), B.Y(ya), B.X(lerp(xa, xb, lo)), B.Y(lerp(ya, yb, lo)), { s: ACC, sw: g.cp ? 2.6 : 3.4, cap: 1 });
+        DAYS.forEach(function (d, i) {
+          var q = clamp((g.lt - 0.3 - i * 0.075) / 0.7, 0, 1), e = 1 - (1 - q) * (1 - q);
+          dot(i, B.X(d.temp), lerp(B.y0, B.Y(d.cups), e), r, CUPS, { o: Math.min(1, q * 3) });
+        });
+        var rd = g.P(4, 0.6, 1.8), px = B.X(29), py = B.Y(LIN_PROBE_CUPS);
+        if (rd > 0) {
+          poly('rd', partial([[px, B.y1], [px, py], [B.x0, py]], rd), { s: INK, sw: 1.8, dash: '5 4' });
+          circ('rp', px, py, r * 1.5, { f: SURF, s: ACC, sw: 2.6, o: rd });
+          var ps = '29°C: 79 cups', pz = F * 1.05;
+          plate('rl', Math.min(px + 8 + plateW(ps, pz) / 2, B.x1 - plateW(ps, pz) / 2), B.Y(22), ps, { z: pz, f: ACC, o: g.P(4, 1.8, 2.3) });
+        }
+        // Bowl: height is the total squared miss of the line at that spot. Round after rescaling each direction.
+        var bo = g.P(2, 0.9, 1.9); if (bo <= 0) return;
+        var br = g.cp ? { cx: W * 0.29, cy: H * 0.57 + H * 0.24, R: Math.min(W * 0.25, H * 0.235) } : { cx: W * 0.79, cy: H * 0.5, R: Math.min(W * 0.185, H * 0.3) };
+        var az = Math.atan2(BOWL_V0, BOWL_U0) + 2.45, el = 0.74, HB = 0.46, ca = Math.cos(-az), sa = Math.sin(-az);
+        function P3(p, q) { var X = p * ca - q * sa, Y = p * sa + q * ca, h = p * p + q * q; return [br.cx + br.R * X, br.cy + br.R * Y * Math.sin(el) - br.R * HB * h * Math.cos(el), Y]; }
+        var faces = [], NR = 7, NA = 28;
+        for (var i = 0; i < NR; i++) for (var j = 0; j < NA; j++) {
+          var r0 = i / NR, r1 = (i + 1) / NR, a0 = j / NA * Math.PI * 2, a1 = (j + 1) / NA * Math.PI * 2, am = (a0 + a1) / 2;
+          var pts = [[r0, a0], [r1, a0], [r1, a1], [r0, a1]].map(function (v) { return P3(v[0] * Math.cos(v[1]), v[0] * Math.sin(v[1])); });
+          var c = P3((r0 + r1) / 2 * Math.cos(am), (r0 + r1) / 2 * Math.sin(am));
+          faces.push({ k: 'b' + i + '_' + j, z: c[2], p: pts, h: (i + 0.5) / NR });
+        }
+        faces.sort(function (a, b) { return a.z - b.z; });
+        faces.forEach(function (q) { poly(q.k, q.p, { f: mix(SURF, ACC, 0.1 + 0.62 * q.h * q.h), s: SURF, sw: 0.7, o: bo }, true); });
+        var n = Math.hypot(BOWL_U0, BOWL_V0) / 0.9, tr = [];
+        for (var s = 0; s <= 24; s++) { var ff = lerp(1, f, s / 24); tr.push(P3(BOWL_U0 / n * ff, BOWL_V0 / n * ff)); }
+        if (f < 0.995) poly('tr', tr, { s: INK, sw: 2, dash: '2 5', cap: 1, o: bo });
+        var bp = P3(BOWL_U0 / n * f, BOWL_V0 / n * f), rb = g.cp ? 6 : F * 0.62;
+        circ('ball', bp[0], bp[1] - rb * 0.6, rb, { f: 'var(--lemon)', s: INK, sw: 1.8, o: bo });
+        var to = g.P(2, 1.8, 2.4), won = g.P(4, 0.2, 0.8);
+        if (g.cp) {
+          var tx = W * 0.6, ty = H * 0.57 + H * 0.1;
+          text('bw1', tx, ty, 'Total squared miss', { z: F, w: 600, o: to });
+          text('bw2', tx, ty + F * 1.8, commas(m.sse), { z: F * 1.5, w: 600, m: 1, f: ACC, o: to });
+          text('bw3', tx, ty + F * 3.7, 'one spot = one line', { z: F, f: MUT, o: to });
+          text('bw4', tx, ty + F * 5.1, won > 0 ? 'bottom = best line' : 'higher = worse', { z: F, f: MUT, o: to });
+        } else {
+          var top = br.cy - br.R * 1.12, bot = br.cy + br.R * 0.98;
+          text('bw1', br.cx, top - F * 2.3, 'Total squared miss', { z: F * 1.05, w: 600, a: 'm', o: to });
+          text('bw2', br.cx, top - F * 0.5, commas(m.sse), { z: F * 1.5, w: 600, m: 1, f: ACC, a: 'm', o: to });
+          text('bw3', br.cx, bot, 'one spot = one line', { z: F, f: MUT, a: 'm', o: to });
+          text('bw4', br.cx, bot + F * 1.45, won > 0 ? 'bottom = best line' : 'higher = worse', { z: F, f: MUT, a: 'm', o: to });
+        }
+      }
+    });
+
+    // ---------- 2. Logistic regression ----------
+    function pLog(x) { return sigmoid(LOGISTIC.w * x + LOGISTIC.b); }
+    function logWrong(d) { return (d.temp > LOG_CUT_T ? 1 : 0) !== d.soldOut; }
+    var LOG_WRONG = DAYS.filter(logWrong).length;
+    function pLin(x) { return OLS_BIN.w * x + OLS_BIN.b; }
+    scene({
+      id: 'logistic', name: 'Logistic regression', short: '2 Logistic', join: 'wipe',
+      does: 'Turns a number into a chance between 0% and 100%, for yes-or-no questions.',
+      keys: [['dot', 'yes', 'sold out'], ['dot', 'no', 'not sold out'], ['line', 'acc', 'chance of selling out'], ['ring', 'bad', 'the curve gets it wrong']],
+      steps: [
+        [9, 'A new question: will we sell out? Days with 70 cups or more go up to Yes. The rest drop to No.'],
+        [8, 'A straight line fails here. It gives chances below 0% and above 100%, which make no sense.'],
+        [7, 'Bend the line into an S. Now every answer stays between 0% and 100%.'],
+        [9, 'Read it like a gauge. A 20°C day has almost no chance. A 29.5°C day has a 94% chance.'],
+        [9, 'The curve crosses 50% at 26.8°C. Warmer means Yes, cooler means No. That gets 4 of the 40 days wrong.'],
+        [7, 'Use it when you need a yes or no, and also how sure to be.']
+      ],
+      probe: function (g) { return lerp(lerp(20, 29.5, g.P(3, 3.2, 5.8)), LOG_CUT_T, g.P(4, 0, 1)); }, // the gauge always reads the marked point
+      read: function (g) {
+        if (g.si < 1) return 'sold out = 70 cups or more';
+        if (g.si < 2) return 'straight line at 14°C: ' + Math.round(pLin(14) * 100).toString().replace('-', '−') + '% · at 36°C: ' + Math.round(pLin(36) * 100) + '%';
+        if (g.si < 3) return 'chance = S-curve of (' + LOGISTIC.w.toFixed(3) + ' × temp ' + (LOGISTIC.b < 0 ? '−' : '+') + ' ' + Math.abs(LOGISTIC.b).toFixed(2) + ')';
+        var x = this.probe(g); return x.toFixed(1) + '°C: ' + (pLog(x) < 0.005 ? 'below 1' : Math.round(pLog(x) * 100)) + '% chance' + (g.si > 3 && g.P(4, 0, 1) >= 1 ? ' · ' + (ND - LOG_WRONG) + ' of ' + ND + ' days right' : '');
+      },
+      cues: [[0, 3, 'drop', 12, 0.12], [1, 0.4, 'low'], [2, 0.5, 'glide'], [3, 5.6, 'chime'], [4, 0.5, 'tick']],
+      draw: function (g) {
+        var W = g.W, H = g.H, F = g.F, gw = g.cp ? 52 : F * 7;
+        var R = { x: g.cp ? 0 : 6, y: 4, w: W - gw - (g.cp ? 0 : 6), h: H - 8 }, sw = g.P(0, 2.6, 4.8), oldT = 1 - g.P(0, 2.2, 2.6), newT = g.P(0, 4.8, 5.3);
+        var B = axes('l', R, F, { x: [12, 38], y: [-0.32, 1.32], ml: F * (g.cp ? 5.4 : 4.9), xt: TEMPS.map(function (q) { return [q[0], q[1]]; }), xl: 'Temperature (°C)', to: 1 });
+        // the grid lines of the shared axes stop at the allowed band
+        var zone = g.P(1, 0.3, 1) * (1 - g.P(2, 1.4, 2.2)), Y0 = B.Y(0), Y1 = B.Y(1);
+        function cupY(c) { return lerp(B.y1 - 6, B.y0 + 6, c / 125); }
+        text('yt1', B.x0, B.y0 - F * 1.05, 'Cups sold', { z: F, w: 600, o: oldT });
+        text('yt2', B.x0, B.y0 - F * 1.05, 'Chance of selling out', { z: F, w: 600, o: newT });
+        [[0, '0'], [70, '70 cups'], [120, '120']].forEach(function (q, i) { text('ya' + i, B.x0 - F * 0.5, cupY(q[0]), q[1], { z: F, a: 'e', f: q[0] === 70 ? YES : MUT, w: q[0] === 70 ? 600 : 500, o: oldT }); });
+        line('st', B.x0, cupY(70), B.x1, cupY(70), { s: YES, sw: 1.6, dash: '5 4', o: oldT });
+        [[0, 'No 0%', NO], [0.5, '50%', MUT], [1, 'Yes 100%', YES]].forEach(function (q, i) {
+          line('yb' + i, B.x0, B.Y(q[0]), B.x1, B.Y(q[0]), { s: GRID, sw: 1.4, o: newT });
+          text('yc' + i, B.x0 - F * 0.4, B.Y(q[0]), q[1], { z: g.cp ? 12 : F, a: 'e', f: q[2], w: 600, o: newT });
+        });
+        if (zone > 0) {
+          rect('z1', B.x0 + 1, B.y0, B.x1 - B.x0 - 1, Y1 - B.y0 - F * 0.55, { f: 'var(--bad-soft)', o: zone });
+          rect('z0', B.x0 + 1, Y0 + F * 0.55, B.x1 - B.x0 - 1, B.y1 - Y0 - F * 0.55 - 1, { f: 'var(--bad-soft)', o: zone });
+          text('z1t', B.x0 + F * 0.8, (B.y0 + Y1 - F * 0.55) / 2, 'above 100%: impossible', { z: F, f: BAD, w: 600, o: zone });
+          text('z0t', B.x1 - F * 0.8, (B.y1 + Y0 + F * 0.55) / 2, 'below 0%: impossible', { z: F, f: BAD, w: 600, a: 'e', o: zone });
+        }
+        var bend = g.P(2, 0.5, 2.8), grow = g.P(1, 0.6, 1.8), pts = [], N = 90;
+        if (grow > 0) {
+          for (var i = 0; i <= N; i++) { var x = lerp(12, 38, i / N), p = lerp(pLin(x), pLog(x), bend); if (p >= -0.32 && p <= 1.32) pts.push([B.X(x), B.Y(p)]); }
+          poly('cv', partial(pts, grow), { s: ACC, sw: g.cp ? 2.6 : 3.4, cap: 1 });
+        }
+        var r = g.cp ? 3.8 : F * 0.38, ring = g.P(4, 2.4, 3), cut = g.P(4, 0.4, 1.4), xc = B.X(LOG_CUT_T);
+        if (cut > 0) line('cut', xc, B.y0 + F * 1.8, xc, lerp(B.y0 + F * 1.8, B.y1, cut), { s: ACC, sw: 2, dash: '6 4' });
+        DAYS.forEach(function (d, i) {
+          var q = easeIO(clamp((g.lt - 2.6 - (i % 8) * 0.12) / 1.3, 0, 1)), wrong = logWrong(d);
+          dot(i, B.X(d.temp), lerp(cupY(d.cups), B.Y(d.soldOut), q), r, mix(CUPS, d.soldOut ? YES : NO, g.P(0, 1, 2)), wrong ? { ring: BAD, rw: 2.2, gap: 3, ro: ring } : {});
+        });
+        if (cut > 0) {
+          plate('cl', xc, B.y0 + F * 0.9, LOG_CUT_T.toFixed(1) + '°C', { z: F, f: ACC, o: g.P(4, 1, 1.4) });
+          plate('cc', B.x0 + F * 0.4 + plateW('cooler: No', F * 1.1) / 2, B.Y(0.72), 'cooler: No', { z: F * 1.1, f: NO, s: SURF, o: g.P(4, 1.4, 1.9) });
+          plate('cw', B.x1 - F * 0.4 - plateW('warmer: Yes', F * 1.1) / 2, B.Y(0.28), 'warmer: Yes', { z: F * 1.1, f: YES, s: SURF, o: g.P(4, 1.4, 1.9) });
+        }
+        var po = g.P(3, 0.3, 0.8), xq = this.probe(g), pq = pLog(xq), down = 1 - g.P(4, 0, 0.4);
+        if (po > 0) { // the marked point stays, so the gauge always belongs to a place on the curve
+          line('pl', B.X(xq), B.y1, B.X(xq), B.Y(pq), { s: INK, sw: 1.6, dash: '4 4', o: po * down });
+          line('ph', B.X(xq), B.Y(pq), B.x1, B.Y(pq), { s: INK, sw: 1.6, dash: '4 4', o: po });
+          circ('pp', B.X(xq), B.Y(pq), r * 1.6, { f: SURF, s: ACC, sw: 2.8, o: po });
+        }
+        // gauge to the right, same height scale as the chart
+        var gx = W - gw / 2, bw = g.cp ? 16 : F * 1.8;
+        if (po > 0) {
+          rect('gb', gx - bw / 2, Y1, bw, Y0 - Y1, { f: 'var(--low)', r: 4, o: po });
+          rect('gf', gx - bw / 2, lerp(Y0, Y1, pq), bw, (Y0 - Y1) * pq, { f: ACC, r: 4, o: po });
+          text('gt', gx, Y1 - F * 1.2, (pq < 0.005 ? '<1' : Math.round(pq * 100)) + '%', { z: F * 1.25, w: 600, m: 1, a: 'm', f: ACC, o: po });
+          text('gu', gx, Y0 + F * 1.2, xq.toFixed(1) + '°C', { z: F, a: 'm', w: 600, o: po });
+        }
+      }
+    });
+
+    // ---------- Tree family: shared layout ----------
+    function box(cx, y, w, h) { return { cx: cx, y: y, w: w, h: h }; }
+    function lerpBox(a, b, u) { return { cx: lerp(a.cx, b.cx, u), y: lerp(a.y, b.y, u), w: lerp(a.w, b.w, u), h: lerp(a.h, b.h, u) }; }
+    // One reading rule for every tree in the film: the left branch is the answer no, the right branch is yes.
+    function treeL(g) {
+      var W = g.W, H = g.H, F = g.F, cp = g.cp, top = cp ? 6 : F * 1.2, rh = F * 3.5, gap = F * (cp ? 3.1 : 3.8), foot = F * (cp ? 2.5 : 1);
+      var lh = clamp((H - top - rh - gap * 2 - foot) / 2, F * 7, F * (cp ? 9 : 9.4)); if (!cp) gap = clamp((H - top - rh - lh * 2 - foot) / 2, gap, F * 6); var y1 = top + rh + gap, y2 = y1 + lh + gap;
+      var q = cp ? { cool: [0.25, 0.47], q: [0.73, 0.46], wk: [0.73, 0.53], wd: [0.2, 0.36] } : { cool: [0.22, 0.38], q: [0.69, 0.36], wk: [0.8, 0.36], wd: [0.47, 0.25] };
+      return { F: F, gap: gap, bus: F * (cp ? 0.95 : 1.2), root: box(W * (cp ? 0.5 : 0.455), top, Math.max(F * 15, W * 0.28), rh),
+        cool: box(W * q.cool[0], y1, W * q.cool[1], lh), warm: box(W * q.q[0], y1, W * q.q[1], lh), q: box(W * q.q[0], y1, Math.max(W * 0.24, F * 13), rh),
+        wk: box(W * q.wk[0], y2, W * q.wk[1], lh), wd: box(W * q.wd[0], y2, W * q.wd[1], lh) };
+    }
+    function slots(g, b, n) {
+      var F = g.F, dx = g.cp ? 16.5 : Math.min(F * 1.95, (b.w - F * 1.6) / 11.01), dy = g.cp ? 15 : F * 2.2, cols = Math.max(1, Math.floor((b.w - F * 1.6) / dx) + 0), out = [];
+      cols = Math.min(cols, n > 8 ? Math.max(6, Math.ceil(n / 2)) : n);
+      for (var i = 0; i < n; i++) {
+        var row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols);
+        out.push([b.cx + (i % cols - (inRow - 1) / 2) * dx, b.y + F * (g.cp ? 4.3 : 4.6) + row * dy]);
+      }
+      return out;
+    }
+    // Assigns every day to a box of the big tree. thr: first cut. split: second question in place. out: ids left out.
+    function treeSlots(g, T, thr, split, out) {
+      var grp = { cool: [], warm: [], wk: [], wd: [] }, pos = [];
+      DAYS.forEach(function (d) { if (out && out[d.id]) return; grp[d.temp <= thr ? 'cool' : (!split ? 'warm' : (d.weekend ? 'wk' : 'wd'))].push(d.idx); });
+      Object.keys(grp).forEach(function (k) { slots(g, T[k], grp[k].length).forEach(function (p, i) { pos[grp[k][i]] = p; }); });
+      return pos;
+    }
+    function elbow(a, b, bus) { return [[a.cx, a.y + a.h], [a.cx, b.y - bus], [b.cx, b.y - bus], [b.cx, b.y]]; }
+    function branch(k, T, a, b, label, o) {
+      poly(k, partial(elbow(a, b, T.bus), o.u === undefined ? 1 : o.u), { s: BR, sw: 2, cap: 1, o: o.o });
+      if (o.hot > 0) poly(k + 'h', partial(elbow(a, b, T.bus), o.hot), { s: ACC, sw: 4, cap: 1, o: o.ho });
+      if (label) text(k + 'l', b.cx + (o.dx || 0), b.y - T.bus - T.F * 1.12, label, { z: T.F, w: 600, f: MUT, a: 'm', o: o.t });
+    }
+    function node(k, b, o) { rect(k, b.cx - b.w / 2, b.y, b.w, b.h, { f: o.f || SURF, s: o.s || BR, sw: o.sw || 2, r: o.r || 9, o: o.o }); }
+    function qText(k, T, b, a, c, o) {
+      text(k + 'a', b.cx, b.y + T.F * 1.2, a, { z: T.F * 1.05, w: 600, a: 'm', o: o });
+      text(k + 'b', b.cx, b.y + T.F * 2.6, c, { z: T.F, f: MUT, a: 'm', o: o });
+    }
+    function leafText(k, T, b, yes, sub, o) {
+      text(k + 'a', b.cx, b.y + T.F * 1.3, yes ? 'Yes, sold out' : 'No, not sold out', { z: T.F * 1.05, w: 600, f: yes ? YES : NO, a: 'm', o: o });
+      text(k + 'b', b.cx, b.y + T.F * 2.7, sub, { z: T.F, f: MUT, a: 'm', o: o });
+    }
+    var GAPS = []; for (var gi = 0; gi < 39; gi++) GAPS.push(evalTempCut(DAYS, (DAYS[gi].temp + DAYS[gi + 1].temp) / 2));
+    var BEST_GAP = 0; GAPS.forEach(function (c, i) { if (c.weightedGini < GAPS[BEST_GAP].weightedGini - 1e-12) BEST_GAP = i; });
+    var CUT1 = TREE_S1.threshold, CUT2 = SWAY_S1.threshold, LEFT_OUT = { d21: 1, d22: 1 }, SWAY_S2 = findBestSplit(SWAY_S1.right);
+    function yn(s) { return s.n + ' days: ' + s.yes + ' Yes, ' + s.no + ' No'; }
+    function hits(s) { return s.yes === s.no ? s.yes + ' of ' + s.n + ', a tie' : (s.n - s.mistakes) + ' of ' + s.n + ' days'; }
+    function warmQ(cut) { return 'Warmer than ' + deg(cut) + 'C?'; }
+    function dayName(d) { return 'New day: ' + d.temp + '°C, ' + (d.weekend ? 'weekend' : 'weekday'); }
+    var TREE_NEW = { temp: 27.5, weekend: 1 }, RF_NEW = { temp: RF_PROBE_T, weekend: RF_PROBE_WKND }, ALL_STATS = groupStats(DAYS), SWAY_STATS = groupStats(SWAY_ROWS);
+    function drawBigTree(g, T, s) {
+      // s.o boxes, s.t text, s.split 0..1, s.hot path progress 0..1
+      var wb = lerpBox(T.warm, T.q, s.split), h = s.hot || 0, ho = s.ho === undefined ? 1 : s.ho, hs = function (a) { return h > a && ho > 0.5; };
+      branch('b1', T, T.root, T.cool, 'cooler', { o: s.o, t: s.t }); branch('b2', T, T.root, wb, 'warmer', { o: s.o, t: s.t, hot: clamp(h * 2, 0, 1), ho: ho });
+      if (s.leaf > 0) {
+        branch('b3', T, wb, T.wk, 'weekend', { o: s.leaf, t: s.leafT, dx: g.cp ? T.F * 2.7 : 0, hot: clamp(h * 2 - 1, 0, 1), ho: ho }); branch('b4', T, wb, T.wd, 'weekday', { o: s.leaf, t: s.leafT });
+      }
+      node('n1', T.root, { o: s.o, s: hs(0) || s.mark ? ACC : BR, sw: hs(0) || s.mark ? 3 : 2 });
+      node('n2', T.cool, { o: s.o, s: NO }); node('n3', wb, { o: s.o, s: hs(0.5) ? ACC : (s.split > 0.5 ? BR : YES), sw: hs(0.5) ? 3 : 2 });
+      if (s.leaf > 0) { node('n4', T.wk, { o: s.leaf, s: hs(0.999) ? ACC : YES, sw: hs(0.999) ? 4 : 2 }); node('n5', T.wd, { o: s.leaf, s: NO }); }
+    }
+    function dayDots(g, posOf, ringO, oOf) {
+      var r = g.cp ? 4 : F0(g) * 0.48;
+      DAYS.forEach(function (d, i) { var p = posOf(i); if (p) dot(i, p[0], p[1], r, d.soldOut ? YES : NO, { o: oOf ? oOf(i) : 1, ring: d.weekend ? WK : null, ro: ringO }); });
+    }
+    function F0(g) { return g.F; }
+
+    // ---------- 3. Decision tree ----------
+    scene({
+      id: 'tree', name: 'Decision tree', short: '3 Decision tree', join: 'cut',
+      does: 'Asks a few yes-or-no questions, one after another, until it reaches an answer.',
+      keys: [['dot', 'yes', 'sold out'], ['dot', 'no', 'not sold out'], ['ring', 'wk', 'a weekend day'], ['line', 'acc', 'cut or path in use']],
+      steps: [
+        [8, 'Line up the days by temperature. The top row sold out. The bottom row did not.'],
+        [10, 'Try a cut in every gap. The bar shows how mixed the two sides are. A shorter bar means cleaner sides.'],
+        [7, 'The cleanest cut is at 26.4°C. It becomes the first question of the tree.'],
+        [10, 'The days fall down the branches. On the left, 21 of 22 did not sell out. On the right, 16 of 18 did.'],
+        [9, 'The warm group is still a little mixed, so ask again: was it a weekend? All 15 warm weekend days sold out.'],
+        [9, 'A new day walks down the tree: 27.5°C, on a weekend. It lands in a leaf that says Yes.'],
+        [9, 'Use it when people need to see the reasons. Beware: a small change in the data can change the tree.']
+      ],
+      gap: function (g) {
+        if (g.si < 1) return -1;
+        var a = Math.floor(g.Q(1, 0.6, 7.8) * 39), bk = g.P(1, 8.1, 9.3);
+        return bk > 0 ? Math.round(lerp(38, BEST_GAP, bk)) : Math.min(38, a);
+      },
+      read: function (g) {
+        if (g.si < 1) return 'before any question: mixed ' + ALL_STATS.gini.toFixed(3);
+        if (g.si < 3) { var c = GAPS[this.gap(g)]; return 'cut at ' + deg(c.threshold) + 'C: mixed ' + c.weightedGini.toFixed(3) + ' (0 = clean, 0.5 = half and half)'; }
+        if (g.si < 4) return 'one question: mixed ' + TREE_S1.weightedGini.toFixed(3) + ' · ' + TREE_S1.mistakes + ' of ' + ND + ' days wrong';
+        return 'two questions: mixed ' + TREE_WEIGHTED_GINI.toFixed(3) + ' · ' + TREE_MISTAKES + ' of ' + ND + ' days wrong';
+      },
+      cues: [[0, 0.3, 'drop', 10, 0.2], [1, 0.7, 'tap', 20, 0.36], [2, 0.3, 'chime'], [3, 0.8, 'drop', 14, 0.2], [4, 1.2, 'tap', 6, 0.4], [5, 1.2, 'tap', 3, 1], [5, 5.2, 'chime']],
+      draw: function (g) {
+        var W = g.W, H = g.H, F = g.F, T = treeL(g), ex = g.P(3, 0, 0.5), t1 = 1 - ex, self = this;
+        var B = { x0: F * 7.2, x1: W - F * 1.4 }, X = function (v) { return lerp(B.x0, B.x1, (v - 12.5) / 25); };
+        var yY = H * 0.17, yN = H * 0.29, base = H * 0.76, bh = H * 0.34, gp = this.gap(g);
+        if (t1 > 0) {
+          line('ry', B.x0, yY, B.x1, yY, { s: GRID, sw: 1.4, o: t1 }); line('rn', B.x0, yN, B.x1, yN, { s: GRID, sw: 1.4, o: t1 });
+          text('ry1', B.x0 - F * 0.6, yY, 'sold out', { z: F, w: 600, f: YES, a: 'e', o: t1 }); text('rn1', B.x0 - F * 0.6, yN, 'not sold out', { z: F, w: 600, f: NO, a: 'e', o: t1 });
+          line('rx', B.x0, base, B.x1, base, { s: AXIS, sw: 1.5, o: t1 });
+          TEMPS.forEach(function (q, i) { text('rt' + i, X(q[0]), base + F, q[1], { z: F, f: MUT, a: 'm', o: t1 }); });
+          text('rl', (B.x0 + B.x1) / 2, base + F * 2.5, 'Temperature (°C)', { z: F, f: MUT, a: 'm', o: t1 });
+          var mo = t1 * g.P(1, 0, 0.4);
+          text('m1', B.x0 - F * 0.6, base - bh * 0.5 - F * 0.7, 'how mixed', { z: F, w: 600, a: 'e', o: mo }); text('m2', B.x0 - F * 0.6, base - bh * 0.5 + F * 0.7, 'the sides are', { z: F, w: 600, a: 'e', o: mo });
+          if (gp >= 0) {
+            var seen = g.P(1, 8.1, 8.2) > 0 ? 38 : gp, bw = Math.max(2.5, (B.x1 - B.x0) / 78);
+            for (var i = 0; i <= seen; i++) { var c = GAPS[i], hh = c.weightedGini / 0.5 * bh, on = i === gp; rect('mb' + i, X(c.threshold) - (on ? bw * 0.9 : bw / 2), base - hh, on ? bw * 1.8 : bw, hh, { f: on ? ACC : 'var(--low)', r: 1.5, o: t1 }); }
+            var cx = X(GAPS[gp].threshold), lab = 'cut at ' + deg(GAPS[gp].threshold) + 'C', pw = plateW(lab, F) / 2;
+            line('ct', cx, H * 0.09, cx, base - GAPS[gp].weightedGini / 0.5 * bh, { s: ACC, sw: 2.4, dash: '6 4', o: mo });
+            var s = GAPS[gp], fy = base + F * 4.4;
+            text('sl', F * 0.6, fy, 'cooler: ' + s.leftStats.yes + ' Yes, ' + s.leftStats.no + ' No', { z: F, w: 600, o: mo });
+            text('sr', W - F * 0.6, fy, 'warmer: ' + s.rightStats.yes + ' Yes, ' + s.rightStats.no + ' No', { z: F, w: 600, a: 'e', o: mo });
+          }
+        }
+        var o = g.P(3, 0.4, 1), t = g.P(3, 4.4, 5), sp = g.P(4, 1, 1.9), wt = t * (1 - g.P(4, 0.5, 0.9)), lf = g.P(4, 1.4, 2), lt = g.P(4, 4.6, 5.1);
+        var hot = g.Q(5, 1.4, 5.2), ho = 1 - g.P(6, 0.2, 0.9);
+        if (o > 0) drawBigTree(g, T, { o: o, t: t, split: sp, leaf: lf, leafT: lt, hot: hot, ho: ho });
+        var A = treeSlots(g, T, CUT1, false), C = treeSlots(g, T, CUT1, true);
+        dayDots(g, function (i) {
+          var d = DAYS[i], a = [X(d.temp), d.soldOut ? yY : yN], f1 = g.P(3, 0.7 + i * 0.055, 1.9 + i * 0.055), f2 = g.P(4, 1.7 + (i - 22) * 0.09, 2.9 + (i - 22) * 0.09);
+          var p = f1 < 1 ? [lerp(a[0], A[i][0], f1), lerp(a[1], A[i][1], f1)] : A[i];
+          return f2 > 0 ? [lerp(p[0], C[i][0], f2), lerp(p[1], C[i][1], f2)] : p;
+        }, g.P(4, 0, 0.8), function (i) { return g.P(0, 0.2 + i * 0.05, 0.6 + i * 0.05); });
+        if (t1 > 0 && gp >= 0) plate('cp', clamp(cx, pw + 4, W - pw - 4), H * 0.055, lab, { z: F, f: ACC, o: t1 * g.P(1, 0, 0.4) });
+        if (o > 0) {
+          qText('qr', T, T.root, warmQ(CUT1), yn(ALL_STATS), t); leafText('lc', T, T.cool, TREE_S1.leftStats.pred, hits(TREE_S1.leftStats), t);
+          leafText('lw', T, T.warm, TREE_S1.rightStats.pred, hits(TREE_S1.rightStats), wt); qText('qw', T, T.q, 'On a weekend?', yn(TREE_S1.rightStats), lt);
+          leafText('lk', T, T.wk, TREE_S2.leftStats.pred, hits(TREE_S2.leftStats), lt); leafText('ld', T, T.wd, TREE_S2.rightStats.pred, hits(TREE_S2.rightStats), lt);
+        }
+        newDay(g, T, dayName(TREE_NEW), g.P(5, 0, 0.5) * ho);
+        if (hot > 0 && hot < 1) {
+          var full = elbow(T.root, T.q, T.bus), two = elbow(T.q, T.wk, T.bus), pt = hot < 0.5 ? partial(full, hot * 2) : partial(two, hot * 2 - 1), e = pt[pt.length - 1];
+          if (e[1] > T.q.y - F * 0.1 && hot < 0.5) e = [e[0], T.q.y];
+          circ('mk', e[0], e[1], F * 0.42, { f: ACC, s: SURF, sw: 1.5 });
+        }
+      }
+    });
+    function newDay(g, T, s, o) {
+      if (o <= 0) return; var F = g.F, w = plateW(s, F);
+      if (g.cp) plate('nd', g.W / 2, g.H - F * 1.15, s, { z: F, f: ACC, o: o }); else plate('nd', w / 2 + F, T.root.y + F * 0.9, s, { z: F, f: ACC, o: o });
+    }
+
+    // ---------- 4. Random forest ----------
+    function tag(sp) { return sp.feature === 'temp' ? '>' + deg(sp.threshold) + '?' : 'weekend?'; }
+    function noKid(n) { return n.split.feature === 'temp' ? n.left : n.right; }   // cooler, or a weekday
+    function yesKid(n) { return n.split.feature === 'temp' ? n.right : n.left; }  // warmer, or a weekend
+    var BRANCH_KEY = 'Branch: left = no, right = yes';
+    // The answer written beside a branch, clear of its line
+    function answer(k, a, b, F, o) {
+      var y0 = a.y + a.h, gap = b.y - y0, right = b.cx > a.cx, mid = F < 13 ? Math.max(gap * 0.38, F * 0.66) : gap / 2, u = clamp((mid + F * 0.6) / gap, 0, 1);
+      text(k, lerp(a.cx, b.cx, u) + (right ? 1 : -1) * (F < 13 ? 3.6 : F * 0.36), y0 + mid, right ? 'yes' : 'no', { z: F, w: 600, f: MUT, a: right ? 's' : 'e', o: o });
+    }
+    // Small tree with a root, one leaf, one second question and its two leaves. shape: tree data or null
+    function miniL(cx, y, w, nh, gy) {
+      return function (qLeft) {
+        var lw = w * 0.265, qw = w * 0.705, s = qLeft ? 1 : -1, lx = cx + s * (w - lw) / 2, qx = cx - s * (w - qw) / 2, ax = nh < 21 ? lerp(cx, qx, 0.4) : qx; // on a phone the last leaves sit nearer the middle, clear of the next tree
+        return { root: box(cx, y, qw, nh), leaf: box(lx, y + nh + gy, lw, nh), q: box(qx, y + nh + gy, qw, nh), a: box(ax - lw * 0.55, y + 2 * (nh + gy), lw, nh), b: box(ax + lw * 0.55, y + 2 * (nh + gy), lw, nh) };
+      };
+    }
+    function forestL(g) { // four trees above three
+      var W = g.W, H = g.H, F = g.F, cp = g.cp, out = [], cw = (W - 8) / 4, w = cp ? cw - 4 : Math.min(cw * 0.86, F * 17), nh = F * (cp ? 1.65 : 2.1), head = F * (cp ? 2.5 : 3), foot = F * (cp ? 3.9 : 6), rh = (H - head - foot) / 2, vg = F * (cp ? 0.95 : 1.3);
+      var gy = clamp((rh - nh * 3 - vg - F * 1.4) / 2, 5, F * 3);
+      for (var i = 0; i < 7; i++) { var row = i < 4 ? 0 : 1, c = row ? i - 4 + 0.5 : i; out.push({ x: 4 + cw * (c + 0.5), y: head + row * rh, w: w, nh: nh, gy: gy, vote: head + row * rh + 3 * nh + 2 * gy + vg }); }
+      return out;
+    }
+    function edgeP(a, b) { return [[a.cx, a.y + a.h], [b.cx, b.y]]; }
+    function drawMini(k, M, tr, s) {
+      // s.g grow 0..3, s.t text alpha, s.hot path progress 0..2, s.ha path alpha, s.day the day that walks, s.F
+      var root = tr.root, qLeft = qLeftOf(tr), q = qLeft ? noKid(root) : yesKid(root), lf = qLeft ? yesKid(root) : noKid(root), F = s.F, hot = s.hot || 0, ha = s.ha === undefined ? 1 : s.ha;
+      function goes(n) { return n.split.feature === 'temp' ? s.day.temp > n.split.threshold : !!s.day.weekend; }
+      var on1 = hot > 0 ? clamp(hot, 0, 1) : 0, on2 = clamp(hot - 1, 0, 1), toQ = hot > 0 && goes(root) !== qLeft, side = toQ ? (goes(q) ? 'b' : 'a') : '';
+      function e(id, a, b, on, lo) {
+        poly(k + id, partial(edgeP(a, b), clamp(s.g - lo, 0, 1)), { s: BR, sw: 1.8 });
+        if (on > 0) poly(k + id + 'h', partial(edgeP(a, b), on), { s: ACC, sw: 4, o: ha });
+        answer(k + id + 'n', a, b, F, clamp((s.g - lo) * 2.5 - 1.5, 0, 1) * s.t);
+      }
+      e('e1', M.root, M.leaf, toQ ? 0 : on1, 0.6); e('e2', M.root, M.q, toQ ? on1 : 0, 0.6); e('e3', M.q, M.a, side === 'a' ? on2 : 0, 1.6); e('e4', M.q, M.b, side === 'b' ? on2 : 0, 1.6);
+      // lit: the path outline, laid around the box so that it can fade by itself
+      function bx(id, b, f, line, str, col, o, lit) {
+        node(k + id, b, { f: f, s: line, sw: 1.5, r: 5, o: o });
+        if (lit > 0) { var out = F < 13 ? 0.3 : 1; rect(k + id + 'o', b.cx - b.w / 2 - out, b.y - out, b.w + out * 2, b.h + out * 2, { s: ACC, sw: F < 13 ? 2.4 : 3, r: 6, o: lit * ha }); }
+        text(k + id + 't', b.cx, b.y + b.h / 2, str, { z: F, w: 600, a: 'm', f: col, o: o * s.t });
+      }
+      function leaf(id, b, st, o, lit) { var c = st.pred ? YES : NO; bx(id, b, c, c, st.predLabel, st.pred ? 'var(--on-yes)' : 'var(--on-no)', o, lit); }
+      var l1 = clamp((hot - 0.85) / 0.15, 0, 1), l2 = clamp((hot - 1.85) / 0.15, 0, 1);
+      bx('r', M.root, ACS, BR, tag(root.split), INK, clamp(s.g * 2, 0, 1), clamp(hot * 6, 0, 1));
+      leaf('l', M.leaf, lf.stats, clamp(s.g * 2 - 2, 0, 1), toQ ? 0 : l1); bx('q', M.q, ACS, BR, tag(q.split), INK, clamp(s.g * 2 - 2, 0, 1), toQ ? l1 : 0);
+      leaf('a', M.a, noKid(q).stats, clamp(s.g * 2 - 4, 0, 1), side === 'a' ? l2 : 0); leaf('b', M.b, yesKid(q).stats, clamp(s.g * 2 - 4, 0, 1), side === 'b' ? l2 : 0);
+    }
+    function qLeftOf(tr) { return !noKid(tr.root).isLeaf; }
+    var DRAWN1 = FOREST[0].counts.filter(function (c) { return c > 0; }).length;
+    var VOTE_ORDER = [0, 1, 2, 3, 4, 5, 6].sort(function (a, b) { return RF_TALLY.votes[a] - RF_TALLY.votes[b] || a - b; }); // No votes first
+    var FOREST_SAYS = 'The forest says: ' + (RF_TALLY.majority ? 'Yes, sold out' : 'No, not sold out');
+    scene({
+      id: 'forest', name: 'Random forest', short: '4 Forest', join: 'morph',
+      does: 'Grows many different trees and lets them vote.',
+      keys: [['box', 'yes', 'leaf that says Yes'], ['box', 'no', 'leaf that says No'], ['dot', 'yes', 'sold out (grey: not)'], ['line', 'acc', 'path of the new day'], ['ring', 'wk', 'a weekend day']],
+      steps: [
+        [10, 'Leave out just two days and the first question moves from 26.4°C to 25.15°C. One tree on its own is shaky.'],
+        [11, 'So give each tree its own draw: 40 picks from the 40 days, with repeats. Some days come up twice or more, some never.'],
+        [11, 'Seven draws grow seven different trees. Large forests also let each question use only some of the facts.'],
+        [9, 'A new day, 25.8°C on a weekend, walks down all seven trees. Each tree gives one vote.'],
+        [7, 'Six trees say No and one says Yes. The majority wins, so the answer is No.'],
+        [8, 'Use it for a steady answer with little tuning. It is harder to explain than one tree.']
+      ],
+      picked: function (g) { return Math.floor(g.Q(1, 2.6, 8.6) * 40 + 1e-6); },
+      read: function (g) {
+        if (g.si < 1) return 'first cut with ' + ND + ' days: ' + deg(CUT1) + 'C · with ' + SWAY_ROWS.length + ' days: ' + deg(CUT2) + 'C';
+        if (g.si < 2) { var n = this.picked(g), s = {}; FOREST[0].picks.slice(0, n).forEach(function (d) { s[d] = 1; }); return 'tree 1: ' + n + ' of ' + ND + ' picks, ' + Object.keys(s).length + ' different days'; }
+        if (g.si < 3) return NUM_TREES + ' trees, each from its own ' + ND + ' picks';
+        return g.si < 4 ? dayName(RF_NEW).toLowerCase().replace('°c', '°C') : 'votes: ' + RF_TALLY.no + ' No, ' + RF_TALLY.yes + ' Yes · answer: ' + RF_TALLY.majorityLabel;
+      },
+      cues: [[0, 1, 'low'], [0, 2.4, 'drop', 3, 0.3], [1, 2.6, 'tap', 20, 0.3], [2, 0.8, 'tap', 14, 0.45], [3, 0.8, 'tap', 7, 0.6], [4, 0.5, 'tap', 7, 0.25], [4, 2.6, 'chime']],
+      draw: function (g) {
+        var W = g.W, H = g.H, F = g.F, T = treeL(g), S = forestL(g), cp = g.cp;
+        var sh = g.P(1, 0.6, 2), tt = 1 - g.P(1, 0, 0.5), ch = g.P(0, 0.4, 0.9), nw = g.P(0, 4.2, 4.8);
+        // draw grid (step 2)
+        var gr = cp ? { x: 6, y: F * 2.2, w: W - 12, h: H * 0.56 } : { x: F, y: F * 3, w: W * 0.62, h: H - F * 6 }, cw = gr.w / 8, chh = gr.h / 5, gone = g.P(2, 0, 0.6);
+        function cell(i) { return [gr.x + cw * (i % 8 + 0.5), gr.y + chh * (Math.floor(i / 8) + 0.5)]; }
+        // slot the big tree shrinks into
+        var ms = cp ? { x: W * 0.24, y: H * 0.68, w: 128, nh: F * 1.6, gy: 8 } : { x: W * 0.83, y: H * 0.3, w: W * 0.24, nh: F * 2.2, gy: H * 0.05 };
+        var MS = miniL(ms.x, ms.y, ms.w, ms.nh, ms.gy)(false), T1 = miniL(S[0].x, S[0].y, S[0].w, S[0].nh, S[0].gy)(qLeftOf(FOREST[0]));
+        var hop = g.P(2, 0.5, 1.7);
+        if (g.si < 2 || hop < 1) {
+          var to = { root: MS.root, cool: MS.leaf, q: MS.q, wk: MS.b, wd: MS.a }, fin = { root: T1.root, cool: T1.a, q: T1.q, wk: T1.leaf, wd: T1.b }, now = {};
+          Object.keys(to).forEach(function (k) { now[k] = hop > 0 ? lerpBox(to[k], fin[k], hop) : lerpBox(T[k], to[k], sh); });
+          if (sh <= 0) drawBigTree(g, T, { o: 1, t: tt * 1, split: 1, leaf: 1, leafT: tt * (1 - g.P(0, 2, 2.35) * (1 - g.P(0, 3.85, 4.2))), mark: nw > 0.5 });
+          else {
+            var eo = 1 - g.P(2, 0.2, 0.5), TT = { F: F, bus: lerp(T.bus, ms.gy * 0.5, sh) };
+            [['root', 'cool'], ['root', 'q'], ['q', 'wk'], ['q', 'wd']].forEach(function (e, i) { branch('b' + (i + 1), TT, now[e[0]], now[e[1]], '', { o: eo, t: 0 }); });
+            node('n1', now.root, { f: mix(SURF, ACS, sh) }); node('n2', now.cool, { s: NO, f: mix(SURF, NO, sh) }); node('n3', now.q, { f: mix(SURF, ACS, sh) });
+            node('n4', now.wk, { s: YES, f: mix(SURF, YES, sh) }); node('n5', now.wd, { s: NO, f: mix(SURF, NO, sh) });
+          }
+        }
+        if (g.si < 2 || gone < 1) {
+          var A = treeSlots(g, T, CUT1, true), C = treeSlots(g, T, CUT2, true, LEFT_OUT), tray = cp ? [W * 0.5 + F * 2.6, H - F * 1.15] : [F * 7.2, T.root.y + F * 1.4];
+          C[20] = tray; C[21] = [tray[0] + F * 1.7, tray[1]];
+          var np = this.picked(g), cnt = new Array(40).fill(0), hollow = g.P(1, 2, 2.5), r = cp ? 4 : F * 0.48; FOREST[0].picks.slice(0, np).forEach(function (d) { cnt[d]++; });
+          DAYS.forEach(function (d, i) {
+            var u = (i === 20 || i === 21) ? g.P(0, 1, 2.2) : g.P(0, 2.4, 3.8), v = g.P(1, 0.6 + (i % 8) * 0.05, 1.7 + (i % 8) * 0.05), c = cell(i), dip = 1;
+            if (cp && (i === 20 || i === 21)) { dip = Math.abs(1 - 2 * u); u = u < 0.5 ? 0 : 1; } // on a phone the way to the tray crosses a label
+            var p = [lerp(lerp(A[i][0], C[i][0], u), c[0], v), lerp(lerp(A[i][1], C[i][1], u), c[1], v)], col = d.soldOut ? YES : NO, n = cnt[i];
+            if (hollow <= 0) { dot(i, p[0], p[1], r, col, { ring: d.weekend ? WK : null, ro: 1, o: dip }); return; }
+            circ('dh' + i, p[0], p[1], r, { s: col, sw: 1.4, dash: '2 2', o: (1 - gone) * (n ? 0 : 0.8) });
+            if (hollow < 1) dot(i, p[0], p[1], r, col, { o: 1 - hollow });
+            dayPos[i] = { x: p[0], y: p[1] };
+            for (var j = 0; j < n; j++) circ('dn' + i + '_' + j, p[0] + (j - (n - 1) / 2) * r * 2.3, p[1], r, { f: col, o: 1 - gone });
+          });
+          text('lo', tray[0] - F * 1.2, tray[1], 'left out:', { z: F, w: 600, f: MUT, a: 'e', o: g.P(0, 0.6, 1) * tt });
+          var gt = g.P(1, 2, 2.5) * (1 - g.P(2, 0, 0.4)), end = g.P(1, 8.7, 9.2) * (1 - g.P(2, 0, 0.4));
+          text('gh', cp ? W / 2 : gr.x + gr.w / 2, F * 1.2, 'What tree 1 drew from the ' + ND + ' days', { z: F * 1.05, w: 600, a: 'm', o: gt });
+          var sx = cp ? W * 0.47 : ms.x, sy = cp ? H * 0.74 : H * 0.3 + 3 * ms.nh + 2 * ms.gy + F * 2.6, al = cp ? 's' : 'm';
+          text('g1', sx, sy, DRAWN1 + ' days drawn', { z: F * 1.05, w: 600, a: al, o: end }); text('g2', sx, sy + F * 1.6, (ND - DRAWN1) + ' days never drawn', { z: F * 1.05, w: 600, a: al, o: end });
+          text('g3', sx, sy + F * 3.2, 'dashed: never drawn', { z: F, f: MUT, a: al, o: end });
+        }
+        if (sh <= 0) {
+          var o1 = tt * (1 - ch), o2 = tt * nw;
+          qText('qr', T, T.root, warmQ(CUT1), yn(ALL_STATS), o1); leafText('lc', T, T.cool, TREE_S1.leftStats.pred, hits(TREE_S1.leftStats), o1); qText('qw', T, T.q, 'On a weekend?', yn(TREE_S1.rightStats), o1);
+          leafText('ld', T, T.wd, TREE_S2.rightStats.pred, hits(TREE_S2.rightStats), o1); leafText('lk', T, T.wk, TREE_S2.leftStats.pred, hits(nw > 0 ? SWAY_S2.leftStats : TREE_S2.leftStats), tt);
+          qText('qr', T, T.root, warmQ(CUT2), yn(SWAY_STATS), o2); leafText('lc', T, T.cool, SWAY_S1.leftStats.pred, hits(SWAY_S1.leftStats), o2); qText('qw', T, T.q, 'On a weekend?', yn(SWAY_S1.rightStats), o2);
+          leafText('ld', T, T.wd, SWAY_S2.rightStats.pred, hits(SWAY_S2.rightStats), o2);
+        }
+        if (g.si < 2 || hop < 1) return;
+        var yb = H - F * (cp ? 2.6 : 4.3), tokR = cp ? F * 0.62 : F * 0.95, order = VOTE_ORDER;
+        FOREST.forEach(function (tr, i) {
+          var s = S[i], M = miniL(s.x, s.y, s.w, s.nh, s.gy)(qLeftOf(tr)), gw = i === 0 ? 3 : g.Q(2, 1.4 + i * 0.75, 3.2 + i * 0.75) * 3, hot = g.Q(3, 0.8 + i * 0.35, 3 + i * 0.35) * 2;
+          drawMini('f' + i, M, tr, { g: gw, t: i === 0 ? g.P(2, 1.7, 2.1) : 1, hot: hot, day: RF_NEW, F: F });
+          var vo = g.P(3, 3.2 + i * 0.35, 3.6 + i * 0.35), v = RF_TALLY.votes[i], col = v ? YES : NO;
+          text('v' + i, s.x + (cp ? F * 0.2 : 0), s.vote, 'votes ' + (v ? 'Yes' : 'No'), { z: F, w: 600, a: 'm', f: col, o: vo * (1 - g.P(4, 0, 0.4)) });
+          var slot = order.indexOf(i), tx = W / 2 + (slot - 3) * tokR * 2.5;
+          if (g.si >= 4) circ('tk' + i, tx, yb, tokR * g.P(4, 0.5 + slot * 0.25, 0.75 + slot * 0.25), { f: col });
+        });
+        text('cap', W - 6, F * 1.15, dayName(RF_NEW), { z: F, w: 600, f: ACC, a: 'e', o: g.P(3, 0, 0.5) });
+        text('key', 6, F * 1.15, BRANCH_KEY, { z: F, f: MUT, o: g.P(2, 1.4, 1.8) }); // stays as long as the trees do
+        var to2 = g.P(4, 2.4, 2.9);
+        text('t6', W / 2 - tokR * 9.4, yb, RF_TALLY.no + ' No', { z: F * 1.15, w: 600, f: NO, a: 'e', o: to2 }); text('t7', W / 2 + tokR * 9.4, yb, RF_TALLY.yes + ' Yes', { z: F * 1.15, w: 600, f: YES, o: to2 });
+        text('t8', W / 2, yb + tokR + F * (cp ? 0.95 : 1.4), FOREST_SAYS, { z: F * (cp ? 1.05 : 1.3), w: 600, a: 'm', o: to2 });
+      }
+    });
+
+    // ---------- 5. Gradient boosting ----------
+    function stumpL(cx, y, w, nh, gy) { var lw = w * 0.47; return { root: box(cx, y, w * 0.74, nh), a: box(cx - w / 2 + lw / 2, y + nh + gy, lw, nh), b: box(cx + w / 2 - lw / 2, y + nh + gy, lw, nh) }; }
+    function gbVal(r, x) { var n = Math.floor(r), f = r - n, a = gbEvalAtTemp(n, x); return f > 0 && n < 30 ? lerp(a, gbEvalAtTemp(n + 1, x), f) : a; }
+    scene({
+      id: 'boosting', name: 'Gradient boosting', short: '5 Boosting', join: 'morph',
+      does: 'Adds small trees one after another. Each one corrects part of what is still wrong.',
+      keys: [['dot', 'cups', 'one day'], ['line', 'acc', 'current guess'], ['stick', 'cups', 'guess too low'], ['stick', 'yes', 'guess too high']],
+      steps: [
+        [9, 'The forest voted all at once. Here small trees work in a line, and each learns from the misses so far.'],
+        [10, 'We are guessing cups again. Start with the average, 61.5 cups every day. The bars show what is still missing.'],
+        [11, 'Tree 1 asks one question: warmer than 24.65°C? Cooler days need about 27 cups less, warmer days about 22 more.'],
+        [9, 'Add only half of that correction, so no single tree decides too much. The guess becomes a step and the bars shrink.'],
+        [9, 'Trees 2 and 3 look only at the bars that are left, and correct them in the same way.'],
+        [10, 'After 30 small trees the steps follow the dots closely. The total squared miss fell from 32,412 to 791.'],
+        [8, 'Use it for tables of data when accuracy matters most. With too many trees it starts to copy noise.']
+      ],
+      r: function (g) {
+        if (g.si >= 5) return 3 + 27 * g.P(5, 0.8, 8);
+        return g.P(3, 1, 3.4) + g.P(4, 2.2, 3.8) + g.P(4, 6.2, 7.8);
+      },
+      read: function (g) {
+        if (g.si < 1) return 'one after another, not side by side';
+        var r = this.r(g), n = Math.floor(r + 1e-9), s = 0; DAYS.forEach(function (d) { var e = d.cups - gbVal(r, d.temp); s += e * e; });
+        return (g.si < 3 ? 'guess = ' + GB_BASE.toFixed(1) : 'new guess = old guess + ' + GB_LR + ' × tree') + ' · trees used: ' + n + ' · total squared miss ' + commas(s);
+      },
+      cues: [[0, 1.2, 'tap', 7, 0.3], [1, 1, 'drop', 10, 0.15], [2, 0.6, 'tick'], [3, 1, 'fall', 4, 0.5], [4, 0.4, 'tap', 2, 0.4], [4, 4.6, 'tap', 2, 0.4], [5, 0.8, 'rise', 10, 0.7], [5, 8.4, 'chime']],
+      draw: function (g) {
+        var W = g.W, H = g.H, F = g.F, cp = g.cp, S = forestL(g), self = this;
+        var ln = g.P(0, 1, 2.6), up = g.P(1, 0, 1.2), fo = 1 - g.P(0, 0, 0.5), r = this.r(g), rn = Math.floor(r + 1e-9);
+        // tail of the forest scene: tally leaves first
+        if (fo > 0) {
+          var tokR = cp ? F * 0.62 : F * 0.95, yb = H - F * (cp ? 2.6 : 4.3), order = VOTE_ORDER;
+          for (var q = 0; q < 7; q++) circ('tk' + q, W / 2 + (order.indexOf(q) - 3) * tokR * 2.5, yb, tokR, { f: RF_TALLY.votes[q] ? YES : NO, o: fo });
+          text('t6', W / 2 - tokR * 9.4, yb, RF_TALLY.no + ' No', { z: F * 1.15, w: 600, f: NO, a: 'e', o: fo }); text('t7', W / 2 + tokR * 9.4, yb, RF_TALLY.yes + ' Yes', { z: F * 1.15, w: 600, f: YES, o: fo });
+          text('t8', W / 2, yb + tokR + F * (cp ? 0.95 : 1.4), FOREST_SAYS, { z: F * (cp ? 1.05 : 1.3), w: 600, a: 'm', o: fo });
+          text('cap', W - 6, F * 1.15, dayName(RF_NEW), { z: F, w: 600, f: ACC, a: 'e', o: fo }); text('key', 6, F * 1.15, BRANCH_KEY, { z: F, f: MUT, o: fo });
+        }
+        var cw = (W - 12) / 7, sw = (W - 8) / 4, nh = F * 1.6, sy = F * 1.9, sg = cp ? F * 1.5 : F * 1.7;
+        text('ln', W / 2, H * 0.2, 'One tree after another', { z: F * 1.4, w: 600, a: 'm', o: g.P(0, 2.6, 3.1) * (1 - g.P(1, 0, 0.3)) });
+        text('lm', W / 2, H * 0.72, 'misses are passed along the line', { z: F * 1.1, w: 500, f: MUT, a: 'm', o: g.P(0, 3.6, 4.1) * (1 - g.P(1, 0, 0.3)) });
+        for (var i = 6; i >= 0; i--) {
+          var tr = FOREST[i], s = S[i], M = miniL(s.x, s.y, s.w, s.nh, s.gy)(qLeftOf(tr)), ql = qLeftOf(tr);
+          var Q = stumpL(6 + cw * (i + 0.5), H * 0.4, cw * (cp ? 0.82 : 0.7), F * (cp ? 1.2 : 1.7), H * 0.07);
+          var last = i >= 3, slot = Math.min(i, 3), Z = stumpL(4 + sw * (slot + 0.5) + (last ? (i - 3) * 2.5 * (1 - g.P(5, 0, 0.6)) : 0), sy + (last ? (i - 3) * 2.5 * (1 - g.P(5, 0, 0.6)) : 0), Math.min(sw * 0.88, F * 11), nh, sg);
+          if (ln <= 0) { drawMini('f' + i, M, tr, { g: 3, t: fo, hot: 2, ha: fo, day: RF_NEW, F: F }); continue; }
+          var ra = lerpBox(M.root, Q.root, ln), la = lerpBox(ql ? M.q : M.leaf, Q.a, ln), lb = lerpBox(ql ? M.leaf : M.q, Q.b, ln), eo = 1;
+          if (up > 0) { ra = lerpBox(ra, Z.root, up); la = lerpBox(la, Z.a, up); lb = lerpBox(lb, Z.b, up); if (i > 3) eo = 1 - g.P(5, 0, 0.6); }
+          var rd = i < 3 ? i + 1 : Math.min(30, Math.max(4, rn + (r < 30 ? 1 : 0))), st = GB_ROUNDS[rd];
+          var shown = i === 0 ? g.P(2, 0.3, 0.9) : (i === 1 ? g.P(4, 0.3, 0.8) : (i === 2 ? g.P(4, 4.4, 4.9) : (i === 3 ? g.P(5, 0.6, 1) : 0)));
+          var fa = mix(ACS, YES, shown), fb = mix(ACS, CUPS, shown); if (st.leftMean > 0) { fa = mix(ACS, CUPS, shown); fb = mix(ACS, YES, shown); }
+          var qm = ql ? M.q : null, gone = 1 - ln;
+          if (gone > 0.02) [M.a, M.b].forEach(function (b, z) { var bb = lerpBox(b, ql ? la : lb, ln); node('f' + i + (z ? 'b' : 'a'), bb, { f: (z ? yesKid : noKid)((ql ? noKid : yesKid)(tr.root)).stats.pred ? YES : NO, s: 'none', sw: 0.01, r: 5, o: gone }); });
+          var ge = i > 3 ? eo * (1 - up) : eo; poly('se' + i, edgeP(ra, la), { s: BR, sw: 1.8, o: ge }); poly('sf' + i, edgeP(ra, lb), { s: BR, sw: 1.8, o: ge });
+          var pre = function (yes) { return yes ? YES : NO; };
+          node('sr' + i, ra, { f: up > 0.5 ? SURF : ACS, s: shown > 0.5 ? ACC : BR, sw: 1.8, r: 5, o: eo });
+          node('sa' + i, la, { f: ln < 1 ? mix(ql ? ACS : pre(noKid(tr.root).stats.pred), ACS, ln) : fa, s: BR, sw: 1.2, r: 5, o: eo }); node('sb' + i, lb, { f: ln < 1 ? mix(ql ? pre(yesKid(tr.root).stats.pred) : ACS, ACS, ln) : fb, s: BR, sw: 1.2, r: 5, o: eo });
+          if (i < 6) { var ao = g.P(0, 2.8 + i * 0.25, 3.2 + i * 0.25) * (1 - g.P(1, 0, 0.3)), ax = Q.root.cx + Q.root.w / 2 + 3, bx = Q.root.cx + cw - Q.root.w / 2 - 3, ay = Q.root.y + Q.root.h / 2; line('ar' + i, ax, ay, bx - 2, ay, { s: ACC, sw: 2.4, o: ao }); poly('ah' + i, [[bx - 6, ay - 4], [bx, ay], [bx - 6, ay + 4]], { s: ACC, sw: 2.4, cap: 1, o: ao }); }
+          if (up >= 1 && i <= 3) {
+            var hd = i < 3 ? 'Tree ' + (i + 1) : (shown > 0 ? 'Tree ' + rd + ' of 30' : 'Trees 4 to 30');
+            text('sh' + i, Z.root.cx - (last ? 0 : 0), F * 0.95, hd, { z: F, w: 600, f: shown > 0.5 ? INK : MUT, a: 'm', o: g.P(1, 1.2, 1.7) });
+            answer('sn' + i, ra, la, F, shown); answer('sy' + i, ra, lb, F, shown);
+            text('sq' + i, ra.cx, ra.y + ra.h / 2, '>' + deg(st.threshold) + '?', { z: F, w: 600, a: 'm', o: shown });
+            text('s1' + i, la.cx, la.y + la.h / 2, signed(st.leftMean), { z: F, w: 600, a: 'm', f: st.leftMean > 0 ? 'var(--on-cups)' : 'var(--on-yes)', o: shown });
+            text('s2' + i, lb.cx, lb.y + lb.h / 2, signed(st.rightMean), { z: F, w: 600, a: 'm', f: st.rightMean > 0 ? 'var(--on-cups)' : 'var(--on-yes)', o: shown });
+          }
+        }
+        var co = g.P(1, 1, 1.8); if (co <= 0) return;
+        var y0 = sy + nh * 2 + sg + F * 0.8, rest = H - y0, h1 = rest * (cp ? 0.5 : 0.54);
+        var A = axes('a', { x: cp ? 0 : 6, y: y0, w: W - (cp ? 0 : 12), h: h1 }, F, { x: [12, 38], y: [0, 125], xt: TEMPS.map(function (q) { return [q[0], '']; }), yt: [[0, '0'], [60, '60'], [120, '120']], mb: F * 0.7, mt: F * 1.9, ml: F * 3.1, yl: 'Cups sold', o: co });
+        var D = axes('b', { x: cp ? 0 : 6, y: y0 + h1, w: W - (cp ? 0 : 12), h: rest - h1 }, F, { x: [12, 38], y: [-54, 54], xt: TEMPS, yt: [[-40, '−40'], [0, '0'], [40, '+40']], mb: F * (cp ? 1.7 : 3.3), mt: F * 1.9, ml: F * 3.1, yl: 'Still missing', xl: cp ? '' : 'Temperature (°C)', o: co });
+        text('key', A.x1, A.y0 - F * 1.05, BRANCH_KEY, { z: F, f: MUT, a: 'e', o: g.P(2, 0.3, 0.9) });
+        if (cp) text('bxl', D.x1, D.y0 - F * 1.05, 'across: temperature (°C)', { z: F, f: MUT, a: 'e', o: co });
+        // current tree on the bars
+        var fit = g.si === 2 ? 1 : (g.si === 4 ? (g.st < 4.2 ? 2 : 3) : 0), fo2 = g.si === 2 ? g.P(2, 0.6, 1.2) : (g.si === 3 && r < 1 ? (fit = 1, 1 - g.P(3, 0.8, 1.4)) : (fit === 2 ? g.P(4, 0.4, 0.9) * (1 - g.P(4, 2, 2.6)) : (fit === 3 ? g.P(4, 4.5, 5) * (1 - g.P(4, 6, 6.6)) : 0)));
+        var bw = cp ? 3.4 : Math.max(4, F * 0.42);
+        DAYS.forEach(function (d, i) {
+          var e = d.cups - gbVal(r, d.temp), u = g.P(1, 2 + i * 0.03, 2.8 + i * 0.03), yy = D.Y(e * u), z = D.Y(0);
+          rect('rb' + i, D.X(d.temp) - bw / 2, Math.min(yy, z), bw, Math.abs(yy - z), { f: e > 0 ? CUPS : YES, r: 1.4 });
+        });
+        if (fit && fo2 > 0) {
+          var sF = GB_ROUNDS[fit], cx = D.X(sF.threshold);
+          line('fc', cx, D.y0, cx, D.y1, { s: ACC, sw: 2.2, dash: '6 4', o: fo2 });
+          line('f1', D.x0, D.Y(sF.leftMean), cx, D.Y(sF.leftMean), { s: ACC, sw: 2.6, o: fo2 }); line('f2', cx, D.Y(sF.rightMean), D.x1, D.Y(sF.rightMean), { s: ACC, sw: 2.6, o: fo2 });
+        }
+        DAYS.forEach(function (d, i) { dot(i, A.X(d.temp), A.Y(d.cups), cp ? 3 : F * 0.32, CUPS, { o: co }); });
+        var br = gbBreaksUpTo(Math.min(30, Math.ceil(r))), pts = [];
+        for (var b = 0; b < br.length - 1; b++) { var v = gbVal(r, (br[b] + br[b + 1]) / 2); pts.push([A.X(br[b]), A.Y(v)], [A.X(br[b + 1]), A.Y(v)]); }
+        poly('gs', partial(pts, g.P(1, 1.4, 2.4)), { s: ACC, sw: cp ? 2.4 : 3.2, cap: 1 });
+      }
+    });
+
+    // ---------- 6. Nearest neighbours ----------
+    function mapL(g, sideW, foot) {
+      var F = g.F, ml = F * 4.1, mt = F * 2.1, mb = F * 3.5, s = Math.min(g.H - mt - mb - (foot || 0) - 6, g.W - ml - sideW - F);
+      var x = g.cp ? Math.max(0, (g.W - ml - s - F * 1.4) / 2) : Math.max(6, (g.W - ml - s - sideW) * 0.32);
+      return { x: x, y: 3, w: ml + s + F * 0.8, h: mt + mb + s, side: x + ml + s + F * 0.8 };
+    }
+    function dayMap(g, R) {
+      return axes('m', R, g.F, { x: [0, 1], y: [0, 1], ml: g.F * 4.1, xt: [[0, '12°'], [0.5, '25°'], [1, '38°']], yt: [[0, '0%'], [0.5, '50%'], [1, '100%']], xl: 'Temperature (°C)', yl: 'Cloud cover' });
+    }
+    var KR = function (k) { var s = KNN_15.sorted; return (s[k - 1].dist + s[k].dist) / 2; };
+    function star(k, x, y, r, o) {
+      var p = []; for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; p.push([x + q * Math.cos(a), y + q * Math.sin(a)]); }
+      poly(k, p, { f: 'var(--lemon)', s: INK, sw: 1.6, cap: 1, o: o }, true);
+    }
+    scene({
+      id: 'knn', name: 'Nearest neighbours', short: '6 Neighbours', join: 'iris',
+      does: 'Finds the most similar past days and goes with their majority.',
+      keys: [['dot', 'yes', 'sold out'], ['dot', 'no', 'not sold out'], ['star', 'lemon', 'the new day'], ['ring', 'acc', 'holds the nearest days']],
+      steps: [
+        [9, 'This is a map of the days: warmer to the right, cloudier towards the top. Days close together had similar weather.'],
+        [9, 'A new day arrives: 26.5°C with 45% cloud. Measure how far it is from every past day.'],
+        [10, 'Grow a ring until it holds 5 days. Four sold out and one did not, so the answer is Yes.'],
+        [10, 'How many days you ask matters. Ask 15 and the vote is 7 Yes to 8 No, so the answer turns to No.'],
+        [9, 'Use it when similar cases are a good guide. Put every fact on the same scale first, or one will dominate.']
+      ],
+      rad: function (g) { return KR(5) * g.P(2, 0.8, 4.4) + (KR(15) - KR(5)) * g.P(3, 1, 5); },
+      read: function (g) {
+        if (g.si < 1) return ND + ' days on one map';
+        if (g.si < 2) return 'new day: ' + KNN_STAR.temp + '°C, ' + KNN_STAR.cloud + '% cloud';
+        var r = this.rad(g), y = 0, n = 0; KNN_15.sorted.forEach(function (q) { if (q.dist <= r) { if (q.soldOut) y++; else n++; } });
+        return 'days asked: ' + (y + n) + ' · ' + y + ' Yes, ' + n + ' No';
+      },
+      cues: [[0, 1.2, 'drop', 8, 0.16], [1, 0.3, 'tick'], [2, 1, 'tap', 5, 0.6], [2, 5.4, 'chime'], [3, 1.2, 'tap', 10, 0.38], [3, 5.6, 'low']],
+      draw: function (g) {
+        var F = g.F, cp = g.cp, sideW = cp ? 0 : g.W * 0.3, R = mapL(g, sideW, cp ? 52 : 0), B = dayMap(g, R), r = cp ? 4.4 : F * 0.46, rad = this.rad(g);
+        var sx = B.X(KNN_STAR.tx), sy = B.Y(KNN_STAR.cy), sc = B.x1 - B.x0, ln = g.P(1, 1, 3), far = 1 - g.P(2, 0, 0.8), so = g.P(1, 0.1, 0.7), nY = 0, nN = 0;
+        if (rad > 0.002) circ('kr', sx, sy, rad * sc, { f: ACS, s: ACC, sw: 2.4, dash: '7 5' });
+        KNN_15.sorted.forEach(function (q, j) {
+          var d = DAYS[q.idx], x = B.X(d.tx), y = B.Y(d.cy), inn = q.dist <= rad, u = g.P(1, 0.8 + j * 0.05, 1.5 + j * 0.05), o = inn ? 1 : 0.55 * far;
+          if (u > 0) line('kl' + j, sx, sy, lerp(sx, x, u), lerp(sy, y, u), { s: inn ? (q.soldOut ? YES : NO) : BR, sw: inn ? 2.4 : 1, o: o });
+        });
+        var tok = [];
+        KNN_15.sorted.forEach(function (q, j) {
+          var d = DAYS[q.idx], inn = q.dist <= rad, dim = g.si >= 2 && !inn;
+          dot(d.idx, B.X(d.tx), B.Y(d.cy), inn ? r * 1.2 : r, d.soldOut ? YES : NO, { o: (dim ? 1 - 0.55 * g.P(2, 0, 0.8) : 1) * g.P(0, 0.8 + d.idx * 0.03, 1.2 + d.idx * 0.03) });
+          if (inn) tok.push(q.soldOut);
+        });
+        if (so > 0) star('st', sx, sy, r * 2.1, so);
+        var to = g.P(2, 0.3, 0.8); if (to <= 0) return;
+        var a5 = g.P(2, 5, 5.5) * (1 - g.P(3, 0.4, 0.8)), a15 = g.P(3, 5.4, 5.9), ans = a15 > 0 ? 'No' : 'Yes', ao = a15 > 0 ? a15 : a5;
+        if (cp) { // on a phone the votes stand under the map
+          var ry = R.y + R.h + 8, rx = Math.max(38, B.x0), cnt = [0, 0];
+          [['Yes', YES], ['No', NO]].forEach(function (q, n) { text('ky' + n, rx - 10, ry + n * 24, q[0], { z: F, w: 600, f: q[1], a: 'e', o: to }); });
+          tok.forEach(function (v) { var n = v ? 0 : 1; circ('kt' + n + cnt[n], rx + 6 + cnt[n]++ * 15, ry + n * 24, 6, { f: v ? YES : NO }); });
+          [YES, NO].forEach(function (c, n) { text('kc' + n, rx + 6 + cnt[n] * 15, ry + n * 24, String(cnt[n]), { z: F * 1.3, w: 600, f: c, o: to }); });
+          text('ka', g.W * 0.82, ry, 'answer', { z: F, f: MUT, a: 'm', o: ao }); text('kb', g.W * 0.82, ry + 21, ans, { z: F * 1.6, w: 600, f: ans === 'Yes' ? YES : NO, a: 'm', o: ao });
+          return;
+        }
+        var cx = R.side + (g.W - R.side) / 2, gapx = F * 3, tr = F * 0.62, by = B.y0 + Math.min(sc * 0.72, tr * 24), yy = tok.filter(function (v) { return v; }).length, nn = tok.length - yy;
+        by = Math.min(by, B.y1 - F * 4.6);
+        text('ky', cx - gapx, by + tr + F, 'Yes', { z: F, w: 600, f: YES, a: 'm', o: to }); text('kn', cx + gapx, by + tr + F, 'No', { z: F, w: 600, f: NO, a: 'm', o: to });
+        tok.forEach(function (v) { var n = v ? nY++ : nN++; circ('kt' + (v ? 'y' : 'n') + n, cx + (v ? -gapx : gapx), by - n * tr * 2.3, tr, { f: v ? YES : NO }); });
+        text('kc', cx - gapx, by - yy * tr * 2.3 - F * 0.4, String(yy), { z: F * 1.3, w: 600, a: 'm', f: YES, o: to }); text('kd', cx + gapx, by - nn * tr * 2.3 - F * 0.4, String(nn), { z: F * 1.3, w: 600, a: 'm', f: NO, o: to });
+        text('ka', cx, by + tr + F * 2.7, 'answer', { z: F, f: MUT, a: 'm', o: ao }); text('kb', cx, by + tr + F * 4.3, ans, { z: F * 1.6, w: 600, f: ans === 'Yes' ? YES : NO, a: 'm', o: ao });
+      }
+    });
+
+    // ---------- 7. K-means ----------
+    var KC = ['var(--yes)', 'var(--wk)', 'var(--site-accent)'], KNAMES = [['cool,', 'cloudy'], ['mild,', 'cloudy'], ['hot,', 'clear']];
+    function voronoi(ct, j) {
+      var P = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      ct.forEach(function (c, k) {
+        if (k === j) return;
+        var nx = c.tx - ct[j].tx, ny = c.cy - ct[j].cy, m = (nx * (c.tx + ct[j].tx) + ny * (c.cy + ct[j].cy)) / 2, out = [];
+        for (var i = 0; i < P.length; i++) {
+          var a = P[i], b = P[(i + 1) % P.length], da = nx * a[0] + ny * a[1] - m, db = nx * b[0] + ny * b[1] - m;
+          if (da <= 0) out.push(a);
+          if ((da < 0) !== (db < 0) && da !== db) { var q = da / (da - db); out.push([lerp(a[0], b[0], q), lerp(a[1], b[1], q)]); }
+        }
+        P = out;
+      });
+      return P;
+    }
+    // Number badges stand a little off the exact centre, joined by a short stem, where they hide no day at rest.
+    var badgeMemo = {};
+    function badges(ct, B, r, cr) {
+      var id = [ct.map(function (c) { return c.tx.toFixed(4) + c.cy.toFixed(4); }), B.x0, B.x1, B.y0, B.y1, r].join(); if (badgeMemo[id]) return badgeMemo[id];
+      var days = DAYS.map(function (d) { return [B.X(d.tx), B.Y(d.cy)]; }), out = [];
+      ct.forEach(function (c, j) {
+        var x = B.X(c.tx), y = B.Y(c.cy), best = null;
+        for (var q = cr + 7; q <= cr * 4.2; q += 3) for (var a = 0; a < 24; a++) {
+          var ang = -Math.PI / 2 + a * Math.PI / 12, ux = Math.cos(ang), uy = Math.sin(ang), bx = x + q * ux, by = y + q * uy, room = 9;
+          if (bx < B.x0 + cr + 3 || bx > B.x1 - cr - 3 || by < B.y0 + cr + 3 || by > B.y1 - cr - 3) continue;
+          days.forEach(function (d) { var on = clamp((d[0] - x) * ux + (d[1] - y) * uy, 0, q); room = Math.min(room, Math.hypot(d[0] - bx, d[1] - by) - r - cr - 1.5, on > 0 ? Math.hypot(d[0] - x - on * ux, d[1] - y - on * uy) - r - 1 : 9); });
+          ct.forEach(function (o, n) { if (n !== j) room = Math.min(room, Math.hypot(B.X(o.tx) - bx, B.Y(o.cy) - by) - cr - 8); });
+          out.forEach(function (o, n) { room = Math.min(room, Math.hypot(B.X(ct[n].tx) + o[0] - bx, B.Y(ct[n].cy) + o[1] - by) - cr * 2 - 5); });
+          var score = room + Math.min(room, 3) * 3 - q * 0.05; if (!best || score > best[2]) best = [bx - x, by - y, score];
+        }
+        out.push(best || [0, 0]);
+      });
+      return badgeMemo[id] = out;
+    }
+    scene({
+      id: 'kmeans', name: 'K-means', short: '7 K-means', join: 'cut',
+      does: 'Sorts days into groups when nobody has given it the answers.',
+      keys: [['dot', 'no', 'a day, no answer given'], ['num', 'acc', 'centre of a group'], ['area', 'acc', 'ground nearest that centre']],
+      steps: [
+        [9, 'The same map, but forget which days sold out. Ask for 3 groups and drop 3 centres on it.'],
+        [8, 'Each day joins the centre nearest to it. The borders lie halfway between centres.'],
+        [7, 'Now each centre moves to the average position of its own days.'],
+        [9, 'Repeat: join, then move. One day changes group, then nothing changes, so it stops.'],
+        [10, 'We name the groups ourselves: cool and cloudy, mild and cloudy, hot and clear. Other starting spots can give other groups.'],
+        [6, 'Use it to explore data that comes with no answers.']
+      ],
+      state: function (g) {
+        var m1 = g.P(2, 0.8, 4.2), j2 = g.P(3, 0.4, 1.4), m2 = g.P(3, 2.6, 4.8), A = KM_ITERS[0], C = KM_ITERS[1];
+        var ct = A.prevCtrs.map(function (c, i) { var p = { tx: lerp(c.tx, A.nextCtrs[i].tx, m1), cy: lerp(c.cy, A.nextCtrs[i].cy, m1) }; return { tx: lerp(p.tx, C.nextCtrs[i].tx, m2), cy: lerp(p.cy, C.nextCtrs[i].cy, m2) }; });
+        return { m1: m1, m2: m2, ct: ct, asn: j2 > 0.5 ? C.assignments : A.assignments, on: g.P(1, 0.4, 1.4) };
+      },
+      read: function (g) {
+        if (g.si < 1) return KM_START_A.length + ' centres, ' + ND + ' days, no answers';
+        var s = this.state(g), t = 0; DAYS.forEach(function (d, i) { var c = s.ct[s.asn[i]]; t += (d.tx - c.tx) * (d.tx - c.tx) + (d.cy - c.cy) * (d.cy - c.cy); });
+        return 'total squared distance to centres: ' + t.toFixed(3);
+      },
+      cues: [[0, 3, 'rise', 3, 0.5], [1, 0.5, 'drop', 12, 0.12], [2, 0.8, 'glide'], [3, 0.6, 'tap', 2, 0.4], [3, 2.6, 'glide'], [3, 6, 'chime']],
+      draw: function (g) {
+        var F = g.F, cp = g.cp, sideW = cp ? 0 : g.W * 0.3, R = mapL(g, sideW, cp ? 52 : 0), B = dayMap(g, R), s = this.state(g), r = cp ? 4 : F * 0.46, cr = cp ? 9.5 : F * 0.95;
+        if (s.on > 0) s.ct.forEach(function (c, j) { poly('va' + j, voronoi(s.ct, j).map(function (p) { return [B.X(p[0]), B.Y(p[1])]; }), { f: mix(SURF, KC[j], 0.16), s: SURF, sw: 3, o: s.on }, true); });
+        DAYS.forEach(function (d, i) { dot(i, B.X(d.tx), B.Y(d.cy), r, mix(NO, KC[s.asn[i]], g.P(1, 0.6 + i * 0.05, 1.1 + i * 0.05))); });
+        var sw = -1; KM_ITERS[1].assignments.forEach(function (a, i) { if (a !== KM_ITERS[0].assignments[i]) sw = i; });
+        var ho = g.P(3, 0.2, 0.6) * (1 - g.P(3, 5, 5.6)); if (sw >= 0) circ('sw', B.X(DAYS[sw].tx), B.Y(DAYS[sw].cy), r + 4, { s: INK, sw: 2.2, o: ho });
+        var rests = [KM_ITERS[0].prevCtrs, KM_ITERS[0].nextCtrs, KM_ITERS[1].nextCtrs].map(function (ct) { return badges(ct, B, r, cr); });
+        s.ct.forEach(function (c, j) {
+          var a = KM_ITERS[0].prevCtrs[j], dr = g.P(0, 2.8 + j * 0.5, 3.6 + j * 0.5), o = Math.min(1, dr * 4), x = B.X(c.tx), y = B.Y(c.cy);
+          var off = [0, 1].map(function (n) { return lerp(lerp(rests[0][j][n], rests[1][j][n], s.m1), rests[2][j][n], s.m2); }), bx = x + off[0], by = y + off[1];
+          var dy = (1 - dr) * Math.max(0, Math.min(F * 2.4, y - 4 - B.y0, by - cr - 3 - B.y0)); y -= dy; by -= dy; // drops in from just above, inside the map
+          if (g.si >= 2) line('tr' + j, B.X(a.tx), B.Y(a.cy), x, y, { s: KC[j], sw: 2, dash: '3 5' });
+          if (dr > 0) {
+            line('cl' + j, x, y, bx, by, { s: INK, sw: 1.8, o: o }); circ('cp' + j, x, y, cp ? 2 : 3.2, { f: INK, o: o });
+            circ('cc' + j, bx, by, cr, { f: SURF, s: KC[j], sw: 3, o: o }); text('ct' + j, bx, by, String(j + 1), { z: F, w: 600, a: 'm', f: INK, o: g.P(0, 3.6 + j * 0.5, 3.8 + j * 0.5) });
+          }
+        });
+        var so = g.P(1, 3, 3.6), no = g.P(4, 0.4, 1), cx = R.side + (g.W - R.side) / 2, top = B.y0 + F * 1.4, st = (B.y1 - B.y0 - F * 2) / 3;
+        [0, 1, 2].forEach(function (j) {
+          var n = s.asn.filter(function (a) { return a === j; }).length, y = top + st * j;
+          if (cp) { // on a phone the groups stand under the map
+            var gx = g.W * (j * 2 + 1) / 6, gy = R.y + R.h + 9;
+            circ('gc' + j, gx - 26, gy, cr, { f: SURF, s: KC[j], sw: 3, o: so }); text('gd' + j, gx - 26, gy, String(j + 1), { z: F, w: 600, a: 'm', f: INK, o: so });
+            text('gn' + j, gx - 10, gy, n + ' days', { z: F, w: 600, o: so }); text('ga' + j, gx, gy + 23, KNAMES[j].join(' '), { z: F, a: 'm', f: MUT, o: no });
+            return;
+          }
+          circ('gc' + j, cx, y, cr, { f: SURF, s: KC[j], sw: 3, o: so }); text('gd' + j, cx, y, String(j + 1), { z: F, w: 600, a: 'm', f: INK, o: so });
+          text('gn' + j, cx, y + cr + F, n + ' days', { z: F, w: 600, a: 'm', o: so });
+          text('ga' + j, cx, y + cr + F * 2.5, KNAMES[j].join(' '), { z: F * 1.05, a: 'm', f: MUT, o: no });
+        });
+      }
+    });
+
+    // ---------- 8. Neural network ----------
+    var NN_YES = DAYS.filter(function (d) { return d.nnLabel; }).length;
+    function nnAt(step) {
+      var q = clamp(step / NN_SNAP_EVERY, 0, NN_HISTORY.length - 1), i = Math.floor(q), f = q - i, a = NN_HISTORY[i], b = NN_HISTORY[Math.min(i + 1, NN_HISTORY.length - 1)];
+      if (f < 1e-6) return a;
+      var p = nnClone(a.params);
+      for (var h = 0; h < 3; h++) { ['w1', 'w2', 'b'].forEach(function (k) { p.h[h][k] = lerp(a.params.h[h][k], b.params.h[h][k], f); }); p.out.v[h] = lerp(a.params.out.v[h], b.params.out.v[h], f); }
+      p.out.b = lerp(a.params.out.b, b.params.out.b, f);
+      return { step: step, params: p, loss: lerp(a.loss, b.loss, f), mistakes: a.mistakes };
+    }
+    scene({
+      id: 'neural', name: 'Neural network', short: '8 Network', join: 'fade',
+      does: 'Adds up several simple neurons to make shapes that one line cannot.',
+      keys: [['area', 'yes', 'height: the chance'], ['dot', 'yes', 'sold out (grey: not)'], ['line', 'yes', 'link pushes up'], ['dash', 'cups', 'link pushes down'], ['ring', 'bad', 'changed to No']],
+      steps: [
+        [10, 'A new rule for this scene: on very hot, clear days people stay home. So only a band of days in the middle sells out.'],
+        [10, 'One neuron makes one ramp, low on one side and high on the other. It can never come back down for the hot days.'],
+        [11, 'So connect three neurons to one output and train: 2,800 small corrections, each nudging the links to shrink the miss.'],
+        [11, 'Look inside. Each hidden neuron learned its own ramp. The output weighs them, adds them up, and a ridge appears.'],
+        [9, 'A mild day, 26.5°C with 45% cloud, gets 69%. A hot, clear day, 31°C with 20% cloud, gets 12%.'],
+        [8, 'Use it for tangled patterns with plenty of data. It is hard to see why it gives an answer.']
+      ],
+      tstep: function (g) { return NN_TOTAL_STEPS * g.P(2, 2, 9.6); },
+      shown: function (g) { if (g.si !== 3) return -1; var q = g.st; return q < 0.6 ? -1 : (q < 2.7 ? 0 : (q < 4.8 ? 1 : (q < 6.9 ? 2 : -1))); },
+      read: function (g) {
+        if (g.si < 1) return NN_YES + ' days sell out, ' + (ND - NN_YES) + ' do not';
+        if (g.si < 2) return 'one neuron: ' + ONE.mistakes + ' of ' + ND + ' days wrong';
+        var s = nnAt(this.tstep(g)); return 'correction ' + commas(s.step) + ' of ' + commas(NN_TOTAL_STEPS) + ' · ' + s.mistakes + ' of ' + ND + ' days wrong';
+      },
+      cues: [[0, 4, 'low'], [1, 0.6, 'glide'], [2, 2, 'rise', 10, 0.75], [3, 0.6, 'tick'], [3, 2.7, 'tick'], [3, 4.8, 'tick'], [3, 7, 'chime'], [4, 0.8, 'chime']],
+      draw: function (g) {
+        var W = g.W, H = g.H, F = g.F, cp = g.cp, st = nnAt(this.tstep(g)), P = st.params, up1 = g.P(1, 1.4, 3.4), sh = this.shown(g);
+        var toNet = g.P(2, 0.5, 1.6);
+        // blend weights between the surfaces shown one after another
+        var ww = [0, 0, 0, 1];
+        if (g.si === 3) { var T = [0.6, 2.7, 4.8, 6.9]; ww = [0, 0, 0, 1 - g.P(3, 0.6, 1.2)]; for (var z = 0; z < 3; z++) ww[z] = g.P(3, T[z], T[z] + 0.6) * (1 - g.P(3, T[z + 1], T[z + 1] + 0.6)); ww[3] += g.P(3, 6.9, 7.8); }
+        function hgt(x, y) {
+          if (toNet <= 0) return up1 * sigmoid(ONE.w1 * x + ONE.w2 * y + ONE.b);
+          var f = nnForward(P, x, y), v = f.p * ww[3] + f.h[0] * ww[0] + f.h[1] * ww[1] + f.h[2] * ww[2];
+          return toNet < 1 ? lerp(sigmoid(ONE.w1 * x + ONE.w2 * y + ONE.b), v, toNet) : v;
+        }
+        var mv = g.P(1, 0, 0.9), S = cp ? { cx: W / 2, cy: lerp(H * 0.6, H * 0.79, mv), R: lerp(Math.min(W * 0.62, H * 0.62), Math.min(W * 0.56, H * 0.42), mv) } : { cx: lerp(W * 0.5, W * 0.7, mv), cy: H * 0.6, R: Math.min(lerp(W * 0.46, W * 0.385, mv), H * 0.68) }, EL = 0.7;
+        var C = cam(S.cx, S.cy, S.R, 0.36, EL, 0.5), N = cp ? 12 : 16, items = [], i, j;
+        for (i = 0; i < N; i++) for (j = 0; j < N; j++) {
+          var x0 = i / N, x1 = (i + 1) / N, y0 = j / N, y1 = (j + 1) / N, h = [hgt(x0, y0), hgt(x1, y0), hgt(x1, y1), hgt(x0, y1)], hm = (h[0] + h[1] + h[2] + h[3]) / 4;
+          items.push({ z: C((x0 + x1) / 2, (y0 + y1) / 2, 0)[2], k: 'w' + i + '_' + j, p: [C(x0, y0, h[0]), C(x1, y0, h[1]), C(x1, y1, h[2]), C(x0, y1, h[3])], h: hm });
+        }
+        var flip = g.P(0, 3.6, 4.8), r = cp ? 3.8 : F * 0.38;
+        DAYS.forEach(function (d) { var c = C(d.tx, d.cy, hgt(d.tx, d.cy)); items.push({ z: c[2] + 0.055, day: d, c: c }); });
+        items.sort(function (a, b) { return a.z - b.z; });
+        var top = sh >= 0 ? [ACC, WK, 'var(--third)'][sh] : YES;
+        items.forEach(function (q) {
+          if (q.day) {
+            var d = q.day, col = d.nnFlipped ? mix(YES, NO, flip) : (d.soldOut ? YES : NO);
+            circ('d' + d.idx, q.c[0], q.c[1] - r * 0.5, r, { f: col, s: SURF, sw: 1.3 }); if (L === front) dayPos[d.idx] = { x: q.c[0], y: q.c[1] };
+            if (d.nnFlipped && g.si === 0) circ('dr' + d.idx, q.c[0], q.c[1] - r * 0.5, r + 3, { s: BAD, sw: 2, o: g.P(0, 3, 3.6) });
+          } else poly(q.k, q.p, { f: mix('var(--low)', top, 0.05 + q.h * 0.6), s: SURF, sw: 0.7 }, true);
+        });
+        // names of the four sides, outside the floor
+        var pc = C(0, 0.5, 0), ph = C(1, 0.5, 0), pn = C(0.5, 0, 0), pf = C(0.5, 1, 1), xs = [C(0, 0, 0), C(1, 0, 0), C(0, 1, 0), C(1, 1, 0)].map(function (q) { return q[0]; }), lo = Math.min.apply(0, xs), hi = Math.max.apply(0, xs);
+        text('sd0', lo - F * 0.5, pc[1] + F * 0.9, 'cool', { z: F, w: 600, f: MUT, a: 'e' }); text('sd1', ph[0] + F * 1.6, ph[1] + F * 0.9, 'hot', { z: F, w: 600, f: MUT });
+        text('sd2', pn[0] - F * 1.2, pn[1] + F * 1.6, 'clear', { z: F, w: 600, f: MUT, a: 'e' });
+        // The back label sits at the back left corner and always above the surface under it.
+        var bl = C(0, 1, 0), bw = tw('cloudy, at the back', F, 600), bx = Math.max(4, bl[0] + F * (cp ? 0.2 : 1.6) - bw), by = bl[1];
+        for (i = 0; i <= N; i++) for (j = Math.floor(N * 0.4); j <= N; j++) { var c0 = C(i / N, j / N, hgt(i / N, j / N)); if (c0[0] > bx - S.R / N && c0[0] < bx + bw + S.R / N) by = Math.min(by, c0[1]); }
+        text('sd3', bx, by - F, 'cloudy, at the back', { z: F, w: 600, f: MUT });
+        var tl = g.si < 1 ? 'The days on their map' : (g.si < 2 ? 'One neuron: a ramp' : (sh >= 0 ? 'Ramp of neuron ' + (sh + 1) : (g.si === 2 && toNet < 1 ? '' : 'Output: chance of selling out')));
+        text('st', S.cx, cp ? lerp(F * 1.2, H * 0.383, mv) : F * 1.8, tl, { z: F * 1.05, w: 600, a: 'm', f: sh >= 0 ? top : INK });
+        // flags
+        var fo = g.P(4, 0.6, 1.2);
+        if (fo > 0) [[NN_PROBE_T, NN_PROBE_C, Math.round(NN_PROBE_P * 100) + '%', YES], [NN_HOT_T, NN_HOT_C, Math.round(NN_HOT_P * 100) + '%', NO]].forEach(function (q, n) {
+          var x = (q[0] - T_MIN) / T_SPAN, y = q[1] / 100, c = C(x, y, hgt(x, y)), ty = C(0.5, 1, 1)[1] + F * (cp ? 1.6 : 2.4), tx = c[0] + (n ? 1 : -1) * F * 1.2;
+          line('fp' + n, c[0], c[1], tx, ty, { s: INK, sw: 1.8, o: fo }); circ('fd' + n, c[0], c[1], r * 1.1, { f: 'var(--lemon)', s: INK, sw: 1.6, o: fo });
+          plate('fl' + n, tx + (n ? 1 : -1) * F * 0.6, ty, q[2], { z: F * 1.1, f: q[3], o: fo });
+        });
+        // the network
+        var no = g.P(1, 0.9, 1.5); if (no <= 0) return;
+        var X = cp ? [W * 0.15, W * 0.52, W * 0.87] : [W * 0.075, W * 0.22, W * 0.365], my = cp ? H * 0.178 : H * 0.5, dy = cp ? H * 0.135 : H * 0.23, nh = F * 1.9;
+        var wI = cp ? F * 7.2 : F * 6.6, wH = F * 5.9, wO = F * 5, X0 = Math.max(X[0], wI / 2 + 4), X2 = Math.min(X[2], cp ? W - wO / 2 - 4 : W);
+        var inp = [box(X0, my - dy * 0.62 - nh / 2, wI, nh), box(X0, my + dy * 0.62 - nh / 2, wI, nh)], hid = [-1, 0, 1].map(function (v) { return box(X[1], my + v * dy - nh / 2, wH, nh); }), outB = box(X2, my - nh / 2, wO, nh), oneB = box(X[1], my - nh / 2, wH, nh);
+        function link(k, a, b, w, o) { line(k, a.cx + a.w / 2, a.y + nh / 2, b.cx - b.w / 2, b.y + nh / 2, { s: w >= 0 ? YES : CUPS, sw: clamp(Math.abs(w) * 0.42, 0.8, 6), dash: w >= 0 ? undefined : '6 4', o: o }); }
+        var so = no * (1 - g.P(2, 0, 0.5)), mo = g.P(2, 0.6, 1.2);
+        link('o1', inp[0], oneB, ONE.w1, so); link('o2', inp[1], oneB, ONE.w2, so);
+        hid.forEach(function (b, n) { var o = mo * (sh >= 0 && sh !== n ? 0.18 : 1); link('h1' + n, inp[0], b, P.h[n].w1, o); link('h2' + n, inp[1], b, P.h[n].w2, o); link('hv' + n, b, outB, P.out.v[n], mo * (sh >= 0 ? 0.18 : 1)); });
+        [['temperature', inp[0]], ['cloud', inp[1]]].forEach(function (q, n) { node('ni' + n, q[1], { s: BR, o: no }); text('nit' + n, q[1].cx, q[1].y + nh / 2, q[0], { z: F, w: 600, a: 'm', o: no }); });
+        node('no', oneB, { s: YES, sw: 3, o: so }); text('not', oneB.cx, oneB.y + nh / 2, 'neuron', { z: F, w: 600, a: 'm', o: so });
+        hid.forEach(function (b, n) { node('nh' + n, b, { s: [ACC, WK, 'var(--third)'][n], sw: sh === n ? 4 : 2, o: mo }); text('nht' + n, b.cx, b.y + nh / 2, 'neuron ' + (n + 1), { z: F, w: 600, a: 'm', o: mo }); });
+        node('nu', outB, { s: YES, sw: sh < 0 ? 3.4 : 2, o: mo }); text('nut', outB.cx, outB.y + nh / 2, 'output', { z: F, w: 600, a: 'm', o: mo });
+      }
+    });
+
+    // ---------- 9. Next word ----------
+    function nwAt(step, c) { var q = clamp(step / NW_SNAP_EVERY, 0, NW_HISTORY.length - 1), i = Math.floor(q), f = q - i, a = nwProbsAt(NW_HISTORY[i], c[0], c[1]), b = nwProbsAt(NW_HISTORY[Math.min(i + 1, NW_HISTORY.length - 1)], c[0], c[1]); return a.map(function (v, k) { return lerp(v, b[k], f); }); }
+    scene({
+      id: 'nextword', name: 'Next-word prediction', short: '9 Next word', join: 'cut',
+      does: 'Scores every word it knows and picks a likely next one. This is a first step beyond the classical methods.',
+      keys: [['box', 'acs', 'the last two words'], ['bar', 'acc', 'chance of coming next'], ['bar', 'yes', 'the most likely word']],
+      steps: [
+        [9, 'New data: 8 short diary lines that use 15 different words. The task: given two words, guess the next one.'],
+        [9, 'Before training, every word looks about equally likely, between 6% and 7% each.'],
+        [9, 'Training runs 800 corrections. Now “hot day” points to “sell”, with a 95% chance.'],
+        [11, 'Add the word, move along by one, and guess again: first “sell”, then “cold”, then “cups”.'],
+        [10, 'Chatbots repeat this same loop with much larger networks, far more text, and many more words to look back on.']
+      ],
+      step: function (g) { return 800 * Math.pow(g.Q(2, 0.8, 6.5), 2); },
+      ctx: function (g) { return g.si < 3 ? 0 : (g.si > 3 ? 2 : (g.st < 2 ? 0 : (g.st < 5.2 ? 1 : 2))); },
+      read: function (g) {
+        if (g.si < 1) return DIARY.length + ' lines, ' + V + ' different words';
+        var c = NW_CTX_SEQ[this.ctx(g)], p = nwAt(this.step(g), c), t = argmax(p);
+        return 'after “' + c.join(' ') + '”: ' + VOCAB[t] + ' ' + (p[t] * 100).toFixed(0) + '%' + (g.si === 2 ? ' · correction ' + Math.round(this.step(g)) : '');
+      },
+      cues: [[0, 0.4, 'key', 24, 0.13], [1, 0.4, 'tick'], [2, 0.8, 'rise', 8, 0.7], [3, 1, 'key', 3, 0.12], [3, 4.2, 'key', 3, 0.12], [3, 7.4, 'key', 3, 0.12], [4, 0.4, 'chime']],
+      draw: function (g) {
+        var W = g.W, H = g.H, F = g.F, cp = g.cp, dO = 1 - g.P(1, 0, 0.4);
+        if (dO > 0) {
+          var z = cp ? 12 : Math.min(F * 1.35, (W / 2 - F * 2) / tw('sun day buy more lemons', 1, 500, 'm')), lh = Math.min(H * 0.17, z * 4);
+          text('dh', W / 2, H * 0.12, 'The stall diary', { z: F * 1.3, w: 600, a: 'm', o: dO });
+          DIARY.forEach(function (l, i) {
+            var n = Math.floor(clamp((g.lt - 0.4 - i * 0.55) / 0.9, 0, 1) * l.length), colW = tw('sun day buy more lemons', z, 500, 'm'), x = i % 2 ? W / 2 + (W / 2 - colW) / 2 : (W / 2 - colW) / 2;
+            text('dl' + i, x, H * 0.3 + Math.floor(i / 2) * lh, l.slice(0, n), { z: z, m: 1, o: dO });
+          });
+          text('df', W / 2, H * 0.94, 'hot day … which word comes next?', { z: F * 1.15, w: 600, f: ACC, a: 'm', o: g.P(0, 5.6, 6.2) * dO });
+        }
+        var bo = g.P(1, 0.5, 1.1); if (bo <= 0) return;
+        // sentence
+        var words = ['hot', 'day'], ci = this.ctx(g), z2 = cp ? 14 : F * 1.45, added = g.si > 3 ? 3 : (g.si < 3 ? 0 : (g.st < 1 ? 0 : (g.st < 4.2 ? 1 : (g.st < 7.4 ? 2 : 3)))), all = ['hot', 'day', 'sell', 'cold', 'cups'];
+        for (var a = 0; a < added; a++) words.push(all[2 + a]);
+        var padX = z2 * 0.7, ws = all.map(function (w) { return tw(w, z2, 600, 'm') + padX * 2; }), gap = z2 * 0.45, tot = ws.reduce(function (s, v) { return s + v; }, 0) + gap * 4, x0 = (W - tot) / 2, sy = z2 * 1.35;
+        words.forEach(function (w, i) {
+          var on = i === ci || i === ci + 1, fresh = i >= 2 ? g.P(3, [1, 4.2, 7.4][i - 2], [1.5, 4.7, 7.9][i - 2]) : bo;
+          rect('wr' + i, x0, sy - z2 * 0.95, ws[i], z2 * 1.9, { f: on ? ACS : SURF, s: on ? ACC : BR, sw: on ? 2.6 : 1.4, r: 7, o: fresh });
+          text('wt' + i, x0 + ws[i] / 2, sy, w, { z: z2, w: 600, m: 1, a: 'm', o: fresh });
+          x0 += ws[i] + gap;
+        });
+        // bars
+        var p0 = nwAt(this.step(g), NW_CTX_SEQ[0]), p = p0;
+        if (g.si >= 3) { var p1 = nwAt(800, NW_CTX_SEQ[1]), p2 = nwAt(800, NW_CTX_SEQ[2]), u1 = g.P(3, 2, 3.2), u2 = g.P(3, 5.2, 6.4); p = p0.map(function (v, i) { return lerp(lerp(v, p1[i], u1), p2[i], u2); }); }
+        var y0 = sy + z2 * 1.5, rh = (H - y0 - 4) / V, bz = Math.min(cp ? 12 : F * 1.1, rh / 1.36), bx = cp ? 58 : W * 0.14, bw = W - bx - bz * (cp ? 4.2 : 4.6), best = argmax(p), mx = p[best];
+        VOCAB.forEach(function (w, i) {
+          var y = y0 + rh * (i + 0.5), hi = i === best && mx > 0.12;
+          text('bl' + i, bx - bz * 0.6, y, w, { z: bz, m: 1, w: hi ? 600 : 500, f: hi ? YES : INK, a: 'e', o: bo });
+          rect('bb' + i, bx, y - rh * 0.31, bw, rh * 0.62, { f: 'var(--grid)', r: 3, o: bo });
+          rect('bf' + i, bx, y - rh * 0.31, Math.max(1, bw * p[i] * g.P(1, 0.8, 2)), rh * 0.62, { f: hi ? YES : ACC, r: 3, o: bo });
+          text('bp' + i, W - (cp ? 6 : F), y, p[i] < 0.005 ? '<1%' : Math.round(p[i] * 100) + '%', { z: bz, m: 1, w: hi ? 600 : 500, f: hi ? YES : MUT, a: 'e', o: bo });
+        });
+      }
+    });
+
+    // ---------- 10. Which one? ----------
+    var PICK = [
+      ['Linear regression', 'a number that changes steadily'], ['Logistic regression', 'yes or no, and how sure to be'], ['Decision tree', 'rules that people can read'],
+      ['Random forest', 'a steady answer, little tuning'], ['Gradient boosting', 'top accuracy on tables of data'], ['Nearest neighbours', 'copying similar past cases'],
+      ['K-means', 'finding groups without answers'], ['Neural network', 'tangled patterns, plenty of data'], ['Next-word model', 'text, one word at a time']
+    ];
+    scene({
+      id: 'choose', name: 'Which one?', short: 'Which one?', join: 'build',
+      does: 'Start from the question you need answered.',
+      keys: [['box', 'acs', 'left: the method'], ['box', 'surf', 'right: the job it suits']],
+      steps: [
+        [10, 'No method is best at everything. Match it to your question, and try the simplest one first.'],
+        [8, 'Want to go slower? Each scene links to a chapter where you can try the method yourself.']
+      ],
+      read: function () { return 'all examples used made-up data'; },
+      cues: [[0, 0.4, 'tap', 9, 0.6], [1, 3, 'chime']],
+      draw: function (g) {
+        var W = g.W, H = g.H, F = g.F, rh = (H - 12) / 9, z = Math.min(F * (g.cp ? 1.05 : 1.25), rh * 0.5), lw = g.cp ? W * 0.39 : W * 0.36;
+        var col = [ACC, ACC, YES, YES, YES, WK, WK, 'var(--third)', 'var(--third)'];
+        PICK.forEach(function (q, i) {
+          var u = g.P(0, 0.4 + i * 0.6, 1 + i * 0.6), y = 6 + rh * i;
+          rect('pr' + i, 6, y + 2, lw * u, rh - 4, { f: ACS, r: 7 }); rect('pc' + i, 6, y + 2, 5 * u, rh - 4, { f: col[i], r: 2 });
+          var o = g.P(0, 0.9 + i * 0.6, 1.3 + i * 0.6), z2 = Math.min(z, (W - lw - (g.cp ? 20 : 40)) / tw('tangled patterns, plenty of data', 1, 500));
+          text('pa' + i, 6 + F * 1.1, y + rh / 2, q[0], { z: Math.min(z, (lw - F * 1.6) / tw('Nearest neighbours', 1, 600)), w: 600, o: o }); text('pb' + i, lw + (g.cp ? 14 : 30), y + rh / 2, q[1], { z: z2, o: o });
+        });
+      }
+    });
+
+    // =========================================================================
+    // 5. TIMELINE AND RENDER
+    // =========================================================================
+    var DURATION = 0;
+    SCENES.forEach(function (s) {
+      s.start = DURATION; s.at = [];
+      s.steps.forEach(function (q) { s.at.push(DURATION - s.start); DURATION += q[0]; });
+      s.end = DURATION; s.dur = s.end - s.start;
+    });
+    var STEPS = [];
+    SCENES.forEach(function (s, si) { s.steps.forEach(function (q, i) { STEPS.push({ scene: si, i: i, start: s.start + s.at[i], end: s.start + s.at[i] + q[0], now: q[1] }); }); });
+    function sceneAt(t) { for (var i = SCENES.length - 1; i > 0; i--) if (t >= SCENES[i].start) return i; return 0; }
+    function stepAt(t) { for (var i = STEPS.length - 1; i > 0; i--) if (t >= STEPS[i].start) return i; return 0; }
+    function makeG(s, lt) {
+      var W = stage.clientWidth, H = stage.clientHeight, cp = W < 560, si = 0;
+      for (var i = 0; i < s.at.length; i++) if (lt >= s.at[i]) si = i;
+      return {
+        W: W, H: H, cp: cp, F: cp ? 12 : clamp(Math.min(W / 62, H / 38), 13, 21), lt: lt, si: si, st: lt - s.at[si],
+        Q: function (i, a, b) { return clamp((lt - s.at[i] - a) / Math.max(1e-6, b - a), 0, 1); },
+        P: function (i, a, b) { return easeIO(this.Q(i, a, b)); }
+      };
+    }
+    var JOIN = { wipe: 1.2, iris: 1.4, fade: 0.8 }, FADE_OUT = 0.5;
+    var elName = document.getElementById('p-name'), elDeep = document.getElementById('p-deep'), elDoes = document.getElementById('p-does'), elNow = document.getElementById('p-now'), elKeys = document.getElementById('p-keys'), elRead = document.getElementById('p-read');
+    var cur = { t: 0, scene: -1, step: -1 }, reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+    var VAR = { yes: 'var(--yes)', no: 'var(--no)', cups: 'var(--cups)', wk: 'var(--wk)', bad: 'var(--bad)', acc: 'var(--site-accent)', acs: 'var(--site-accent-soft)', lemon: 'var(--lemon)', surf: 'var(--site-surface)' };
+    function keyIcon(type, c) {
+      var v = VAR[c], s = '<svg viewBox="0 0 26 18" aria-hidden="true">', m = {
+        dot: '<circle cx="13" cy="9" r="5.5" fill="' + v + '"/>', ring: '<circle cx="13" cy="9" r="6" fill="none" stroke="' + v + '" stroke-width="2.4"/>',
+        line: '<path d="M2 9H24" stroke="' + v + '" stroke-width="3.4" stroke-linecap="round"/>', dash: '<path d="M2 9H24" stroke="' + v + '" stroke-width="3.4" stroke-dasharray="6 4"/>',
+        stick: '<path d="M13 1V17" stroke="' + v + '" stroke-width="4"/>', bar: '<rect x="2" y="5" width="22" height="8" rx="2" fill="' + v + '"/>',
+        box: '<rect x="3" y="2" width="20" height="14" rx="3" fill="' + v + '" stroke="var(--branch)"/>', area: '<rect x="3" y="2" width="20" height="14" rx="1" fill="' + v + '" opacity=".35"/>',
+        bowl: '<path d="M2 3Q13 27 24 3Z" fill="' + v + '" opacity=".5"/>', num: '<circle cx="13" cy="9" r="7" fill="var(--site-surface)" stroke="' + v + '" stroke-width="2.6"/>',
+        ball: '<circle cx="13" cy="9" r="5.500" fill="' + v + '" stroke="var(--site-ink)" stroke-width="1.800"/>',
+        star: '<path d="M13 1l2.3 5.2 5.7.6-4.2 3.8 1.2 5.6L13 13.400l-5 2.800 1.200-5.600L5 6.800l5.700-.600z" fill="' + v + '" stroke="var(--site-ink)"/>',
+        glass: '<path d="M7.500 6L9 17H17L18.500 6Z" fill="' + v + '"/><path d="M6.500 1L9 17H17L19.500 1" fill="none" stroke="var(--no)" stroke-width="1.600"/>' };
+      return s + m[type] + '</svg>';
+    }
+    function panel(si, sti, read) {
+      var s = SCENES[si];
+      if (cur.scene !== si) {
+        elName.textContent = s.name; elDoes.textContent = s.does;
+        elDeep.style.visibility = s.link ? '' : 'hidden'; if (s.link) { elDeep.href = s.link; elDeep.setAttribute('aria-label', 'Try ' + s.name + ' yourself in its own chapter'); }
+        elKeys.innerHTML = s.keys.map(function (k) { return '<li>' + keyIcon(k[0], k[1]) + '<span>' + k[2] + '</span></li>'; }).join('');
+        cur.scene = si; jump.value = String(si);
+      }
+      if (cur.step !== sti) { elNow.textContent = STEPS[sti].now; cur.step = sti; }
+      if (elRead.textContent !== read) elRead.textContent = read;
+    }
+    function render(t) {
+      cur.t = t = clamp(t, 0, DURATION);
+      var sti = stepAt(t), vt = reduced.matches ? Math.max(t, STEPS[sti].end - 0.02) : t, si = STEPS[sti].scene, s = SCENES[si], lt = Math.min(vt - s.start, s.dur - 0.001), W = stage.clientWidth, H = stage.clientHeight;
+      if (!W || !H) return;
+      var g = makeG(s, lt), jd = JOIN[s.join] || 0, opening = jd && lt < jd, nx = SCENES[si + 1];
+      dayPos = [];
+      front.g.removeAttribute('clip-path'); front.g.removeAttribute('opacity');
+      if (opening && s.join !== 'fade') {
+        var p = SCENES[si - 1], u = easeIO(lt / jd);
+        L = back; txtO = 0; var pg = makeG(p, p.dur - 0.001); p.draw(pg); L = front;
+        clipR.setAttribute('width', s.join === 'wipe' ? W * u : 0); clipR.setAttribute('height', H);
+        clipC.setAttribute('cx', W / 2); clipC.setAttribute('cy', H / 2); clipC.setAttribute('r', s.join === 'iris' ? Math.hypot(W, H) / 2 * u : 0);
+        front.g.setAttribute('clip-path', 'url(#open)');
+        rect('bg', 0, 0, W, H, { f: SURF });
+      }
+      if (opening && s.join === 'fade') front.g.setAttribute('opacity', easeIO(lt / jd).toFixed(3));
+      if (nx && nx.join === 'fade' && s.dur - lt < FADE_OUT) front.g.setAttribute('opacity', easeIO((s.dur - lt) / FADE_OUT).toFixed(3));
+      txtO = s.join !== 'fade' && jd ? clamp((lt - jd) / 0.3, 0, 1) : 1;
+      s.draw(g); front.end(); back.end(); txtO = 1;
+      panel(si, sti, s.read(g));
+      scrub.value = String(t); time.textContent = clock(t) + ' / ' + clock(DURATION);
+    }
+    function clock(t) { t = Math.floor(t); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
+
+    // =========================================================================
+    // 6. SOUND: written as notes against film time, synthesised with Web Audio
+    // =========================================================================
+    var BAR = 60 / 72 * 4, CHORDS = [[293.66, 369.99, 440, 587.33], [246.94, 293.66, 369.99, 493.88], [196, 246.94, 293.66, 392], [220, 277.18, 329.63, 440]], ROOTS = [73.42, 61.74, 98, 55];
+    var X_ = null, PLUCK = {
+      opening: [0, X_, 2, X_, 3, X_, X_, X_], linear: [0, X_, 1, X_, 2, X_, 3, X_], logistic: [0, X_, X_, 3, 3, X_, X_, 0], tree: [0, X_, 2, X_, X_, 3, 1, X_], forest: [0, 1, X_, 2, 0, 3, X_, 2],
+      boosting: [0, 0, 1, 1, 2, 2, 3, 3], knn: [3, 2, 1, 0, 1, 2, 3, X_], kmeans: [0, X_, X_, 1, X_, X_, 3, X_], neural: [0, 2, 1, 3, 0, 2, 1, 3], nextword: [3, X_, 3, 3, X_, 2, X_, 2], choose: [0, X_, 1, X_, 2, X_, 3, X_]
+    };
+    var NOTES = [];
+    function note(t, d, f, w, v, o) { NOTES.push({ t: t, d: d, f: f, w: w, v: v, a: o && o.a || 0.005, to: o && o.to, kind: o && o.kind || 'cue' }); }
+    var CUE = {
+      tick: function (t) { note(t, 0.25, 880, 'sine', 0.05); }, tap: function (t, i) { note(t, 0.09, 1320 - (i % 3) * 110, 'triangle', 0.035); },
+      drop: function (t, i) { note(t, 0.16, 740 - (i % 5) * 60, 'sine', 0.05, { to: 330 }); }, low: function (t) { note(t, 0.6, 196, 'sine', 0.11, { to: 147 }); },
+      chime: function (t) { note(t, 1, 880, 'sine', 0.07); note(t + 0.16, 1.3, 1174.66, 'sine', 0.07); }, glide: function (t) { note(t, 1.4, 293.66, 'sine', 0.06, { to: 587.33, a: 0.2 }); },
+      rise: function (t, i) { note(t, 0.35, 293.66 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][i % 10] / 12), 'triangle', 0.06); },
+      fall: function (t, i) { note(t, 0.4, 587.33 * Math.pow(2, -[0, 3, 5, 8, 10, 12, 15, 17][i % 8] / 12), 'triangle', 0.07); }, key: function (t, i) { note(t, 0.05, 1800 + (i * 7 % 5) * 90, 'square', 0.012); }
+    };
+    (function () {
+      for (var b = 0; b * BAR < DURATION - 1; b++) {
+        var t = b * BAR, c = CHORDS[b % 4], s = SCENES[sceneAt(t)], len = Math.min(BAR + 0.6, DURATION - t);
+        [0, 1, 2].forEach(function (i) { note(t, len, c[i], 'triangle', 0.03, { a: 0.9, kind: 'pad' }); note(t, len, c[i] * 1.004, 'sine', 0.03, { a: 0.9, kind: 'pad' }); });
+        note(t, BAR * 0.95, ROOTS[b % 4] * 2, 'sine', 0.075, { a: 0.05, kind: 'bass' });
+        for (var e = 0; e < 8; e++) { var tt = t + e * BAR / 8, sc = SCENES[sceneAt(Math.min(tt, DURATION - 0.01))], n = PLUCK[sc.id][e]; if (n !== null && tt < DURATION - 1.5) note(tt, 0.7, c[n] * (sc.id === 'neural' && e % 2 ? 2 : 1), 'triangle', 0.045, { kind: 'pluck' }); }
+      }
+      // The forest: one more voice for each tree once it has grown. Tree i plays on the i-th half beat of every bar.
+      var fs = SCENES.filter(function (s) { return s.id === 'forest'; })[0];
+      for (var fb = Math.floor(fs.start / BAR); fb * BAR < fs.end; fb++) for (var vi = 0; vi < NUM_TREES; vi++) {
+        var vt = fb * BAR + (vi + 0.5) * BAR / 8;
+        if (vt >= fs.start + fs.at[2] + 1.4 + vi * 0.75 && vt < fs.end - 0.4) note(vt, 0.55, CHORDS[fb % 4][vi % 4] * 2, 'triangle', 0.024, { kind: 'voice' + vi });
+      }
+      SCENES.forEach(function (s) {
+        s.steps.forEach(function (q, i) { if (s.start + s.at[i] > 0) CUE.tick(s.start + s.at[i]); });
+        (s.cues || []).forEach(function (c) { for (var i = 0; i < (c[3] || 1); i++) CUE[c[2]](s.start + s.at[c[0]] + c[1] + i * (c[4] || 0), i); });
+      });
+      NOTES.sort(function (a, b) { return a.t - b.t; });
+    })();
+    function playNote(ctx, out, n, when, skip) { // skip: seconds of the note already gone
+      var d = n.d - skip; if (d < 0.03) return null;
+      var o = ctx.createOscillator(), v = ctx.createGain(), a = skip > 0 ? 0.08 : Math.min(n.a, d / 3);
+      o.type = n.w; o.frequency.setValueAtTime(n.f, when); if (n.to) o.frequency.exponentialRampToValueAtTime(n.to, when + d);
+      v.gain.setValueAtTime(0.0001, when); v.gain.linearRampToValueAtTime(n.v, when + a);
+      if (n.kind === 'pad') { v.gain.setValueAtTime(n.v, when + Math.max(a, d - 0.7)); v.gain.linearRampToValueAtTime(0.0001, when + d); } else v.gain.exponentialRampToValueAtTime(0.0001, when + d);
+      o.connect(v); v.connect(out); o.start(when); o.stop(when + d + 0.02); return o;
+    }
+    function chain(ctx, vol) { // same path for the speakers and for the offline check
+      var inp = ctx.createGain(), lp = ctx.createBiquadFilter(), m = ctx.createGain();
+      lp.type = 'lowpass'; lp.frequency.value = 3800; m.gain.value = vol; inp.connect(lp); lp.connect(m); m.connect(ctx.destination); return { inp: inp, m: m, lp: lp };
+    }
+    var MAXG = 1.5;
+    var audio = { ctx: null, bus: null, an: null, timer: 0, next: 0, t0: 0, on: true, vol: 0.7, forced: /[?&]mute=1(&|$)/.test(location.search), made: 0 };
+    function gainNow() { return audio.on ? audio.vol * MAXG : 0; }
+    function audioStop() {
+      if (audio.timer) { clearInterval(audio.timer); audio.timer = 0; }
+      if (audio.bus) { var b = audio.bus, n = audio.ctx.currentTime; b.m.gain.cancelScheduledValues(n); b.m.gain.setTargetAtTime(0, n, 0.02); setTimeout(function () { b.m.disconnect(); }, 160); audio.bus = null; }
+    }
+    function audioStart(t) {
+      audioStop(); if (audio.forced) return;
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      if (!audio.ctx) { audio.ctx = new AC(); audio.an = audio.ctx.createAnalyser(); audio.an.fftSize = 2048; }
+      if (audio.ctx.state === 'suspended') audio.ctx.resume();
+      var ctx = audio.ctx; audio.bus = chain(ctx, gainNow()); audio.bus.m.connect(audio.an);
+      audio.born = ctx.currentTime; audio.t0 = ctx.currentTime - t; audio.next = 0;
+      while (audio.next < NOTES.length && NOTES[audio.next].t < t) { var n = NOTES[audio.next++]; if (n.kind === 'pad' && n.t + n.d > t + 0.2) { playNote(ctx, audio.bus.inp, n, ctx.currentTime + 0.05, t - n.t); audio.made++; } }
+      function fill() {
+        while (audio.next < NOTES.length && NOTES[audio.next].t + audio.t0 < ctx.currentTime + 0.9) {
+          var q = NOTES[audio.next++], w = q.t + audio.t0, late = ctx.currentTime - w;
+          if (late < 0.1) { playNote(ctx, audio.bus.inp, q, Math.max(w, ctx.currentTime), 0); audio.made++; }
+        }
+      }
+      fill(); audio.timer = setInterval(fill, 200);
+    }
+    function audioGain() { if (audio.bus) audio.bus.m.gain.setTargetAtTime(gainNow(), audio.ctx.currentTime, 0.03); }
+    function renderAudio(a, b) { // offline: never reaches the speakers
+      a = a || 0; b = b === undefined ? DURATION : b;
+      var rate = 22050, ctx = new OfflineAudioContext(1, Math.ceil((b - a) * rate), rate), c = chain(ctx, 1 * MAXG);
+      NOTES.forEach(function (n) { if (n.t >= a && n.t < b) playNote(ctx, c.inp, n, n.t - a, 0); else if (n.t < a && n.t + n.d > a) playNote(ctx, c.inp, n, 0, a - n.t); });
+      return ctx.startRendering().then(function (buf) {
+        var d = buf.getChannelData(0), peak = 0, sum = 0, win = [], ws = 0, wn = 0, clipped = 0;
+        for (var i = 0; i < d.length; i++) { var x = Math.abs(d[i]); if (x > peak) peak = x; if (x >= 1) clipped++; sum += x * x; ws += x * x; if (++wn === rate * 2) { win.push(Math.sqrt(ws / wn)); ws = 0; wn = 0; } }
+        return { seconds: d.length / rate, peak: peak, rms: Math.sqrt(sum / d.length), clipped: clipped, windows: win };
+      });
+    }
+
+    // =========================================================================
+    // 7. CONTROLS
+    // =========================================================================
+    function $(id) { return document.getElementById(id); }
+    var scrub = $('scrub'), time = $('time'), jump = $('jump'), bPlay = $('play'), bSound = $('sound'), vol = $('vol'), playing = false, wall0 = 0, film0 = 0;
+    scrub.max = String(DURATION);
+    jump.innerHTML = SCENES.map(function (s, i) { return '<option value="' + i + '">' + s.short + '</option>'; }).join('');
+    function label() { bPlay.textContent = playing ? 'Pause' : (cur.t >= DURATION - 0.01 ? 'Replay' : 'Play'); bSound.textContent = audio.forced ? 'Muted' : (audio.on ? 'Sound on' : 'Sound off'); bSound.setAttribute('aria-pressed', String(audio.on && !audio.forced)); }
+    function frame() {
+      if (!playing) return;
+      var t = film0 + (performance.now() - wall0) / 1000;
+      if (t >= DURATION) { render(DURATION); pause(); return; }
+      render(t);
+      // The sound card can wake up late: line the music up with the picture again.
+      if (audio.bus && audio.ctx.currentTime > audio.born + 0.1 && Math.abs(audio.ctx.currentTime - audio.t0 - t) > 0.12) audioStart(t);
+      requestAnimationFrame(frame);
+    }
+    function play() { if (cur.t >= DURATION - 0.01) render(0); playing = true; film0 = cur.t; wall0 = performance.now(); audioStart(film0); label(); requestAnimationFrame(frame); }
+    function pause() { playing = false; audioStop(); label(); }
+    function go(t) { render(t); if (playing) { film0 = cur.t; wall0 = performance.now(); audioStart(film0); } label(); }
+    function stepBy(d) {
+      var i = stepAt(cur.t), t = d > 0 ? (i + 1 < STEPS.length ? STEPS[i + 1].start : DURATION) : (cur.t - STEPS[i].start > 1.5 || i === 0 ? STEPS[i].start : STEPS[i - 1].start);
+      go(t);
+    }
+    bPlay.addEventListener('click', function () { if (playing) pause(); else play(); });
+    $('next').addEventListener('click', function () { stepBy(1); }); $('prev').addEventListener('click', function () { stepBy(-1); });
+    scrub.addEventListener('input', function () { go(+scrub.value); }); jump.addEventListener('change', function () { go(SCENES[+jump.value].start); });
+    bSound.addEventListener('click', function () { if (audio.forced) return; audio.on = !audio.on; audioGain(); label(); });
+    vol.addEventListener('input', function () { audio.vol = +vol.value / 100; if (audio.vol > 0) audio.on = true; audioGain(); label(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden && playing) pause(); });
+    document.addEventListener('keydown', function (e) {
+      if (/^(INPUT|SELECT|A)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (playing) pause(); else play(); }
+      if (e.key === 'ArrowRight') stepBy(1); if (e.key === 'ArrowLeft') stepBy(-1);
+    });
+    if (window.ResizeObserver) new ResizeObserver(function () { render(cur.t); }).observe(stage); else window.addEventListener('resize', function () { render(cur.t); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { mcache = {}; render(cur.t); });
+    render(0); label();
+
+    // =========================================================================
+    // 8. TEST HOOK. Moving the film through it silences the page for good.
+    // =========================================================================
+    window.mlTest = {
+      duration: DURATION,
+      scenes: SCENES.map(function (s) { return { id: s.id, name: s.name, does: s.does, join: s.join, link: s.link || null, start: s.start, end: s.end, steps: s.steps.map(function (q, i) { return { start: s.start + s.at[i], end: s.start + s.at[i] + q[0], now: q[1] }; }) }; }),
+      seek: function (t) { audio.forced = true; if (playing) pause(); audioStop(); render(t); label(); return cur.t; },
+      state: function () { return { t: cur.t, playing: playing, scene: SCENES[cur.scene].id, step: STEPS[cur.step].i, days: dayPos.map(function (p) { return p ? [p.x, p.y] : null; }), read: elRead.textContent }; },
+      audio: function () {
+        var rms = 0; if (audio.an) { var a = new Float32Array(2048); audio.an.getFloatTimeDomainData(a); for (var i = 0; i < 2048; i++) rms += a[i] * a[i]; rms = Math.sqrt(rms / 2048); }
+        return { forced: audio.forced, on: audio.on, volume: audio.vol, hasContext: !!audio.ctx, scheduling: !!audio.timer, notes: audio.made, rms: rms, filmTime: audio.ctx && audio.bus ? audio.ctx.currentTime - audio.t0 : null };
+      },
+      renderAudio: renderAudio, bar: BAR,
+      voices: NOTES.filter(function (n) { return /^voice/.test(n.kind); }).map(function (n) { return { tree: +n.kind.slice(5), t: n.t }; }),
+      numbers: {
+        linear: { w: OLS_LIN.w, b: OLS_LIN.b, sseStart: LIN_SSE_START, sseMin: LIN_SSE_MIN, at29: LIN_PROBE_CUPS, bowlStart: linAt(1).sse, bowlHalf: linAt(0.5), bowlEnd: linAt(0).sse },
+        logistic: { w: LOGISTIC.w, b: LOGISTIC.b, cut: LOG_CUT_T, p20: pLog(20), p295: LOG_PROBE_P, lin14: pLin(14), lin36: pLin(36) },
+        tree: { cut: CUT1, bestGap: GAPS[BEST_GAP].threshold, one: TREE_S1.weightedGini, two: TREE_WEIGHTED_GINI, oneMiss: TREE_S1.mistakes, miss: TREE_MISTAKES, second: TREE_S2.feature },
+        forest: { shaky: CUT2, yes: RF_TALLY.yes, no: RF_TALLY.no, votes: RF_TALLY.votes, unique: FOREST.map(function (f) { return f.counts.filter(function (c) { return c > 0; }).length; }), roots: FOREST.map(function (f) { return f.root.split.threshold; }) },
+        boosting: { base: GB_BASE, cut1: GB_ROUNDS[1].threshold, left1: GB_ROUNDS[1].leftMean, right1: GB_ROUNDS[1].rightMean, sse: GB_SSE_BY_ROUND },
+        knn: { yes5: KNN_5.yes, no5: KNN_5.no, yes15: KNN_15.yes, no15: KNN_15.no },
+        kmeans: { sizes: [0, 1, 2].map(function (j) { return KM_ITERS[1].assignments.filter(function (a) { return a === j; }).length; }), changed: KM_ITERS.map(function (k) { return k.changed; }), centres: KM_ITERS[1].nextCtrs, sse: KM_ITERS[KM_ITERS.length - 1].sseAssign },
+        neural: { one: ONE.mistakes, flipped: DAYS.filter(function (d) { return d.nnFlipped; }).length, yes: DAYS.filter(function (d) { return d.nnLabel; }).length, final: NN_FINAL.mistakes, mild: NN_PROBE_P, hot: NN_HOT_P },
+        nextword: { vocab: V, start: nwProbsAt(NW_HISTORY[0], 'hot', 'day'), seq: NW_CTX_SEQ.map(function (c) { var p = nwProbsAt(NW_FINAL, c[0], c[1]), b = argmax(p); return [VOCAB[b], p[b]]; }) }
+      }
+    };
+  })();
+  </script>
+</body>
+</html>
