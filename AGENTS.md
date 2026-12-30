@@ -54,7 +54,7 @@ Then run `python scripts/check_links.py` from `learn/` (exit `0`).
 - When a review finds a mistake that code can verify, add a rule or test case in `scripts/check_pages.py` or `scripts/check_links.py` in the same change.
 - Run `python scripts/check_links.py` and `python scripts/check_pages.py` before pushing (and `python scripts/test_check_pages.py` after changing `scripts/check_pages.py`).
 - Never add to `scripts/check_pages_baseline.json` to silence a new failure without the owner's OK.
-- ML chapter previews in explainers/ml-motion/ each have a check: run scripts/check_ml_motion.py, check_ml_tree.py, check_ml_forest.py, check_ml_boost.py, check_ml_knn.py, check_ml_kmeans.py, check_ml_net.py and check_ml_nextword.py after editing a chapter.
+- ML chapter previews in explainers/ml-motion/ each have a check: run scripts/check_ml_motion.py, check_ml_tree.py, check_ml_forest.py, check_ml_boost.py, check_ml_knn.py, check_ml_kmeans.py, check_ml_net.py and check_ml_nextword.py after editing a chapter. The film explainers/ml-motion/film.html is built to explainers/ml-motion/SCRIPT.md: change both together and run scripts/check_ml_film.py (a few minutes; --quick for a fast look).
 - List review findings that cannot be checked automatically in the report.
 
 ## Pre-push hook

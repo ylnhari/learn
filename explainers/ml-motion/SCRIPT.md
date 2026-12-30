@@ -79,14 +79,14 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 |---|---|---|---|---|
 | 0.1 | 6 | One small set of data, and several ways to learn from it. Press Play. | Title card with one glass filling. | music starts |
 | 0.2 | 7 | Each glass is one day. The fuller the glass, the more cups we sold. | Forty glasses fill in day order. | drops |
-| 0.3 | 9 | On 17 of the 40 days we sold 70 cups or more, so we sold out. Can past days tell us about a new one? | The 17 glasses turn teal; count written below. | chime |
+| 0.3 | 10 | On 17 of the 40 days we sold 70 cups or more, so we sold out. Can past days tell us about a new one? | The 17 glasses turn teal; count written below. | chime |
 
 ### 1. Linear regression `linear`
 
 - Learns: a line is a guess for every temperature, and training means finding the line with the smallest total miss.
 - Form: 2D chart for the line, 3D bowl for the total miss. The bowl needs depth: two things can change (how high the line sits, how much it tilts) and the third direction is the miss.
 - Does: Draws the straight line that fits past days best, then reads a number off it.
-- See: dot is one day; purple line is the guess; orange stick is a miss; bowl is the total miss of every possible line.
+- See: dot is one day; purple line is the guess; orange stick is a miss; bowl is the total miss of any line; yellow ball is our line right now.
 
 | Step | Seconds | Happening now | On the stage | Sound |
 |---|---|---|---|---|
@@ -135,7 +135,7 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 - Learns: one tree is shaky; many different trees that vote are steadier.
 - Form: 2D. The same tree, then seven small trees.
 - Does: Grows many different trees and lets them vote.
-- See: teal leaf says Yes; grey leaf says No; purple is the path of the new day.
+- See: teal leaf says Yes; grey leaf says No; purple is the path of the new day; amber ring is a weekend day.
 
 | Step | Seconds | Happening now | On the stage | Sound |
 |---|---|---|---|---|
@@ -143,7 +143,7 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 | 4.2 | 11 | So give each tree its own draw: 40 picks from the 40 days, with repeats. Some days come up twice or more, some never. | The tree shrinks away; forty days show how often tree 1 drew them. | drops |
 | 4.3 | 11 | Seven draws grow seven different trees. Large forests also let each question use only some of the facts. | Seven small trees grow, root first. | clicks |
 | 4.4 | 9 | A new day, 25.8°C on a weekend, walks down all seven trees. Each tree gives one vote. | Seven paths light up. | clicks |
-| 4.5 | 7 | Six trees say No and one says Yes. The majority wins, so the answer is No. | Votes gather into a tally bar. | chime |
+| 4.5 | 7 | Six trees say No and one says Yes. The majority wins, so the answer is No. | Votes are counted one by one into a tally. | chime |
 | 4.6 | 8 | Use it for a steady answer with little tuning. It is harder to explain than one tree. | Settled. | |
 
 ### 5. Gradient boosting `boosting`
@@ -199,7 +199,7 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 - Learns: one neuron can only make a ramp; adding ramps makes a shape.
 - Form: network drawing beside a 3D surface. Height is the chance, so ramps and ridges can be seen as ramps and ridges.
 - Does: Adds up several simple neurons to make shapes that one line cannot.
-- See: surface height is the chance of selling out; teal link pushes up; orange dashed link pushes down; dots are days.
+- See: surface height is the chance of selling out; teal link pushes up; orange dashed link pushes down; dots are days; red ring is a day the new rule changed to No.
 
 | Step | Seconds | Happening now | On the stage | Sound |
 |---|---|---|---|---|
@@ -220,7 +220,7 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 | Step | Seconds | Happening now | On the stage | Sound |
 |---|---|---|---|---|
 | 9.1 | 9 | New data: 8 short diary lines that use 15 different words. The task: given two words, guess the next one. | The diary is typed out. | key taps |
-| 9.2 | 9 | Before training, every word looks about equally likely, between 6% and 8% each. | Fifteen near-equal bars. | tick |
+| 9.2 | 9 | Before training, every word looks about equally likely, between 6% and 7% each. | Fifteen near-equal bars. | tick |
 | 9.3 | 9 | Training runs 800 corrections. Now “hot day” points to “sell”, with a 95% chance. | Bars move with training. | rising notes |
 | 9.4 | 11 | Add the word, move along by one, and guess again: first “sell”, then “cold”, then “cups”. | Sentence grows; bars change. | key taps |
 | 9.5 | 10 | Chatbots repeat this same loop with much larger networks, far more text, and many more words to look back on. | Finished sentence. | chime |
@@ -235,4 +235,4 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 | Step | Seconds | Happening now | On the stage | Sound |
 |---|---|---|---|---|
 | 10.1 | 10 | No method is best at everything. Match it to your question, and try the simplest one first. | Rows build one by one. | clicks |
-| 10.2 | 8 | Want to go slower? Each scene links to a chapter where you can move the sliders yourself. | Settled. | closing chord |
+| 10.2 | 8 | Want to go slower? Each scene links to a chapter where you can try the method yourself. | Settled. | closing chord |
