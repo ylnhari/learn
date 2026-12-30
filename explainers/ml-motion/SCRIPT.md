@@ -238,4 +238,4 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 | Step | Seconds | Happening now | On the stage | Sound |
 |---|---|---|---|---|
 | 10.1 | 10 | No method is best at everything. Match it to your question, and try the simplest one first. | Rows build one by one. | clicks |
-| 10.2 | 8 | Want to go slower? Each scene links to a chapter where you can try the method yourself. | Settled. | closing chord |
+| 10.2 | 8 | Want to go slower? Pause, or pick any scene from the list to watch it again. | Settled. | closing chord |

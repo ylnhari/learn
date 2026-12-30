@@ -815,6 +815,7 @@ def main() -> int:
     need(not re.search(r"<audio|<video|\.(mp3|ogg|wav|m4a|flac|webm|mp4)\b|data:audio|fetch\(|XMLHttpRequest", src, re.I), "page uses a media file or a request")
     need("noindex" not in src, "published page must not carry noindex")
     need(not re.search(r"\blink:\s*'", src), "a scene links to an unpublished chapter page")
+    need(not re.search(r"links? to (a|its|the)( own)? chapter", src + script_md, re.I), "on-screen text promises chapter links that are not published")
     listed = [e["path"] for e in json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))["explainers"]]
     need(listed.count("explainers/ml-motion/film.html") == 1, "the film needs exactly one home page listing")
     pieces = re.split(r"\bscene\(\{\s*id: '(\w+)'", src)
