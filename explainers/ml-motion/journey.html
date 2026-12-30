@@ -1409,7 +1409,16 @@
     // =========================================================================
     // 6. PRECOMPUTED C1 MONOTONE CUBIC KEYFRAME CAMERA (REBUILT ONLY ON RESIZE)
     // =========================================================================
-    var KEY_STEP = 3.0; // Every transition between keyframes is 3.0 s (>= 2.5 s)
+    var KEY_TIMES = (function () {
+      var ts = [];
+      for (var t = 0; t <= DURATION; t += 3) {
+        if (t === 120 || t === 123 || t === 126 || t === 129 || t === 132) continue;
+        ts.push(t);
+      }
+      ts.push(120, 122.5, 125, 127.5, 130, 132.5); // Exact knot at t=120s; every gap >= 2.5 s
+      ts.sort(function (a, b) { return a - b; });
+      return ts;
+    })();
     var camTrack = null;
 
     function getXCompressAt(t) {
@@ -1428,8 +1437,10 @@
         if (lt >= 0.4) pts.push([tempToWX(T_MIN), cupsToWY(0), 0], [tempToWX(T_MAX), cupsToWY(115), 0]);
       } else if (chIdx === 1) {
         if (lt < 6.0) {
-          var sy = cupsToWY(STOCK);
-          pts.push([-4.2, sy, -1.1], [4.2, sy, 1.1], [-4.2, sy, 1.1], [4.2, sy, -1.1]);
+          if (smooth5(prog(lt, 0.0, 1.4)) > 0.05) {
+            var sy = cupsToWY(STOCK);
+            pts.push([-4.2, sy, -1.1], [4.2, sy, 1.1], [-4.2, sy, 1.1], [4.2, sy, -1.1]);
+          }
         } else {
           pts.push([-4.2, probToWY(0), -1.12], [4.2, probToWY(1), 1.12], [-4.2, probToWY(0), 1.12], [4.2, probToWY(1), -1.12]);
           if (lt >= 17.0) { var cxL = tempToWX(LOG_CUT_T); pts.push([cxL, 0.02, -1.2], [cxL, probToWY(1.06), 1.2]); }
@@ -1499,11 +1510,17 @@
       return pts;
     }
 
-    function makeMonotoneSpline(vals, h) {
-      var n = vals.length, d = new Array(n - 1), m = new Array(n), i;
-      for (i = 0; i < n - 1; i++) d[i] = (vals[i + 1] - vals[i]) / h;
+    function makeMonotoneSpline(ts, vals) {
+      var n = vals.length, hs = new Array(n - 1), d = new Array(n - 1), m = new Array(n), i;
+      for (i = 0; i < n - 1; i++) { hs[i] = ts[i + 1] - ts[i]; d[i] = (vals[i + 1] - vals[i]) / hs[i]; }
       m[0] = d[0]; m[n - 1] = d[n - 2];
-      for (i = 1; i < n - 1; i++) m[i] = (d[i - 1] * d[i] <= 0) ? 0 : 0.5 * (d[i - 1] + d[i]);
+      for (i = 1; i < n - 1; i++) {
+        if (d[i - 1] * d[i] <= 0) m[i] = 0;
+        else {
+          var w1 = 2 * hs[i] + hs[i - 1], w2 = hs[i] + 2 * hs[i - 1];
+          m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+        }
+      }
       for (i = 0; i < n - 1; i++) {
         if (Math.abs(d[i]) < 1e-12) { m[i] = 0; m[i + 1] = 0; }
         else {
@@ -1511,17 +1528,21 @@
           if (s2 > 9) { var tau = 3 / Math.sqrt(s2); m[i] = tau * a * d[i]; m[i + 1] = tau * b * d[i]; }
         }
       }
-      return { y: vals, m: m, h: h };
+      return { t: ts, h: hs, y: vals, m: m };
     }
 
     function evalMonotoneSpline(sp, t) {
-      var n = sp.y.length, h = sp.h;
-      if (t <= 0) return sp.y[0];
-      if (t >= (n - 1) * h) return sp.y[n - 1];
-      var i = Math.min(Math.floor(t / h), n - 2);
-      var u = (t - i * h) / h, u2 = u * u, u3 = u2 * u;
-      return (2 * u3 - 3 * u2 + 1) * sp.y[i] + (u3 - 2 * u2 + u) * h * sp.m[i] +
-             (-2 * u3 + 3 * u2) * sp.y[i + 1] + (u3 - u2) * h * sp.m[i + 1];
+      var ts = sp.t, n = ts.length;
+      if (t <= ts[0]) return sp.y[0];
+      if (t >= ts[n - 1]) return sp.y[n - 1];
+      var lo = 0, hi = n - 2;
+      while (lo < hi) {
+        var mid = (lo + hi + 1) >> 1;
+        if (ts[mid] <= t) lo = mid; else hi = mid - 1;
+      }
+      var h = sp.h[lo], u = (t - ts[lo]) / h, u2 = u * u, u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * sp.y[lo] + (u3 - 2 * u2 + u) * h * sp.m[lo] +
+             (-2 * u3 + 3 * u2) * sp.y[lo + 1] + (u3 - u2) * h * sp.m[lo + 1];
     }
 
     function getChapterRawPose(chIdx, lt, pal) {
@@ -1612,7 +1633,7 @@
 
       if (chIdx === 5) {
         c.yaw = view.isPhone ? (orbit * 0.25) : (lerp(0.16, -0.14, smooth5(lt / CH_DUR)) + orbit * 0.40);
-        c.pitch = lerp(0.42, view.isPhone ? 0.92 : 0.78, smooth5(prog(lt, 0.0, 2.4)));
+        c.pitch = lerp(0.56, view.isPhone ? 0.92 : 0.78, smooth5(prog(lt, 0.0, 1.4)));
         var activeK = lt < 11.5 ? 1 : (lt < 17.5 ? 5 : 15);
         var activeSet = {};
         var knnObj = activeK === 1 ? KNN_1 : (activeK === 5 ? KNN_5 : KNN_15);
@@ -1691,7 +1712,7 @@
 
     function buildCameraTrack() {
       var pal = PALETTE[currentTheme];
-      var n = Math.round(DURATION / KEY_STEP) + 1;
+      var n = KEY_TIMES.length;
       var yaws = new Array(n), pitches = new Array(n);
       var txs = new Array(n), tys = new Array(n), tzs = new Array(n), dists = new Array(n);
       var ys = view.yStretch;
@@ -1699,12 +1720,12 @@
       var limL = marginX, limR = view.w - marginX;
       var limT = view.camTop + marginY, limB = view.camBot - marginY;
       var stageH = Math.max(1, view.camBot - view.camTop);
-      var targetW = Math.min(view.w * 0.75, limR - limL - 8);
-      var targetH = Math.min(stageH * 0.75, limB - limT - 8);
+      var targetW = Math.min(view.w * 0.82, limR - limL - 8);
+      var targetH = Math.min(stageH * 0.82, limB - limT - 8);
       var rMax = view.isPhone ? 12.5 : 16.5, rMin = view.isPhone ? 4.8 : 5.5;
 
       for (var k = 0; k < n; k++) {
-        var tk = Math.min(DURATION, k * KEY_STEP);
+        var tk = KEY_TIMES[k];
         var chIdx = getChapterIndex(tk), lt = tk - CHAPTERS[chIdx].t0;
         var xs = getXCompressAt(tk);
         var pose = getBlendedPoseAt(tk, pal);
@@ -1768,12 +1789,12 @@
       }
 
       camTrack = {
-        yaw: makeMonotoneSpline(yaws, KEY_STEP),
-        pitch: makeMonotoneSpline(pitches, KEY_STEP),
-        tx: makeMonotoneSpline(txs, KEY_STEP),
-        ty: makeMonotoneSpline(tys, KEY_STEP),
-        tz: makeMonotoneSpline(tzs, KEY_STEP),
-        dist: makeMonotoneSpline(dists, KEY_STEP)
+        yaw: makeMonotoneSpline(KEY_TIMES, yaws),
+        pitch: makeMonotoneSpline(KEY_TIMES, pitches),
+        tx: makeMonotoneSpline(KEY_TIMES, txs),
+        ty: makeMonotoneSpline(KEY_TIMES, tys),
+        tz: makeMonotoneSpline(KEY_TIMES, tzs),
+        dist: makeMonotoneSpline(KEY_TIMES, dists)
       };
     }
 
