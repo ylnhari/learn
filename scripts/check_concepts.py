@@ -5,6 +5,8 @@
 2. Every concept target (family page + anchor) exists.
 3. In a rendered browser, every section that mentions a term links to it, and
    every link into concepts/ resolves.
+4. Concept pages lay out cleanly at phone to 2560px: even cards and cells, round
+   plots, labels clear of the drawing, visible bars and no two figures alike.
 
 Needs Playwright (Chromium). Run from the repo root:
   python scripts/check_concepts.py
@@ -47,7 +49,7 @@ AUDIT_JS = r"""
         if (!new RegExp(data.scopes[scope[1]]).test(here)) continue;
       }
       if (src[0] === '=') { src = src.slice(1); flags = 'g'; }
-      rules.push({id, fam, re: new RegExp('(?<![A-Za-z0-9_-])(?:' + src + ')(?![A-Za-z0-9_])', flags)});
+      rules.push({id, fam, re: new RegExp('(?<![A-Za-z0-9_-])(?:' + src + ')(?![A-Za-z0-9_-])', flags)});
     }
   }
   // Places where a link would break a control, a heading, code or a drawing.
@@ -95,6 +97,168 @@ AUDIT_JS = r"""
 """
 
 
+LAYOUT_WIDTHS = (390, 1280, 1440, 1920, 2560)
+
+LAYOUT_JS = r"""
+() => {
+  const out = [];
+  const box = e => e.getBoundingClientRect();
+  const cards = [...document.querySelectorAll('.cx-card')];
+  if (!cards.length) return ['no concept cards'];
+  const widths = cards.map(c => box(c).width);
+  if (Math.max(...widths) > Math.min(...widths) * 1.2) out.push('cards have uneven widths');
+  if (document.documentElement.scrollWidth > document.documentElement.clientWidth) out.push('page scrolls sideways');
+  const seen = new Map();
+  for (const card of cards) {
+    const id = card.id, fig = card.querySelector('.cx-fig');
+    const say = m => out.push(id + ': ' + m);
+    const inner = [...card.querySelectorAll('.cx-text > *, .cx-fig > *')];
+    const tail = box(card).bottom - Math.max(...inner.map(e => box(e).bottom));
+    if (tail > 64) say('empty space of ' + Math.round(tail) + 'px at the bottom of the card');
+    const stage = fig.querySelector('.cx-stage'), calc = fig.querySelector('.cx-calc');
+    if (!stage || !stage.childElementCount) { say('no visual'); continue; }
+    if (/NaN|Infinity|\/ 0(?![.\d])/.test(fig.textContent)) say('NaN, Infinity or division by zero shown');
+    const shape = stage.innerHTML.replace(/ (width|height|viewBox|data-[a-z]+|style)="[^"]*"/g, '');
+    if (seen.has(shape)) say('same visual as ' + seen.get(shape)); else seen.set(shape, id);
+    for (const body of fig.querySelectorAll('.cx-cells')) {
+      const cells = [...body.children].filter(c => !c.style.gridColumn);
+      if (cells.length > 1) {
+        const w = cells.map(c => box(c).width);
+        if (Math.max(...w) > Math.min(...w) * 1.35) say('cells in one row have uneven widths');
+      }
+      for (const cell of body.children) {
+        const text = cell.firstChild;
+        if (!text || text.nodeType !== 3) continue;
+        for (const word of text.nodeValue.matchAll(/[A-Za-z0-9.]+/g)) {
+          const r = document.createRange();
+          r.setStart(text, word.index); r.setEnd(text, word.index + word[0].length);
+          if (r.getClientRects().length > 1) say('word split inside a cell: ' + word[0]);
+        }
+      }
+    }
+    const rows = [...fig.querySelectorAll('.cx-cells')].filter(b => b.children.length > 1);
+    for (const b of rows) {
+      const texts = [...b.children].map(c => c.textContent);
+      const wrapped = new Set([...b.children].map(c => Math.round(box(c).top))).size > 1;
+      if (wrapped && texts.includes('\u2192')) say('a row with arrows is stacked, so the arrows point the wrong way');
+      if (wrapped && texts.length <= 4 && texts.every(t => t.length <= 6)) say('a short row of ' + texts.length + ' wraps');
+    }
+    const odd = fig.textContent.match(/(?<![\d.,])1 (tokens|steps|requests|tries|users|layers|keys)/);
+    if (odd) say('plural after one: ' + odd[0]);
+    const lines = new Map();
+    for (const b of rows) {
+      const n = new Set([...b.children].map(c => Math.round(box(c).top))).size;
+      const key = b.children.length;
+      if (lines.has(key) && lines.get(key) !== n) say('rows of the same size wrap differently');
+      lines.set(key, n);
+    }
+    for (const lab of fig.querySelectorAll('.cx-lab')) {
+      const r = document.createRange(); r.selectNodeContents(lab);
+      if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 2) say('row label wraps to 3 or more lines: ' + lab.textContent);
+    }
+    for (const seg of fig.querySelectorAll('.cx-tl i'))
+      if (seg.scrollWidth > seg.clientWidth + 1 && seg.textContent) say('timeline label clipped: ' + seg.textContent);
+    for (const bar of fig.querySelectorAll('.cx-track i')) {
+      const share = parseFloat(bar.style.width);
+      if (share > 0 && box(bar).width < 3) say('bar too thin to see (' + share.toFixed(2) + '%)');
+    }
+    const lefts = [...fig.querySelectorAll('.cx-track')].map(e => box(e).left);
+    if (lefts.length > 1 && Math.max(...lefts) - Math.min(...lefts) > 4) say('bars in one figure start at different places');
+    const ranges = [...fig.querySelectorAll('.cx-range')].map(e => box(e).width);
+    if (ranges.length > 1 && Math.max(...ranges) > Math.min(...ranges) * 1.4) say('sliders have uneven widths');
+    if (fig.querySelector('.cx-play') && !fig.querySelector('.cx-rhead .cx-play')) say('Play button on a row of its own');
+    for (const svg of fig.querySelectorAll('.cx-plot svg')) {
+      const [l, t, r, b] = svg.dataset.area.split(' ').map(Number);
+      if (svg.dataset.spatial && Math.abs(svg.dataset.ux / svg.dataset.uy - 1) > 0.05) say('x and y units differ on a spatial plot');
+      const marks = [...svg.querySelectorAll('circle, line, path.cx-line, rect')].map(e => e.getBBox());
+      if (svg.dataset.eq && marks.length) {
+        const w = Math.max(...marks.map(m => m.x + m.width)) - Math.min(...marks.map(m => m.x));
+        const h = Math.max(...marks.map(m => m.y + m.height)) - Math.min(...marks.map(m => m.y));
+        if (w * h < 0.25 * (r - l) * (b - t)) say('drawing covers under a quarter of its plot');
+        if (box(svg).width > (b - t) * 2.2) say('square plot stretched wide');
+      }
+      const solid = e => !e.classList.contains('cx-gh');
+      const dots = [...svg.querySelectorAll('circle')].filter(solid);
+      const strokes = [...svg.querySelectorAll('line, path.cx-line')].filter(solid);
+      const texts = [...svg.querySelectorAll('text.cx-lbl')];
+      for (const label of texts) {
+        const g = label.getBBox();
+        const x0 = g.x + 1, x1 = g.x + g.width - 1, y0 = g.y + 2, y1 = g.y + g.height - 2;
+        const inside = (x, y) => x > x0 && x < x1 && y > y0 && y < y1;
+        const onDot = dots.some(c => {
+          const cx = +c.getAttribute('cx'), cy = +c.getAttribute('cy');
+          return Math.hypot(cx - Math.max(x0, Math.min(cx, x1)), cy - Math.max(y0, Math.min(cy, y1))) < +c.getAttribute('r') - 1;
+        });
+        const onLine = strokes.some(s => {
+          const len = s.getTotalLength();
+          for (let d = 0; d <= len; d += 2) { const p = s.getPointAtLength(d); if (inside(p.x, p.y)) return true; }
+          return false;
+        });
+        const onText = texts.some(o => { if (o === label) return false; const k = o.getBBox(); return k.x < x1 && x0 < k.x + k.width && k.y + 2 < y1 && y0 < k.y + k.height - 2; });
+        if (onDot || onLine || onText) say('plot label overlaps the drawing: ' + label.textContent);
+        if (g.x < -1 || g.x + g.width > svg.viewBox.baseVal.width + 1) say('plot label leaves the plot: ' + label.textContent);
+      }
+    }
+  }
+  for (const list of document.querySelectorAll('.cx-fams, .cx-rail')) {
+    if (list.scrollWidth <= list.clientWidth + 1) continue;
+    const style = getComputedStyle(list);
+    if ((style.maskImage || style.webkitMaskImage || 'none') === 'none') out.push('a row scrolls sideways with no visible cue');
+    const on = list.querySelector('[aria-current="page"]');
+    if (on && (box(on).left < box(list).left - 1 || box(on).right > box(list).right + 1)) out.push('the current page pill is out of view');
+  }
+  return out;
+}
+"""
+
+
+async def layout_audit(slugs: list[str], root: Path = ROOT, widths=LAYOUT_WIDTHS, jobs: int = 4) -> list[str]:
+    from playwright.async_api import async_playwright
+
+    errors: list[str] = []
+    async with async_playwright() as p:
+        browser = await p.chromium.launch()
+        sem = asyncio.Semaphore(jobs)
+
+        async def one(slug: str, width: int) -> None:
+            async with sem:
+                context = await new_context(browser, root, width)
+                page = await context.new_page()
+                crashes: list[str] = []
+                page.on("pageerror", lambda exc: crashes.append(str(exc)))
+                where = f"concepts/{slug}/ at {width}px"
+                try:
+                    await page.goto(f"{check_pages.FAKE_ORIGIN}/concepts/{slug}/index.html", timeout=90000)
+                    await page.wait_for_timeout(700)
+                    errors.extend(f"{where}: {e}" for e in await page.evaluate(LAYOUT_JS))
+                    errors.extend(f"{where}: script error: {e}" for e in crashes)
+                except Exception as exc:  # report, do not hide
+                    errors.append(f"{where}: {str(exc).splitlines()[0]}")
+                finally:
+                    await context.close()
+
+        await asyncio.gather(*(one(s, w) for s in slugs for w in widths))
+        await browser.close()
+    return sorted(errors)
+
+
+async def new_context(browser, root: Path, width: int = 1440):
+    """A browser context that serves the repo from disk and blocks everything else."""
+    context = await browser.new_context(viewport={"width": width, "height": 900}, reduced_motion="reduce")
+
+    async def serve(route):
+        url = urlsplit(route.request.url)
+        if url.netloc != check_pages.FAKE_HOST:
+            return await route.abort()
+        path = check_pages.resolve_local_file(root, url.path)
+        if path is None:
+            return await route.fulfill(status=404, body=b"Not Found")
+        await route.fulfill(status=200, content_type=check_pages.guess_content_type(path), body=path.read_bytes())
+
+    await context.route("**/*", serve)
+    return context
+
+
 def target_errors(root: Path = ROOT) -> list[str]:
     """Every term must have its anchor on its family page."""
     errors = []
@@ -128,19 +292,7 @@ async def audit(pages: list[str], root: Path = ROOT, jobs: int = 6) -> dict[str,
 
         async def one(rel: str) -> None:
             async with sem:
-                context = await browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
-
-                async def serve(route):
-                    url = urlsplit(route.request.url)
-                    if url.netloc != check_pages.FAKE_HOST:
-                        return await route.abort()
-                    path = check_pages.resolve_local_file(root, url.path)
-                    if path is None:
-                        return await route.fulfill(status=404, body=b"Not Found")
-                    await route.fulfill(status=200, content_type=check_pages.guess_content_type(path),
-                                        body=path.read_bytes())
-
-                await context.route("**/*", serve)
+                context = await new_context(browser, root)
                 page = await context.new_page()
                 try:
                     await page.goto(f"{check_pages.FAKE_ORIGIN}/{quote(rel)}", timeout=90000)
@@ -186,6 +338,8 @@ def main(argv: list[str] | None = None) -> int:
              if not rel.startswith(EXCLUDED)]
     results = asyncio.run(audit(pages))
     errors += page_errors(results)
+    if not args.pages:
+        errors += asyncio.run(layout_audit([family[0] for family in build_concepts.FAMILIES]))
     if args.report:
         args.report.write_text(json.dumps(results, indent=1), encoding="utf-8")
 
@@ -195,7 +349,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
     links = sum(r.get("count", 0) for r in results.values())
-    print(f"OK: {len(pages)} pages, {links} term links, every mentioned term linked.")
+    print(f"OK: {len(pages)} pages, {links} term links, every mentioned term linked, concept layouts clean.")
     return 0
 
 

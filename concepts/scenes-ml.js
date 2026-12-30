@@ -11,40 +11,73 @@
   }
 
   /* ---------- vectors ---------- */
-  function twoVec(id, calc) {
-    def(id, { c: [['a', 'angle of b (degrees)', 0, 180, 5, 40], ['m', 'length of b', 0.5, 3, 0.25, 2]], f: function (s) {
-      var a = [2, 0], b = [s.m * Math.cos(s.a * deg), s.m * Math.sin(s.a * deg)];
-      return { plot: { eq: true, h: 240, x: [-3.2, 3.2], y: [-1, 3.2], seg: [[0, 0, a[0], a[1], 'a'], [0, 0, b[0], b[1], 'g']].concat(id === 'l2-distance' ? [[a[0], a[1], b[0], b[1], 'b']] : []), dots: [[a[0], a[1], 'a', 'a'], [b[0], b[1], 'g', 'b']] }, calc: calc(a, b) };
-    } });
-  }
+  var arc = function (r, to) { return line(0, to, 36, function () { return 0; }).map(function (q) { return [r * Math.cos(q[0] * deg), r * Math.sin(q[0] * deg)]; }); };
   var dot = function (a, b) { return a[0] * b[0] + a[1] * b[1]; };
   var len = function (a) { return Math.sqrt(dot(a, a)); };
-  twoVec('cosine-similarity', function (a, b) { return ['cos = a·b / (|a||b|) = ' + f(dot(a, b)) + ' / (' + f(len(a)) + ' × ' + f(len(b)) + ') = ' + f(dot(a, b) / len(a) / len(b))]; });
-  twoVec('dot-product', function (a, b) { return ['a·b = a₁b₁ + a₂b₂ = 2×' + f(b[0]) + ' + 0×' + f(b[1]) + ' = ' + f(dot(a, b))]; });
-  twoVec('l2-distance', function (a, b) { return ['√((a₁−b₁)² + (a₂−b₂)²) = ' + f(Math.hypot(a[0] - b[0], a[1] - b[1]))]; });
+  function twoVec(id, extra, calc) {
+    def(id, { c: [['a', 'angle of b (degrees)', 0, 180, 5, 40], ['m', 'length of b', 0.5, 3, 0.25, 2]], f: function (s) {
+      var a = [2, 0], b = [s.m * Math.cos(s.a * deg), s.m * Math.sin(s.a * deg)];
+      var plot = { eq: true, spatial: true, h: 250, x: [-3.2, 3.2], y: [-0.6, 3.2], lines: [{ pts: arc(s.m, 180), cls: 'm', dash: true }],
+        seg: [[0, 0, a[0], a[1], 'a'], [0, 0, b[0], b[1], 'g']], dots: [[a[0], a[1], 'a', 'a'], [b[0], b[1], 'g', 'b']], labels: [] };
+      extra(plot, a, b, s);
+      return { plot: plot, calc: calc(a, b) };
+    } });
+  }
+  twoVec('cosine-similarity', function (plot, a, b, s) {
+    plot.lines.push({ pts: arc(0.7, s.a), cls: 'w' });
+    plot.labels.push([0.7 * Math.cos(s.a * deg / 2), 0.7 * Math.sin(s.a * deg / 2), 'angle ' + s.a + '°']);
+  }, function (a, b) { return ['cos = a·b / (|a||b|) = ' + f(dot(a, b)) + ' / (' + f(len(a)) + ' × ' + f(len(b)) + ') = ' + f(dot(a, b) / len(a) / len(b))]; });
+  twoVec('dot-product', function (plot, a, b) {
+    plot.seg.push([b[0], b[1], b[0], 0, 'm'], [0, -0.25, b[0], -0.25, 'w']);
+    plot.labels.push([b[0] / 2, -0.25, "b's shadow on a"]);
+  }, function (a, b) { return ['a·b = |a| × shadow of b on a = 2 × ' + f(b[0]) + ' = ' + f(dot(a, b))]; });
+  twoVec('l2-distance', function (plot, a, b) {
+    plot.seg.push([a[0], a[1], b[0], b[1], 'b']);
+    plot.labels.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'distance']);
+  }, function (a, b) { return ['√((a₁−b₁)² + (a₂−b₂)²) = ' + f(Math.hypot(a[0] - b[0], a[1] - b[1]))]; });
 
   var PTS = [[1, 1], [2, 2], [1.5, 3], [3, 1.5], [6, 7], [7, 6], [8, 8], [7.5, 7], [8, 2], [9, 3], [7, 1.5], [4.6, 4.4], [2, 8], [3, 9], [1.5, 7]];
   var dist = function (a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); };
   var QX = ['qx', 'query x', 0, 10, 0.5, 5], QY = ['qy', 'query y', 0, 10, 0.5, 5];
   def('exact-search', { c: [QX, QY], f: function (s) {
     var q = [s.qx, s.qy], sorted = PTS.slice().sort(function (a, b) { return dist(q, a) - dist(q, b); });
-    return { plot: { x: [0, 10], y: [0, 10], h: 240, seg: sorted.slice(0, 3).map(function (p) { return [q[0], q[1], p[0], p[1], 'g']; }), dots: PTS.map(function (p) { return [p[0], p[1], sorted.indexOf(p) < 3 ? 'g' : 'm']; }).concat([[q[0], q[1], 'b', 'query']]) },
+    return { plot: { eq: true, spatial: true, x: [0, 10], y: [0, 10], h: 260, seg: sorted.slice(0, 3).map(function (p) { return [q[0], q[1], p[0], p[1], 'g']; }), dots: PTS.map(function (p) { return [p[0], p[1], sorted.indexOf(p) < 3 ? 'g' : 'm']; }).concat([[q[0], q[1], 'b', 'query']]) },
       calc: ['distances computed: ' + PTS.length + ' of ' + PTS.length, 'nearest 3 at ' + sorted.slice(0, 3).map(function (p) { return f(dist(q, p), 1); }).join(', ')] };
   } });
   var CEN = [[2, 2], [7.2, 7], [8, 2.2], [2.2, 8]];
   var cell = function (p) { return CEN.map(function (c, i) { return [dist(p, c), i]; }).sort(function (a, b) { return a[0] - b[0]; })[0][1]; };
-  function ivf(id, label) {
-    def(id, { c: [['n', label, 1, 4, 1, 1], QX, QY], f: function (s) {
-      var q = [s.qx, s.qy], order = CEN.map(function (c, i) { return [dist(q, c), i]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(0, s.n).map(function (x) { return x[1]; });
-      var scanned = PTS.filter(function (p) { return order.indexOf(cell(p)) >= 0; });
-      var truth = PTS.slice().sort(function (a, b) { return dist(q, a) - dist(q, b); }).slice(0, 3);
-      var found = truth.filter(function (p) { return scanned.indexOf(p) >= 0; }).length;
-      return { plot: { x: [0, 10], y: [0, 10], h: 240, dots: PTS.map(function (p) { return [p[0], p[1], scanned.indexOf(p) >= 0 ? (truth.indexOf(p) >= 0 ? 'g' : 'a') : (truth.indexOf(p) >= 0 ? 'b' : 'm')]; }).concat(CEN.map(function (c, i) { return [c[0], c[1], order.indexOf(i) >= 0 ? 'w' : 'm', '', 8]; })).concat([[q[0], q[1], 'b', 'query']]) },
-        calc: ['compared with ' + CEN.length + ' centres + ' + scanned.length + ' of ' + PTS.length + ' points', 'recall@3 = ' + found + ' / 3 = ' + f(found / 3)] };
+  def('ivf', { c: [['n', 'cells probed (nprobe)', 1, 4, 1, 1], QX, QY], f: function (s) {
+    var q = [s.qx, s.qy], order = CEN.map(function (c, i) { return [dist(q, c), i]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(0, s.n).map(function (x) { return x[1]; });
+    var scanned = PTS.filter(function (p) { return order.indexOf(cell(p)) >= 0; });
+    var truth = PTS.slice().sort(function (a, b) { return dist(q, a) - dist(q, b); }).slice(0, 3);
+    var found = truth.filter(function (p) { return scanned.indexOf(p) >= 0; }).length;
+    var tint = ['a', 'g', 'w', 'b'], cells = [];
+    R(20).forEach(function (i) { R(20).forEach(function (j) { var c = cell([i / 2 + 0.25, j / 2 + 0.25]); cells.push([i / 2, j / 2, 0.5, 0.5, tint[c] + (order.indexOf(c) >= 0 ? ' cx-probed' : ' cx-gh')]); }); });
+    return { plot: { eq: true, spatial: true, x: [0, 10], y: [0, 10], h: 260, rects: cells, dots: PTS.map(function (p) { return [p[0], p[1], scanned.indexOf(p) >= 0 ? (truth.indexOf(p) >= 0 ? 'g' : 'a') : (truth.indexOf(p) >= 0 ? 'b' : 'm')]; }).concat(CEN.map(function (c) { return [c[0], c[1], 'w', '', 8]; })).concat([[q[0], q[1], 'b', 'query']]) },
+      calc: ['shaded regions: one cell per centre (big dots)', 'compared with ' + CEN.length + ' centres + ' + scanned.length + ' of ' + PTS.length + ' points', 'recall@3 = ' + found + ' / 3 = ' + f(found / 3)] };
+  } });
+  (function () {
+    var seed = 11, rnd = function () { seed = (seed * 48271) % 2147483647; return seed / 2147483647 * 10; };
+    var pts = R(160).map(function () { return [rnd(), rnd()]; }), qs = R(30).map(function () { return [rnd(), rnd()]; });
+    var mids = [].concat.apply([], R(4).map(function (i) { return R(4).map(function (j) { return [i * 2.5 + 1.25, j * 2.5 + 1.25]; }); }));
+    var near = function (q, list) { return list.slice().sort(function (a, b) { return dist(q, a) - dist(q, b); }); };
+    var home = pts.map(function (p) { return mids.indexOf(near(p, mids)[0]); });
+    var curve = R(16).map(function (k) {
+      var seen = 0, hit = 0;
+      qs.forEach(function (q) {
+        var probe = near(q, mids).slice(0, k + 1).map(function (m) { return mids.indexOf(m); });
+        var sub = pts.filter(function (p, i) { return probe.indexOf(home[i]) >= 0; });
+        seen += sub.length;
+        hit += near(q, pts).slice(0, 10).filter(function (p) { return sub.indexOf(p) >= 0; }).length;
+      });
+      return [seen / (30 * 160), hit / 300];
+    });
+    def('ann', { c: [['n', 'search effort', 1, 16, 1, 2]], play: 'n', f: function (s) {
+      var at = curve[s.n - 1];
+      return { plot: { x: [0, 1], y: [0, 1], xl: 'share of points compared', yl: 'recall@10', lines: [{ pts: [[0, 0]].concat(curve) }, { pts: [[0, 0], [1, 1]], cls: 'm', dash: true }], dots: [[at[0], at[1], 'b']] },
+        calc: ['compare ' + Math.round(at[0] * 100) + '% of 160 points, recall ' + f(at[1]), 'dashed: picking points at random', 'mean of 30 queries, computed here'] };
     } });
-  }
-  ivf('ivf', 'cells probed (nprobe)');
-  ivf('ann', 'effort');
+  })();
   def('k-means', { c: [['i', 'step', 0, 6, 1, 0]], play: 'i', f: function (s) {
     var cen = [[1, 9], [3, 1], [5, 5]], who = [];
     var assign = function () { who = PTS.map(function (p) { return cen.map(function (c, i) { return [dist(p, c), i]; }).sort(function (a, b) { return a[0] - b[0]; })[0][1]; }); };
@@ -54,7 +87,7 @@
       else assign();
     }
     var cls = ['a', 'g', 'w'];
-    return { plot: { x: [0, 10], y: [0, 10], h: 240, dots: PTS.map(function (p, i) { return [p[0], p[1], cls[who[i]]]; }).concat(cen.map(function (c, i) { return [c[0], c[1], cls[i], '×' + (i + 1), 9]; })) },
+    return { plot: { eq: true, spatial: true, x: [0, 10], y: [0, 10], h: 260, dots: PTS.map(function (p, i) { return [p[0], p[1], cls[who[i]]]; }).concat(cen.map(function (c, i) { return [c[0], c[1], cls[i], '×' + (i + 1), 9]; })) },
       calc: [s.i === 0 ? 'start: each point joins its nearest centre' : s.i % 2 ? 'move each centre to the mean of its points' : 're-assign points', 'total squared distance ' + f(sum(PTS.map(function (p, i) { return Math.pow(dist(p, cen[who[i]]), 2); })), 1)] };
   } });
   (function () {
@@ -65,8 +98,11 @@
     layers.forEach(function (nodes, L) {
       var moved = true;
       var push = function (note) {
-        frames.push({ plot: { x: [0, 10], y: [0, 10], h: 240, seg: edges[L].map(function (e) { return [node[e[0]][0], node[e[0]][1], node[e[1]][0], node[e[1]][1], 'm']; }), dots: nodes.map(function (n) { return [node[n][0], node[n][1], n === cur ? 'g' : 'a', n, n === cur ? 8 : 5]; }).concat([[q[0], q[1], 'b', 'query']]) },
-          calc: ['layer ' + (2 - L) + (L === 2 ? ' (all points)' : ''), note] });
+        var seg = function (list, tone) { return list.map(function (e) { return [node[e[0]][0], node[e[0]][1], node[e[1]][0], node[e[1]][1], tone]; }); };
+        var below = L < 2 ? seg(edges[2], 'm gh') : [];
+        var hidden = layers[2].filter(function (n) { return nodes.indexOf(n) < 0; }).map(function (n) { return [node[n][0], node[n][1], 'm gh']; });
+        frames.push({ plot: { eq: true, spatial: true, x: [0, 10], y: [0, 10], h: 260, seg: below.concat(seg(edges[L], 'm')), dots: hidden.concat(nodes.map(function (n) { return [node[n][0], node[n][1], n === cur ? 'g' : 'a', n, n === cur ? 8 : 5]; })).concat([[q[0], q[1], 'b', 'query']]) },
+          calc: ['layer ' + (2 - L) + ' of layers 2, 1, 0: ' + nodes.length + ' of 8 points (faint = layer 0)', note] });
       };
       push('enter at ' + cur + ', distance ' + f(dist(node[cur], q), 1));
       while (moved) {
@@ -88,7 +124,7 @@
       var v = s.v === 'one' ? [0.9, 0.2, 1.8, 2.1, -0.2, -0.9] : [0.1, 0.8, 2.2, 0.3, -0.8, -0.7];
       var codes = books.map(function (b, i) { var p = [v[2 * i], v[2 * i + 1]]; return b.map(function (c, j) { return [dist(p, c), j]; }).sort(function (a, c) { return a[0] - c[0]; })[0][1]; });
       var back = [].concat.apply([], codes.map(function (c, i) { return books[i][c]; }));
-      return { rows: [{ l: 'vector', c: v.map(String) }, { l: 'codes', c: codes.map(function (c) { return ['#' + c, 'a']; }) }, { l: 'rebuilt', c: back.map(function (x) { return [String(x), 'g']; }) }],
+      return { rows: [{ l: 'vector', nw: true, c: v.map(String) }, { l: 'codes', nw: true, span: 2, c: codes.map(function (c) { return ['#' + c, 'a']; }) }, { l: 'rebuilt', nw: true, c: back.map(function (x) { return [String(x), 'g']; }) }],
         calc: ['6 floats × 32 bits = 192 bits', '3 codes × 2 bits = 6 bits (32× smaller, codebooks aside)', 'error = ' + f(Math.sqrt(sum(v.map(function (x, i) { return Math.pow(x - back[i], 2); }))))] };
     } });
   })();
@@ -135,7 +171,8 @@
     var fused = {};
     [kw, vec].forEach(function (l) { l.forEach(function (d, i) { fused[d] = (fused[d] || 0) + 1 / (61 + i); }); });
     var list = s.m === 'keyword' ? kw : s.m === 'vector' ? vec : Object.keys(fused).sort(function (a, b) { return fused[b] - fused[a]; });
-    return { rows: list.map(function (d, i) { return { l: '#' + (i + 1), c: [[d, d.indexOf('E42') >= 0 ? 'g' : 'a']] }; }), calc: ['query: "E42 will not start"', s.m === 'keyword' ? 'matches the code, misses the meaning' : s.m === 'vector' ? 'matches the meaning, ranks the code lower' : 'found by both rises to the top'] };
+    var from = function (d) { return [['keyword', kw], ['vector', vec]].filter(function (x) { return x[1].indexOf(d) >= 0; }).map(function (x) { return x[0] + ' #' + (x[1].indexOf(d) + 1); }).join(' + '); };
+    return { rows: list.map(function (d, i) { return { l: '#' + (i + 1) + (s.m === 'fused' ? ': ' + from(d) : ''), c: [[d, d.indexOf('E42') >= 0 ? 'g' : 'a']] }; }), calc: ['query: "E42 will not start"', s.m === 'keyword' ? 'matches the code, misses the meaning' : s.m === 'vector' ? 'matches the meaning, ranks the code lower' : 'found by both rises to the top'] };
   } });
   def('reranking', { c: [['st', 'stage', ['retrieve', 're-rank'], 'retrieve']], f: function (s) {
     var d = [['pricing page', 0.81, 0.2], ['refund policy', 0.79, 0.94], ['terms', 0.74, 0.55], ['blog', 0.7, 0.1]];
@@ -243,7 +280,7 @@
   } });
   def('cross-validation', { c: [['i', 'fold held out', 1, 4, 1, 1]], play: 'i', f: function (s) {
     var sc = [0.82, 0.78, 0.85, 0.79];
-    return { rows: R(4).map(function (r) { return { l: 'run ' + (r + 1), c: R(4).map(function (c) { return [c === r ? 'test' : 'train', r < s.i ? (c === r ? 'w' : 'a') : 'm']; }), v: r < s.i ? f(sc[r]) : '–' }; }), calc: ['score = mean of folds so far = ' + f(mean(sc.slice(0, s.i)), 3)] };
+    return { rows: R(4).map(function (r) { return { l: 'run ' + (r + 1), nw: true, c: R(4).map(function (c) { return [c === r ? 'test' : 'train', r < s.i ? (c === r ? 'w' : 'a') : 'm']; }), v: r < s.i ? f(sc[r]) : '–' }; }), calc: ['score = mean of folds so far = ' + f(mean(sc.slice(0, s.i)), 3)] };
   } });
   def('hyperparameter-search', { c: [['m', 'method', ['grid', 'random'], 'grid']], f: function (s) {
     var pts = s.m === 'grid' ? [].concat.apply([], [1, 5, 9].map(function (x) { return [1, 5, 9].map(function (y) { return [x, y]; }); })) : [[0.6, 7], [1.7, 2], [2.8, 9], [3.9, 4], [4.6, 6], [5.8, 1], [6.9, 8], [8.1, 3], [9.4, 5]];
@@ -284,17 +321,21 @@
   } });
   var TREE = [[2, 0], [3, 0], [4, 0], [5, 1], [6, 0], [7, 1], [8, 1], [9, 1]];
   var gini = function (a) { if (!a.length) return 0; var p = mean(a.map(function (r) { return r[1]; })); return 1 - p * p - (1 - p) * (1 - p); };
-  function split(id, showEntropy) {
-    def(id, { c: [['c', 'split: hours ≤', 2.5, 8.5, 1, 4.5]], f: function (s) {
-      var l = TREE.filter(function (r) { return r[0] <= s.c; }), r = TREE.filter(function (x) { return x[0] > s.c; });
-      var w = (l.length * gini(l) + r.length * gini(r)) / 8;
-      var H = function (a) { var p = mean(a.map(function (q) { return q[1]; })); return p === 0 || p === 1 ? 0 : -p * Math.log2(p) - (1 - p) * Math.log2(1 - p); };
-      var show = function (a) { return a.map(function (q) { return [q[0] + 'h ' + (q[1] ? 'pass' : 'fail'), q[1] ? 'g' : 'b']; }); };
-      return { rows: [{ l: 'yes', c: show(l) }, { l: 'no', c: show(r) }], calc: showEntropy ? ['Gini = 1 − Σ p²: left ' + f(gini(l)) + ', right ' + f(gini(r)), 'weighted ' + f(w, 3) + ' (parent 0.5)', 'entropy gain = ' + f(1 - (l.length * H(l) + r.length * H(r)) / 8, 3) + ' bits'] : ['answer yes → ' + (mean(l.map(function (q) { return q[1]; })) > 0.5 ? 'pass' : 'fail') + ', no → ' + (mean(r.map(function (q) { return q[1]; })) >= 0.5 ? 'pass' : 'fail'), 'weighted Gini after split ' + f(w, 3)] };
-    } });
-  }
-  split('decision-tree', false);
-  split('gini-impurity', true);
+  var H = function (a) { var p = mean(a.map(function (q) { return q[1]; })); return p === 0 || p === 1 ? 0 : -p * Math.log2(p) - (1 - p) * Math.log2(1 - p); };
+  var SPLIT = ['c', 'split: hours ≤', 2.5, 8.5, 1, 4.5];
+  var sides = function (c) { return [TREE.filter(function (r) { return r[0] <= c; }), TREE.filter(function (x) { return x[0] > c; })]; };
+  def('decision-tree', { c: [SPLIT], f: function (s) {
+    var side = sides(s.c);
+    var leaf = function (a) { return mean(a.map(function (q) { return q[1]; })) >= 0.5 ? 'pass' : 'fail'; };
+    var show = function (a) { return a.map(function (q) { return [q[0] + 'h ' + (q[1] ? 'pass' : 'fail'), q[1] ? 'g' : 'b']; }); };
+    return { rows: [{ l: 'question', c: [['hours ≤ ' + s.c + '?', 'a']] }, { l: 'yes → ' + leaf(side[0]), c: show(side[0]) }, { l: 'no → ' + leaf(side[1]), c: show(side[1]) }],
+      calc: ['a new student with 3 hours: ' + leaf(sides(s.c)[3 <= s.c ? 0 : 1])] };
+  } });
+  def('gini-impurity', { c: [SPLIT], f: function (s) {
+    var side = sides(s.c), l = side[0], r = side[1], w = (l.length * gini(l) + r.length * gini(r)) / 8;
+    return { rows: [{ l: 'parent', bar: 1, v: '0.500', cls: 'm' }, { l: 'left (' + l.length + ')', bar: gini(l) / 0.5, v: f(gini(l), 3) }, { l: 'right (' + r.length + ')', bar: gini(r) / 0.5, v: f(gini(r), 3), cls: 'g' }, { l: 'after split', bar: w / 0.5, v: f(w, 3), cls: 'w' }],
+      calc: ['Gini = 1 − Σ p², weighted by node size', 'entropy gain = ' + f(1 - (l.length * H(l) + r.length * H(r)) / 8, 3) + ' bits'] };
+  } });
   def('random-forest', { c: [['n', 'trees', 1, 9, 1, 3]], play: 'n', f: function (s) {
     var v = [14, 8, 11, 13, 7, 10, 12, 9, 9.5], sub = v.slice(0, s.n);
     return { rows: sub.map(function (x, i) { return { l: 'tree ' + (i + 1), bar: x / 15, v: String(x), cls: 'm' }; }).concat([{ l: 'average', bar: mean(sub) / 15, v: f(mean(sub)), cls: 'g' }]), calc: ['each tree sees a resample of rows and random features', 'true value 10, average error ' + f(Math.abs(mean(sub) - 10))] };
@@ -393,8 +434,10 @@
     var a = (both + s.d / 2) / n, pe = a * a + (1 - a) * (1 - a), k = (po - pe) / (1 - pe);
     return { rows: [{ l: 'both yes', bar: both / n, v: String(both), cls: 'g' }, { l: 'both no', bar: neither / n, v: String(neither), cls: 'a' }, { l: 'split', bar: s.d / n, v: String(s.d), cls: 'b' }], calc: ['observed agreement ' + f(po) + ', chance agreement ' + f(pe), 'κ = (po − pe) / (1 − pe) = ' + f(k)] };
   } });
-  def('benchmark-scores', { c: [['n', 'tasks', 20, 500, 20, 100]], f: function (s) {
-    var p = 0.6, h = 1.96 * Math.sqrt(p * (1 - p) / s.n);
-    return { rows: [{ l: 'model X 60%', bar: 0.6, v: '±' + f(100 * h, 1) }, { l: 'model Y 63%', bar: 0.63, v: '±' + f(100 * h, 1), cls: 'g' }], calc: ['score = tasks passed / tasks', 'with ' + s.n + ' tasks a 3-point gap is ' + (h > 0.03 ? 'within the noise' : 'larger than one 95% margin')] };
+  def('benchmark-scores', { c: [['n', 'tasks', 100, 4000, 100, 500]], f: function (s) {
+    var a = 0.6, b = 0.63, one = function (p) { return 1.96 * Math.sqrt(p * (1 - p) / s.n); };
+    var gap = 1.96 * Math.sqrt((a * (1 - a) + b * (1 - b)) / s.n);
+    return { rows: [{ l: 'model X 60%', bar: a, v: '±' + f(100 * one(a), 1) }, { l: 'model Y 63%', bar: b, v: '±' + f(100 * one(b), 1), cls: 'g' }],
+      calc: ['95% margin of the gap, separate task sets: ±' + f(100 * gap, 1) + ' points', 'a 3-point gap is ' + (gap > b - a ? 'within the noise' : 'larger than the noise'), 'same tasks for both: use a paired test instead'] };
   } });
 })();

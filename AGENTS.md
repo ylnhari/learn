@@ -28,7 +28,8 @@ Section `index.html` files (`explainers/`, `notebooks/`, `3d/`, `system-design/`
 
 - Edit terms in `scripts/concepts_data.py` (name, match patterns, meaning, use, trap) and give each term a visual in `concepts/scenes-*.js`, then run `python scripts/build_concepts.py`. Never hand-edit the generated `concepts/<family>/index.html`, `assets/concept-terms.js`, or the concept entries in `catalog.json` and `search-index.json`.
 - A page that introduces a new metric or algorithm adds it there. Put `data-no-concept` on an element that must not be linked. Never type links into dated blog text; the linker adds them when the page renders.
-- Run `python scripts/check_concepts.py` (exit `0`): a known term without a link, a missing target or a stale generated file fails. Run `python scripts/test_check_concepts.py` after changing the checker or the linker.
+- Run `python scripts/check_concepts.py` (exit `0`): a known term without a link, a missing target, a stale generated file or a broken concept-page layout (uneven cards or cells, stretched plots, overlapping labels, invisible bars, two identical figures) fails.
+- Each term gets its own visual, not a copy of a neighbour's. A new or narrowed alias gets a match and a no-match case in `ALIAS_CASES` (`scripts/test_check_concepts.py`). Run `python scripts/test_check_concepts.py` after changing the checker or the linker.
 
 ## Design & Engineering Rules
 

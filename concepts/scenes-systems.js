@@ -12,8 +12,11 @@
 
   /* ---------- serving metrics ---------- */
   def('latency', { c: [['q', 'requests ahead', 0, 5, 1, 2], ['w', 'work (ms)', 50, 400, 50, 200]], f: function (s) {
-    var wait = s.q * 80, T = 850;
-    return { rows: [tl('request', T, [[0, 20, 'm'], [20, 20 + wait, 'w', 'queue'], [20 + wait, 20 + wait + s.w, 'a', 'work'], [20 + wait + s.w, 40 + wait + s.w, 'm']])], calc: ['latency = network + queue + work + network', '= 20 + ' + wait + ' + ' + s.w + ' + 20 = ' + (40 + wait + s.w) + ' ms'] };
+    var wait = s.q * 80, T = 850, at = 0;
+    var rows = [['network out', 20, 'm'], ['queue', wait, 'w'], ['work', s.w, 'a'], ['network back', 20, 'm']].map(function (x) {
+      var row = tl(x[0], T, [[at, at + x[1], x[2]]]); at += x[1]; row.v = x[1] + ' ms'; return row;
+    });
+    return { rows: rows, calc: ['latency = network + queue + work + network', '= 20 + ' + wait + ' + ' + s.w + ' + 20 = ' + at + ' ms'] };
   } });
   var LAT = [42, 45, 47, 48, 50, 51, 52, 53, 55, 56, 58, 60, 62, 65, 70, 75, 90, 140, 420, 1300];
   def('percentile-latency', { c: [['p', 'percentile', 50, 99, 1, 95]], f: function (s) {
@@ -30,13 +33,15 @@
     R(8).forEach(function (i) { var a = s.q + s.p + i * s.i; segs.push([a, a + s.i * 0.8, 'g']); });
     return segs;
   };
-  function stream(id, calc) {
-    def(id, { c: [['q', 'queue (ms)', 0, 400, 50, 100], ['p', 'prefill (ms)', 50, 800, 50, 300], ['i', 'per token (ms)', 10, 100, 10, 40]], f: function (s) {
-      return { rows: [tl('stream', 2000, TOK(s))], calc: calc(s.q + s.p, s.i) };
-    } });
-  }
-  stream('ttft', function (t) { return ['TTFT = queue + prefill (+ first decode) ≈ ' + t + ' ms']; });
-  stream('inter-token-latency', function (t, i) { return ['ITL = gap between tokens = ' + i + ' ms → ' + f(1000 / i, 0) + ' tokens/s per user', 'total for 8 tokens ≈ ' + (t + 7 * i) + ' ms']; });
+  var TC = [['q', 'queue (ms)', 0, 400, 50, 100], ['p', 'prefill (ms)', 50, 800, 50, 300], ['i', 'per token (ms)', 10, 100, 10, 40]];
+  def('ttft', { c: TC, f: function (s) {
+    return { rows: [tl('stream', 2000, TOK(s)), tl('TTFT', 2000, [[0, s.q + s.p, 'b']])], calc: ['yellow: queue, purple: prefill, green: tokens', 'TTFT = queue + prefill (+ first decode) ≈ ' + (s.q + s.p) + ' ms'] };
+  } });
+  def('inter-token-latency', { c: TC, f: function (s) {
+    var T = s.i * 3, tok = function (n) { return [n * s.i + s.i * 0.1, n * s.i + s.i * 0.4, 'g']; };
+    return { rows: [tl('zoom in', T, [tok(0), tok(1), tok(2)]), tl('ITL', T, [[s.i * 0.1, s.i * 1.1, 'b']])],
+      calc: ['ITL = gap between two tokens = ' + s.i + ' ms → ' + f(1000 / s.i, 0) + ' tokens/s per user', '8 tokens arrive after ≈ ' + (s.q + s.p + 7 * s.i) + ' ms'] };
+  } });
   def('throughput', { c: [['b', 'batch size', 1, 64, 1, 8]], f: function (s) {
     var step = function (b) { return 20 + 1.5 * b; }, tp = s.b / step(s.b) * 1000;
     return { plot: { x: [1, 64], y: [0, 600], xl: 'batch', yl: 'tokens/s', lines: [{ pts: line(1, 64, 63, function (b) { return b / step(b) * 1000; }) }], dots: [[s.b, tp, 'b']] }, calc: ['illustrative step time = 20 + 1.5 × batch ms', 'total ' + f(tp, 0) + ' tokens/s, per user ' + f(1000 / step(s.b), 0) + ' tokens/s'] };
@@ -73,7 +78,8 @@
       var i0 = cache.indexOf(k), hit = i0 >= 0, gone = null;
       if (hit) { cache.splice(i0, 1); hits++; } else if (cache.length === size) gone = cache.shift();
       cache.push(k);
-      return { rows: [{ l: 'requests', c: REQ.map(function (r, j) { return [r, j === i ? (hit ? 'g' : 'b') : 'm']; }) }, { l: 'cache (old → new)', c: cache.map(function (x) { return [x, x === k ? 'a' : 'p']; }) }], calc: note(hit, gone, hits, i + 1, k) };
+      var slots = R(size).map(function (j) { return j < cache.length ? [cache[j], cache[j] === k ? 'a' : 'p'] : ['–', 'm']; });
+      return { rows: [{ l: 'requests', c: REQ.map(function (r, j) { return [r, j === i ? (hit ? 'g' : 'b') : 'm']; }) }, { l: 'cache, ' + size + ' slots (old → new)', c: slots }], calc: note(hit, gone, hits, i + 1, k) };
     });
   }
   stepper('cache-hit-rate', cacheFrames(3, function (hit, gone, hits, n) { return [hit ? 'hit' : 'miss', 'hit rate = ' + hits + ' / ' + n + ' = ' + f(hits / n)]; }), 'request');
@@ -133,8 +139,11 @@
     return { rows: [{ l: 'K and V', bar: 1, v: n3(full), cls: 'm' }, { l: 'latent + RoPE key', bar: lat / full, v: n3(lat), cls: 'a' }], calc: ['numbers cached per token per layer', 'DeepSeek-V2: 128 heads × 128 × 2 vs ' + s.d + ' + 64 = ' + f(full / lat, 0) + '× smaller'] };
   } });
   def('rope', { c: [['p', 'position of query', 0, 12, 1, 3], ['q', 'position of key', 0, 12, 1, 1]], f: function (s) {
-    var a = s.p * 0.4, b = s.q * 0.4;
-    return { plot: { eq: true, bare: true, x: [-1.6, 1.6], y: [-1.2, 1.2], h: 230, seg: [[0, 0, Math.cos(a), Math.sin(a), 'a'], [0, 0, Math.cos(b), Math.sin(b), 'g']], dots: [[Math.cos(a), Math.sin(a), 'a', 'q'], [Math.cos(b), Math.sin(b), 'g', 'k']] }, calc: ['rotate each 2D pair by position × frequency', 'q·k depends only on the gap ' + (s.p - s.q) + ': cos(' + f((s.p - s.q) * 0.4, 1) + ') = ' + f(Math.cos((s.p - s.q) * 0.4))] };
+    var a = s.p * 0.4, b = s.q * 0.4, gap = a - b;
+    var ring = function (r, from, to) { return line(from, to, 48, function () { return 0; }).map(function (q) { return [r * Math.cos(q[0]), r * Math.sin(q[0])]; }); };
+    return { plot: { eq: true, spatial: true, bare: true, x: [-1.35, 1.35], y: [-1.25, 1.25], h: 250, lines: [{ pts: ring(1, 0, 2 * Math.PI), cls: 'm', dash: true }, { pts: ring(0.45, b, a), cls: 'w' }],
+      seg: [[-1.2, 0, 1.2, 0, 'm gh'], [0, -1.2, 0, 1.2, 'm gh'], [0, 0, Math.cos(a), Math.sin(a), 'a'], [0, 0, Math.cos(b), Math.sin(b), 'g']], dots: [[0, 0, 'm', '', 3], [Math.cos(a), Math.sin(a), 'a', 'q'], [Math.cos(b), Math.sin(b), 'g', 'k']] },
+      calc: ['rotate each 2D pair by position × frequency (0.4 here)', 'orange arc = gap of ' + (s.p - s.q) + ' positions: q·k = cos(' + f(gap, 1) + ') = ' + f(Math.cos(gap))] };
   } });
   var mask = function (n, ok) { return R(n).map(function (i) { return { l: 't' + (i + 1), nw: true, c: R(n).map(function (j) { return [ok(i, j) ? '■' : '·', ok(i, j) ? 'a' : 'm']; }) }; }); };
   def('sliding-window-attention', { c: [['w', 'window w', 1, 8, 1, 3]], f: function (s) {
@@ -147,7 +156,7 @@
       var a = i ? Math.exp(m - mn) : 0, e = t.map(function (v) { return Math.exp(v - mn); });
       var ln = l * a + sum(e);
       o = (o * l * a + sum(e.map(function (w, k) { return w * t[k]; }))) / ln; m = mn; l = ln;
-      frames.push({ rows: [{ l: 'scores', c: x.map(function (v, j) { return [String(v), j >= i && j < i + 2 ? 'a' : j < i ? 'g' : 'm']; }) }], calc: ['tile ' + (i / 2 + 1) + ': running max ' + m + ', running sum ' + f(l, 3), 'running output ' + f(o, 3) + (i + 2 >= x.length ? ' = exact softmax-weighted result' : '')] });
+      frames.push({ rows: [{ l: 'slow memory (HBM)', c: x.map(function (v, j) { return [String(v), j >= i && j < i + 2 ? 'a' : j < i ? 'g' : 'm']; }) }, { l: 'on chip (SRAM): this tile', c: t.map(function (v) { return [String(v), 'a k']; }) }, { l: 'on chip: running totals', c: ['max ' + m, 'sum ' + f(l, 2), 'out ' + f(o, 2)] }], calc: ['tile ' + (i / 2 + 1) + ': running max ' + m + ', running sum ' + f(l, 3), 'running output ' + f(o, 3) + (i + 2 >= x.length ? ' = exact softmax-weighted result' : '')] });
     }
     stepper('flash-attention', frames, 'tile');
   })();
@@ -163,15 +172,16 @@
     return { rows: [{ l: 'start', c: [['nice 0.5', g ? 'g' : 'a'], ['dog 0.4', g ? 'm' : 'a']] }, { l: 'after nice', c: [['woman 0.4', g ? 'g' : 'm'], ['house 0.3', 'm']] }, { l: 'after dog', c: [['has 0.9', g ? 'm' : 'g'], ['runs 0.05', 'm']] }], calc: [g ? '"nice woman" = 0.5 × 0.4 = 0.20' : '"dog has" = 0.4 × 0.9 = 0.36', g ? 'missed a likelier sentence' : 'kept both starts, found it'] };
   } });
   (function () {
-    var toks = 'l o w l o w e r l o w e s t'.split(' '), frames = [], merges = [];
-    var snap = function (note) { frames.push({ rows: [{ l: 'tokens', c: toks.map(function (t) { return [t, t.length > 1 ? 'g' : 'p']; }) }], calc: [note, merges.length ? 'merges: ' + merges.join(', ') : 'start: single characters'] }); };
-    snap(toks.length + ' tokens');
+    var words = ['low', 'lower', 'lowest'].map(function (w) { return w.split(''); }), frames = [], merges = [];
+    var count = function () { return words.reduce(function (n, w) { return n + w.length; }, 0); };
+    var snap = function (note) { frames.push({ rows: words.map(function (w, i) { return { l: 'word ' + (i + 1), c: w.map(function (t) { return [t, t.length > 1 ? 'g' : 'p']; }) }; }), calc: [note, merges.length ? 'merges: ' + merges.join(', ') : 'start: single characters'] }); };
+    snap(count() + ' tokens');
     R(3).forEach(function () {
       var c = {}, best = null;
-      for (var i = 0; i + 1 < toks.length; i++) { var k = toks[i] + ' ' + toks[i + 1]; c[k] = (c[k] || 0) + 1; if (!best || c[k] > c[best]) best = k; }
-      var p = best.split(' '), out = [];
-      for (var j = 0; j < toks.length; j++) { if (toks[j] === p[0] && toks[j + 1] === p[1]) { out.push(p[0] + p[1]); j++; } else out.push(toks[j]); }
-      toks = out; merges.push(p[0] + '+' + p[1]); snap('most common pair ' + p[0] + ' ' + p[1] + ' (' + c[best] + '×) → ' + toks.length + ' tokens');
+      words.forEach(function (w) { for (var i = 0; i + 1 < w.length; i++) { var k = w[i] + ' ' + w[i + 1]; c[k] = (c[k] || 0) + 1; if (!best || c[k] > c[best]) best = k; } });
+      var p = best.split(' ');
+      words = words.map(function (w) { var out = []; for (var j = 0; j < w.length; j++) { if (w[j] === p[0] && w[j + 1] === p[1]) { out.push(p[0] + p[1]); j++; } else out.push(w[j]); } return out; });
+      merges.push(p[0] + '+' + p[1]); snap('most common pair ' + p[0] + ' ' + p[1] + ' (' + c[best] + '×) → ' + count() + ' tokens');
     });
     stepper('bpe', frames, 'merge');
   })();
@@ -203,7 +213,7 @@
     var a = ['You', 'are', 'a', 'helper', '.', 'Hi'];
     var b = s.m === 'same system prompt' ? ['You', 'are', 'a', 'helper', '.', 'Bye'] : ['Mon', 'You', 'are', 'a', 'helper', '.'];
     var n = 0; while (n < a.length && a[n] === b[n]) n++;
-    return { rows: [{ l: 'first', c: a.map(function (x) { return [x, 'a']; }) }, { l: 'second', c: b.map(function (x, i) { return [x, i < n ? 'g' : 'b']; }) }], calc: ['reused ' + n + ' of ' + b.length + ' tokens of prefill', 'match is from the start only'] };
+    return { rows: [{ l: 'first', nw: true, c: a.map(function (x) { return [x, 'a']; }) }, { l: 'second', nw: true, c: b.map(function (x, i) { return [x, i < n ? 'g' : 'b']; }) }], calc: ['reused ' + n + ' of ' + b.length + ' tokens of prefill', 'match is from the start only'] };
   } });
   def('semantic-caching', { c: [['t', 'similarity threshold', 0.7, 0.99, 0.01, 0.92]], f: function (s) {
     var q = [['reset my password?', 0.97, true], ['change password', 0.93, true], ['reset my PIN', 0.88, false], ['password rules', 0.79, false]];
@@ -230,7 +240,7 @@
   par('data-parallelism', [['forward', gpus(function (i) { return ['full model', 'batch part ' + (i + 1)]; }), ['same weights, different data']], ['sync', gpus(function () { return [['mean gradient', 'g']]; }), ['all-reduce gradients, then identical update']]]);
   par('tensor-parallelism', [['columns', gpus(function (i) { return ['all layers', 'W columns ' + (i * 2 + 1) + '–' + (i * 2 + 2)]; }), ['each GPU computes part of Wx', 'then all-reduce the parts']]]);
   stepper('pipeline-parallelism', R(5).map(function (t) { return { rows: gpus(function (i) { var b = t - i; return ['layers ' + (i * 8 + 1) + '–' + (i * 8 + 8), b >= 0 && b < 4 ? ['batch ' + (b + 1), G[b]] : ['idle', 'm']]; }), calc: ['step ' + (t + 1) + ': activations pass to the next GPU'] }; }), 'step');
-  par('expert-parallelism', [['one token batch', gpus(function (i) { return ['expert ' + (2 * i + 1), 'expert ' + (2 * i + 2), ['gets ' + [3, 1, 6, 2][i] + ' tokens', 'm']]; }), ['all-to-all sends each token to its expert’s GPU and back', 'load here: 3, 1, 6, 2']]]);
+  par('expert-parallelism', [['one token batch', gpus(function (i) { return ['expert ' + (2 * i + 1), 'expert ' + (2 * i + 2), ['tokens: ' + [3, 1, 6, 2][i], 'm']]; }), ['all-to-all sends each token to its expert’s GPU and back', 'load here: 3, 1, 6, 2']]]);
   par('sequence-parallelism', [['split', gpus(function (i) { return ['tokens ' + (i * 1000 + 1) + '–' + (i + 1) * 1000]; }), ['4000 tokens, 1000 each', 'attention still exchanges keys and values']]]);
   def('zero-fsdp', { c: [['s', 'stage', ['DDP', 'ZeRO-1', 'ZeRO-2', 'ZeRO-3'], 'ZeRO-3']], f: function (s) {
     var st = ['DDP', 'ZeRO-1', 'ZeRO-2', 'ZeRO-3'].indexOf(s.s);
@@ -303,7 +313,7 @@
     return { rows: [{ l: 'allowed / asked', nw: true, c: row }], calc: ['refill 0.5 tokens per tick, cap ' + s.b, 'each request spends 1, else it is rejected'] };
   } });
   stepper('circuit-breaker', [['closed', 'g', 'calls pass; failures 0'], ['closed', 'g', 'calls pass; failures 3 of 3'], ['open', 'b', 'calls fail instantly; wait 30 s'], ['half-open', 'w', 'one probe call'], ['closed', 'g', 'probe succeeded: traffic resumes']].map(function (x) {
-    return { rows: [{ l: 'caller', c: [['request', 'a'], '→', [x[0], x[1]], '→', ['dependency', 'm']] }], calc: [x[2]] };
+    return { rows: [{ l: 'caller', c: [['request', 'a']] }, { l: 'breaker', c: [[x[0], x[1]]] }, { l: 'dependency', c: [[x[0] === 'open' ? 'not called' : 'called', 'm']] }], calc: [x[2]] };
   }));
   def('exponential-backoff', { c: [['j', 'jitter', ['off', 'on'], 'off']], f: function (s) {
     var clients = [0.9, 0.35, 0.6];
@@ -315,6 +325,9 @@
   } });
   stepper('optimistic-concurrency', [['row: stock 5, v1', 'A and B both read v1'], ['row: stock 4, v2', 'A writes "where version = 1": 1 row, succeeds'], ['row: stock 4, v2', 'B writes "where version = 1": 0 rows, rejected'], ['row: stock 3, v3', 'B re-reads v2 and writes again: succeeds']].map(function (x) {
     return { rows: [{ l: 'database', c: [[x[0], 'a']] }], calc: [x[1]] };
+  }));
+  stepper('mvcc', [[['v1: stock 5', 'a']], [['v1: stock 5', 'a'], ['v2: stock 4 (not committed)', 'w']], [['v1: stock 5', 'a'], ['v2: stock 4 (committed)', 'g']], [['v1: stock 5 (cleaned up later)', 'm'], ['v2: stock 4', 'g']]].map(function (v, i) {
+    return { rows: [{ l: 'row versions', c: v }, { l: 'a reader sees', c: [[['5', 'a'], ['still 5: not blocked', 'a'], ['new queries see 4', 'g'], ['4', 'g']][i]] }], calc: [['one version of the row', 'a writer adds a new version; readers keep the old one', 'after commit, later snapshots use the new version', 'old versions are removed once nobody needs them'][i]] };
   }));
   stepper('write-ahead-log', [['—', 'x=1', 'start'], ['set x=2', 'x=1', 'append to the log and flush'], ['set x=2', 'x=1', 'crash before the table is updated'], ['set x=2', 'x=2', 'on restart, replay the log']].map(function (x) {
     return { rows: [{ l: 'log (disk)', c: [[x[0], 'a']] }, { l: 'table', c: [[x[1], 'g']] }], calc: [x[2]] };

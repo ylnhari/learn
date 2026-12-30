@@ -21,7 +21,7 @@
         if (!new RegExp(data.scopes[scope[1]]).test(here)) return;
       }
       if (src.charAt(0) === '=') { src = src.slice(1); flags = 'g'; }
-      rules.push({ id: t[0], page: t[1], name: t[2], re: new RegExp('(?<![A-Za-z0-9_-])(?:' + src + ')(?![A-Za-z0-9_])', flags) });
+      rules.push({ id: t[0], page: t[1], name: t[2], re: new RegExp('(?<![A-Za-z0-9_-])(?:' + src + ')(?![A-Za-z0-9_-])', flags) });
     });
   });
 

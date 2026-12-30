@@ -5,19 +5,24 @@
   var yes = function (on) { return on ? 'g' : 'm'; };
 
   /* ---------- ranked list: click a result to flip its relevance ---------- */
-  var T = { 0: false, 1: true, 2: false, 3: true, 4: true, 5: false };
+  var T = { 0: false, 1: true, 2: false, 3: true, 4: true, 5: true };
   function rel(s) { return R(6).map(function (i) { return s.t[i] ? 1 : 0; }); }
-  function list(s, k) {
-    return { l: 'rank', c: rel(s).map(function (r, i) { return [(i + 1) + (r ? ' ✓' : ' ✗'), i < k ? (r ? 'g' : 'b') : 'm', i]; }) };
+  function list(s, k, mark) {
+    return { l: 'rank', c: rel(s).map(function (r, i) { return [(i + 1) + (r ? ' ✓' : ' ✗'), (i < k ? (r ? 'g' : 'b') : 'm') + (mark ? mark(r, i < k) : ''), i]; }) };
   }
   var K = ['k', 'k', 1, 6, 1, 3];
   def('precision-at-k', { t: T, c: [K], f: function (s) {
     var hit = sum(rel(s).slice(0, s.k));
-    return { rows: [list(s, s.k)], calc: ['precision@k = relevant in top k / k', '= ' + hit + ' / ' + s.k + ' = ' + f(hit / s.k)] };
+    return { rows: [list(s, s.k, function (r, top) { return !top ? ' x' : r ? ' k' : ''; })], calc: ['precision@k = relevant in top k / k', '= ' + hit + ' / ' + s.k + ' = ' + f(hit / s.k), 'below k is ignored (faded)'] };
   } });
   def('recall-at-k', { t: T, c: [K], f: function (s) {
     var all = sum(rel(s)), hit = sum(rel(s).slice(0, s.k));
-    return { rows: [list(s, s.k)], calc: ['recall@k = relevant in top k / all relevant', all ? '= ' + hit + ' / ' + all + ' = ' + f(hit / all) : 'no relevant items: undefined'] };
+    return { rows: [list(s, s.k, function (r, top) { return !r ? ' x' : top ? ' k' : ' w'; })], calc: ['recall@k = relevant in top k / all relevant', all ? '= ' + hit + ' / ' + all + ' = ' + f(hit / all) : 'no relevant items: undefined', 'yellow = relevant but missed'] };
+  } });
+  def('hit-rate-at-k', { c: [K], f: function (s) {
+    var held = [2, 5, 1], hits = held.filter(function (r) { return r <= s.k; }).length;
+    return { rows: held.map(function (r, u) { return { l: 'user ' + (u + 1), v: r <= s.k ? 'hit' : 'miss', c: R(6).map(function (i) { return [String(i + 1) + (i + 1 === r ? ' ✓' : ''), i + 1 === r ? (r <= s.k ? 'g' : 'b') : i < s.k ? 'a' : 'm']; }) }; }),
+      calc: ['each user has one held-out item (✓)', 'hit rate@' + s.k + ' = ' + hits + ' / 3 = ' + f(hits / 3)] };
   } });
   def('mrr', { t: T, f: function (s) {
     var q = [rel(s), [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0]];
@@ -35,7 +40,7 @@
   def('average-precision', { t: T, f: function (s) {
     var a = ap(rel(s)), other = [1, 0, 0, 1, 0, 0], b = ap(other);
     return { rows: [list(s, 6), { l: 'query 2', c: other.map(function (v, i) { return [(i + 1) + (v ? ' ✓' : ''), v ? 'g' : 'm']; }) }],
-      calc: ['AP = mean of precision at each relevant rank', 'query 1: (' + a.ps.map(function (v) { return f(v); }).join(' + ') + ') / ' + a.ps.length + ' = ' + f(a.ap), 'MAP = (' + f(a.ap) + ' + ' + f(b.ap) + ') / 2 = ' + f((a.ap + b.ap) / 2)] };
+      calc: ['AP = mean of precision at each relevant rank', a.ps.length ? 'query 1: (' + a.ps.map(function (v) { return f(v); }).join(' + ') + ') / ' + a.ps.length + ' = ' + f(a.ap) : 'query 1 has no relevant items: AP counted as 0', 'MAP = (' + f(a.ap) + ' + ' + f(b.ap) + ') / 2 = ' + f((a.ap + b.ap) / 2)] };
   } });
   def('ndcg', { c: [['o', 'order', ['system', 'ideal', 'worst'], 'system']], f: function (s) {
     var g = [1, 3, 0, 2, 0];
@@ -78,20 +83,35 @@
     return c;
   }
   var TH = ['th', 'threshold', 0, 1, 0.05, 0.5];
-  function dots(t) {
-    var kind = function (p) { return p[0] >= t ? (p[1] ? 'TP' : 'FP') : (p[1] ? 'FN' : 'TN'); };
-    var cls = { TP: 'g', TN: 'm', FP: 'b', FN: 'w' };
-    return [{ l: 'flagged', c: P.filter(function (p) { return p[0] >= t; }).map(function (p) { return [f(p[0]) + ' ' + kind(p), cls[kind(p)]]; }) },
-      { l: 'passed', c: P.filter(function (p) { return p[0] < t; }).map(function (p) { return [f(p[0]) + ' ' + kind(p), cls[kind(p)]]; }) }];
+  var kind = function (p, t) { return p[0] >= t ? (p[1] ? 'TP' : 'FP') : (p[1] ? 'FN' : 'TN'); };
+  var KCLS = { TP: 'g', TN: 'm', FP: 'b', FN: 'w' };
+  /* mark(kind): 'k' = in the numerator, 'x' = not used by this metric. */
+  function dots(t, mark) {
+    var cell = function (p) { var k = kind(p, t); return [f(p[0]) + ' ' + k, KCLS[k] + (mark[k] ? ' ' + mark[k] : '')]; };
+    return [{ l: 'flagged', c: P.filter(function (p) { return p[0] >= t; }).map(cell) },
+      { l: 'passed', c: P.filter(function (p) { return p[0] < t; }).map(cell) }];
   }
-  function thr(id, calc) {
-    def(id, { c: [TH], f: function (s) { var c = at(s.th); return { rows: dots(s.th), calc: calc(c, c.tp + c.fp ? c.tp / (c.tp + c.fp) : null, c.tp / (c.tp + c.fn)) }; } });
+  function thr(id, mark, calc) {
+    def(id, { c: [TH], f: function (s) {
+      var c = at(s.th);
+      return { rows: dots(s.th, mark), calc: calc(c, c.tp + c.fp ? c.tp / (c.tp + c.fp) : null, c.tp / (c.tp + c.fn)).concat('outlined = top of the fraction, faded = not used') };
+    } });
   }
-  thr('confusion-matrix', function (c) { return ['real positive:  TP ' + c.tp + '   FN ' + c.fn, 'real negative:  FP ' + c.fp + '   TN ' + c.tn]; });
-  thr('accuracy', function (c) { return ['(TP + TN) / all = (' + c.tp + ' + ' + c.tn + ') / 12 = ' + f((c.tp + c.tn) / 12)]; });
-  thr('precision', function (c, p) { return ['TP / (TP + FP)', p == null ? 'nothing flagged: undefined' : '= ' + c.tp + ' / (' + c.tp + ' + ' + c.fp + ') = ' + f(p)]; });
-  thr('recall', function (c, p, r) { return ['TP / (TP + FN) = ' + c.tp + ' / (' + c.tp + ' + ' + c.fn + ') = ' + f(r)]; });
-  thr('f1-score', function (c, p, r) { return ['F1 = 2PR / (P + R)', p == null || p + r === 0 ? 'no true positives: 0' : '= 2 × ' + f(p) + ' × ' + f(r) + ' / (' + f(p) + ' + ' + f(r) + ') = ' + f(2 * p * r / (p + r))]; });
+  def('confusion-matrix', { c: [TH], f: function (s) {
+    var c = at(s.th);
+    return { rows: [{ l: '', nw: true, c: [['flagged', 'm'], ['passed', 'm']] },
+      { l: 'really yes', nw: true, c: [['TP ' + c.tp, 'g'], ['FN ' + c.fn, 'w']] },
+      { l: 'really no', nw: true, c: [['FP ' + c.fp, 'b'], ['TN ' + c.tn, 'm']] }],
+      calc: ['12 cases, each in exactly one box', 'raising the threshold moves cases from "flagged" to "passed"'] };
+  } });
+  thr('accuracy', { TP: 'k', TN: 'k' }, function (c) { return ['(TP + TN) / all = (' + c.tp + ' + ' + c.tn + ') / 12 = ' + f((c.tp + c.tn) / 12)]; });
+  thr('precision', { TP: 'k', FN: 'x', TN: 'x' }, function (c, p) { return ['TP / (TP + FP)', p == null ? 'nothing flagged: undefined' : '= ' + c.tp + ' / (' + c.tp + ' + ' + c.fp + ') = ' + f(p)]; });
+  thr('recall', { TP: 'k', FP: 'x', TN: 'x' }, function (c, p, r) { return ['TP / (TP + FN) = ' + c.tp + ' / (' + c.tp + ' + ' + c.fn + ') = ' + f(r)]; });
+  def('f1-score', { c: [TH], f: function (s) {
+    var c = at(s.th), p = c.tp + c.fp ? c.tp / (c.tp + c.fp) : 0, r = c.tp / (c.tp + c.fn), v = p + r ? 2 * p * r / (p + r) : 0;
+    return { rows: [{ l: 'precision', bar: p, v: f(p) }, { l: 'recall', bar: r, v: f(r), cls: 'g' }, { l: 'F1', bar: v, v: f(v), cls: 'w' }, { l: 'plain mean', bar: (p + r) / 2, v: f((p + r) / 2), cls: 'm' }],
+      calc: ['F1 = 2PR / (P + R) = 2 × ' + f(p) + ' × ' + f(r) + ' / (' + f(p) + ' + ' + f(r) + ') = ' + f(v), 'it sits closer to the weaker of the two'] };
+  } });
 
   function points(kind) {
     var ts = P.map(function (p) { return p[0]; }).sort(function (a, b) { return b - a; });
@@ -142,9 +162,17 @@
     } });
   }
   reg('mse', 'MSE', function (e) { return e * e; }, function (v) { return f(mean(v)); }, 'lowest at the mean, ' + f(mean(Y), 1));
-  reg('rmse', 'RMSE', function (e) { return e * e; }, function (v) { return '√' + f(mean(v)) + ' = ' + f(Math.sqrt(mean(v))); }, 'same unit as the target');
   reg('mae', 'MAE', Math.abs, function (v) { return f(mean(v)); }, 'lowest at the median, 14');
-  reg('wape', 'WAPE', Math.abs, function (v) { return f(sum(v), 0) + ' / ' + sum(Y) + ' = ' + f(100 * sum(v) / sum(Y), 1) + '%'; }, 'Σ|actual − forecast| / Σ|actual|');
+  def('rmse', { c: [PRED], f: function (s) {
+    var e = errs(s.c).map(Math.abs), sq = mean(e.map(function (v) { return v * v; })), r = Math.sqrt(sq), top = Math.max.apply(null, e.concat(r)) || 1;
+    return { rows: e.map(function (v, i) { return { l: '|error| at ' + Y[i], bar: v / top, v: f(v, 1), cls: 'b' }; }).concat([{ l: 'RMSE', bar: r / top, v: f(r), cls: 'w' }, { l: 'MAE', bar: mean(e) / top, v: f(mean(e)), cls: 'm' }]),
+      calc: ['RMSE = √' + f(sq) + ' = ' + f(r), 'same unit as the target, pulled up by big misses'] };
+  } });
+  def('wape', { c: [PRED], f: function (s) {
+    var miss = sum(errs(s.c).map(Math.abs)), all = sum(Y), top = Math.max(miss, all);
+    return { rows: [{ l: 'all |errors|', bar: miss / top, v: f(miss, 0), cls: 'b' }, { l: 'all actuals', bar: all / top, v: String(all), cls: 'm' }],
+      calc: ['WAPE = ' + f(miss, 0) + ' / ' + all + ' = ' + f(100 * miss / all, 1) + '%', 'Σ|actual − forecast| / Σ|actual|'] };
+  } });
   def('r-squared', { c: [['b', 'slope', 0, 4, 0.1, 2]], f: function (s) {
     var x = [1, 2, 3, 4, 5], y = [3, 4, 8, 9, 11], a = mean(y) - s.b * mean(x);
     var res = sum(y.map(function (v, i) { return Math.pow(v - a - s.b * x[i], 2); }));
@@ -174,8 +202,8 @@
     return { rows: [{ l: 'true', bar: s.x / 101, v: String(s.x), cls: 'a' }, { l: 'stored', bar: (s.x + 0.5) / 101, v: f(s.x + 0.5, 1), cls: 'g' }],
       calc: ['same absolute error 0.5', 'relative = 0.5 / ' + s.x + ' = ' + f(50 / s.x, 1) + '%'] };
   } });
-  def('dynamic-range', { c: [['e', 'exponent bits', 2, 8, 1, 5]], f: function (s) {
-    var m = 7 - s.e < 0 ? 0 : 7 - s.e, bias = Math.pow(2, s.e - 1) - 1;
+  def('dynamic-range', { c: [['e', 'exponent bits', 2, 7, 1, 5]], f: function (s) {
+    var m = 7 - s.e, bias = Math.pow(2, s.e - 1) - 1;
     var max = Math.pow(2, bias) * (2 - Math.pow(2, -m)), min = Math.pow(2, 1 - bias);
     return { rows: [{ l: 'exponent', bar: s.e / 8, v: s.e + ' bits', cls: 'a' }, { l: 'mantissa', bar: m / 8, v: m + ' bits', cls: 'g' }],
       calc: ['IEEE-style float, 1 sign + ' + s.e + ' + ' + m + ' bits', 'largest ' + max.toPrecision(3) + ', smallest normal ' + min.toPrecision(3), 'gap between neighbours ≈ ' + f(100 * Math.pow(2, -m), 1) + '% of the value'] };
@@ -201,16 +229,17 @@
     return { plot: { x: [0.15, 0.45], y: [0, 1], h: 130, xl: 'conversion rate', seg: [[p - half, 0.5, p + half, 0.5, 'a'], [p - half, 0.35, p - half, 0.65, 'a'], [p + half, 0.35, p + half, 0.65, 'a']], dots: [[p, 0.5, 'a', '0.30']] },
       calc: ['95% CI ≈ p ± 1.96 √(p(1 − p)/n)', '= 0.30 ± ' + f(half, 3)] };
   } });
-  function power(n, d) { var p = 0.1, se = Math.sqrt(2 * p * (1 - p) / n); return Phi(d / se - 1.96); }
+  function varSum(d) { var p = 0.1, q = p + d; return p * (1 - p) + q * (1 - q); }
+  function power(n, d) { var z = d / Math.sqrt(varSum(d) / n); return Phi(z - 1.96) + Phi(-z - 1.96); }
   def('statistical-power', { c: [['n', 'users per arm', 1000, 40000, 1000, 8000], ['d', 'true lift, points', 0.5, 2, 0.25, 1]], f: function (s) {
-    var p1 = 0.1, p2 = 0.1 + s.d / 100, need = Math.ceil(Math.pow(1.96 + 0.8416, 2) * (p1 * (1 - p1) + p2 * (1 - p2)) / Math.pow(s.d / 100, 2));
+    var need = Math.ceil(Math.pow(1.96 + 0.8416, 2) * varSum(s.d / 100) / Math.pow(s.d / 100, 2));
     return { plot: { x: [1000, 40000], y: [0, 1], xl: 'users per arm', yl: 'power', lines: [{ pts: line(1000, 40000, 60, function (n) { return power(n, s.d / 100); }) }, { pts: [[1000, 0.8], [40000, 0.8]], cls: 'm', dash: true }], dots: [[s.n, power(s.n, s.d / 100), 'b']] },
       calc: ['baseline 10%: power ≈ ' + f(100 * power(s.n, s.d / 100), 0) + '%', 'for 80% power: about ' + need.toLocaleString('en-US') + ' per arm'] };
   } });
-  def('sample-ratio-mismatch', { c: [['a', 'users in A', 4700, 5300, 20, 5160]], f: function (s) {
+  def('sample-ratio-mismatch', { c: [['a', 'users in A', 4700, 5300, 20, 5180]], f: function (s) {
     var b = 10000 - s.a, chi = Math.pow(s.a - 5000, 2) / 5000 + Math.pow(b - 5000, 2) / 5000, p = 2 * (1 - Phi(Math.sqrt(chi)));
     return { rows: [{ l: 'A', bar: s.a / 6000, v: String(s.a) }, { l: 'B', bar: b / 6000, v: String(b) }],
-      calc: ['χ² = Σ (got − expected)² / expected = ' + f(chi), 'p = ' + (p < 0.001 ? p.toExponential(1) : f(p, 3)) + (p < 0.001 ? ' → broken split' : ' → consistent with 50/50')] };
+      calc: ['χ² = Σ (got − expected)² / expected = ' + f(chi), 'p = ' + (p < 0.001 ? p.toExponential(1) : p.toFixed(p < 0.01 ? 4 : 3)) + (p < 0.001 ? ' → broken split' : ' → consistent with 50/50')] };
   } });
   def('cuped', { c: [['on', 'CUPED', ['off', 'on'], 'off']], f: function (s) {
     var x = [2, 4, 5, 7, 9, 11], y = [3, 5, 5, 8, 10, 11];
