@@ -51,6 +51,7 @@ Then run `python scripts/check_links.py` from `learn/` (exit `0`).
 
 ## Turn review findings into checks
 
+- CI runs all checks on every push and PR; run `python scripts/run_checks.py` locally.
 - When a review finds a mistake that code can verify, add a rule or test case in `scripts/check_pages.py` or `scripts/check_links.py` in the same change.
 - Run `python scripts/check_links.py` and `python scripts/check_pages.py` before pushing (and `python scripts/test_check_pages.py` after changing `scripts/check_pages.py`).
 - Never add to `scripts/check_pages_baseline.json` to silence a new failure without the owner's OK.

@@ -1,0 +1,37 @@
+name: Review checks
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements-checks.txt
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install check dependencies
+        timeout-minutes: 10
+        run: |
+          python -m pip install -r scripts/requirements-checks.txt
+          python -m playwright install --with-deps chromium
+      - name: Run all review checks and regression tests
+        timeout-minutes: 30
+        run: python scripts/run_checks.py
