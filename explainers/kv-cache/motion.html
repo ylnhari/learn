@@ -3673,6 +3673,9 @@
           const towerGap = phone ? 0.34 : 0.40;
           const startX = originX - totalW / 2;
           const extraHeadAlpha = opts.extraHeadAlpha ?? 0;
+          const vGlowBoost = opts.vGlowBoost ?? glowBoost;
+          const vHighlightLast = opts.vHighlightLast !== false;
+          const baseAlpha = opts.alpha ?? 1;
           const drawHeadSlice = (h, aSlice) => {
             if (aSlice <= 0.02) return;
             for (let l = 0; l < nLayers; l++) {
@@ -3682,37 +3685,49 @@
                 const kz = originZ - towerGap - h * (cellD + 0.05);
                 const vz = originZ + towerGap + h * (cellD + 0.05);
                 const isLast = c === nCols - 1;
-                const gAmt = isLast ? Math.max(0.55, glowBoost) : glowBoost;
+                const kAmt = isLast ? Math.max(0.55, glowBoost) : glowBoost;
+                const vHi = vHighlightLast && isLast;
+                const vAmt = vHi ? Math.max(0.55, vGlowBoost) : vGlowBoost;
                 pushItem(v3(cx, cy, kz), () => {
                   drawBox3D(ctx, cam, pal, {
                     cx, cy, cz: kz, w: colW, h: cellH, d: cellD,
-                    face: faceK, alpha: aSlice, glow: gAmt * 0.65 * aSlice, shadow: l === 0 && h < nHeads, shadowY: topY,
+                    face: faceK, alpha: aSlice, glow: kAmt * 0.65 * aSlice, shadow: l === 0 && h < nHeads, shadowY: topY,
                     rimAlpha: isLast ? 0.92 : 0.55, noSheen: true,
                   });
                 });
                 pushItem(v3(cx, cy, vz), () => {
                   drawBox3D(ctx, cam, pal, {
                     cx, cy, cz: vz, w: colW, h: cellH, d: cellD,
-                    face: faceV, alpha: aSlice, glow: gAmt * 0.65 * aSlice, shadow: l === 0 && h < nHeads, shadowY: topY,
-                    rimAlpha: isLast ? 0.92 : 0.55, noSheen: true,
+                    face: faceV, alpha: aSlice, glow: vAmt * 0.65 * aSlice, shadow: l === 0 && h < nHeads, shadowY: topY,
+                    rimAlpha: vHi ? 0.92 : 0.55, noSheen: true,
                   });
                 });
               }
             }
           };
           if (extraHeadAlpha > 0.02) drawHeadSlice(nHeads, extraHeadAlpha);
-          for (let h = nHeads - 1; h >= 0; h--) drawHeadSlice(h, opts.alpha ?? 1);
+          for (let h = nHeads - 1; h >= 0; h--) drawHeadSlice(h, baseAlpha);
           // Single representative object per tower for viewport & label audit
           const towerH = nLayers * (cellH + 0.04);
           const ktP = boxScreenBounds(cam, originX, topY + towerH / 2, originZ - towerGap - (nHeads - 1) * (cellD + 0.05) * 0.5, totalW, towerH, nHeads * (cellD + 0.05));
           const vtP = boxScreenBounds(cam, originX, topY + towerH / 2, originZ + towerGap + (nHeads - 1) * (cellD + 0.05) * 0.5, totalW, towerH, nHeads * (cellD + 0.05));
+          const kMaxGlow = Math.max(0.55, glowBoost) * 0.65 * baseAlpha;
+          const vMaxGlow = (vHighlightLast ? Math.max(0.55, vGlowBoost) : vGlowBoost) * 0.65 * baseAlpha;
           objects.push({
             id: `${labelPrefix}_tower_k`, kind: "k", label: `K tower (${nCols} tok × ${nLayers}L × ${nHeads}H)`,
-            place: "memory", inCache: true, x: stageLeft + ktP.x, y: stageTop + ktP.y, w: ktP.w, h: ktP.h,
+            place: "memory", inCache: true,
+            glow: Math.round(kMaxGlow * 1000) / 1000,
+            highlightLast: true,
+            faceBase: faceK.base,
+            x: stageLeft + ktP.x, y: stageTop + ktP.y, w: ktP.w, h: ktP.h,
           });
           objects.push({
             id: `${labelPrefix}_tower_v`, kind: "v", label: `V tower (${nCols} tok × ${nLayers}L × ${nHeads}H)`,
-            place: "memory", inCache: true, x: stageLeft + vtP.x, y: stageTop + vtP.y, w: vtP.w, h: vtP.h,
+            place: "memory", inCache: true,
+            glow: Math.round(vMaxGlow * 1000) / 1000,
+            highlightLast: vHighlightLast,
+            faceBase: faceV.base,
+            x: stageLeft + vtP.x, y: stageTop + vtP.y, w: vtP.w, h: vtP.h,
           });
         }
 
@@ -3795,13 +3810,18 @@
             : 0;
           const fp8Morph = easeSine(prog(st, 11.5, 13.5));
           const cellHVis = lerp(phone ? 0.26 : 0.30, phone ? 0.14 : 0.16, fp8Morph);
-          // K tower highlights alone in phase 3; V tower stays calm translucent pink (never dark black!)
-          const kGlow = phase === 3 ? 0.90 : 0.36;
+          // Keys-only compression (TurboQuant): ONLY K glows/highlights; V stays completely unchanged!
+          const keysOnly = phase === 3;
+          const kGlow = keysOnly ? 0.90 : 0.36;
           drawCubeTower(
             ws.mem.cx, ws.mem.cz, ws.mem.topY, 5, 4, 2, cellHVis, 0.24,
             pal.blocks.k,
-            phase === 3 ? { ...pal.blocks.v, base: pal.dark ? "#59354d" : "#d99ab5" } : pal.blocks.v,
-            "s10", kGlow, { extraHeadAlpha: gqaSliceAlpha }
+            pal.blocks.v,
+            "s10",
+            kGlow,
+            keysOnly
+              ? { extraHeadAlpha: gqaSliceAlpha, vGlowBoost: 0, vHighlightLast: false }
+              : { extraHeadAlpha: gqaSliceAlpha }
           );
 
           const noteTxt = phase === 3

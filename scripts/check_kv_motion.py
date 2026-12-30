@@ -552,6 +552,7 @@ def main() -> int:
                         cache_growth_seen: list[int] = []
                         qkv_seen_times: dict[str, list[float]] = {"s3_v_sat": [], "s3_k_sat": [], "s3_q_sat": []}
                         numbers_verified = False
+                        s10_v_base_phase2: str | None = None
 
                         t = 0.0
                         while t <= duration + 1e-6:
@@ -790,6 +791,26 @@ def main() -> int:
                             # Pill-vs-object overlap guards for key collision hotspots
                             objs_by_id = {o["id"]: o for o in st.get("objects", [])}
                             lb_by_id = {lb.get("id"): lb for lb in lboxes}
+
+                            # (i) Step 10 (size) keys-only compression (TurboQuant, t >= 164.0):
+                            # only K tower may glow or highlight; V tower must stay unchanged (no glow, no rim highlight, same base color)
+                            if sid == "size":
+                                tv = objs_by_id.get("s10_tower_v")
+                                tk = objs_by_id.get("s10_tower_k")
+                                if 159.5 <= ts < 164.0 and tv is not None:
+                                    s10_v_base_phase2 = tv.get("faceBase")
+                                elif ts >= 164.0:
+                                    if tk is None or tv is None:
+                                        errors.append(f"{tag}: missing s10_tower_k or s10_tower_v")
+                                    else:
+                                        if float(tk.get("glow", 0.0)) <= 0.1:
+                                            errors.append(f"{tag}: keys-only beat K tower should glow (got {tk.get('glow')})")
+                                        if float(tv.get("glow", 1.0)) > 1e-6:
+                                            errors.append(f"{tag}: keys-only beat V tower must have glow=0 (got {tv.get('glow')})")
+                                        if tv.get("highlightLast", True):
+                                            errors.append(f"{tag}: keys-only beat V tower must not highlight last column")
+                                        if s10_v_base_phase2 is not None and tv.get("faceBase") != s10_v_base_phase2:
+                                            errors.append(f"{tag}: keys-only beat V tower color changed ({tv.get('faceBase')} != {s10_v_base_phase2})")
                             if sid in ("cache", "loop", "payoff") and "kv_shelf_lbl" in lb_by_id:
                                 sh_lb = lb_by_id["kv_shelf_lbl"]
                                 for oid, ob in objs_by_id.items():
@@ -873,6 +894,17 @@ def main() -> int:
                                     page.evaluate("(m) => document.documentElement.setAttribute('data-theme', m)", mode)
                                     for sample_t in contrast_times:
                                         st_c = page.evaluate("(x) => window.kvTest.seek(x)", sample_t)
+                                        if abs(sample_t - 165.5) < 1e-6:
+                                            c_objs = {o["id"]: o for o in st_c.get("objects", [])}
+                                            c_tk = c_objs.get("s10_tower_k")
+                                            c_tv = c_objs.get("s10_tower_v")
+                                            if c_tk is None or c_tv is None:
+                                                errors.append(f"{vw}x{vh} {mode} t={sample_t:.1f}s missing s10 towers")
+                                            else:
+                                                if float(c_tk.get("glow", 0.0)) <= 0.1:
+                                                    errors.append(f"{vw}x{vh} {mode} t={sample_t:.1f}s keys-only K tower should glow (got {c_tk.get('glow')})")
+                                                if float(c_tv.get("glow", 1.0)) > 1e-6 or c_tv.get("highlightLast", True):
+                                                    errors.append(f"{vw}x{vh} {mode} t={sample_t:.1f}s keys-only V tower highlighted (glow={c_tv.get('glow')}, highlightLast={c_tv.get('highlightLast')})")
                                         for lb in st_c.get("labelBoxes", []):
                                             if lb.get("pill") and lb.get("bg"):
                                                 cr = contrast_ratio(lb.get("color"), lb.get("bg"), fb_bg)
