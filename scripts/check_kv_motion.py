@@ -60,8 +60,17 @@ REQUIRED_STEP_IDS = [
     "waste",
     "cache",
     "loop",
+    "prefill",
+    "size",
+    "budget",
+    "paged",
+    "batch",
+    "prefix",
+    "disagg",
     "payoff",
 ]
+
+ACT2_STEP_IDS = ["prefill", "size", "budget", "paged", "batch", "prefix", "disagg"]
 
 REQUIRED_TEXTS_BY_STEP = {
     "places": ["gpu memory", "gpu compute"],
@@ -69,6 +78,13 @@ REQUIRED_TEXTS_BY_STEP = {
     "attention": ["attention", "softmax", "sqrt(d_k)"],
     "cache": ["kv cache", "not kept"],
     "loop": ["kv cache", "write", "read"],
+    "prefill": ["prefill", "decode", "reading"],
+    "size": ["128 kib", "512 kib", "64 kib", "gqa", "fp8", "turboquant"],
+    "budget": ["example", "weights", "working", "kv pool", "16", "2", "6", "24", "49,152"],
+    "paged": ["block table", "16", "0", "4", "9", "gaps"],
+    "batch": ["continuous", "preempt", "12"],
+    "prefix": ["prefix", "response", "prompt caching", "4", "2"],
+    "disagg": ["gpu 1", "gpu 2", "prefill", "decode", "ship kv"],
     "payoff": ["15", "6", "128 kib", "125 mib", "llama-3.1-8b"],
 }
 
@@ -205,6 +221,47 @@ def verify_numbers(actual: dict, errors: list[str], tag: str) -> None:
         if abs(float(ll.get(key, -1)) - float(expected_val)) > 1e-6:
             errors.append(f"{tag}: llama.{key}={ll.get(key)} expected {expected_val}")
 
+    # Act II independent recomputations
+    sz = actual.get("size", {})
+    exp_mha_kib = (32 * 32 * 128 * 2 * 2) / 1024
+    exp_gqa_kib = (32 * 8 * 128 * 2 * 2) / 1024
+    exp_fp8_kib = (32 * 8 * 128 * 1 * 2) / 1024
+    if sz.get("gqaRatio") != 4:
+        errors.append(f"{tag}: size.gqaRatio={sz.get('gqaRatio')} expected 4")
+    for k_name, ev in (("mhaKib", exp_mha_kib), ("gqaBf16Kib", exp_gqa_kib), ("gqaFp8Kib", exp_fp8_kib)):
+        if abs(float(sz.get(k_name, -1)) - ev) > 1e-6:
+            errors.append(f"{tag}: size.{k_name}={sz.get(k_name)} expected {ev}")
+
+    bg = actual.get("budget", {})
+    if bg.get("weightsGib", -1) + bg.get("workspaceGib", -1) + bg.get("kvPoolGib", -1) != bg.get("totalGib", -2):
+        errors.append(f"{tag}: budget parts do not sum to totalGib ({bg})")
+    exp_max_toks = int((6 * 1024 * 1024) // exp_gqa_kib)
+    if bg.get("maxTokensBf16") != exp_max_toks:
+        errors.append(f"{tag}: budget.maxTokensBf16={bg.get('maxTokensBf16')} expected {exp_max_toks}")
+
+    pg = actual.get("paged", {})
+    if pg.get("blocksNeeded") != math.ceil(38 / 16):
+        errors.append(f"{tag}: paged.blocksNeeded={pg.get('blocksNeeded')} expected 3")
+    if pg.get("reservedTokens") != 48 or pg.get("unusedInLast") != 10:
+        errors.append(f"{tag}: paged reserved/unused mismatch ({pg})")
+
+    for ph in actual.get("batch", []):
+        reqs = ph.get("requests", {})
+        all_blks = [b for arr in reqs.values() for b in arr]
+        if len(all_blks) != len(set(all_blks)):
+            errors.append(f"{tag}: batch phase '{ph.get('name')}' has duplicate block ownership")
+        if ph.get("used") != len(all_blks) or ph.get("used", -1) + ph.get("free", -1) != 12:
+            errors.append(f"{tag}: batch phase '{ph.get('name')}' counts do not add up ({ph})")
+
+    pf = actual.get("prefix", {})
+    shared = set(pf.get("sharedBlocks", []))
+    ra = set(pf.get("reqABlocks", []))
+    rb = set(pf.get("reqBBlocks", []))
+    if not shared or not shared.issubset(ra & rb):
+        errors.append(f"{tag}: prefix sharedBlocks {shared} not truly shared by A={ra} and B={rb}")
+    if pf.get("physicalUsed") != len(ra | rb) or pf.get("savedBlocks") != (len(ra) + len(rb) - len(ra | rb)):
+        errors.append(f"{tag}: prefix physical/saved block counts mismatch ({pf})")
+
 
 def rect_overlap_area(a: dict, b: dict) -> float:
     x0 = max(float(a["x"]), float(b["x"]))
@@ -312,6 +369,13 @@ def main() -> int:
                         got_ids = [s["id"] for s in steps]
                         if got_ids != REQUIRED_STEP_IDS:
                             errors.append(f"{vw}x{vh}: steps={got_ids} expected {REQUIRED_STEP_IDS}")
+                        if duration >= 240.0:
+                            errors.append(f"{vw}x{vh}: total duration {duration:.1f}s must be under 240s")
+                        for s in steps:
+                            if s["id"] in ACT2_STEP_IDS:
+                                span = float(s["t1"]) - float(s["t0"])
+                                if span < 12.0 - 1e-6 or span > 20.0 + 1e-6:
+                                    errors.append(f"{vw}x{vh}: Act II step '{s['id']}' duration {span:.1f}s outside 12..20s")
 
                         # No page scrolling
                         overflow = page.evaluate(
@@ -380,6 +444,20 @@ def main() -> int:
                                 cache_growth_seen.append(c_len)
                             prev_cache_count = c_len
 
+                            # Pool & shared-block invariants for Act II
+                            ps = st.get("poolSummary")
+                            if ps is not None:
+                                tot_b = int(ps.get("totalBlocks", -1))
+                                used_b = int(ps.get("usedBlocks", -1))
+                                free_b = int(ps.get("freeBlocks", -1))
+                                if tot_b != 12 or used_b + free_b != tot_b or used_b < 0 or free_b < 0:
+                                    errors.append(f"{tag}: poolSummary mismatch {ps}")
+                            if sid == "prefix":
+                                sb = st.get("sharedBlocks", [])
+                                pf_num = st.get("numbers", {}).get("prefix", {})
+                                if not sb or not set(sb).issubset(set(pf_num.get("reqABlocks", [])) & set(pf_num.get("reqBBlocks", []))):
+                                    errors.append(f"{tag}: prefix live sharedBlocks not truly shared ({sb})")
+
                             # Check labelBoxes do not overlap each other
                             lboxes = st.get("labelBoxes", [])
                             for i in range(len(lboxes)):
@@ -399,6 +477,8 @@ def main() -> int:
                             for phrase in reqs:
                                 if phrase not in corpus:
                                     errors.append(f"{vw}x{vh} step '{sid}': missing required text '{phrase}'")
+                        if "mha" in " || ".join(seen_text_by_step.get("size", set())):
+                            errors.append(f"{vw}x{vh} step 'size': avoid acronym 'MHA'; use plain words")
 
                         # Ensure KV cache actually grew 4 -> 5 -> 6
                         if 4 not in cache_growth_seen or 5 not in cache_growth_seen or 6 not in cache_growth_seen:
@@ -414,7 +494,7 @@ def main() -> int:
 
                         # Smoothness check (1/30 s intervals on key motion windows at 1280x720)
                         if vw == 1280:
-                            windows = [(10.5, 17.5), (20.2, 35.9), (88.0, 108.0)]
+                            windows = [(10.5, 17.5), (20.2, 35.9), (88.0, 108.0), (204.2, 209.0)]
                             for w0, w1 in windows:
                                 prev_pos: dict[str, tuple[float, float]] = {}
                                 wt = w0

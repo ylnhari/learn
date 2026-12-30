@@ -453,7 +453,7 @@
   <div class="app" id="app">
     <header class="header">
       <h1 class="title">How the KV Cache Works</h1>
-      <div class="step-badge" id="stepBadge">1 / 9</div>
+      <div class="step-badge" id="stepBadge">1 / 16</div>
     </header>
 
     <div class="sentence-strip" id="sentenceStrip" aria-label="Running example sentence">
@@ -483,8 +483,8 @@
           <button type="button" id="btnRestart" aria-label="Restart">Restart</button>
         </div>
         <div class="scrub-wrap">
-          <input type="range" id="scrubber" min="0" max="120" step="0.05" value="0" aria-label="Timeline scrubber">
-          <span class="time-readout" id="timeReadout">0:00 / 2:00</span>
+          <input type="range" id="scrubber" min="0" max="226" step="0.05" value="0" aria-label="Timeline scrubber">
+          <span class="time-readout" id="timeReadout">0:00 / 3:46</span>
         </div>
       </div>
       <div class="chapters" id="chapters" aria-label="Chapters"></div>
@@ -612,6 +612,65 @@
       LLAMA.bytesFor1000 = LLAMA.bytesPerToken * LLAMA.sampleTokens;
       LLAMA.mibFor1000 = LLAMA.bytesFor1000 / (1024 * 1024);
 
+      // Act II computed numbers — never hand-typed!
+      const SIZE_CALC = {
+        layers: 32,
+        queryHeads: 32,
+        kvHeadsGqa: 8,
+        kvHeadsMha: 32,
+        headDim: 128,
+        bytesBf16: 2,
+        bytesFp8: 1,
+        kvCount: 2,
+      };
+      SIZE_CALC.gqaRatio = SIZE_CALC.queryHeads / SIZE_CALC.kvHeadsGqa;
+      SIZE_CALC.mhaBytesPerToken = SIZE_CALC.layers * SIZE_CALC.kvHeadsMha * SIZE_CALC.headDim * SIZE_CALC.bytesBf16 * SIZE_CALC.kvCount;
+      SIZE_CALC.gqaBf16BytesPerToken = SIZE_CALC.layers * SIZE_CALC.kvHeadsGqa * SIZE_CALC.headDim * SIZE_CALC.bytesBf16 * SIZE_CALC.kvCount;
+      SIZE_CALC.gqaFp8BytesPerToken = SIZE_CALC.layers * SIZE_CALC.kvHeadsGqa * SIZE_CALC.headDim * SIZE_CALC.bytesFp8 * SIZE_CALC.kvCount;
+      SIZE_CALC.mhaKib = SIZE_CALC.mhaBytesPerToken / 1024;
+      SIZE_CALC.gqaBf16Kib = SIZE_CALC.gqaBf16BytesPerToken / 1024;
+      SIZE_CALC.gqaFp8Kib = SIZE_CALC.gqaFp8BytesPerToken / 1024;
+
+      const BUDGET = {
+        totalGib: 24,
+        weightsGib: 16,
+        workspaceGib: 2,
+      };
+      BUDGET.kvPoolGib = BUDGET.totalGib - BUDGET.weightsGib - BUDGET.workspaceGib;
+      BUDGET.maxTokensBf16 = Math.floor((BUDGET.kvPoolGib * 1024 * 1024) / SIZE_CALC.gqaBf16Kib);
+
+      const PAGED = {
+        blockSize: 16,
+        totalBlocks: 12,
+        poolCapacityTokens: 12 * 16,
+        reqTokens: 38,
+        reqBlocks: [0, 4, 9],
+      };
+      PAGED.blocksNeeded = Math.ceil(PAGED.reqTokens / PAGED.blockSize);
+      PAGED.reservedTokens = PAGED.blocksNeeded * PAGED.blockSize;
+      PAGED.unusedInLast = PAGED.reservedTokens - PAGED.reqTokens;
+
+      const BATCH_PHASES = [
+        { name: "sharing",    requests: { A: [0, 1, 2, 3], B: [4, 5, 6], C: [7, 8, 9] } },
+        { name: "continuous", requests: { B: [4, 5, 6], C: [7, 8, 9], D: [0, 1, 2] } },
+        { name: "full",       requests: { B: [4, 5, 6], C: [7, 8, 9], D: [0, 1, 2], E: [3, 10, 11] } },
+        { name: "preempt",    requests: { B: [4, 5, 6], D: [0, 1, 2], E: [3, 10, 11] }, preempted: "C" },
+      ].map((ph) => {
+        const used = Object.values(ph.requests).reduce((s, arr) => s + arr.length, 0);
+        return { ...ph, used, free: PAGED.totalBlocks - used };
+      });
+
+      const PREFIX = {
+        sharedBlocks: [0, 1],
+        reqAUnique: [3],
+        reqBUnique: [6],
+        reqABlocks: [0, 1, 3],
+        reqBBlocks: [0, 1, 6],
+      };
+      PREFIX.physicalUsed = new Set([...PREFIX.reqABlocks, ...PREFIX.reqBBlocks]).size;
+      PREFIX.withoutSharing = PREFIX.reqABlocks.length + PREFIX.reqBBlocks.length;
+      PREFIX.savedBlocks = PREFIX.withoutSharing - PREFIX.physicalUsed;
+
       const NUMBERS = {
         tokens: ALL_TOKENS,
         promptTokens: PROMPT_TOKENS,
@@ -626,23 +685,35 @@
         attention: ATTN,
         counts: COUNTS,
         llama: LLAMA,
+        size: SIZE_CALC,
+        budget: BUDGET,
+        paged: PAGED,
+        batch: BATCH_PHASES,
+        prefix: PREFIX,
       };
 
       /* =================================================================
-         2. TIMELINE — 9 Continuous Chapters, Total = 120 seconds
+         2. TIMELINE — 16 Continuous Chapters (Act I + Act II), Total = 226s (<4 min)
          ================================================================= */
       const STEPS = [
-        { id: "places",    label: "1. Places",     t0: 0,   t1: 10,  hold: 7.5 },
-        { id: "embed",     label: "2. Numbers",    t0: 10,  t1: 20,  hold: 17.8 },
-        { id: "qkv",       label: "3. Make Q,K,V", t0: 20,  t1: 36,  hold: 25.8 },
-        { id: "roles",     label: "4. Roles",      t0: 36,  t1: 46,  hold: 43.2 },
-        { id: "attention", label: "5. Attention",  t0: 46,  t1: 66,  hold: 61.5 },
-        { id: "waste",     label: "6. Waste",      t0: 66,  t1: 76,  hold: 73.5 },
-        { id: "cache",     label: "7. KV cache",   t0: 76,  t1: 88,  hold: 84.5 },
-        { id: "loop",      label: "8. Fetch loop", t0: 88,  t1: 108, hold: 103.8 },
-        { id: "payoff",    label: "9. Payoff",     t0: 108, t1: 120, hold: 118.0 },
+        { id: "places",    label: "1. Places",   t0: 0,   t1: 10,  hold: 7.5 },
+        { id: "embed",     label: "2. Numbers",  t0: 10,  t1: 20,  hold: 17.8 },
+        { id: "qkv",       label: "3. Q,K,V",    t0: 20,  t1: 36,  hold: 25.8 },
+        { id: "roles",     label: "4. Roles",    t0: 36,  t1: 46,  hold: 43.2 },
+        { id: "attention", label: "5. Attn",     t0: 46,  t1: 66,  hold: 61.5 },
+        { id: "waste",     label: "6. Waste",    t0: 66,  t1: 76,  hold: 73.5 },
+        { id: "cache",     label: "7. Cache",    t0: 76,  t1: 88,  hold: 84.5 },
+        { id: "loop",      label: "8. Loop",     t0: 88,  t1: 108, hold: 103.8 },
+        { id: "prefill",   label: "9. Prefill",  t0: 108, t1: 122, hold: 117.5 },
+        { id: "size",      label: "10. Size",    t0: 122, t1: 140, hold: 134.5 },
+        { id: "budget",    label: "11. Budget",  t0: 140, t1: 154, hold: 148.5 },
+        { id: "paged",     label: "12. Paged",   t0: 154, t1: 170, hold: 164.5 },
+        { id: "batch",     label: "13. Batch",   t0: 170, t1: 186, hold: 183.5 },
+        { id: "prefix",    label: "14. Prefix",  t0: 186, t1: 200, hold: 194.5 },
+        { id: "disagg",    label: "15. 2 GPUs",  t0: 200, t1: 214, hold: 208.5 },
+        { id: "payoff",    label: "16. Recap",   t0: 214, t1: 226, hold: 223.5 },
       ];
-      const DURATION = 120;
+      const DURATION = 226;
 
       /* =================================================================
          3. MATH, EASING, COLOR & FORMATTING HELPERS
@@ -1304,135 +1375,144 @@
         if (phone) {
           return {
             phone: true,
-            mem:  { cx: 0, cz: -2.55, w: 5.0, d: 3.7, topY: 0.42, thick: 0.36 },
-            comp: { cx: 0, cz:  2.45, w: 5.0, d: 3.8, topY: 0.0,  thick: 0.36 },
+            mem:  { cx: 0, cz: -2.45, w: 5.0, d: 3.85, topY: 0.44, thick: 0.36 },
+            comp: { cx: 0, cz:  2.42, w: 5.0, d: 3.80, topY: 0.0,  thick: 0.36 },
             floorY: -0.68,
-            // Memory upper layout (before cache opens: centered big; after: neatly shifted back)
-            tableBig:   { cx: -1.78, cz: -2.55, w: 1.05, d: 1.35, h: 0.72 },
-            tableSmall: { cx: -1.86, cz: -3.62, w: 0.96, d: 0.92, h: 0.62 },
+            // Memory upper layout (before cache opens: centered big; after: compact back rail!)
+            tableBig:   { cx: -1.84, cz: -2.45, w: 1.00, d: 1.28, h: 0.78 },
+            tableSmall: { cx: -1.88, cz: -3.78, w: 0.96, d: 0.66, h: 0.44 },
             wBig: {
-              W_Q: { cx: -0.50, cz: -2.55, w: 1.06, d: 1.35, h: 0.78 },
-              W_K: { cx:  0.66, cz: -2.55, w: 1.06, d: 1.35, h: 0.78 },
-              W_V: { cx:  1.82, cz: -2.55, w: 1.06, d: 1.35, h: 0.78 },
+              W_Q: { cx: -0.58, cz: -2.45, w: 1.00, d: 1.28, h: 0.84 },
+              W_K: { cx:  0.60, cz: -2.45, w: 1.00, d: 1.28, h: 0.84 },
+              W_V: { cx:  1.78, cz: -2.45, w: 1.00, d: 1.28, h: 0.84 },
             },
             wSmall: {
-              W_Q: { cx: -0.62, cz: -3.62, w: 1.02, d: 0.92, h: 0.64 },
-              W_K: { cx:  0.54, cz: -3.62, w: 1.02, d: 0.92, h: 0.64 },
-              W_V: { cx:  1.70, cz: -3.62, w: 1.02, d: 0.92, h: 0.64 },
+              W_Q: { cx: -0.62, cz: -3.78, w: 0.98, d: 0.66, h: 0.46 },
+              W_K: { cx:  0.56, cz: -3.78, w: 0.98, d: 0.66, h: 0.46 },
+              W_V: { cx:  1.74, cz: -3.78, w: 0.98, d: 0.66, h: 0.46 },
             },
-            shelf: { cx: 0, cz: -1.92, w: 4.60, d: 1.50, topY: 0.42 },
+            shelf: { cx: 0, cz: -1.72, w: 4.72, d: 1.72, topY: 0.44 },
           };
         }
         return {
           phone: false,
-          mem:  { cx: -3.15, cz: 0.0, w: 4.9, d: 5.1, topY: 0.0, thick: 0.44 },
-          comp: { cx:  3.15, cz: 0.0, w: 4.9, d: 5.1, topY: 0.0, thick: 0.44 },
+          mem:  { cx: -3.12, cz: 0.0, w: 5.0, d: 5.2, topY: 0.0, thick: 0.44 },
+          comp: { cx:  3.12, cz: 0.0, w: 5.0, d: 5.2, topY: 0.0, thick: 0.44 },
           floorY: -0.82,
-          // Memory centered & large during parts 1–6 (zero empty bottom half!)
-          tableBig:   { cx: -4.82, cz: -0.1, w: 1.08, d: 2.35, h: 0.98 },
-          tableSmall: { cx: -4.86, cz: -1.35, w: 0.94, d: 1.48, h: 0.84 },
+          // Memory centered & large during parts 1–6; compact back rail during parts 7–8 & Recap!
+          tableBig:   { cx: -4.90, cz: -0.05, w: 1.04, d: 2.15, h: 1.08 },
+          tableSmall: { cx: -4.90, cz: -1.96, w: 0.94, d: 0.82, h: 0.56 },
           wBig: {
-            W_Q: { cx: -3.55, cz: -0.1, w: 1.02, d: 1.85, h: 1.06 },
-            W_K: { cx: -2.42, cz: -0.1, w: 1.02, d: 1.85, h: 1.06 },
-            W_V: { cx: -1.29, cz: -0.1, w: 1.02, d: 1.85, h: 1.06 },
+            W_Q: { cx: -3.62, cz: -0.05, w: 1.00, d: 1.75, h: 1.16 },
+            W_K: { cx: -2.44, cz: -0.05, w: 1.00, d: 1.75, h: 1.16 },
+            W_V: { cx: -1.26, cz: -0.05, w: 1.00, d: 1.75, h: 1.16 },
           },
           wSmall: {
-            W_Q: { cx: -3.64, cz: -1.35, w: 0.98, d: 1.40, h: 0.86 },
-            W_K: { cx: -2.54, cz: -1.35, w: 0.98, d: 1.40, h: 0.86 },
-            W_V: { cx: -1.44, cz: -1.35, w: 0.98, d: 1.40, h: 0.86 },
+            W_Q: { cx: -3.64, cz: -1.96, w: 0.96, d: 0.82, h: 0.58 },
+            W_K: { cx: -2.48, cz: -1.96, w: 0.96, d: 0.82, h: 0.58 },
+            W_V: { cx: -1.32, cz: -1.96, w: 0.96, d: 0.82, h: 0.58 },
           },
-          shelf: { cx: -3.15, cz: 0.95, w: 4.52, d: 2.32, topY: 0.0 },
+          shelf: { cx: -3.12, cz: 0.98, w: 4.72, d: 2.38, topY: 0.0 },
         };
       }
 
       function slotCenter3D(ws, i) {
         const sh = ws.shelf;
-        const padX = ws.phone ? 0.14 : 0.16;
+        const padX = ws.phone ? 0.12 : 0.14;
         const innerW = sh.w - padX * 2;
-        const gap = ws.phone ? 0.09 : 0.10;
+        const gap = ws.phone ? 0.08 : 0.09;
         const slotW = (innerW - gap * 5) / 6;
         const x = sh.cx - innerW / 2 + slotW / 2 + i * (slotW + gap);
-        return { x, z: sh.cz + (ws.phone ? 0.04 : 0.08), w: slotW, d: sh.d * (ws.phone ? 0.72 : 0.72) };
+        return { x, z: sh.cz + (ws.phone ? 0.04 : 0.02), w: slotW, d: ws.phone ? 0.66 : 0.78 };
       }
 
-      // Smooth continuous camera keyframes — real visible push-ins & pull-backs!
+      // Smooth continuous camera keyframes — closer, fuller framing across desktop & phone!
       function getCameraPose(t, phone, cw, ch) {
         const focal = phone
-          ? Math.min(cw * 2.15, ch * 1.42)
-          : Math.min(cw * 0.72, ch * 1.78);
+          ? Math.min(cw * 2.28, ch * 1.50)
+          : Math.min(cw * 0.83, ch * 1.98);
         const vpCx = cw * 0.5;
-        const vpCy = phone ? ch * 0.535 : ch * 0.565;
+        const vpCy = phone ? ch * 0.505 : ch * 0.51;
 
         if (phone) {
-          // Gentle vertical cinematic camera motion keeping tiered 3D diorama full height
-          let pos = v3(0.0, 10.6, 10.0);
+          let pos = v3(0.0, 9.8, 9.3);
           let tgt = v3(0.0, 0.25, 0.0);
           if (t < 10) {
             const u = easeSine(prog(t, 0, 10));
-            pos = v3Lerp(v3(0.35, 11.4, 11.0), v3(0.0, 10.5, 9.9), u);
+            pos = v3Lerp(v3(0.25, 10.4, 9.9), v3(0.0, 9.7, 9.2), u);
           } else if (t < 20) {
             const u = easeSine(prog(t, 10, 20));
-            pos = v3Lerp(v3(0.0, 10.5, 9.9), v3(0.25, 10.1, 9.8), u);
-            tgt = v3Lerp(v3(0.0, 0.25, 0.0), v3(0.0, 0.22, 0.30), u);
+            pos = v3Lerp(v3(0.0, 9.7, 9.2), v3(0.2, 9.4, 9.1), u);
+            tgt = v3Lerp(v3(0.0, 0.25, 0.0), v3(0.0, 0.22, 0.25), u);
           } else if (t < 36) {
             const u = easeSine(prog(t, 20, 22));
-            pos = v3Lerp(v3(0.25, 10.1, 9.8), v3(0.0, 9.9, 10.0), u);
-            tgt = v3Lerp(v3(0.0, 0.22, 0.30), v3(0.0, 0.22, 0.45), u);
+            pos = v3Lerp(v3(0.2, 9.4, 9.1), v3(0.0, 9.2, 9.2), u);
+            tgt = v3Lerp(v3(0.0, 0.22, 0.25), v3(0.0, 0.20, 0.42), u);
           } else if (t < 66) {
             const u = easeSine(prog(t, 36, 48));
-            pos = v3Lerp(v3(0.0, 9.9, 10.0), v3(0.0, 10.0, 10.2), u);
-            tgt = v3Lerp(v3(0.0, 0.22, 0.45), v3(0.0, 0.25, 0.55), u);
+            pos = v3Lerp(v3(0.0, 9.2, 9.2), v3(0.0, 9.4, 9.4), u);
+            tgt = v3Lerp(v3(0.0, 0.20, 0.42), v3(0.0, 0.25, 0.48), u);
           } else if (t < 76) {
-            pos = v3(0.0, 10.2, 10.2);
-            tgt = v3(0.0, 0.22, 0.50);
+            pos = v3(0.0, 9.5, 9.5);
+            tgt = v3(0.0, 0.22, 0.45);
           } else if (t < 88) {
             const u = easeSine(prog(t, 76, 79));
-            pos = v3Lerp(v3(0.0, 10.2, 10.2), v3(0.0, 10.2, 9.8), u);
-            tgt = v3Lerp(v3(0.0, 0.22, 0.50), v3(0.0, 0.30, -0.30), u);
+            pos = v3Lerp(v3(0.0, 9.5, 9.5), v3(0.0, 9.6, 9.1), u);
+            tgt = v3Lerp(v3(0.0, 0.22, 0.45), v3(0.0, 0.30, -0.30), u);
           } else if (t < 108) {
             const u = easeSine(prog(t, 88, 90));
-            pos = v3Lerp(v3(0.0, 10.2, 9.8), v3(0.0, 10.5, 10.0), u);
-            tgt = v3Lerp(v3(0.0, 0.30, -0.30), v3(0.0, 0.26, 0.0), u);
+            pos = v3Lerp(v3(0.0, 9.6, 9.1), v3(0.0, 9.7, 9.2), u);
+            tgt = v3Lerp(v3(0.0, 0.30, -0.30), v3(0.0, 0.26, -0.05), u);
+          } else if (t < 214) {
+            const u = easeSine(prog(t, 108, 112));
+            pos = v3Lerp(v3(0.0, 9.7, 9.2), v3(0.0, 10.0, 9.5), u);
+            tgt = v3(0.0, 0.28, 0.0);
           } else {
-            const u = easeSine(prog(t, 108, 116));
-            pos = v3Lerp(v3(0.0, 10.5, 10.0), v3(0.0, 11.4, 11.2), u);
+            const u = easeSine(prog(t, 214, 222));
+            pos = v3Lerp(v3(0.0, 10.0, 9.5), v3(0.0, 10.4, 9.9), u);
             tgt = v3(0.0, 0.24, 0.0);
           }
           return makeCamera(pos, tgt, focal, vpCx, vpCy);
         }
 
-        // Desktop: dramatic 3D perspective camera with real push-ins & pull-backs!
-        // Every keyframe keeps X ∈ [-5.6, +5.6] comfortably inside viewport on 1280x720 & 1920x1080.
+        // Desktop: closer hero framing filling the stage height cleanly (no dead sky!)
+        // Exact bounds check keeps X ∈ [-5.62, +5.62] comfortably inside 1280x720 & 1920x1080.
         const keys = [
-          { t: 0.0,   pos: v3(-0.35, 5.25, 13.0), tgt: v3(0.0, 0.35, -0.1) },
-          { t: 9.5,   pos: v3(0.0,   4.50, 11.0), tgt: v3(0.0, 0.45, -0.1) },
-          { t: 11.5,  pos: v3(-0.35, 4.35, 10.7), tgt: v3(-0.15, 0.48, -0.1) },
-          { t: 18.5,  pos: v3(0.35,  4.30, 10.6), tgt: v3(0.35, 0.50, -0.1) },
-          // Push in onto multiplication (part 3) — both platforms stay cleanly in frame!
-          { t: 21.0,  pos: v3(0.55,  4.10, 10.4), tgt: v3(0.45, 0.52, -0.05) },
-          { t: 35.5,  pos: v3(0.55,  4.10, 10.4), tgt: v3(0.45, 0.52, -0.05) },
-          // Part 4 Roles
-          { t: 37.5,  pos: v3(0.50,  4.20, 10.4), tgt: v3(0.45, 0.56, -0.05) },
-          { t: 45.5,  pos: v3(0.65,  4.20, 10.4), tgt: v3(0.55, 0.56, -0.05) },
-          // Push in onto attention scoring (part 5)
-          { t: 48.0,  pos: v3(0.75,  4.00, 10.2), tgt: v3(0.60, 0.58, -0.08) },
-          { t: 65.5,  pos: v3(0.65,  4.15, 10.4), tgt: v3(0.55, 0.56, -0.08) },
-          // Part 6 Waste comparison
-          { t: 67.5,  pos: v3(0.55,  4.35, 10.6), tgt: v3(0.45, 0.54, -0.05) },
-          { t: 75.5,  pos: v3(0.55,  4.35, 10.6), tgt: v3(0.45, 0.54, -0.05) },
-          // Glide left onto KV cache shelf (part 7)
-          { t: 78.2,  pos: v3(-0.65, 4.35, 10.5), tgt: v3(-0.45, 0.50, 0.05) },
-          { t: 87.5,  pos: v3(-0.45, 4.35, 10.5), tgt: v3(-0.35, 0.50, 0.05) },
-          // Frame glowing READ/WRITE chasm bridge (part 8)
-          { t: 89.2,  pos: v3(0.0,   4.45, 10.9), tgt: v3(0.0, 0.50, 0.05) },
-          { t: 92.6,  pos: v3(-0.18, 4.25, 10.5), tgt: v3(-0.12, 0.50, 0.08) },
-          { t: 95.8,  pos: v3(0.20,  4.30, 10.6), tgt: v3(0.15, 0.52, 0.05) },
-          { t: 102.6, pos: v3(-0.18, 4.25, 10.5), tgt: v3(-0.12, 0.50, 0.08) },
-          { t: 106.5, pos: v3(0.18,  4.35, 10.8), tgt: v3(0.12, 0.52, 0.05) },
-          // Grand pull back for Payoff & End Card (part 9)
-          { t: 109.5, pos: v3(0.0,   5.00, 12.2), tgt: v3(0.0, 0.45, 0.0) },
-          { t: 115.0, pos: v3(0.0,   5.20, 12.6), tgt: v3(0.0, 0.42, 0.0) },
-          { t: 120.0, pos: v3(0.0,   5.40, 13.0), tgt: v3(0.0, 0.40, 0.0) },
+          { t: 0.0,   pos: v3(-0.25, 4.70, 11.4), tgt: v3(0.0, 0.50, -0.05) },
+          { t: 9.5,   pos: v3(0.0,   4.30, 10.6), tgt: v3(0.0, 0.55, -0.05) },
+          { t: 11.5,  pos: v3(-0.20, 4.25, 10.6), tgt: v3(-0.10, 0.56, -0.05) },
+          { t: 18.5,  pos: v3(0.25,  4.20, 10.5), tgt: v3(0.20, 0.56, -0.05) },
+          { t: 21.0,  pos: v3(0.25,  4.10, 10.6), tgt: v3(0.20, 0.58, -0.05) },
+          { t: 35.5,  pos: v3(0.25,  4.10, 10.6), tgt: v3(0.20, 0.58, -0.05) },
+          { t: 37.5,  pos: v3(0.25,  4.20, 10.6), tgt: v3(0.22, 0.60, -0.05) },
+          { t: 45.5,  pos: v3(0.35,  4.20, 10.6), tgt: v3(0.30, 0.60, -0.05) },
+          { t: 48.0,  pos: v3(0.35,  4.10, 10.5), tgt: v3(0.30, 0.60, -0.05) },
+          { t: 65.5,  pos: v3(0.30,  4.15, 10.6), tgt: v3(0.25, 0.58, -0.05) },
+          { t: 67.5,  pos: v3(0.25,  4.25, 10.6), tgt: v3(0.22, 0.56, -0.05) },
+          { t: 75.5,  pos: v3(0.25,  4.25, 10.6), tgt: v3(0.22, 0.56, -0.05) },
+          // Push in slightly toward KV cache shelf (Part 7 & Part 8)!
+          { t: 78.2,  pos: v3(-0.35, 4.45, 10.4), tgt: v3(-0.22, 0.48, 0.15) },
+          { t: 87.5,  pos: v3(-0.30, 4.45, 10.4), tgt: v3(-0.20, 0.48, 0.15) },
+          { t: 89.2,  pos: v3(0.0,   4.60, 10.5), tgt: v3(0.0, 0.46, 0.15) },
+          { t: 92.6,  pos: v3(-0.15, 4.50, 10.4), tgt: v3(-0.10, 0.46, 0.18) },
+          { t: 95.8,  pos: v3(0.15,  4.50, 10.4), tgt: v3(0.10, 0.48, 0.15) },
+          { t: 102.6, pos: v3(-0.15, 4.50, 10.4), tgt: v3(-0.10, 0.46, 0.18) },
+          { t: 106.5, pos: v3(0.15,  4.50, 10.5), tgt: v3(0.10, 0.48, 0.15) },
+          // Act II: lush close framing filling the stage!
+          { t: 110.0, pos: v3(-0.18, 4.60, 10.8), tgt: v3(-0.08, 0.68, 0.0) },
+          { t: 121.0, pos: v3(-0.12, 4.55, 10.7), tgt: v3(-0.06, 0.66, 0.0) },
+          { t: 124.0, pos: v3(-0.18, 4.65, 10.8), tgt: v3(-0.06, 0.72, 0.0) },
+          { t: 139.0, pos: v3(0.0,   4.60, 10.8), tgt: v3(0.0, 0.68, 0.0) },
+          { t: 142.0, pos: v3(-0.15, 4.55, 10.8), tgt: v3(-0.06, 0.58, 0.0) },
+          { t: 156.0, pos: v3(0.0,   4.70, 10.9), tgt: v3(0.0, 0.50, 0.0) },
+          { t: 172.0, pos: v3(-0.10, 4.75, 10.9), tgt: v3(-0.04, 0.48, 0.0) },
+          { t: 188.0, pos: v3(0.0,   4.70, 10.8), tgt: v3(0.0, 0.52, 0.0) },
+          { t: 202.0, pos: v3(0.0,   4.70, 11.0), tgt: v3(0.0, 0.58, 0.0) },
+          { t: 213.0, pos: v3(0.0,   4.70, 11.0), tgt: v3(0.0, 0.58, 0.0) },
+          // Grand recap
+          { t: 216.0, pos: v3(0.0,   4.80, 11.2), tgt: v3(0.0, 0.52, 0.0) },
+          { t: 221.0, pos: v3(0.0,   4.95, 11.5), tgt: v3(0.0, 0.50, 0.0) },
+          { t: 226.0, pos: v3(0.0,   5.10, 11.8), tgt: v3(0.0, 0.48, 0.0) },
         ];
 
         let a = keys[0], b = keys[keys.length - 1];
@@ -1640,8 +1720,11 @@
 
         let caption = "";
         let cacheSlots = [];
+        let sharedBlocks = [];
+        let poolSummary = null;
         let generatedVisible = 0;
         let activeTokIdx = -1;
+        const isAct2 = t >= 108 && t < 214;
 
         if (t >= 64) generatedVisible = 1;
         if (t >= 97) generatedVisible = 2;
@@ -1669,14 +1752,20 @@
         if (memFirst) { drawMemPlat(); drawCompPlat(); } else { drawCompPlat(); drawMemPlat(); }
 
         // Connecting energy bridge rails between GPU memory & GPU compute
-        // Lights up vividly as WRITE (emerald) or READ K (blue) or READ V (pink) in Step 8!
+        // Lights up vividly as WRITE (emerald), READ K (blue), READ V (pink), or SHIP KV (cyan)!
         let bridgeColor = null;
-        let bridgeDir = 0; // -1 = mem<-comp (WRITE), +1 = mem->comp (READ)
+        let bridgeDir = 0; // -1 = mem<-comp (WRITE), +1 = mem->comp (READ / SHIP)
         if (step.id === "loop") {
           const ltB = t >= 98 ? t - 98 : t - 88;
           if (ltB >= 3.5 && ltB < 5.3) { bridgeColor = pal.bridgeWrite; bridgeDir = -1; }
           else if (ltB >= 5.3 && ltB < 7.1) { bridgeColor = pal.bridgeReadK; bridgeDir = 1; }
           else if (ltB >= 7.1 && ltB < 8.7) { bridgeColor = pal.bridgeReadV; bridgeDir = 1; }
+        } else if (step.id === "prefill" && t >= 113.2) {
+          bridgeColor = pal.bridgeReadK;
+          bridgeDir = 1;
+        } else if (step.id === "disagg" && t >= 204.2 && t < 209.2) {
+          bridgeColor = pal.bridgeWrite;
+          bridgeDir = 1;
         }
         if (phone) {
           for (const bx of [-0.7, 0.0, 0.7]) {
@@ -1727,8 +1816,10 @@
         const cbp = cam.project(compBadgeWorld);
         lblMgr.add({
           id: "zone_mem",
-          text: phone ? "GPU memory" : "GPU memory  ·  weights" + (t >= 76 ? " + KV cache" : ""),
-          x: phone ? Math.max(58, mbp.x) : mbp.x,
+          text: step.id === "disagg"
+            ? (phone ? "GPU 1 · Prefill" : "GPU 1 · Prefill (GPU memory + compute)")
+            : (phone ? "GPU memory" : "GPU memory  ·  weights" + (t >= 76 ? " + KV cache" : "")),
+          x: phone ? Math.max(66, mbp.x) : mbp.x,
           y: phone ? mbp.y - 12 : mbp.y + 18,
           size: phone ? 13 : 14,
           weight: 700,
@@ -1741,8 +1832,10 @@
         });
         lblMgr.add({
           id: "zone_comp",
-          text: phone ? "GPU compute" : "GPU compute  ·  maths happens here",
-          x: phone ? Math.max(62, cbp.x) : cbp.x,
+          text: step.id === "disagg"
+            ? (phone ? "GPU 2 · Decode" : "GPU 2 · Decode (GPU compute + memory)")
+            : (phone ? "GPU compute" : "GPU compute  ·  maths happens here"),
+          x: phone ? Math.max(68, cbp.x) : cbp.x,
           y: phone ? cbp.y + 18 : cbp.y + 18,
           size: phone ? 13 : 14,
           weight: 700,
@@ -1754,10 +1847,16 @@
           fixed: true,
         });
 
+        // Target center in GPU compute for multiplication equation (outside !isAct2 block scope!)
+        const eqCenter = phone
+          ? { cx: 0.0, cz: 2.05, y: ws.comp.topY + 0.56 }
+          : { cx: 3.15, cz: -0.25, y: ws.comp.topY + 0.72 };
+
         // -------------------------------------------------------------
-        // B. GPU MEMORY: TOKEN TABLE + WEIGHT GRIDS (smoothly rearrange at t=76!)
+        // B. GPU MEMORY: TOKEN TABLE + WEIGHT GRIDS (Act I & Recap only)
         // -------------------------------------------------------------
         const shelfU = easeSine(prog(t, 75.5, 78.0));
+        if (!isAct2) {
         const tblHome = {
           cx: lerp(ws.tableBig.cx, ws.tableSmall.cx, shelfU),
           cz: lerp(ws.tableBig.cz, ws.tableSmall.cz, shelfU),
@@ -1803,11 +1902,6 @@
           // Q: in 32.5->33.7, hold, out 34.7->35.9
           wFly.W_Q = clamp(easeSine(prog(t, 32.5, 33.7)) - easeSine(prog(t, 34.7, 35.9)));
         }
-
-        // Target center in GPU compute for multiplication equation
-        const eqCenter = phone
-          ? { cx: 0.0, cz: 2.05, y: ws.comp.topY + 0.56 }
-          : { cx: 3.15, cz: -0.25, y: ws.comp.topY + 0.72 };
 
         for (const wName of ["W_Q", "W_K", "W_V"]) {
           const home = {
@@ -1886,13 +1980,13 @@
 
         // Fixed note behind weights on desktop
         if (!phone && step.id === "cache") {
-          const wp = cam.project(v3(-2.54, ws.mem.topY + 1.08, -1.35));
+          const wp = cam.project(v3(-2.54, ws.mem.topY + 0.85, -2.02));
           lblMgr.add({
             id: "weights_shared_lbl",
             text: "Weights: stored once, shared",
             x: wp.x,
-            y: Math.max(76, wp.y - 24),
-            size: 13,
+            y: Math.max(66, wp.y - 16),
+            size: 13.5,
             weight: 700,
             color: pal.inkMuted,
             pill: true,
@@ -1904,9 +1998,9 @@
         }
 
         // -------------------------------------------------------------
-        // C. KV CACHE 3D SHELF + PER-LAYER 3D STACK (Step 7 onward)
+        // C. KV CACHE 3D SHELF + PER-LAYER 3D STACK (Act I & Recap)
         // -------------------------------------------------------------
-        if (t >= 76) {
+        if (t >= 76 && !isAct2) {
           const sh = ws.shelf;
           const rise = easeOutCubic(prog(t, 76.0, 78.0));
           const showLayerStack = t >= 82 || step.id === "loop" || step.id === "payoff";
@@ -1944,14 +2038,16 @@
             });
           });
 
-          // Shelf header label anchored cleanly above back/front corner
-          const shTitleP = cam.project(v3(sh.cx, sh.topY + 0.26, sh.cz - sh.d * 0.5));
+          // Shelf header label anchored cleanly in open aisle BETWEEN back weights and front shelf!
+          const shTitleP = phone
+            ? cam.project(v3(sh.cx, sh.topY + 0.52, sh.cz - sh.d * 0.5 - 0.14))
+            : cam.project(v3(sh.cx, sh.topY + 0.12, -0.78));
           lblMgr.add({
             id: "kv_shelf_lbl",
-            text: phone ? "KV cache (Layer 1..32)" : (showLayerStack ? "KV cache shelf · Layer 1..32 stack (per request)" : "KV cache shelf · per request, grows"),
+            text: phone ? "KV cache · L1..32" : (showLayerStack ? "KV cache shelf · Layer 1..32 stack" : "KV cache shelf · per request, grows"),
             x: shTitleP.x,
-            y: phone ? shTitleP.y - 11 : shTitleP.y - 16,
-            size: 13,
+            y: phone ? shTitleP.y - 6 : shTitleP.y,
+            size: 13.5,
             weight: 700,
             color: pal.memText,
             pill: true,
@@ -1962,7 +2058,7 @@
             fixed: true,
           });
 
-          // 6 Slots inside the shelf holding solid standing K & V blocks (NEVER Q!)
+          // 6 Slots inside the shelf holding WIDE, chunky front-facing K & V blocks (NEVER Q!)
           const readKActive = step.id === "loop" && ((t >= 93.3 && t < 95.1) || (t >= 103.3 && t < 105.1));
           const readVActive = step.id === "loop" && ((t >= 95.1 && t < 96.7) || (t >= 105.1 && t < 106.7));
 
@@ -1979,31 +2075,31 @@
               ctx, cam, sc.x, sh.topY + 0.23 * rise, sc.z,
               sc.w, sc.d,
               justWritten ? pal.memRim : (filled ? hexRgba(pal.shelfRim, 0.72) : hexRgba(pal.inkSoft, 0.35)),
-              filled ? hexRgba(pal.shelfRim, 0.10) : null,
+              filled ? hexRgba(pal.shelfRim, 0.14) : null,
               rise,
               filled ? null : [4, 4]
             );
 
-            // Word label along front lip of slot
-            const wlP = cam.project(v3(sc.x, sh.topY + 0.24 * rise, sc.z + sc.d * 0.56));
-            if (rise > 0.6 && (!phone || i % 1 === 0)) {
+            // Word label prominently along the bright front vertical lip of the shelf (100% readable!)
+            const wlP = cam.project(v3(sc.x, sh.topY + 0.12 * rise, sh.cz + sh.d * 0.5 + 0.05));
+            if (rise > 0.6) {
               ctx.save();
-              ctx.globalAlpha = rise * (filled ? 1 : 0.65);
-              ctx.font = `700 13px 'JetBrains Mono', ui-monospace, monospace`;
-              ctx.fillStyle = filled ? pal.ink : pal.inkSoft;
+              ctx.globalAlpha = rise * (filled ? 1 : 0.75);
+              ctx.font = `700 ${phone ? 13 : 13.5}px 'JetBrains Mono', ui-monospace, monospace`;
+              ctx.fillStyle = filled ? pal.memText : pal.inkSoft;
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
-              ctx.fillText(tok, wlP.x, wlP.y + (phone ? 1 : 2));
+              ctx.fillText(tok, wlP.x, wlP.y + (phone ? 2 : 0));
               ctx.restore();
             }
 
             if (filled) {
-              const bw = (sc.w - 0.08) / 2;
-              const bh = phone ? 0.54 : 0.72;
-              const bd = sc.d * 0.66;
+              const bw = (sc.w - 0.06) / 2;
+              const bh = phone ? 0.44 : 0.56;
+              const bd = phone ? 0.36 : 0.46; // compact chunky tiles so K side NEVER hides V front!
               const ky = sh.topY + 0.22 * rise + bh / 2;
-              const kx = sc.x - bw / 2 - 0.025;
-              const vx = sc.x + bw / 2 + 0.025;
+              const kx = sc.x - bw / 2 - 0.018;
+              const vx = sc.x + bw / 2 + 0.018;
 
               pushItem(v3(kx, ky, sc.z), () => {
                 const bk = drawBox3D(ctx, cam, pal, {
@@ -2062,8 +2158,10 @@
           }
         }
 
+        } // end if (!isAct2) for Act I Token table + Weights
+
         // -------------------------------------------------------------
-        // D. TOP RIBBON (Formula in 5-9, 6-Step Loop Tracker in 8)
+        // D. TOP RIBBON (Formula in 5-8 & 16, 6-Step Loop in 8, Act II)
         // -------------------------------------------------------------
         const ribbonY = phone ? 22 : 28;
         if (step.id === "attention" || step.id === "waste" || step.id === "cache" || step.id === "payoff") {
@@ -2137,12 +2235,26 @@
             embed:  "Each word = 1 token · looked up in Token table as numbers x",
             qkv:    "q = x × W_Q   ·   k = x × W_K   ·   v = x × W_V",
             roles:  "What Q, K, and V are for — in plain words",
+            prefill:"Prefill fills all prompt columns at once · Decode adds 1 column per word",
+            size:   "bytes = tokens × layers × KV heads × head size × 2 × bytes per number",
+            budget: "Example 24 GiB card: Weights (16) + Working (2) + KV pool (6 GiB)",
+            paged:  "PagedAttention: 16-token blocks scattered anywhere · Block table maps them",
+            batch:  "Continuous batching: share the 12-block KV pool · preempt when full",
+            prefix: "Prefix caching: shared opening words point to the same physical blocks",
+            disagg: "Disaggregated serving: GPU 1 Prefill ships KV cache → GPU 2 Decode",
           };
           const pTitles = {
             places: "1 word = 1 token · \"The cat sat on\"",
             embed:  "Token table: word → vector x",
             qkv:    "q=x×W_Q · k=x×W_K · v=x×W_V",
             roles:  "Roles of Q, K, and V",
+            prefill:"Prefill vs Decode (cube tower)",
+            size:   "tok×L×KV×d×2×B = 128 KiB/tok",
+            budget: "Example 24 GiB: 16W + 2 + 6 KV",
+            paged:  "16-token paged blocks + table",
+            batch:  "Share pool · batch · preempt",
+            prefix: "Prefix reuse ≠ response cache",
+            disagg: "GPU 1 Prefill → GPU 2 Decode",
           };
           lblMgr.add({
             id: "top_ribbon_title",
@@ -2519,16 +2631,16 @@
           else caption = "(d) Multiply each V by its share and add up → output passes through the model and picks \"the\"!";
 
           const comp = ws.comp;
-          const qPos = v3(comp.cx - (phone ? 0.55 : 0.65), comp.topY + (phone ? 0.48 : 0.62), comp.cz - (phone ? 1.18 : 1.52));
+          const qPos = v3(comp.cx - (phone ? 0.65 : 0.72), comp.topY + (phone ? 0.56 : 0.72), comp.cz - (phone ? 1.25 : 1.66));
           pushItem(qPos, () => {
             const b = drawBox3D(ctx, cam, pal, {
               cx: qPos.x, cy: qPos.y, cz: qPos.z,
-              w: phone ? 1.85 : 2.05, h: phone ? 0.54 : 0.64, d: 0.64,
+              w: phone ? 1.85 : 2.10, h: phone ? 0.52 : 0.60, d: 0.56,
               face: pal.blocks.q,
               glow: 0.68,
               shadowY: comp.topY,
               text: `Q of on ${fmtVec(Q_VEC.on)}`,
-              textSize: 13.5,
+              textSize: 14,
             });
             if (b) {
               objects.push({
@@ -2544,13 +2656,13 @@
             }
           });
           if (sub >= 2) {
-            const sumP = cam.project(v3(comp.cx + (phone ? 1.25 : 1.38), qPos.y, qPos.z));
+            const sumP = cam.project(v3(comp.cx + (phone ? 1.32 : 1.48), qPos.y + 0.14, qPos.z));
             lblMgr.add({
               id: "s5_sum_100",
               text: phone ? "sum=100%" : "shares sum = 100%",
               x: sumP.x,
               y: sumP.y,
-              size: 13,
+              size: 13.5,
               weight: 700,
               color: pal.memText,
               pill: true,
@@ -2562,13 +2674,13 @@
 
           // 4 extruded 3D key towers rising smoothly to softmax heights!
           const xs = [-1.62, -0.54, 0.54, 1.62];
-          const kZ = comp.cz + (phone ? 0.14 : 0.22);
+          const kZ = comp.cz + (phone ? 0.08 : 0.08);
           for (let i = 0; i < 4; i++) {
             const tok = at.keys[i];
             const kx = comp.cx + xs[i];
             const uIn = easeOutCubic(prog(p, i * 0.25, i * 0.25 + 0.9));
             const shareU = sub >= 2 ? easeSine(prog(p, 7.6, 8.8)) : 0;
-            const towerH = lerp(0.54, 0.34 + at.shares[i] * (phone ? 1.48 : 1.82), shareU) * uIn;
+            const towerH = lerp(0.50, 0.30 + at.shares[i] * (phone ? 1.25 : 1.48), shareU) * uIn;
             const towerPos = v3(kx, comp.topY + towerH / 2, kZ);
             const isHero = tok === "sat" && sub >= 2;
             const face = sub >= 2 ? pal.blocks.v : pal.blocks.k;
@@ -2631,17 +2743,17 @@
           // Output block & next word "the"
           if (sub >= 3) {
             const outU = easeOutCubic(prog(p, 12.6, 14.0));
-            const op = v3(comp.cx, comp.topY + 0.36, comp.cz + (phone ? 1.28 : 1.56));
+            const op = v3(comp.cx, comp.topY + 0.24, comp.cz + (phone ? 1.42 : 1.78));
             pushItem(op, () => {
               const b = drawBox3D(ctx, cam, pal, {
                 cx: op.x, cy: op.y, cz: op.z,
-                w: phone ? 3.55 : 3.9, h: 0.62, d: 0.72,
+                w: phone ? 3.85 : 4.2, h: 0.46, d: 0.56,
                 face: pal.blocks.out,
                 alpha: outU,
                 glow: 0.80,
                 shadowY: comp.topY,
                 text: `output ${fmtVec(at.output)} → "the"`,
-                textSize: 13.5,
+                textSize: phone ? 14 : 16,
               });
               if (b) {
                 objects.push({
@@ -2788,29 +2900,30 @@
         if (step.id === "cache") {
           caption = "The KV cache is a named shelf inside GPU memory. Kept: K and V of every token, layer & head. Not kept: Q, x, scores.";
           const comp = ws.comp;
-          const keptZ = comp.cz - (phone ? 0.85 : 1.05);
-          const nkZ = comp.cz + (phone ? 0.72 : 0.75);
+          const keptZ = comp.cz - (phone ? 1.05 : 1.38);
+          const nkZ = comp.cz + (phone ? 0.25 : 0.16);
 
-          pushItem(v3(comp.cx, comp.topY + 0.48, keptZ), () => {
+          pushItem(v3(comp.cx, comp.topY + 0.42, keptZ), () => {
             drawBox3D(ctx, cam, pal, {
-              cx: comp.cx, cy: comp.topY + 0.48, cz: keptZ,
-              w: phone ? 4.2 : 4.1, h: 0.96, d: phone ? 1.1 : 1.25,
+              cx: comp.cx, cy: comp.topY + 0.42, cz: keptZ,
+              w: phone ? 4.35 : 4.3, h: 0.82, d: phone ? 0.90 : 0.96,
               face: { base: pal.shelfBody, rim: pal.shelfRim, ink: pal.ink, glow: pal.shelfRim },
               glow: 0.42,
               shadowY: comp.topY,
               text: phone ? "KEPT: K & V (all layers)" : "KEPT: K & V (every layer & head)",
               subText: "per request · grows · until done",
               textMono: false,
-              textSize: 13.5,
+              textSize: phone ? 14 : 16,
+              subSize: 13.5,
             });
           });
 
           const nkU = easeOut(prog(t, 78.8, 80.4));
           if (nkU > 0.04) {
-            pushItem(v3(comp.cx, comp.topY + 0.44, nkZ), () => {
+            pushItem(v3(comp.cx, comp.topY + 0.40, nkZ), () => {
               drawBox3D(ctx, cam, pal, {
-                cx: comp.cx, cy: comp.topY + 0.44, cz: nkZ,
-                w: phone ? 4.2 : 4.1, h: 0.88, d: phone ? 1.05 : 1.15,
+                cx: comp.cx, cy: comp.topY + 0.40, cz: nkZ,
+                w: phone ? 4.35 : 4.3, h: 0.78, d: phone ? 0.88 : 0.94,
                 face: pal.blocks.waste,
                 alpha: nkU,
                 glow: 0.34,
@@ -2818,22 +2931,23 @@
                 text: "not kept: Q, x, scores",
                 subText: "temporary — used once",
                 textMono: false,
-                textSize: 13.5,
+                textSize: phone ? 14 : 16,
+                subSize: 13.5,
               });
             });
 
-            // Temporary Q block sitting clearly in compute (NEVER in KV cache!)
-            const qFade = nkU * (1 - prog(t, 82.5, 86.0) * 0.42);
-            const qp = v3(comp.cx - 1.2, comp.topY + 0.34, comp.cz + (phone ? 1.50 : 1.65));
+            // Temporary Q block parked clearly on front apron (NEVER hides slab text, NEVER in cache!)
+            const qFade = nkU * (1 - prog(t, 82.5, 86.0) * 0.38);
+            const qp = v3(comp.cx, comp.topY + 0.24, comp.cz + (phone ? 1.48 : 1.72));
             pushItem(qp, () => {
               const b = drawBox3D(ctx, cam, pal, {
                 cx: qp.x, cy: qp.y, cz: qp.z,
-                w: 1.55, h: 0.48, d: 0.46,
+                w: 1.95, h: 0.44, d: 0.44,
                 face: pal.blocks.q,
                 alpha: qFade,
                 shadowY: comp.topY,
                 text: "Q (not kept)",
-                textSize: 13,
+                textSize: 14,
               });
               if (b) {
                 objects.push({
@@ -2882,7 +2996,7 @@
               text: "← WRITE",
               x: bridgePos.x,
               y: bridgePos.y,
-              size: 13.5,
+              size: 15,
               weight: 700,
               color: pal.bridgeWrite,
               pill: true,
@@ -2897,7 +3011,7 @@
               text: lt < 7.1 ? "READ K →" : "READ V →",
               x: bridgePos.x,
               y: bridgePos.y,
-              size: 13.5,
+              size: 15,
               weight: 700,
               color: lt < 7.1 ? pal.bridgeReadK : pal.bridgeReadV,
               pill: true,
@@ -2937,8 +3051,8 @@
             });
           }
 
-          // Step 1: word -> x
-          if (lt < 3.5) {
+          // Step 1: word -> x (cleanly yields when q, k, v appear at lt=1.6!)
+          if (lt < 1.65) {
             const u = easeSine(prog(lt, 0.0, 1.4));
             const src = v3(ws.tableSmall.cx, ws.mem.topY + 0.9, ws.tableSmall.cz);
             const dst = v3(comp.cx - 0.1, comp.topY + 0.45, comp.cz - 0.1);
@@ -3156,32 +3270,429 @@
           }
         }
 
-        // --- STEP 9: Payoff (3D counter towers + Llama-3.1-8B + FULL-LOOP End Card!) ---
+        // =============================================================
+        // ACT II: 3D CUBE TOWER & PRODUCTION SERVING (parts 9–15)
+        // =============================================================
+
+        // Helper: draw twin glowing 3D K/V cube towers (tokens × layers × heads)
+        function drawCubeTower(originX, originZ, topY, nCols, nLayers, nHeads, cellH, cellD, faceK, faceV, labelPrefix, glowBoost = 0) {
+          const colW = phone ? 0.42 : 0.44;
+          const gap = 0.06;
+          const totalW = nCols * colW + (nCols - 1) * gap;
+          const towerGap = phone ? 0.34 : 0.40;
+          const startX = originX - totalW / 2;
+          for (let h = nHeads - 1; h >= 0; h--) {
+            for (let l = 0; l < nLayers; l++) {
+              for (let c = 0; c < nCols; c++) {
+                const cx = startX + c * (colW + gap) + colW / 2;
+                const cy = topY + 0.08 + l * (cellH + 0.04) + cellH / 2;
+                const kz = originZ - towerGap - h * (cellD + 0.05);
+                const vz = originZ + towerGap + h * (cellD + 0.05);
+                const isLast = c === nCols - 1;
+                const gAmt = isLast ? Math.max(0.55, glowBoost) : glowBoost;
+                pushItem(v3(cx, cy, kz), () => {
+                  drawBox3D(ctx, cam, pal, {
+                    cx, cy, cz: kz, w: colW, h: cellH, d: cellD,
+                    face: faceK, glow: gAmt * 0.65, shadow: l === 0, shadowY: topY,
+                    rimAlpha: isLast ? 0.92 : 0.55, noSheen: true,
+                  });
+                });
+                pushItem(v3(cx, cy, vz), () => {
+                  drawBox3D(ctx, cam, pal, {
+                    cx, cy, cz: vz, w: colW, h: cellH, d: cellD,
+                    face: faceV, glow: gAmt * 0.65, shadow: l === 0, shadowY: topY,
+                    rimAlpha: isLast ? 0.92 : 0.55, noSheen: true,
+                  });
+                });
+              }
+            }
+          }
+          // Single representative object per tower for viewport & label audit
+          const towerH = nLayers * (cellH + 0.04);
+          const ktP = boxScreenBounds(cam, originX, topY + towerH / 2, originZ - towerGap - (nHeads - 1) * (cellD + 0.05) * 0.5, totalW, towerH, nHeads * (cellD + 0.05));
+          const vtP = boxScreenBounds(cam, originX, topY + towerH / 2, originZ + towerGap + (nHeads - 1) * (cellD + 0.05) * 0.5, totalW, towerH, nHeads * (cellD + 0.05));
+          objects.push({
+            id: `${labelPrefix}_tower_k`, kind: "k", label: `K tower (${nCols} tok × ${nLayers}L × ${nHeads}H)`,
+            place: "memory", inCache: true, x: stageLeft + ktP.x, y: stageTop + ktP.y, w: ktP.w, h: ktP.h,
+          });
+          objects.push({
+            id: `${labelPrefix}_tower_v`, kind: "v", label: `V tower (${nCols} tok × ${nLayers}L × ${nHeads}H)`,
+            place: "memory", inCache: true, x: stageLeft + vtP.x, y: stageTop + vtP.y, w: vtP.w, h: vtP.h,
+          });
+        }
+
+        // Helper: draw 12-block physical KV pool (4 cols × 3 rows with wide readable spacing!)
+        function poolBlockPos(idx) {
+          const col = idx % 4;
+          const row = Math.floor(idx / 4);
+          const mem = ws.mem;
+          const bw = phone ? 0.96 : 1.00;
+          const bd = phone ? 0.66 : 0.72;
+          const gx = phone ? 0.14 : 0.14;
+          const gz = phone ? 0.34 : 0.56;
+          const totW = 4 * bw + 3 * gx;
+          const totD = 3 * bd + 2 * gz;
+          return {
+            cx: mem.cx - totW / 2 + col * (bw + gx) + bw / 2,
+            cz: mem.cz - totD / 2 + row * (bd + gz) + bd / 2,
+            w: bw,
+            d: bd,
+          };
+        }
+
+        // --- ACT II · A (Step 9): Prefill & Decode on 3D Cube Tower ---
+        if (step.id === "prefill") {
+          const isDecode = t >= 113.2;
+          const nCols = isDecode
+            ? Math.min(7, 4 + Math.floor(prog(t, 113.6, 120.8) * 3.0 + 0.99))
+            : Math.min(4, Math.max(1, Math.round(easeOutCubic(prog(t, 108.2, 110.2)) * 4)));
+          caption = !isDecode
+            ? "Prefill fills the 3D KV cube tower (tokens × layers × heads) for all 4 prompt words at once."
+            : "Decode adds 1 column per new word — speed is limited by reading the whole cache every step.";
+
+          drawCubeTower(ws.mem.cx, ws.mem.cz, ws.mem.topY, nCols, 4, 2, phone ? 0.24 : 0.28, phone ? 0.26 : 0.30, pal.blocks.k, pal.blocks.v, "s9p", isDecode ? 0.45 : 0.72);
+
+          // Axis labels around cube tower
+          const axP = cam.project(v3(ws.mem.cx, ws.mem.topY + 1.65, ws.mem.cz));
+          lblMgr.add({
+            id: "s9p_axes",
+            text: phone ? "tokens × layers × heads" : "K (blue) & V (pink) cube towers · tokens × layers × heads",
+            x: axP.x, y: Math.max(58, axP.y - 12), size: 13, weight: 700,
+            color: pal.memText, pill: true, bg: pal.pillBg, border: pal.shelfRim, priority: 10, fixed: true,
+          });
+
+          // Phase monolith on GPU compute (bold readable text!)
+          const cp = v3(ws.comp.cx, ws.comp.topY + 0.54, ws.comp.cz);
+          pushItem(cp, () => {
+            const b = drawBox3D(ctx, cam, pal, {
+              cx: cp.x, cy: cp.y, cz: cp.z,
+              w: phone ? 4.1 : 4.2, h: 1.02, d: 1.15,
+              face: isDecode ? pal.blocks.k : pal.blocks.out,
+              glow: 0.65, shadowY: ws.comp.topY,
+              text: isDecode ? "DECODE: 1 word / step" : "PREFILL: 4 tokens at once",
+              subText: isDecode ? "limited by reading cache" : "parallel matrix maths",
+              textMono: false, textSize: phone ? 16 : 18.5, subSize: phone ? 13.5 : 14.5,
+            });
+            if (b) objects.push({ id: "s9p_phase", kind: "score", label: isDecode ? "Decode phase" : "Prefill phase", place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+          });
+
+          if (isDecode) {
+            const bp = cam.project(v3(0, phone ? 0.90 : 2.15, 0));
+            lblMgr.add({ id: "s9p_read_lbl", text: "READ cache →", x: bp.x, y: bp.y, size: 13, weight: 700, color: pal.bridgeReadK, pill: true, bg: pal.pillBg, border: pal.bridgeReadK, priority: 12, fixed: true });
+          }
+        }
+
+        // --- ACT II · B (Step 10): Size formula, GQA 4×, FP8 2×, TurboQuant ---
+        if (step.id === "size") {
+          const st = t - 122;
+          const phase = st < 5.5 ? 0 : (st < 10.5 ? 1 : (st < 15.0 ? 2 : 3));
+          if (phase === 0) caption = `Llama-3.1-8B BF16: 32 layers × 8 KV heads × 128 × 2 (K&V) × 2 B = ${SIZE_CALC.gqaBf16Kib} KiB/token.`;
+          else if (phase === 1) caption = `GQA: instead of every head having its own K and V (${SIZE_CALC.mhaKib} KiB), 32 query heads share ${SIZE_CALC.kvHeadsGqa} KV heads → ${SIZE_CALC.gqaRatio}× smaller (${SIZE_CALC.gqaBf16Kib} KiB/token).`;
+          else if (phase === 2) caption = `FP8 lever: 8-bit (1 B) halves 16-bit BF16 (2 B): ${SIZE_CALC.gqaBf16Kib} → ${SIZE_CALC.gqaFp8Kib} KiB/token.`;
+          else caption = "Keys can be compressed further by methods such as TurboQuant (fewer bits per number).";
+
+          const nHeadsVis = phase === 0 ? 2 : (phase === 1 ? (st < 7.2 ? 3 : 2) : 2);
+          const cellHVis = phase >= 2 ? (phone ? 0.16 : 0.19) : (phone ? 0.26 : 0.30);
+          drawCubeTower(ws.mem.cx, ws.mem.cz, ws.mem.topY, 5, 4, nHeadsVis, cellHVis, 0.24, pal.blocks.k, pal.blocks.v, "s10", phase === 3 ? 0.78 : 0.40);
+
+          const noteTxt = phase === 3
+            ? "K tower: further compression (e.g. TurboQuant)"
+            : (phase === 2 ? `FP8 (1 B): ${SIZE_CALC.gqaFp8Kib} KiB/token` : (phase === 1 ? `GQA: 32 Q heads share 8 KV → 4× smaller` : `BF16: ${SIZE_CALC.gqaBf16Kib} KiB/token`));
+          const np = cam.project(v3(ws.mem.cx, ws.mem.topY + 1.65, ws.mem.cz));
+          lblMgr.add({ id: "s10_note", text: phone ? (phase === 3 ? "TurboQuant on keys" : noteTxt.split("·")[0]) : noteTxt, x: np.x, y: Math.max(58, np.y - 10), size: 13.5, weight: 700, color: pal.memText, pill: true, bg: pal.pillBg, border: pal.shelfRim, priority: 10, fixed: true });
+
+          // 3 comparison towers on GPU compute: plain words (every head has its own K & V | GQA | FP8)
+          const bars = [
+            { id: "mha", lbl: "32 KV", val: `${SIZE_CALC.mhaKib}`, h: 2.05, face: pal.blocks.waste, active: phase === 1 },
+            { id: "gqa", lbl: "8 KV",  val: `${SIZE_CALC.gqaBf16Kib}`, h: 2.05 * (SIZE_CALC.gqaBf16Kib / SIZE_CALC.mhaKib) + 0.40, face: pal.blocks.k, active: phase === 0 || phase === 1 },
+            { id: "fp8", lbl: "FP8",   val: `${SIZE_CALC.gqaFp8Kib}`, h: 2.05 * (SIZE_CALC.gqaFp8Kib / SIZE_CALC.mhaKib) + 0.32, face: pal.blocks.out, active: phase >= 2 },
+          ];
+          bars.forEach((br, idx) => {
+            const bx = ws.comp.cx + (idx - 1) * 1.48;
+            pushItem(v3(bx, ws.comp.topY + br.h / 2, ws.comp.cz), () => {
+              const b = drawBox3D(ctx, cam, pal, {
+                cx: bx, cy: ws.comp.topY + br.h / 2, cz: ws.comp.cz,
+                w: 1.18, h: br.h, d: 0.90,
+                face: br.face, glow: br.active ? 0.72 : 0.16, shadowY: ws.comp.topY,
+                text: br.lbl, subText: `${br.val} KiB`, textSize: 15, subSize: 14,
+              });
+              if (b) objects.push({ id: `s10_bar_${br.id}`, kind: "score", label: `${br.lbl} ${br.val} KiB/token`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+            });
+          });
+        }
+
+        // --- ACT II · C (Step 11): Example 24 GiB GPU Memory Budget ---
+        if (step.id === "budget") {
+          caption = `Example for a ${BUDGET.totalGib} GiB GPU card (not a fixed rule): the engine reserves Weights (${BUDGET.weightsGib}), Working space (${BUDGET.workspaceGib}), and KV pool (${BUDGET.kvPoolGib} GiB ≈ ${BUDGET.maxTokensBf16.toLocaleString("en-US")} tokens).`;
+          const mem = ws.mem;
+          const slices = [
+            { id: "w",  lbl: "Weights",  gib: BUDGET.weightsGib,   frac: 0.56, face: pal.blocks.w,   d: phone ? 1.9 : 2.3 },
+            { id: "wk", lbl: "Work",     gib: BUDGET.workspaceGib, frac: 0.16, face: pal.blocks.q,   d: phone ? 1.9 : 2.3 },
+            { id: "kv", lbl: "KV pool",  gib: BUDGET.kvPoolGib,    frac: 0.28, face: pal.blocks.out, d: phone ? 1.9 : 2.3 },
+          ];
+          const usableW = mem.w - 0.76;
+          let cursor = mem.cx - usableW / 2;
+          const cutU = easeSine(prog(t, 140.4, 142.8));
+          slices.forEach((sl, idx) => {
+            const sw = usableW * sl.frac;
+            const gapOff = (idx - 1) * 0.20 * cutU;
+            const sx = cursor + sw / 2 + gapOff;
+            cursor += sw;
+            const sh = sl.id === "kv" ? 1.24 : (sl.id === "w" ? 1.10 : 0.90);
+            pushItem(v3(sx, mem.topY + sh / 2, mem.cz), () => {
+              const b = drawBox3D(ctx, cam, pal, {
+                cx: sx, cy: mem.topY + sh / 2, cz: mem.cz,
+                w: Math.max(0.66, sw - 0.06 * cutU), h: sh, d: sl.d,
+                face: sl.face, glow: sl.id === "kv" ? 0.68 : 0.22, shadowY: mem.topY,
+                text: sl.lbl,
+                subText: `${sl.gib} GiB`, textSize: phone ? 13.5 : 15.5, subSize: 13.5,
+              });
+              if (b) objects.push({ id: `s11_${sl.id}`, kind: sl.id === "kv" ? "v" : "table", label: `${sl.lbl} ${sl.gib} GiB`, place: "memory", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+            });
+          });
+
+          // Summary slab on GPU compute (bold readable text!)
+          const cp = v3(ws.comp.cx, ws.comp.topY + 0.56, ws.comp.cz);
+          pushItem(cp, () => {
+            const b = drawBox3D(ctx, cam, pal, {
+              cx: cp.x, cy: cp.y, cz: cp.z,
+              w: phone ? 4.3 : 4.25, h: 1.08, d: 1.35,
+              face: pal.blocks.card, glow: 0.45, shadowY: ws.comp.topY,
+              text: `Example: ${BUDGET.totalGib} GiB card`,
+              subText: `${BUDGET.weightsGib} + ${BUDGET.workspaceGib} + ${BUDGET.kvPoolGib} ≈ ${BUDGET.maxTokensBf16.toLocaleString("en-US")} tok`,
+              textSize: phone ? 15.5 : 18, subSize: phone ? 13.5 : 15,
+            });
+            if (b) objects.push({ id: "s11_sum", kind: "score", label: `Budget ${BUDGET.totalGib} GiB example`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+          });
+        }
+
+        // --- ACT II · D (Step 12): Paged 16-token blocks + Block Table ---
+        if (step.id === "paged") {
+          const st = t - 154;
+          const nTaken = st < 3.0 ? 1 : (st < 6.5 ? 2 : 3);
+          const taken = PAGED.reqBlocks.slice(0, nTaken);
+          poolSummary = { totalBlocks: PAGED.totalBlocks, usedBlocks: nTaken, freeBlocks: PAGED.totalBlocks - nTaken };
+          caption = `KV pool is cut into ${PAGED.totalBlocks} blocks of ${PAGED.blockSize} tokens. ${PAGED.reqTokens} tokens take ${PAGED.blocksNeeded} blocks (${PAGED.reqBlocks.join(", ")}) via the Block table — no gaps wasted.`;
+
+          for (let i = 0; i < PAGED.totalBlocks; i++) {
+            const bp = poolBlockPos(i);
+            const isMine = taken.includes(i);
+            const isPartial = i === 9 && nTaken === 3;
+            pushItem(v3(bp.cx, ws.mem.topY + 0.30, bp.cz), () => {
+              const b = drawBox3D(ctx, cam, pal, {
+                cx: bp.cx, cy: ws.mem.topY + (isMine ? 0.36 : 0.18), cz: bp.cz,
+                w: bp.w, h: isMine ? 0.72 : 0.36, d: bp.d,
+                face: isMine ? pal.blocks.q : pal.blocks.card,
+                alpha: isMine ? 1 : 0.65,
+                glow: isMine ? 0.72 : 0.08,
+                shadowY: ws.mem.topY,
+                text: isPartial ? (phone ? "6/16" : `#${i} (6/16)`) : `#${i}`,
+                textSize: 13,
+              });
+              if (b && isMine) objects.push({ id: `s12_blk_${i}`, kind: "k", label: `Block #${i} (16 tok)`, place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+            });
+            if (isMine) {
+              const tblSrc = v3(ws.comp.cx - 1.2, ws.comp.topY + 0.75, ws.comp.cz - 0.5 + taken.indexOf(i) * 0.55);
+              const dst = v3(bp.cx, ws.mem.topY + 0.76, bp.cz);
+              drawArc3D(ctx, cam, tblSrc, v3(0, 2.05, lerp(tblSrc.z, dst.z, 0.5)), dst, pal.blocks.q.glow, 2.1, 0.72, { glow: true, dark: pal.dark });
+            }
+          }
+
+          // Block table monolith on GPU compute (BIG readable text!)
+          const tp = v3(ws.comp.cx, ws.comp.topY + 0.54, ws.comp.cz);
+          pushItem(tp, () => {
+            const b = drawBox3D(ctx, cam, pal, {
+              cx: tp.x, cy: tp.y, cz: tp.z,
+              w: phone ? 4.3 : 4.25, h: 1.04, d: 1.25,
+              face: pal.blocks.card, glow: 0.50, shadowY: ws.comp.topY,
+              text: `Block table: [${taken.join(", ")}]`,
+              subText: `${nTaken}/${PAGED.totalBlocks} used · no gaps`,
+              textSize: phone ? 16 : 19, subSize: phone ? 14 : 15,
+            });
+            if (b) objects.push({ id: "s12_table", kind: "table", label: `Block table [${taken.join(", ")}]`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+          });
+          const btlP = cam.project(v3(ws.comp.cx, ws.comp.topY + 1.32, ws.comp.cz));
+          lblMgr.add({
+            id: "s12_table_pill",
+            text: `16 tokens/block · ${PAGED.reqTokens} tok → ${PAGED.blocksNeeded} blocks`,
+            x: btlP.x, y: Math.max(66, btlP.y - 8), size: 13.5, weight: 700,
+            color: pal.blocks.q.rim, pill: true, bg: pal.pillBg, border: pal.blocks.q.base, priority: 10, fixed: true,
+          });
+        }
+
+        // --- ACT II · E (Step 13): Continuous Batching & Preemption ---
+        if (step.id === "batch") {
+          const st = t - 170;
+          const pIdx = st < 4.5 ? 0 : (st < 9.0 ? 1 : (st < 12.2 ? 2 : 3));
+          const ph = BATCH_PHASES[pIdx];
+          poolSummary = { totalBlocks: PAGED.totalBlocks, usedBlocks: ph.used, freeBlocks: ph.free };
+          if (pIdx === 0) caption = `Three requests share the ${PAGED.totalBlocks}-block KV pool (${ph.used} used, ${ph.free} free).`;
+          else if (pIdx === 1) caption = `Continuous batching: A finishes (frees 4), waiting D joins (3) → ${ph.used}/${PAGED.totalBlocks} used.`;
+          else if (pIdx === 2) caption = `Pool hits FULL (${ph.used}/${PAGED.totalBlocks}) when E joins!`;
+          else caption = `Preemption: C (${BATCH_PHASES[2].requests.C.length} blocks) is pushed out and recomputed later → ${ph.used}/${PAGED.totalBlocks} used.`;
+
+          const ownerColor = { A: pal.blocks.q, B: pal.blocks.k, C: pal.blocks.v, D: pal.blocks.out, E: pal.blocks.waste };
+          const ownerOf = {};
+          for (const [req, blks] of Object.entries(ph.requests)) {
+            for (const bi of blks) ownerOf[bi] = req;
+          }
+          for (let i = 0; i < PAGED.totalBlocks; i++) {
+            const bp = poolBlockPos(i);
+            const ow = ownerOf[i];
+            pushItem(v3(bp.cx, ws.mem.topY + 0.30, bp.cz), () => {
+              const b = drawBox3D(ctx, cam, pal, {
+                cx: bp.cx, cy: ws.mem.topY + (ow ? 0.24 : 0.14), cz: bp.cz,
+                w: bp.w, h: ow ? 0.48 : 0.28, d: bp.d,
+                face: ow ? ownerColor[ow] : pal.blocks.card,
+                alpha: ow ? 1 : 0.48, glow: ow ? 0.48 : 0.04, shadowY: ws.mem.topY,
+                text: ow ? `${ow}` : "free", textSize: 14,
+              });
+              if (b && ow) objects.push({ id: `s13_blk_${i}`, kind: "k", label: `Block #${i} (${ow})`, place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+            });
+          }
+
+          const cp = v3(ws.comp.cx, ws.comp.topY + 0.54, ws.comp.cz);
+          pushItem(cp, () => {
+            const b = drawBox3D(ctx, cam, pal, {
+              cx: cp.x, cy: cp.y, cz: cp.z,
+              w: phone ? 4.3 : 4.25, h: 1.04, d: 1.25,
+              face: pIdx === 3 ? pal.blocks.waste : pal.blocks.card,
+              glow: 0.52, shadowY: ws.comp.topY,
+              text: pIdx === 3 ? "C preempted!" : (pIdx === 1 ? "Batch: A done → D joins" : `Pool: ${ph.used}/${PAGED.totalBlocks} used`),
+              subText: pIdx === 3 ? "recompute later · 3 free" : `${ph.free} free · total = ${PAGED.totalBlocks}`,
+              textSize: phone ? 16 : 19, subSize: phone ? 14 : 15,
+            });
+            if (b) objects.push({ id: "s13_status", kind: "score", label: `Pool ${ph.used}/${PAGED.totalBlocks}`, place: "compute", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+          });
+        }
+
+        // --- ACT II · F (Step 14): Prefix Caching (shared blocks ≠ response caching!) ---
+        if (step.id === "prefix") {
+          sharedBlocks = PREFIX.sharedBlocks.slice();
+          poolSummary = { totalBlocks: PAGED.totalBlocks, usedBlocks: PREFIX.physicalUsed, freeBlocks: PAGED.totalBlocks - PREFIX.physicalUsed };
+          caption = `Prefix caching: Requests A and B share physical blocks #0 & #1 (${PREFIX.physicalUsed} used, ${PREFIX.savedBlocks} saved). Unlike response caching, API prompt caching reuses KV blocks.`;
+
+          for (let i = 0; i < PAGED.totalBlocks; i++) {
+            const bp = poolBlockPos(i);
+            const isShared = PREFIX.sharedBlocks.includes(i);
+            const isA = PREFIX.reqAUnique.includes(i);
+            const isB = PREFIX.reqBUnique.includes(i);
+            const active = isShared || isA || isB;
+            pushItem(v3(bp.cx, ws.mem.topY + 0.30, bp.cz), () => {
+              const b = drawBox3D(ctx, cam, pal, {
+                cx: bp.cx, cy: ws.mem.topY + (active ? 0.38 : 0.14), cz: bp.cz,
+                w: bp.w, h: active ? 0.76 : 0.28, d: bp.d,
+                face: isShared ? pal.blocks.out : (isA ? pal.blocks.q : (isB ? pal.blocks.k : pal.blocks.card)),
+                alpha: active ? 1 : 0.42, glow: isShared ? 0.85 : (active ? 0.50 : 0.04), shadowY: ws.mem.topY,
+                text: isShared ? (phone ? `A·B` : `A+B #${i}`) : (isA ? `A #${i}` : (isB ? `B #${i}` : "")),
+                textSize: 13,
+              });
+              if (b && active) objects.push({ id: `s14_blk_${i}`, kind: "k", label: isShared ? `Shared block #${i}` : `Block #${i}`, place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+            });
+            if (isShared) {
+              drawArc3D(ctx, cam, v3(ws.comp.cx - 1.2, ws.comp.topY + 0.82, ws.comp.cz - 0.55), v3(0, 2.0, -0.7), v3(bp.cx, ws.mem.topY + 0.80, bp.cz), pal.blocks.q.glow, 2.0, 0.72, { glow: true, dark: pal.dark });
+              drawArc3D(ctx, cam, v3(ws.comp.cx - 1.2, ws.comp.topY + 0.35, ws.comp.cz + 0.55), v3(0, 1.5, 0.2), v3(bp.cx, ws.mem.topY + 0.80, bp.cz), pal.blocks.k.glow, 2.0, 0.72, { glow: true, dark: pal.dark });
+            }
+          }
+
+          // Two request cards side-by-side in compute — BOTH 100% readable!
+          const ra = v3(ws.comp.cx, ws.comp.topY + 0.88, ws.comp.cz - 0.82);
+          const rb2 = v3(ws.comp.cx, ws.comp.topY + 0.36, ws.comp.cz + 0.68);
+          pushItem(ra, () => {
+            drawBox3D(ctx, cam, pal, {
+              cx: ra.x, cy: ra.y, cz: ra.z, w: phone ? 4.15 : 4.05, h: 0.66, d: 0.78,
+              face: pal.blocks.q, glow: 0.45, shadowY: ws.comp.topY,
+              text: `Req A: [${PREFIX.reqABlocks.join(", ")}]`, textSize: phone ? 15 : 17.5,
+            });
+          });
+          pushItem(rb2, () => {
+            drawBox3D(ctx, cam, pal, {
+              cx: rb2.x, cy: rb2.y, cz: rb2.z, w: phone ? 4.15 : 4.05, h: 0.66, d: 0.78,
+              face: pal.blocks.k, glow: 0.45, shadowY: ws.comp.topY,
+              text: `Req B: [${PREFIX.reqBBlocks.join(", ")}]`, textSize: phone ? 15 : 17.5,
+            });
+          });
+          const diffP = cam.project(v3(ws.comp.cx, ws.comp.topY + 0.08, ws.comp.cz + 1.48));
+          lblMgr.add({
+            id: "s14_diff",
+            text: phone ? "≠ response cache · prompt caching" : `${PREFIX.physicalUsed} blocks (${PREFIX.savedBlocks} saved) · ≠ response caching · API prompt caching`,
+            x: diffP.x, y: Math.min(ch - 22, diffP.y + 12), size: 13, weight: 700,
+            color: pal.memText, pill: true, bg: pal.pillBg, border: pal.shelfRim, priority: 10, fixed: true,
+          });
+        }
+
+        // --- ACT II · G (Step 15): Two GPUs — Disaggregated Prefill & Decode ---
+        if (step.id === "disagg") {
+          const st = t - 200;
+          const shipU = easeSine(prog(st, 4.2, 8.6));
+          const decCols = st >= 9.0 ? Math.min(6, 4 + Math.floor(prog(st, 9.0, 13.2) * 2.0 + 0.99)) : (shipU >= 0.95 ? 4 : 0);
+          caption = st < 4.2
+            ? "GPU 1 runs prefill on the prompt in parallel and builds the KV cache."
+            : (st < 9.0 ? "GPU 1 ships the KV cache over the link to GPU 2 — no contention!" : "GPU 2 runs decode word-by-word using the received cache while GPU 1 serves the next prompt.");
+
+          // GPU 1 cube tower (Prefill)
+          drawCubeTower(ws.mem.cx, ws.mem.cz, ws.mem.topY, 4, 3, 2, 0.24, 0.24, pal.blocks.k, pal.blocks.v, "s15_g1", st < 4.4 ? 0.72 : 0.24);
+          // GPU 2 cube tower (Decode)
+          if (decCols > 0) {
+            drawCubeTower(ws.comp.cx, ws.comp.cz, ws.comp.topY, decCols, 3, 2, 0.24, 0.24, pal.blocks.out, pal.blocks.v, "s15_g2", 0.62);
+          } else {
+            const pEmpty = v3(ws.comp.cx, ws.comp.topY + 0.42, ws.comp.cz);
+            pushItem(pEmpty, () => {
+              drawBox3D(ctx, cam, pal, {
+                cx: pEmpty.x, cy: pEmpty.y, cz: pEmpty.z, w: 3.4, h: 0.72, d: 1.4,
+                face: pal.blocks.card, alpha: 0.7, shadowY: ws.comp.topY,
+                text: "Waiting for KV cache…", textSize: 13,
+              });
+            });
+          }
+
+          // Flying KV shipment across bridge!
+          if (st >= 4.2 && st < 9.0) {
+            const src = v3(ws.mem.cx + 1.0, ws.mem.topY + 1.05, ws.mem.cz);
+            const dst = v3(ws.comp.cx - 0.6, ws.comp.topY + 1.05, ws.comp.cz);
+            const mid = v3(0, 2.55, 0);
+            const cur = bezier3(src, mid, dst, shipU);
+            pushItem(cur, () => {
+              drawArc3D(ctx, cam, src, mid, dst, pal.bridgeWrite, 2.6, 0.80, { glow: true, dark: pal.dark });
+              drawTrail3D(ctx, cam, src, mid, dst, shipU, pal.bridgeWrite, pal.dark, 0.34);
+              const b = drawBox3D(ctx, cam, pal, {
+                cx: cur.x, cy: cur.y, cz: cur.z, w: 1.45, h: 0.74, d: 0.72,
+                face: pal.blocks.out, glow: 0.88, shadowY: ws.floorY,
+                text: "KV cache", textSize: 13,
+              });
+              if (b) objects.push({ id: "s15_ship_kv", kind: "v", label: "Shipped KV cache", place: shipU >= 0.96 ? "compute" : "moving", x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+            });
+            const bp = cam.project(v3(0, phone ? 0.92 : 2.35, 0));
+            lblMgr.add({ id: "s15_ship_lbl", text: "SHIP KV →", x: bp.x, y: bp.y, size: 13.5, weight: 700, color: pal.bridgeWrite, pill: true, bg: pal.pillBg, border: pal.bridgeWrite, priority: 12, fixed: true });
+          }
+        }
+
+        // --- STEP 16: Payoff (3D counter towers + Llama-3.1-8B + FULL-LOOP End Card!) ---
         if (step.id === "payoff") {
-          const endCard = t >= 115.2;
+          const endCard = t >= 220.0;
           if (endCard) caption = "The KV cache trades memory for speed: compute each token's K and V once, read them every step after.";
-          else if (t < 111.8) caption = `On this example: ${COUNTS.withoutCache} k/v pairs without cache vs ${COUNTS.withCache} with cache (${COUNTS.saved} saved).`;
+          else if (t < 217.2) caption = `On this example: ${COUNTS.withoutCache} k/v pairs without cache vs ${COUNTS.withCache} with cache (${COUNTS.saved} saved).`;
           else caption = `Llama-3.1-8B: ${LLAMA.layers} layers × ${LLAMA.kvHeads} heads × ${LLAMA.headDim} × 2 B × 2 = ${LLAMA.kibPerToken} KiB/token → ${LLAMA.mibFor1000} MiB per 1,000 tokens.`;
 
           const comp = ws.comp;
-          const growU = easeOutCubic(prog(t, 108.2, 110.2));
-          const hNo = 2.05 * growU;
-          const hYes = (2.05 * (COUNTS.withCache / COUNTS.withoutCache)) * growU;
-          const txNo = comp.cx - 1.10;
-          const txYes = comp.cx + 1.10;
-          const tz = comp.cz - (phone ? 0.55 : 0.72);
+          const growU = easeOutCubic(prog(t, 214.2, 216.2));
+          const hNo = 2.25 * growU;
+          const hYes = (2.25 * (COUNTS.withCache / COUNTS.withoutCache)) * growU + 0.25 * growU;
+          const txNo = comp.cx - 1.15;
+          const txYes = comp.cx + 1.15;
+          const tz = comp.cz - (phone ? 0.90 : 1.25);
 
           pushItem(v3(txNo, comp.topY + hNo / 2, tz), () => {
             const b = drawBox3D(ctx, cam, pal, {
               cx: txNo, cy: comp.topY + Math.max(0.24, hNo) / 2, cz: tz,
-              w: 1.55, h: Math.max(0.24, hNo), d: 0.90,
+              w: 1.65, h: Math.max(0.24, hNo), d: 0.82,
               face: pal.blocks.waste,
               glow: 0.38,
               shadowY: comp.topY,
               text: "No cache",
               subText: `${COUNTS.withoutCache}`,
-              textSize: 13,
-              subSize: 18,
+              textSize: 14,
+              subSize: 21,
             });
             if (b) {
               objects.push({
@@ -3199,14 +3710,14 @@
           pushItem(v3(txYes, comp.topY + hYes / 2, tz), () => {
             const b = drawBox3D(ctx, cam, pal, {
               cx: txYes, cy: comp.topY + Math.max(0.24, hYes) / 2, cz: tz,
-              w: 1.55, h: Math.max(0.24, hYes), d: 0.90,
+              w: 1.65, h: Math.max(0.24, hYes), d: 0.82,
               face: pal.blocks.out,
               glow: 0.72,
               shadowY: comp.topY,
               text: "Cached",
               subText: `${COUNTS.withCache}`,
-              textSize: 13,
-              subSize: 18,
+              textSize: 14,
+              subSize: 21,
             });
             if (b) {
               objects.push({
@@ -3222,19 +3733,19 @@
             }
           });
 
-          // Llama-3.1-8B 3D slab card in front of counter towers
-          const lp = v3(comp.cx, comp.topY + 0.42, comp.cz + (phone ? 0.98 : 1.08));
+          // Llama-3.1-8B 3D slab card low in front so BOTH counter towers shine!
+          const lp = v3(comp.cx, comp.topY + 0.30, comp.cz + (phone ? 1.15 : 1.48));
           pushItem(lp, () => {
             drawBox3D(ctx, cam, pal, {
               cx: lp.x, cy: lp.y, cz: lp.z,
-              w: phone ? 4.35 : 4.2, h: 0.76, d: 0.92,
+              w: phone ? 4.35 : 4.3, h: 0.58, d: 0.76,
               face: pal.blocks.card,
               glow: 0.42,
               shadowY: comp.topY,
               text: `Llama-3.1-8B: ${LLAMA.kibPerToken} KiB/token`,
               subText: `${LLAMA.sampleTokens} tokens ≈ ${LLAMA.mibFor1000} MiB`,
-              textSize: 13,
-              subSize: 13,
+              textSize: phone ? 13.5 : 15,
+              subSize: phone ? 13 : 14,
             });
           });
           if (!phone) {
@@ -3257,7 +3768,7 @@
 
           // End card: glowing full-loop circuit uniting BOTH 3D platforms into one big picture!
           if (endCard) {
-            const eu = easeSine(prog(t, 115.2, 116.8));
+            const eu = easeSine(prog(t, 220.0, 221.8));
             const mW = v3(ws.wSmall.W_V.cx, ws.mem.topY + 1.05, ws.wSmall.W_V.cz);
             const cTop = v3(comp.cx - 0.6, comp.topY + 2.25, comp.cz - 0.4);
             const mShelf = v3(ws.shelf.cx + 1.2, ws.shelf.topY + 0.95, ws.shelf.cz);
@@ -3329,6 +3840,8 @@
           labelBoxes,
           objects,
           cacheSlots: cacheSlots.slice(),
+          sharedBlocks,
+          poolSummary,
           numbers: NUMBERS,
         };
       }
@@ -3430,6 +3943,8 @@
             labelBoxes: lastState.labelBoxes,
             objects: lastState.objects,
             cacheSlots: lastState.cacheSlots,
+            sharedBlocks: lastState.sharedBlocks || [],
+            poolSummary: lastState.poolSummary || null,
             numbers: lastState.numbers,
           };
         },
