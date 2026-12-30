@@ -2,6 +2,7 @@
   'use strict';
 
   var THEME_KEY = 'learn-theme';
+  var RAIL_KEY = 'learn-rail-collapsed';
   var LEGACY_KEYS = [
     'ml-scratchpad-theme',
     'mlsp-theme',
@@ -110,6 +111,26 @@
   var currentMode = readSavedTheme();
   applyTheme(currentMode, false);
 
+  function readSavedRailCollapsed() {
+    try {
+      return localStorage.getItem(RAIL_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function writeSavedRailCollapsed(collapsed) {
+    try {
+      localStorage.setItem(RAIL_KEY, collapsed ? '1' : '0');
+    } catch (e) {}
+  }
+
+  if (readSavedRailCollapsed()) {
+    document.documentElement.setAttribute('data-rail-collapsed', 'true');
+  } else {
+    document.documentElement.removeAttribute('data-rail-collapsed');
+  }
+
   if (mq && mq.addEventListener) {
     mq.addEventListener('change', function () {
       if (readSavedTheme() === 'system') {
@@ -143,6 +164,11 @@
     if (/\/concepts\//.test(path)) return 'concepts';
     if (/\/interview\//.test(path)) return 'interview';
     return '';
+  }
+
+  var _initialSec = currentSection();
+  if (_initialSec) {
+    document.documentElement.setAttribute('data-site-section', _initialSec);
   }
 
   function injectChrome() {
@@ -1303,13 +1329,165 @@
 
   initGlossaryPopups();
 
+  function detectLeftRail() {
+    var path = (location.pathname || '').replace(/\\/g, '/');
+    var isSystemDesign = /\/system-design\//.test(path) || !!document.querySelector('link[href*="ds.css"]');
+    var isTorchCompile = /\/torch-compile-cuda-graphs\//.test(path);
+    var wrapBp = isSystemDesign ? 1101 : (isTorchCompile ? 901 : (document.querySelector('.mob-nav') ? 1180 : 961));
+    var specs = [
+      { sel: '#home-sidebar', layout: '.home-layout', bp: 1200, kind: 'sidebar' },
+      { sel: '.cx-layout > .cx-rail', layout: '.cx-layout', bp: 901, kind: 'rail' },
+      { sel: '.lesson-layout > .rail', layout: '.lesson-layout', bp: 1051, kind: 'rail' },
+      { sel: '.shell > .rail', layout: '.shell', bp: 941, kind: 'rail' },
+      { sel: '.vmc-layout > aside.vmc-filters-panel', layout: '.vmc-layout', bp: 1024, kind: 'filters' },
+      { sel: '.layout > .rail', layout: '.layout', bp: 1180, kind: 'rail' },
+      { sel: '.wrap > nav.rail', layout: '.wrap', bp: wrapBp, kind: 'rail' }
+    ];
+    for (var i = 0; i < specs.length; i++) {
+      var sp = specs[i];
+      var rail = document.querySelector(sp.sel);
+      if (!rail) continue;
+      var layout = rail.closest(sp.layout) || rail.parentElement;
+      if (!layout) continue;
+      return { rail: rail, layout: layout, bp: sp.bp, kind: sp.kind };
+    }
+    return null;
+  }
+
+  function initRailCollapse() {
+    var found = detectLeftRail();
+    var root = document.documentElement;
+    if (!found) {
+      root.removeAttribute('data-rail-active');
+      return;
+    }
+
+    var rail = found.rail;
+    var layout = found.layout;
+    var bp = found.bp;
+    var noun = found.kind === 'filters' ? 'filters' : (found.kind === 'sidebar' ? 'sidebar' : 'sidebar');
+
+    if (!rail.id) {
+      rail.id = 'site-left-rail';
+    }
+    rail.setAttribute('data-site-rail-target', 'true');
+    layout.setAttribute('data-site-rail-layout', 'true');
+
+    var inner = document.querySelector('.site-bar-inner');
+    var toggleBtn = inner ? inner.querySelector('.site-rail-toggle') : null;
+    if (inner && !toggleBtn) {
+      toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'site-rail-toggle';
+      toggleBtn.setAttribute('aria-controls', rail.id);
+      toggleBtn.innerHTML =
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<rect x="3" y="4" width="18" height="16" rx="2"/>' +
+          '<line x1="9" y1="4" x2="9" y2="20"/>' +
+        '</svg>' +
+        '<span class="site-rail-toggle-label">Sidebar</span>';
+      var brand = inner.querySelector('.site-brand');
+      if (brand && brand.nextSibling) {
+        inner.insertBefore(toggleBtn, brand.nextSibling);
+      } else {
+        inner.appendChild(toggleBtn);
+      }
+    }
+
+    var mqRail = window.matchMedia ? window.matchMedia('(min-width: ' + bp + 'px)') : null;
+    var collapsed = readSavedRailCollapsed();
+
+    function notifyLayoutChange() {
+      try {
+        window.dispatchEvent(new CustomEvent('learn:rail', {
+          detail: { collapsed: collapsed, active: isDesktopActive() }
+        }));
+      } catch (e) {}
+      try {
+        window.dispatchEvent(new Event('resize'));
+      } catch (e) {}
+      if (window.requestAnimationFrame) {
+        window.requestAnimationFrame(function () {
+          try {
+            window.dispatchEvent(new Event('resize'));
+          } catch (e) {}
+        });
+      }
+    }
+
+    function isDesktopActive() {
+      return mqRail ? mqRail.matches : ((window.innerWidth || root.clientWidth || 0) >= bp);
+    }
+
+    function syncRailUi(fireEvent) {
+      var active = isDesktopActive();
+      if (active) {
+        root.setAttribute('data-rail-active', 'true');
+      } else {
+        root.removeAttribute('data-rail-active');
+      }
+      if (collapsed) {
+        root.setAttribute('data-rail-collapsed', 'true');
+      } else {
+        root.removeAttribute('data-rail-collapsed');
+      }
+      if (toggleBtn) {
+        var expanded = !collapsed;
+        toggleBtn.setAttribute('aria-expanded', String(expanded));
+        var actionLabel = (expanded ? 'Collapse ' : 'Expand ') + noun;
+        toggleBtn.setAttribute('aria-label', actionLabel);
+        toggleBtn.setAttribute('title', actionLabel);
+        var lbl = toggleBtn.querySelector('.site-rail-toggle-label');
+        if (lbl) lbl.textContent = expanded ? 'Hide' : 'Show';
+      }
+      if (fireEvent) notifyLayoutChange();
+    }
+
+    function setCollapsed(next) {
+      collapsed = !!next;
+      writeSavedRailCollapsed(collapsed);
+      syncRailUi(true);
+    }
+
+    if (toggleBtn && !toggleBtn.dataset.bound) {
+      toggleBtn.dataset.bound = '1';
+      toggleBtn.addEventListener('click', function () {
+        setCollapsed(!collapsed);
+      });
+    }
+
+    if (mqRail && mqRail.addEventListener) {
+      mqRail.addEventListener('change', function () {
+        syncRailUi(true);
+      });
+    } else {
+      window.addEventListener('resize', function () {
+        syncRailUi(false);
+      }, { passive: true });
+    }
+
+    window.LearnRail = {
+      isCollapsed: function () { return collapsed; },
+      isActive: isDesktopActive,
+      setCollapsed: setCollapsed,
+      toggle: function () { setCollapsed(!collapsed); }
+    };
+
+    syncRailUi(false);
+    if (collapsed && isDesktopActive()) {
+      notifyLayoutChange();
+    }
+  }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
       injectChrome();
+      initRailCollapse();
       initBlogEnhancements();
     });
   } else {
     injectChrome();
+    initRailCollapse();
     initBlogEnhancements();
   }
 })();

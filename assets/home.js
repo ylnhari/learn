@@ -1525,23 +1525,53 @@
       return [x1, y2, z2];
     }
 
+    const CAM_D = 2.5;
+    const TAN_SCALE = Math.sqrt(CAM_D * CAM_D - 1);
+
+    // Precompute normalized 3D & 2D bounds so nodes fill most of the panel without clipping
+    let maxNormPx = 0.25;
+    let maxNormPy = 0.25;
+    const yawSamples = 12;
+    const cpRest = Math.cos(0.28), spRest = Math.sin(0.28);
+    for (let s = 0; s < yawSamples; s++) {
+      const a = (s / yawSamples) * Math.PI * 2;
+      const cya = Math.cos(a), sya = Math.sin(a);
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const [rx, ry, rz] = rotatePoint(n.x3, n.y3, n.z3, cya, sya, cpRest, spRest);
+        const ps = TAN_SCALE / Math.max(0.7, CAM_D + rz);
+        maxNormPx = Math.max(maxNormPx, Math.abs(rx * ps));
+        maxNormPy = Math.max(maxNormPy, Math.abs(ry * ps));
+      }
+    }
+    let minX2 = Infinity, maxX2 = -Infinity, minY2 = Infinity, maxY2 = -Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (n.x2 < minX2) minX2 = n.x2;
+      if (n.x2 > maxX2) maxX2 = n.x2;
+      if (n.y2 < minY2) minY2 = n.y2;
+      if (n.y2 > maxY2) maxY2 = n.y2;
+    }
+    if (!isFinite(minX2)) { minX2 = -0.8; maxX2 = 0.8; minY2 = -0.7; maxY2 = 0.7; }
+    const midX2 = (minX2 + maxX2) * 0.5;
+    const midY2 = (minY2 + maxY2) * 0.5;
+    const spanX2 = Math.max(0.2, maxX2 - minX2);
+    const spanY2 = Math.max(0.2, maxY2 - minY2);
+
     function getViewportMetrics() {
-      const topPad = hudTopPad;
-      const botPad = 18;
-      const sidePad = 32;
+      const topPad = hudTopPad + 10;
+      const botPad = 24;
+      const sidePad = Math.max(44, Math.min(92, Math.round(width * 0.065)));
       const usableW = Math.max(180, width - sidePad * 2);
       const usableH = Math.max(120, height - topPad - botPad);
       const cx = width * 0.5;
       const cy = topPad + usableH * 0.5;
-      const baseFitY = usableH * 0.45;
-      const baseFitX = Math.min(usableW * 0.45, baseFitY * 2.65);
-      const fitY = baseFitY * zoom;
-      const fitX = baseFitX * zoom;
-      return { topPad, botPad, sidePad, usableW, usableH, cx, cy, fitX, fitY };
+      const fitX = ((usableW * 0.44) / Math.max(0.2, maxNormPx)) * zoom;
+      const fitY = ((usableH * 0.44) / Math.max(0.2, maxNormPy)) * zoom;
+      const scale2X = ((usableW * 0.88) / spanX2) * zoom;
+      const scale2Y = ((usableH * 0.86) / spanY2) * zoom;
+      return { topPad, botPad, sidePad, usableW, usableH, cx, cy, fitX, fitY, scale2X, scale2Y };
     }
-
-    const CAM_D = 2.5;
-    const TAN_SCALE = Math.sqrt(CAM_D * CAM_D - 1);
 
     function project(x3, y3, z3, x2, y2, cy, sy, cp, sp, mtr) {
       const [rx, ry, rz] = rotatePoint(x3, y3, z3, cy, sy, cp, sp);
@@ -1549,8 +1579,8 @@
       const p3x = mtr.cx + rx * mtr.fitX * pScale;
       const p3y = mtr.cy + ry * mtr.fitY * pScale;
 
-      const p2x = mtr.cx + x2 * mtr.usableW * 0.43;
-      const p2y = mtr.cy + y2 * mtr.usableH * 0.41;
+      const p2x = mtr.cx + (x2 - midX2) * mtr.scale2X;
+      const p2y = mtr.cy + (y2 - midY2) * mtr.scale2Y;
 
       const m = morph;
       return {
@@ -2030,6 +2060,7 @@
 
       pillSnapPending = false;
       ctx.restore();
+      return placed;
     }
 
     function render(dt) {
@@ -2176,7 +2207,57 @@
       }
 
       // Readable cluster pills placed outside their cluster, never colliding with dots or each other
-      placeClusterPills(mtr, cy, sy, cp, sp, dt);
+      const placedPills = placeClusterPills(mtr, cy, sy, cp, sp, dt) || [];
+
+      // Expose lightweight fit metrics for automated layout checks (R27)
+      let nMinX = Infinity, nMaxX = -Infinity, nMinY = Infinity, nMaxY = -Infinity;
+      let clippedNodes = 0;
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        if (activeFilterSet && !activeFilterSet.has(n.id)) continue;
+        const l = n.sx - n.sr, r = n.sx + n.sr, t = n.sy - n.sr, b = n.sy + n.sr;
+        if (l < nMinX) nMinX = l;
+        if (r > nMaxX) nMaxX = r;
+        if (t < nMinY) nMinY = t;
+        if (b > nMaxY) nMaxY = b;
+        if (l < -1 || r > width + 1 || t < -1 || b > height + 1) clippedNodes++;
+      }
+      let pMinX = nMinX, pMaxX = nMaxX, pMinY = nMinY, pMaxY = nMaxY;
+      let clippedPills = 0;
+      for (let i = 0; i < placedPills.length; i++) {
+        const p = placedPills[i];
+        if (p.x < pMinX) pMinX = p.x;
+        if (p.x + p.w > pMaxX) pMaxX = p.x + p.w;
+        if (p.y < pMinY) pMinY = p.y;
+        if (p.y + p.h > pMaxY) pMaxY = p.y + p.h;
+        if (p.x < -1 || p.x + p.w > width + 1 || p.y < -1 || p.y + p.h > height + 1) clippedPills++;
+      }
+      if (isFinite(nMinX) && width > 0 && height > 0) {
+        const usableH = Math.max(1, mtr.usableH);
+        const fillW = Math.max(0, (nMaxX - nMinX) / width);
+        const fillH = Math.max(0, (nMaxY - nMinY) / usableH);
+        const combinedFillW = Math.max(0, (pMaxX - pMinX) / width);
+        const combinedFillH = Math.max(0, (pMaxY - pMinY) / height);
+        const metrics = {
+          mode,
+          width,
+          height,
+          hudTopPad,
+          fillW: Number(fillW.toFixed(3)),
+          fillH: Number(fillH.toFixed(3)),
+          combinedFillW: Number(combinedFillW.toFixed(3)),
+          combinedFillH: Number(combinedFillH.toFixed(3)),
+          clippedNodes,
+          clippedPills,
+          nodeBounds: { minX: Math.round(nMinX), maxX: Math.round(nMaxX), minY: Math.round(nMinY), maxY: Math.round(nMaxY) },
+          pillBounds: { minX: Math.round(pMinX), maxX: Math.round(pMaxX), minY: Math.round(pMinY), maxY: Math.round(pMaxY) }
+        };
+        window.__kmapMetrics = metrics;
+        viewport.dataset.kmapMode = mode;
+        viewport.dataset.kmapFillW = String(metrics.fillW);
+        viewport.dataset.kmapFillH = String(metrics.fillH);
+        viewport.dataset.kmapClipped = String(clippedNodes + clippedPills);
+      }
     }
 
     function hitTest(clientX, clientY) {
@@ -2363,6 +2444,18 @@
     const ro = new ResizeObserver(resize);
     ro.observe(viewport);
     if (hudEl) ro.observe(hudEl);
+    const mainWrapEl = viewport.closest('.home-main-wrap');
+    if (mainWrapEl) ro.observe(mainWrapEl);
+
+    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('orientationchange', () => {
+      resize();
+      setTimeout(resize, 80);
+    }, { passive: true });
+    window.addEventListener('learn:rail', () => {
+      resize();
+      requestAnimationFrame(resize);
+    });
 
     if ('IntersectionObserver' in window) {
       const io = new IntersectionObserver((entries) => {

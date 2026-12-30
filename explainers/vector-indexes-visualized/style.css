@@ -43,10 +43,10 @@ button:hover:not(:disabled){border-color:var(--site-accent)}
 input[type=range]{width:100%;accent-color:var(--site-accent);min-height:28px;margin:0}
 
 h1,h2,h3{font-family:var(--site-f-display);line-height:1.16;letter-spacing:-.02em}
-h1{font-size:clamp(36px,5.6vw,68px);max-width:13ch;margin:14px 0 20px}
+h1{font-size:clamp(36px,5.6vw,68px);max-width:none;margin:14px 0 20px}
 h2{font-size:clamp(25px,3vw,36px);margin:8px 0 14px}
 h3{font-size:18px;margin:8px 0 12px}
-p{max-width:66ch;margin:12px 0}
+p{max-width:none;margin:12px 0}
 .muted,small{color:var(--site-muted)}
 small{font-size:12px}
 .eyebrow,.num,.mono,output,.badge{
@@ -102,7 +102,7 @@ small{font-size:12px}
 }
 
 main>header{padding:44px 0 22px}
-.lede{font-size:20px;line-height:1.5;max-width:54ch;font-weight:500}
+.lede{font-size:20px;line-height:1.5;max-width:none;font-weight:500}
 .hero-art{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:24px 0}
 .hero-card{
   padding:20px;
@@ -121,16 +121,39 @@ main>header{padding:44px 0 22px}
   margin:3px 0;
 }
 
-.flow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0}
+.flow{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;width:100%;margin:18px 0}
 .flow span{
+  flex:1 1 0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
   border:1px solid var(--site-line);
-  padding:7px 12px;
+  padding:8px 12px;
   border-radius:8px;
   background:var(--site-surface);
   font-size:14px;
 }
-@media(max-width:640px){.flow{flex-direction:column;align-items:stretch;gap:6px}.flow span{width:100%;text-align:center}.flow b{display:block;text-align:center;transform:rotate(90deg);line-height:1}}
-@media(min-width:1440px){main>header:has(>.flow){display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);column-gap:clamp(28px,3.2vw,48px);row-gap:8px;align-items:start}main>header:has(>.flow)>*{grid-column:1;min-width:0}main>header:has(>.flow) h1{max-width:none}main>header:has(>.flow)>:is(.eyebrow,.reset){justify-self:start;width:fit-content}main>header:has(>.flow)>.flow{grid-column:2;grid-row:1 / span 4;align-self:center;margin:0}main>header:has(>.flow)>:is(details,noscript){grid-column:1 / -1}}
+.flow b{flex:0 0 auto;display:flex;align-items:center;color:var(--site-muted)}
+@media(max-width:640px){.flow{flex-direction:column;align-items:stretch;gap:6px}.flow span{flex:none;width:100%;text-align:center}.flow b{display:block;text-align:center;transform:rotate(90deg);line-height:1}}
+@media(min-width:1440px){
+  main>header:has(>.flow){
+    display:grid;
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+    column-gap:clamp(28px,3.2vw,48px);
+    row-gap:10px;
+    align-items:start;
+  }
+  main>header:has(>.flow)>*{grid-column:1;min-width:0}
+  main>header:has(>.flow)>:is(.eyebrow,.reset){justify-self:start;width:fit-content}
+  main>header:has(>.flow)>:is(h1,p.lede,p.muted){margin:0}
+  main>header:has(>.flow)>.flow{grid-column:1 / -1;grid-row:5;margin:10px 0 4px}
+  main>header:has(>.flow)>.flow~p{grid-column:2;margin:0;width:100%}
+  main>header:has(>.flow)>.flow+p{grid-row:1 / span 2;align-self:end}
+  main>header:has(>.flow)>.flow+p+p{grid-row:3 / span 2;align-self:end}
+  main>header:has(>.flow)>details{grid-column:1 / -1;margin:4px 0 0}
+  main>header:has(>.flow)>noscript{grid-column:1 / -1}
+}
 
 .badge{
   display:inline-block;
@@ -162,7 +185,7 @@ section.chapter{
   background:var(--site-surface-2);
   border-radius:0 8px 8px 0;
   margin:18px 0;
-  max-width:66ch;
+  max-width:none;
 }
 
 .lab{
@@ -241,7 +264,7 @@ select{width:100%;text-overflow:ellipsis}
   margin:16px 0;
   background:var(--site-surface);
   border-radius:0 8px 8px 0;
-  max-width:66ch;
+  max-width:none;
 }
 .decision{border-color:var(--good)}
 .failure strong{color:var(--bad)}
@@ -434,9 +457,36 @@ table.sum tr.tot td{font-weight:700;border-top:2px solid var(--site-line)}
   .hbar span{grid-column:1/-1}
   .ctl-name{min-width:100%}
 }
-.lab svg{max-width:100%;max-height:var(--site-fig-max-h,max(72vh,560px));margin-inline:auto}
+.lab > svg,.lab > .svg-wrap svg{max-width:720px;max-height:var(--site-fig-max-h,max(72vh,560px));margin-inline:auto}
+@media(min-width:1440px){
+  .lab:has(> :is(.svg-wrap,svg) + :is(.stats,.readout,.two2,.cards3,.muted)){display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 24px}
+  .lab:has(> :is(.svg-wrap,svg) + :is(.stats,.readout,.two2,.cards3,.muted)) > *{flex:1 1 100%;min-width:0}
+  .lab:has(> :is(.svg-wrap,svg) + :is(.stats,.readout,.two2,.cards3,.muted)) > :is(.svg-wrap,svg):has(+ :is(.stats,.readout,.two2,.cards3,.muted)){flex:1 1 48%;max-width:720px;margin:0}
+  .lab:has(> :is(.svg-wrap,svg) + :is(.stats,.readout,.two2,.cards3,.muted)) > :is(.svg-wrap,svg) + :is(.stats,.readout,.two2,.cards3,.muted){flex:1 1 42%;min-width:320px;margin-top:0}
+  .lab > :is(.svg-wrap,svg) + .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lab > :is(.svg-wrap,svg) + .stats > :last-child:nth-child(odd){grid-column:1 / -1}
+  /* Pair ScaNN & frontier SVGs side-by-side with their legend/stats/table so they stay <=720px with no blank gap */
+  .lab:has(> svg#sc-svg),
+  .lab:has(> svg#fr-svg){
+    display:grid;
+    grid-template-columns:minmax(0,min(48%,720px)) minmax(0,1fr);
+    column-gap:24px;
+    row-gap:10px;
+    align-items:start;
+  }
+  .lab:has(> svg#sc-svg) > *,
+  .lab:has(> svg#fr-svg) > *{grid-column:1 / -1;min-width:0}
+  .lab:has(> svg#sc-svg) > svg#sc-svg{grid-column:1;grid-row:4 / span 3;max-width:720px;margin:0;align-self:center}
+  .lab:has(> svg#sc-svg) > #sc-legend{grid-column:2;grid-row:4;margin:0}
+  .lab:has(> svg#sc-svg) > #sc-stats{grid-column:2;grid-row:5;margin:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lab:has(> svg#sc-svg) > #sc-note{grid-column:2;grid-row:6;margin:0}
+  .lab:has(> svg#fr-svg) > svg#fr-svg{grid-column:1;grid-row:2 / span 3;max-width:720px;margin:0;align-self:center}
+  .lab:has(> svg#fr-svg) > #fr-legend{grid-column:2;grid-row:2;margin:0}
+  .lab:has(> svg#fr-svg) > .ctl-row{grid-column:2;margin:0}
+  .lab:has(> svg#fr-svg) > .tblwrap{grid-column:1 / -1}
+}
 .lab .two svg{max-width:100%}
-.lab svg[id="pq-heat"]{max-width:100%;max-height:var(--site-fig-max-h,max(72vh,560px))}
+.lab svg[id="pq-heat"]{max-width:720px;max-height:var(--site-fig-max-h,max(72vh,560px))}
 .stage-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;margin-top:10px;padding-top:10px;border-top:1px dashed var(--site-line)}
 .stage-strip>span{font:600 11px var(--site-f-mono);color:var(--site-muted);margin-right:2px}
 .stage-strip button{font:11px var(--site-f-mono);min-height:30px;padding:5px 9px;border-radius:999px}

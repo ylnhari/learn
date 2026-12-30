@@ -21,10 +21,17 @@ body.cx a { color: var(--site-accent); }
 
 /* Equal columns, each card as tall as its content: no stretched or orphan cards. */
 .cx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr)); gap: 14px; align-items: start; min-width: 0; }
+@media (min-width: 1100px) {
+  .cx-grid:has(> :nth-child(9):last-child),
+  .cx-grid:has(> :nth-child(21):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cx-grid:has(> :nth-child(10):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx-grid:has(> :nth-child(5):last-child),
+  .cx-grid:has(> :nth-child(17):last-child) { grid-template-columns: minmax(0, 1fr); }
+}
 .cx-card { min-width: 0; box-sizing: border-box; container-type: inline-size; background: var(--site-surface); border: 1px solid var(--site-line); border-radius: 16px; padding: 16px; scroll-margin-top: calc(var(--site-bar-h, 44px) + 12px); }
 .cx-card:target { border-color: var(--site-accent); box-shadow: 0 0 0 3px var(--site-accent-soft); }
 .cx-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
-@container (min-width: 700px) { .cx-in { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; } }
+@container (min-width: 700px) { .cx-in { grid-template-columns: minmax(0, 2.2fr) minmax(0, 3fr); gap: 24px; } }
 .cx-text h2 { font: 700 21px/1.2 var(--site-f-display); margin: 0 0 6px; }
 .cx-text p, .cx-text dd { max-width: none; }
 .cx-text p { margin: 0 0 10px; }

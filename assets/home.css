@@ -240,7 +240,52 @@ body.home {
   font-size: 14.5px;
   line-height: 1.45;
   color: var(--hm-muted-strong);
-  max-width: 58ch;
+  max-width: none;
+}
+
+/* Desktop atlas: Knowledge Map (~80% width) beside stacked Start here column */
+.hero-atlas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+@container home-main (min-width: 960px) {
+  .hero-atlas {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(220px, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+  .hero-atlas .kmap-section {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .hero-atlas .kmap-stage {
+    flex: 1 1 auto;
+    height: 100%;
+  }
+  .hero-atlas .kmap-viewport {
+    flex: 1 1 auto;
+    min-height: 390px;
+    height: clamp(390px, 48vh, 560px);
+  }
+  .hero-atlas .start-here {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .hero-atlas .start-here-grid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .hero-atlas .start-card {
+    height: 100%;
+  }
 }
 
 /* Compact Start here row above the fold */
@@ -440,9 +485,9 @@ body.home {
   }
 }
 
-/* 3D Knowledge Map section — desktop/tablet only, below Start here & paths */
+/* 3D Knowledge Map section — desktop/tablet only, paired beside Start here on desktop */
 .kmap-section {
-  margin: 0 0 22px;
+  margin: 0;
   min-width: 0;
 }
 
@@ -467,14 +512,14 @@ body.home {
 
 .kmap-viewport {
   position: relative;
-  height: 300px;
+  height: 340px;
   background: radial-gradient(115% 95% at 50% 44%, var(--hm-stage-0) 0%, var(--hm-stage-0) 32%, var(--hm-stage-1) 100%);
   overflow: hidden;
 }
 
 @media (min-width: 960px) {
   .kmap-viewport {
-    height: 320px;
+    height: clamp(390px, 48vh, 560px);
   }
 }
 
@@ -1567,11 +1612,13 @@ body.home {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 12px;
+  gap: 4px 14px;
+  width: 100%;
 }
 
 .cat-title {
   margin: 0;
+  flex: 0 0 auto;
   font-family: var(--site-f-display);
   font-size: 17px;
   font-weight: 700;
@@ -1581,6 +1628,9 @@ body.home {
 
 .cat-desc {
   margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
   font-size: 13.5px;
   color: var(--hm-muted-strong);
 }
@@ -1592,6 +1642,35 @@ body.home {
   gap: 14px;
 }
 
+@container home-main (min-width: 640px) and (max-width: 959px) {
+  .card-grid:not(.card-grid--two):not(.card-grid--single):has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container home-main (min-width: 960px) {
+  .card-grid:not(.card-grid--two):not(.card-grid--single):has(> :nth-child(4):last-child),
+  .card-grid:not(.card-grid--two):not(.card-grid--single):has(> :nth-child(8):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .card-grid:not(.card-grid--two):not(.card-grid--single):has(> :nth-child(6):last-child),
+  .card-grid:not(.card-grid--two):not(.card-grid--single):has(> :nth-child(9):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container home-main (min-width: 960px) and (max-width: 1399px) {
+  .card-grid:not(.card-grid--two):not(.card-grid--single):has(> :nth-child(15):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container home-main (min-width: 1400px) {
+  .card-grid:not(.card-grid--two):not(.card-grid--single):has(> :nth-child(15):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 .card-grid.card-grid--two {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
 }
@@ -1599,13 +1678,11 @@ body.home {
 @container home-main (min-width: 640px) {
   .card-grid.card-grid--two {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-width: min(100%, 1080px);
   }
 }
 
 .card-grid.card-grid--single {
   grid-template-columns: minmax(0, 1fr);
-  max-width: min(100%, 760px);
 }
 
 @container home-main (min-width: 600px) {
@@ -1809,7 +1886,7 @@ body.home {
 }
 
 .blog-list.blog-list--single {
-  max-width: min(100%, 760px);
+  max-width: none;
 }
 
 @container home-main (min-width: 840px) {

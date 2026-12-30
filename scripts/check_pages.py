@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check rendered HTML pages (R1-R7), sticky rail width CSS (R8), ds.css layout rules (R9-R14, R18-R23), and layout/mobile regressions (R15-R17).
+"""Check rendered HTML pages (R1-R7), sticky rail width CSS (R8), fluid layout rules across every page (R9-R15, R25-R28), ds.css checks (R16, R18-R24), and top-bar check (R17).
 
 Dependencies: Python standard library + Playwright for Python (Chromium).
 Run from the repo root:
@@ -27,7 +27,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE_PATH = ROOT / "scripts" / "check_pages_baseline.json"
-DEFAULT_WIDTHS = (390, 961, 1150, 1280, 1480, 1920, 2560)
+DEFAULT_WIDTHS = (390, 961, 1150, 1280, 1440, 1920, 2560)
 SKIP_DIRS = {
     ".git",
     "__pycache__",
@@ -470,11 +470,12 @@ CHECK_JS = r"""
     }
   }
 
-  // R9 & R10: ds.css wide-screen layout invariants at 1440 and 1920 wide.
+  // R9-R13 & R25-R27: wide-screen layout invariants at 1440, 1920 and 2560 across EVERY page.
   const isDs = Array.from(document.querySelectorAll('link[rel~="stylesheet"]')).some(
     (l) => /(?:^|\/)ds\.css(?:[?#]|$)/i.test(l.getAttribute('href') || '')
   );
-  if (isDs && (vw === 1440 || vw === 1920)) {
+  const isWideDesktop = (vw === 1440 || vw === 1920 || vw === 2560);
+  if (isWideDesktop) {
     function hasSideSibling(el) {
       const parent = el.parentElement;
       if (!parent) return false;
@@ -528,9 +529,131 @@ CHECK_JS = r"""
       return { lineCount: lines.length, maxLineW };
     }
 
-    // R9 (a): visible paragraph, list item or callout wrapping to >=2 lines while filling <80% of container content width with no sibling beside it.
+    function slotWidthFor(el) {
+      const parent = el.parentElement;
+      if (!parent) return 0;
+      const pcs = getComputedStyle(parent);
+      const pr = parent.getBoundingClientRect();
+      const pLeft = pr.left + (parseFloat(pcs.borderLeftWidth) || 0) + (parseFloat(pcs.paddingLeft) || 0);
+      const pRight = pr.right - (parseFloat(pcs.borderRightWidth) || 0) - (parseFloat(pcs.paddingRight) || 0);
+      const er = el.getBoundingClientRect();
+      let leftBound = pLeft;
+      let rightBound = pRight;
+      for (const sib of parent.children) {
+        if (sib === el || !isVisible(sib)) continue;
+        const sr = sib.getBoundingClientRect();
+        const ovY = Math.min(er.bottom, sr.bottom) - Math.max(er.top, sr.top);
+        if (ovY <= 4) continue;
+        const ovX = Math.min(er.right, sr.right) - Math.max(er.left, sr.left);
+        if (ovX > 4) continue;
+        if (sr.right <= er.left + 4 && sr.right > leftBound) leftBound = sr.right;
+        if (sr.left >= er.right - 4 && sr.left < rightBound) rightBound = sr.left;
+      }
+      return Math.max(0, rightBound - leftBound);
+    }
+
+    function isBlockBreakEl(node) {
+      if (!node || node.nodeType !== 1) return false;
+      if (node.tagName === 'BR') return true;
+      const d = getComputedStyle(node).display;
+      return d === 'block' || d === 'list-item' || d === 'flex' || d === 'grid' || d === 'table' || d === 'table-row';
+    }
+
+    function measureBlockSegments(el) {
+      // Split el into logical line-flow segments bounded by <br> or block descendants,
+      // and measure wrapped visual lines inside each segment independently.
+      const segments = [];
+      let cur = { owner: el, rects: [] };
+      const flush = () => {
+        if (cur.rects.length) segments.push(cur);
+        cur = { owner: el, rects: [] };
+      };
+      const range = document.createRange();
+      function walk(node, owner) {
+        if (node.nodeType === 3) {
+          if (!node.nodeValue || !node.nodeValue.trim()) return;
+          const p = node.parentElement;
+          if (!p || p.closest('svg, script, style, .badge, [hidden]') || !isVisible(p)) return;
+          range.selectNodeContents(node);
+          const rects = [];
+          for (const r of range.getClientRects()) {
+            if (r.width > 1 && r.height > 1) rects.push(r);
+          }
+          if (!rects.length) return;
+          if (cur.owner !== owner && cur.rects.length) flush();
+          cur.owner = owner;
+          for (const r of rects) cur.rects.push(r);
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        if (node.tagName === 'BR') { flush(); return; }
+        if (node.matches('svg, script, style, .badge, [hidden]') || !isVisible(node)) return;
+        const block = node !== el && isBlockBreakEl(node);
+        if (block) {
+          flush();
+          for (const ch of node.childNodes) walk(ch, node);
+          flush();
+          return;
+        }
+        for (const ch of node.childNodes) walk(ch, owner);
+      }
+      walk(el, el);
+      flush();
+
+      const lineBands = [];
+      let worstLineRatio = 1;
+      let worstLineCount = 0;
+      let worstMaxLineW = 0;
+      let worstContainerW = 0;
+      for (const seg of segments) {
+        const fs = parseFloat(getComputedStyle(seg.owner).fontSize) || 15;
+        const lineTol = Math.max(6, fs * 0.5);
+        const lines = [];
+        for (const r of seg.rects) {
+          const midY = (r.top + r.bottom) / 2;
+          let line = lines.find((l) => Math.abs(l.midY - midY) <= lineTol);
+          if (!line) {
+            line = { midY, left: r.left, right: r.right, tol: lineTol };
+            lines.push(line);
+          } else {
+            line.left = Math.min(line.left, r.left);
+            line.right = Math.max(line.right, r.right);
+          }
+        }
+        for (const l of lines) {
+          if (!lineBands.some((b) => Math.abs(b.midY - l.midY) <= Math.max(b.tol, l.tol))) {
+            lineBands.push({ midY: l.midY, tol: l.tol });
+          }
+        }
+        if (lines.length < 2) continue;
+        let maxLineW = 0;
+        for (const l of lines) {
+          const w = l.right - l.left;
+          if (w > maxLineW) maxLineW = w;
+        }
+        const ocs = getComputedStyle(seg.owner);
+        const ownerContentW = seg.owner.clientWidth - (parseFloat(ocs.paddingLeft) || 0) - (parseFloat(ocs.paddingRight) || 0);
+        if (ownerContentW > 0 && maxLineW > 0) {
+          const r = maxLineW / ownerContentW;
+          if (r < worstLineRatio) {
+            worstLineRatio = r;
+            worstLineCount = lines.length;
+            worstMaxLineW = maxLineW;
+            worstContainerW = ownerContentW;
+          }
+        }
+      }
+      const totalLines = lineBands.length;
+      return { totalLines, worstLineRatio, worstLineCount, worstMaxLineW, worstContainerW };
+    }
+
+    // R9 (a): visible paragraph, list item or callout wrapping to >=2 lines while filling <80% of container content width with no sibling beside it (every page).
     const r9Skip = 'nav, .site-bar, .site-footer, .site-gl-pop, .blog-chart-modal, svg, pre, table, .controls, .seg, .chips, .meta, .legend, .cost-prove-pills, .sd-glance, .stats, .metric-grid, .case-grid, .sd-tf-priv, [hidden]';
-    for (const el of document.querySelectorAll('main p, main li, main .note, main .failure, main .predict, main .thought, main .callout-note, main .callout-bad')) {
+    const textSelector = 'main p, main li, main .note, main .failure, main .predict, main .thought, main .callout-note, main .callout-bad, main .prose, main .prose-muted, main .dek, main .cap, main .intro, article p, article li';
+    const seenTextEls = new Set();
+    for (const el of document.querySelectorAll(textSelector)) {
+      if (seenTextEls.has(el)) continue;
+      seenTextEls.add(el);
       if (el.closest(r9Skip)) continue;
       if (!isVisible(el)) continue;
       const parent = el.parentElement;
@@ -539,40 +662,67 @@ CHECK_JS = r"""
         const pDisp = getComputedStyle(parent).display;
         if (pDisp === 'flex' || pDisp === 'inline-flex') continue;
       }
-      if (hasSideSibling(el)) continue;
       const pcs = getComputedStyle(parent);
       const parentContentW = parent.clientWidth - (parseFloat(pcs.paddingLeft) || 0) - (parseFloat(pcs.paddingRight) || 0);
       if (parentContentW < 240) continue;
-      const { lineCount, maxLineW } = measureTextLines(el);
-      if (lineCount < 2) continue;
+      const { totalLines, worstLineRatio, worstLineCount, worstMaxLineW } = measureBlockSegments(el);
+      if (totalLines < 2) continue;
       const cs = getComputedStyle(el);
       const er = el.getBoundingClientRect();
-      const boxRatio = er.width / parentContentW;
       const colCount = parseInt(cs.columnCount, 10);
       const isMultiCol = Number.isFinite(colCount) && colCount >= 2;
-      let ratio = boxRatio;
-      if (!isMultiCol) {
-        const elContentW = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-        if (elContentW > 0 && maxLineW > 0) {
-          ratio = Math.min(boxRatio, maxLineW / elContentW);
+      const hasWrappedSeg = worstLineCount >= 2;
+
+      if (!hasSideSibling(el)) {
+        const boxRatio = er.width / parentContentW;
+        const ratio = (!isMultiCol && hasWrappedSeg) ? Math.min(boxRatio, worstLineRatio) : boxRatio;
+        const isNarrowCardWordWrap = (
+          parentContentW < 460
+          && boxRatio >= 0.95
+          && hasWrappedSeg
+          && worstLineRatio >= 0.70
+        );
+        if (ratio < 0.80 && !isNarrowCardWordWrap) {
+          const lineCountShown = hasWrappedSeg ? worstLineCount : totalLines;
+          out.push({
+            rule: 'R9',
+            element: sig(el),
+            detail: `wraps to ${lineCountShown} lines filling ${Math.round(ratio * 100)}% (<80%) of ${Math.round(parentContentW)}px container (box=${Math.round(er.width)}px, maxLine=${Math.round(worstMaxLineW)}px)`,
+          });
         }
-      }
-      if (ratio < 0.80) {
-        out.push({
-          rule: 'R9',
-          element: sig(el),
-          detail: `wraps to ${lineCount} lines filling ${Math.round(ratio * 100)}% (<80%) of ${Math.round(parentContentW)}px container (box=${Math.round(er.width)}px, maxLine=${Math.round(maxLineW)}px)`,
-        });
+      } else {
+        // R25: text with a side sibling still must not leave a large blank inside its own slot.
+        const slotW = slotWidthFor(el);
+        const usedW = (!isMultiCol && hasWrappedSeg && worstMaxLineW > 0) ? Math.min(er.width, worstMaxLineW) : er.width;
+        if (slotW >= 360 && usedW / slotW < 0.75 && (slotW - usedW) >= 160) {
+          const lineCountShown = hasWrappedSeg ? worstLineCount : totalLines;
+          out.push({
+            rule: 'R25',
+            element: sig(el),
+            detail: `wraps to ${lineCountShown} lines filling ${Math.round((usedW / slotW) * 100)}% (<75%) of ${Math.round(slotW)}px slot beside sibling (${Math.round(slotW - usedW)}px blank)`,
+          });
+        }
       }
     }
 
-    // R10 (b): direct section content whose left edge differs from page content column by >8px when nothing is beside it.
+    // R10 (b): section content whose left edge differs from its column left edge by >8px when nothing is beside it (every page).
     const mainEl = document.querySelector('main');
     if (mainEl) {
       const mcs = getComputedStyle(mainEl);
       const mainLeft = mainEl.getBoundingClientRect().left + (parseFloat(mcs.paddingLeft) || 0) + (parseFloat(mcs.borderLeftWidth) || 0);
       for (const sec of mainEl.querySelectorAll('section')) {
         if (!isVisible(sec)) continue;
+        const scs = getComputedStyle(sec);
+        const secRect = sec.getBoundingClientRect();
+        const secLeft = secRect.left + (parseFloat(scs.paddingLeft) || 0) + (parseFloat(scs.borderLeftWidth) || 0);
+        if (sec.parentElement === mainEl && !hasSideSibling(sec) && Math.abs(secRect.left - mainLeft) > 8) {
+          out.push({
+            rule: 'R10',
+            element: sig(sec),
+            detail: `left=${Math.round(secRect.left)}px differs from mainLeft=${Math.round(mainLeft)}px by ${Math.round(secRect.left - mainLeft)}px`,
+          });
+        }
+        const refLeft = (sec.parentElement === mainEl && !hasSideSibling(sec) && Math.abs(secLeft - mainLeft) <= 8) ? mainLeft : secLeft;
         for (const ch of sec.children) {
           if (ch.tagName === 'SCRIPT' || ch.tagName === 'STYLE' || ch.tagName === 'NOSCRIPT') continue;
           if (ch.classList.contains('dd-anchor')) continue;
@@ -587,23 +737,23 @@ CHECK_JS = r"""
               if (!isVisible(sub)) continue;
               const sr = sub.getBoundingClientRect();
               if (sr.width < 1 || sr.height < 1) continue;
-              if (sr.top >= textBottom - 4 && Math.abs(sr.left - mainLeft) > 8) {
+              if (sr.top >= textBottom - 4 && Math.abs(sr.left - refLeft) > 8) {
                 out.push({
                   rule: 'R10',
                   element: sig(sub),
-                  detail: `left=${Math.round(sr.left)}px differs from mainLeft=${Math.round(mainLeft)}px by ${Math.round(sr.left - mainLeft)}px (nothing beside it below split column)`,
+                  detail: `left=${Math.round(sr.left)}px differs from mainLeft=${Math.round(refLeft)}px by ${Math.round(sr.left - refLeft)}px (nothing beside it below split column)`,
                 });
               }
             }
             continue;
           }
           if (hasSideSibling(ch)) continue;
-          const diff = cr.left - mainLeft;
+          const diff = cr.left - refLeft;
           if (Math.abs(diff) > 8) {
             out.push({
               rule: 'R10',
               element: sig(ch),
-              detail: `left=${Math.round(cr.left)}px differs from mainLeft=${Math.round(mainLeft)}px by ${Math.round(diff)}px`,
+              detail: `left=${Math.round(cr.left)}px differs from mainLeft=${Math.round(refLeft)}px by ${Math.round(diff)}px`,
             });
           }
         }
@@ -628,14 +778,34 @@ CHECK_JS = r"""
       const rows = [];
       for (const it of items) {
         const r = it.getBoundingClientRect();
-        let row = rows.find((rw) => Math.abs(rw.top - r.top) <= 6);
-        if (!row) { row = { top: r.top, items: [] }; rows.push(row); }
+        let row = rows.find((rw) => {
+          const overlap = Math.min(rw.bottom, r.bottom) - Math.max(rw.top, r.top);
+          const minH = Math.min(rw.bottom - rw.top, r.bottom - r.top);
+          return overlap > Math.max(4, minH * 0.5);
+        });
+        if (!row) {
+          row = { top: r.top, bottom: r.bottom, items: [] };
+          rows.push(row);
+        } else {
+          row.top = Math.min(row.top, r.top);
+          row.bottom = Math.max(row.bottom, r.bottom);
+        }
         row.items.push({ el: it, width: r.width });
       }
       rows.sort((a, b) => a.top - b.top);
       if (rows.length < 2) continue;
       const last = rows[rows.length - 1];
       if (last.items.length === 1 && last.items[0].width < gridContentW * 0.8) {
+        const lastItem = last.items[0].el;
+        const lr = lastItem.getBoundingClientRect();
+        const hasRowSpanNeighbor = items.some((it) => {
+          if (it === lastItem) return false;
+          const ir = it.getBoundingClientRect();
+          const ovY = Math.min(lr.bottom, ir.bottom) - Math.max(lr.top, ir.top);
+          const ovX = Math.min(lr.right, ir.right) - Math.max(lr.left, ir.left);
+          return ovY > 4 && ovX <= 4;
+        });
+        if (hasRowSpanNeighbor) continue;
         out.push({
           rule: 'R11',
           element: sig(grid),
@@ -671,19 +841,19 @@ CHECK_JS = r"""
       }
     }
 
-    // R13: no diagram under 55% of a card >= 1000px wide unless something sits beside it.
-    for (const svg of document.querySelectorAll('main .lab svg, main .fig svg, main .bu-snap svg, main .panel-card svg')) {
-      if (svg.closest('defs, clipPath, mask, pattern, symbol, button, .badge, .dd-icon, .sd-lad-tier, nav, [hidden]')) continue;
-      if (!isVisible(svg)) continue;
-      const sr = svg.getBoundingClientRect();
+    // R13: no diagram/chart/map under 55% of a card >= 1000px wide unless something sits beside it (every page).
+    for (const fig of document.querySelectorAll('main .lab svg, main .fig svg, main .bu-snap svg, main .panel-card svg, main .chart svg, main .lab canvas, main .fig canvas, main .chart canvas')) {
+      if (fig.closest('defs, clipPath, mask, pattern, symbol, button, .badge, .dd-icon, .sd-lad-tier, nav, [hidden]')) continue;
+      if (!isVisible(fig)) continue;
+      const sr = fig.getBoundingClientRect();
       if (sr.width < 120 || sr.height < 40) continue;
-      const card = svg.closest('.lab, .fig, .bu-snap, .panel-card');
+      const card = fig.closest('.lab, .fig, .bu-snap, .panel-card, .chart');
       if (!card || !isVisible(card)) continue;
       const ccs = getComputedStyle(card);
       const cardContentW = card.clientWidth - (parseFloat(ccs.paddingLeft) || 0) - (parseFloat(ccs.paddingRight) || 0);
       if (cardContentW < 1000) continue;
       let hasSib = false;
-      let cur = svg;
+      let cur = fig;
       while (cur && cur !== card) {
         if (hasSideSibling(cur)) { hasSib = true; break; }
         cur = cur.parentElement;
@@ -693,39 +863,155 @@ CHECK_JS = r"""
       if (ratio < 0.55) {
         out.push({
           rule: 'R13',
-          element: sig(svg),
+          element: sig(fig),
           detail: `diagram uses ${Math.round(ratio * 100)}% (<55%) of ${Math.round(cardContentW)}px card (${Math.round(sr.width)}px wide) with nothing beside it`,
         });
       }
     }
+
+    // R25 (content/chart/map): standalone chart or map container leaving large blank beside it.
+    for (const el of document.querySelectorAll('main .chart, main .kmap-stage, main [data-chart], main [data-map]')) {
+      if (el.closest('nav, svg, .site-bar, .site-footer, [hidden]')) continue;
+      if (!isVisible(el)) continue;
+      const er = el.getBoundingClientRect();
+      if (er.width < 120 || er.height < 40) continue;
+      const slotW = slotWidthFor(el);
+      if (slotW >= 800 && er.width / slotW < 0.65 && (slotW - er.width) >= 240) {
+        out.push({
+          rule: 'R25',
+          element: sig(el),
+          detail: `chart/map fills ${Math.round((er.width / slotW) * 100)}% (<65%) of ${Math.round(slotW)}px slot (${Math.round(slotW - er.width)}px blank)`,
+        });
+      }
+    }
+
+    // R26: section descriptions stay on one line while the header row has room.
+    for (const head of document.querySelectorAll('.cat-head, [data-section-head]')) {
+      if (!isVisible(head)) continue;
+      const title = head.querySelector('.cat-title, h2, h3');
+      const desc = head.querySelector('.cat-desc, p');
+      if (!title || !desc || title === desc || !isVisible(title) || !isVisible(desc)) continue;
+      const hcs = getComputedStyle(head);
+      const headW = head.clientWidth - (parseFloat(hcs.paddingLeft) || 0) - (parseFloat(hcs.paddingRight) || 0);
+      if (headW < 360) continue;
+      const gap = parseFloat(hcs.columnGap) || 0;
+      const tr = title.getBoundingClientRect();
+      const dr = desc.getBoundingClientRect();
+      const { lineCount: descLines } = measureTextLines(desc);
+      const dropped = dr.top >= tr.bottom - 4;
+      if (descLines < 2 && !dropped) continue;
+      const clone = desc.cloneNode(true);
+      clone.style.position = 'fixed';
+      clone.style.left = '-9999px';
+      clone.style.top = '0';
+      clone.style.visibility = 'hidden';
+      clone.style.pointerEvents = 'none';
+      clone.style.whiteSpace = 'nowrap';
+      clone.style.width = 'auto';
+      clone.style.maxWidth = 'none';
+      document.body.appendChild(clone);
+      const singleW = clone.getBoundingClientRect().width;
+      clone.remove();
+      const titleW = tr.width;
+      if (titleW + gap + singleW <= headW + 1) {
+        out.push({
+          rule: 'R26',
+          element: sig(desc),
+          detail: `section description wrapped (lines=${descLines}, dropped=${dropped}) despite room (${Math.round(titleW + gap + singleW)}px <= ${Math.round(headW)}px)`,
+        });
+      }
+    }
+
+    // R27: home Knowledge Map takes ~80% of content width beside stacked Start here cards, fitted in 3D/2D.
+    const kmapSec = document.getElementById('kmap-section');
+    const kmapVp = document.getElementById('kmap-viewport');
+    const heroAtlas = document.getElementById('hero-atlas');
+    const startGrid = document.querySelector('.start-here-grid');
+    if (kmapSec && kmapVp && isVisible(kmapSec) && isVisible(kmapVp)) {
+      const refContainer = heroAtlas || kmapSec.parentElement;
+      if (refContainer && isVisible(refContainer)) {
+        const rcs = getComputedStyle(refContainer);
+        const refW = refContainer.clientWidth - (parseFloat(rcs.paddingLeft) || 0) - (parseFloat(rcs.paddingRight) || 0);
+        const kRect = kmapSec.getBoundingClientRect();
+        if (refW >= 760) {
+          const share = kRect.width / refW;
+          if (share < 0.70 || share > 0.88) {
+            out.push({
+              rule: 'R27',
+              element: sig(kmapSec),
+              detail: `home knowledge map share=${Math.round(share * 100)}% (expected 70%-88%, target ~80% of ${Math.round(refW)}px)`,
+            });
+          }
+          if (startGrid && isVisible(startGrid)) {
+            const cards = Array.from(startGrid.children).filter(isVisible);
+            if (cards.length >= 2) {
+              const firstR = cards[0].getBoundingClientRect();
+              if (firstR.left < kRect.right - 4) {
+                out.push({
+                  rule: 'R27',
+                  element: sig(startGrid),
+                  detail: `Start here column must sit to the right of knowledge map (card.left=${Math.round(firstR.left)} < map.right=${Math.round(kRect.right)})`,
+                });
+              }
+              for (let i = 1; i < cards.length; i++) {
+                const cr = cards[i].getBoundingClientRect();
+                if (cr.top < cards[i - 1].getBoundingClientRect().bottom - 2) {
+                  out.push({
+                    rule: 'R27',
+                    element: sig(startGrid),
+                    detail: `Start here cards are not stacked vertically in one column at vw=${vw}`,
+                  });
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+      const metrics = window.__kmapMetrics;
+      if (metrics) {
+        if ((metrics.clippedNodes || 0) > 0 || (metrics.clippedPills || 0) > 0) {
+          out.push({
+            rule: 'R27',
+            element: sig(kmapVp),
+            detail: `knowledge map (${metrics.mode}) clips content: clippedNodes=${metrics.clippedNodes}, clippedPills=${metrics.clippedPills}`,
+          });
+        }
+        if ((metrics.fillW || 0) < 0.50 || (metrics.fillH || 0) < 0.45) {
+          out.push({
+            rule: 'R27',
+            element: sig(kmapVp),
+            detail: `knowledge map (${metrics.mode}) under-fills panel: fillW=${Math.round((metrics.fillW || 0) * 100)}%, fillH=${Math.round((metrics.fillH || 0) * 100)}%`,
+          });
+        }
+      }
+    }
   }
 
-  // R14: no CSS multi-column layout on text elements of ds.css pages.
-  if (isDs) {
-    for (const el of document.querySelectorAll('main, main *')) {
-      if (el.closest('nav, svg, table, .site-bar, .site-footer, .site-gl-pop, .blog-chart-modal, [hidden]')) continue;
-      if (!isVisible(el)) continue;
-      const cs = getComputedStyle(el);
-      const colCount = parseInt(cs.columnCount, 10);
-      const hasColCount = Number.isFinite(colCount) && colCount >= 2;
-      const colWidth = (cs.columnWidth || '').trim().toLowerCase();
-      const hasColWidth = colWidth !== '' && colWidth !== 'auto';
-      if (!hasColCount && !hasColWidth) continue;
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-        acceptNode(n) {
-          if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-          const p = n.parentElement;
-          if (!p || p.closest('svg, script, style, [hidden]')) return NodeFilter.FILTER_REJECT;
-          return isVisible(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-        },
-      });
-      if (!walker.nextNode()) continue;
-      out.push({
-        rule: 'R14',
-        element: sig(el),
-        detail: `multi-column text forbidden (column-count=${cs.columnCount}, column-width=${cs.columnWidth})`,
-      });
-    }
+  // R14: no CSS multi-column layout on text elements on ANY page.
+  for (const el of document.querySelectorAll('main, main *, article, article *')) {
+    if (el.closest('nav, svg, table, .site-bar, .site-footer, .site-gl-pop, .blog-chart-modal, [hidden]')) continue;
+    if (!isVisible(el)) continue;
+    const cs = getComputedStyle(el);
+    const colCount = parseInt(cs.columnCount, 10);
+    const hasColCount = Number.isFinite(colCount) && colCount >= 2;
+    const colWidth = (cs.columnWidth || '').trim().toLowerCase();
+    const hasColWidth = colWidth !== '' && colWidth !== 'auto';
+    if (!hasColCount && !hasColWidth) continue;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode(n) {
+        if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        const p = n.parentElement;
+        if (!p || p.closest('svg, script, style, [hidden]')) return NodeFilter.FILTER_REJECT;
+        return isVisible(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      },
+    });
+    if (!walker.nextNode()) continue;
+    out.push({
+      rule: 'R14',
+      element: sig(el),
+      detail: `multi-column text forbidden (column-count=${cs.columnCount}, column-width=${cs.columnWidth})`,
+    });
   }
 
   // R15: no grid child sitting alone past the middle of its container with an empty track beside it.
@@ -1539,6 +1825,206 @@ async def check_one_viewport(
                     "element": item["element"],
                     "detail": item["detail"],
                 })
+
+            # R27 (2D check): on home page at desktop widths, toggle to 2D and verify map fit too.
+            if width in (1440, 1920, 2560):
+                has_2d_btn = await page.evaluate(
+                    """() => {
+                      const vp = document.getElementById('kmap-viewport');
+                      const b2 = document.getElementById('kmap-mode-2d');
+                      if (!vp || !b2) return false;
+                      const r = vp.getBoundingClientRect();
+                      return r.width > 0 && r.height > 0 && !!window.__kmapMetrics;
+                    }"""
+                )
+                if has_2d_btn:
+                    await page.click("#kmap-mode-2d")
+                    await wait_stable_layout(page, has_clock, required_stable=2, max_frames=8)
+                    m2 = await page.evaluate("() => window.__kmapMetrics || null")
+                    if m2:
+                        if (m2.get("clippedNodes", 0) > 0) or (m2.get("clippedPills", 0) > 0):
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R27",
+                                "element": "div#kmap-viewport",
+                                "detail": f"knowledge map (2d) clips content: clippedNodes={m2.get('clippedNodes', 0)}, clippedPills={m2.get('clippedPills', 0)}",
+                            })
+                        if (m2.get("fillW", 0) < 0.50) or (m2.get("fillH", 0) < 0.45):
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R27",
+                                "element": "div#kmap-viewport",
+                                "detail": f"knowledge map (2d) under-fills panel: fillW={round(m2.get('fillW', 0) * 100)}%, fillH={round(m2.get('fillH', 0) * 100)}%",
+                            })
+                    await page.click("#kmap-mode-3d")
+                    await wait_stable_layout(page, has_clock, required_stable=2, max_frames=6)
+
+                # R28: every page with a visible left rail/sidebar has a working collapse control and content widens.
+                rail_info = await page.evaluate(
+                    """() => {
+                      const selectors = [
+                        '#home-sidebar',
+                        '.cx-layout > .cx-rail',
+                        '.lesson-layout > .rail',
+                        '.shell > .rail',
+                        '.vmc-layout > aside.vmc-filters-panel',
+                        '.layout > .rail',
+                        '.wrap > nav.rail',
+                      ];
+                      let rail = null;
+                      for (const sel of selectors) {
+                        const el = document.querySelector(sel);
+                        if (!el) continue;
+                        const cs = getComputedStyle(el);
+                        const r = el.getBoundingClientRect();
+                        if (cs.display === 'none' || cs.visibility === 'hidden' || r.width < 120 || r.height < 80) continue;
+                        rail = el;
+                        break;
+                      }
+                      if (!rail) {
+                        const vw = window.innerWidth;
+                        for (const el of document.querySelectorAll('aside, nav, [class*="rail" i], [id*="rail" i], [class*="sidebar" i], [id*="sidebar" i]')) {
+                          if (el.closest('.site-bar, .site-footer, .site-gl-pop, .blog-chart-modal, .blog-toc, [hidden]')) continue;
+                          if (el.classList.contains('blog-toc')) continue;
+                          const cs = getComputedStyle(el);
+                          const r = el.getBoundingClientRect();
+                          if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+                          if (r.left >= vw * 0.25 || r.width < 120 || r.width > 380 || r.height < 80) continue;
+                          const parent = el.parentElement;
+                          if (!parent) continue;
+                          const hasRightSib = Array.from(parent.children).some((sib) => {
+                            if (sib === el) return false;
+                            const scs = getComputedStyle(sib);
+                            if (scs.display === 'none' || scs.visibility === 'hidden') return false;
+                            const sr = sib.getBoundingClientRect();
+                            return sr.width >= 400 && sr.left >= r.right - 8;
+                          });
+                          if (!hasRightSib) continue;
+                          rail = el;
+                          break;
+                        }
+                      }
+                      if (!rail) return null;
+                      const main = document.querySelector('.cx-grid')
+                        || document.querySelector('.home-main-wrap')
+                        || document.querySelector('.shell > .book')
+                        || document.querySelector('.vmc-layout > :not(.vmc-filters-panel):not(.vmc-filters-backdrop)')
+                        || (rail.nextElementSibling && rail.nextElementSibling.getBoundingClientRect().width > 0 ? rail.nextElementSibling : null)
+                        || (rail.parentElement && Array.from(rail.parentElement.children).find((ch) => ch !== rail && ch.getBoundingClientRect().width > 0))
+                        || document.querySelector('main');
+                      const mainW = main ? Math.round(main.getBoundingClientRect().width) : 0;
+                      const railId = rail.id || '';
+                      const toggle = document.querySelector('.site-rail-toggle')
+                        || (railId ? document.querySelector(`button[aria-controls="${railId}"]`) : null);
+                      if (!toggle) {
+                        return { ok: false, reason: 'missing', railSig: rail.id ? `#${rail.id}` : rail.className || rail.tagName.toLowerCase(), mainW };
+                      }
+                      const tr = toggle.getBoundingClientRect();
+                      const tcs = getComputedStyle(toggle);
+                      const visible = tcs.display !== 'none' && tcs.visibility !== 'hidden' && tr.width > 0 && tr.height > 0;
+                      if (!visible) {
+                        return { ok: false, reason: 'hidden', railSig: rail.id ? `#${rail.id}` : rail.tagName.toLowerCase(), mainW };
+                      }
+                      return {
+                        ok: true,
+                        railId: rail.id,
+                        railSig: rail.id ? `#${rail.id}` : rail.tagName.toLowerCase(),
+                        ariaExpanded: toggle.getAttribute('aria-expanded'),
+                        mainW,
+                      };
+                    }"""
+                )
+                if rail_info is not None:
+                    if not rail_info["ok"]:
+                        findings.append({
+                            "page": rel_path,
+                            "width": width,
+                            "rule": "R28",
+                            "element": str(rail_info["railSig"]),
+                            "detail": f"left rail has {rail_info['reason']} collapse toggle button at {width}px",
+                        })
+                    elif rail_info.get("ariaExpanded") != "true":
+                        findings.append({
+                            "page": rel_path,
+                            "width": width,
+                            "rule": "R28",
+                            "element": "button.site-rail-toggle",
+                            "detail": f"expected aria-expanded='true' before collapse, got {rail_info.get('ariaExpanded')!r}",
+                        })
+                    else:
+                        btn_sel = ".site-rail-toggle"
+                        if not await page.locator(btn_sel).count() and rail_info.get("railId"):
+                            btn_sel = f"button[aria-controls=\"{rail_info['railId']}\"]"
+                        btn_loc = page.locator(btn_sel).first
+                        await btn_loc.focus()
+                        await page.keyboard.press("Enter")
+                        await wait_stable_layout(page, has_clock, required_stable=2, max_frames=8)
+                        after = await page.evaluate(
+                            """({ btnSel, railId }) => {
+                              const btn = document.querySelector(btnSel);
+                              const rail = railId ? document.getElementById(railId) : document.querySelector('[data-site-rail-target="true"]');
+                              const main = document.querySelector('.cx-grid')
+                                || document.querySelector('.home-main-wrap')
+                                || document.querySelector('.shell > .book')
+                                || document.querySelector('.vmc-layout > :not(.vmc-filters-panel):not(.vmc-filters-backdrop)')
+                                || (rail && rail.nextElementSibling && rail.nextElementSibling.getBoundingClientRect().width > 0 ? rail.nextElementSibling : null)
+                                || (rail && rail.parentElement && Array.from(rail.parentElement.children).find((ch) => ch !== rail && ch.getBoundingClientRect().width > 0))
+                                || document.querySelector('main');
+                              const railW = rail ? Math.round(rail.getBoundingClientRect().width) : 0;
+                              const railHidden = !rail || getComputedStyle(rail).display === 'none' || railW <= 1;
+                              const mainW = main ? Math.round(main.getBoundingClientRect().width) : 0;
+                              let saved = null;
+                              try { saved = localStorage.getItem('learn-rail-collapsed'); } catch (_) {}
+                              return {
+                                ariaExpanded: btn ? btn.getAttribute('aria-expanded') : null,
+                                railHidden,
+                                railW,
+                                mainW,
+                                saved,
+                              };
+                            }""",
+                            {"btnSel": btn_sel, "railId": rail_info.get("railId") or ""},
+                        )
+                        if after["ariaExpanded"] != "false" or not after["railHidden"]:
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R28",
+                                "element": btn_sel,
+                                "detail": f"collapse did not hide rail (aria-expanded={after['ariaExpanded']!r}, railHidden={after['railHidden']}, railW={after['railW']}px)",
+                            })
+                        elif after["mainW"] <= rail_info["mainW"] + 80:
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R28",
+                                "element": btn_sel,
+                                "detail": f"content did not widen after collapse (before={rail_info['mainW']}px, after={after['mainW']}px)",
+                            })
+                        if after.get("saved") != "1":
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R28",
+                                "element": btn_sel,
+                                "detail": f"collapse state not persisted in localStorage (got {after.get('saved')!r})",
+                            })
+                        # Re-run layout checks while sidebar is collapsed!
+                        collapsed_issues = await page.evaluate(CHECK_JS, {"isBlog": is_blog})
+                        for item in collapsed_issues:
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": item["rule"],
+                                "element": item["element"],
+                                "detail": f"[collapsed] {item['detail']}",
+                            })
+                        # Restore expanded state.
+                        await btn_loc.focus()
+                        await page.keyboard.press("Enter")
+                        await wait_stable_layout(page, has_clock, required_stable=2, max_frames=6)
         except Exception as exc:
             findings.append({
                 "page": rel_path,
