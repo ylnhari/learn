@@ -18,11 +18,12 @@
     .control-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 18px; margin-bottom:18px }
     .control-group { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
     .control-label { font-size:13px; color:var(--muted) }
-    .tree-box { margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--surface-2) }
+    .tree-box { margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--surface-2); overflow-x:auto; -webkit-overflow-scrolling:touch }
     .tree-box svg { width:100%; height:auto; display:block }
-    .tree-box text { font:11px var(--f-mono); fill:var(--ink) }
-    .tree-box .edge-label { font:10px var(--f-mono); fill:var(--muted) }
-    .tree-box .node-sub { font:10px var(--f-mono); fill:var(--muted) }
+    .tree-box svg.single-node { min-width:0; max-width:220px; margin:0 auto }
+    .tree-box text { font:12px var(--f-mono); fill:var(--ink) }
+    .tree-box .edge-label { font:11px var(--f-mono); fill:var(--muted) }
+    .tree-box .node-sub { font:11px var(--f-mono); fill:var(--muted) }
     .scroll-table { max-height:330px }
     .scroll-table thead th { position:sticky; top:0; background:var(--surface); z-index:1 }
     .ok-key { background:var(--ok) }
@@ -84,13 +85,19 @@
           <figure class="card">
             <div class="control-bar" style="margin-bottom:8px">
               <h3 style="margin:0">Each dot is a seed</h3>
-              <label class="toggle" style="min-height:36px"><input id="show-heldout" type="checkbox">Show held-out seeds (<span id="test-toggle-count"></span>)</label>
+              <label class="toggle" style="min-height:36px"><input id="show-heldout" type="checkbox"><span>Show held-out seeds (<span id="test-toggle-count"></span>)</span></label>
             </div>
             <div id="data-plot" class="plot"></div>
             <figcaption class="legend"><span><i class="dot ok-key"></i>Sprouted (1)</span><span><i class="dot accent-key"></i>Dormant (0)</span><span id="heldout-legend" hidden><i class="test-key"></i>Held-out</span></figcaption>
             <p class="caption" style="margin-top:6px">Seeds mostly sprout when both moisture and sunlight are high enough, with a few noisy exceptions.</p>
           </figure>
-          <div class="card table-wrap scroll-table" id="data-table"></div>
+          <div class="card">
+            <div class="table-meta">
+              <span class="caption" id="data-table-title">18 training seeds</span>
+              <span class="scroll-hint" id="data-scroll-hint">Scroll for all 18 rows</span>
+            </div>
+            <div class="table-wrap scroll-table" id="data-table"></div>
+          </div>
         </div>
       </section>
 
@@ -105,7 +112,8 @@
               <figcaption class="legend"><span><i class="dot ok-key"></i>Sprouted (1)</span><span><i class="dot accent-key"></i>Dormant (0)</span><span><i class="heat-diverging"></i>Box p̂ (0 → 1)</span></figcaption>
             </figure>
             <div>
-              <div class="tree-box" id="model-tree-svg" aria-label="Manual two-split decision tree diagram"></div>
+              <p class="scroll-hint swipe-hint" style="margin:0 0 6px" aria-hidden="true">Swipe tree →</p>
+              <div class="tree-box" id="model-tree-svg" aria-label="Manual two-split decision tree diagram" style="margin-top:0"></div>
               <div class="formula" id="model-example"></div>
               <div id="model-leaf-table" class="table-wrap"></div>
             </div>
@@ -203,7 +211,8 @@
               <h3>The tree being grown</h3>
               <div id="training-2d-plot" class="plot"></div>
               <figcaption id="training-2d-caption"></figcaption>
-              <div class="tree-box" id="training-tree-svg" aria-label="Live decision tree diagram"></div>
+              <p class="scroll-hint swipe-hint" style="margin:10px 0 6px" aria-hidden="true">Swipe tree →</p>
+              <div class="tree-box" id="training-tree-svg" aria-label="Live decision tree diagram" style="margin-top:0"></div>
             </figure>
             <figure class="training-surface">
               <div class="control-bar" style="margin-bottom:6px">
@@ -709,12 +718,23 @@ document.addEventListener('DOMContentLoaded', () => {
   // Render an SVG tree diagram with in-order leaf spacing (zero overlap at any depth)
   function renderTreeSvg(host, root, highlightOrder = null) {
     const pal = colors();
+    if (!root.split) {
+      const svg = svgEl('svg', { viewBox: '0 0 180 64', class: 'single-node', role: 'img', 'aria-label': `Decision tree with 1 leaf (depth 0): predicted ${fmt(root.pred, 2)}, ${root.pos} sprouted and ${root.n - root.pos} dormant` });
+      svg.append(svgEl('rect', {
+        x: 22, y: 10, width: 136, height: 44, rx: 6,
+        fill: probFill(root.pred, pal, 0.55), stroke: pal.line, 'stroke-width': 1.2
+      }));
+      svg.append(svgEl('text', { x: 90, y: 29, 'text-anchor': 'middle', 'font-weight': '600' }, fmt(root.pred, 2)));
+      svg.append(svgEl('text', { x: 90, y: 45, 'text-anchor': 'middle', class: 'node-sub' }, `${root.pos}+/${root.n - root.pos}−`));
+      host.replaceChildren(svg);
+      return;
+    }
     const leaves = getLeaves(root);
     const maxD = treeDepth(root);
-    const width = 540;
-    const levelH = maxD >= 4 ? 46 : 54;
-    const padX = 28, padY = 26;
-    const height = Math.max(150, padY * 2 + maxD * levelH + 26);
+    const width = leaves.length <= 3 ? 400 : leaves.length <= 5 ? 480 : Math.max(540, leaves.length * 66 + 56);
+    const levelH = maxD >= 4 ? 48 : 56;
+    const padX = 32, padY = 26;
+    const height = Math.max(152, padY * 2 + maxD * levelH + 28);
     const posMap = new Map();
     leaves.forEach((leaf, idx) => {
       posMap.set(leaf.id, { x: padX + (idx + 0.5) / leaves.length * (width - 2 * padX), y: padY + leaf.depth * levelH });
@@ -729,6 +749,7 @@ document.addEventListener('DOMContentLoaded', () => {
     assignInternal(root);
 
     const svg = svgEl('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `Decision tree with ${leaves.length} leaves and depth ${maxD}` });
+    svg.style.minWidth = `${width}px`;
     function drawEdges(node) {
       if (!node.split) return;
       const p0 = posMap.get(node.id), pL = posMap.get(node.left.id), pR = posMap.get(node.right.id);
@@ -745,23 +766,23 @@ document.addEventListener('DOMContentLoaded', () => {
       if (node.split) {
         const fShort = featureMeta[node.split.feature].short;
         const label = `${fShort} ≤ ${fmt(node.split.threshold, 1)}`;
-        const w = Math.max(66, label.length * 6.8 + 12);
+        const w = Math.max(76, label.length * 7.4 + 18);
         const isLatest = highlightOrder && node.splitOrder === highlightOrder;
         svg.append(svgEl('rect', {
-          x: p.x - w / 2, y: p.y - 12, width: w, height: 24, rx: 6,
+          x: p.x - w / 2, y: p.y - 13, width: w, height: 26, rx: 6,
           fill: pal.surface, stroke: isLatest ? pal.bad : pal.ink, 'stroke-width': isLatest ? 2 : 1.2
         }));
         svg.append(svgEl('text', { x: p.x, y: p.y + 4, 'text-anchor': 'middle' }, label));
         drawNodes(node.left); drawNodes(node.right);
       } else {
-        const w = leaves.length > 7 ? 42 : 54;
-        const h = 30;
+        const w = leaves.length > 7 ? 56 : 64;
+        const h = 34;
         svg.append(svgEl('rect', {
-          x: p.x - w / 2, y: p.y - 12, width: w, height: h, rx: 6,
+          x: p.x - w / 2, y: p.y - 13, width: w, height: h, rx: 6,
           fill: probFill(node.pred, pal, 0.55), stroke: pal.line, 'stroke-width': 1.2
         }));
         svg.append(svgEl('text', { x: p.x, y: p.y + 1, 'text-anchor': 'middle', 'font-weight': '600' }, fmt(node.pred, 2)));
-        svg.append(svgEl('text', { x: p.x, y: p.y + 13, 'text-anchor': 'middle', class: 'node-sub' }, `${node.pos}+/${node.n - node.pos}−`));
+        svg.append(svgEl('text', { x: p.x, y: p.y + 15, 'text-anchor': 'middle', class: 'node-sub' }, `${node.pos}+/${node.n - node.pos}−`));
       }
     }
     drawNodes(root);
@@ -1195,10 +1216,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     drawClassPoints(p, trainData);
     if (showTest) drawClassPoints(p, testData, { testStyle: true });
+    text('data-table-title', `${trainData.length} training seeds`);
+    text('data-scroll-hint', `Scroll for all ${trainData.length} rows`);
     table($('data-table'), {
       columns: ['#', 'Moist %', 'Sun hrs', 'Sprouted'],
       rows: trainData.map(r => [r.id, fmt(r.x[0], 0), fmt(r.x[1], 1), r.y ? '1 (Yes)' : '0 (No)']),
-      caption: `${trainData.length} training seeds`
+      caption: ''
     });
   }
   $('show-heldout').addEventListener('change', renderData);
@@ -1388,7 +1411,7 @@ document.addEventListener('DOMContentLoaded', () => {
     unclippedPoints(curvePlot, [[pRoot, iP]], { color: pal.ink, radius: 4, labels: [`Root p=${fmt(pRoot, 2)}, impurity ${fmt(iP, 3)}`] });
 
     const varColor = parseRgb(pal.ink)[0] > 128 ? 'white' : 'dark';
-    text('impurity-caption', `Solid curve: ${criterionLabels[lossCriterion]} (Entropy = purple, Gini = green, Variance = ${varColor}). Hollow red dot = weighted child score (${fmt(current[lossCriterion], 3)}), directly below the solid root dot (${fmt(iP, 3)}).`);
+    text('impurity-caption', `Active rule is solid: Entropy = purple, Gini = green, Variance = ${varColor} (others dashed/dotted). Hollow red dot = weighted child score (${fmt(current[lossCriterion], 3)}), directly below the solid root dot (${fmt(iP, 3)}).`);
     text('chord-note', `Because all three curves bow upward, splitting a mixed box into cleaner parts lowers the weighted score onto the straight chord between p_L (${fmt(current.pL, 2)}) and p_R (${fmt(current.pR, 2)}).`);
 
     // All candidate splits table
@@ -1811,3 +1834,4 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 </body>
 </html>
+<script>(function(){var m=function(){document.querySelectorAll(".swipe-hint").forEach(function(h){var n=h.nextElementSibling;if(n&&n.querySelector&&n.querySelector("svg.single-node"))h.style.display="none";else if(n&&n.classList.contains("tree-box"))h.style.display=""})};new MutationObserver(m).observe(document.body,{childList:true,subtree:true});m()})();</script>

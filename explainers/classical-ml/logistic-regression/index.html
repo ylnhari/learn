@@ -38,7 +38,9 @@
     .bar-label strong { font-weight:600 }
     .true-tag { font:500 11px var(--f-mono); color:var(--accent) }
     .row-pick { min-height:32px; padding:4px 8px; font-size:12px; border-radius:7px }
-    .table-scroll { max-height:340px; overflow:auto }
+    .table-scroll { max-height:340px; overflow:auto; position:relative }
+    .table-scroll thead th { position:sticky; top:0; background:var(--surface); z-index:1 }
+    .softmax-note { margin:18px 0 0; padding-top:14px; border-top:1px solid var(--line) }
     @media (min-width:1700px) {
       .prob-stage .surface-stage { height:430px }
     }
@@ -284,10 +286,14 @@
               <p class="small" style="margin:0 0 8px"><span class="true-tag" aria-hidden="true">★</span> Marks the true class.</p>
               <div id="softmax-bars" class="bars"></div>
               <div class="formula" id="softmax-formula"></div>
+              <div class="table-meta">
+                <span class="caption">Select a student to inspect their three class probabilities</span>
+                <span class="scroll-hint">Scroll for all 15 students</span>
+              </div>
               <div id="softmax-table" class="table-wrap table-scroll"></div>
             </div>
           </div>
-          <p class="small" style="margin-top:14px">Binary logistic regression is two-class softmax: writing z = z₁ − z₀ turns e<sup>z₁</sup>/(e<sup>z₀</sup> + e<sup>z₁</sup>) directly into σ(z) = 1/(1 + e<sup>−z</sup>).</p>
+          <p class="small softmax-note">Binary logistic regression is two-class softmax: writing z = z₁ − z₀ turns e<sup>z₁</sup>/(e<sup>z₀</sup> + e<sup>z₁</sup>) directly into σ(z) = 1/(1 + e<sup>−z</sup>).</p>
         </div>
       </section>
 
@@ -596,12 +602,12 @@ document.addEventListener('DOMContentLoaded', () => {
       group.add(line);
       return line;
     }
-    function addLabel(txt, position, major = false) {
+    function addLabel(txt, position, major = false, meta = {}) {
       const node = document.createElement('span');
       node.textContent = txt;
       if (major) node.className = 'axis-name';
       labelLayer.append(node);
-      labels.push({ node, position });
+      labels.push({ node, position, ...meta });
     }
     function axisTicks(min, max) {
       for (const count of [2, 3, 4]) {
@@ -637,23 +643,25 @@ document.addEventListener('DOMContentLoaded', () => {
         new THREE.Vector3(3 * rxSide, 3.1, 2.4 * rzSide)
       ], c.muted, axesGroup);
       // Place feature axes on the front-facing floor edges so tick labels stay clear of the surface.
-      addLabel('Study hours / wk', new THREE.Vector3(0.4 * xSide, -0.55, 3.85 * zSide), true);
-      addLabel('Mock score %', new THREE.Vector3(4.5 * xSide, -0.45, 0), true);
-      addLabel('p(pass)', new THREE.Vector3(3.3 * rxSide, 3.45, 2.65 * rzSide), true);
+      const xA = new THREE.Vector3(-3, 0, 2.4 * zSide), xB = new THREE.Vector3(3, 0, 2.4 * zSide);
+      const zA = new THREE.Vector3(3 * xSide, 0, 2.4), zB = new THREE.Vector3(3 * xSide, 0, -2.4);
+      addLabel('Study hours / wk', new THREE.Vector3(0, 0, 2.4 * zSide), true, { kind: 'xtitle', edge: [xA, xB] });
+      addLabel('Mock score %', new THREE.Vector3(3 * xSide, 0, 0), true, { kind: 'ztitle', edge: [zA, zB] });
+      addLabel('p(pass)', new THREE.Vector3(3 * rxSide, 3.1, 2.4 * rzSide), true, { kind: 'ytitle' });
       axisTicks(x1Range[0], x1Range[1]).forEach(v => {
         const px = -3 + 6 * (v - x1Range[0]) / (x1Range[1] - x1Range[0]);
         addLine([new THREE.Vector3(px, 0, 2.4 * zSide), new THREE.Vector3(px, 0, 2.58 * zSide)], c.muted, axesGroup);
-        addLabel(fmt(v, 0), new THREE.Vector3(px, -0.2, 2.85 * zSide));
+        addLabel(fmt(v, 0), new THREE.Vector3(px, 0, 2.4 * zSide), false, { kind: 'xtick', edge: [xA, xB] });
       });
       axisTicks(x2Range[0], x2Range[1]).forEach(v => {
         const pz = 2.4 - 4.8 * (v - x2Range[0]) / (x2Range[1] - x2Range[0]);
         addLine([new THREE.Vector3(3 * xSide, 0, pz), new THREE.Vector3(3.18 * xSide, 0, pz)], c.muted, axesGroup);
-        addLabel(fmt(v, 0), new THREE.Vector3(3.55 * xSide, -0.22, pz));
+        addLabel(fmt(v, 0), new THREE.Vector3(3 * xSide, 0, pz), false, { kind: 'ztick', edge: [zA, zB] });
       });
       axisTicks(0, 1).forEach(v => {
         const py = 3.0 * v;
         addLine([new THREE.Vector3(3 * rxSide, py, 2.4 * rzSide), new THREE.Vector3(3.18 * rxSide, py, 2.54 * rzSide)], c.muted, axesGroup);
-        addLabel(fmt(v, 2), new THREE.Vector3(3.48 * rxSide, py, 2.66 * rzSide));
+        addLabel(fmt(v, 2), new THREE.Vector3(3 * rxSide, py, 2.4 * rzSide), false, { kind: 'ytick' });
       });
     }
     function draw() {
@@ -667,13 +675,10 @@ document.addEventListener('DOMContentLoaded', () => {
       camera.position.set(12 * Math.sin(yaw) * Math.cos(elevation), 1.45 + 12 * Math.sin(elevation), 12 * Math.cos(yaw) * Math.cos(elevation));
       camera.lookAt(0, 1.45, 0); camera.updateMatrixWorld();
       renderer.render(scene, camera);
-      for (const { node, position } of labels) {
-        const p = position.clone().project(camera);
-        const padX = Math.min(w / 2 - 4, (node.offsetWidth || 40) / 2 + 4);
-        const padY = Math.min(h / 2 - 4, (node.offsetHeight || 16) / 2 + 2);
-        node.style.left = `${Math.max(padX, Math.min(w - padX, (p.x + 1) * w / 2))}px`;
-        node.style.top = `${Math.max(padY, Math.min(h - padY, (1 - p.y) * h / 2))}px`;
-      }
+      MLLesson.placeLabels({
+        THREE, camera, labels, width: w, height: h,
+        xBounds: [-3, 3], yBounds: [0, 3.15], zBounds: [-2.4, 2.4]
+      });
     }
     function rebuild() {
       if (!renderer || !model || failed || disposed) return;
@@ -1047,7 +1052,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const bounceCount = bounces.reduce((a, b) => a + b, 0);
     if (loss > stopLoss) phase = 'diverged';
     else if (gradNorm < 3e-3 && (ridgeLam > 0 ? dist < 0.05 : Math.abs(loss - currentOpt.loss) < 6e-4)) phase = 'converged';
-    else if (noImprove >= 24 || (bounceCount >= 10 && loss > bestLoss + 0.05)) phase = 'diverged';
+    else if ((noImprove >= 24 && (bounceCount > 0 || loss > bestLoss + 1e-8)) || (bounceCount >= 10 && loss > bestLoss + 0.05)) phase = 'diverged';
+    else if (noImprove >= 24) phase = 'stalled';
     else if (history.length - 1 >= MAX_STEPS) phase = bounceCount >= 4 ? 'diverged' : 'stalled';
     renderTraining();
     renderResult(true);
@@ -1110,8 +1116,8 @@ document.addEventListener('DOMContentLoaded', () => {
         : 'Converged: the loss is within tolerance of the optimum.',
       diverged: 'Overshot: steps jumped across the valley instead of converging. Reset, lower η, or turn scaling on.',
       stalled: scaled
-        ? `Stopped after ${fmt(MAX_STEPS, 0)} updates before converging — this rate moves too slowly. Reset and raise η.`
-        : `Stopped after ${fmt(MAX_STEPS, 0)} updates before converging — raw features move too slowly here. Reset and turn scaling on.`
+        ? `Stopped after ${fmt(iterations, 0)} updates before converging — this rate moves too slowly. Reset and raise η.`
+        : `Stopped after ${fmt(iterations, 0)} updates before converging — raw features move too slowly here. Reset and turn scaling on.`
     };
     text('training-status', messages[phase]);
     $('training-status').dataset.state = phase;
@@ -1403,7 +1409,7 @@ document.addEventListener('DOMContentLoaded', () => {
     );
 
     const tbl = document.createElement('table');
-    tbl.innerHTML = '<caption>Select a student to inspect their three class probabilities</caption><thead><tr><th scope="col">Student</th><th scope="col">Hours</th><th scope="col">Mock %</th><th scope="col">True</th><th scope="col">Pred</th><th scope="col">−log p</th></tr></thead>';
+    tbl.innerHTML = '<thead><tr><th scope="col">Student</th><th scope="col">Hours</th><th scope="col">Mock %</th><th scope="col">True</th><th scope="col">Pred</th><th scope="col">−log p</th></tr></thead>';
     const tbody = tbl.createTBody();
     softRows.forEach(r => {
       const tr = tbody.insertRow();
@@ -1422,7 +1428,21 @@ document.addEventListener('DOMContentLoaded', () => {
       tr.insertCell().textContent = classNames[r.pred];
       tr.insertCell().textContent = fmt(r.ce, 3);
     });
-    $('softmax-table').replaceChildren(tbl);
+    const wrap = $('softmax-table');
+    wrap.replaceChildren(tbl);
+    const selRow = tbody.rows[selectedSoft];
+    if (selRow && wrap.clientHeight > 0) {
+      const wr = wrap.getBoundingClientRect();
+      const rr = selRow.getBoundingClientRect();
+      const headH = tbl.tHead ? tbl.tHead.getBoundingClientRect().height : 0;
+      const relTop = rr.top - wr.top + wrap.scrollTop;
+      const relBottom = rr.bottom - wr.top + wrap.scrollTop;
+      if (relTop < wrap.scrollTop + headH) {
+        wrap.scrollTop = Math.max(0, relTop - headH - 4);
+      } else if (relBottom > wrap.scrollTop + wrap.clientHeight) {
+        wrap.scrollTop = relBottom - wrap.clientHeight + 8;
+      }
+    }
   }
 
   renderManual();

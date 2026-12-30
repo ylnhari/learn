@@ -3,6 +3,142 @@
   'use strict';
   const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
+  function hull2D(pts) {
+    const sorted = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const lower = [], upper = [];
+    for (const p of sorted) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+      lower.push(p);
+    }
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const p = sorted[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+      upper.push(p);
+    }
+    return lower.slice(0, -1).concat(upper.slice(0, -1));
+  }
+  function hullClearance(cx, cy, hw, hh, hull) {
+    let sep = -Infinity;
+    const testAxis = (ux, uy) => {
+      let hMin = Infinity, hMax = -Infinity;
+      for (const p of hull) {
+        const d = p.x * ux + p.y * uy;
+        if (d < hMin) hMin = d;
+        if (d > hMax) hMax = d;
+      }
+      const rc = cx * ux + cy * uy, rr = Math.abs(ux) * hw + Math.abs(uy) * hh;
+      sep = Math.max(sep, rc - rr - hMax, hMin - (rc + rr));
+    };
+    testAxis(1, 0); testAxis(0, 1);
+    for (let i = 0; i < hull.length; i++) {
+      const a = hull[i], b = hull[(i + 1) % hull.length];
+      const ex = b.x - a.x, ey = b.y - a.y, len = Math.hypot(ex, ey);
+      if (len > 1e-6) testAxis(-ey / len, ex / len);
+    }
+    return sep;
+  }
+  function placedClearance(cx, cy, hw, hh, placed) {
+    let minSep = Infinity;
+    for (const r of placed) {
+      const sep = Math.max(Math.abs(cx - r.x) - (hw + r.hw), Math.abs(cy - r.y) - (hh + r.hh));
+      if (sep < minSep) minSep = sep;
+    }
+    return minSep;
+  }
+  function placeLabels({ THREE, camera, labels, width, height, xBounds = [-3, 3], yBounds = [0, 3.55], zBounds = [-2.5, 2.5] }) {
+    const proj = v => { const p = v.clone().project(camera); return { x: (p.x + 1) * width / 2, y: (1 - p.y) * height / 2 }; };
+    const corners = [];
+    for (const sx of xBounds) for (const sy of yBounds) for (const sz of zBounds) corners.push(proj(new THREE.Vector3(sx, sy, sz)));
+    const hull = hull2D(corners);
+    const floorCenter = proj(new THREE.Vector3((xBounds[0] + xBounds[1]) / 2, yBounds[0], (zBounds[0] + zBounds[1]) / 2));
+    const placed = [];
+    const clampPt = (cx, cy, hw, hh) => {
+      const padX = Math.min(width / 2 - 4, hw + 4), padY = Math.min(height / 2 - 4, hh + 2);
+      return { x: Math.max(padX, Math.min(width - padX, cx)), y: Math.max(padY, Math.min(height - padY, cy)) };
+    };
+    const chooseBest = (cands, ideal, hw, hh, minHull = 4, minLbl = 3) => {
+      let best = null, bestClear = -Infinity, bestDist = Infinity;
+      for (const raw of cands) {
+        const c = clampPt(raw.x, raw.y, hw, hh);
+        const hc = hullClearance(c.x, c.y, hw, hh, hull);
+        const lc = placedClearance(c.x, c.y, hw, hh, placed);
+        const ok = hc >= minHull && lc >= minLbl;
+        const dist = Math.hypot(c.x - ideal.x, c.y - ideal.y);
+        const clear = Math.min(hc - minHull, lc - minLbl);
+        if (ok && (bestClear < 0 || dist < bestDist)) { best = c; bestClear = 1; bestDist = dist; }
+        else if (bestClear < 0 && clear > bestClear) { best = c; bestClear = clear; bestDist = dist; }
+      }
+      return best || clampPt(ideal.x, ideal.y, hw, hh);
+    };
+    const edgeBasis = ([a3, b3]) => {
+      const pA = proj(a3), pB = proj(b3), pM = { x: (pA.x + pB.x) / 2, y: (pA.y + pB.y) / 2 };
+      const dx = pB.x - pA.x, dy = pB.y - pA.y, L = Math.hypot(dx, dy) || 1;
+      let nx = -dy / L, ny = dx / L;
+      if (nx * (pM.x - floorCenter.x) + ny * (pM.y - floorCenter.y) < 0) { nx = -nx; ny = -ny; }
+      return { pA, pB, pM, tx: dx / L, ty: dy / L, nx, ny, L };
+    };
+    const setPos = (item, pos, hw, hh) => {
+      item.node.style.left = `${pos.x}px`; item.node.style.top = `${pos.y}px`;
+      placed.push({ x: pos.x, y: pos.y, hw, hh });
+    };
+    const sizeOf = item => ({ hw: (item.node.offsetWidth || 40) / 2, hh: (item.node.offsetHeight || 16) / 2 });
+    for (const item of labels.filter(l => l.kind === 'ytick')) {
+      const { hw, hh } = sizeOf(item), p = proj(item.position);
+      const ideal = { x: p.x + 8 + hw, y: p.y };
+      const pos = chooseBest([ideal, { x: p.x + 12 + hw, y: p.y }, { x: p.x + 6 + hw, y: p.y - 8 }, { x: p.x + 6 + hw, y: p.y + 8 }], ideal, hw, hh, 3, 2);
+      setPos(item, pos, hw, hh);
+    }
+    const tickReach = { x: 0, z: 0 };
+    for (const [tKind, key] of [['xtick', 'x'], ['ztick', 'z']]) {
+      for (const item of labels.filter(l => l.kind === tKind)) {
+        const { hw, hh } = sizeOf(item), p = proj(item.position), b = edgeBasis(item.edge);
+        const d0 = 7 + Math.abs(b.nx) * hw + Math.abs(b.ny) * hh;
+        const ideal = { x: p.x + b.nx * d0, y: p.y + b.ny * d0 };
+        const cands = [0, 6, 12, 18].map(ex => ({ x: p.x + b.nx * (d0 + ex), y: p.y + b.ny * (d0 + ex) }));
+        const pos = chooseBest(cands, ideal, hw, hh, 3, 2);
+        setPos(item, pos, hw, hh);
+        const reach = (pos.x - b.pM.x) * b.nx + (pos.y - b.pM.y) * b.ny + Math.abs(b.nx) * hw + Math.abs(b.ny) * hh;
+        tickReach[key] = Math.max(tickReach[key], reach);
+      }
+    }
+    for (const [mKind, key] of [['xtitle', 'x'], ['ztitle', 'z']]) {
+      for (const item of labels.filter(l => l.kind === mKind)) {
+        const { hw, hh } = sizeOf(item), b = edgeBasis(item.edge);
+        const dTitle = Math.max(20, tickReach[key]) + 8 + Math.abs(b.nx) * hw + Math.abs(b.ny) * hh;
+        const ideal = { x: b.pM.x + b.nx * dTitle, y: b.pM.y + b.ny * dTitle };
+        const front = b.pA.y >= b.pB.y ? b.pA : b.pB;
+        const back = b.pA.y < b.pB.y ? b.pA : b.pB;
+        const cands = [];
+        for (const d of [dTitle, dTitle + 10, dTitle + 20]) {
+          for (const s of [0, 0.35, -0.35, 0.65, -0.65]) {
+            cands.push({ x: b.pM.x + b.tx * b.L * s + b.nx * d, y: b.pM.y + b.ty * b.L * s + b.ny * d });
+          }
+        }
+        cands.push(
+          { x: front.x, y: front.y + 18 + hh },
+          { x: front.x - hw * 0.35, y: front.y + 28 + hh },
+          { x: front.x + hw * 0.35, y: front.y + 28 + hh },
+          { x: b.pM.x, y: Math.max(b.pA.y, b.pB.y) + 26 + hh },
+          { x: back.x + b.nx * dTitle, y: back.y - 16 - hh }
+        );
+        setPos(item, chooseBest(cands, ideal, hw, hh, 4, 3), hw, hh);
+      }
+    }
+    for (const item of labels.filter(l => l.kind === 'ytitle')) {
+      const { hw, hh } = sizeOf(item), pTop = proj(item.position);
+      const hullTop = Math.min(...hull.map(p => p.y));
+      const ideal = { x: pTop.x + 12, y: pTop.y - 12 - hh };
+      const cands = [];
+      for (const dy of [-12 - hh, -22 - hh, -4 - hh, 4]) {
+        for (const dx of [12, 0, hw + 10, -12, 24]) cands.push({ x: pTop.x + dx, y: pTop.y + dy });
+      }
+      for (const x of [pTop.x, pTop.x - 20, width - hw - 4, pTop.x + hw]) cands.push({ x, y: hullTop - 8 - hh });
+      for (const y of [pTop.y - hh - 4, pTop.y - hh - 16, pTop.y + 8]) cands.push({ x: pTop.x + 10 + hw, y });
+      setPos(item, chooseBest(cands, ideal, hw, hh, 4, 3), hw, hh);
+    }
+  }
+
   // value(x,y) supplies the actual loss, not a pre-rendered illustration.
   // update accepts { x, y, value, path:[[x,y]], minimum:[x,y], xLabel, yLabel }.
   function lossSurface(host, { fallback, onState = () => {} }) {
@@ -86,141 +222,6 @@
         label(MLLesson.fmt(v),new THREE.Vector3(3*rxSide,py,2.5*rzSide), false, { kind:'ytick' });
       });
     }
-    function hull2D(pts) {
-      const sorted = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
-      const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-      const lower = [], upper = [];
-      for (const p of sorted) {
-        while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
-        lower.push(p);
-      }
-      for (let i = sorted.length - 1; i >= 0; i--) {
-        const p = sorted[i];
-        while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
-        upper.push(p);
-      }
-      return lower.slice(0, -1).concat(upper.slice(0, -1));
-    }
-    function hullClearance(cx, cy, hw, hh, hull) {
-      let sep = -Infinity;
-      const testAxis = (ux, uy) => {
-        let hMin = Infinity, hMax = -Infinity;
-        for (const p of hull) {
-          const d = p.x * ux + p.y * uy;
-          if (d < hMin) hMin = d;
-          if (d > hMax) hMax = d;
-        }
-        const rc = cx * ux + cy * uy, rr = Math.abs(ux) * hw + Math.abs(uy) * hh;
-        sep = Math.max(sep, rc - rr - hMax, hMin - (rc + rr));
-      };
-      testAxis(1, 0); testAxis(0, 1);
-      for (let i = 0; i < hull.length; i++) {
-        const a = hull[i], b = hull[(i + 1) % hull.length];
-        const ex = b.x - a.x, ey = b.y - a.y, len = Math.hypot(ex, ey);
-        if (len > 1e-6) testAxis(-ey / len, ex / len);
-      }
-      return sep;
-    }
-    function placedClearance(cx, cy, hw, hh, placed) {
-      let minSep = Infinity;
-      for (const r of placed) {
-        const sep = Math.max(Math.abs(cx - r.x) - (hw + r.hw), Math.abs(cy - r.y) - (hh + r.hh));
-        if (sep < minSep) minSep = sep;
-      }
-      return minSep;
-    }
-    function placeLabels(width, height) {
-      const proj = v => { const p = v.clone().project(camera); return { x: (p.x + 1) * width / 2, y: (1 - p.y) * height / 2 }; };
-      const corners = [];
-      for (const sx of [-3, 3]) for (const sy of [0, 3.55]) for (const sz of [-2.5, 2.5]) corners.push(proj(new THREE.Vector3(sx, sy, sz)));
-      const hull = hull2D(corners);
-      const floorCenter = proj(new THREE.Vector3(0, 0, 0));
-      const placed = [];
-      const clampPt = (cx, cy, hw, hh) => {
-        const padX = Math.min(width / 2 - 4, hw + 4), padY = Math.min(height / 2 - 4, hh + 2);
-        return { x: Math.max(padX, Math.min(width - padX, cx)), y: Math.max(padY, Math.min(height - padY, cy)) };
-      };
-      const chooseBest = (cands, ideal, hw, hh, minHull = 4, minLbl = 3) => {
-        let best = null, bestClear = -Infinity, bestDist = Infinity;
-        for (const raw of cands) {
-          const c = clampPt(raw.x, raw.y, hw, hh);
-          const hc = hullClearance(c.x, c.y, hw, hh, hull);
-          const lc = placedClearance(c.x, c.y, hw, hh, placed);
-          const ok = hc >= minHull && lc >= minLbl;
-          const dist = Math.hypot(c.x - ideal.x, c.y - ideal.y);
-          const clear = Math.min(hc - minHull, lc - minLbl);
-          if (ok && (bestClear < 0 || dist < bestDist)) { best = c; bestClear = 1; bestDist = dist; }
-          else if (bestClear < 0 && clear > bestClear) { best = c; bestClear = clear; bestDist = dist; }
-        }
-        return best || clampPt(ideal.x, ideal.y, hw, hh);
-      };
-      const edgeBasis = ([a3, b3]) => {
-        const pA = proj(a3), pB = proj(b3), pM = { x: (pA.x + pB.x) / 2, y: (pA.y + pB.y) / 2 };
-        const dx = pB.x - pA.x, dy = pB.y - pA.y, L = Math.hypot(dx, dy) || 1;
-        let nx = -dy / L, ny = dx / L;
-        if (nx * (pM.x - floorCenter.x) + ny * (pM.y - floorCenter.y) < 0) { nx = -nx; ny = -ny; }
-        return { pA, pB, pM, tx: dx / L, ty: dy / L, nx, ny, L };
-      };
-      const setPos = (item, pos, hw, hh) => {
-        item.node.style.left = `${pos.x}px`; item.node.style.top = `${pos.y}px`;
-        placed.push({ x: pos.x, y: pos.y, hw, hh });
-      };
-      const sizeOf = item => ({ hw: (item.node.offsetWidth || 40) / 2, hh: (item.node.offsetHeight || 16) / 2 });
-      for (const item of labels.filter(l => l.kind === 'ytick')) {
-        const { hw, hh } = sizeOf(item), p = proj(item.position);
-        const ideal = { x: p.x + 8 + hw, y: p.y };
-        const pos = chooseBest([ideal, { x: p.x + 12 + hw, y: p.y }, { x: p.x + 6 + hw, y: p.y - 8 }, { x: p.x + 6 + hw, y: p.y + 8 }], ideal, hw, hh, 3, 2);
-        setPos(item, pos, hw, hh);
-      }
-      const tickReach = { x: 0, z: 0 };
-      for (const [tKind, key] of [['xtick', 'x'], ['ztick', 'z']]) {
-        for (const item of labels.filter(l => l.kind === tKind)) {
-          const { hw, hh } = sizeOf(item), p = proj(item.position), b = edgeBasis(item.edge);
-          const d0 = 7 + Math.abs(b.nx) * hw + Math.abs(b.ny) * hh;
-          const ideal = { x: p.x + b.nx * d0, y: p.y + b.ny * d0 };
-          const cands = [0, 6, 12, 18].map(ex => ({ x: p.x + b.nx * (d0 + ex), y: p.y + b.ny * (d0 + ex) }));
-          const pos = chooseBest(cands, ideal, hw, hh, 3, 2);
-          setPos(item, pos, hw, hh);
-          const reach = (pos.x - b.pM.x) * b.nx + (pos.y - b.pM.y) * b.ny + Math.abs(b.nx) * hw + Math.abs(b.ny) * hh;
-          tickReach[key] = Math.max(tickReach[key], reach);
-        }
-      }
-      for (const [mKind, key] of [['xtitle', 'x'], ['ztitle', 'z']]) {
-        for (const item of labels.filter(l => l.kind === mKind)) {
-          const { hw, hh } = sizeOf(item), b = edgeBasis(item.edge);
-          const dTitle = Math.max(20, tickReach[key]) + 8 + Math.abs(b.nx) * hw + Math.abs(b.ny) * hh;
-          const ideal = { x: b.pM.x + b.nx * dTitle, y: b.pM.y + b.ny * dTitle };
-          const front = b.pA.y >= b.pB.y ? b.pA : b.pB;
-          const back = b.pA.y < b.pB.y ? b.pA : b.pB;
-          const cands = [];
-          for (const d of [dTitle, dTitle + 10, dTitle + 20]) {
-            for (const s of [0, 0.35, -0.35, 0.65, -0.65]) {
-              cands.push({ x: b.pM.x + b.tx * b.L * s + b.nx * d, y: b.pM.y + b.ty * b.L * s + b.ny * d });
-            }
-          }
-          cands.push(
-            { x: front.x, y: front.y + 18 + hh },
-            { x: front.x - hw * 0.35, y: front.y + 28 + hh },
-            { x: front.x + hw * 0.35, y: front.y + 28 + hh },
-            { x: b.pM.x, y: Math.max(b.pA.y, b.pB.y) + 26 + hh },
-            { x: back.x + b.nx * dTitle, y: back.y - 16 - hh }
-          );
-          setPos(item, chooseBest(cands, ideal, hw, hh, 4, 3), hw, hh);
-        }
-      }
-      for (const item of labels.filter(l => l.kind === 'ytitle')) {
-        const { hw, hh } = sizeOf(item), pTop = proj(item.position);
-        const hullTop = Math.min(...hull.map(p => p.y));
-        const ideal = { x: pTop.x + 12, y: pTop.y - 12 - hh };
-        const cands = [];
-        for (const dy of [-12 - hh, -22 - hh, -4 - hh, 4]) {
-          for (const dx of [12, 0, hw + 10, -12, 24]) cands.push({ x: pTop.x + dx, y: pTop.y + dy });
-        }
-        for (const x of [pTop.x, pTop.x - 20, width - hw - 4, pTop.x + hw]) cands.push({ x, y: hullTop - 8 - hh });
-        for (const y of [pTop.y - hh - 4, pTop.y - hh - 16, pTop.y + 8]) cands.push({ x: pTop.x + 10 + hw, y });
-        setPos(item, chooseBest(cands, ideal, hw, hh, 4, 3), hw, hh);
-      }
-    }
     function draw() {
       if (!renderer || !model || failed || disposed) return;
       rebuildAxes(false);
@@ -233,7 +234,7 @@
       camera.position.set(12 * Math.sin(yaw) * Math.cos(elevation), 1.3 + 12 * Math.sin(elevation), 12 * Math.cos(yaw) * Math.cos(elevation));
       camera.lookAt(0, 1.3, 0); camera.updateMatrixWorld();
       renderer.render(scene, camera);
-      placeLabels(width, height);
+      placeLabels({ THREE, camera, labels, width, height, xBounds: [-3, 3], yBounds: [0, 3.55], zBounds: [-2.5, 2.5] });
     }
     function line(points, color, group, opacity = 1) {
       const geometry = new THREE.BufferGeometry().setFromPoints(points);
@@ -403,5 +404,9 @@
       destroy(){disposed=true;resize.disconnect();theme.disconnect();media.removeEventListener('change',rebuild);if(scene){clear(surface);clear(axes);clear(trail);}renderer?.dispose();host.replaceChildren();fallback.hidden=false;}
     };
   }
+  window.MLLesson.hull2D = hull2D;
+  window.MLLesson.hullClearance = hullClearance;
+  window.MLLesson.placedClearance = placedClearance;
+  window.MLLesson.placeLabels = placeLabels;
   window.MLLesson.lossSurface = lossSurface;
 })();

@@ -860,6 +860,185 @@ class DsLayoutRulesTests(unittest.TestCase):
             good = run_checker(root, "--pages", "r17_good.html", "--widths", "390")
             self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
 
+    def test_r19_glance_node_midword_break_fails_and_good_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r19_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R19 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+                "<body><main><section>"
+                "<div class='sd-glance-node' style='width:38px;display:flex;flex-direction:column;'>"
+                "<b id='r19-word' style='font:800 12.5px/1.2 sans-serif;overflow-wrap:anywhere;'>Cross-Encoder</b>"
+                "<span>500 → 50</span></div>"
+                "</section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r19_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r19_bad.html|R19|b#r19-word", bad.stderr)
+
+            (root / "r19_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R19 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+                "<body><main><section>"
+                "<div class='sd-glance-node' style='width:180px;display:flex;flex-direction:column;gap:2px;'>"
+                "<b id='r19-ok' style='font:800 12.5px/1.25 sans-serif;overflow-wrap:break-word;'>Cross-Encoder</b>"
+                "<span>500 → 50</span></div>"
+                "</section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r19_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r20_text_overlap_in_svg_and_axis_fails_and_good_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r20_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R20 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+                "<body><main><section>"
+                "<svg id='r20-svg' viewBox='0 0 400 80' width='400' height='80' style='display:block;'>"
+                "<text x='20' y='30' font-size='12'>ILLUSTRATIVE TARGET BUDGETS</text>"
+                "<text x='150' y='30' font-size='12'>0 ms</text></svg>"
+                "<div id='r20-axis' class='ov-axis' style='position:relative;width:120px;height:16px;font:600 10.5px monospace;'>"
+                "<span style='position:absolute;left:0;white-space:nowrap;'>14:00Z</span>"
+                "<span style='position:absolute;left:28px;white-space:nowrap;'>14:02Z</span></div>"
+                "</section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r20_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r20_bad.html|R20|svg#r20-svg", bad.stderr)
+            self.assertIn("r20_bad.html|R20|div#r20-axis", bad.stderr)
+
+            (root / "r20_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R20 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+                "<body><main><section>"
+                "<svg id='r20-ok' viewBox='0 0 400 80' width='400' height='80' style='display:block;'>"
+                "<text x='20' y='24' font-size='12'>ILLUSTRATIVE TARGET BUDGETS</text>"
+                "<text x='20' y='52' font-size='12'>0 ms</text></svg>"
+                "<div id='r20-axis-ok' class='ov-axis' style='position:relative;width:360px;height:16px;font:600 10.5px monospace;'>"
+                "<span style='position:absolute;left:0;white-space:nowrap;'>14:00Z</span>"
+                "<span style='position:absolute;right:0;white-space:nowrap;'>14:06Z</span></div>"
+                "</section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r20_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r21_desktop_svgbox_overflow_without_hint_fails_and_good_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r21_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R21 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+                "<body><main><section><div style='width:420px;'>"
+                "<div class='svgbox' style='overflow-x:auto;'>"
+                "<svg id='r21-svg' viewBox='0 0 760 120' style='display:block;min-width:640px;height:auto;'>"
+                "<rect x='0' y='0' width='760' height='120' fill='#eee'/></svg>"
+                "</div></div></section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r21_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r21_bad.html|R21|svg#r21-svg", bad.stderr)
+
+            (root / "r21_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R21 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+                "<body><main><section>"
+                "<div class='svgbox' style='overflow-x:auto;'>"
+                "<svg id='r21-ok' viewBox='0 0 760 120' style='display:block;width:100%;height:auto;'>"
+                "<rect x='0' y='0' width='760' height='120' fill='#eee'/></svg>"
+                "</div></section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r21_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r22_log_scale_svg_requires_visible_label(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r22_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R22 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+                "<body><main><section><div class='lab'>"
+                "<svg id='r22-svg' viewBox='0 0 760 120' style='display:block;width:100%;height:auto;' "
+                "aria-label='Estimated system quantities on a log scale'>"
+                "<rect x='0' y='0' width='760' height='120' fill='#eee'/></svg>"
+                "</div></section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r22_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r22_bad.html|R22|svg#r22-svg", bad.stderr)
+
+            (root / "r22_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R22 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+                "<body><main><section><div class='lab'>"
+                "<div class='sd-est-scale-note'>Log₁₀ of raw magnitude (mixed units).</div>"
+                "<svg id='r22-ok' viewBox='0 0 760 120' style='display:block;width:100%;height:auto;' "
+                "aria-label='Estimated system quantities on a log scale'>"
+                "<rect x='0' y='0' width='760' height='120' fill='#eee'/></svg>"
+                "</div></section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r22_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r23_estimator_rate_output_requires_per_second_unit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r23_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R23 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+                "<body><main><section>"
+                "<div class='sd-est-row'><div class='stat'><b id='r23-val'>304 KB</b><span>Peak egress / s</span></div></div>"
+                "</section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r23_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r23_bad.html|R23|b#r23-val", bad.stderr)
+
+            (root / "r23_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R23 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+                "<body><main><section>"
+                "<div class='sd-est-row'><div class='stat'><b id='r23-ok'>304 KB/s</b><span>Peak egress / s</span></div></div>"
+                "</section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r23_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
 
 if __name__ == "__main__":
     raise SystemExit(unittest.main())

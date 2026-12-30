@@ -195,11 +195,12 @@ h2{font:700 26px/1.15 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:
 /* Put the Derived badge on its own line inside 3-col Scale card so R9 line fill stays >= 80% */
 .req p#scale-summary > .badge{display:block;width:fit-content;margin-bottom:5px}
 /* Estimator outputs beside chart on wide screens */
-.sd-est-split{display:grid;gap:14px;margin-top:12px}
+.sd-est-split{display:grid;grid-template-columns:1fr;gap:14px;margin-top:12px}
 .sd-est-split > .stats.sd-est-dec-list{margin-top:0}
 .sd-est-split > .svgbox{margin-top:0}
-@media (min-width:1100px){
-  .sd-est-split{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px 20px;align-items:center}
+.sd-est-scale-note{position:sticky;left:0;margin:0 0 6px;font:500 12px/1.4 var(--f-mono);color:var(--muted)}
+@media (min-width:701px){
+  .sd-est-split .svgbox svg{min-width:0;width:100%}
 }
 /* Balanced mini-lab layout: control left, output right on desktop; single column on mobile */
 .mini label{max-width:none}
@@ -361,14 +362,18 @@ pre.api{font:500 13px/1.55 var(--f-mono);background:var(--surface-2);border-radi
 @media (prefers-reduced-motion: reduce){.sd-bu-enter{animation:none!important}.sd-bu-item{transition:none!important}}
 
 /* (a) SD.glance */
-.sd-glance{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.sd-glance{container-type:inline-size;margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .sd-glance-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px;align-items:stretch}
 .sd-glance-strip:has(> :nth-child(7):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+@container (max-width:760px){
+  .sd-glance-strip:has(> :nth-child(7):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sd-glance-strip:has(> :nth-child(7):last-child) > :first-child{grid-column:1 / -1}
+}
 .sd-glance-step{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0}
-.sd-glance-node{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;padding:7px 11px;border-radius:9px;border:1px solid var(--line);color:var(--on-fill);min-width:0;max-width:100%}
+.sd-glance-node{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:7px 11px;border-radius:9px;border:1px solid var(--line);color:var(--on-fill);min-width:0;max-width:100%}
 .sd-glance-node.is-store{border-radius:13px}
 .sd-glance-node.is-client,.sd-glance-node.is-service,.sd-glance-node.is-external{color:var(--ink)}
-.sd-glance-node b{font:800 12.5px/1.2 var(--f-display);overflow-wrap:anywhere}
+.sd-glance-node b{font:800 12.5px/1.25 var(--f-display);overflow-wrap:break-word;word-break:normal}
 .sd-glance-node span{font:500 11px/1.2 var(--f-mono);opacity:.82;overflow-wrap:anywhere}
 .sd-glance-arr{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);font:700 14px/1 var(--f-mono);padding:0 1px;flex-shrink:0;max-width:100%}
 .sd-glance-arr small{font:600 10px/1.1 var(--f-mono);color:var(--muted);margin-bottom:1px;overflow-wrap:anywhere;text-align:center}

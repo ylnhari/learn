@@ -48,6 +48,19 @@ SD.fmt={
 const _esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const _border=(n,tx,ty)=>{const cx=n.x+n.w/2,cy=n.y+n.h/2,dx=tx-cx,dy=ty-cy;if(!dx&&!dy)return [cx,cy];const s=Math.min(Math.abs((n.w/2+4)/(dx||1e-9)),Math.abs((n.h/2+4)/(dy||1e-9)));return [cx+dx*s,cy+dy*s];};
 const _ends=(byId,a,b,prefix)=>{const A=byId[a],B=byId[b];if(!A||!B)throw new Error((prefix||'diagram')+': unknown node '+(A?b:a));const [x1,y1]=_border(A,B.x+B.w/2,B.y+B.h/2),[x2,y2]=_border(B,A.x+A.w/2,A.y+A.h/2);return [x1,y1,x2,y2];};
+const _edgePath=(byId,e,prefix)=>{
+  if(e.via&&e.via.length){
+    const A=byId[e.from],B=byId[e.to];
+    if(!A||!B)throw new Error((prefix||'diagram')+': unknown node '+(A?e.to:e.from));
+    const [x1,y1]=_border(A,e.via[0][0],e.via[0][1]);
+    const last=e.via[e.via.length-1];
+    const [x2,y2]=_border(B,last[0],last[1]);
+    const pts=[[x1,y1],...e.via,[x2,y2]];
+    return {d:pts.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' '),x1,y1,x2,y2};
+  }
+  const [x1,y1,x2,y2]=_ends(byId,e.from,e.to,prefix);
+  return {d:`M${x1},${y1}L${x2},${y2}`,x1,y1,x2,y2};
+};
 const _kindKey=k=>SD.KINDS[k]?k:'service';
 const _kindLabel=(spec,k)=>(spec&&spec.legend&&Object.prototype.hasOwnProperty.call(spec.legend,k)&&spec.legend[k])||(SD.KINDS[_kindKey(k)][1]);
 const _kindSwatchStyle=k=>{
@@ -133,6 +146,7 @@ SD.glance=function(sel,spec){
       const kindKey=SD.KINDS[n.kind]?n.kind:'service';
       const [fill]=SD.KINDS[kindKey];
       const pill=document.createElement('div');pill.className=`sd-glance-node is-${kindKey}`;
+      pill.setAttribute('data-no-concept','');
       pill.style.background=fill;
       pill.innerHTML=`<b>${_esc(n.label)}</b>`+(n.sub?`<span>${_esc(n.sub)}</span>`:'');
       if(i>0){
@@ -156,7 +170,7 @@ SD.glance=function(sel,spec){
     const br=document.createElement('div');
     br.className='sd-glance-branch';
     br.setAttribute('role','note');
-    br.innerHTML=`<span class="sd-glance-arr${b.dashed===false?'':' dashed'}"><small>${_esc(b.edgeLabel||'async')}</small><span class="sd-glance-glyph" aria-hidden="true">${b.dashed===false?'→':'⇢'}</span></span><div class="sd-glance-node is-${bKind}" style="background:${bfill}"><b>${_esc(b.label)}</b>${b.sub?`<span>${_esc(b.sub)}</span>`:''}</div>`;
+    br.innerHTML=`<span class="sd-glance-arr${b.dashed===false?'':' dashed'}"><small>${_esc(b.edgeLabel||'async')}</small><span class="sd-glance-glyph" aria-hidden="true">${b.dashed===false?'→':'⇢'}</span></span><div class="sd-glance-node is-${bKind}" data-no-concept style="background:${bfill}"><b>${_esc(b.label)}</b>${b.sub?`<span>${_esc(b.sub)}</span>`:''}</div>`;
     host.appendChild(br);
   }
   if(spec.caption){const cap=document.createElement('p');cap.className='sd-glance-cap';cap.innerHTML=glink(spec.caption);host.appendChild(cap);}
@@ -238,16 +252,16 @@ function _buildupMount(sel,spec,opts){
     const edgeLayer=S('g',{},svg),nodeLayer=S('g',{},svg);
     edges.forEach(e=>{
       const s=stateOf(e.id);if(s==='future'&&!ghost)return;
-      const [x1,y1,x2,y2]=_ends(byId,e.from,e.to);
+      const ep=_edgePath(byId,e,'buildup');
       const g=S('g',{class:'sd-bu-item'+(animate&&s==='new'?' sd-bu-enter':'')},edgeLayer);
       if(s==='future'){
-        L(g,x1,y1,x2,y2,'stroke:var(--muted);stroke-width:1.1;stroke-dasharray:4 4;opacity:.25;fill:none');
+        P(g,ep.d,'stroke:var(--muted);stroke-width:1.1;stroke-dasharray:4 4;opacity:.25;fill:none');
         return;
       }
       const isNew=s==='new';
       const col=isNew?'var(--accent)':'var(--muted)';
-      L(g,x1,y1,x2,y2,`stroke:${col};stroke-width:${isNew?2.6:1.4};${e.dashed?'stroke-dasharray:5 4;':''}fill:none`).setAttribute('marker-end',isNew?'url(#sdArrCur)':'url(#sdArr)');
-      if(e.label)_edgeLabel(g,x1,y1,x2,y2,e.label,W,H,col,isNew);
+      P(g,ep.d,`stroke:${col};stroke-width:${isNew?2.6:1.4};${e.dashed?'stroke-dasharray:5 4;':''}fill:none`).setAttribute('marker-end',isNew?'url(#sdArrCur)':'url(#sdArr)');
+      if(e.label)_edgeLabel(g,ep.x1,ep.y1,ep.x2,ep.y2,e.label,W,H,col,isNew);
     });
     nodes.forEach(n=>{
       const s=stateOf(n.id);if(s==='future'&&!ghost)return;
@@ -439,12 +453,12 @@ SD.arch=function(sel,spec){
   const ends=(a,b)=>_ends(byId,a,b,'arch');
   function render(){clear(svg);const cur=step>=0&&spec.flows&&spec.flows[flow]?spec.flows[flow].steps[step]:null;
     const done=new Set();if(spec.flows&&spec.flows[flow])spec.flows[flow].steps.slice(0,Math.max(0,step)).forEach(s=>done.add(s.from+'>'+s.to));
-    const drawEdge=(a,b,label,dashed,mode)=>{const [x1,y1,x2,y2]=ends(a,b);const col=mode==='cur'?'var(--accent)':mode==='done'?'color-mix(in srgb,var(--accent) 55%,var(--muted))':'var(--muted)';
-      L(svg,x1,y1,x2,y2,`stroke:${col};stroke-width:${mode==='cur'?3:mode==='done'?2:1.3};${dashed?'stroke-dasharray:5 4;':''}fill:none`).setAttribute('marker-end',mode==='cur'?'url(#sdArrCur)':'url(#sdArr)');
-      if(label){const mx=(x1+x2)/2,my=(y1+y2)/2;const t=T(svg,mx,my-6,label,{'text-anchor':'middle',style:`font-size:11px;font-weight:600;fill:${mode==='cur'?'var(--accent)':'var(--muted)'};paint-order:stroke;stroke:var(--surface);stroke-width:4`});}
-      if(mode==='cur'&&!RM){const d=S('circle',{r:5,style:'fill:var(--accent)'},svg);S('animateMotion',{dur:'1.1s',repeatCount:'indefinite',path:`M${x1},${y1}L${x2},${y2}`},d);}};
+    const drawEdge=(a,b,label,dashed,mode,via)=>{const ep=_edgePath(byId,{from:a,to:b,via},'arch');const col=mode==='cur'?'var(--accent)':mode==='done'?'color-mix(in srgb,var(--accent) 55%,var(--muted))':'var(--muted)';
+      P(svg,ep.d,`stroke:${col};stroke-width:${mode==='cur'?3:mode==='done'?2:1.3};${dashed?'stroke-dasharray:5 4;':''}fill:none`).setAttribute('marker-end',mode==='cur'?'url(#sdArrCur)':'url(#sdArr)');
+      if(label){const mx=(ep.x1+ep.x2)/2,my=(ep.y1+ep.y2)/2;const t=T(svg,mx,my-6,label,{'text-anchor':'middle',style:`font-size:11px;font-weight:600;fill:${mode==='cur'?'var(--accent)':'var(--muted)'};paint-order:stroke;stroke:var(--surface);stroke-width:4`});}
+      if(mode==='cur'&&!RM){const d=S('circle',{r:5,style:'fill:var(--accent)'},svg);S('animateMotion',{dur:'1.1s',repeatCount:'indefinite',path:ep.d},d);}};
     const drawn=new Set();
-    (spec.edges||[]).forEach(e=>{const k=e.from+'>'+e.to;drawn.add(k);drawEdge(e.from,e.to,e.label,e.dashed,cur&&cur.from===e.from&&cur.to===e.to?'cur':done.has(k)?'done':'');});
+    (spec.edges||[]).forEach(e=>{const k=e.from+'>'+e.to;drawn.add(k);drawEdge(e.from,e.to,e.label,e.dashed,cur&&cur.from===e.from&&cur.to===e.to?'cur':done.has(k)?'done':'',e.via);});
     if(cur&&!drawn.has(cur.from+'>'+cur.to))drawEdge(cur.from,cur.to,cur.label,false,'cur');
     spec.nodes.forEach(n=>{const [fill]=SD.KINDS[n.kind]||SD.KINDS.service;const on=cur&&(cur.from===n.id||cur.to===n.id);
       R(svg,n.x,n.y,n.w,n.h,`fill:${fill};stroke:${on?'var(--accent)':'var(--line)'};stroke-width:${on?2.5:1.2}`,{rx:n.kind==='store'?14:9});
@@ -484,7 +498,15 @@ SD.estimator=function(sel,spec){const box=$(sel);box.innerHTML='';const ctl=docu
   const list=document.createElement('div');list.className='formula';box.appendChild(list);const hasDec=spec.outputs.some(o=>typeof o.decision==='function');const st=document.createElement('div');st.className=hasDec?'stats sd-est-dec-list':'stats';
   const estSvgEl=spec.svg?$(spec.svg):null;
   const estSvgBox=estSvgEl?estSvgEl.closest('.svgbox'):null;
-  if(estSvgBox){const split=document.createElement('div');split.className='sd-est-split';split.append(st,estSvgBox);box.appendChild(split);}
+  if(estSvgBox){
+    if(!estSvgBox.querySelector('.sd-est-scale-note')){
+      const sn=document.createElement('div');
+      sn.className='sd-est-scale-note';
+      sn.textContent='Log₁₀ of raw magnitude (mixed units — compare orders of magnitude, not bar lengths across rows).';
+      estSvgBox.prepend(sn);
+    }
+    const split=document.createElement('div');split.className='sd-est-split';split.append(st,estSvgBox);box.appendChild(split);
+  }
   else{box.appendChild(st);}
   function render(){const v={};for(const k in inputs){const [i,s,d]=inputs[k];v[k]=+i.value;s.textContent=d.fmt?d.fmt(+i.value):SD.fmt.num(+i.value);}
     const res=spec.outputs.map(o=>{const x=o.f(v);const dec=typeof o.decision==='function'?o.decision(x,v):null;return {o,x,dec,txt:(SD.fmt[o.fmt]||SD.fmt.num)(x)};});

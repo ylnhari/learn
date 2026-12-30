@@ -117,7 +117,7 @@
       { label: 'Peak tool-call QPS', f: v => estimate(v).peakToolQps, fmt: 'qps', formula: 'peak/s × turns × fan-out', warn: x => x > 200,
         decision: x => ({ text: x > 200 ? 'Isolate dedicated read-only replicas + rate-limit agent' : 'Shared read replicas absorb peak before retries', flag: x > 200 }) },
       { label: 'Model calls / day', f: v => estimate(v).modelCallsDay, fmt: 'num', formula: 'incidents/day × turns',
-        decision: x => ({ text: x > 1e6 ? 'Pin static prompt prefix + tool schemas for caching' : 'Standard tier works; keep prefix static for latency', flag: x > 1e6 }) },
+        decision: x => ({ text: x > 1e6 ? 'Pin static prompt prefix + tool schemas for caching' : 'Standard tier works; keep prefix static for latency', flag: x > 1.5e6 }) },
       { label: 'Tokens / incident', f: v => estimate(v).tokensPerInc, fmt: 'num', formula: 'turns × (prompt + output)',
         decision: x => ({ text: x > 60000 ? 'Summarize large tool outputs & cap rows per call' : 'Full observation envelopes fit inside run budget', flag: x > 60000 }) },
       { label: 'Audit ledger storage', f: v => estimate(v).storageBytes, fmt: 'bytes', formula: 'incidents/day × bundle KB × 1000 × days',
@@ -177,7 +177,7 @@
 
   /* ==================== SECTION 04–08: STAGED BUILD-UP ARCHITECTURE ==================== */
   const BUILDUP_SPEC = {
-    viewBox: [900, 412],
+    viewBox: [845, 412],
     label: 'Investigation agent architecture built stage by stage',
     nodes: [
       { id: 'alert', label: 'Alert Trigger', sub: '14:03Z spike', x: 20, y: 30, w: 145, h: 58, kind: 'client' },
@@ -217,7 +217,7 @@
 
   SD.buildup.at('#bu-snap-04', BUILDUP_SPEC, 'contract');
   SD.buildup.at('#bu-snap-05', BUILDUP_SPEC, 'ledger');
-  SD.buildup('#buildup-box', Object.assign({}, BUILDUP_SPEC, { initial: 0 }));
+  SD.buildup('#buildup-box', Object.assign({}, BUILDUP_SPEC, { initial: 'gate' }));
   SD.buildup.at('#bu-snap-07', BUILDUP_SPEC, 'gate');
   SD.buildup.at('#bu-snap-08', BUILDUP_SPEC, 'replay');
 
@@ -296,7 +296,7 @@
   };
 
   const archSpec = {
-    viewBox: [900, 470],
+    viewBox: [845, 470],
     controls: '#arch-ctl',
     note: '#arch-note',
     nodes: [
@@ -1357,4 +1357,12 @@
   });
 
   SD.finish();
+})();
+
+;(() => {
+  const mark = () => document.querySelectorAll('main .svgbox').forEach(b => b.classList.toggle('is-overflow', b.scrollWidth > b.clientWidth + 2));
+  const ro = new ResizeObserver(mark);
+  document.querySelectorAll('main .svgbox').forEach(b => ro.observe(b));
+  new MutationObserver(mark).observe(document.querySelector('main'), { childList: true, subtree: true });
+  mark();
 })();

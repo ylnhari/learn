@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check rendered HTML pages (R1-R7), sticky rail width CSS (R8), ds.css layout rules (R9-R14), and layout/mobile regressions (R15-R17).
+"""Check rendered HTML pages (R1-R7), sticky rail width CSS (R8), ds.css layout rules (R9-R14, R18-R23), and layout/mobile regressions (R15-R17).
 
 Dependencies: Python standard library + Playwright for Python (Chromium).
 Run from the repo root:
@@ -802,6 +802,203 @@ CHECK_JS = r"""
           element: sig(t),
           detail: `label "${t.textContent.trim().slice(0, 30)}" is ${Math.round(tr.width)}px in a ${Math.round(box.width)}px box`,
         });
+      }
+    }
+  }
+
+  // R19: on ds.css pages, .sd-glance-node labels must not break a single word mid-word or collide with .lc-link underlines.
+  if (isDs) {
+    for (const node of document.querySelectorAll('.sd-glance-node')) {
+      if (!isVisible(node)) continue;
+      const b = node.querySelector('b');
+      if (b && isVisible(b)) {
+        const range = document.createRange();
+        const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+        let tn;
+        let broke = false;
+        while (!broke && (tn = walker.nextNode())) {
+          const text = tn.nodeValue || '';
+          const wordRe = /[^\s\-–—/]+/g;
+          let m;
+          while ((m = wordRe.exec(text))) {
+            if (m[0].length < 4) continue;
+            range.setStart(tn, m.index);
+            range.setEnd(tn, m.index + m[0].length);
+            const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0.5 && r.height > 0.5);
+            if (rects.length < 2) continue;
+            const minTop = Math.min(...rects.map((r) => r.top));
+            const maxTop = Math.max(...rects.map((r) => r.top));
+            if (maxTop - minTop > 6) {
+              out.push({
+                rule: 'R19',
+                element: sig(b),
+                detail: `word "${m[0]}" breaks mid-word across lines inside .sd-glance-node`,
+              });
+              broke = true;
+              break;
+            }
+          }
+        }
+        const sub = node.querySelector('span');
+        const lc = b.querySelector('a.lc-link');
+        if (sub && lc && isVisible(sub) && isVisible(lc)) {
+          const lr = lc.getBoundingClientRect();
+          const sr = sub.getBoundingClientRect();
+          if (lr.bottom > sr.top + 1) {
+            out.push({
+              rule: 'R19',
+              element: sig(lc),
+              detail: `concept underline inside .sd-glance-node touches sub-label (bottom=${Math.round(lr.bottom)}px > top=${Math.round(sr.top)}px)`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // R20: on ds.css pages, no visible same-row text collisions in SVGs or .ov-axis tick rows.
+  if (isDs) {
+    for (const svg of document.querySelectorAll('svg')) {
+      if (svg.closest('defs, clipPath, mask, pattern, symbol, marker')) continue;
+      if (!isVisible(svg) || hasZeroOpacityAncestor(svg, document.body)) continue;
+      const texts = Array.from(svg.querySelectorAll('text')).filter((el) => {
+        if (el.closest('defs, clipPath, mask, pattern, symbol, marker')) return false;
+        if (hasZeroOpacityAncestor(el, svg)) return false;
+        const txt = (el.textContent || '').trim();
+        if (!txt) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0.5 && r.height > 0.5;
+      });
+      const reported = new Set();
+      for (let i = 0; i < texts.length; i++) {
+        const a = texts[i];
+        const ar = a.getBoundingClientRect();
+        for (let j = i + 1; j < texts.length; j++) {
+          const b = texts[j];
+          if (a.contains(b) || b.contains(a)) continue;
+          const br = b.getBoundingClientRect();
+          const ovX = Math.min(ar.right, br.right) - Math.max(ar.left, br.left);
+          const ovY = Math.min(ar.bottom, br.bottom) - Math.max(ar.top, br.top);
+          if (ovX > 4 && ovY > Math.min(ar.height, br.height) * 0.4) {
+            const pairKey = `${i}:${j}`;
+            if (reported.has(pairKey)) continue;
+            reported.add(pairKey);
+            const ta = (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+            const tb = (b.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+            out.push({
+              rule: 'R20',
+              element: sig(svg),
+              detail: `overlapping SVG text "${ta}" and "${tb}" (ovX=${Math.round(ovX)}px, ovY=${Math.round(ovY)}px)`,
+            });
+          }
+        }
+      }
+    }
+    for (const axis of document.querySelectorAll('.ov-axis')) {
+      if (!isVisible(axis)) continue;
+      const ticks = Array.from(axis.querySelectorAll(':scope > span')).filter(isVisible);
+      for (let i = 0; i < ticks.length; i++) {
+        const a = ticks[i];
+        const ar = a.getBoundingClientRect();
+        for (let j = i + 1; j < ticks.length; j++) {
+          const b = ticks[j];
+          const br = b.getBoundingClientRect();
+          const ovX = Math.min(ar.right, br.right) - Math.max(ar.left, br.left);
+          const ovY = Math.min(ar.bottom, br.bottom) - Math.max(ar.top, br.top);
+          if (ovX > 1 && ovY > Math.min(ar.height, br.height) * 0.4) {
+            const ta = (a.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+            const tb = (b.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+            out.push({
+              rule: 'R20',
+              element: sig(axis),
+              detail: `overlapping axis ticks "${ta}" and "${tb}" (ovX=${Math.round(ovX)}px)`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // R21: on ds.css pages at desktop widths (>= 1280px), no .svgbox overflows horizontally without a swipe hint.
+  if (isDs && vw >= 1280) {
+    for (const box of document.querySelectorAll('main .svgbox')) {
+      if (box.closest('[hidden]') || !isVisible(box)) continue;
+      if (box.clientWidth > 0 && box.scrollWidth > box.clientWidth + 2) {
+        const before = (getComputedStyle(box, '::before').content || '').trim();
+        const hasHint = before !== '' && before !== 'none' && before !== '""' && before !== "''";
+        if (!hasHint) {
+          out.push({
+            rule: 'R21',
+            element: sig(box.querySelector('svg') || box),
+            detail: `svgbox overflows at ${Math.round(vw)}px with no swipe hint: scrollWidth=${Math.round(box.scrollWidth)}px > clientWidth=${Math.round(box.clientWidth)}px`,
+          });
+        }
+      }
+    }
+  }
+
+  // R22: on ds.css pages, any SVG whose aria-label mentions "log scale" must have visible nearby text explaining it.
+  if (isDs) {
+    for (const svg of document.querySelectorAll('main svg')) {
+      if (svg.closest('defs, clipPath, mask, pattern, symbol, [hidden]') || !isVisible(svg)) continue;
+      const aria = svg.getAttribute('aria-label') || '';
+      if (!/\blog\s*scale\b/i.test(aria)) continue;
+      const host = svg.closest('.sd-est-split, .fig, .lab') || svg.parentElement;
+      if (!host) continue;
+      let txt = '';
+      const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p || p.closest('svg, script, style, [hidden]')) return NodeFilter.FILTER_REJECT;
+          return isVisible(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        },
+      });
+      let tn;
+      while ((tn = walker.nextNode())) txt += ' ' + tn.nodeValue;
+      if (!/\blog(?:₁₀|10)?(?![a-z0-9])/i.test(txt)) {
+        out.push({
+          rule: 'R22',
+          element: sig(svg),
+          detail: `SVG aria-label mentions log scale ("${aria.slice(0, 48)}") without visible nearby log-scale label`,
+        });
+      }
+    }
+  }
+
+  // R23: on ds.css pages, estimator rate outputs labelled "/s" or "/ s" must include "/s" in their displayed value.
+  if (isDs) {
+    for (const row of document.querySelectorAll('main .sd-est-row')) {
+      if (!isVisible(row)) continue;
+      const lbl = row.querySelector('.stat span');
+      const val = row.querySelector('.stat b');
+      if (!lbl || !val || !isVisible(lbl) || !isVisible(val)) continue;
+      const lt = (lbl.textContent || '').trim();
+      const vt = (val.textContent || '').trim();
+      if (/\/\s*s\b/i.test(lt) && !/\/\s*s\b/i.test(vt)) {
+        out.push({
+          rule: 'R23',
+          element: sig(val),
+          detail: `rate output "${lt}" displays "${vt}" without "/s" unit`,
+        });
+      }
+    }
+  }
+
+  // R24: on ds.css pages two SVG labels on one line must not overlap.
+  if (isDs) {
+    for (const svg of document.querySelectorAll('main svg')) {
+      if (!isVisible(svg)) continue;
+      const ts = Array.from(svg.querySelectorAll('text')).filter(isVisible).map((t) => [t, t.getBoundingClientRect()]).filter(([, r]) => r.width > 0);
+      for (let i = 0; i < ts.length; i++) {
+        for (let j = i + 1; j < ts.length; j++) {
+          const a = ts[i][1], b = ts[j][1];
+          const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (ox > -3 && oy > Math.min(a.height, b.height) * 0.6) {
+            out.push({ rule: 'R24', element: sig(ts[i][0]), detail: `labels "${ts[i][0].textContent.trim().slice(0, 18)}" and "${ts[j][0].textContent.trim().slice(0, 18)}" overlap` });
+          }
+        }
       }
     }
   }

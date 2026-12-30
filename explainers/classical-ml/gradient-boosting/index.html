@@ -19,11 +19,12 @@
     .control-label { font-size:13px; color:var(--muted) }
     .settings-3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 24px; align-items:center; margin:16px 0 }
     .loss-pickers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 24px; align-items:end; margin-bottom:18px }
-    .tree-box { margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--surface-2) }
+    .tree-box { margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--surface-2); overflow-x:auto; -webkit-overflow-scrolling:touch }
     .tree-box svg { width:100%; height:auto; display:block }
-    .tree-box text { font:11px var(--f-mono); fill:var(--ink) }
-    .tree-box .edge-label { font:10px var(--f-mono); fill:var(--muted) }
-    .tree-box .node-sub { font:10px var(--f-mono); fill:var(--muted) }
+    .tree-box svg.single-node { min-width:0; max-width:280px; margin:0 auto }
+    .tree-box text { font:12px var(--f-mono); fill:var(--ink) }
+    .tree-box .edge-label { font:11px var(--f-mono); fill:var(--muted) }
+    .tree-box .node-sub { font:11px var(--f-mono); fill:var(--muted) }
     .scroll-table { max-height:330px }
     .scroll-table thead th { position:sticky; top:0; background:var(--surface); z-index:1 }
     .ok-key { background:var(--ok) }
@@ -51,6 +52,7 @@
     @media (max-width:720px) {
       .scroll-table { max-height:260px }
       .surface-stage { height:245px }
+      #grad-table th,#grad-table td { padding:6px 4px; font-size:11px }
     }
   </style>
 </head>
@@ -86,13 +88,19 @@
           <figure class="card">
             <div class="control-bar" style="margin-bottom:8px">
               <h3 style="margin:0">Each dot is a seed</h3>
-              <label class="toggle" style="min-height:36px"><input id="show-val" type="checkbox" checked>Show validation seeds (<span id="val-toggle-count"></span>)</label>
+              <label class="toggle" style="min-height:36px"><input id="show-val" type="checkbox" checked><span>Show validation seeds (<span id="val-toggle-count"></span>)</span></label>
             </div>
             <div id="data-plot" class="plot"></div>
             <figcaption class="legend"><span><i class="dot ok-key"></i>Sprouted (1)</span><span><i class="dot accent-key"></i>Dormant (0)</span><span id="val-legend"><i class="test-key"></i>Validation</span></figcaption>
             <p class="caption" style="margin-top:6px">A few noisy training points (#2, #7, #10) sit inside the opposite region—boosting too long will chase them.</p>
           </figure>
-          <div class="card table-wrap scroll-table" id="data-table"></div>
+          <div class="card">
+            <div class="table-meta">
+              <span class="caption" id="data-table-title">18 training seeds (same rows as Lesson 03)</span>
+              <span class="scroll-hint" id="data-scroll-hint">Scroll for all 18 rows</span>
+            </div>
+            <div class="table-wrap scroll-table" id="data-table"></div>
+          </div>
         </div>
       </section>
 
@@ -111,6 +119,7 @@
               <div class="formula" id="model-example" style="margin:14px 0 0"></div>
             </div>
             <div>
+              <p class="scroll-hint swipe-hint" style="margin:0 0 6px" aria-hidden="true">Swipe tree →</p>
               <div class="tree-box" id="model-tree-svg" aria-label="Latest tree in the boosted ensemble" style="margin-top:0"></div>
               <div id="model-rounds-table" class="table-wrap scroll-table" style="margin-top:14px"></div>
             </div>
@@ -157,6 +166,10 @@
 
           <div class="formula" id="loss-formulas"></div>
 
+          <div class="table-meta">
+            <span class="caption" id="grad-table-title"></span>
+            <span class="scroll-hint swipe-hint" aria-hidden="true">Swipe table →</span>
+          </div>
           <div class="table-wrap scroll-table" id="grad-table"></div>
         </div>
       </section>
@@ -179,7 +192,8 @@
               <h3>Train vs validation loss by round</h3>
               <div id="history-plot" class="plot"></div>
               <figcaption class="legend"><span><i class="line-key ridge-key"></i>Train loss</span><span><i class="line-key"></i>Validation loss</span><span><i class="stop-key"></i>Early stop (best val)</span></figcaption>
-              <div class="tree-box" id="training-tree-svg" aria-label="Newest tree added at this boosting round"></div>
+              <p class="scroll-hint swipe-hint" style="margin:10px 0 6px" aria-hidden="true">Swipe tree →</p>
+              <div class="tree-box" id="training-tree-svg" aria-label="Newest tree added at this boosting round" style="margin-top:0"></div>
             </figure>
             <figure class="training-surface">
               <div class="control-bar" style="margin-bottom:6px">
@@ -292,6 +306,11 @@ document.addEventListener('DOMContentLoaded', () => {
     return n;
   };
   const snapZero = v => Math.abs(v) < 1e-12 ? 0 : v;
+  const fmtFixed = (v, d = 3) => {
+    if (!Number.isFinite(v)) return '—';
+    const rounded = Math.abs(v) < 0.5 * 10 ** -d ? 0 : v;
+    return rounded.toFixed(d);
+  };
   const signedFmt = (v, d = 3) => {
     const z = snapZero(v);
     return (z >= 0 ? '+' : '−') + fmt(Math.abs(z), d);
@@ -620,19 +639,33 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderTreeSvg(host, root, labelPrefix = '') {
     const pal = colors();
     if (!root) {
-      const svg = svgEl('svg', { viewBox: '0 0 480 86', role: 'img', 'aria-label': 'Base prediction only, no trees added yet' });
-      svg.append(svgEl('rect', { x: 145, y: 18, width: 190, height: 44, rx: 8, fill: pal.surface, stroke: pal.line, 'stroke-width': 1.4 }));
-      svg.append(svgEl('text', { x: 240, y: 37, 'text-anchor': 'middle', 'font-weight': '600' }, 'Round 0 · Base guess only'));
-      svg.append(svgEl('text', { x: 240, y: 53, 'text-anchor': 'middle', class: 'node-sub' }, labelPrefix));
+      const svg = svgEl('svg', { viewBox: '0 0 264 64', class: 'single-node', role: 'img', 'aria-label': 'Base prediction only, no trees added yet' });
+      svg.append(svgEl('rect', { x: 10, y: 10, width: 244, height: 44, rx: 8, fill: pal.surface, stroke: pal.line, 'stroke-width': 1.4 }));
+      svg.append(svgEl('text', { x: 132, y: 29, 'text-anchor': 'middle', 'font-weight': '600' }, 'Round 0 · Base guess only'));
+      svg.append(svgEl('text', { x: 132, y: 45, 'text-anchor': 'middle', class: 'node-sub' }, labelPrefix));
+      host.replaceChildren(svg);
+      return;
+    }
+    if (!root.split) {
+      const svg = svgEl('svg', { viewBox: '0 0 280 72', class: 'single-node', role: 'img', 'aria-label': `Single-leaf tree (depth 0): weight ${signedFmt(root.weight, 2)}, n=${root.n}` });
+      svg.style.maxWidth = '300px';
+      if (labelPrefix) {
+        svg.append(svgEl('text', { x: 140, y: 14, 'text-anchor': 'middle', class: 'node-sub' }, labelPrefix));
+      }
+      const y0 = labelPrefix ? 22 : 14;
+      const probColor = probFill(sigmoid(root.weight), pal, 0.58);
+      svg.append(svgEl('rect', { x: 70, y: y0, width: 140, height: 38, rx: 6, fill: probColor, stroke: pal.line, 'stroke-width': 1.2 }));
+      svg.append(svgEl('text', { x: 140, y: y0 + 16, 'text-anchor': 'middle', 'font-weight': '600' }, signedFmt(root.weight, 2)));
+      svg.append(svgEl('text', { x: 140, y: y0 + 30, 'text-anchor': 'middle', class: 'node-sub' }, `n=${root.n}`));
       host.replaceChildren(svg);
       return;
     }
     const leaves = getLeaves(root);
     const maxD = treeDepth(root);
-    const width = 540;
-    const levelH = maxD >= 3 ? 44 : 52;
-    const padX = 28, padY = labelPrefix ? 34 : 26;
-    const height = Math.max(142, padY * 2 + maxD * levelH + 28);
+    const width = leaves.length <= 3 ? 420 : leaves.length <= 5 ? 480 : Math.max(540, leaves.length * 66 + 56);
+    const levelH = maxD >= 3 ? 46 : 54;
+    const padX = 32, padY = labelPrefix ? 36 : 26;
+    const height = Math.max(150, padY * 2 + maxD * levelH + 28);
     const posMap = new Map();
     leaves.forEach((leaf, idx) => {
       posMap.set(leaf.id, { x: padX + (idx + 0.5) / leaves.length * (width - 2 * padX), y: padY + leaf.depth * levelH });
@@ -647,8 +680,9 @@ document.addEventListener('DOMContentLoaded', () => {
     assignInternal(root);
 
     const svg = svgEl('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `Tree diagram with ${leaves.length} leaves and depth ${maxD}` });
+    svg.style.minWidth = `${width}px`;
     if (labelPrefix) {
-      svg.append(svgEl('text', { x: 10, y: 15, class: 'node-sub' }, labelPrefix));
+      svg.append(svgEl('text', { x: 12, y: 16, class: 'node-sub' }, labelPrefix));
     }
     function drawEdges(node) {
       if (!node.split) return;
@@ -666,16 +700,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (node.split) {
         const fShort = featureMeta[node.split.feature].short;
         const label = `${fShort} ≤ ${fmt(node.split.threshold, 1)}`;
-        const w = Math.max(68, label.length * 6.8 + 12);
-        svg.append(svgEl('rect', { x: p.x - w / 2, y: p.y - 12, width: w, height: 24, rx: 6, fill: pal.surface, stroke: pal.ink, 'stroke-width': 1.2 }));
+        const w = Math.max(76, label.length * 7.4 + 18);
+        svg.append(svgEl('rect', { x: p.x - w / 2, y: p.y - 13, width: w, height: 26, rx: 6, fill: pal.surface, stroke: pal.ink, 'stroke-width': 1.2 }));
         svg.append(svgEl('text', { x: p.x, y: p.y + 4, 'text-anchor': 'middle' }, label));
         drawNodes(node.left); drawNodes(node.right);
       } else {
-        const w = leaves.length > 7 ? 46 : 58;
+        const w = leaves.length > 7 ? 56 : 64;
         const probColor = probFill(sigmoid(node.weight), pal, 0.58);
-        svg.append(svgEl('rect', { x: p.x - w / 2, y: p.y - 12, width: w, height: 30, rx: 6, fill: probColor, stroke: pal.line, 'stroke-width': 1.2 }));
+        svg.append(svgEl('rect', { x: p.x - w / 2, y: p.y - 13, width: w, height: 34, rx: 6, fill: probColor, stroke: pal.line, 'stroke-width': 1.2 }));
         svg.append(svgEl('text', { x: p.x, y: p.y + 1, 'text-anchor': 'middle', 'font-weight': '600' }, signedFmt(node.weight, 2)));
-        svg.append(svgEl('text', { x: p.x, y: p.y + 13, 'text-anchor': 'middle', class: 'node-sub' }, `n=${node.n}`));
+        svg.append(svgEl('text', { x: p.x, y: p.y + 15, 'text-anchor': 'middle', class: 'node-sub' }, `n=${node.n}`));
       }
     }
     drawNodes(root);
@@ -1106,10 +1140,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     drawClassPoints(p, trainData);
     if (showVal) drawClassPoints(p, valData, { testStyle: true });
+    text('data-table-title', `${trainData.length} training seeds (same rows as Lesson 03)`);
+    text('data-scroll-hint', `Scroll for all ${trainData.length} rows`);
     table($('data-table'), {
       columns: ['#', 'Moist %', 'Sun hrs', 'Sprouted'],
       rows: trainData.map(r => [r.id, fmt(r.x[0], 0), fmt(r.x[1], 1), r.y ? '1 (Yes)' : '0 (No)']),
-      caption: `${trainData.length} training seeds (same rows as Lesson 03)`
+      caption: ''
     });
   }
   $('show-val').addEventListener('change', renderData);
@@ -1271,14 +1307,15 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
     $('loss-formulas').replaceChildren(...lines.map(str => Object.assign(document.createElement('p'), { textContent: str })));
 
+    text('grad-table-title', `Tree #${lossRound} gradients g and curvatures h per row (best split: ${feat.short} ≤ ${fmt(best.threshold, 1)})`);
     table($('grad-table'), {
-      columns: ['#', 'Moist %', 'Sun hrs', 'y', lossKind === 'sq' ? 'ŷ' : 'p̂', 'g', '−g (target)', 'h', 'Leaf'],
+      columns: ['#', 'Moist %', 'Sun hrs', 'y', lossKind === 'sq' ? 'ŷ' : 'p̂', 'g', '−g', 'h', 'Leaf'],
       rows: trainData.map((r, i) => [
         r.id, fmt(r.x[0], 0), fmt(r.x[1], 1), r.y,
         fmt(gh[i].pred, 3), signedFmt(gh[i].g, 3), signedFmt(-gh[i].g, 3), fmt(gh[i].h, 3),
         r.x[best.feature] <= best.threshold ? 'Left' : 'Right'
       ]),
-      caption: `Tree #${lossRound} gradients g and curvatures h per row (best split: ${feat.short} ≤ ${fmt(best.threshold, 1)})`
+      caption: ''
     });
   }
 
@@ -1357,9 +1394,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const bestSoFar = bestValidationEntry(fullRun.history, curRound);
 
     text('step-count', `${curRound} / ${MAX_ROUNDS}`);
-    text('train-loss-val', fmt(cur.trainLoss, 3));
-    text('val-loss-val', fmt(cur.valLoss, 3));
-    text('best-round-val', `#${bestSoFar.round} (${fmt(bestSoFar.valLoss, 3)})`);
+    text('train-loss-val', fmtFixed(cur.trainLoss, 3));
+    text('val-loss-val', fmtFixed(cur.valLoss, 3));
+    text('best-round-val', `#${bestSoFar.round} (${fmtFixed(bestSoFar.valLoss, 3)})`);
 
     // Train vs validation loss plot + early stopping marker
     const maxX = Math.max(4, curRound);
@@ -1375,7 +1412,7 @@ document.addEventListener('DOMContentLoaded', () => {
     hp.line(shown.map(h => [h.round, h.valLoss]), { color: pal.ok, width: 2.5 });
     unclippedPoints(hp, [[bestSoFar.round, bestSoFar.valLoss]], {
       color: pal.ok, radius: 6, hollow: true,
-      labels: [`Early stop: round ${bestSoFar.round}, val loss ${fmt(bestSoFar.valLoss, 3)}`]
+      labels: [`Early stop: round ${bestSoFar.round}, val loss ${fmtFixed(bestSoFar.valLoss, 3)}`]
     });
     unclippedPoints(hp, [[curRound, cur.valLoss]], { color: pal.ok, radius: 3.8 });
     unclippedPoints(hp, [[curRound, cur.trainLoss]], { color: pal.accent, radius: 3.8 });
@@ -1393,11 +1430,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (curRound === 0) {
       text('training-status', `Ready at round 0 (base prediction p̂ = ${fmt(sigmoid(fullRun.f0), 3)}). Click Step or Run to add trees.`);
     } else if (curRound === bestSoFar.round) {
-      text('training-status', `Round ${curRound}: validation loss fell to a new low of ${fmt(cur.valLoss, 3)} (train loss ${fmt(cur.trainLoss, 3)}).`);
+      text('training-status', `Round ${curRound}: validation loss fell to a new low of ${fmtFixed(cur.valLoss, 3)} (train loss ${fmtFixed(cur.trainLoss, 3)}).`);
     } else if (cur.valLoss > prev.valLoss + 1e-12) {
-      text('training-status', `Round ${curRound}: train loss dropped to ${fmt(cur.trainLoss, 3)}, while validation loss rose to ${fmt(cur.valLoss, 3)} — overfitting past early-stop round ${bestSoFar.round}.`);
+      text('training-status', `Round ${curRound}: train loss dropped to ${fmtFixed(cur.trainLoss, 3)}, while validation loss rose to ${fmtFixed(cur.valLoss, 3)} — overfitting past early-stop round ${bestSoFar.round}.`);
     } else {
-      text('training-status', `Round ${curRound}: train loss dropped to ${fmt(cur.trainLoss, 3)}. Validation loss is above the best so far (${fmt(cur.valLoss, 3)} vs ${fmt(bestSoFar.valLoss, 3)} at round ${bestSoFar.round}).`);
+      text('training-status', `Round ${curRound}: train loss dropped to ${fmtFixed(cur.trainLoss, 3)}. Validation loss is above the best so far (${fmtFixed(cur.valLoss, 3)} vs ${fmtFixed(bestSoFar.valLoss, 3)} at round ${bestSoFar.round}).`);
     }
 
     const rInfo = cur.tree && cur.tree.split
@@ -1405,7 +1442,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : 'Base prediction only (no splits yet)';
     $('train-round-formula').replaceChildren(
       Object.assign(document.createElement('p'), { textContent: `Round ${curRound} · ${rInfo}` }),
-      Object.assign(document.createElement('p'), { textContent: `Train log loss = ${fmt(cur.trainLoss, 4)} (acc ${fmt(cur.trainAcc * 100, 1)}%) · Val log loss = ${fmt(cur.valLoss, 4)} (acc ${fmt(cur.valAcc * 100, 1)}%)` })
+      Object.assign(document.createElement('p'), { textContent: `Train log loss = ${fmtFixed(cur.trainLoss, 3)} (acc ${fmt(cur.trainAcc * 100, 1)}%) · Val log loss = ${fmtFixed(cur.valLoss, 3)} (acc ${fmt(cur.valAcc * 100, 1)}%)` })
     );
 
     table($('train-log-table'), {
@@ -1413,7 +1450,7 @@ document.addEventListener('DOMContentLoaded', () => {
       rows: shown.map(h => [
         h.round,
         h.tree && h.tree.split ? `${featureMeta[h.tree.split.feature].short} ≤ ${fmt(h.tree.split.threshold, 1)}` : 'Base F₀',
-        fmt(h.trainLoss, 3), fmt(h.valLoss, 3), `${fmt(h.valAcc * 100, 1)}%`
+        fmtFixed(h.trainLoss, 3), fmtFixed(h.valLoss, 3), `${fmt(h.valAcc * 100, 1)}%`
       ]),
       caption: 'Boosting rounds added so far',
       selected: bestSoFar.round
@@ -1435,16 +1472,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     text('res-final-train-label', `Final train loss (round ${finalEntry.round})`);
     text('res-final-val-label', `Final validation loss (round ${finalEntry.round})`);
-    text('res-final-train', fmt(finalEntry.trainLoss, 3));
-    text('res-final-val', fmt(finalEntry.valLoss, 3));
-    text('res-best-round', `#${bestEntry.round} (val ${fmt(bestEntry.valLoss, 3)})`);
+    text('res-final-train', fmtFixed(finalEntry.trainLoss, 3));
+    text('res-final-val', fmtFixed(finalEntry.valLoss, 3));
+    text('res-best-round', `#${bestEntry.round} (val ${fmtFixed(bestEntry.valLoss, 3)})`);
     text('res-best-acc-label', `Validation accuracy at round ${bestEntry.round}`);
     text('res-best-acc', `${fmt(bestEntry.valAcc * 100, 1)}%`);
 
     text('res-best-title', `Best round #${bestEntry.round} (early stop)`);
     const pBest = plot($('res-best-plot'), {
       x: xRange, y: yRange, xLabel: 'Moisture · %', yLabel: 'Sunlight · hrs/day',
-      title: `Round ${bestEntry.round}: val loss ${fmt(bestEntry.valLoss, 3)}, acc ${fmt(bestEntry.valAcc * 100, 1)}%`, height: 275
+      title: `Round ${bestEntry.round}: val loss ${fmtFixed(bestEntry.valLoss, 3)}, acc ${fmt(bestEntry.valAcc * 100, 1)}%`, height: 275
     });
     drawEnsemble2D(pBest, ensembleBoxes(fullRun.f0, fullRun.trees, trainEta, bestEntry.round, 'log'));
     drawClassPoints(pBest, valData, {
@@ -1455,7 +1492,7 @@ document.addEventListener('DOMContentLoaded', () => {
     text('res-final-title', `Final round #${finalEntry.round}`);
     const pFinal = plot($('res-final-plot'), {
       x: xRange, y: yRange, xLabel: 'Moisture · %', yLabel: 'Sunlight · hrs/day',
-      title: `Round ${finalEntry.round}: val loss ${fmt(finalEntry.valLoss, 3)}, acc ${fmt(finalEntry.valAcc * 100, 1)}%`, height: 275
+      title: `Round ${finalEntry.round}: val loss ${fmtFixed(finalEntry.valLoss, 3)}, acc ${fmt(finalEntry.valAcc * 100, 1)}%`, height: 275
     });
     drawEnsemble2D(pFinal, ensembleBoxes(fullRun.f0, fullRun.trees, trainEta, finalEntry.round, 'log'));
     drawClassPoints(pFinal, valData, {
@@ -1465,8 +1502,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     text('result-interpretation',
       finalEntry.valLoss > bestEntry.valLoss + 1e-4
-        ? `At η = ${fmt(trainEta, 2)}, depth ${trainDepth}, λ = ${fmt(trainLam, 1)}: stopping early at round ${bestEntry.round} keeps validation loss at ${fmt(bestEntry.valLoss, 3)}. Continuing to round ${finalEntry.round} drives train loss down to ${fmt(finalEntry.trainLoss, 3)} while validation loss worsens to ${fmt(finalEntry.valLoss, 3)}.`
-        : `At η = ${fmt(trainEta, 2)}, depth ${trainDepth}, λ = ${fmt(trainLam, 1)}: validation loss reaches its best value ${fmt(bestEntry.valLoss, 3)} at round ${bestEntry.round}. Raise η or depth in Training to watch overfitting arrive sooner.`
+        ? `At η = ${fmt(trainEta, 2)}, depth ${trainDepth}, λ = ${fmt(trainLam, 1)}: stopping early at round ${bestEntry.round} keeps validation loss at ${fmtFixed(bestEntry.valLoss, 3)}. Continuing to round ${finalEntry.round} drives train loss down to ${fmtFixed(finalEntry.trainLoss, 3)} while validation loss worsens to ${fmtFixed(finalEntry.valLoss, 3)}.`
+        : `At η = ${fmt(trainEta, 2)}, depth ${trainDepth}, λ = ${fmt(trainLam, 1)}: validation loss reaches its best value ${fmtFixed(bestEntry.valLoss, 3)} at round ${bestEntry.round}. Raise η or depth in Training to watch overfitting arrive sooner.`
     );
 
     renderLibraryDiagrams();
@@ -1558,3 +1595,4 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 </body>
 </html>
+<script>(function(){var m=function(){document.querySelectorAll(".swipe-hint").forEach(function(h){var n=h.nextElementSibling;if(n&&n.querySelector&&n.querySelector("svg.single-node"))h.style.display="none";else if(n&&n.classList.contains("tree-box"))h.style.display=""})};new MutationObserver(m).observe(document.body,{childList:true,subtree:true});m()})();</script>

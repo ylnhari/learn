@@ -296,25 +296,27 @@ $('#est').addEventListener('input',syncDerived);
   ];
   function draw(id){
     const sc=scenarios.find(x=>x.id===id)||scenarios[0];
-    clear(svg);svg.setAttribute('viewBox','0 0 760 278');
-    R(svg,10,10,740,258,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
-    const x0=210,wMax=380,scale=wMax/110;
-    T(svg,24,26,'ILLUSTRATIVE TARGET BUDGETS',{style:'font-size:11px;font-weight:700;fill:var(--muted)'});
+    clear(svg);svg.setAttribute('viewBox','0 0 760 286');
+    R(svg,10,10,740,266,'fill:var(--surface-2);stroke:var(--line)',{rx:14});
+    const x0=198,wMax=310,scale=wMax/100;
+    T(svg,24,28,'ILLUSTRATIVE TARGET BUDGETS',{style:'font-size:11px;font-weight:700;fill:var(--muted)'});
+    T(svg,x0-28,46,'STAGE',{'text-anchor':'end',style:'font-size:11px;font-weight:700;fill:var(--muted)'});
+    T(svg,540,46,'DURATION · DETAIL',{'text-anchor':'start',style:'font-size:11px;font-weight:700;fill:var(--muted)'});
     [0,25,50,75,100].forEach(ms=>{
       const x=x0+ms*scale;
-      L(svg,x,34,x,238,`stroke:${ms===100?'var(--bad)':'var(--line)'};stroke-width:${ms===100?1.8:1};${ms===100?'stroke-dasharray:4 3;':''}`);
-      T(svg,x,26,ms+' ms',{'text-anchor':'middle',style:`font-size:11px;font-weight:700;fill:${ms===100?'var(--bad)':'var(--muted)'}`});
+      L(svg,x,52,x,254,`stroke:${ms===100?'var(--bad)':'var(--line)'};stroke-width:${ms===100?1.8:1};${ms===100?'stroke-dasharray:4 3;':''}`);
+      T(svg,x,46,ms+' ms',{'text-anchor':'middle',style:`font-size:11px;font-weight:700;fill:${ms===100?'var(--bad)':'var(--muted)'}`});
     });
     sc.bars.forEach((b,i)=>{
-      const y=48+i*32;
+      const y=62+i*32;
       T(svg,x0-12,y+16,b.name,{'text-anchor':'end',style:'font-size:11.5px;font-weight:600'});
       if(b.d>0){
         const bx=x0+b.s*scale,bw=Math.max(8,b.d*scale);
         R(svg,bx,y+3,bw,20,`fill:${b.fill}`,{rx:5});
-        T(svg,bx+bw+8,y+17,`${b.d} ms · ${b.desc}`,{style:'font-size:11px;fill:var(--ink);paint-order:stroke;stroke:var(--surface-2);stroke-width:4;stroke-linejoin:round'});
+        T(svg,540,y+17,`${b.d} ms · ${b.desc}`,{style:'font-size:11px;fill:var(--ink)'});
       }else{
         R(svg,x0+b.s*scale,y+7,8,12,`fill:${b.fill}`,{rx:3});
-        T(svg,x0+b.s*scale+14,y+17,`0 ms · ${b.desc}`,{style:'font-size:11px;fill:var(--muted);paint-order:stroke;stroke:var(--surface-2);stroke-width:4;stroke-linejoin:round'});
+        T(svg,540,y+17,`0 ms · ${b.desc}`,{style:'font-size:11px;fill:var(--muted)'});
       }
     });
     stats(st,[
@@ -359,7 +361,7 @@ const BUILDUP_SPEC={
     {from:'rec',to:'rank',label:'500 IDs'},
     {from:'gw',to:'ph',label:'pHash',dashed:true},
     {from:'rank',to:'log',label:'log row',dashed:true},
-    {from:'rec',to:'log',dashed:true},
+    {from:'rec',to:'log',dashed:true,via:[[373,66],[373,280]]},
     {from:'log',to:'it',label:'retrain',dashed:true}
   ],
   stages:[
@@ -420,11 +422,11 @@ const BUILDUP_SPEC={
 SD.buildup.at('#buildup-snap-data',BUILDUP_SPEC,'fresh');
 
 /* ---------- Section 06: Interactive Build-up + SD.arch Flow Stepper ---------- */
-SD.buildup('#buildup-box',BUILDUP_SPEC);
+SD.buildup('#buildup-box',Object.assign({},BUILDUP_SPEC,{initial:'personalize'}));
 SD.arch('#arch-svg',{
   viewBox:[760,380],controls:'#arch-ctl',note:'#arch-note',
   nodes:BUILDUP_SPEC.nodes.map(n=>Object.assign({},n)),
-  edges:BUILDUP_SPEC.edges.map(e=>({from:e.from,to:e.to,dashed:e.dashed})),
+  edges:BUILDUP_SPEC.edges.map(e=>({from:e.from,to:e.to,dashed:e.dashed,via:e.via})),
   flows:[
     {name:'Online (~100 ms)',steps:[
       {from:'u',to:'gw',note:'User pastes or crops an image; POST /v1/recommendations/by-image hits the API Gateway.'},
@@ -781,7 +783,7 @@ SD.buildup.at('#buildup-snap-cache',BUILDUP_SPEC,'cache');
     {id:'vdb',x:314,y:70,w:116,h:48,lbl:'Vector DB'},
     {id:'fs',x:464,y:70,w:110,h:48,lbl:'Redis Store'},
     {id:'rank',x:608,y:70,w:128,h:48,lbl:'Cross-Encoder'},
-    {id:'fb',x:265,y:178,w:240,h:48,lbl:'Fallback / Bypass Path'}
+    {id:'fb',x:240,y:178,w:280,h:48,lbl:'Standby Fallback (on fault)'}
   ];
   function draw(id){
     const m=modes.find(x=>x.id===id)||modes[0];
@@ -793,16 +795,19 @@ SD.buildup.at('#buildup-snap-cache',BUILDUP_SPEC,'cache');
       L(svg,a.x+a.w,94,b.x-4,94,`stroke:${bad?'var(--bad)':'var(--muted)'};stroke-width:2;${bad?'stroke-dasharray:4 3;':''}`).setAttribute('marker-end','url(#sdArr)');
     }
     if(m.down==='all'){
-      P(svg,'M75,118 Q180,190 261,202','fill:none;stroke:var(--ok);stroke-width:2.2;stroke-dasharray:5 4').setAttribute('marker-end','url(#sdArrCur)');
+      P(svg,'M75,118 Q155,190 236,202','fill:none;stroke:var(--ok);stroke-width:2.2;stroke-dasharray:5 4').setAttribute('marker-end','url(#sdArrCur)');
     }else if(m.down){
       const d=nodes.find(n=>n.id===m.down);
-      if(d)P(svg,`M${d.x-20},118 Q${d.x+d.w/2},160 385,178`,'fill:none;stroke:var(--accent);stroke-width:2.2;stroke-dasharray:5 4').setAttribute('marker-end','url(#sdArrCur)');
+      if(d)P(svg,`M${d.x-20},118 Q${d.x+d.w/2},160 380,178`,'fill:none;stroke:var(--accent);stroke-width:2.2;stroke-dasharray:5 4').setAttribute('marker-end','url(#sdArrCur)');
+    }else{
+      P(svg,'M75,118 Q145,190 236,202','fill:none;stroke:var(--muted);stroke-width:1.3;stroke-dasharray:4 4;opacity:.45').setAttribute('marker-end','url(#sdArr)');
+      P(svg,'M672,118 Q605,190 524,202','fill:none;stroke:var(--muted);stroke-width:1.3;stroke-dasharray:4 4;opacity:.45').setAttribute('marker-end','url(#sdArr)');
     }
     nodes.forEach(n=>{
       const isFb=n.id==='fb';
       const isBad=!isFb&&(m.down==='all'||m.down===n.id);
       const isReg2=isFb&&m.down==='all';
-      const lbl=isReg2?'Region 2 Replica (GeoDNS)':n.lbl;
+      const lbl=isReg2?'Region 2 Replica (GeoDNS)':(isFb&&m.down?'Active Fallback / Bypass':n.lbl);
       const fill=isBad?'url(#hatchBad)':isReg2?'var(--g3)':isFb&&m.down?'var(--accent-soft)':'var(--surface)';
       const stroke=isBad?'var(--bad)':isReg2?'var(--ok)':isFb&&m.down?'var(--accent)':'var(--line)';
       R(svg,n.x,n.y,n.w,n.h,`fill:${fill};stroke:${stroke};stroke-width:${isBad||isFb&&m.down?2:1.2}`,{rx:10});

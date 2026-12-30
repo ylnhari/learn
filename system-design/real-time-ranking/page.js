@@ -135,7 +135,7 @@
       {
         label: 'Peak egress / s',
         f: v => estimate(v).bandwidth,
-        fmt: 'bytes',
+        fmt: 'bytes_s',
         formula: 'peak QPS × response bytes',
         decision: x => ({
           text: x > 5e6 ? 'Compress slate responses and trim debug metadata' : 'Plain JSON slate stays inside standard NIC headroom',
@@ -852,6 +852,7 @@
       label: 'Joint pCTCVR error vs 1.0 pp tolerance (live from sliders)',
       max: 1.0,
       unit: ' pp',
+      fmt: v => v.toFixed(2),
       series: [
         {
           name: 'Accessories error',
