@@ -1407,32 +1407,132 @@
     }
 
     // =========================================================================
-    // 6. CANONICAL BOUNDS, ORB POSES & CAMERA POSES (GENEROUS MARGIN, NO CLIP!)
+    // 6. PRECOMPUTED C1 MONOTONE CUBIC KEYFRAME CAMERA (REBUILT ONLY ON RESIZE)
     // =========================================================================
-    var CH_BOX = [
-      [[-4.7, -0.1, -0.9], [4.7, -0.1, 0.9], [-4.7, 4.15, -0.9], [4.7, 4.15, 0.9]],  // 0 linear
-      [[-4.7, -0.1, -1.3], [4.7, -0.1, 1.3], [-4.7, 3.85, -1.3], [4.7, 3.85, 1.3]],  // 1 logistic
-      [[-4.35, -0.05, -2.5], [4.35, -0.05, 2.5], [-4.35, 2.25, -2.5], [4.35, 2.25, 2.5]], // 2 tree
-      [[-4.4, -0.05, -2.2], [4.4, -0.05, 2.0], [-4.4, 2.95, -2.2], [4.4, 2.95, 2.0]], // 3 forest
-      [[-4.7, -0.1, -1.0], [5.25, -0.1, 1.0], [-4.7, 4.10, -1.0], [5.25, 4.10, 1.0]],// 4 boosting
-      [[-3.45, -0.02, -3.45], [3.45, -0.02, 3.45], [-3.45, 0.65, -3.45], [3.45, 0.65, 3.45]], // 5 knn (square!)
-      [[-3.45, -0.02, -3.45], [3.45, -0.02, 3.45], [-3.45, 0.95, -3.45], [3.45, 0.95, 3.45]], // 6 kmeans (square!)
-      [[-4.5, -0.1, -2.7], [4.5, -0.1, 2.2], [-4.5, 3.90, -2.7], [4.5, 3.90, 2.2]],  // 7 neural
-      [[-4.8, -0.1, -2.5], [4.8, -0.1, 2.6], [-4.8, 4.15, -2.5], [4.8, 4.15, 2.6]]   // 8 nextword
-    ];
+    var KEY_STEP = 3.0; // Every transition between keyframes is 3.0 s (>= 2.5 s)
+    var camTrack = null;
+
+    function getXCompressAt(t) {
+      if (!view.isPhone) return 1.0;
+      var chIdx = getChapterIndex(t), lt = t - CHAPTERS[chIdx].t0;
+      if (chIdx === 5) return lerp(0.70, 1.0, smooth5(prog(lt, 0.0, 3.2)));
+      if (chIdx === 6) return 1.0;
+      if (chIdx === 7) return lerp(1.0, 0.70, smooth5(prog(lt, 0.0, 3.2)));
+      return 0.70;
+    }
+
+    function getStructureAnchors(chIdx, lt) {
+      var pts = [];
+      if (chIdx === 0) {
+        pts.push([-4.2, 0.04, 0], [4.2, 0.04, 0], [-4.2, 3.95, 0]);
+        if (lt >= 0.4) pts.push([tempToWX(T_MIN), cupsToWY(0), 0], [tempToWX(T_MAX), cupsToWY(115), 0]);
+      } else if (chIdx === 1) {
+        if (lt < 6.0) {
+          var sy = cupsToWY(STOCK);
+          pts.push([-4.2, sy, -1.1], [4.2, sy, 1.1], [-4.2, sy, 1.1], [4.2, sy, -1.1]);
+        } else {
+          pts.push([-4.2, probToWY(0), -1.12], [4.2, probToWY(1), 1.12], [-4.2, probToWY(0), 1.12], [4.2, probToWY(1), -1.12]);
+          if (lt >= 17.0) { var cxL = tempToWX(LOG_CUT_T); pts.push([cxL, 0.02, -1.2], [cxL, probToWY(1.06), 1.2]); }
+        }
+      } else if (chIdx === 2) {
+        var uW1 = smooth5(prog(lt, 0.0, 2.4)), uW2 = smooth5(prog(lt, 12.2, 15.2));
+        var cutT = TREE_S1.threshold;
+        if (lt < 7.2) cutT = lerp(18.0, 32.0, easeIO(prog(lt, 2.0, 5.2)));
+        else if (lt < 10.6) cutT = lerp(32.0, TREE_S1.threshold, easeIO(prog(lt, 7.2, 10.4)));
+        var cx1 = tempToWX(cutT);
+        if (uW1 > 0.05) {
+          pts.push([-4.2, 0.02, -2.5], [cx1, 0.02, 2.5], [cx1, 2.15 * uW1, -2.5], [cx1, 2.15 * uW1, 2.5]);
+        }
+        if (uW2 > 0.05) {
+          pts.push([4.2, 0.02, -2.5], [4.2, 0.02, 2.5], [4.2, 1.72 * uW2, 0]);
+        }
+      } else if (chIdx === 3) {
+        if (lt < 9.8) {
+          var sCut = lerp(TREE_S1.threshold, SWAY_S1.threshold, smooth5(prog(lt, 1.4, 4.4)));
+          var ox = tempToWX(TREE_S1.threshold) * 1.06, nx = tempToWX(sCut) * 1.06;
+          pts.push([ox, 0.02, -1.8], [ox, 2.88, 2.0], [nx, 0.02, -1.8], [nx, 2.88, 2.0]);
+        }
+        if (lt >= 6.0) {
+          for (var ti = 0; ti < NUM_TREES; ti++) {
+            var grow = smooth5(prog(lt, 6.0 + ti * 0.48, 7.6 + ti * 0.48));
+            if (grow < 0.05) continue;
+            var ang = lerp(-1.12, 1.12, ti / (NUM_TREES - 1));
+            var tx = Math.sin(ang) * 4.15, tz = -Math.cos(ang) * 1.80 - 0.65;
+            pts.push([tx, 0, tz], [tx, 2.12 * grow, tz]);
+          }
+        }
+        if (lt >= 12.2) pts.push([-0.72, 1.87, 0.25], [0.72, 3.09, 0.25]);
+      } else if (chIdx === 4) {
+        pts.push([-4.2, 0.04, 0], [4.2, 0.04, 0], [-4.2, 3.95, 0], [4.28, 0.02, -0.77], [5.12, 3.65, 0.07]);
+      } else if (chIdx === 5) {
+        if (lt >= 4.4) {
+          var sx = txToSqX(KNN_STAR.tx), sz = cyToSqZ(KNN_STAR.cy);
+          pts.push([sx, 0.02, sz], [sx, 0.90, sz]);
+        }
+        if (lt >= 5.6) {
+          var rW = (lt < 11.5 ? KNN_1.radiusDist : (lt < 17.5 ? KNN_5.radiusDist : KNN_15.radiusDist)) * W_SQ;
+          var sx2 = txToSqX(KNN_STAR.tx), sz2 = cyToSqZ(KNN_STAR.cy);
+          pts.push([sx2 - rW, 0.03, sz2], [sx2 + rW, 0.03, sz2], [sx2, 0.03, sz2 - rW], [sx2, 0.03, sz2 + rW]);
+        }
+      } else if (chIdx === 6) {
+        if (lt >= 3.4) pts.push([-W_SQ * 0.5, 0.01, -W_SQ * 0.5], [W_SQ * 0.5, 0.01, W_SQ * 0.5], [-W_SQ * 0.5, 0.01, W_SQ * 0.5], [W_SQ * 0.5, 0.01, -W_SQ * 0.5]);
+        if (lt >= 2.0) pts.push([0, 0.98, 0]);
+      } else if (chIdx === 7) {
+        pts.push([-2.95, 2.55, -1.85], [2.95, 2.55, -1.85], [0, 3.55, -2.65], [-1.85, 1.55, -0.95], [1.85, 1.55, -0.95]);
+        pts.push([txToWX(0) * 0.90, 0.03, cyToWZ(0) * 0.72 + 1.15], [txToWX(1) * 0.90, 0.03, cyToWZ(1) * 0.72 + 1.15]);
+      } else {
+        // Next-word: actual context blocks + all 15 word towers at current training progress!
+        pts.push([-4.32, 0, 1.23], [-2.78, 0.66, 1.87], [2.78, 0, 1.23], [4.32, 0.66, 1.87]);
+        var uTr = smooth5(prog(lt, 2.5, 11.0));
+        var nIdx = clamp(Math.floor(uTr * (NW_HISTORY.length - 1)), 0, NW_HISTORY.length - 1);
+        var ctxIdx = lt < 15.6 ? 0 : (lt < 19.8 ? 1 : 2);
+        var cp = NW_CTX_SEQ[ctxIdx];
+        var prs = nwProbsAt(NW_HISTORY[nIdx], cp[0], cp[1]);
+        var rotY = Math.sin(lt * 0.22) * 0.08;
+        for (var wi = 0; wi < V; wi++) {
+          var angW = lerp(-1.12, 1.12, wi / (V - 1)) + rotY;
+          var wxW = Math.sin(angW) * 4.2, wzW = -Math.cos(angW) * 1.5 - 0.95;
+          var hW = 0.20 + prs[wi] * 3.70;
+          pts.push([wxW, 0, wzW], [wxW, hW, wzW]);
+        }
+      }
+      return pts;
+    }
+
+    function makeMonotoneSpline(vals, h) {
+      var n = vals.length, d = new Array(n - 1), m = new Array(n), i;
+      for (i = 0; i < n - 1; i++) d[i] = (vals[i + 1] - vals[i]) / h;
+      m[0] = d[0]; m[n - 1] = d[n - 2];
+      for (i = 1; i < n - 1; i++) m[i] = (d[i - 1] * d[i] <= 0) ? 0 : 0.5 * (d[i - 1] + d[i]);
+      for (i = 0; i < n - 1; i++) {
+        if (Math.abs(d[i]) < 1e-12) { m[i] = 0; m[i + 1] = 0; }
+        else {
+          var a = m[i] / d[i], b = m[i + 1] / d[i], s2 = a * a + b * b;
+          if (s2 > 9) { var tau = 3 / Math.sqrt(s2); m[i] = tau * a * d[i]; m[i + 1] = tau * b * d[i]; }
+        }
+      }
+      return { y: vals, m: m, h: h };
+    }
+
+    function evalMonotoneSpline(sp, t) {
+      var n = sp.y.length, h = sp.h;
+      if (t <= 0) return sp.y[0];
+      if (t >= (n - 1) * h) return sp.y[n - 1];
+      var i = Math.min(Math.floor(t / h), n - 2);
+      var u = (t - i * h) / h, u2 = u * u, u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * sp.y[i] + (u3 - 2 * u2 + u) * h * sp.m[i] +
+             (-2 * u3 + 3 * u2) * sp.y[i + 1] + (u3 - u2) * h * sp.m[i + 1];
+    }
 
     function getChapterRawPose(chIdx, lt, pal) {
       var orbs = new Array(40);
       var c = { yaw: 0.20, pitch: 0.24, dist: 10.0, tx: 0, ty: 1.5, tz: 0 };
       var orbit = Math.sin(lt * 0.26) * 0.06;
-      var i, d, wx, wz, rgb, pushIn;
+      var i, d, wx, wz, rgb;
 
       if (chIdx === 0) {
-        pushIn = smooth5(prog(lt, 11.5, 17.5)) * (1 - smooth5(prog(lt, 21.0, 23.6)));
         c.yaw = lerp(-0.16, 0.16, smooth5(lt / CH_DUR)) + orbit * 0.6;
         c.pitch = 0.17 + Math.sin(lt * 0.2) * 0.025;
-        c.tx = 0; c.ty = 1.98; c.tz = 0;
-        c.dist = fitCamToBox(c, CH_BOX[0], view.freeW * 0.86, view.freeH * 0.82, 5.8, 28) * lerp(1.0, 0.94, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
           orbs[i] = { wx: tempToWX(d.temp), wy: cupsToWY(d.cups), wz: (i % 5 - 2) * 0.14, r: 0.17, rgb: pal.amber, glow: 'amber', alpha: 1, ring: null, ringDash: false };
@@ -1442,11 +1542,8 @@
 
       if (chIdx === 1) {
         var uRow = smooth5(prog(lt, 2.2, 5.8));
-        pushIn = smooth5(prog(lt, 12.0, 17.5)) * (1 - smooth5(prog(lt, 21.0, 23.6)));
         c.yaw = lerp(0.18, -0.22, smooth5(lt / CH_DUR)) + orbit * 0.6;
         c.pitch = lerp(0.20, 0.25, smooth5(lt / CH_DUR));
-        c.tx = 0; c.ty = 1.88; c.tz = 0;
-        c.dist = fitCamToBox(c, CH_BOX[1], view.freeW * 0.86, view.freeH * 0.82, 5.8, 28) * lerp(1.0, 0.94, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
           rgb = lerpRgbArr(pal.amber, d.soldOut ? pal.teal : pal.slate, smooth5(prog(lt, 1.8, 4.8)));
@@ -1461,12 +1558,9 @@
 
       if (chIdx === 2) {
         var uDrop = smooth5(prog(lt, 0.4, 3.6));
-        var uWk = smooth5(prog(lt, 1.6, 5.0)); // Spread into Weekday/Weekend early!
-        pushIn = smooth5(prog(lt, 11.5, 17.5)) * (1 - smooth5(prog(lt, 21.5, 23.6)));
+        var uWk = smooth5(prog(lt, 1.6, 5.0));
         c.yaw = lerp(-0.18, 0.24, smooth5(lt / CH_DUR)) + orbit * 0.5;
         c.pitch = lerp(0.36, view.isPhone ? 0.64 : 0.48, smooth5(lt / CH_DUR));
-        c.tx = 0; c.ty = 0.88; c.tz = 0;
-        c.dist = fitCamToBox(c, CH_BOX[2], view.freeW * 0.90, view.freeH * 0.88, 5.2, 26) * lerp(1.0, 0.94, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
           var isErr = (lt >= 17.2) && (treePredictFull(d) !== d.soldOut);
@@ -1485,11 +1579,8 @@
 
       if (chIdx === 3) {
         var uSway = prog(lt, 0.8, 5.5);
-        pushIn = smooth5(prog(lt, 12.0, 18.0)) * (1 - smooth5(prog(lt, 21.5, 23.6)));
         c.yaw = lerp(0.20, -0.14, smooth5(lt / CH_DUR)) + orbit * 0.45;
         c.pitch = view.isPhone ? 0.34 : 0.28;
-        c.tx = 0; c.ty = 1.42; c.tz = -0.20;
-        c.dist = fitCamToBox(c, CH_BOX[3], view.freeW * 0.94, view.freeH * 0.94, 4.8, 24) * lerp(1.0, 0.94, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
           var isDrop = (d.id === 'd21' || d.id === 'd22');
@@ -1509,11 +1600,8 @@
 
       if (chIdx === 4) {
         var uLiftB = smooth5(prog(lt, 0.3, 3.2));
-        pushIn = smooth5(prog(lt, 11.5, 17.5)) * (1 - smooth5(prog(lt, 21.5, 23.6)));
         c.yaw = lerp(-0.16, 0.20, smooth5(lt / CH_DUR)) + orbit * 0.5;
         c.pitch = 0.21;
-        c.tx = 0.25; c.ty = 1.98; c.tz = 0;
-        c.dist = fitCamToBox(c, CH_BOX[4], view.freeW * 0.85, view.freeH * 0.82, 5.8, 28) * lerp(1.0, 0.94, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
           rgb = lerpRgbArr(d.soldOut ? pal.teal : pal.slate, pal.amber, uLiftB);
@@ -1523,13 +1611,8 @@
       }
 
       if (chIdx === 5) {
-        // SQUARE floor (W_SQ x W_SQ) so Euclidean distance looks like a TRUE circle!
-        var uMap = smooth5(prog(lt, 0.3, 3.2));
-        pushIn = smooth5(prog(lt, 7.0, 15.0)) * (1 - smooth5(prog(lt, 21.5, 23.6)));
-        c.yaw = view.isPhone ? (orbit * 0.30) : (lerp(0.16, -0.14, smooth5(lt / CH_DUR)) + orbit * 0.40);
-        c.pitch = lerp(0.45, view.isPhone ? 0.92 : 0.78, smooth5(prog(lt, 0.0, 2.4)));
-        c.tx = 0; c.ty = 0.22; c.tz = 0;
-        c.dist = fitCamToBox(c, CH_BOX[5], view.freeW * 0.92, view.freeH * 0.94, 4.4, 24, 1.0) * lerp(1.0, 0.95, pushIn);
+        c.yaw = view.isPhone ? (orbit * 0.25) : (lerp(0.16, -0.14, smooth5(lt / CH_DUR)) + orbit * 0.40);
+        c.pitch = lerp(0.42, view.isPhone ? 0.92 : 0.78, smooth5(prog(lt, 0.0, 2.4)));
         var activeK = lt < 11.5 ? 1 : (lt < 17.5 ? 5 : 15);
         var activeSet = {};
         var knnObj = activeK === 1 ? KNN_1 : (activeK === 5 ? KNN_5 : KNN_15);
@@ -1538,7 +1621,7 @@
           d = DAYS[i];
           var lit = lt < 5.6 || activeSet[i];
           orbs[i] = {
-            wx: txToSqX(d.tx), wy: lerp(cupsToWY(d.cups), 0.16, uMap), wz: cyToSqZ(d.cy),
+            wx: txToSqX(d.tx), wy: 0.16, wz: cyToSqZ(d.cy),
             r: (lt >= 5.6 && activeSet[i]) ? 0.18 : 0.145,
             rgb: d.soldOut ? pal.teal : pal.slate, glow: d.soldOut ? 'teal' : 'slate',
             alpha: lit ? 1.0 : 0.34,
@@ -1549,12 +1632,8 @@
       }
 
       if (chIdx === 6) {
-        // K-MEANS on the SAME square floor!
-        pushIn = smooth5(prog(lt, 6.0, 15.0)) * (1 - smooth5(prog(lt, 21.5, 23.6)));
-        c.yaw = view.isPhone ? (orbit * 0.30) : (lerp(-0.14, 0.18, smooth5(lt / CH_DUR)) + orbit * 0.40);
+        c.yaw = view.isPhone ? (orbit * 0.25) : (lerp(-0.14, 0.18, smooth5(lt / CH_DUR)) + orbit * 0.40);
         c.pitch = view.isPhone ? 0.90 : 0.74;
-        c.tx = 0; c.ty = 0.30; c.tz = 0;
-        c.dist = fitCamToBox(c, CH_BOX[6], view.freeW * 0.92, view.freeH * 0.92, 4.4, 24, 1.0) * lerp(1.0, 0.95, pushIn);
         var KM_COLS = [pal.teal, pal.amber, pal.violet], KM_GLOW = ['teal', 'amber', 'violet'];
         var nIt = KM_ITERS.length;
         var kmPos = clamp((lt - 4.0) / 14.0, 0, 1) * Math.max(nIt - 1, 1);
@@ -1570,12 +1649,8 @@
       }
 
       if (chIdx === 7) {
-        // NEURAL NETWORK: higher pitch so the LEARNED CURVED FLOOR BOUNDARY shines!
-        pushIn = smooth5(prog(lt, 8.0, 16.5)) * (1 - smooth5(prog(lt, 21.5, 23.6)));
         c.yaw = lerp(0.20, -0.18, smooth5(lt / CH_DUR)) + orbit * 0.45;
         c.pitch = view.isPhone ? 0.48 : 0.42;
-        c.tx = 0; c.ty = 1.62; c.tz = -0.35;
-        c.dist = fitCamToBox(c, CH_BOX[7], view.freeW * 0.86, view.freeH * 0.82, 5.8, 28) * lerp(1.0, 0.94, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
           wx = txToWX(d.tx) * 0.90; wz = cyToWZ(d.cy) * 0.72 + 1.15;
@@ -1589,12 +1664,8 @@
         return { cam: c, orbs: orbs };
       }
 
-      // chIdx === 8: NEXT-WORD PREDICTION
-      pushIn = smooth5(prog(lt, 10.0, 18.0)) * (1 - smooth5(prog(lt, 21.8, 23.6)));
       c.yaw = lerp(-0.18, 0.18, smooth5(lt / CH_DUR)) + orbit * 0.45;
       c.pitch = view.isPhone ? 0.28 : 0.25;
-      c.tx = 0; c.ty = 1.82; c.tz = -0.15;
-      c.dist = fitCamToBox(c, CH_BOX[8], view.freeW * 0.88, view.freeH * 0.82, 5.8, 28) * lerp(1.0, 0.94, pushIn);
       for (i = 0; i < 40; i++) {
         d = DAYS[i];
         var frac = i / 39, ang = lerp(-1.14, 1.14, frac);
@@ -1606,6 +1677,104 @@
         };
       }
       return { cam: c, orbs: orbs };
+    }
+
+    function getBlendedPoseAt(t, pal) {
+      var chIdx = getChapterIndex(t), lt = t - CHAPTERS[chIdx].t0;
+      var pose = getChapterRawPose(chIdx, lt, pal);
+      if (chIdx > 0 && lt < 3.2) {
+        var prevEndPose = getChapterRawPose(chIdx - 1, CH_DUR, pal);
+        pose = blendPose(prevEndPose, pose, smooth5(lt / 3.2));
+      }
+      return pose;
+    }
+
+    function buildCameraTrack() {
+      var pal = PALETTE[currentTheme];
+      var n = Math.round(DURATION / KEY_STEP) + 1;
+      var yaws = new Array(n), pitches = new Array(n);
+      var txs = new Array(n), tys = new Array(n), tzs = new Array(n), dists = new Array(n);
+      var ys = view.yStretch;
+      var marginX = view.isPhone ? 10 : 14, marginY = 10;
+      var limL = marginX, limR = view.w - marginX;
+      var limT = view.camTop + marginY, limB = view.camBot - marginY;
+      var stageH = Math.max(1, view.camBot - view.camTop);
+      var targetW = Math.min(view.w * 0.75, limR - limL - 8);
+      var targetH = Math.min(stageH * 0.75, limB - limT - 8);
+      var rMax = view.isPhone ? 12.5 : 16.5, rMin = view.isPhone ? 4.8 : 5.5;
+
+      for (var k = 0; k < n; k++) {
+        var tk = Math.min(DURATION, k * KEY_STEP);
+        var chIdx = getChapterIndex(tk), lt = tk - CHAPTERS[chIdx].t0;
+        var xs = getXCompressAt(tk);
+        var pose = getBlendedPoseAt(tk, pal);
+        var yaw = pose.cam.yaw, pitch = pose.cam.pitch;
+        var cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        var cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+
+        var stPts = getStructureAnchors(chIdx, lt);
+        var allPts = [];
+        var minWX = Infinity, maxWX = -Infinity, minWY = Infinity, maxWY = -Infinity, minWZ = Infinity, maxWZ = -Infinity;
+        var i, p, o;
+        for (i = 0; i < 40; i++) {
+          o = pose.orbs[i];
+          allPts.push([o.wx, o.wy, o.wz, o.r]);
+          if (o.wx < minWX) minWX = o.wx; if (o.wx > maxWX) maxWX = o.wx;
+          if (o.wy < minWY) minWY = o.wy; if (o.wy > maxWY) maxWY = o.wy;
+          if (o.wz < minWZ) minWZ = o.wz; if (o.wz > maxWZ) maxWZ = o.wz;
+        }
+        for (i = 0; i < stPts.length; i++) {
+          p = stPts[i];
+          allPts.push([p[0], p[1], p[2], 0]);
+          if (p[0] < minWX) minWX = p[0]; if (p[0] > maxWX) maxWX = p[0];
+          if (p[1] < minWY) minWY = p[1]; if (p[1] > maxWY) maxWY = p[1];
+          if (p[2] < minWZ) minWZ = p[2]; if (p[2] > maxWZ) maxWZ = p[2];
+        }
+
+        var tx = (minWX + maxWX) * 0.5, ty = (minWY + maxWY) * 0.5, tz = (minWZ + maxWZ) * 0.5;
+        var dist = 10.5;
+        for (var it = 0; it < 12; it++) {
+          var sMinX = Infinity, sMaxX = -Infinity, sMinY = Infinity, sMaxY = -Infinity;
+          var oMinL = Infinity, oMaxR = -Infinity, oMinT = Infinity, oMaxB = -Infinity;
+          for (i = 0; i < allPts.length; i++) {
+            p = allPts[i];
+            var dx = (p[0] - tx) * xs, dy = (p[1] - ty) * ys, dz = p[2] - tz;
+            var rx = dx * cosY - dz * sinY, rz = dx * sinY + dz * cosY;
+            var ry = dy * cosP - rz * sinP, cz = dy * sinP + rz * cosP + dist;
+            if (cz < 1.2) cz = 1.2;
+            var s = cam.fov / cz, sx = view.cx + rx * s, sy = view.camCy - ry * s;
+            var pr = p[3] > 0 ? clamp(p[3] * s, rMin, rMax) : 0;
+            if (sx - pr < sMinX) sMinX = sx - pr; if (sx + pr > sMaxX) sMaxX = sx + pr;
+            if (sy - pr < sMinY) sMinY = sy - pr; if (sy + pr > sMaxY) sMaxY = sy + pr;
+            if (p[3] > 0) {
+              if (sx - pr < oMinL) oMinL = sx - pr; if (sx + pr > oMaxR) oMaxR = sx + pr;
+              if (sy - pr < oMinT) oMinT = sy - pr; if (sy + pr > oMaxB) oMaxB = sy + pr;
+            }
+          }
+          var bw = Math.max(20, sMaxX - sMinX), bh = Math.max(20, sMaxY - sMinY);
+          // Target 75% coverage in the tighter axis
+          var fitScale = Math.max(bw / Math.max(60, targetW), bh / Math.max(60, targetH));
+          // Also ensure every orb stays strictly inside [limL, limR] x [limT, limB] (>= 10px margin)
+          var overL = oMinL < limL ? (view.cx - oMinL) / Math.max(1, view.cx - limL) : 0;
+          var overR = oMaxR > limR ? (oMaxR - view.cx) / Math.max(1, limR - view.cx) : 0;
+          var overT = oMinT < limT ? (view.camCy - oMinT) / Math.max(1, view.camCy - limT) : 0;
+          var overB = oMaxB > limB ? (oMaxB - view.camCy) / Math.max(1, limB - view.camCy) : 0;
+          var worst = Math.max(fitScale, overL, overR, overT, overB);
+          dist = clamp(dist * (0.30 + 0.70 * worst), 4.2, 28);
+        }
+
+        yaws[k] = yaw; pitches[k] = pitch;
+        txs[k] = tx; tys[k] = ty; tzs[k] = tz; dists[k] = dist;
+      }
+
+      camTrack = {
+        yaw: makeMonotoneSpline(yaws, KEY_STEP),
+        pitch: makeMonotoneSpline(pitches, KEY_STEP),
+        tx: makeMonotoneSpline(txs, KEY_STEP),
+        ty: makeMonotoneSpline(tys, KEY_STEP),
+        tz: makeMonotoneSpline(tzs, KEY_STEP),
+        dist: makeMonotoneSpline(dists, KEY_STEP)
+      };
     }
 
     function blendPose(pA, pB, u) {
@@ -2654,9 +2823,6 @@
       view.safeBot = Math.min(view.h - 60, Math.floor(botR.top - 8));
       view.freeW = Math.max(220, view.w - (view.isPhone ? 24 : 44));
       view.freeH = Math.max(180, view.safeBot - view.safeTop);
-      view.cx = view.w * 0.5;
-      view.cy = (view.safeTop + view.safeBot) * 0.5;
-      cam.fov = view.isPhone ? Math.min(view.freeW * 1.40, 540) : Math.min(view.freeW * 0.88, 1080);
     }
 
     function measureCanvasSize() {
@@ -2673,6 +2839,14 @@
         view.yStretch = view.isPhone ? 1.50 : 1.0;
         view.xCompress = view.isPhone ? 0.70 : 1.0;
         measureSafeLabelBounds();
+        // Lock camera vertical center per viewport size (with conservative pad for wrapped phone pills) so HUD wrapping never jumps orbs!
+        view.camTop = Math.max(view.safeTop + (view.isPhone ? 24 : 6), view.isPhone ? 198 : 132);
+        view.camBot = Math.min(view.safeBot - (view.isPhone ? 12 : 4), view.isPhone ? view.h - 292 : view.h - 150);
+        view.cx = w * 0.5;
+        view.camCy = (view.camTop + view.camBot) * 0.5;
+        view.cy = view.camCy;
+        cam.fov = view.isPhone ? Math.min(view.freeW * 1.40, 540) : Math.min(view.freeW * 0.88, 1080);
+        buildCameraTrack();
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -2700,24 +2874,19 @@
         document.documentElement.style.setProperty('--accent', rgbStr(accentRgb));
       }
 
-      // Compute smooth horizontal scale: 1.0 on desktop always; smooth lerp to 1.0 on phone for square-floor chapters (k-NN & K-Means)!
-      var baseXComp = view.isPhone ? 0.70 : 1.0;
-      if (chIdx === 5) view.xCompress = lerp(baseXComp, 1.0, smooth5(prog(lt, 0.0, 3.2)));
-      else if (chIdx === 6) view.xCompress = 1.0;
-      else if (chIdx === 7) view.xCompress = lerp(1.0, baseXComp, smooth5(prog(lt, 0.0, 3.2)));
-      else view.xCompress = baseXComp;
-
-      // Compute pose and camera AFTER safe bounds are fresh
+      // Smooth horizontal scale & precomputed C1 monotone cubic camera (ZERO per-frame solver jumps!)
+      view.xCompress = getXCompressAt(t);
       if (hudDirty) measureSafeLabelBounds();
 
-      var pose = getChapterRawPose(chIdx, lt, pal);
-      if (chIdx > 0 && lt < 3.2) {
-        var prevEndPose = getChapterRawPose(chIdx - 1, CH_DUR, pal);
-        pose = blendPose(prevEndPose, pose, smooth5(lt / 3.2));
-      }
+      var pose = getBlendedPoseAt(t, pal);
+      if (!camTrack) buildCameraTrack();
 
-      cam.yaw = pose.cam.yaw; cam.pitch = pose.cam.pitch; cam.dist = pose.cam.dist;
-      cam.tx = pose.cam.tx; cam.ty = pose.cam.ty; cam.tz = pose.cam.tz;
+      cam.yaw = evalMonotoneSpline(camTrack.yaw, t);
+      cam.pitch = evalMonotoneSpline(camTrack.pitch, t);
+      cam.tx = evalMonotoneSpline(camTrack.tx, t);
+      cam.ty = evalMonotoneSpline(camTrack.ty, t);
+      cam.tz = evalMonotoneSpline(camTrack.tz, t);
+      cam.dist = evalMonotoneSpline(camTrack.dist, t);
       updateCamTrig();
 
       clearQueues();
