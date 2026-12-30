@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Playwright audit check for explainers/kv-cache/motion.html.
+"""Playwright verification script for explainers/kv-cache/motion.html.
 
 Run from repo root:
     python scripts/check_kv_motion.py
 
-Exit 0 if all checks pass, 1 with short readable failures otherwise.
+Exit 0 if every check passes; exit 1 with clear failure messages otherwise.
 """
 from __future__ import annotations
 
 import functools
 import http.server
-import re
+import math
 import sys
 import threading
 from pathlib import Path
@@ -21,28 +21,65 @@ except ModuleNotFoundError:
     print("FAIL: Playwright for Python is not installed (pip install playwright).", file=sys.stderr)
     raise SystemExit(1)
 
+PAGE_PATH = "explainers/kv-cache/motion.html"
 VIEWPORTS = [
-    (390, 844),
     (1280, 720),
     (1920, 1080),
-    (2560, 1440),
+    (390, 844),
+]
+SAMPLE_DT = 0.5
+SMOOTH_DT = 1.0 / 30.0
+VIEWPORT_TOL = 4.0
+OVERLAP_TOL_AREA = 2.0
+MAX_JUMP_PX = 65.0
+NUM_TOL = 1e-6
+
+# Independent seed data (must match explainers/kv-cache/motion.html)
+TOKENS = ["The", "cat", "sat", "on", "the", "mat"]
+PROMPT_TOKENS = ["The", "cat", "sat", "on"]
+SEED_EMB = {
+    "The": [1, 0],
+    "cat": [1, 1],
+    "sat": [2, 1],
+    "on": [0, 1],
+    "the": [1, -1],
+    "mat": [2, 0],
+}
+SEED_W = {
+    "W_Q": [[1, 0], [1, 1]],
+    "W_K": [[1, 1], [0, 1]],
+    "W_V": [[1, 2], [1, 1]],
+}
+
+REQUIRED_STEP_IDS = [
+    "places",
+    "embed",
+    "qkv",
+    "roles",
+    "attention",
+    "waste",
+    "cache",
+    "loop",
+    "payoff",
 ]
 
-PAGE_PATH = "explainers/kv-cache/motion.html"
-STEP_SEC = 0.25
-TOL_PX = 2.5
+REQUIRED_TEXTS_BY_STEP = {
+    "places": ["gpu memory", "gpu compute"],
+    "qkv": ["w_q", "w_k", "w_v"],
+    "attention": ["attention", "softmax", "sqrt(d_k)"],
+    "cache": ["kv cache", "not kept"],
+    "loop": ["kv cache", "write", "read"],
+    "payoff": ["15", "6", "128 kib", "125 mib", "llama-3.1-8b"],
+}
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
-    # Explicit MIME types so Windows registry misconfigurations do not break ES modules
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
         ".html": "text/html; charset=utf-8",
         ".js": "text/javascript; charset=utf-8",
-        ".mjs": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8",
         ".json": "application/json; charset=utf-8",
-        ".svg": "image/svg+xml",
     }
 
     def do_GET(self) -> None:
@@ -61,67 +98,125 @@ class QuietServer(http.server.ThreadingHTTPServer):
     allow_reuse_address = False
 
 
-def start_static_server(root: Path) -> tuple[QuietServer, int]:
+def start_server(root: Path) -> tuple[QuietServer, int]:
     handler = functools.partial(QuietHandler, directory=str(root))
     httpd = QuietServer(("127.0.0.1", 0), handler)
     port = int(httpd.server_address[1])
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
     return httpd, port
 
 
-def compute_expected_totals(given_count: int, written_count: int) -> dict[str, int]:
-    without_made = 0
-    with_made = 0
-    without_thrown = 0
-    for i in range(written_count):
-        prefix_len = given_count + i
-        without_made += prefix_len
-        with_made += given_count if i == 0 else 1
-        if i > 0:
-            without_thrown += prefix_len - 1
+def mat_vec(x: list[float], m: list[list[float]]) -> list[float]:
+    return [
+        x[0] * m[0][0] + x[1] * m[1][0],
+        x[0] * m[0][1] + x[1] * m[1][1],
+    ]
+
+
+def dot(a: list[float], b: list[float]) -> float:
+    return a[0] * b[0] + a[1] * b[1]
+
+
+def softmax(xs: list[float]) -> list[float]:
+    mx = max(xs)
+    exps = [math.exp(v - mx) for v in xs]
+    s = sum(exps)
+    return [e / s for e in exps]
+
+
+def recompute_expected_numbers() -> dict:
+    q = {tok: mat_vec(SEED_EMB[tok], SEED_W["W_Q"]) for tok in TOKENS}
+    k = {tok: mat_vec(SEED_EMB[tok], SEED_W["W_K"]) for tok in TOKENS}
+    v = {tok: mat_vec(SEED_EMB[tok], SEED_W["W_V"]) for tok in TOKENS}
+    sqrt_dk = math.sqrt(2.0)
+
+    attention = {}
+    for q_tok, end_idx in (("on", 3), ("the", 4), ("mat", 5)):
+        keys = TOKENS[: end_idx + 1]
+        scores = [dot(q[q_tok], k[kt]) for kt in keys]
+        scaled = [s / sqrt_dk for s in scores]
+        shares = softmax(scaled)
+        out = [
+            sum(shares[i] * v[keys[i]][0] for i in range(len(keys))),
+            sum(shares[i] * v[keys[i]][1] for i in range(len(keys))),
+        ]
+        attention[q_tok] = {
+            "keys": keys,
+            "scores": scores,
+            "scaled": scaled,
+            "shares": shares,
+            "output": out,
+        }
+
+    bytes_per_token = 32 * 8 * 128 * 2 * 2
+    kib_per_token = bytes_per_token / 1024
+    mib_1000 = (bytes_per_token * 1000) / (1024 * 1024)
+
     return {
-        "withoutMade": without_made,
-        "withMade": with_made,
-        "withoutThrown": without_thrown,
-        "withThrown": 0,
+        "q": q,
+        "k": k,
+        "v": v,
+        "attention": attention,
+        "counts": {"withoutCache": 4 + 5 + 6, "withCache": 4 + 1 + 1, "saved": (4 + 5 + 6) - (4 + 1 + 1)},
+        "llama": {
+            "bytesPerToken": bytes_per_token,
+            "kibPerToken": kib_per_token,
+            "mibFor1000": mib_1000,
+        },
     }
 
 
-def overlap_area(a: dict[str, float], b: dict[str, float]) -> float:
-    x0 = max(a["left"], b["left"])
-    y0 = max(a["top"], b["top"])
-    x1 = min(a["right"], b["right"])
-    y1 = min(a["bottom"], b["bottom"])
+def vec_close(a: list[float], b: list[float], tol: float = NUM_TOL) -> bool:
+    return len(a) == len(b) and all(abs(float(x) - float(y)) <= tol for x, y in zip(a, b))
+
+
+def verify_numbers(actual: dict, errors: list[str], tag: str) -> None:
+    exp = recompute_expected_numbers()
+    for name in ("q", "k", "v"):
+        for tok in TOKENS:
+            got = actual.get(name, {}).get(tok)
+            if got is None or not vec_close(got, exp[name][tok]):
+                errors.append(f"{tag}: {name}[{tok}] mismatch got={got} expected={exp[name][tok]}")
+
+    for q_tok, e_att in exp["attention"].items():
+        a_att = actual.get("attention", {}).get(q_tok, {})
+        if a_att.get("keys") != e_att["keys"]:
+            errors.append(f"{tag}: attention[{q_tok}].keys mismatch got={a_att.get('keys')} expected={e_att['keys']}")
+        if not vec_close(a_att.get("scores", []), e_att["scores"]):
+            errors.append(f"{tag}: attention[{q_tok}].scores mismatch")
+        if not vec_close(a_att.get("scaled", []), e_att["scaled"]):
+            errors.append(f"{tag}: attention[{q_tok}].scaled mismatch")
+        shares = a_att.get("shares", [])
+        if not vec_close(shares, e_att["shares"]):
+            errors.append(f"{tag}: attention[{q_tok}].shares mismatch")
+        if abs(sum(float(s) for s in shares) - 1.0) > 1e-6:
+            errors.append(f"{tag}: attention[{q_tok}].shares sum={sum(shares)} != 1.0")
+        if not vec_close(a_att.get("output", []), e_att["output"]):
+            errors.append(f"{tag}: attention[{q_tok}].output mismatch got={a_att.get('output')} expected={e_att['output']}")
+
+    c = actual.get("counts", {})
+    for key, expected_val in exp["counts"].items():
+        if c.get(key) != expected_val:
+            errors.append(f"{tag}: counts.{key}={c.get(key)} expected {expected_val}")
+
+    ll = actual.get("llama", {})
+    for key, expected_val in exp["llama"].items():
+        if abs(float(ll.get(key, -1)) - float(expected_val)) > 1e-6:
+            errors.append(f"{tag}: llama.{key}={ll.get(key)} expected {expected_val}")
+
+
+def rect_overlap_area(a: dict, b: dict) -> float:
+    x0 = max(float(a["x"]), float(b["x"]))
+    y0 = max(float(a["y"]), float(b["y"]))
+    x1 = min(float(a["x"]) + float(a["w"]), float(b["x"]) + float(b["w"]))
+    y1 = min(float(a["y"]) + float(a["h"]), float(b["y"]) + float(b["h"]))
     if x1 <= x0 or y1 <= y0:
         return 0.0
     return (x1 - x0) * (y1 - y0)
 
 
-def srgb_luminance(hex_color: str) -> float:
-    h = hex_color.lstrip("#")
-    r, g, b = int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0
-    def lin(c: float) -> float:
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-
-
-def contrast_with_white(hex_color: str) -> float:
-    lum = srgb_luminance(hex_color)
-    return 1.05 / (lum + 0.05)
-
-
-def css_rgb_luminance(rgb: str) -> float | None:
-    m = re.match(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)", rgb.strip())
-    if not m:
-        return None
-    r, g, b = (int(m.group(i)) / 255.0 for i in (1, 2, 3))
-    def lin(c: float) -> float:
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-
-
-def check_theme_backgrounds(page, errors: list[str], label: str) -> None:
+def check_theme_switch(page, errors: list[str], label: str) -> None:
     orig = page.evaluate("() => document.documentElement.getAttribute('data-theme')")
     try:
         for mode, expect_light in (("light", True), ("dark", False)):
@@ -134,13 +229,12 @@ def check_theme_backgrounds(page, errors: list[str], label: str) -> None:
                 })""",
                 mode,
             )
-            lum = css_rgb_luminance(bg)
-            if lum is None:
-                errors.append(f"{label}: could not parse body background '{bg}' for data-theme='{mode}'")
-            elif expect_light and lum < 0.5:
-                errors.append(f"{label}: data-theme='light' body background {bg} is too dark (lum {lum:.2f})")
-            elif not expect_light and lum > 0.2:
-                errors.append(f"{label}: data-theme='dark' body background {bg} is too light (lum {lum:.2f})")
+            nums = [int(x) for x in bg.replace("rgba(", "").replace("rgb(", "").replace(")", "").split(",")[:3]]
+            lum = (0.2126 * nums[0] + 0.7152 * nums[1] + 0.0722 * nums[2]) / 255.0
+            if expect_light and lum < 0.5:
+                errors.append(f"{label}: data-theme='light' body background {bg} looks too dark")
+            if not expect_light and lum > 0.3:
+                errors.append(f"{label}: data-theme='dark' body background {bg} looks too light")
     finally:
         page.evaluate(
             """(v) => {
@@ -151,51 +245,7 @@ def check_theme_backgrounds(page, errors: list[str], label: str) -> None:
         )
 
 
-def check_site_bar_and_vertical_overflow(page, snap: dict, errors: list[str], tag: str) -> None:
-    if snap.get("siteBarHeight", 0) <= 0:
-        errors.append(f"{tag}: shared .site-bar top bar missing or zero height")
-    v_overflow = page.evaluate("() => document.documentElement.scrollHeight - window.innerHeight")
-    if v_overflow > 1:
-        errors.append(f"{tag}: vertical overflow by {v_overflow}px")
-
-
-def check_caption_numbers(snap: dict, errors: list[str], tag: str) -> None:
-    if snap["mode"] != "compare":
-        return
-    cap = snap["caption"]
-    counters = snap["counters"]
-
-    for m in re.finditer(r"(\d+)\s+tossed", cap):
-        num = int(m.group(1))
-        if num not in (counters["withoutThrown"], counters["withThrown"]):
-            errors.append(
-                f"{tag}: caption says '{m.group(0)}' but counters tossed are "
-                f"{counters['withoutThrown']} / {counters['withThrown']}"
-            )
-
-    for m in re.finditer(r"(\d+)\s+made", cap):
-        num = int(m.group(1))
-        if num not in (counters["withoutMade"], counters["withMade"]):
-            errors.append(
-                f"{tag}: caption says '{m.group(0)}' but counters made are "
-                f"{counters['withoutMade']} / {counters['withMade']}"
-            )
-
-
-def check_bounds(bb: dict | None, panel: dict, label: str, errors: list[str], tag: str) -> None:
-    if not bb:
-        return
-    if bb["left"] < panel["left"] - TOL_PX:
-        errors.append(f"{tag}: {label} clips left ({bb['left']:.1f} < {panel['left']})")
-    if bb["right"] > panel["right"] + TOL_PX:
-        errors.append(f"{tag}: {label} clips right ({bb['right']:.1f} > {panel['right']})")
-    if bb["top"] < panel["top"] - TOL_PX:
-        errors.append(f"{tag}: {label} clips top ({bb['top']:.1f} < {panel['top']})")
-    if bb["bottom"] > panel["bottom"] + TOL_PX:
-        errors.append(f"{tag}: {label} clips bottom ({bb['bottom']:.1f} > {panel['bottom']})")
-
-
-def check_min_font_size(page, errors: list[str], tag: str) -> None:
+def check_phone_min_font(page, errors: list[str], label: str) -> None:
     tiny = page.evaluate(
         """() => {
             const bad = [];
@@ -204,44 +254,35 @@ def check_min_font_size(page, errors: list[str], tag: str) -> None:
             while ((node = walker.nextNode())) {
                 if (!node.nodeValue || !node.nodeValue.trim()) continue;
                 const el = node.parentElement;
-                if (!el || el.closest('[hidden]')) continue;
-                const style = getComputedStyle(el);
-                if (style.display === 'none' || style.visibility === 'hidden') continue;
-                let cur = el, hiddenByOpacity = false;
-                while (cur && cur !== document.body) {
-                    if (parseFloat(getComputedStyle(cur).opacity) === 0) { hiddenByOpacity = true; break; }
-                    cur = cur.parentElement;
-                }
-                if (hiddenByOpacity) continue;
+                if (!el) continue;
+                const st = getComputedStyle(el);
+                if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) continue;
                 const r = el.getBoundingClientRect();
                 if (r.width === 0 || r.height === 0) continue;
-                const fs = parseFloat(style.fontSize);
-                if (fs < 11.9) {
-                    const cls = typeof el.className === 'string' ? el.className : '';
-                    bad.push(`${el.tagName}.${cls}: ${fs.toFixed(1)}px (${node.nodeValue.trim().slice(0, 24)})`);
+                const fs = parseFloat(st.fontSize);
+                if (fs < 12.9) {
+                    bad.push(`${el.tagName}.${el.className}: ${fs.toFixed(1)}px (${node.nodeValue.trim().slice(0, 24)})`);
                 }
             }
             return bad;
         }"""
     )
     for item in tiny[:5]:
-        errors.append(f"{tag}: text below 12px -> {item}")
+        errors.append(f"{label}: font size below 13px -> {item}")
 
 
 def main() -> int:
-    # Avoid cp1252 UnicodeEncodeError on Windows terminals when printing DOM snippets
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
     root = Path.cwd()
-    target = root / PAGE_PATH
-    if not target.is_file():
-        print(f"FAIL: Run from repo root; missing {PAGE_PATH}", file=sys.stderr)
+    if not (root / PAGE_PATH).is_file():
+        print(f"FAIL: Missing {PAGE_PATH}; run from repo root.", file=sys.stderr)
         return 1
 
-    httpd, port = start_static_server(root)
+    httpd, port = start_server(root)
     url = f"http://127.0.0.1:{port}/{PAGE_PATH}"
     errors: list[str] = []
 
@@ -254,316 +295,172 @@ def main() -> int:
                     try:
                         page = ctx.new_page()
                         console_errors: list[str] = []
-                        page.on("console", lambda msg, bucket=console_errors: bucket.append(msg.text) if msg.type == "error" else None)
+                        page.on(
+                            "console",
+                            lambda msg, bucket=console_errors: bucket.append(msg.text) if msg.type == "error" else None,
+                        )
                         page.on("pageerror", lambda exc, bucket=console_errors: bucket.append(str(exc)))
 
                         page.goto(url, wait_until="load", timeout=30000)
-                        page.wait_for_function("() => Boolean(window.kvTest)", timeout=20000)
+                        page.wait_for_function("() => Boolean(window.kvTest)", timeout=15000)
 
                         meta = page.evaluate(
-                            "() => ({ duration: window.kvTest.duration, given: window.kvTest.givenWords, written: window.kvTest.writtenWords })"
+                            "() => ({ duration: window.kvTest.duration, steps: window.kvTest.steps })"
                         )
                         duration = float(meta["duration"])
-                        expected = compute_expected_totals(len(meta["given"]), len(meta["written"]))
+                        steps = meta["steps"]
+                        got_ids = [s["id"] for s in steps]
+                        if got_ids != REQUIRED_STEP_IDS:
+                            errors.append(f"{vw}x{vh}: steps={got_ids} expected {REQUIRED_STEP_IDS}")
 
-                        times: list[float] = []
+                        # No page scrolling
+                        overflow = page.evaluate(
+                            """() => ({
+                                dx: document.documentElement.scrollWidth - window.innerWidth,
+                                dy: document.documentElement.scrollHeight - window.innerHeight
+                            })"""
+                        )
+                        if overflow["dx"] > 1:
+                            errors.append(f"{vw}x{vh}: horizontal scroll overflow {overflow['dx']}px")
+                        if overflow["dy"] > 1:
+                            errors.append(f"{vw}x{vh}: vertical scroll overflow {overflow['dy']}px")
+
+                        # Sample every 0.5 s across full duration
+                        seen_text_by_step: dict[str, set[str]] = {sid: set() for sid in REQUIRED_STEP_IDS}
+                        prev_cache_count = 0
+                        cache_growth_seen: list[int] = []
+                        numbers_verified = False
+
                         t = 0.0
-                        while t < duration - 1e-6:
-                            times.append(round(t, 2))
-                            t += STEP_SEC
-                        times.append(duration)
-
-                        seen_pile_word_orders: dict[int, list[str]] = {}
-                        final_compare_checked = False
-                        contrast_checked = False
-                        site_bar_checked = False
-
-                        for ts in times:
-                            snap = page.evaluate("(t) => window.kvTest.seek(t)", ts)
+                        while t <= duration + 1e-6:
+                            ts = min(duration, round(t, 2))
+                            st = page.evaluate("(x) => window.kvTest.seek(x)", ts)
                             tag = f"{vw}x{vh} t={ts:.2f}s"
 
-                            # Site bar present and no vertical overflow
-                            if not site_bar_checked:
-                                site_bar_checked = True
-                                check_site_bar_and_vertical_overflow(page, snap, errors, tag)
+                            if not numbers_verified:
+                                numbers_verified = True
+                                verify_numbers(st.get("numbers", {}), errors, tag)
 
-                            # No caption may say "0 tossed" during the toss (teardown) phase of the no-cache side
-                            if snap["mode"] == "compare" and snap["phase"] == "teardown":
-                                if re.search(r"\b0\s+tossed\b", snap["caption"], re.IGNORECASE):
-                                    errors.append(f"{tag}: caption says '0 tossed' during teardown ({snap['caption']})")
+                            # Accumulate seen text per step
+                            sid = st["stepId"]
+                            combined = " | ".join([st.get("caption", ""), *st.get("labels", [])]).lower()
+                            seen_text_by_step[sid].add(combined)
 
-                            # Caption at t = 0 must not say "both"
-                            if ts == 0.0 and re.search(r"\bboth\b", snap["caption"], re.IGNORECASE):
-                                errors.append(f"{tag}: caption at t=0 should not say 'both' ({snap['caption']})")
-
-                            # At most one lit source word at a time
-                            if snap.get("litSourceWords", 0) > 1:
-                                errors.append(f"{tag}: {snap['litSourceWords']} source words lit simultaneously (max 1)")
-
-                            # No duplicate visible note meshes for the same note instance
-                            nids = snap.get("visibleNoteIds", [])
-                            if len(nids) != len(set(nids)):
-                                dupes = [x for x in set(nids) if nids.count(x) > 1]
-                                errors.append(f"{tag}: duplicate visible note instance(s): {', '.join(dupes[:3])}")
-
-                            # No 3D bounding-box overlap between flying and resting blocks
-                            for fo in snap.get("flyOverlap", []):
-                                errors.append(f"{tag}: flying/resting 3D overlap: {fo}")
-
-                            # Highlight cues: close-up bands visible on top; compare K-end rim flush with zero top protrusion
-                            for gb in snap.get("glowOutOfBounds", []):
-                                errors.append(f"{tag}: glow strip outside block footprint: {gb}")
-                            for gh in snap.get("glowHiddenInside", []):
-                                errors.append(f"{tag}: highlight strip buried inside block: {gh}")
-                            for gp in snap.get("glowProtrudesTop", []):
-                                errors.append(f"{tag}: compare read rim protrudes outside slice face: {gp}")
-
-                            # Waste grey colour synced to landing (never grey while mid-air)
-                            if snap.get("flyingWasteCount", 0) > 0:
-                                errors.append(f"{tag}: {snap['flyingWasteCount']} flying slice(s) turned waste grey before landing")
-
-                            # Solid slice shells must be opaque (prevents depth-sorting artifacts)
-                            if snap.get("opaqueSliceViolations", 0) > 0:
-                                errors.append(f"{tag}: {snap['opaqueSliceViolations']} slice shell(s) still transparent")
-
-                            # Read glow must stay neutral warm-gold/white (never blue tint on warm blocks)
-                            if snap.get("readGlowBlueTint"):
-                                errors.append(f"{tag}: read glow emissive has blue tint (washes warm blocks pink)")
-
-                            # Drop line SVG must be rendered (toggleAttribute('hidden') fix) with real length and end above From tag
-                            dl = snap.get("dropLine")
-                            if snap.get("leftFlyActive") and dl:
-                                if not dl["left"] or dl["leftLen"] <= 5.0:
-                                    errors.append(f"{tag}: #dropLineSvg left path hidden or zero-length during build flight")
-                                if dl.get("leftEndY") is not None and dl.get("leftTagTop") is not None and dl["leftEndY"] > dl["leftTagTop"] + 1.0:
-                                    errors.append(f"{tag}: left drop line crosses into From tag ({dl['leftEndY']:.1f} > {dl['leftTagTop']:.1f})")
-                            if snap.get("rightFlyActive") and dl:
-                                if not dl["right"] or dl["rightLen"] <= 5.0:
-                                    errors.append(f"{tag}: #dropLineSvg right path hidden or zero-length during build flight")
-                                if dl.get("rightEndY") is not None and dl.get("rightTagTop") is not None and dl["rightEndY"] > dl["rightTagTop"] + 1.0:
-                                    errors.append(f"{tag}: right drop line crosses into From tag ({dl['rightEndY']:.1f} > {dl['rightTagTop']:.1f})")
-
-                            # Compare-mode cast ground shadows must stay inside their own panel half (not cut off at the seam)
-                            sb = snap.get("shadowBounds")
-                            if snap["mode"] == "compare" and sb:
-                                for side in ("left", "right"):
-                                    sbox = sb.get(side)
-                                    panel = snap["panels"][side]
-                                    if sbox:
-                                        if sbox["left"] < panel["left"] - TOL_PX:
-                                            errors.append(f"{tag}: {side} ground shadow clips left ({sbox['left']:.1f} < {panel['left']})")
-                                        if sbox["right"] > panel["right"] + TOL_PX:
-                                            errors.append(f"{tag}: {side} ground shadow clips right ({sbox['right']:.1f} > {panel['right']})")
-
-                            # Flying blocks must not balloon larger than 1.15x resting slice size
-                            for fs in snap.get("flyingSizeRatios", []):
-                                if fs["widthRatio"] > 1.15 or fs["heightRatio"] > 1.15:
+                            # Validate every drawn data object
+                            for obj in st.get("objects", []):
+                                label = (obj.get("label") or "").strip()
+                                place = obj.get("place")
+                                if not label:
+                                    errors.append(f"{tag}: object {obj.get('id')} has empty label")
+                                if place not in ("memory", "compute", "moving"):
+                                    errors.append(f"{tag}: object {obj.get('id')} invalid place '{place}'")
+                                ox, oy, ow, oh = float(obj["x"]), float(obj["y"]), float(obj["w"]), float(obj["h"])
+                                if (
+                                    ox < -VIEWPORT_TOL
+                                    or oy < -VIEWPORT_TOL
+                                    or ox + ow > vw + VIEWPORT_TOL
+                                    or oy + oh > vh + VIEWPORT_TOL
+                                ):
                                     errors.append(
-                                        f"{tag}: flying block '{fs['name']}' too large "
-                                        f"({fs['widthRatio']:.2f}x W, {fs['heightRatio']:.2f}x H, max 1.15x)"
+                                        f"{tag}: object {obj.get('id')} ({label}) outside viewport "
+                                        f"[{ox:.1f},{oy:.1f},{ow:.1f}x{oh:.1f}] vs {vw}x{vh}"
                                     )
+                                # KV cache must never hold a Q
+                                if obj.get("inCache"):
+                                    if obj.get("kind") == "q" or label.upper().startswith("Q "):
+                                        errors.append(f"{tag}: Q found inside KV cache ({obj.get('id')}: {label})")
 
-                            # Kept label box must not overlap any V end cap
-                            kept_box = snap.get("keptLabelBox")
-                            if kept_box:
-                                for vi, vcap in enumerate(snap.get("rightVCapBoxes", [])):
-                                    if overlap_area(kept_box, vcap) > 1.0:
-                                        errors.append(f"{tag}: Kept label overlaps V cap {vi}")
+                            # Cache slot count grows cleanly (+1 per new token after initial fill)
+                            c_len = len(st.get("cacheSlots", []))
+                            if c_len < prev_cache_count:
+                                errors.append(f"{tag}: KV cache shrank from {prev_cache_count} to {c_len}")
+                            if prev_cache_count >= 4 and c_len - prev_cache_count > 1:
+                                errors.append(f"{tag}: KV cache jumped by {c_len - prev_cache_count} slots at once")
+                            if not cache_growth_seen or cache_growth_seen[-1] != c_len:
+                                cache_growth_seen.append(c_len)
+                            prev_cache_count = c_len
 
-                            # Memory model projected bounds must not overlap the readout text card
-                            if snap["mode"] == "memory":
-                                mb = snap.get("memoryModelBounds")
-                                mc = snap.get("memoryCardBox")
-                                if mb and mc and overlap_area(mb, mc) > 1.0:
-                                    errors.append(f"{tag}: memory 3D model overlaps text card")
+                            # Check labelBoxes do not overlap each other
+                            lboxes = st.get("labelBoxes", [])
+                            for i in range(len(lboxes)):
+                                for j in range(i + 1, len(lboxes)):
+                                    area = rect_overlap_area(lboxes[i], lboxes[j])
+                                    if area > OVERLAP_TOL_AREA:
+                                        errors.append(
+                                            f"{tag}: labels overlap ({area:.1f}px^2): "
+                                            f"'{lboxes[i]['text']}' vs '{lboxes[j]['text']}'"
+                                        )
 
-                            # No wireframe line objects in any scene
-                            if snap["wireframeObjects"]:
-                                errors.append(f"{tag}: wireframe object(s) found: {', '.join(snap['wireframeObjects'][:4])}")
+                            t += SAMPLE_DT
 
-                            # Computed WCAG contrast of every face colour with white text >= 4.5
-                            if not contrast_checked and snap.get("faceColors"):
-                                contrast_checked = True
-                                for fname, fhex in snap["faceColors"].items():
-                                    ratio = contrast_with_white(fhex)
-                                    if ratio < 4.5:
-                                        errors.append(f"{tag}: face color '{fname}' ({fhex}) contrast {ratio:.2f}:1 < 4.5:1")
+                        # Verify required texts appeared in the right parts
+                        for sid, reqs in REQUIRED_TEXTS_BY_STEP.items():
+                            corpus = " || ".join(seen_text_by_step.get(sid, set()))
+                            for phrase in reqs:
+                                if phrase not in corpus:
+                                    errors.append(f"{vw}x{vh} step '{sid}': missing required text '{phrase}'")
 
-                            # Every visible textured plane has texture aspect == plane aspect within 3%
-                            for tp in snap.get("texturedPlanes", []):
-                                if tp["errPct"] > 3.0:
-                                    errors.append(
-                                        f"{tag}: {tp['scene']} texture aspect {tp['texAspect']:.2f} vs "
-                                        f"plane {tp['planeAspect']:.2f} ({tp['errPct']:.1f}% off)"
-                                    )
+                        # Ensure KV cache actually grew 4 -> 5 -> 6
+                        if 4 not in cache_growth_seen or 5 not in cache_growth_seen or 6 not in cache_growth_seen:
+                            errors.append(f"{vw}x{vh}: expected KV cache progression through 4,5,6; got {cache_growth_seen}")
 
-                            # Horizontal overflow check
-                            overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
-                            if overflow > 1:
-                                errors.append(f"{tag}: horizontal overflow by {overflow}px")
+                        # Theme toggle check
+                        check_theme_switch(page, errors, f"{vw}x{vh}")
 
-                            # Panel bounds checks
-                            if snap["mode"] == "compare":
-                                check_bounds(snap["blocks"]["left"], snap["panels"]["left"], "left block", errors, tag)
-                                check_bounds(snap["blocks"]["right"], snap["panels"]["right"], "right block", errors, tag)
-                                for ps in snap["pileSlices"]:
-                                    check_bounds(ps, snap["panels"]["left"], f"pile[{ps['index']}] ({ps['word']})", errors, tag)
+                        # Phone minimum font size >= 13px
+                        if vw == 390:
+                            page.evaluate("(x) => window.kvTest.seek(x)", 55.0)
+                            check_phone_min_font(page, errors, "390x844")
 
-                                # Stacks + piles occupy a reasonable share of stage height after first build
-                                first_build_end = float(snap.get("firstBuildEnd", 0.0))
-                                comb = snap["blocks"].get("combinedLeft")
-                                if comb and ts >= first_build_end and snap["stage"]["height"] > 0:
-                                    share = comb["height"] / snap["stage"]["height"]
-                                    min_share = 0.25 if vw < 640 else 0.36
-                                    if vw < 640 and snap["counters"]["withoutThrown"] >= 10:
-                                        min_share = 0.44
-                                    if share < min_share:
-                                        errors.append(f"{tag}: stack+pile only {share:.0%} of stage height (min {min_share:.0%})")
-                                    if share > 0.96:
-                                        errors.append(f"{tag}: stack+pile too tall ({share:.0%} of stage height)")
-
-                                # Caption numbers agree with live counters
-                                check_caption_numbers(snap, errors, tag)
-
-                                # Track pile slot word ordering consistency across build frames
-                                if snap["phase"] == "build" and snap["pileSlices"]:
-                                    order = [ps["word"] for ps in sorted(snap["pileSlices"], key=lambda x: x["pileSlot"])]
-                                    step_len = len(order)
-                                    if step_len in seen_pile_word_orders and seen_pile_word_orders[step_len] != order:
-                                        errors.append(f"{tag}: tossed pile order flipped")
-                                    seen_pile_word_orders[step_len] = order
-
-                                # Final compare counts & phone visibility of all 20 tossed slices
-                                if snap["phase"] == "done":
-                                    if snap["risingVisible"]["left"] or snap["risingVisible"]["right"]:
-                                        errors.append(f"{tag}: rising chip visible after sentence complete")
-                                    if not final_compare_checked:
-                                        final_compare_checked = True
-                                        c = snap["counters"]
-                                        for k, exp_v in expected.items():
-                                            if c[k] != exp_v:
-                                                errors.append(f"{tag}: counter {k}={c[k]}, expected {exp_v}")
-                                        if vw == 390:
-                                            piles = snap["pileSlices"]
-                                            if len(piles) != expected["withoutThrown"]:
+                        # Smoothness check (1/30 s intervals on key motion windows at 1280x720)
+                        if vw == 1280:
+                            windows = [(10.5, 17.5), (20.2, 35.9), (88.0, 108.0)]
+                            for w0, w1 in windows:
+                                prev_pos: dict[str, tuple[float, float]] = {}
+                                wt = w0
+                                while wt <= w1 + 1e-6:
+                                    st = page.evaluate("(x) => window.kvTest.seek(x)", round(wt, 4))
+                                    cur_pos: dict[str, tuple[float, float]] = {}
+                                    for obj in st.get("objects", []):
+                                        oid = obj["id"]
+                                        cx = float(obj["x"]) + float(obj["w"]) * 0.5
+                                        cy = float(obj["y"]) + float(obj["h"]) * 0.5
+                                        cur_pos[oid] = (cx, cy)
+                                        if oid in prev_pos:
+                                            px, py = prev_pos[oid]
+                                            dist = math.hypot(cx - px, cy - py)
+                                            if dist > MAX_JUMP_PX:
                                                 errors.append(
-                                                    f"{tag}: expected {expected['withoutThrown']} pile slices, got {len(piles)}"
+                                                    f"1280x720 t={wt:.3f}s: object '{oid}' jumped {dist:.1f}px "
+                                                    f"in 1/30s (max {MAX_JUMP_PX}px)"
                                                 )
-                                            for i, a in enumerate(piles):
-                                                area_a = a["width"] * a["height"]
-                                                if area_a <= 1e-6:
-                                                    errors.append(f"{tag}: pile[{i}] ({a['word']}) has zero area")
-                                                    continue
-                                                max_cov = 0.0
-                                                for j, b in enumerate(piles):
-                                                    if i == j:
-                                                        continue
-                                                    cov = overlap_area(a, b) / area_a
-                                                    if cov > max_cov:
-                                                        max_cov = cov
-                                                if max_cov >= 0.85:
-                                                    errors.append(
-                                                        f"{tag}: pile[{i}] ({a['word']}) mostly hidden ({max_cov:.0%} covered)"
-                                                    )
-
-                            # Memory card: incoming user block must not be visible before counted; spare only after all users complete
-                            if snap["mode"] == "memory":
-                                if snap["memUsersVisible"] != snap["counters"]["memoryUsers"]:
-                                    errors.append(
-                                        f"{tag}: visible user blocks ({snap['memUsersVisible']}) != "
-                                        f"counter ({snap['counters']['memoryUsers']})"
-                                    )
-                                if snap.get("memSpareVisible") and snap["counters"]["memoryUsers"] < snap.get("memUsersTotal", 30):
-                                    errors.append(
-                                        f"{tag}: spare slab/segment visible before all users complete "
-                                        f"({snap['counters']['memoryUsers']}/{snap.get('memUsersTotal', 30)})"
-                                    )
-                                # Full 30/30 memory card must hold for at least ~2.5s before end
-                                mem_full_at = float(snap.get("memoryFullAt", duration))
-                                if duration - mem_full_at < 2.5:
-                                    errors.append(
-                                        f"{tag}: 30/30 memory hold too short ({duration - mem_full_at:.1f}s < 2.5s)"
-                                    )
-
-                        # Hidden site footer must be inert / non-focusable on this full-viewport page
-                        footer_focusable = page.evaluate(
-                            """() => {
-                                const foots = document.querySelectorAll('.site-footer');
-                                const bad = [];
-                                for (const f of foots) {
-                                    const style = getComputedStyle(f);
-                                    if (style.display === 'none' || style.visibility === 'hidden' || f.hasAttribute('inert')) continue;
-                                    const links = f.querySelectorAll('a, button, input, [tabindex]');
-                                    for (const el of links) {
-                                        if (el.tabIndex >= 0) bad.push(el.textContent.trim().slice(0, 20));
-                                    }
-                                }
-                                return bad;
-                            }"""
-                        )
-                        if footer_focusable:
-                            errors.append(f"{vw}x{vh}: hidden site footer has focusable element(s): {', '.join(footer_focusable[:3])}")
-
-                        # Page background must follow data-theme in both 'light' and 'dark'
-                        check_theme_backgrounds(page, errors, f"{vw}x{vh}")
-
-                        # DOM font-size >= 12px at representative states
-                        for check_t in (0.0, duration * 0.5, duration):
-                            page.evaluate("(t) => window.kvTest.seek(t)", check_t)
-                            check_min_font_size(page, errors, f"{vw}x{vh} t={check_t:.1f}s")
-
-                        # Next pressed repeatedly reaches the full memory card and Replay
-                        page.evaluate("() => window.kvTest.seek(0)")
-                        for _ in range(30):
-                            if page.locator("#btnNext").is_disabled():
-                                break
-                            page.locator("#btnNext").click()
-                        end_snap = page.evaluate("() => window.kvTest.snapshot()")
-                        if end_snap["mode"] != "memory" or end_snap["t"] < duration - 0.1:
-                            errors.append(
-                                f"{vw}x{vh}: pressing Next repeatedly stopped at t={end_snap['t']:.2f}s ({end_snap['mode']})"
-                            )
-                        if end_snap["primaryBtn"] != "Replay":
-                            errors.append(f"{vw}x{vh}: end state button is '{end_snap['primaryBtn']}', expected 'Replay'")
+                                    prev_pos = cur_pos
+                                    wt += SMOOTH_DT
 
                         for ce in console_errors:
                             errors.append(f"{vw}x{vh}: console/page error: {ce}")
                     finally:
                         ctx.close()
 
-                # System light-mode check: when data-theme is unset and OS prefers light, page stays light
-                light_ctx = browser.new_context(viewport={"width": 1280, "height": 720}, color_scheme="light")
-                try:
-                    light_page = light_ctx.new_page()
-                    light_errors: list[str] = []
-                    light_page.on("console", lambda msg: light_errors.append(msg.text) if msg.type == "error" else None)
-                    light_page.on("pageerror", lambda exc: light_errors.append(str(exc)))
-                    light_page.goto(url, wait_until="load", timeout=30000)
-                    light_page.wait_for_function("() => Boolean(window.kvTest)", timeout=20000)
-                    bg = light_page.evaluate("() => getComputedStyle(document.body).backgroundColor")
-                    lum = css_rgb_luminance(bg)
-                    if lum is None or lum < 0.5:
-                        errors.append(f"system-light: body background {bg} does not follow light color scheme")
-                    for ce in light_errors:
-                        errors.append(f"system-light: console/page error: {ce}")
-                finally:
-                    light_ctx.close()
-
-                # Reduced-motion check: first Next visibly advances caption/state
+                # Reduced motion check
                 rm_ctx = browser.new_context(viewport={"width": 1280, "height": 720}, reduced_motion="reduce")
                 try:
                     rm_page = rm_ctx.new_page()
-                    rm_errors: list[str] = []
-                    rm_page.on("console", lambda msg: rm_errors.append(msg.text) if msg.type == "error" else None)
-                    rm_page.on("pageerror", lambda exc: rm_errors.append(str(exc)))
+                    rm_errs: list[str] = []
+                    rm_page.on("console", lambda msg: rm_errs.append(msg.text) if msg.type == "error" else None)
+                    rm_page.on("pageerror", lambda exc: rm_errs.append(str(exc)))
                     rm_page.goto(url, wait_until="load", timeout=30000)
-                    rm_page.wait_for_function("() => Boolean(window.kvTest)", timeout=20000)
-                    s0 = rm_page.evaluate("() => window.kvTest.snapshot()")
+                    rm_page.wait_for_function("() => Boolean(window.kvTest)", timeout=15000)
+                    s0 = rm_page.evaluate("() => window.kvTest.state()")
+                    rm_page.wait_for_timeout(400)
+                    s_wait = rm_page.evaluate("() => window.kvTest.state()")
+                    if abs(float(s_wait["time"]) - float(s0["time"])) > 0.01:
+                        errors.append("reduced-motion: timeline auto-advanced instead of holding still frame")
                     rm_page.locator("#btnNext").click()
-                    s1 = rm_page.evaluate("() => window.kvTest.snapshot()")
-                    if s0["caption"] == s1["caption"] and s0["phase"] == s1["phase"]:
-                        errors.append("reduced-motion: first Next did not visibly advance")
-                    for ce in rm_errors:
+                    s1 = rm_page.evaluate("() => window.kvTest.state()")
+                    if s1["stepId"] == s0["stepId"]:
+                        errors.append("reduced-motion: Next button did not advance step")
+                    for ce in rm_errs:
                         errors.append(f"reduced-motion: console/page error: {ce}")
                 finally:
                     rm_ctx.close()
@@ -584,7 +481,7 @@ def main() -> int:
             print(f"  ... and {len(errors) - 30} more", file=sys.stderr)
         return 1
 
-    print("PASS: explainers/kv-cache/motion.html passed all checks across 4 viewports + reduced motion.")
+    print("PASS: explainers/kv-cache/motion.html passed all checks (1280x720, 1920x1080, 390x844, reduced motion).")
     return 0
 
 
