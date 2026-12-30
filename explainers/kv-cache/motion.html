@@ -2779,11 +2779,12 @@
                 textSize: phone ? 13 : 15,
               });
               if (b) {
+                const putBelow = row === 1 && u >= 0.85;
                 lblMgr.add({
                   id: `s2_lbl_${tok}`,
                   text: phone ? `x(${tok})` : `x of ${tok} ${fmtVec(EMBEDDINGS[tok])}`,
                   x: b.center.x,
-                  y: b.y - 14,
+                  y: putBelow ? b.y + b.h + 15 : b.y - 14,
                   size: 13,
                   weight: 700,
                   color: pal.ink,
@@ -3711,7 +3712,7 @@
           const bw = phone ? 0.96 : 1.00;
           const bd = phone ? 0.66 : 0.72;
           const gx = phone ? 0.14 : 0.14;
-          const gz = phone ? 0.34 : 0.56;
+          const gz = phone ? 0.42 : 0.72;
           const totW = 4 * bw + 3 * gx;
           const totD = 3 * bd + 2 * gz;
           return {
@@ -3897,42 +3898,53 @@
             const isMine = taken.includes(i);
             const isOther = otherFilled.includes(i);
             const isPartial = i === 9 && nTaken === 3;
-            pushItem(v3(bp.cx, ws.mem.topY + 0.30, bp.cz), () => {
+            const blkH = isMine ? 0.44 : (isOther ? 0.26 : 0.22);
+            pushItem(v3(bp.cx, ws.mem.topY + blkH * 0.5, bp.cz), () => {
               const b = drawBox3D(ctx, cam, pal, {
-                cx: bp.cx, cy: ws.mem.topY + (isMine ? 0.36 : (isOther ? 0.22 : 0.14)), cz: bp.cz,
-                w: bp.w, h: isMine ? 0.72 : (isOther ? 0.44 : 0.28), d: bp.d,
+                cx: bp.cx, cy: ws.mem.topY + blkH * 0.5, cz: bp.cz,
+                w: bp.w, h: blkH, d: bp.d,
                 face: isMine ? pal.blocks.q : (isOther ? pal.blocks.w : pal.blocks.card),
                 alpha: isMine ? 1 : (isOther ? 0.85 : 0.65),
-                glow: isMine ? 0.72 : 0.06,
+                glow: isMine ? 0.78 : 0.06,
                 shadowY: ws.mem.topY,
                 text: isPartial ? (phone ? "6/16" : `#${i} (6/16)`) : (isOther ? "other" : `#${i}`),
                 textFace: "top",
                 textAlpha: 0.96,
                 textSize: 13, faceSamples,
               });
-              if (b) objects.push({ id: `s12_blk_${i}`, kind: "k", label: isMine ? `Block #${i} (16 tok)` : (isOther ? `Other req block #${i}` : `Free block #${i}`), place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+              if (b) {
+                objects.push({ id: `s12_blk_${i}`, kind: "k", label: isMine ? `Block #${i} (16 tok)` : (isOther ? `Other req block #${i}` : `Free block #${i}`), place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+                step6Boxes.push({
+                  id: `s12_blk_${i}`,
+                  drawIndex: curDrawIdx,
+                  hasText: Boolean(b.textAnchor),
+                  anchorX: b.textAnchor ? stageLeft + b.textAnchor.x : 0,
+                  anchorY: b.textAnchor ? stageTop + b.textAnchor.y : 0,
+                  faces: b.visibleFaces.map((f) => f.map((pt) => ({ x: stageLeft + pt.x, y: stageTop + pt.y }))),
+                });
+              }
             });
             if (isMine) {
               if (phone) {
-                // On phone, route #0 and #4 along outer left gutter (x < -2.13) to each block's left rim;
+                // On phone, route #0 and #4 along two clearly separated outer left gutter lanes;
                 // route #9 straight across the empty chasm from the card's top rim to #9's front rim (never slashes 6/16!)
                 if (i === 9) {
                   const tblSrc = v3(bp.cx, ws.comp.topY + 0.72, ws.comp.cz - 0.62);
-                  const dst = v3(bp.cx, ws.mem.topY + 0.72, bp.cz + bp.d * 0.5);
-                  const midA = v3(bp.cx, 0.96, lerp(tblSrc.z, dst.z, 0.5));
-                  pushItem(midA, () => drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.1, 0.78, { glow: true, dark: pal.dark }));
+                  const dst = v3(bp.cx, ws.mem.topY + 0.44, bp.cz + bp.d * 0.5);
+                  const midA = v3(bp.cx, 0.86, lerp(tblSrc.z, dst.z, 0.5));
+                  pushItem(midA, () => drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
                 } else {
-                  const gutterX = i === 0 ? -2.42 : -2.32;
-                  const tblSrc = v3(-2.15, ws.comp.topY + 0.62, ws.comp.cz - 0.25 + (i === 0 ? 0 : 0.25));
-                  const dst = v3(bp.cx - bp.w * 0.5, ws.mem.topY + 0.66, bp.cz);
-                  const midA = v3(gutterX, 0.72, bp.cz);
-                  pushItem(midA, () => drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.1, 0.78, { glow: true, dark: pal.dark }));
+                  const gutterX = i === 0 ? -2.72 : -2.28;
+                  const tblSrc = v3(-2.15, ws.comp.topY + 0.60, ws.comp.cz + (i === 0 ? -0.32 : 0.14));
+                  const dst = v3(bp.cx - bp.w * 0.5, ws.mem.topY + 0.42, bp.cz + (i === 0 ? -0.10 : 0.10));
+                  const midA = v3(gutterX, i === 0 ? 0.70 : 0.54, bp.cz);
+                  pushItem(midA, () => drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 1.9, 0.78, { glow: true, dark: pal.dark }));
                 }
               } else {
                 // Arc attaches to LEFT edge of Block table card, curves cleanly over blocks (never slashes text!)
                 const tblSrc = v3(ws.comp.cx - 2.12, ws.comp.topY + 0.78, ws.comp.cz - 0.35 + taken.indexOf(i) * 0.35);
-                const dst = v3(bp.cx, ws.mem.topY + 0.76, bp.cz - 0.18);
-                const midA = v3(0, 2.55, lerp(tblSrc.z, dst.z, 0.5));
+                const dst = v3(bp.cx, ws.mem.topY + 0.46, bp.cz - 0.18);
+                const midA = v3(0, 2.45, lerp(tblSrc.z, dst.z, 0.5));
                 pushItem(midA, () => {
                   drawArc3D(ctx, cam, tblSrc, midA, dst, pal.blocks.q.glow, 2.1, 0.76, { glow: true, dark: pal.dark });
                 });
@@ -4045,16 +4057,27 @@
             const isA = PREFIX.reqAUnique.includes(i);
             const isB = PREFIX.reqBUnique.includes(i);
             const active = isShared || isA || isB;
-            pushItem(v3(bp.cx, ws.mem.topY + 0.30, bp.cz), () => {
+            const blkH = active ? 0.44 : 0.22;
+            pushItem(v3(bp.cx, ws.mem.topY + blkH * 0.5, bp.cz), () => {
               const b = drawBox3D(ctx, cam, pal, {
-                cx: bp.cx, cy: ws.mem.topY + (active ? 0.38 : 0.14), cz: bp.cz,
-                w: bp.w, h: active ? 0.76 : 0.28, d: bp.d,
+                cx: bp.cx, cy: ws.mem.topY + blkH * 0.5, cz: bp.cz,
+                w: bp.w, h: blkH, d: bp.d,
                 face: isShared ? pal.blocks.out : (isA ? pal.blocks.q : (isB ? pal.blocks.k : pal.blocks.card)),
-                alpha: active ? 1 : 0.65, glow: isShared ? 0.85 : (active ? 0.50 : 0.04), shadowY: ws.mem.topY,
+                alpha: active ? 1 : 0.65, glow: isShared ? 0.85 : (active ? 0.52 : 0.04), shadowY: ws.mem.topY,
                 text: isShared ? (phone ? "A·B" : `A+B #${i}`) : (isA ? `A #${i}` : (isB ? `B #${i}` : "free")),
                 textFace: "top", textAlpha: 0.96, textSize: 13, faceSamples,
               });
-              if (b) objects.push({ id: `s14_blk_${i}`, kind: "k", label: isShared ? `Shared block #${i}` : (active ? `Block #${i}` : `Free block #${i}`), place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+              if (b) {
+                objects.push({ id: `s14_blk_${i}`, kind: "k", label: isShared ? `Shared block #${i}` : (active ? `Block #${i}` : `Free block #${i}`), place: "memory", inCache: true, x: stageLeft + b.x, y: stageTop + b.y, w: b.w, h: b.h });
+                step6Boxes.push({
+                  id: `s14_blk_${i}`,
+                  drawIndex: curDrawIdx,
+                  hasText: Boolean(b.textAnchor),
+                  anchorX: b.textAnchor ? stageLeft + b.textAnchor.x : 0,
+                  anchorY: b.textAnchor ? stageTop + b.textAnchor.y : 0,
+                  faces: b.visibleFaces.map((f) => f.map((pt) => ({ x: stageLeft + pt.x, y: stageTop + pt.y }))),
+                });
+              }
             });
             if (isShared) {
               if (phone) {
@@ -4063,31 +4086,31 @@
                 if (i === 0) {
                   const aFrom = v3(-2.08, ws.comp.topY + 0.72, ws.comp.cz - 0.82);
                   const bFrom = v3(-2.08, ws.comp.topY + 0.36, ws.comp.cz + 0.68);
-                  const dstA = v3(bp.cx - bp.w * 0.5, ws.mem.topY + 0.72, bp.cz + 0.10);
-                  const dstB = v3(bp.cx - bp.w * 0.5, ws.mem.topY + 0.72, bp.cz - 0.12);
-                  const midA = v3(-2.36, 0.72, bp.cz + 0.10);
-                  const midB = v3(-2.46, 0.60, bp.cz - 0.12);
+                  const dstA = v3(bp.cx - bp.w * 0.5, ws.mem.topY + 0.44, bp.cz + 0.10);
+                  const dstB = v3(bp.cx - bp.w * 0.5, ws.mem.topY + 0.44, bp.cz - 0.12);
+                  const midA = v3(-2.36, 0.66, bp.cz + 0.10);
+                  const midB = v3(-2.52, 0.56, bp.cz - 0.12);
                   pushItem(midA, () => drawArc3D(ctx, cam, aFrom, midA, dstA, pal.blocks.q.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
                   pushItem(midB, () => drawArc3D(ctx, cam, bFrom, midB, dstB, pal.blocks.k.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
                 } else {
                   const aFrom = v3(2.08, ws.comp.topY + 0.72, ws.comp.cz - 0.82);
                   const bFrom = v3(2.08, ws.comp.topY + 0.36, ws.comp.cz + 0.68);
-                  const cA1 = v3(2.30, 0.66, -3.96);
-                  const cB1 = v3(2.40, 0.56, -4.08);
-                  const dstA = v3(bp.cx + 0.14, ws.mem.topY + 0.72, bp.cz - bp.d * 0.5);
-                  const dstB = v3(bp.cx - 0.14, ws.mem.topY + 0.72, bp.cz - bp.d * 0.5);
-                  pushItem(cA1, () => drawArc3D(ctx, cam, aFrom, v3(2.32, 0.66, -1.2), cA1, pal.blocks.q.glow, 2.0, 0.78, { glow: true, dark: pal.dark, arrow: false }));
-                  pushItem(cA1, () => drawArc3D(ctx, cam, cA1, v3(bp.cx + 0.14, 0.66, -4.02), dstA, pal.blocks.q.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
-                  pushItem(cB1, () => drawArc3D(ctx, cam, bFrom, v3(2.42, 0.56, -1.2), cB1, pal.blocks.k.glow, 2.0, 0.78, { glow: true, dark: pal.dark, arrow: false }));
-                  pushItem(cB1, () => drawArc3D(ctx, cam, cB1, v3(bp.cx - 0.14, 0.56, -4.14), dstB, pal.blocks.k.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
+                  const cA1 = v3(2.30, 0.60, -4.04);
+                  const cB1 = v3(2.40, 0.52, -4.16);
+                  const dstA = v3(bp.cx + 0.14, ws.mem.topY + 0.44, bp.cz - bp.d * 0.5);
+                  const dstB = v3(bp.cx - 0.14, ws.mem.topY + 0.44, bp.cz - bp.d * 0.5);
+                  pushItem(cA1, () => drawArc3D(ctx, cam, aFrom, v3(2.32, 0.60, -1.2), cA1, pal.blocks.q.glow, 2.0, 0.78, { glow: true, dark: pal.dark, arrow: false }));
+                  pushItem(cA1, () => drawArc3D(ctx, cam, cA1, v3(bp.cx + 0.14, 0.60, -4.08), dstA, pal.blocks.q.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
+                  pushItem(cB1, () => drawArc3D(ctx, cam, bFrom, v3(2.42, 0.52, -1.2), cB1, pal.blocks.k.glow, 2.0, 0.78, { glow: true, dark: pal.dark, arrow: false }));
+                  pushItem(cB1, () => drawArc3D(ctx, cam, cB1, v3(bp.cx - 0.14, 0.52, -4.20), dstB, pal.blocks.k.glow, 2.0, 0.78, { glow: true, dark: pal.dark }));
                 }
               } else {
                 // Attach to LEFT edges of Req A/B cards, arching cleanly over top of #0/#1 (never slashing text!)
                 const aFrom = v3(ws.comp.cx - 2.02, ws.comp.topY + 0.88, ws.comp.cz - 0.82);
                 const bFrom = v3(ws.comp.cx - 2.02, ws.comp.topY + 0.36, ws.comp.cz + 0.68);
-                const dst = v3(bp.cx, ws.mem.topY + 0.80, bp.cz - 0.24);
-                const midA = v3(0, 2.55, -0.95);
-                const midB = v3(0, 2.25, 0.10);
+                const dst = v3(bp.cx, ws.mem.topY + 0.48, bp.cz - 0.24);
+                const midA = v3(0, 2.45, -0.95);
+                const midB = v3(0, 2.15, 0.10);
                 pushItem(midA, () => drawArc3D(ctx, cam, aFrom, midA, dst, pal.blocks.q.glow, 2.0, 0.76, { glow: true, dark: pal.dark }));
                 pushItem(midB, () => drawArc3D(ctx, cam, bFrom, midB, dst, pal.blocks.k.glow, 2.0, 0.76, { glow: true, dark: pal.dark }));
               }
@@ -4286,12 +4309,12 @@
               pushItem(v3(0.85, 0.65, 0.25), () => drawArc3D(ctx, cam, pSF, v3(0.85, 0.65, 0.25), pCT, pal.bridgeReadK, 2.3, 0.85 * eu, { glow: true, dark: pal.dark }));
             } else {
               const mW = v3(ws.wSmall.W_V.cx + ws.wSmall.W_V.w * 0.5, ws.mem.topY + 0.35, ws.wSmall.W_V.cz);
-              const cTL = v3(txNo - 0.82, comp.topY + 2.20, tz);
+              const cTL = v3(txNo - 0.82, comp.topY + 2.08, tz);
               const cML = v3(txNo - 0.82, comp.topY + 1.32, tz);
               const mSR = v3(ws.shelf.cx + ws.shelf.w * 0.5, ws.shelf.topY + 0.35, ws.shelf.cz - 0.72);
               const mSF = v3(ws.shelf.cx + ws.shelf.w * 0.5, ws.shelf.topY + 0.35, ws.shelf.cz + 0.45);
               const cLL = v3(comp.cx - 2.15, comp.topY + 0.30, comp.cz + 1.48);
-              pushItem(v3(0.2, 1.95, -2.05), () => drawArc3D(ctx, cam, mW, v3(0.2, 1.95, -2.05), cTL, pal.blocks.q.glow, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
+              pushItem(v3(0.15, 2.05, -2.05), () => drawArc3D(ctx, cam, mW, v3(0.15, 2.05, -2.05), cTL, pal.blocks.q.glow, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
               pushItem(v3(0.0, 1.15, -0.45), () => drawArc3D(ctx, cam, cML, v3(0.0, 1.15, -0.45), mSR, pal.bridgeWrite, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
               pushItem(v3(0.15, 0.65, 1.55), () => drawArc3D(ctx, cam, mSF, v3(0.15, 0.65, 1.55), cLL, pal.bridgeReadK, 2.4, 0.85 * eu, { glow: true, dark: pal.dark }));
             }
@@ -4300,7 +4323,7 @@
             lblMgr.add({
               id: "s9_end_loop",
               text: phone ? "x → q,k,v → WRITE → READ → pick" : "Full loop: x → q,k,v → WRITE cache → READ all K,V → pick",
-              x: cw * 0.5,
+              x: phone ? cw * 0.5 : Math.max(220, cam.project(v3(-2.1, 0, 0)).x),
               y: phone ? 56 : Math.max(98, bp.y),
               size: phone ? 13 : 14.5,
               weight: 700,

@@ -708,23 +708,29 @@ def main() -> int:
                                             f"{tag}: label '{lb['text']}' overlaps shelfLabel '{sl['text']}' ({ov:.1f}px^2)"
                                         )
 
-                            # (e) Step 6 (waste): no later-drawn box may occlude an earlier labeled block's text anchor
-                            if sid == "waste":
+                            # (e) Steps 6 (waste), 12 (paged), and 14 (prefix): no later-drawn box may occlude
+                            # an earlier labeled block's text anchor (center or bottom of glyphs)
+                            if sid in ("waste", "paged", "prefix"):
                                 s6b = st.get("step6Boxes", [])
                                 for a in s6b:
                                     if not a.get("hasText"):
                                         continue
                                     ax, ay = float(a["anchorX"]), float(a["anchorY"])
                                     a_idx = int(a["drawIndex"])
+                                    pts_to_test = [(ax, ay)] if sid == "waste" else [(ax, ay), (ax, ay + 5.5)]
                                     for b in s6b:
                                         if int(b["drawIndex"]) <= a_idx:
                                             continue
+                                        hit = False
                                         for poly in b.get("faces", []):
-                                            if point_in_poly(ax, ay, poly):
+                                            if any(point_in_poly(px, py, poly) for px, py in pts_to_test):
                                                 errors.append(
-                                                    f"{tag}: Step 6 box '{b.get('id')}' occludes text anchor of '{a.get('id')}'"
+                                                    f"{tag}: {sid} box '{b.get('id')}' occludes text anchor of '{a.get('id')}'"
                                                 )
+                                                hit = True
                                                 break
+                                        if hit:
+                                            break
 
                             # Pill-vs-object overlap guards for key collision hotspots
                             objs_by_id = {o["id"]: o for o in st.get("objects", [])}
