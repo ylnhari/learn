@@ -15,7 +15,7 @@
     :root {
       --yes: #0a665f; --yes-soft: #dcecea; --on-yes: #ffffff;
       --no: #475569; --no-soft: #e4e7ed; --on-no: #ffffff;
-      --wk: #c96f07; --cups: #c96f07; --cups-soft: #f8ead7;
+      --wk: #c96f07; --cups: #c96f07; --cups-soft: #f8ead7; --on-cups: #111018;
       --lemon: #f2c230; --bad: #b91c1c; --bad-soft: #f8e6e8;
       --grid: #eceaf2; --axis: #b9b5c8; --branch: #a7a2ba;
       --low: #dfe2ea; --third: #1d5fa8;
@@ -24,7 +24,7 @@
       :root:not([data-theme="light"]) {
         --yes: #2dd4bf; --yes-soft: #17413f; --on-yes: #06201d;
         --no: #a3b2c6; --no-soft: #333647; --on-no: #14131c;
-        --wk: #f59e0b; --cups: #f0a63a; --cups-soft: #41311c;
+        --wk: #f59e0b; --cups: #f0a63a; --cups-soft: #41311c; --on-cups: #111018;
         --lemon: #f5cf55; --bad: #f87171; --bad-soft: #3b2029;
         --grid: #282635; --axis: #5a566e; --branch: #6c6884;
         --low: #3a3d50; --third: #7db6f5;
@@ -33,7 +33,7 @@
     :root[data-theme="dark"] {
       --yes: #2dd4bf; --yes-soft: #17413f; --on-yes: #06201d;
       --no: #a3b2c6; --no-soft: #333647; --on-no: #14131c;
-      --wk: #f59e0b; --cups: #f0a63a; --cups-soft: #41311c;
+      --wk: #f59e0b; --cups: #f0a63a; --cups-soft: #41311c; --on-cups: #111018;
       --lemon: #f5cf55; --bad: #f87171; --bad-soft: #3b2029;
       --grid: #282635; --axis: #5a566e; --branch: #6c6884;
       --low: #3a3d50; --third: #7db6f5;
@@ -815,6 +815,7 @@
     // =========================================================================
     // 4. SCENES (words, order and durations follow SCRIPT.md)
     // =========================================================================
+    var ND = DAYS.length, SOLD = DAYS.filter(function (d) { return d.soldOut; }).length;
     var SCENES = [];
     function scene(s) { SCENES.push(s); }
 
@@ -833,7 +834,7 @@
         [7, 'Each glass is one day. The fuller the glass, the more cups we sold.'],
         [10, 'On 17 of the 40 days we sold 70 cups or more, so we sold out. Can past days tell us about a new one?']
       ],
-      read: function (g) { return g.si < 1 ? '40 days, made-up numbers' : 'coolest day: 14 cups · hottest day: 114 cups'; },
+      read: function (g) { return g.si < 1 ? ND + ' days, made-up numbers' : 'coolest day: ' + DAYS[0].cups + ' cups · hottest day: ' + DAYS[ND - 1].cups + ' cups'; },
       cues: [[1, 0.4, 'drop', 14, 0.16], [2, 0.6, 'chime']],
       draw: function (g) {
         var W = g.W, H = g.H, F = g.F;
@@ -842,7 +843,7 @@
           glass('tg', W / 2, gt, gh * 0.72, gh, 0.86 * g.P(0, 0.2, 3.2), 'var(--lemon)');
           text('t1', W / 2, H * 0.57, l1, { z: z, w: 800, d: 1, a: 'm' });
           text('t2', W / 2, H * 0.57 + z * 1.32, l2, { z: z, w: 800, d: 1, a: 'm' });
-          text('t3', W / 2, H * 0.57 + z * 2.55, '40 days at one lemonade stall', { z: F * 1.15, f: MUT, a: 'm' });
+          text('t3', W / 2, H * 0.57 + z * 2.55, ND + ' days at one lemonade stall', { z: F * 1.15, f: MUT, a: 'm' });
           return;
         }
         var cols = g.cp ? 8 : 10, rows = 40 / cols, foot = F * 3.6, cw = (W - 16) / cols, ch = (H - foot - 8) / rows;
@@ -853,7 +854,7 @@
           text('gn' + i, cx, top + gh2 + F * 0.85, String(d.cups), { z: F, f: d.soldOut && teal > 0.5 ? YES : MUT, w: 600, a: 'm', o: g.P(1, 0.9 + i * 0.07, 1.3 + i * 0.07) });
         });
         text('gf', W / 2, H - foot + F * 0.9, (g.cp ? 'Number: cups sold that day. Coolest day first.' : 'Number under each glass: cups sold that day. Coolest day first.'), { z: Math.min(F, (W - 16) / tw((g.cp ? 'Number: cups sold that day. Coolest day first.' : 'Number under each glass: cups sold that day. Coolest day first.'), 1, 500)), f: MUT, a: 'm' });
-        text('gc', W / 2, H - foot + F * 2.5, '17 days sold out, 23 days did not', { z: F * 1.1, w: 600, f: YES, a: 'm', o: g.P(2, 1.2, 1.8) });
+        text('gc', W / 2, H - foot + F * 2.5, SOLD + ' days sold out, ' + (ND - SOLD) + ' days did not', { z: F * 1.1, w: 600, f: YES, a: 'm', o: g.P(2, 1.2, 1.8) });
       }
     });
 
@@ -945,6 +946,8 @@
 
     // ---------- 2. Logistic regression ----------
     function pLog(x) { return sigmoid(LOGISTIC.w * x + LOGISTIC.b); }
+    function logWrong(d) { return (d.temp > LOG_CUT_T ? 1 : 0) !== d.soldOut; }
+    var LOG_WRONG = DAYS.filter(logWrong).length;
     function pLin(x) { return OLS_BIN.w * x + OLS_BIN.b; }
     scene({
       id: 'logistic', name: 'Logistic regression', short: '2 Logistic', join: 'wipe', link: 'linear-logistic.html',
@@ -958,12 +961,12 @@
         [9, 'The curve crosses 50% at 26.8°C. Warmer means Yes, cooler means No. That gets 4 of the 40 days wrong.'],
         [7, 'Use it when you need a yes or no, and also how sure to be.']
       ],
-      probe: function (g) { return lerp(20, 29.5, g.P(3, 3.2, 5.8)); },
+      probe: function (g) { return lerp(lerp(20, 29.5, g.P(3, 3.2, 5.8)), LOG_CUT_T, g.P(4, 0, 1)); }, // the gauge always reads the marked point
       read: function (g) {
         if (g.si < 1) return 'sold out = 70 cups or more';
         if (g.si < 2) return 'straight line at 14°C: ' + Math.round(pLin(14) * 100).toString().replace('-', '−') + '% · at 36°C: ' + Math.round(pLin(36) * 100) + '%';
-        if (g.si < 3) return 'chance = S-curve of (1.02 × temp − 27.5)';
-        var x = this.probe(g); return x.toFixed(1) + '°C: ' + (pLog(x) < 0.005 ? 'below 1' : Math.round(pLog(x) * 100)) + '% chance' + (g.si > 3 ? ' · 36 of 40 days right' : '');
+        if (g.si < 3) return 'chance = S-curve of (' + LOGISTIC.w.toFixed(3) + ' × temp ' + (LOGISTIC.b < 0 ? '−' : '+') + ' ' + Math.abs(LOGISTIC.b).toFixed(2) + ')';
+        var x = this.probe(g); return x.toFixed(1) + '°C: ' + (pLog(x) < 0.005 ? 'below 1' : Math.round(pLog(x) * 100)) + '% chance' + (g.si > 3 && g.P(4, 0, 1) >= 1 ? ' · ' + (ND - LOG_WRONG) + ' of ' + ND + ' days right' : '');
       },
       cues: [[0, 3, 'drop', 12, 0.12], [1, 0.4, 'low'], [2, 0.5, 'glide'], [3, 5.6, 'chime'], [4, 0.5, 'tick']],
       draw: function (g) {
@@ -995,18 +998,19 @@
         var r = g.cp ? 3.8 : F * 0.38, ring = g.P(4, 2.4, 3), cut = g.P(4, 0.4, 1.4), xc = B.X(LOG_CUT_T);
         if (cut > 0) line('cut', xc, B.y0 + F * 1.8, xc, lerp(B.y0 + F * 1.8, B.y1, cut), { s: ACC, sw: 2, dash: '6 4' });
         DAYS.forEach(function (d, i) {
-          var q = easeIO(clamp((g.lt - 2.6 - (i % 8) * 0.12) / 1.3, 0, 1)), wrong = (d.temp > LOG_CUT_T ? 1 : 0) !== d.soldOut;
+          var q = easeIO(clamp((g.lt - 2.6 - (i % 8) * 0.12) / 1.3, 0, 1)), wrong = logWrong(d);
           dot(i, B.X(d.temp), lerp(cupY(d.cups), B.Y(d.soldOut), q), r, mix(CUPS, d.soldOut ? YES : NO, g.P(0, 1, 2)), wrong ? { ring: BAD, rw: 2.2, gap: 3, ro: ring } : {});
         });
         if (cut > 0) {
-          plate('cl', xc, B.y0 + F * 0.9, '26.8°C', { z: F, f: ACC, o: g.P(4, 1, 1.4) });
+          plate('cl', xc, B.y0 + F * 0.9, LOG_CUT_T.toFixed(1) + '°C', { z: F, f: ACC, o: g.P(4, 1, 1.4) });
           plate('cc', B.x0 + F * 0.4 + plateW('cooler: No', F * 1.1) / 2, B.Y(0.72), 'cooler: No', { z: F * 1.1, f: NO, s: SURF, o: g.P(4, 1.4, 1.9) });
           plate('cw', B.x1 - F * 0.4 - plateW('warmer: Yes', F * 1.1) / 2, B.Y(0.28), 'warmer: Yes', { z: F * 1.1, f: YES, s: SURF, o: g.P(4, 1.4, 1.9) });
         }
-        var po = g.P(3, 0.3, 0.8), xq = this.probe(g), pq = pLog(xq), pf = po * (1 - g.P(4, 0, 0.4));
-        if (pf > 0) {
-          poly('pl', [[B.X(xq), B.y1], [B.X(xq), B.Y(pq)], [B.x1, B.Y(pq)]], { s: INK, sw: 1.6, dash: '4 4', o: pf });
-          circ('pp', B.X(xq), B.Y(pq), r * 1.6, { f: SURF, s: ACC, sw: 2.8, o: pf });
+        var po = g.P(3, 0.3, 0.8), xq = this.probe(g), pq = pLog(xq), down = 1 - g.P(4, 0, 0.4);
+        if (po > 0) { // the marked point stays, so the gauge always belongs to a place on the curve
+          line('pl', B.X(xq), B.y1, B.X(xq), B.Y(pq), { s: INK, sw: 1.6, dash: '4 4', o: po * down });
+          line('ph', B.X(xq), B.Y(pq), B.x1, B.Y(pq), { s: INK, sw: 1.6, dash: '4 4', o: po });
+          circ('pp', B.X(xq), B.Y(pq), r * 1.6, { f: SURF, s: ACC, sw: 2.8, o: po });
         }
         // gauge to the right, same height scale as the chart
         var gx = W - gw / 2, bw = g.cp ? 16 : F * 1.8;
@@ -1022,10 +1026,11 @@
     // ---------- Tree family: shared layout ----------
     function box(cx, y, w, h) { return { cx: cx, y: y, w: w, h: h }; }
     function lerpBox(a, b, u) { return { cx: lerp(a.cx, b.cx, u), y: lerp(a.y, b.y, u), w: lerp(a.w, b.w, u), h: lerp(a.h, b.h, u) }; }
+    // One reading rule for every tree in the film: the left branch is the answer no, the right branch is yes.
     function treeL(g) {
       var W = g.W, H = g.H, F = g.F, cp = g.cp, top = cp ? 6 : F * 1.2, rh = F * 3.5, gap = F * (cp ? 3.1 : 3.8), foot = F * (cp ? 2.5 : 1);
       var lh = clamp((H - top - rh - gap * 2 - foot) / 2, F * 7, F * (cp ? 9 : 9.4)); if (!cp) gap = clamp((H - top - rh - lh * 2 - foot) / 2, gap, F * 6); var y1 = top + rh + gap, y2 = y1 + lh + gap;
-      var q = cp ? { cool: [0.25, 0.47], q: [0.73, 0.46], wk: [0.31, 0.58], wd: [0.81, 0.36] } : { cool: [0.22, 0.38], q: [0.69, 0.36], wk: [0.53, 0.36], wd: [0.85, 0.25] };
+      var q = cp ? { cool: [0.25, 0.47], q: [0.73, 0.46], wk: [0.73, 0.53], wd: [0.2, 0.36] } : { cool: [0.22, 0.38], q: [0.69, 0.36], wk: [0.8, 0.36], wd: [0.47, 0.25] };
       return { F: F, gap: gap, bus: F * (cp ? 0.95 : 1.2), root: box(W * (cp ? 0.5 : 0.455), top, Math.max(F * 15, W * 0.28), rh),
         cool: box(W * q.cool[0], y1, W * q.cool[1], lh), warm: box(W * q.q[0], y1, W * q.q[1], lh), q: box(W * q.q[0], y1, Math.max(W * 0.24, F * 13), rh),
         wk: box(W * q.wk[0], y2, W * q.wk[1], lh), wd: box(W * q.wd[0], y2, W * q.wd[1], lh) };
@@ -1063,13 +1068,18 @@
     }
     var GAPS = []; for (var gi = 0; gi < 39; gi++) GAPS.push(evalTempCut(DAYS, (DAYS[gi].temp + DAYS[gi + 1].temp) / 2));
     var BEST_GAP = 0; GAPS.forEach(function (c, i) { if (c.weightedGini < GAPS[BEST_GAP].weightedGini - 1e-12) BEST_GAP = i; });
-    var CUT1 = TREE_S1.threshold, CUT2 = SWAY_S1.threshold, LEFT_OUT = { d21: 1, d22: 1 };
+    var CUT1 = TREE_S1.threshold, CUT2 = SWAY_S1.threshold, LEFT_OUT = { d21: 1, d22: 1 }, SWAY_S2 = findBestSplit(SWAY_S1.right);
+    function yn(s) { return s.n + ' days: ' + s.yes + ' Yes, ' + s.no + ' No'; }
+    function hits(s) { return s.yes === s.no ? s.yes + ' of ' + s.n + ', a tie' : (s.n - s.mistakes) + ' of ' + s.n + ' days'; }
+    function warmQ(cut) { return 'Warmer than ' + deg(cut) + 'C?'; }
+    function dayName(d) { return 'New day: ' + d.temp + '°C, ' + (d.weekend ? 'weekend' : 'weekday'); }
+    var TREE_NEW = { temp: 27.5, weekend: 1 }, RF_NEW = { temp: RF_PROBE_T, weekend: RF_PROBE_WKND }, ALL_STATS = groupStats(DAYS), SWAY_STATS = groupStats(SWAY_ROWS);
     function drawBigTree(g, T, s) {
       // s.o boxes, s.t text, s.split 0..1, s.hot path progress 0..1
       var wb = lerpBox(T.warm, T.q, s.split), h = s.hot || 0, ho = s.ho === undefined ? 1 : s.ho, hs = function (a) { return h > a && ho > 0.5; };
       branch('b1', T, T.root, T.cool, 'cooler', { o: s.o, t: s.t }); branch('b2', T, T.root, wb, 'warmer', { o: s.o, t: s.t, hot: clamp(h * 2, 0, 1), ho: ho });
       if (s.leaf > 0) {
-        branch('b3', T, wb, T.wk, 'weekend', { o: s.leaf, t: s.leafT, hot: clamp(h * 2 - 1, 0, 1), ho: ho }); branch('b4', T, wb, T.wd, 'weekday', { o: s.leaf, t: s.leafT, dx: g.cp ? T.F * 1.1 : 0 });
+        branch('b3', T, wb, T.wk, 'weekend', { o: s.leaf, t: s.leafT, dx: g.cp ? T.F * 2.7 : 0, hot: clamp(h * 2 - 1, 0, 1), ho: ho }); branch('b4', T, wb, T.wd, 'weekday', { o: s.leaf, t: s.leafT });
       }
       node('n1', T.root, { o: s.o, s: hs(0) || s.mark ? ACC : BR, sw: hs(0) || s.mark ? 3 : 2 });
       node('n2', T.cool, { o: s.o, s: NO }); node('n3', wb, { o: s.o, s: hs(0.5) ? ACC : (s.split > 0.5 ? BR : YES), sw: hs(0.5) ? 3 : 2 });
@@ -1101,10 +1111,10 @@
         return bk > 0 ? Math.round(lerp(38, BEST_GAP, bk)) : Math.min(38, a);
       },
       read: function (g) {
-        if (g.si < 1) return 'before any question: mixed 0.489';
+        if (g.si < 1) return 'before any question: mixed ' + ALL_STATS.gini.toFixed(3);
         if (g.si < 3) { var c = GAPS[this.gap(g)]; return 'cut at ' + deg(c.threshold) + 'C: mixed ' + c.weightedGini.toFixed(3) + ' (0 = clean, 0.5 = half and half)'; }
-        if (g.si < 4) return 'one question: mixed 0.137 · 3 of 40 days wrong';
-        return 'two questions: mixed 0.081 · 2 of 40 days wrong';
+        if (g.si < 4) return 'one question: mixed ' + TREE_S1.weightedGini.toFixed(3) + ' · ' + TREE_S1.mistakes + ' of ' + ND + ' days wrong';
+        return 'two questions: mixed ' + TREE_WEIGHTED_GINI.toFixed(3) + ' · ' + TREE_MISTAKES + ' of ' + ND + ' days wrong';
       },
       cues: [[0, 0.3, 'drop', 10, 0.2], [1, 0.7, 'tap', 20, 0.36], [2, 0.3, 'chime'], [3, 0.8, 'drop', 14, 0.2], [4, 1.2, 'tap', 6, 0.4], [5, 1.2, 'tap', 3, 1], [5, 5.2, 'chime']],
       draw: function (g) {
@@ -1140,11 +1150,11 @@
         }, g.P(4, 0, 0.8), function (i) { return g.P(0, 0.2 + i * 0.05, 0.6 + i * 0.05); });
         if (t1 > 0 && gp >= 0) plate('cp', clamp(cx, pw + 4, W - pw - 4), H * 0.055, lab, { z: F, f: ACC, o: t1 * g.P(1, 0, 0.4) });
         if (o > 0) {
-          qText('qr', T, T.root, 'Warmer than 26.4°C?', '40 days: 17 Yes, 23 No', t); leafText('lc', T, T.cool, 0, '21 of 22 days', t);
-          leafText('lw', T, T.warm, 1, '16 of 18 days', wt); qText('qw', T, T.q, 'On a weekend?', '18 days: 16 Yes, 2 No', lt);
-          leafText('lk', T, T.wk, 1, '15 of 15 days', lt); leafText('ld', T, T.wd, 0, '2 of 3 days', lt);
+          qText('qr', T, T.root, warmQ(CUT1), yn(ALL_STATS), t); leafText('lc', T, T.cool, TREE_S1.leftStats.pred, hits(TREE_S1.leftStats), t);
+          leafText('lw', T, T.warm, TREE_S1.rightStats.pred, hits(TREE_S1.rightStats), wt); qText('qw', T, T.q, 'On a weekend?', yn(TREE_S1.rightStats), lt);
+          leafText('lk', T, T.wk, TREE_S2.leftStats.pred, hits(TREE_S2.leftStats), lt); leafText('ld', T, T.wd, TREE_S2.rightStats.pred, hits(TREE_S2.rightStats), lt);
         }
-        newDay(g, T, 'New day: 27.5°C, weekend', g.P(5, 0, 0.5) * ho);
+        newDay(g, T, dayName(TREE_NEW), g.P(5, 0, 0.5) * ho);
         if (hot > 0 && hot < 1) {
           var full = elbow(T.root, T.q, T.bus), two = elbow(T.q, T.wk, T.bus), pt = hot < 0.5 ? partial(full, hot * 2) : partial(two, hot * 2 - 1), e = pt[pt.length - 1];
           if (e[1] > T.q.y - F * 0.1 && hot < 0.5) e = [e[0], T.q.y];
@@ -1158,12 +1168,20 @@
     }
 
     // ---------- 4. Random forest ----------
-    function tag(sp) { return sp.feature === 'temp' ? deg(sp.threshold) : 'weekend'; }
+    function tag(sp) { return sp.feature === 'temp' ? '>' + deg(sp.threshold) + '?' : 'weekend?'; }
+    function noKid(n) { return n.split.feature === 'temp' ? n.left : n.right; }   // cooler, or a weekday
+    function yesKid(n) { return n.split.feature === 'temp' ? n.right : n.left; }  // warmer, or a weekend
+    var BRANCH_KEY = 'Branch: left = no, right = yes';
+    // The answer written beside a branch, clear of its line
+    function answer(k, a, b, F, o) {
+      var y0 = a.y + a.h, gap = b.y - y0, right = b.cx > a.cx, mid = F < 13 ? Math.max(gap * 0.38, F * 0.66) : gap / 2, u = clamp((mid + F * 0.6) / gap, 0, 1);
+      text(k, lerp(a.cx, b.cx, u) + (right ? 1 : -1) * (F < 13 ? 3.6 : F * 0.36), y0 + mid, right ? 'yes' : 'no', { z: F, w: 600, f: MUT, a: right ? 's' : 'e', o: o });
+    }
     // Small tree with a root, one leaf, one second question and its two leaves. shape: tree data or null
     function miniL(cx, y, w, nh, gy) {
       return function (qLeft) {
-        var lw = w * 0.3, qw = w * 0.665, s = qLeft ? 1 : -1, lx = cx + s * (w - lw) / 2, qx = cx - s * (w - qw) / 2;
-        return { root: box(cx, y, qw, nh), leaf: box(lx, y + nh + gy, lw, nh), q: box(qx, y + nh + gy, qw, nh), a: box(qx - lw * 0.54, y + 2 * (nh + gy), lw, nh), b: box(qx + lw * 0.54, y + 2 * (nh + gy), lw, nh) };
+        var lw = w * 0.265, qw = w * 0.705, s = qLeft ? 1 : -1, lx = cx + s * (w - lw) / 2, qx = cx - s * (w - qw) / 2, ax = nh < 21 ? lerp(cx, qx, 0.4) : qx; // on a phone the last leaves sit nearer the middle, clear of the next tree
+        return { root: box(cx, y, qw, nh), leaf: box(lx, y + nh + gy, lw, nh), q: box(qx, y + nh + gy, qw, nh), a: box(ax - lw * 0.55, y + 2 * (nh + gy), lw, nh), b: box(ax + lw * 0.55, y + 2 * (nh + gy), lw, nh) };
       };
     }
     function forestL(g) { // four trees above three
@@ -1174,19 +1192,32 @@
     }
     function edgeP(a, b) { return [[a.cx, a.y + a.h], [b.cx, b.y]]; }
     function drawMini(k, M, tr, s) {
-      // s.g grow 0..3, s.t text alpha, s.hot path progress 0..2, s.path 'L','LR'.. s.F, s.eo edges
-      var qLeft = !tr.root.left.isLeaf, q = qLeft ? tr.root.left : tr.root.right, lf = qLeft ? tr.root.right : tr.root.left, F = s.F, eo = s.eo === undefined ? 1 : s.eo;
-      var toQ = s.path && s.path[0] === (qLeft ? 'L' : 'R'), hot = s.hot || 0, side = s.path && toQ ? s.path[1] : null;
-      function e(id, a, b, on, lo) { var u = clamp(s.g - lo, 0, 1); poly(k + id, partial(edgeP(a, b), u), { s: BR, sw: 1.8, o: eo }); if (on > 0) poly(k + id + 'h', partial(edgeP(a, b), on), { s: ACC, sw: 4, o: eo }); }
-      e('e1', M.root, M.leaf, s.path && !toQ ? clamp(hot, 0, 1) : 0, 0.6); e('e2', M.root, M.q, toQ ? clamp(hot, 0, 1) : 0, 0.6);
-      e('e3', M.q, M.a, side === 'L' ? clamp(hot - 1, 0, 1) : 0, 1.6); e('e4', M.q, M.b, side === 'R' ? clamp(hot - 1, 0, 1) : 0, 1.6);
-      function leaf(id, b, st, o, on) { node(k + id, b, { f: st.pred ? YES : NO, s: on ? ACC : (st.pred ? YES : NO), sw: on ? 4 : 1.5, r: 5, o: o }); text(k + id + 't', b.cx, b.y + b.h / 2, st.predLabel, { z: F, w: 600, a: 'm', f: st.pred ? 'var(--on-yes)' : 'var(--on-no)', o: o * s.t }); }
-      function ques(id, b, sp, o, on) { node(k + id, b, { f: ACS, s: on ? ACC : BR, sw: on ? 3 : 1.5, r: 5, o: o }); text(k + id + 't', b.cx, b.y + b.h / 2, tag(sp), { z: F, w: 600, a: 'm', o: o * s.t }); }
-      ques('r', M.root, tr.root.split, clamp(s.g * 2, 0, 1), hot > 0);
-      leaf('l', M.leaf, lf.stats, clamp(s.g * 2 - 2, 0, 1), s.path && !toQ && hot >= 1); ques('q', M.q, q.split, clamp(s.g * 2 - 2, 0, 1), toQ && hot >= 1);
-      leaf('a', M.a, q.left.stats, clamp(s.g * 2 - 4, 0, 1), side === 'L' && hot >= 2); leaf('b', M.b, q.right.stats, clamp(s.g * 2 - 4, 0, 1), side === 'R' && hot >= 2);
+      // s.g grow 0..3, s.t text alpha, s.hot path progress 0..2, s.ha path alpha, s.day the day that walks, s.F
+      var root = tr.root, qLeft = qLeftOf(tr), q = qLeft ? noKid(root) : yesKid(root), lf = qLeft ? yesKid(root) : noKid(root), F = s.F, hot = s.hot || 0, ha = s.ha === undefined ? 1 : s.ha;
+      function goes(n) { return n.split.feature === 'temp' ? s.day.temp > n.split.threshold : !!s.day.weekend; }
+      var on1 = hot > 0 ? clamp(hot, 0, 1) : 0, on2 = clamp(hot - 1, 0, 1), toQ = hot > 0 && goes(root) !== qLeft, side = toQ ? (goes(q) ? 'b' : 'a') : '';
+      function e(id, a, b, on, lo) {
+        poly(k + id, partial(edgeP(a, b), clamp(s.g - lo, 0, 1)), { s: BR, sw: 1.8 });
+        if (on > 0) poly(k + id + 'h', partial(edgeP(a, b), on), { s: ACC, sw: 4, o: ha });
+        answer(k + id + 'n', a, b, F, clamp((s.g - lo) * 2.5 - 1.5, 0, 1) * s.t);
+      }
+      e('e1', M.root, M.leaf, toQ ? 0 : on1, 0.6); e('e2', M.root, M.q, toQ ? on1 : 0, 0.6); e('e3', M.q, M.a, side === 'a' ? on2 : 0, 1.6); e('e4', M.q, M.b, side === 'b' ? on2 : 0, 1.6);
+      // lit: the path outline, laid around the box so that it can fade by itself
+      function bx(id, b, f, line, str, col, o, lit) {
+        node(k + id, b, { f: f, s: line, sw: 1.5, r: 5, o: o });
+        if (lit > 0) { var out = F < 13 ? 0.3 : 1; rect(k + id + 'o', b.cx - b.w / 2 - out, b.y - out, b.w + out * 2, b.h + out * 2, { s: ACC, sw: F < 13 ? 2.4 : 3, r: 6, o: lit * ha }); }
+        text(k + id + 't', b.cx, b.y + b.h / 2, str, { z: F, w: 600, a: 'm', f: col, o: o * s.t });
+      }
+      function leaf(id, b, st, o, lit) { var c = st.pred ? YES : NO; bx(id, b, c, c, st.predLabel, st.pred ? 'var(--on-yes)' : 'var(--on-no)', o, lit); }
+      var l1 = clamp((hot - 0.85) / 0.15, 0, 1), l2 = clamp((hot - 1.85) / 0.15, 0, 1);
+      bx('r', M.root, ACS, BR, tag(root.split), INK, clamp(s.g * 2, 0, 1), clamp(hot * 6, 0, 1));
+      leaf('l', M.leaf, lf.stats, clamp(s.g * 2 - 2, 0, 1), toQ ? 0 : l1); bx('q', M.q, ACS, BR, tag(q.split), INK, clamp(s.g * 2 - 2, 0, 1), toQ ? l1 : 0);
+      leaf('a', M.a, noKid(q).stats, clamp(s.g * 2 - 4, 0, 1), side === 'a' ? l2 : 0); leaf('b', M.b, yesKid(q).stats, clamp(s.g * 2 - 4, 0, 1), side === 'b' ? l2 : 0);
     }
-    function qLeftOf(tr) { return !tr.root.left.isLeaf; }
+    function qLeftOf(tr) { return !noKid(tr.root).isLeaf; }
+    var DRAWN1 = FOREST[0].counts.filter(function (c) { return c > 0; }).length;
+    var VOTE_ORDER = [0, 1, 2, 3, 4, 5, 6].sort(function (a, b) { return RF_TALLY.votes[a] - RF_TALLY.votes[b] || a - b; }); // No votes first
+    var FOREST_SAYS = 'The forest says: ' + (RF_TALLY.majority ? 'Yes, sold out' : 'No, not sold out');
     scene({
       id: 'forest', name: 'Random forest', short: '4 Forest', join: 'morph', link: 'random-forest.html',
       does: 'Grows many different trees and lets them vote.',
@@ -1201,10 +1232,10 @@
       ],
       picked: function (g) { return Math.floor(g.Q(1, 2.6, 8.6) * 40 + 1e-6); },
       read: function (g) {
-        if (g.si < 1) return 'first cut with 40 days: 26.4°C · with 38 days: 25.15°C';
-        if (g.si < 2) { var n = this.picked(g), s = {}; FOREST[0].picks.slice(0, n).forEach(function (d) { s[d] = 1; }); return 'tree 1: ' + n + ' of 40 picks, ' + Object.keys(s).length + ' different days'; }
-        if (g.si < 3) return '7 trees, each from its own 40 picks';
-        return g.si < 4 ? 'new day: 25.8°C, weekend' : 'votes: 6 No, 1 Yes · answer: No';
+        if (g.si < 1) return 'first cut with ' + ND + ' days: ' + deg(CUT1) + 'C · with ' + SWAY_ROWS.length + ' days: ' + deg(CUT2) + 'C';
+        if (g.si < 2) { var n = this.picked(g), s = {}; FOREST[0].picks.slice(0, n).forEach(function (d) { s[d] = 1; }); return 'tree 1: ' + n + ' of ' + ND + ' picks, ' + Object.keys(s).length + ' different days'; }
+        if (g.si < 3) return NUM_TREES + ' trees, each from its own ' + ND + ' picks';
+        return g.si < 4 ? dayName(RF_NEW).toLowerCase().replace('°c', '°C') : 'votes: ' + RF_TALLY.no + ' No, ' + RF_TALLY.yes + ' Yes · answer: ' + RF_TALLY.majorityLabel;
       },
       cues: [[0, 1, 'low'], [0, 2.4, 'drop', 3, 0.3], [1, 2.6, 'tap', 20, 0.3], [2, 0.8, 'tap', 14, 0.45], [3, 0.8, 'tap', 7, 0.6], [4, 0.5, 'tap', 7, 0.25], [4, 2.6, 'chime']],
       draw: function (g) {
@@ -1218,7 +1249,7 @@
         var MS = miniL(ms.x, ms.y, ms.w, ms.nh, ms.gy)(false), T1 = miniL(S[0].x, S[0].y, S[0].w, S[0].nh, S[0].gy)(qLeftOf(FOREST[0]));
         var hop = g.P(2, 0.5, 1.7);
         if (g.si < 2 || hop < 1) {
-          var to = { root: MS.root, cool: MS.leaf, q: MS.q, wk: MS.a, wd: MS.b }, fin = { root: T1.root, cool: T1.a, q: T1.q, wk: T1.leaf, wd: T1.b }, now = {};
+          var to = { root: MS.root, cool: MS.leaf, q: MS.q, wk: MS.b, wd: MS.a }, fin = { root: T1.root, cool: T1.a, q: T1.q, wk: T1.leaf, wd: T1.b }, now = {};
           Object.keys(to).forEach(function (k) { now[k] = hop > 0 ? lerpBox(to[k], fin[k], hop) : lerpBox(T[k], to[k], sh); });
           if (sh <= 0) drawBigTree(g, T, { o: 1, t: tt * 1, split: 1, leaf: 1, leafT: tt * (1 - g.P(0, 2, 2.35) * (1 - g.P(0, 3.85, 4.2))), mark: nw > 0.5 });
           else {
@@ -1244,36 +1275,33 @@
           });
           text('lo', tray[0] - F * 1.2, tray[1], 'left out:', { z: F, w: 600, f: MUT, a: 'e', o: g.P(0, 0.6, 1) * tt });
           var gt = g.P(1, 2, 2.5) * (1 - g.P(2, 0, 0.4)), end = g.P(1, 8.7, 9.2) * (1 - g.P(2, 0, 0.4));
-          text('gh', cp ? W / 2 : gr.x + gr.w / 2, F * 1.2, 'What tree 1 drew from the 40 days', { z: F * 1.05, w: 600, a: 'm', o: gt });
+          text('gh', cp ? W / 2 : gr.x + gr.w / 2, F * 1.2, 'What tree 1 drew from the ' + ND + ' days', { z: F * 1.05, w: 600, a: 'm', o: gt });
           var sx = cp ? W * 0.47 : ms.x, sy = cp ? H * 0.74 : H * 0.3 + 3 * ms.nh + 2 * ms.gy + F * 2.6, al = cp ? 's' : 'm';
-          text('g1', sx, sy, '23 days drawn', { z: F * 1.05, w: 600, a: al, o: end }); text('g2', sx, sy + F * 1.6, '17 days never drawn', { z: F * 1.05, w: 600, a: al, o: end });
+          text('g1', sx, sy, DRAWN1 + ' days drawn', { z: F * 1.05, w: 600, a: al, o: end }); text('g2', sx, sy + F * 1.6, (ND - DRAWN1) + ' days never drawn', { z: F * 1.05, w: 600, a: al, o: end });
           text('g3', sx, sy + F * 3.2, 'dashed: never drawn', { z: F, f: MUT, a: al, o: end });
         }
         if (sh <= 0) {
           var o1 = tt * (1 - ch), o2 = tt * nw;
-          qText('qr', T, T.root, 'Warmer than 26.4°C?', '40 days: 17 Yes, 23 No', o1); leafText('lc', T, T.cool, 0, '21 of 22 days', o1); qText('qw', T, T.q, 'On a weekend?', '18 days: 16 Yes, 2 No', o1);
-          leafText('ld', T, T.wd, 0, '2 of 3 days', o1); leafText('lk', T, T.wk, 1, '15 of 15 days', tt);
-          qText('qr', T, T.root, 'Warmer than 25.15°C?', '38 days: 17 Yes, 21 No', o2); leafText('lc', T, T.cool, 0, '19 of 19 days', o2); qText('qw', T, T.q, 'On a weekend?', '19 days: 17 Yes, 2 No', o2);
-          leafText('ld', T, T.wd, 0, '2 of 4, a tie', o2);
+          qText('qr', T, T.root, warmQ(CUT1), yn(ALL_STATS), o1); leafText('lc', T, T.cool, TREE_S1.leftStats.pred, hits(TREE_S1.leftStats), o1); qText('qw', T, T.q, 'On a weekend?', yn(TREE_S1.rightStats), o1);
+          leafText('ld', T, T.wd, TREE_S2.rightStats.pred, hits(TREE_S2.rightStats), o1); leafText('lk', T, T.wk, TREE_S2.leftStats.pred, hits(nw > 0 ? SWAY_S2.leftStats : TREE_S2.leftStats), tt);
+          qText('qr', T, T.root, warmQ(CUT2), yn(SWAY_STATS), o2); leafText('lc', T, T.cool, SWAY_S1.leftStats.pred, hits(SWAY_S1.leftStats), o2); qText('qw', T, T.q, 'On a weekend?', yn(SWAY_S1.rightStats), o2);
+          leafText('ld', T, T.wd, SWAY_S2.rightStats.pred, hits(SWAY_S2.rightStats), o2);
         }
         if (g.si < 2 || hop < 1) return;
-        var yb = H - F * (cp ? 2.6 : 4.3), tokR = cp ? F * 0.62 : F * 0.95, order = [0, 1, 2, 3, 4, 6, 5];
+        var yb = H - F * (cp ? 2.6 : 4.3), tokR = cp ? F * 0.62 : F * 0.95, order = VOTE_ORDER;
         FOREST.forEach(function (tr, i) {
           var s = S[i], M = miniL(s.x, s.y, s.w, s.nh, s.gy)(qLeftOf(tr)), gw = i === 0 ? 3 : g.Q(2, 1.4 + i * 0.75, 3.2 + i * 0.75) * 3, hot = g.Q(3, 0.8 + i * 0.35, 3 + i * 0.35) * 2;
-          drawMini('f' + i, M, tr, { g: gw, t: i === 0 ? g.P(2, 1.7, 2.1) : 1, hot: hot, path: RF_TALLY.paths[i], F: F });
+          drawMini('f' + i, M, tr, { g: gw, t: i === 0 ? g.P(2, 1.7, 2.1) : 1, hot: hot, day: RF_NEW, F: F });
           var vo = g.P(3, 3.2 + i * 0.35, 3.6 + i * 0.35), v = RF_TALLY.votes[i], col = v ? YES : NO;
           text('v' + i, s.x + (cp ? F * 0.2 : 0), s.vote, 'votes ' + (v ? 'Yes' : 'No'), { z: F, w: 600, a: 'm', f: col, o: vo * (1 - g.P(4, 0, 0.4)) });
           var slot = order.indexOf(i), tx = W / 2 + (slot - 3) * tokR * 2.5;
           if (g.si >= 4) circ('tk' + i, tx, yb, tokR * g.P(4, 0.5 + slot * 0.25, 0.75 + slot * 0.25), { f: col });
         });
-        text('cap', W / 2, F * 1.15, 'New day: 25.8°C, weekend', { z: F * 1.05, w: 600, f: ACC, a: 'm', o: g.P(3, 0, 0.5) });
-        var c1 = 'Left branch: cooler, or a weekend', c2 = 'Right branch: warmer, or a weekday', co = g.P(2, 1.8, 2.4) * (1 - g.P(4, 0, 0.4));
-        if (cp) { text('cg', W / 2, F * 1.15, 'Left: cooler or weekend. Right: warmer or weekday.', { z: F, f: MUT, a: 'm', o: g.P(2, 1.8, 2.4) * (1 - g.P(3, 0, 0.01)) }); } else {
-          text('cg', W / 2, H - F * 3.1, c1, { z: F, f: MUT, a: 'm', o: co }); text('ch', W / 2, H - F * 1.5, c2, { z: F, f: MUT, a: 'm', o: co });
-        }
+        text('cap', W - 6, F * 1.15, dayName(RF_NEW), { z: F, w: 600, f: ACC, a: 'e', o: g.P(3, 0, 0.5) });
+        text('key', 6, F * 1.15, BRANCH_KEY, { z: F, f: MUT, o: g.P(2, 1.4, 1.8) }); // stays as long as the trees do
         var to2 = g.P(4, 2.4, 2.9);
-        text('t6', W / 2 - tokR * 9.4, yb, '6 No', { z: F * 1.15, w: 600, f: NO, a: 'e', o: to2 }); text('t7', W / 2 + tokR * 9.4, yb, '1 Yes', { z: F * 1.15, w: 600, f: YES, o: to2 });
-        text('t8', W / 2, yb + tokR + F * (cp ? 0.95 : 1.4), 'The forest says: No, not sold out', { z: F * (cp ? 1.05 : 1.3), w: 600, a: 'm', o: to2 });
+        text('t6', W / 2 - tokR * 9.4, yb, RF_TALLY.no + ' No', { z: F * 1.15, w: 600, f: NO, a: 'e', o: to2 }); text('t7', W / 2 + tokR * 9.4, yb, RF_TALLY.yes + ' Yes', { z: F * 1.15, w: 600, f: YES, o: to2 });
+        text('t8', W / 2, yb + tokR + F * (cp ? 0.95 : 1.4), FOREST_SAYS, { z: F * (cp ? 1.05 : 1.3), w: 600, a: 'm', o: to2 });
       }
     });
 
@@ -1300,7 +1328,7 @@
       read: function (g) {
         if (g.si < 1) return 'one after another, not side by side';
         var r = this.r(g), n = Math.floor(r + 1e-9), s = 0; DAYS.forEach(function (d) { var e = d.cups - gbVal(r, d.temp); s += e * e; });
-        return (g.si < 3 ? 'guess = 61.5' : 'new guess = old guess + 0.5 × tree') + ' · trees used: ' + n + ' · total squared miss ' + commas(s);
+        return (g.si < 3 ? 'guess = ' + GB_BASE.toFixed(1) : 'new guess = old guess + ' + GB_LR + ' × tree') + ' · trees used: ' + n + ' · total squared miss ' + commas(s);
       },
       cues: [[0, 1.2, 'tap', 7, 0.3], [1, 1, 'drop', 10, 0.15], [2, 0.6, 'tick'], [3, 1, 'fall', 4, 0.5], [4, 0.4, 'tap', 2, 0.4], [4, 4.6, 'tap', 2, 0.4], [5, 0.8, 'rise', 10, 0.7], [5, 8.4, 'chime']],
       draw: function (g) {
@@ -1308,45 +1336,47 @@
         var ln = g.P(0, 1, 2.6), up = g.P(1, 0, 1.2), fo = 1 - g.P(0, 0, 0.5), r = this.r(g), rn = Math.floor(r + 1e-9);
         // tail of the forest scene: tally leaves first
         if (fo > 0) {
-          var tokR = cp ? F * 0.62 : F * 0.95, yb = H - F * (cp ? 2.6 : 4.3), order = [0, 1, 2, 3, 4, 6, 5];
+          var tokR = cp ? F * 0.62 : F * 0.95, yb = H - F * (cp ? 2.6 : 4.3), order = VOTE_ORDER;
           for (var q = 0; q < 7; q++) circ('tk' + q, W / 2 + (order.indexOf(q) - 3) * tokR * 2.5, yb, tokR, { f: RF_TALLY.votes[q] ? YES : NO, o: fo });
-          text('t6', W / 2 - tokR * 9.4, yb, '6 No', { z: F * 1.15, w: 600, f: NO, a: 'e', o: fo }); text('t7', W / 2 + tokR * 9.4, yb, '1 Yes', { z: F * 1.15, w: 600, f: YES, o: fo });
-          text('t8', W / 2, yb + tokR + F * (cp ? 0.95 : 1.4), 'The forest says: No, not sold out', { z: F * (cp ? 1.05 : 1.3), w: 600, a: 'm', o: fo });
-          text('cap', W / 2, F * 1.15, 'New day: 25.8°C, weekend', { z: F * 1.05, w: 600, f: ACC, a: 'm', o: fo });
+          text('t6', W / 2 - tokR * 9.4, yb, RF_TALLY.no + ' No', { z: F * 1.15, w: 600, f: NO, a: 'e', o: fo }); text('t7', W / 2 + tokR * 9.4, yb, RF_TALLY.yes + ' Yes', { z: F * 1.15, w: 600, f: YES, o: fo });
+          text('t8', W / 2, yb + tokR + F * (cp ? 0.95 : 1.4), FOREST_SAYS, { z: F * (cp ? 1.05 : 1.3), w: 600, a: 'm', o: fo });
+          text('cap', W - 6, F * 1.15, dayName(RF_NEW), { z: F, w: 600, f: ACC, a: 'e', o: fo }); text('key', 6, F * 1.15, BRANCH_KEY, { z: F, f: MUT, o: fo });
         }
-        var cw = (W - 12) / 7, sw = (W - 8) / 4, nh = F * 1.6, sy = F * 1.9, sg = cp ? F * 0.8 : F * 1.3;
+        var cw = (W - 12) / 7, sw = (W - 8) / 4, nh = F * 1.6, sy = F * 1.9, sg = cp ? F * 1.5 : F * 1.7;
         text('ln', W / 2, H * 0.2, 'One tree after another', { z: F * 1.4, w: 600, a: 'm', o: g.P(0, 2.6, 3.1) * (1 - g.P(1, 0, 0.3)) });
         text('lm', W / 2, H * 0.72, 'misses are passed along the line', { z: F * 1.1, w: 500, f: MUT, a: 'm', o: g.P(0, 3.6, 4.1) * (1 - g.P(1, 0, 0.3)) });
         for (var i = 6; i >= 0; i--) {
           var tr = FOREST[i], s = S[i], M = miniL(s.x, s.y, s.w, s.nh, s.gy)(qLeftOf(tr)), ql = qLeftOf(tr);
           var Q = stumpL(6 + cw * (i + 0.5), H * 0.4, cw * (cp ? 0.82 : 0.7), F * (cp ? 1.2 : 1.7), H * 0.07);
           var last = i >= 3, slot = Math.min(i, 3), Z = stumpL(4 + sw * (slot + 0.5) + (last ? (i - 3) * 2.5 * (1 - g.P(5, 0, 0.6)) : 0), sy + (last ? (i - 3) * 2.5 * (1 - g.P(5, 0, 0.6)) : 0), Math.min(sw * 0.88, F * 11), nh, sg);
-          if (ln <= 0) { drawMini('f' + i, M, tr, { g: 3, t: fo, hot: fo > 0.5 ? 2 : 0, path: fo > 0.5 ? RF_TALLY.paths[i] : null, F: F }); continue; }
+          if (ln <= 0) { drawMini('f' + i, M, tr, { g: 3, t: fo, hot: 2, ha: fo, day: RF_NEW, F: F }); continue; }
           var ra = lerpBox(M.root, Q.root, ln), la = lerpBox(ql ? M.q : M.leaf, Q.a, ln), lb = lerpBox(ql ? M.leaf : M.q, Q.b, ln), eo = 1;
           if (up > 0) { ra = lerpBox(ra, Z.root, up); la = lerpBox(la, Z.a, up); lb = lerpBox(lb, Z.b, up); if (i > 3) eo = 1 - g.P(5, 0, 0.6); }
           var rd = i < 3 ? i + 1 : Math.min(30, Math.max(4, rn + (r < 30 ? 1 : 0))), st = GB_ROUNDS[rd];
-          var shown = i === 0 ? g.P(2, 0.3, 0.9) : (i === 1 ? g.P(4, 0.3, 0.8) : (i === 2 ? g.P(4, 4.4, 4.9) : (i === 3 ? g.P(5, 0.5, 0.9) : 0)));
+          var shown = i === 0 ? g.P(2, 0.3, 0.9) : (i === 1 ? g.P(4, 0.3, 0.8) : (i === 2 ? g.P(4, 4.4, 4.9) : (i === 3 ? g.P(5, 0.6, 1) : 0)));
           var fa = mix(ACS, YES, shown), fb = mix(ACS, CUPS, shown); if (st.leftMean > 0) { fa = mix(ACS, CUPS, shown); fb = mix(ACS, YES, shown); }
           var qm = ql ? M.q : null, gone = 1 - ln;
-          if (gone > 0.02) [M.a, M.b].forEach(function (b, z) { var bb = lerpBox(b, ql ? la : lb, ln); node('f' + i + (z ? 'b' : 'a'), bb, { f: (z ? (ql ? tr.root.left : tr.root.right).right : (ql ? tr.root.left : tr.root.right).left).stats.pred ? YES : NO, s: 'none', sw: 0.01, r: 5, o: gone }); });
+          if (gone > 0.02) [M.a, M.b].forEach(function (b, z) { var bb = lerpBox(b, ql ? la : lb, ln); node('f' + i + (z ? 'b' : 'a'), bb, { f: (z ? yesKid : noKid)((ql ? noKid : yesKid)(tr.root)).stats.pred ? YES : NO, s: 'none', sw: 0.01, r: 5, o: gone }); });
           var ge = i > 3 ? eo * (1 - up) : eo; poly('se' + i, edgeP(ra, la), { s: BR, sw: 1.8, o: ge }); poly('sf' + i, edgeP(ra, lb), { s: BR, sw: 1.8, o: ge });
           var pre = function (yes) { return yes ? YES : NO; };
           node('sr' + i, ra, { f: up > 0.5 ? SURF : ACS, s: shown > 0.5 ? ACC : BR, sw: 1.8, r: 5, o: eo });
-          node('sa' + i, la, { f: ln < 1 ? mix(ql ? ACS : pre(tr.root.left.stats.pred), ACS, ln) : fa, s: BR, sw: 1.2, r: 5, o: eo }); node('sb' + i, lb, { f: ln < 1 ? mix(ql ? pre(tr.root.right.stats.pred) : ACS, ACS, ln) : fb, s: BR, sw: 1.2, r: 5, o: eo });
+          node('sa' + i, la, { f: ln < 1 ? mix(ql ? ACS : pre(noKid(tr.root).stats.pred), ACS, ln) : fa, s: BR, sw: 1.2, r: 5, o: eo }); node('sb' + i, lb, { f: ln < 1 ? mix(ql ? pre(yesKid(tr.root).stats.pred) : ACS, ACS, ln) : fb, s: BR, sw: 1.2, r: 5, o: eo });
           if (i < 6) { var ao = g.P(0, 2.8 + i * 0.25, 3.2 + i * 0.25) * (1 - g.P(1, 0, 0.3)), ax = Q.root.cx + Q.root.w / 2 + 3, bx = Q.root.cx + cw - Q.root.w / 2 - 3, ay = Q.root.y + Q.root.h / 2; line('ar' + i, ax, ay, bx - 2, ay, { s: ACC, sw: 2.4, o: ao }); poly('ah' + i, [[bx - 6, ay - 4], [bx, ay], [bx - 6, ay + 4]], { s: ACC, sw: 2.4, cap: 1, o: ao }); }
           if (up >= 1 && i <= 3) {
             var hd = i < 3 ? 'Tree ' + (i + 1) : (shown > 0 ? 'Tree ' + rd + ' of 30' : 'Trees 4 to 30');
             text('sh' + i, Z.root.cx - (last ? 0 : 0), F * 0.95, hd, { z: F, w: 600, f: shown > 0.5 ? INK : MUT, a: 'm', o: g.P(1, 1.2, 1.7) });
+            answer('sn' + i, ra, la, F, shown); answer('sy' + i, ra, lb, F, shown);
             text('sq' + i, ra.cx, ra.y + ra.h / 2, '>' + deg(st.threshold) + '?', { z: F, w: 600, a: 'm', o: shown });
-            text('s1' + i, la.cx, la.y + la.h / 2, signed(st.leftMean), { z: F, w: 600, a: 'm', f: st.leftMean > 0 ? 'var(--on-cups, #1c1a2b)' : 'var(--on-yes)', o: shown });
-            text('s2' + i, lb.cx, lb.y + lb.h / 2, signed(st.rightMean), { z: F, w: 600, a: 'm', f: st.rightMean > 0 ? 'var(--on-cups, #1c1a2b)' : 'var(--on-yes)', o: shown });
+            text('s1' + i, la.cx, la.y + la.h / 2, signed(st.leftMean), { z: F, w: 600, a: 'm', f: st.leftMean > 0 ? 'var(--on-cups)' : 'var(--on-yes)', o: shown });
+            text('s2' + i, lb.cx, lb.y + lb.h / 2, signed(st.rightMean), { z: F, w: 600, a: 'm', f: st.rightMean > 0 ? 'var(--on-cups)' : 'var(--on-yes)', o: shown });
           }
         }
         var co = g.P(1, 1, 1.8); if (co <= 0) return;
         var y0 = sy + nh * 2 + sg + F * 0.8, rest = H - y0, h1 = rest * (cp ? 0.5 : 0.54);
         var A = axes('a', { x: cp ? 0 : 6, y: y0, w: W - (cp ? 0 : 12), h: h1 }, F, { x: [12, 38], y: [0, 125], xt: TEMPS.map(function (q) { return [q[0], '']; }), yt: [[0, '0'], [60, '60'], [120, '120']], mb: F * 0.7, mt: F * 1.9, ml: F * 3.1, yl: 'Cups sold', o: co });
         var D = axes('b', { x: cp ? 0 : 6, y: y0 + h1, w: W - (cp ? 0 : 12), h: rest - h1 }, F, { x: [12, 38], y: [-54, 54], xt: TEMPS, yt: [[-40, '−40'], [0, '0'], [40, '+40']], mb: F * (cp ? 1.7 : 3.3), mt: F * 1.9, ml: F * 3.1, yl: 'Still missing', xl: cp ? '' : 'Temperature (°C)', o: co });
-        if (cp) text('bxl', A.x1, A.y0 - F * 1.05, 'across: temperature (°C)', { z: F, f: MUT, a: 'e', o: co });
+        text('key', A.x1, A.y0 - F * 1.05, BRANCH_KEY, { z: F, f: MUT, a: 'e', o: g.P(2, 0.3, 0.9) });
+        if (cp) text('bxl', D.x1, D.y0 - F * 1.05, 'across: temperature (°C)', { z: F, f: MUT, a: 'e', o: co });
         // current tree on the bars
         var fit = g.si === 2 ? 1 : (g.si === 4 ? (g.st < 4.2 ? 2 : 3) : 0), fo2 = g.si === 2 ? g.P(2, 0.6, 1.2) : (g.si === 3 && r < 1 ? (fit = 1, 1 - g.P(3, 0.8, 1.4)) : (fit === 2 ? g.P(4, 0.4, 0.9) * (1 - g.P(4, 2, 2.6)) : (fit === 3 ? g.P(4, 4.5, 5) * (1 - g.P(4, 6, 6.6)) : 0)));
         var bw = cp ? 3.4 : Math.max(4, F * 0.42);
@@ -1393,8 +1423,8 @@
       ],
       rad: function (g) { return KR(5) * g.P(2, 0.8, 4.4) + (KR(15) - KR(5)) * g.P(3, 1, 5); },
       read: function (g) {
-        if (g.si < 1) return '40 days on one map';
-        if (g.si < 2) return 'new day: 26.5°C, 45% cloud';
+        if (g.si < 1) return ND + ' days on one map';
+        if (g.si < 2) return 'new day: ' + KNN_STAR.temp + '°C, ' + KNN_STAR.cloud + '% cloud';
         var r = this.rad(g), y = 0, n = 0; KNN_15.sorted.forEach(function (q) { if (q.dist <= r) { if (q.soldOut) y++; else n++; } });
         return 'days asked: ' + (y + n) + ' · ' + y + ' Yes, ' + n + ' No';
       },
@@ -1449,6 +1479,25 @@
       });
       return P;
     }
+    // Number badges stand a little off the exact centre, joined by a short stem, where they hide no day at rest.
+    var badgeMemo = {};
+    function badges(ct, B, r, cr) {
+      var id = [ct.map(function (c) { return c.tx.toFixed(4) + c.cy.toFixed(4); }), B.x0, B.x1, B.y0, B.y1, r].join(); if (badgeMemo[id]) return badgeMemo[id];
+      var days = DAYS.map(function (d) { return [B.X(d.tx), B.Y(d.cy)]; }), out = [];
+      ct.forEach(function (c, j) {
+        var x = B.X(c.tx), y = B.Y(c.cy), best = null;
+        for (var q = cr + 7; q <= cr * 4.2; q += 3) for (var a = 0; a < 24; a++) {
+          var ang = -Math.PI / 2 + a * Math.PI / 12, ux = Math.cos(ang), uy = Math.sin(ang), bx = x + q * ux, by = y + q * uy, room = 9;
+          if (bx < B.x0 + cr + 3 || bx > B.x1 - cr - 3 || by < B.y0 + cr + 3 || by > B.y1 - cr - 3) continue;
+          days.forEach(function (d) { var on = clamp((d[0] - x) * ux + (d[1] - y) * uy, 0, q); room = Math.min(room, Math.hypot(d[0] - bx, d[1] - by) - r - cr - 1.5, on > 0 ? Math.hypot(d[0] - x - on * ux, d[1] - y - on * uy) - r - 1 : 9); });
+          ct.forEach(function (o, n) { if (n !== j) room = Math.min(room, Math.hypot(B.X(o.tx) - bx, B.Y(o.cy) - by) - cr - 8); });
+          out.forEach(function (o, n) { room = Math.min(room, Math.hypot(B.X(ct[n].tx) + o[0] - bx, B.Y(ct[n].cy) + o[1] - by) - cr * 2 - 5); });
+          var score = room + Math.min(room, 3) * 3 - q * 0.05; if (!best || score > best[2]) best = [bx - x, by - y, score];
+        }
+        out.push(best || [0, 0]);
+      });
+      return badgeMemo[id] = out;
+    }
     scene({
       id: 'kmeans', name: 'K-means', short: '7 K-means', join: 'cut', link: 'k-means.html',
       does: 'Sorts days into groups when nobody has given it the answers.',
@@ -1464,24 +1513,30 @@
       state: function (g) {
         var m1 = g.P(2, 0.8, 4.2), j2 = g.P(3, 0.4, 1.4), m2 = g.P(3, 2.6, 4.8), A = KM_ITERS[0], C = KM_ITERS[1];
         var ct = A.prevCtrs.map(function (c, i) { var p = { tx: lerp(c.tx, A.nextCtrs[i].tx, m1), cy: lerp(c.cy, A.nextCtrs[i].cy, m1) }; return { tx: lerp(p.tx, C.nextCtrs[i].tx, m2), cy: lerp(p.cy, C.nextCtrs[i].cy, m2) }; });
-        return { ct: ct, asn: j2 > 0.5 ? C.assignments : A.assignments, on: g.P(1, 0.4, 1.4) };
+        return { m1: m1, m2: m2, ct: ct, asn: j2 > 0.5 ? C.assignments : A.assignments, on: g.P(1, 0.4, 1.4) };
       },
       read: function (g) {
-        if (g.si < 1) return '3 centres, 40 days, no answers';
+        if (g.si < 1) return KM_START_A.length + ' centres, ' + ND + ' days, no answers';
         var s = this.state(g), t = 0; DAYS.forEach(function (d, i) { var c = s.ct[s.asn[i]]; t += (d.tx - c.tx) * (d.tx - c.tx) + (d.cy - c.cy) * (d.cy - c.cy); });
         return 'total squared distance to centres: ' + t.toFixed(3);
       },
       cues: [[0, 3, 'rise', 3, 0.5], [1, 0.5, 'drop', 12, 0.12], [2, 0.8, 'glide'], [3, 0.6, 'tap', 2, 0.4], [3, 2.6, 'glide'], [3, 6, 'chime']],
       draw: function (g) {
-        var F = g.F, cp = g.cp, sideW = cp ? 0 : g.W * 0.3, R = mapL(g, sideW, cp ? 52 : 0), B = dayMap(g, R), s = this.state(g), r = cp ? 4.4 : F * 0.46, cr = cp ? 9.5 : F * 0.95;
+        var F = g.F, cp = g.cp, sideW = cp ? 0 : g.W * 0.3, R = mapL(g, sideW, cp ? 52 : 0), B = dayMap(g, R), s = this.state(g), r = cp ? 4 : F * 0.46, cr = cp ? 9.5 : F * 0.95;
         if (s.on > 0) s.ct.forEach(function (c, j) { poly('va' + j, voronoi(s.ct, j).map(function (p) { return [B.X(p[0]), B.Y(p[1])]; }), { f: mix(SURF, KC[j], 0.16), s: SURF, sw: 3, o: s.on }, true); });
         DAYS.forEach(function (d, i) { dot(i, B.X(d.tx), B.Y(d.cy), r, mix(NO, KC[s.asn[i]], g.P(1, 0.6 + i * 0.05, 1.1 + i * 0.05))); });
         var sw = -1; KM_ITERS[1].assignments.forEach(function (a, i) { if (a !== KM_ITERS[0].assignments[i]) sw = i; });
         var ho = g.P(3, 0.2, 0.6) * (1 - g.P(3, 5, 5.6)); if (sw >= 0) circ('sw', B.X(DAYS[sw].tx), B.Y(DAYS[sw].cy), r + 4, { s: INK, sw: 2.2, o: ho });
+        var rests = [KM_ITERS[0].prevCtrs, KM_ITERS[0].nextCtrs, KM_ITERS[1].nextCtrs].map(function (ct) { return badges(ct, B, r, cr); });
         s.ct.forEach(function (c, j) {
-          var a = KM_ITERS[0].prevCtrs[j], dr = g.P(0, 2.8 + j * 0.5, 3.6 + j * 0.5), x = B.X(c.tx), y = lerp(B.y0 + cr, B.Y(c.cy), dr);
+          var a = KM_ITERS[0].prevCtrs[j], dr = g.P(0, 2.8 + j * 0.5, 3.6 + j * 0.5), o = Math.min(1, dr * 4), x = B.X(c.tx), y = B.Y(c.cy);
+          var off = [0, 1].map(function (n) { return lerp(lerp(rests[0][j][n], rests[1][j][n], s.m1), rests[2][j][n], s.m2); }), bx = x + off[0], by = y + off[1];
+          var dy = (1 - dr) * Math.max(0, Math.min(F * 2.4, y - 4 - B.y0, by - cr - 3 - B.y0)); y -= dy; by -= dy; // drops in from just above, inside the map
           if (g.si >= 2) line('tr' + j, B.X(a.tx), B.Y(a.cy), x, y, { s: KC[j], sw: 2, dash: '3 5' });
-          if (dr > 0) { circ('cc' + j, x, y, cr, { f: SURF, s: KC[j], sw: 3, o: Math.min(1, dr * 4) }); text('ct' + j, x, y, String(j + 1), { z: F, w: 600, a: 'm', f: INK, o: g.P(0, 3.6 + j * 0.5, 3.8 + j * 0.5) }); }
+          if (dr > 0) {
+            line('cl' + j, x, y, bx, by, { s: INK, sw: 1.8, o: o }); circ('cp' + j, x, y, cp ? 2 : 3.2, { f: INK, o: o });
+            circ('cc' + j, bx, by, cr, { f: SURF, s: KC[j], sw: 3, o: o }); text('ct' + j, bx, by, String(j + 1), { z: F, w: 600, a: 'm', f: INK, o: g.P(0, 3.6 + j * 0.5, 3.8 + j * 0.5) });
+          }
         });
         var so = g.P(1, 3, 3.6), no = g.P(4, 0.4, 1), cx = R.side + (g.W - R.side) / 2, top = B.y0 + F * 1.4, st = (B.y1 - B.y0 - F * 2) / 3;
         [0, 1, 2].forEach(function (j) {
@@ -1500,6 +1555,7 @@
     });
 
     // ---------- 8. Neural network ----------
+    var NN_YES = DAYS.filter(function (d) { return d.nnLabel; }).length;
     function nnAt(step) {
       var q = clamp(step / NN_SNAP_EVERY, 0, NN_HISTORY.length - 1), i = Math.floor(q), f = q - i, a = NN_HISTORY[i], b = NN_HISTORY[Math.min(i + 1, NN_HISTORY.length - 1)];
       if (f < 1e-6) return a;
@@ -1523,9 +1579,9 @@
       tstep: function (g) { return NN_TOTAL_STEPS * g.P(2, 2, 9.6); },
       shown: function (g) { if (g.si !== 3) return -1; var q = g.st; return q < 0.6 ? -1 : (q < 2.7 ? 0 : (q < 4.8 ? 1 : (q < 6.9 ? 2 : -1))); },
       read: function (g) {
-        if (g.si < 1) return '10 days sell out, 30 do not';
-        if (g.si < 2) return 'one neuron: 11 of 40 days wrong';
-        var s = nnAt(this.tstep(g)); return 'correction ' + commas(s.step) + ' of 2,800 · ' + s.mistakes + ' of 40 days wrong';
+        if (g.si < 1) return NN_YES + ' days sell out, ' + (ND - NN_YES) + ' do not';
+        if (g.si < 2) return 'one neuron: ' + ONE.mistakes + ' of ' + ND + ' days wrong';
+        var s = nnAt(this.tstep(g)); return 'correction ' + commas(s.step) + ' of ' + commas(NN_TOTAL_STEPS) + ' · ' + s.mistakes + ' of ' + ND + ' days wrong';
       },
       cues: [[0, 4, 'low'], [1, 0.6, 'glide'], [2, 2, 'rise', 10, 0.75], [3, 0.6, 'tick'], [3, 2.7, 'tick'], [3, 4.8, 'tick'], [3, 7, 'chime'], [4, 0.8, 'chime']],
       draw: function (g) {
@@ -1568,7 +1624,7 @@
         text('st', S.cx, cp ? lerp(F * 1.2, H * 0.383, mv) : F * 1.8, tl, { z: F * 1.05, w: 600, a: 'm', f: sh >= 0 ? top : INK });
         // flags
         var fo = g.P(4, 0.6, 1.2);
-        if (fo > 0) [[NN_PROBE_T, NN_PROBE_C, '69%', YES], [NN_HOT_T, NN_HOT_C, '12%', NO]].forEach(function (q, n) {
+        if (fo > 0) [[NN_PROBE_T, NN_PROBE_C, Math.round(NN_PROBE_P * 100) + '%', YES], [NN_HOT_T, NN_HOT_C, Math.round(NN_HOT_P * 100) + '%', NO]].forEach(function (q, n) {
           var x = (q[0] - T_MIN) / T_SPAN, y = q[1] / 100, c = C(x, y, hgt(x, y)), ty = C(0.5, 1, 1)[1] + F * (cp ? 1.6 : 2.4), tx = c[0] + (n ? 1 : -1) * F * 1.2;
           line('fp' + n, c[0], c[1], tx, ty, { s: INK, sw: 1.8, o: fo }); circ('fd' + n, c[0], c[1], r * 1.1, { f: 'var(--lemon)', s: INK, sw: 1.6, o: fo });
           plate('fl' + n, tx + (n ? 1 : -1) * F * 0.6, ty, q[2], { z: F * 1.1, f: q[3], o: fo });
@@ -1605,7 +1661,7 @@
       step: function (g) { return 800 * Math.pow(g.Q(2, 0.8, 6.5), 2); },
       ctx: function (g) { return g.si < 3 ? 0 : (g.si > 3 ? 2 : (g.st < 2 ? 0 : (g.st < 5.2 ? 1 : 2))); },
       read: function (g) {
-        if (g.si < 1) return '8 lines, 15 different words';
+        if (g.si < 1) return DIARY.length + ' lines, ' + V + ' different words';
         var c = NW_CTX_SEQ[this.ctx(g)], p = nwAt(this.step(g), c), t = argmax(p);
         return 'after “' + c.join(' ') + '”: ' + VOCAB[t] + ' ' + (p[t] * 100).toFixed(0) + '%' + (g.si === 2 ? ' · correction ' + Math.round(this.step(g)) : '');
       },
@@ -1771,6 +1827,12 @@
         note(t, BAR * 0.95, ROOTS[b % 4] * 2, 'sine', 0.075, { a: 0.05, kind: 'bass' });
         for (var e = 0; e < 8; e++) { var tt = t + e * BAR / 8, sc = SCENES[sceneAt(Math.min(tt, DURATION - 0.01))], n = PLUCK[sc.id][e]; if (n !== null && tt < DURATION - 1.5) note(tt, 0.7, c[n] * (sc.id === 'neural' && e % 2 ? 2 : 1), 'triangle', 0.045, { kind: 'pluck' }); }
       }
+      // The forest: one more voice for each tree once it has grown. Tree i plays on the i-th half beat of every bar.
+      var fs = SCENES.filter(function (s) { return s.id === 'forest'; })[0];
+      for (var fb = Math.floor(fs.start / BAR); fb * BAR < fs.end; fb++) for (var vi = 0; vi < NUM_TREES; vi++) {
+        var vt = fb * BAR + (vi + 0.5) * BAR / 8;
+        if (vt >= fs.start + fs.at[2] + 1.4 + vi * 0.75 && vt < fs.end - 0.4) note(vt, 0.55, CHORDS[fb % 4][vi % 4] * 2, 'triangle', 0.024, { kind: 'voice' + vi });
+      }
       SCENES.forEach(function (s) {
         s.steps.forEach(function (q, i) { if (s.start + s.at[i] > 0) CUE.tick(s.start + s.at[i]); });
         (s.cues || []).forEach(function (c) { for (var i = 0; i < (c[3] || 1); i++) CUE[c[2]](s.start + s.at[c[0]] + c[1] + i * (c[4] || 0), i); });
@@ -1875,7 +1937,8 @@
         var rms = 0; if (audio.an) { var a = new Float32Array(2048); audio.an.getFloatTimeDomainData(a); for (var i = 0; i < 2048; i++) rms += a[i] * a[i]; rms = Math.sqrt(rms / 2048); }
         return { forced: audio.forced, on: audio.on, volume: audio.vol, hasContext: !!audio.ctx, scheduling: !!audio.timer, notes: audio.made, rms: rms, filmTime: audio.ctx && audio.bus ? audio.ctx.currentTime - audio.t0 : null };
       },
-      renderAudio: renderAudio,
+      renderAudio: renderAudio, bar: BAR,
+      voices: NOTES.filter(function (n) { return /^voice/.test(n.kind); }).map(function (n) { return { tree: +n.kind.slice(5), t: n.t }; }),
       numbers: {
         linear: { w: OLS_LIN.w, b: OLS_LIN.b, sseStart: LIN_SSE_START, sseMin: LIN_SSE_MIN, at29: LIN_PROBE_CUPS, bowlStart: linAt(1).sse, bowlHalf: linAt(0.5), bowlEnd: linAt(0).sse },
         logistic: { w: LOGISTIC.w, b: LOGISTIC.b, cut: LOG_CUT_T, p20: pLog(20), p295: LOG_PROBE_P, lin14: pLin(14), lin36: pLin(36) },

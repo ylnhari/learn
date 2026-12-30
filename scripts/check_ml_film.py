@@ -12,8 +12,13 @@ window.mlTest (seek, state, audio, renderAudio, numbers, scenes). What is checke
             not from anything the page says about itself
   joins     morphs only inside the tree family, and those really are continuous;
             neighbouring joins differ; 3D only in linear and neural
-  trees     root, questions, branches that join boxes, leaves with values, dots inside boxes
-  numbers   every figure against an independent Python calculation, and in the words
+  trees     root, questions, branches that join boxes, leaves with values, dots inside boxes;
+            every small tree is read back from the drawing by its written no and yes, and must
+            be the independently grown tree; left is no and right is yes; the key stays
+  numbers   every figure against an independent Python calculation, in the words, in the drawn
+            text and the live numbers; none typed into the drawing code
+  pictures  the gauge always reads the marked point on the curve; path highlights fade; no
+            K-means marker hides a day at rest
   sound     nothing before Play, runs on Play, stops on pause, follows seek, button and volume
             work, ?mute=1 and the test hook silence it, loudness and peak from offline rendering
   page      no console errors, no outside requests but fonts, no audio files, reduced motion,
@@ -491,7 +496,51 @@ def extra_numbers() -> dict:
                     m[k] = [a - m[k][i] * b for a, b in zip(m[k], m[i])]
         w = [a - m[i][3] for i, a in enumerate(w)]
     one = sum((sigmoid(w[0] * d["tx"] + w[1] * d["cy"] + w[2]) >= 0.5) != bool(d["nnLabel"]) for d in DAYS)
-    return {"unique": unique, "yes15": yes15, "sizes": sizes, "one": one,
+    # The first questions of boosting, and the seven forest trees as (question, no side, yes side)
+    left, stumps = [d["cups"] - sum(d["cups"] for d in DAYS) / 40 for d in DAYS], []
+    for _ in range(30):
+        best = None
+        for a, b in zip(DAYS, DAYS[1:]):
+            cut = (a["temp"] + b["temp"]) / 2
+            lo = [r for r, d in zip(left, DAYS) if d["temp"] <= cut]
+            hi = [r for r, d in zip(left, DAYS) if d["temp"] > cut]
+            ml, mr = sum(lo) / len(lo), sum(hi) / len(hi)
+            sse = sum((r - ml) ** 2 for r in lo) + sum((r - mr) ** 2 for r in hi)
+            if best is None or sse < best[0] - 1e-12:
+                best = (sse, cut, ml, mr)
+        stumps.append(best[1:])
+        left = [r - 0.5 * (best[2] if d["temp"] <= best[1] else best[3]) for r, d in zip(left, DAYS)]
+
+    def gini(rows):
+        p = sum(r["soldOut"] for r in rows) / len(rows)
+        return 2 * p * (1 - p)
+
+    def split(rows):
+        """Best question: (mixedness, text, no side, yes side). A tie goes to the coolest cut."""
+        temps, best = sorted({r["temp"] for r in rows}), None
+        options = [(f">{round((a + b) / 2, 2):g}°?", lambda r, c=(a + b) / 2: r["temp"] > c) for a, b in zip(temps, temps[1:])]
+        for text, says in options + [("weekend?", lambda r: r["weekend"] == 1)]:
+            no, yes = [r for r in rows if not says(r)], [r for r in rows if says(r)]
+            if no and yes:
+                mixed = (len(no) * gini(no) + len(yes) * gini(yes)) / len(rows)
+                if best is None or mixed < best[0] - 1e-12:
+                    best = (mixed, text, no, yes)
+        return best
+
+    def leaf(rows):
+        return "Yes" if 2 * sum(r["soldOut"] for r in rows) > len(rows) else "No"
+
+    rng, trees = mulberry32(202604), []
+    for _ in range(7):
+        rows = [DAYS[int(rng() * 40)] for _ in range(40)]
+        _, text, *sides = split(rows)
+        second = [split(q) if gini(q) > 1e-12 else None for q in sides]
+        gain = [len(q) * (gini(q) - z[0]) if z else 0 for q, z in zip(sides, second)]
+        deep = 1 if gain[1] > gain[0] + 1e-9 else 0
+        kids = [leaf(q) for q in sides]
+        kids[deep] = (second[deep][1], leaf(second[deep][2]), leaf(second[deep][3]))
+        trees.append((text, *kids))
+    return {"stumps": stumps, "trees": trees, "unique": unique, "yes15": yes15, "sizes": sizes, "one": one,
             "flipped": sum(d["soldOut"] != d["nnLabel"] for d in DAYS), "yes": sum(d["nnLabel"] for d in DAYS)}
 
 
@@ -605,6 +654,12 @@ SWEEP_JS = r"""
       if (plate && plate.tag === 'rect' && (plate.x1 - plate.x0) * (plate.y1 - plate.y0) < 4 * (b.x1 - b.x0) * b.z)
         for (const s of sh) if (s.tag === 'circle' && s.fill && s.order < plate.order && s.op > 0.3 && cut(plate, { x0: s.cx - s.r, x1: s.cx + s.r, y0: s.cy - s.r, y1: s.cy + s.r })) say(t, `${tag} label ${q} hides a dot`);
     }
+    // A small tree never asks its question without the branch key and its written answers.
+    const seen = (re) => tx.filter(b => b.op > 0.5 && re.test(b.s)).length, asks = seen(/^(>[\d.]+°\?|weekend\?)$/);
+    if (asks && !seen(/^Branch: left = no, right = yes$/)) say(t, `${tag} small trees without the branch key`);
+    const ans = tx.filter(b => b.op > 0.5 && /^(no|yes)$/.test(b.s));
+    ans.forEach((b, i) => ans.slice(i + 1).forEach(c => { if (Math.abs(b.y0 - c.y0) < 6 && b.x0 < c.x1 + 5 && b.x1 > c.x0 - 5) say(t, `${tag} two branch answers run together`); }));
+    if (seen(/^no$/) !== seen(/^yes$/) || (asks && !seen(/^no$/) && st.scene === 'boosting')) say(t, `${tag} a branch lacks its answer`);
     // The page around the picture
     const pr = panel.getBoundingClientRect(), sr = stage.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, boxes = [];
     const beside = Math.abs(pr.left - sr.right) <= 2 && Math.abs(pr.top - sr.top) <= 2, below = Math.abs(pr.top - sr.bottom) <= 2 && Math.abs(pr.left - sr.left) <= 2;
@@ -653,6 +708,76 @@ SHAPES_JS = r"""
 """
 
 
+# The same with colours, opacity and text boxes
+ITEMS_JS = r"""
+() => [...document.querySelectorAll('#scene > g:last-of-type > *')].map(e => {
+  const n = k => +(e.getAttribute(k) || 0), o = { tag: e.tagName, op: e.hasAttribute('opacity') ? n('opacity') : 1, fill: e.getAttribute('fill'), stroke: e.getAttribute('stroke') };
+  if (o.tag === 'rect') o.box = [n('x'), n('y'), n('width'), n('height')];
+  if (o.tag === 'circle') o.at = [n('cx'), n('cy'), n('r')];
+  if (o.tag === 'line') o.pts = [n('x1'), n('y1'), n('x2'), n('y2')];
+  if (o.tag === 'path') o.pts = e.getAttribute('d').match(/-?\d*\.?\d+/g).map(Number);
+  if (o.tag === 'text') { const w = e.getComputedTextLength(), a = e.getAttribute('text-anchor'), z = n('font-size'); o.s = e.textContent; o.x0 = n('x') - (a === 'middle' ? w / 2 : a === 'end' ? w : 0); o.x1 = o.x0 + w; o.y = n('y') - z * 0.35; }
+  return o;
+})
+"""
+ACCENT = "var(--site-accent)"
+
+
+def read_trees(items: list[dict], faults: list[str], where: str) -> list:
+    """Read every small tree the way a viewer does: boxes, joining lines and the word beside each line."""
+    boxes = [i for i in items if i["tag"] == "rect" and i["fill"] != "none" and i["op"] > 0.5]
+    texts = [i for i in items if i["tag"] == "text" and i["op"] > 0.5]
+    words = [t for t in texts if t["s"] in ("no", "yes")]
+
+    def box_at(x, y):
+        # y is a line end, so it lies on a top or bottom edge
+        return next((n for n, b in enumerate(boxes) if abs(b["box"][0] + b["box"][2] / 2 - x) < 1.5 and min(abs(b["box"][1] - y), abs(b["box"][1] + b["box"][3] - y)) < 1.5), None)
+
+    def label(n):
+        x, y, w, h = boxes[n]["box"]
+        return next((t["s"] for t in texts if x < (t["x0"] + t["x1"]) / 2 < x + w and y < t["y"] < y + h), None)
+
+    kids, used = {}, set()
+    for p in items:
+        if p["tag"] != "path" or p["stroke"] == ACCENT or p["op"] < 0.5 or p["fill"] != "none" or len(p["pts"]) != 4:
+            continue
+        x0, y0, x1, y1 = p["pts"]
+        up, down = box_at(x0, y0), box_at(x1, y1)
+        if up is None or down is None or label(up) is None:
+            continue
+        side = 1 if x1 > x0 else -1
+
+        def off(t):  # distance straight across from the line, on the outer side
+            return ((t["x0"] if side > 0 else t["x1"]) - (x0 + (x1 - x0) * (t["y"] - y0) / (y1 - y0))) * side * abs(y1 - y0) / math.hypot(x1 - x0, y1 - y0)
+
+        near = [n for n, t in enumerate(words) if y0 < t["y"] < y1 and 0 < off(t) < 16]
+        if len(near) != 1:
+            faults.append(f"{where}: {len(near)} answers beside the branch from {label(up)} to {label(down)}")
+            continue
+        used.add(near[0])
+        said = words[near[0]]["s"]
+        if said != ("yes" if side > 0 else "no"):
+            faults.append(f"{where}: the {'right' if side > 0 else 'left'} branch of {label(up)} says {said}")
+        kids.setdefault(up, {})[said] = down
+    if len(used) != len(words):
+        faults.append(f"{where}: {len(words) - len(used)} branch answers belong to no branch")
+    below = {n for k in kids.values() for n in k.values()}
+
+    def tell(n):
+        if n not in kids:
+            return label(n)
+        return (label(n), *(tell(kids[n][k]) if k in kids[n] else None for k in ("no", "yes")))
+
+    roots = sorted((n for n in kids if n not in below), key=lambda n: (round(boxes[n]["box"][1]), boxes[n]["box"][0]))
+    return [tell(n) for n in roots]
+
+
+def answer(tree, temp: float, weekend: bool) -> str:
+    while not isinstance(tree, str):
+        tree = tree[2 if (weekend if tree[0] == "weekend?" else temp > float(tree[0][1:-2])) else 1]
+    return tree
+
+
 def read_script() -> list[dict]:
     text = (FOLDER / "SCRIPT.md").read_text(encoding="utf-8")
     joins = re.findall(r"^\| [^|]+ to [^|]+ \| `(\w+)` \|", text, re.M)
@@ -698,6 +823,13 @@ def main() -> int:
     pieces = re.split(r"\bscene\(\{\s*id: '(\w+)'", src)
     solid = [pieces[i] for i in range(1, len(pieces), 2) if re.search(r"\b(cam|P3)\(", pieces[i + 1])]
     need(solid == ["linear", "neural"], f"3D camera used in {solid}, planned only for linear and neural")
+    # Figures in the drawing code must be worked out, not typed. The words of the steps are fixed by the script.
+    for no, row in enumerate(src.split("\n"), 1):
+        if re.match(r"\s*(\[\d+, '|does:|keys:)", row) or "NEW = {" in row:
+            continue
+        for lit in re.findall(r"'([^'\n]*)'", row):
+            if re.search(r"\d+ (of|days?|No|Yes|picks|lines|words|cups sold)\b|\d+\.\d+°|^\d+(\.\d+)?%$|mixed \d|guess = \d|\d × temp", lit) and lit not in ("0%", "50%", "100%") and "straight line at" not in lit:
+                bad.append(f"film.html:{no}: a figure is typed into the picture: '{lit}'")
     done.append("source: name, no media files, unlinked preview, earlier pages present, 3D only in linear and neural")
 
     httpd, port = start_server()
@@ -788,7 +920,78 @@ def main() -> int:
                 need(len(edges) == 28 and all(touches(p[:2], woods["rects"]) and touches(p[-2:], woods["rects"]) for p in edges), f"{w}: forest needs 28 joined branches, has {len(edges)}")
                 boost = at("boosting", 7)
                 need(all(t in boost["texts"] for t in [">24.65°?", "−27.0", "+22.1", ">28.55°?", ">20.15°?"]), f"{w}: boosting trees lack a question or leaf value")
+            want = extra_numbers()
+            grown = want["trees"]
+            for w, h in SIZES:
+                page.set_viewport_size({"width": w, "height": h})
+                page.wait_for_timeout(80)
+                start = {s["id"]: s["steps"] for s in scenes}
+                look = lambda t: page.evaluate("t => mlTest.seek(t)", t) is not None and page.evaluate(ITEMS_JS)  # noqa: E731
+                t = start["forest"][2]["end"] - 2.0
+                while t < start["boosting"][0]["start"] + 0.2:
+                    got = read_trees(look(t), bad, f"{w}: forest at {t:.1f}s")
+                    need(got == grown, f"{w}: forest at {t:.1f}s reads {got}, grown {grown}")
+                    t += 1.0
+                need([answer(q, 25.8, True) for q in grown].count("Yes") == 1, "the trees read by hand do not vote 6 to 1")
+                order = [t for t in look(start["forest"][3]["end"] - 0.05) if t["tag"] == "text" and t["s"].startswith("votes ")]
+                order.sort(key=lambda t: (round(t["y"]), t["x0"]))
+                need([t["s"][6:] for t in order] == [answer(q, 25.8, True) for q in grown], f"{w}: written votes differ from walking the drawn trees")
+                for i, n in ((2, 1), (3, 1), (4, 3), (5, 4), (6, 4)):
+                    got = read_trees(look(start["boosting"][i]["end"] - 0.05), bad, f"{w}: boosting.{i + 1}")
+                    which = [0, 1, 2, 29][:n]
+                    plan_ = [(f">{round(c, 2):g}°?", *(("+" if v > 0 else "−") + f"{abs(v):.1f}" for v in (a, b))) for c, a, b in (want["stumps"][k] for k in which)]
+                    need(got == plan_, f"{w}: boosting.{i + 1} reads {got}, grown {plan_}")
+                for step in (4, 7):
+                    row = {t["s"]: t["x0"] for t in look(start["tree"][step - 1]["end"] - 0.05) if t["tag"] == "text"}
+                    need(row["cooler"] < row["warmer"] and (step < 7 or row["weekday"] < row["weekend"]), f"{w}: decision tree branches are not no on the left, yes on the right")
+
+                # The gauge reads the marked point on the curve
+                steps = start["logistic"]
+                t = steps[3]["start"] + 1
+                while t < steps[5]["end"]:
+                    it = look(t)
+                    spot = max((c["at"] for c in it if c["tag"] == "circle" and c["fill"] == "var(--site-surface)" and c["op"] > 0.9), key=lambda c: c[2], default=None)
+                    tube = next((b["box"] for b in it if b["tag"] == "rect" and b["fill"] == "var(--low)"), None)
+                    level = next((b["box"] for b in it if b["tag"] == "rect" and b["fill"] == ACCENT), [0, 0, 0, 0])
+                    tick = {q["s"]: (q["x0"] + q["x1"]) / 2 for q in it if q["tag"] == "text" and re.fullmatch(r"\d+°", q["s"])}
+                    said = [q["s"] for q in it if q["tag"] == "text" and q["x0"] > tube[0] - 40 and re.fullmatch(r"<?\d+%|[\d.]+°C", q["s"])] if tube else []
+                    if need(spot and tube and len(said) == 2, f"{w}: logistic at {t:.1f}s: gauge without its marked point") is None and spot and tube and len(said) == 2:
+                        temp = 15 + 20 * (spot[0] - tick["15°"]) / (tick["35°"] - tick["15°"])
+                        part = (tube[1] + tube[3] - spot[1]) / tube[3]
+                        need(abs(temp - float(said[1][:-2])) < 0.12, f"{w}: logistic at {t:.1f}s: gauge says {said[1]}, marked point is at {temp:.2f}")
+                        need(abs(part - level[3] / tube[3]) < 0.01 and (abs(part * 100 - float(said[0].strip("<%"))) < 1.2), f"{w}: logistic at {t:.1f}s: gauge {said[0]}, marked point {part:.3f}, level {level[3] / tube[3]:.3f}")
+                    t += 0.5
+
+                # No K-means marker hides a day while the picture rests
+                for i, s in enumerate(start["kmeans"]):
+                    it = look(s["end"] - 0.05)
+                    marks = [c["at"] for c in it if c["tag"] == "circle" and c["fill"] in ("var(--site-surface)", "var(--site-ink)")]
+                    days = page.evaluate("mlTest.state().days")
+                    size = {(round(c["at"][0]), round(c["at"][1])): c["at"][2] for c in it if c["tag"] == "circle"}
+                    need(len(marks) >= 6, f"{w}: kmeans.{i + 1}: {len(marks)} centre marks, needs 3 points and 3 numbers")
+                    for x, y, r in marks:
+                        gap = min(math.hypot(x - a, y - b) - r - size.get((round(a), round(b)), 5) for a, b in days)
+                        need(gap >= 0.5, f"{w}: kmeans.{i + 1}: a centre mark comes within {gap:.1f}px of a day")
             page.set_viewport_size({"width": 1280, "height": 720})
+            done.append("small trees read back from the drawing at every size: every branch answered, left no, right yes, same trees and votes as grown in Python")
+            done.append("gauge follows its marked point; K-means markers hide no day at rest")
+
+            # Path highlights fade out between forest and boosting, they do not snap
+            b0, fade = next(s for s in scenes if s["id"] == "boosting")["start"], []
+            for k in range(-1, 14):
+                page.evaluate("t => mlTest.seek(t)", b0 + k * 0.05)
+                fade.append(max((i["op"] for i in page.evaluate(ITEMS_JS) if i["tag"] in ("path", "rect") and i["stroke"] == ACCENT), default=0))
+            need(fade[0] == 1 and fade[-1] == 0 and all(0 <= a - b < 0.3 for a, b in zip(fade, fade[1:])), f"path highlight does not fade smoothly: {fade}")
+
+            # Music: one more voice for each tree once it has grown
+            bar, voices = page.evaluate("[mlTest.bar, mlTest.voices]")
+            fs = next(s for s in scenes if s["id"] == "forest")
+            grow = fs["steps"][2]["start"]
+            for i in range(7):
+                mine = [v["t"] for v in voices if v["tree"] == i]
+                need(mine and grow + 1.4 + i * 0.75 - 1e-6 <= mine[0] <= grow + 1.4 + i * 0.75 + bar + 1e-6, f"voice of tree {i + 1} does not enter once the tree has grown")
+                need(mine and fs["end"] - bar - 0.5 < mine[-1] < fs["end"], f"voice of tree {i + 1} does not last through the forest")
+            done.append("path highlights fade; seven forest voices enter with their trees")
             done.append("trees: boxes, joined branches, questions and leaf values at every size")
 
             # --- numbers --------------------------------------------------
@@ -831,7 +1034,45 @@ def main() -> int:
             }.items():
                 for bit in bits:
                     need(bit in words[sid], f"{sid}: the words do not say '{bit}'")
-            done.append("numbers: film, words and independent calculation agree")
+            # The figures as drawn and as shown in the live numbers
+            shown = {s["id"]: set() for s in scenes}
+            for s in scenes:
+                for q in s["steps"]:
+                    for t in (q["start"] + 0.6, (q["start"] + q["end"]) / 2, q["end"] - 0.05):
+                        page.evaluate("t => mlTest.seek(t)", t)
+                        shown[s["id"]] |= set(page.evaluate(SHAPES_JS)["texts"]) | {page.evaluate("mlTest.state().read")}
+            yes = lambda rows: sum(d["soldOut"] for d in rows)  # noqa: E731
+            tally = lambda rows: f"{len(rows)} days: {yes(rows)} Yes, {len(rows) - yes(rows)} No"  # noqa: E731
+            right = lambda rows: f"{max(yes(rows), len(rows) - yes(rows))} of {len(rows)}" + (", a tie" if 2 * yes(rows) == len(rows) else " days")  # noqa: E731
+            cut1, cut2 = e["tree"][0], e["forest"][4]
+            warm, fewer = [d for d in DAYS if d["temp"] > cut1], [d for d in DAYS if d["id"] not in ("d21", "d22")]
+            warm2 = [d for d in fewer if d["temp"] > cut2]
+            half = lambda rows, k: [d for d in rows if d["weekend"] == k]  # noqa: E731
+            sold, drawn = yes(DAYS), x["unique"][0]
+            for sid, bits in {
+                "opening": [f"{sold} days sold out, {40 - sold} days did not", f"coolest day: {DAYS[0]['cups']} cups · hottest day: {DAYS[-1]['cups']} cups"],
+                "logistic": [f"{log_[2]:.1f}°C", f"{log_[2]:.1f}°C: 50% chance · {40 - wrong} of 40 days right", f"29.5°C: {log_[3] * 100:.0f}% chance"],
+                "tree": [f"Warmer than {cut1:g}°C?", tally(DAYS), tally(warm), right([d for d in DAYS if d["temp"] <= cut1]), right(warm), right(half(warm, 1)), right(half(warm, 0)),
+                         f"two questions: mixed {e['tree'][3]:.3f} · {e['tree'][4]} of 40 days wrong"],
+                "forest": [f"Warmer than {cut2:g}°C?", tally(fewer), tally(warm2), right([d for d in fewer if d["temp"] <= cut2]), right(half(warm2, 0)), right(half(warm2, 1)),
+                           f"{drawn} days drawn", f"{40 - drawn} days never drawn", f"tree 1: 40 of 40 picks, {drawn} different days", "6 No", "1 Yes", "The forest says: No, not sold out",
+                           "new day: 25.8°C, weekend", "votes: 6 No, 1 Yes · answer: No", f"first cut with 40 days: {cut1:g}°C · with 38 days: {cut2:g}°C"],
+                "boosting": [f"guess = {sum(d['cups'] for d in DAYS) / 40:.1f} · trees used: 0 · total squared miss {bst[0]:,.0f}", f"new guess = old guess + 0.5 × tree · trees used: 30 · total squared miss {bst[30]:,.0f}"],
+                "knn": ["new day: 26.5°C, 45% cloud", f"days asked: 15 · {x['yes15']} Yes, {15 - x['yes15']} No"],
+                "kmeans": [f"{n} days" for n in x["sizes"][2]] + [f"total squared distance to centres: {e['kmeans'][-1]:.3f}"],
+                "neural": [f"{x['yes']} days sell out, {40 - x['yes']} do not", f"one neuron: {x['one']} of 40 days wrong", f"{e['neural'][0] * 100:.0f}%", f"{e['neural'][1] * 100:.0f}%"],
+                "nextword": [f"{len(DIARY)} lines, {e['nextword'][0]} different words"],
+            }.items():
+                for bit in bits:
+                    need(bit in shown[sid], f"{sid}: the picture never shows '{bit}'")
+            rule = next((re.search(r"\(([\d.]+) × temp − ([\d.]+)\)", s) for s in shown["logistic"] if "× temp" in s), None)
+            if rule is None:
+                bad.append("logistic: no rule in the live numbers")
+            else:
+                a, b = float(rule[1]), float(rule[2])
+                need(f"{b / a:.1f}" == f"{log_[2]:.1f}" and round(sigmoid(a * 29.5 - b) * 100) == round(log_[3] * 100) and abs(a - log_[0]) < 6e-4 and abs(b + log_[1]) < 6e-3,
+                     f"logistic: the written rule {rule[0]} crosses 50% at {b / a:.2f}, not {log_[2]:.2f}")
+            done.append("numbers: film, words, drawn text and independent calculation agree")
 
             # --- whole timeline at every size -----------------------------
             step = 1.0 if quick else 0.1
@@ -891,7 +1132,7 @@ def main() -> int:
                       if (e.tagName !== 'text' || (e.hasAttribute('opacity') && n('opacity') < 0.9)) continue;
                       const an = e.getAttribute('text-anchor'), x = n('x') + (an === 'middle' ? 0 : an === 'end' ? -4 : 4), y = n('y') - n('font-size') * 0.35;
                       const u = rects.filter(r => { const a = k => +r.getAttribute(k); return !(r.hasAttribute('opacity') && a('opacity') < 0.9) && x > a('x') && x < a('x') + a('width') && y > a('y') && y < a('y') + a('height'); }).pop();
-                      const v = ratio(e.getAttribute('fill'), u ? u.getAttribute('fill') : 'var(--site-surface)'); if (v < 4.5) bad[s.id + ' "' + e.textContent + '" ' + v.toFixed(1)] = 1;
+                      const v = ratio(e.getAttribute('fill'), u ? u.getAttribute('fill') : 'var(--site-surface)'); if (v < (s.id === 'boosting' && u ? 5 : 4.5)) bad[s.id + ' "' + e.textContent + '" ' + v.toFixed(1)] = 1;
                     }
                   }
                   return Object.keys(bad);

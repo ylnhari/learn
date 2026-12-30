@@ -15,7 +15,7 @@ All eight earlier chapter pages and the earlier one-shot film were opened and st
 
 | Earlier page | Verdict | What the film takes from it |
 |---|---|---|
-| `decision-tree.html` | Best of the set. Dots drop into boxes and the tree is a real tree. | Rebuilt almost move for move: two rows of days, sliding cut with the mixedness bar, dots falling into boxes, second question, new day walking the branches. Same tree layout and colours. |
+| `decision-tree.html` | Best of the set. Dots drop into boxes and the tree is a real tree. | Rebuilt almost move for move: two rows of days, sliding cut with the mixedness bar, dots falling into boxes, second question, new day walking the branches. Same colours and layout, except that the weekend branch now goes right, so that right means yes in every tree. |
 | `random-forest.html` | Strong. The "drop two days" opening and seven small trees work. | The shaky-tree opening, the draw with repeats, seven small trees and the vote tally. The phone version scrolled sideways; the film fits all seven. |
 | `gradient-boosting.html` | Strong. Leftover bars under the chart are clear. | The two linked charts. New: each small tree is drawn as a tree. |
 | `linear-logistic.html` | Good and clear. | Miss sticks, the failing straight line, the S-curve. New: the 3D bowl. |
@@ -36,11 +36,14 @@ All data are made up, and the film says so.
    A label may sit on a line only on its own solid plate.
 3. 3D appears twice, only where height carries meaning that a flat picture cannot: the bowl of total miss in linear regression, and
    the surface of chances in the neural network. Everything else is flat.
-4. Trees are drawn as trees: a root question, branches with their answers written on them, and leaves with their values.
+4. Trees are drawn as trees: a root question, branches with their answers written beside them, and leaves with their values. One reading
+   rule holds for every tree at every size: the left branch means no (cooler, weekday) and the right branch means yes (warmer, weekend).
+   Small trees write "no" and "yes" on every branch, and the key "Branch: left = no, right = yes" stays as long as their questions show.
 5. Smooth morphs only inside the tree family (decision tree, random forest, gradient boosting). Every other change is listed below, and no
    two neighbouring joins look the same.
 6. Text size is at least 12 px. Reading speed for the "now" line stays at or below 2.7 words per second.
 7. With reduced motion, the film shows the settled picture of each step.
+8. Every figure on the picture and in the live numbers is worked out from the data by the page, never typed in.
 
 ## Joins between scenes
 
@@ -61,7 +64,7 @@ All data are made up, and the film says so.
 
 Original music and cues made in the page with Web Audio; no files. Slow four-chord loop at 72 beats a minute in D major: soft pad, sparse plucked
 notes, gentle bass. The plucked pattern changes per scene: rising for Linear, call and answer for the trees, one more voice for each tree
-in the forest, steady steps for boosting, circling for neighbours, three voices for K-means, layered for the network, typewriter-like for words.
+in the forest once it has grown (seven voices by the end of step 4.3, one for each half beat they take in turn), steady steps for boosting, circling for neighbours, three voices for K-means, layered for the network, typewriter-like for words.
 Cues are short and quiet: a tick when a step begins, a drop when days land, a click for a branch, a two-note chime for an answer.
 Nothing sounds until Play is pressed. Sound stops on pause, restarts from the right place after a seek, and has its own button and volume.
 `?mute=1` and the test hook keep it silent. Target: average level between -30 and -16 dBFS, peak below -1 dBFS.
@@ -110,7 +113,7 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 | 2.2 | 8 | A straight line fails here. It gives chances below 0% and above 100%, which make no sense. | Line leaves the allowed band; the impossible zones are shaded. | low tick |
 | 2.3 | 7 | Bend the line into an S. Now every answer stays between 0% and 100%. | Line bends into the curve. | glide |
 | 2.4 | 9 | Read it like a gauge. A 20°C day has almost no chance. A 29.5°C day has a 94% chance. | Reader slides along the curve; the gauge fills. | chime |
-| 2.5 | 9 | The curve crosses 50% at 26.8°C. Warmer means Yes, cooler means No. That gets 4 of the 40 days wrong. | Cut line; four rings. | tick |
+| 2.5 | 9 | The curve crosses 50% at 26.8°C. Warmer means Yes, cooler means No. That gets 4 of the 40 days wrong. | Reader and gauge slide to the crossing, 50% at 26.8°C, and stay there; cut line; four rings. | tick |
 | 2.6 | 7 | Use it when you need a yes or no, and also how sure to be. | Settled. | |
 
 ### 3. Decision tree `tree`
@@ -135,14 +138,14 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 - Learns: one tree is shaky; many different trees that vote are steadier.
 - Form: 2D. The same tree, then seven small trees.
 - Does: Grows many different trees and lets them vote.
-- See: teal leaf says Yes; grey leaf says No; purple is the path of the new day; amber ring is a weekend day.
+- See: teal leaf says Yes; grey leaf says No; purple is the path of the new day; amber ring is a weekend day; "no" and "yes" beside a branch answer the question above it.
 
 | Step | Seconds | Happening now | On the stage | Sound |
 |---|---|---|---|---|
 | 4.1 | 10 | Leave out just two days and the first question moves from 26.4°C to 25.15°C. One tree on its own is shaky. | The same tree; its root question changes and two dots leave. | low tick |
 | 4.2 | 11 | So give each tree its own draw: 40 picks from the 40 days, with repeats. Some days come up twice or more, some never. | The tree shrinks away; forty days show how often tree 1 drew them. | drops |
-| 4.3 | 11 | Seven draws grow seven different trees. Large forests also let each question use only some of the facts. | Seven small trees grow, root first. | clicks |
-| 4.4 | 9 | A new day, 25.8°C on a weekend, walks down all seven trees. Each tree gives one vote. | Seven paths light up. | clicks |
+| 4.3 | 11 | Seven draws grow seven different trees. Large forests also let each question use only some of the facts. | Seven small trees grow, root first, each branch marked no or yes; branch key on top. | clicks and one new voice per tree |
+| 4.4 | 9 | A new day, 25.8°C on a weekend, walks down all seven trees. Each tree gives one vote. | Seven paths light up; the new day is named beside the branch key. | clicks |
 | 4.5 | 7 | Six trees say No and one says Yes. The majority wins, so the answer is No. | Votes are counted one by one into a tally. | chime |
 | 4.6 | 8 | Use it for a steady answer with little tuning. It is harder to explain than one tree. | Settled. | |
 
@@ -155,9 +158,9 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 
 | Step | Seconds | Happening now | On the stage | Sound |
 |---|---|---|---|---|
-| 5.1 | 9 | The forest voted all at once. Here small trees work in a line, and each learns from the misses so far. | The seven trees slide into a line and shrink to one question. | clicks |
+| 5.1 | 9 | The forest voted all at once. Here small trees work in a line, and each learns from the misses so far. | The lit paths fade, then the seven trees slide into a line and shrink to one question. | clicks |
 | 5.2 | 10 | We are guessing cups again. Start with the average, 61.5 cups every day. The bars show what is still missing. | Flat guess, leftover bars. | drops |
-| 5.3 | 11 | Tree 1 asks one question: warmer than 24.65°C? Cooler days need about 27 cups less, warmer days about 22 more. | Tree 1 drawn with its two leaf values; same cut on the bars. | tick |
+| 5.3 | 11 | Tree 1 asks one question: warmer than 24.65°C? Cooler days need about 27 cups less, warmer days about 22 more. | Tree 1 drawn with its two leaf values, no and yes on its branches, branch key below; same cut on the bars. | tick |
 | 5.4 | 9 | Add only half of that correction, so no single tree decides too much. The guess becomes a step and the bars shrink. | Guess steps; bars shrink. | falling notes |
 | 5.5 | 9 | Trees 2 and 3 look only at the bars that are left, and correct them in the same way. | Two more trees and steps. | clicks |
 | 5.6 | 10 | After 30 small trees the steps follow the dots closely. The total squared miss fell from 32,412 to 791. | Rounds 4 to 30 run; meter falls. | rising notes |
@@ -183,7 +186,7 @@ Nothing sounds until Play is pressed. Sound stops on pause, restarts from the ri
 - Learns: groups can be found without any answers.
 - Form: 2D map with shaded territories.
 - Does: Sorts days into groups when nobody has given it the answers.
-- See: dot is a day with no answer; numbered marker is the centre of a group; shaded area is the ground nearest that centre.
+- See: dot is a day with no answer; small black point is the centre of a group, with its number pinned beside it where it hides no day; shaded area is the ground nearest that centre.
 
 | Step | Seconds | Happening now | On the stage | Sound |
 |---|---|---|---|---|
