@@ -405,6 +405,12 @@
     @media (max-width: 760px) {
       .site-bar .site-theme,
       .site-bar a.site-link { font-size: 13px !important; }
+      .site-bar .site-nav-scroll {
+        padding-right: 18px;
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+        mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+      }
+      .site-bar .site-theme { flex-shrink: 0; }
       .hud { padding: 6px 10px 7px; gap: 4px; }
       .hud-top { flex-direction: column; align-items: stretch; gap: 3px; }
       .hud-head { max-width: none; gap: 1px; }
@@ -413,7 +419,7 @@
       .algo-title { font-size: 22px; line-height: 1.04; }
       .algo-question { font-size: 13px; line-height: 1.2; }
       .hud-meta { align-items: stretch; max-width: none; gap: 3px; }
-      .formula-pill { padding: 3px 8px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+      .formula-pill { padding: 3px 8px; font-size: 13px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.22; }
       .nums-pill { justify-content: flex-start; text-align: left; padding: 2px 8px; font-size: 13px; gap: 1px 8px; line-height: 1.22; }
       .hud-bottom { gap: 3px; }
       .caption-bar { flex-direction: column; gap: 1px; }
@@ -1207,36 +1213,11 @@
       return { x: view.cx + rx * s, y: view.cy - ry * s, z: cz, s: s };
     }
 
-    function fitCamToBox(c, boxPts, targetFillW, targetFillH, minDist, maxDist, xCompOverride) {
-      var dist = c.dist || 10.0;
-      var cosY = Math.cos(c.yaw), sinY = Math.sin(c.yaw);
-      var cosP = Math.cos(c.pitch), sinP = Math.sin(c.pitch);
-      var xs = (xCompOverride !== undefined) ? xCompOverride : view.xCompress;
-      var ys = view.yStretch;
-      for (var it = 0; it < 6; it++) {
-        var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        for (var i = 0; i < boxPts.length; i++) {
-          var p = boxPts[i];
-          var dx = (p[0] - c.tx) * xs, dy = (p[1] - c.ty) * ys, dz = p[2] - c.tz;
-          var rx = dx * cosY - dz * sinY, rz = dx * sinY + dz * cosY;
-          var ry = dy * cosP - rz * sinP, cz = dy * sinP + rz * cosP + dist;
-          if (cz < 1.2) cz = 1.2;
-          var s = cam.fov / cz, sx = view.cx + rx * s, sy = view.cy - ry * s;
-          if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
-          if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
-        }
-        var bw = Math.max(20, maxX - minX), bh = Math.max(20, maxY - minY);
-        var worst = Math.max(bw / Math.max(60, targetFillW), bh / Math.max(60, targetFillH));
-        dist = clamp(dist * (0.30 + 0.70 * worst), minDist, maxDist);
-      }
-      return dist;
-    }
-
-    var drawQueue = [], labelQueue = [], frameLabels = [], frameOrbs = new Array(40);
+    var drawQueue = [], labelQueue = [], frameLabels = [], frameTicks = [], frameOrbs = new Array(40);
     var sceneBox = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
 
     function clearQueues() {
-      drawQueue.length = 0; labelQueue.length = 0; frameLabels.length = 0;
+      drawQueue.length = 0; labelQueue.length = 0; frameLabels.length = 0; frameTicks.length = 0;
       sceneBox.minX = Infinity; sceneBox.minY = Infinity;
       sceneBox.maxX = -Infinity; sceneBox.maxY = -Infinity;
     }
@@ -1427,6 +1408,7 @@
       if (chIdx === 5) return lerp(0.70, 1.0, smooth5(prog(lt, 0.0, 3.2)));
       if (chIdx === 6) return 1.0;
       if (chIdx === 7) return lerp(1.0, 0.70, smooth5(prog(lt, 0.0, 3.2)));
+      if (chIdx === 8) return lerp(0.70, 1.0, smooth5(prog(lt, 0.0, 3.2)));
       return 0.70;
     }
 
@@ -1463,13 +1445,13 @@
           var ox = tempToWX(TREE_S1.threshold) * 1.06, nx = tempToWX(sCut) * 1.06;
           pts.push([ox, 0.02, -1.8], [ox, 2.88, 2.0], [nx, 0.02, -1.8], [nx, 2.88, 2.0]);
         }
-        if (lt >= 6.0) {
+        // Reserve all 7 tree positions early (lt >= 4.0) so camera pulls out before T1 spawns on phone!
+        if (lt >= 4.0) {
           for (var ti = 0; ti < NUM_TREES; ti++) {
-            var grow = smooth5(prog(lt, 6.0 + ti * 0.48, 7.6 + ti * 0.48));
-            if (grow < 0.05) continue;
+            var grow = lt >= 6.0 ? smooth5(prog(lt, 6.0 + ti * 0.48, 7.6 + ti * 0.48)) : 0.4;
             var ang = lerp(-1.12, 1.12, ti / (NUM_TREES - 1));
             var tx = Math.sin(ang) * 4.15, tz = -Math.cos(ang) * 1.80 - 0.65;
-            pts.push([tx, 0, tz], [tx, 2.12 * grow, tz]);
+            pts.push([tx - 0.46, 0, tz], [tx + 0.46, 0, tz], [tx, 2.12 * grow, tz]);
           }
         }
         if (lt >= 12.2) pts.push([-0.72, 1.87, 0.25], [0.72, 3.09, 0.25]);
@@ -1493,7 +1475,7 @@
         pts.push([txToWX(0) * 0.90, 0.03, cyToWZ(0) * 0.72 + 1.15], [txToWX(1) * 0.90, 0.03, cyToWZ(1) * 0.72 + 1.15]);
       } else {
         // Next-word: actual context blocks + all 15 word towers at current training progress!
-        pts.push([-4.32, 0, 1.23], [-2.78, 0.66, 1.87], [2.78, 0, 1.23], [4.32, 0.66, 1.87]);
+        pts.push([-4.52, 0, 1.73], [-2.98, 0.66, 2.37], [2.98, 0, 1.73], [4.52, 0.66, 2.37]);
         var uTr = smooth5(prog(lt, 2.5, 11.0));
         var nIdx = clamp(Math.floor(uTr * (NW_HISTORY.length - 1)), 0, NW_HISTORY.length - 1);
         var ctxIdx = lt < 15.6 ? 0 : (lt < 19.8 ? 1 : 2);
@@ -1671,7 +1653,7 @@
 
       if (chIdx === 7) {
         c.yaw = lerp(0.20, -0.18, smooth5(lt / CH_DUR)) + orbit * 0.45;
-        c.pitch = view.isPhone ? 0.48 : 0.42;
+        c.pitch = view.isPhone ? 0.58 : 0.56;
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
           wx = txToWX(d.tx) * 0.90; wz = cyToWZ(d.cy) * 0.72 + 1.15;
@@ -1778,9 +1760,11 @@
           var bw = Math.max(20, sMaxX - sMinX), bh = Math.max(20, sMaxY - sMinY);
           // Target fill coverage in the tighter axis (slightly tighter for k-NN 120..123s mid-morph)
           var fitScale = Math.max(bw / Math.max(60, kTargetW), bh / Math.max(60, kTargetH));
-          // Also ensure every orb stays strictly inside [limL, limR] x [limT, limB] (>= 10px margin)
-          var overL = oMinL < limL ? (view.cx - oMinL) / Math.max(1, view.cx - limL) : 0;
-          var overR = oMaxR > limR ? (oMaxR - view.cx) / Math.max(1, limR - view.cx) : 0;
+          // Also ensure every orb (and Forest tree nodes) stays strictly inside [limL, limR] x [limT, limB]
+          var checkAllX = (chIdx === 3);
+          var cMinL = checkAllX ? sMinX : oMinL, cMaxR = checkAllX ? sMaxX : oMaxR;
+          var overL = cMinL < limL ? (view.cx - cMinL) / Math.max(1, view.cx - limL) : 0;
+          var overR = cMaxR > limR ? (cMaxR - view.cx) / Math.max(1, limR - view.cx) : 0;
           var overT = oMinT < limT ? (view.camCy - oMinT) / Math.max(1, view.camCy - limT) : 0;
           var overB = oMaxB > limB ? (oMaxB - view.camCy) / Math.max(1, limB - view.camCy) : 0;
           var worst = Math.max(fitScale, overL, overR, overT, overB);
@@ -1913,15 +1897,21 @@
 
     function drawAxisTicksLinear(pal) {
       var temps = [14, 20, 26, 32, 36];
+      var fs = view.isPhone ? 13 : 11;
       ctx.save();
-      ctx.font = '600 ' + (view.isPhone ? 13 : 11) + 'px ' + cachedMonoFont;
+      ctx.font = '600 ' + fs + 'px ' + cachedMonoFont;
       ctx.fillStyle = rgbStr(pal.slate, 0.95);
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       for (var i = 0; i < temps.length; i++) {
         var tx = tempToWX(temps[i]), p = project(tx, 0.02, 0.18);
         ctx.beginPath(); ctx.moveTo(p.x, p.y - 4); ctx.lineTo(p.x, p.y + 4);
         ctx.strokeStyle = rgbStr(pal.slate, 0.7); ctx.lineWidth = 1.2; ctx.stroke();
-        if (!view.isPhone || i % 2 === 0) ctx.fillText(temps[i] + '°', p.x, p.y + 6);
+        if (!view.isPhone || i % 2 === 0) {
+          var tLbl = temps[i] + '°';
+          var tw = Math.ceil(ctx.measureText(tLbl).width);
+          ctx.fillText(tLbl, p.x, p.y + 6);
+          frameTicks.push({ text: tLbl, x: p.x - tw * 0.5 - 2, y: p.y + 5, w: tw + 4, h: fs + 3 });
+        }
       }
       ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
       var cups = [0, 40, 80, 120];
@@ -1929,7 +1919,12 @@
         var py = project(-4.2, cupsToWY(cups[j]), 0);
         ctx.beginPath(); ctx.moveTo(py.x - 4, py.y); ctx.lineTo(py.x + 4, py.y);
         ctx.strokeStyle = rgbStr(pal.slate, 0.7); ctx.lineWidth = 1.2; ctx.stroke();
-        if (!view.isPhone || j % 2 === 1 || j === 0) ctx.fillText(String(cups[j]), py.x - 7, py.y);
+        if (!view.isPhone || j % 2 === 1 || j === 0) {
+          var cLbl = String(cups[j]);
+          var cw = Math.ceil(ctx.measureText(cLbl).width);
+          ctx.fillText(cLbl, py.x - 7, py.y);
+          frameTicks.push({ text: cLbl, x: py.x - cw - 9, y: py.y - fs * 0.5 - 1, w: cw + 4, h: fs + 2 });
+        }
       }
       ctx.restore();
     }
@@ -1952,8 +1947,8 @@
         pushThickBeam(-4.2, 0.04, 0, 4.2, 0.04, 0, 0.03, pal.slate, 0.7, null, true);
         pushThickBeam(-4.2, 0.04, 0, -4.2, 3.95, 0, 0.03, pal.slate, 0.7, null, true);
         drawAxisTicksLinear(pal);
-        var axR = project(4.25, 0.04, 0); pushLabel('Temp (°C)', axR.x, axR.y + 22, { priority: 2, noLeader: true });
-        var axT = project(-4.2, 4.02, 0); pushLabel('Cups sold', axT.x + 12, axT.y - 18, { priority: 2, noLeader: true });
+        var axR = project(4.25, 0.04, 0); pushLabel('Temp (°C)', axR.x, axR.y + 34, { priority: 2, noLeader: true });
+        var axT = project(-4.2, 4.02, 0); pushLabel('Cups sold', axT.x + 12, axT.y - 30, { priority: 2, noLeader: true });
 
         // TRUE pixel-aspect translucent squares (no distortion on phone, no fake minimum!)
         if (uErr > 0.04) {
@@ -2017,7 +2012,7 @@
         var uStock = smooth5(prog(lt, 0.0, 1.4)) * (1 - smooth5(prog(lt, 5.2, 6.4)));
         var uLinFail = smooth5(prog(lt, 6.0, 7.4)) * (1 - smooth5(prog(lt, 11.6, 12.6)));
         var uBend = smooth5(prog(lt, 12.0, 17.2));
-        var uCut = smooth5(prog(lt, 17.0, 18.6));
+        var uCut = smooth5(prog(lt, 15.8, 17.2));
 
         if (uStock > 0.04) {
           var sy = cupsToWY(STOCK);
@@ -2066,14 +2061,20 @@
         if (uCut > 0.04) {
           var cx = tempToWX(LOG_CUT_T), y50 = probToWY(0.5);
           pushQuad(project(cx, 0.02, -1.2), project(cx, 0.02, 1.2), project(cx, probToWY(1.06), 1.2), project(cx, probToWY(1.06), -1.2),
-            rgbStr(pal.violet, 0.22 * uCut), rgbStr(pal.violet, 0.90 * uCut), 1.8, 0, true);
+            rgbStr(pal.violet, 0.30 * uCut), rgbStr(pal.violet, 0.96 * uCut), 2.4, 0, true);
+          pushLine(project(cx, 0.02, 1.2), project(cx, probToWY(1.06), 1.2), rgbStr(pal.white, 0.72 * uCut), 2.0);
+          pushLine(project(cx, probToWY(1.06), -1.2), project(cx, probToWY(1.06), 1.2), rgbStr(pal.white, 0.65 * uCut), 1.8);
           var cross = pushDiamond(cx, y50, 0, 0.22, pal.violet, uCut, 'violet', true);
-          pushLabel('50% cut: ' + LOG_CUT_T.toFixed(1) + '°C', cross.x - 36, cross.y - 42, { color: rgbStr(pal.violet), border: rgbStr(pal.violet, 0.88), priority: 3 });
+          if (uCut >= 0.35) {
+            pushLabel('50% cut: ' + LOG_CUT_T.toFixed(1) + '°C', cross.x - 36, cross.y - 42, { color: rgbStr(pal.violet), border: rgbStr(pal.violet, 0.88), priority: 3 });
+          }
 
           var pX = tempToWX(LOG_PROBE_T), pY = probToWY(LOG_PROBE_P);
           var hit = pushDiamond(pX, pY, 0.22, 0.22, pal.amber, uCut, 'amber', true);
           pushLine(project(pX, 0.02, 0.22), project(pX, pY, 0.22), rgbStr(pal.amber, 0.90 * uCut), 2.3, [5, 4]);
-          pushLabel('29.5°C → ' + Math.round(LOG_PROBE_P * 100) + '%', hit.x + 56, hit.y + 20, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.85), priority: 3 });
+          if (uCut >= 0.35) {
+            pushLabel('29.5°C → ' + Math.round(LOG_PROBE_P * 100) + '%', hit.x + 56, hit.y + 20, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.85), priority: 3 });
+          }
         }
 
         if (lt < 6.0) {
@@ -2147,16 +2148,28 @@
         } else {
           activeNums.html = 'cut 1: <strong>' + TREE_S1.threshold.toFixed(1) + '°C</strong> · cut 2: <strong>weekend</strong> · Gini <strong>' + TREE_WEIGHTED_GINI.toFixed(3) + '</strong> · miss <strong>' + TREE_MISTAKES + '/40</strong>';
         }
+        // Highlight Decision Tree mistake rings ON TOP of translucent walls (so d20 pops as clearly as d40!)
+        if (lt >= 17.2) {
+          for (i = 0; i < 40; i++) {
+            var de = DAYS[i];
+            if (treePredictFull(de) !== de.soldOut) {
+              var zE = (de.weekend ? 1.25 : -1.25) + ((i % 3) - 1) * 0.24;
+              var pe = project(tempToWX(de.temp), 0.20, zE);
+              var re = clamp(0.20 * pe.s, view.isPhone ? 4.8 : 5.5, view.isPhone ? 12.5 : 16.5) + 4.5;
+              drawQueue.push({ type: 'ringtop', z: -999, x: pe.x, y: pe.y, r: re, color: rgbStr(pal.coral, 1) });
+            }
+          }
+        }
         activeNums.caption = lt < 5.5
           ? 'Gold rings mark weekends. Slide a wall to separate Yes from No.'
-          : lt < 11.5
-            ? 'Gini measures mix (0 = pure, 0.5 = half). Best cut: ' + TREE_S1.threshold.toFixed(1) + '°C.'
-            : lt < 17.5
-              ? 'Raise a second wall on the warm side to check weekends.'
+          : lt < 10.6
+            ? 'Gini measures mix (0 pure, 0.5 mixed). Hunting cleanest cut.'
+            : lt < 17.2
+              ? 'Best cut ' + TREE_S1.threshold.toFixed(1) + '°C; raise a second wall to split warm weekends.'
               : 'Three clear rooms, only ' + TREE_MISTAKES + ' mistakes out of 40 days (red rings).';
         activeNums.legend = [
           { type: 'ring', color: rgbStr(pal.amber), label: 'Weekend' },
-          { type: 'ring', color: rgbStr(pal.coral), label: 'Mistake (2/40)' },
+          { type: 'ring', color: rgbStr(pal.coral), label: lt >= 17.2 ? ('Mistake (' + TREE_MISTAKES + '/40)') : 'Mistake' },
           { type: 'box', color: rgbStr(pal.amber), label: 'Temp wall' },
           { type: 'box', color: rgbStr(pal.teal), label: 'Weekend wall' }
         ];
@@ -2236,15 +2249,16 @@
           }
 
           var baseLbl = project(tx, 0.0, tz);
-          var tag = view.isPhone ? ('T' + (i + 1) + (fired > 0.1 ? (v ? ':Y' : ':N') : '')) : ('T' + (i + 1) + (fired > 0.1 ? (v ? ' Yes' : ' No') : ''));
-          if (fired > 0.1 || uGrove > 0.72) {
+          var landed = fired >= 0.95;
+          var tag = view.isPhone ? ('T' + (i + 1) + (landed ? (v ? ':Y' : ':N') : '')) : ('T' + (i + 1) + (landed ? (v ? ' Yes' : ' No') : ''));
+          if (landed || uGrove > 0.72) {
             pushLabel(tag, baseLbl.x, baseLbl.y + (view.isPhone ? (i % 2 === 0 ? 18 : 40) : 20), {
-              color: rgbStr(treeCol), border: rgbStr(treeCol, 0.75), priority: v ? 2 : 1, noLeader: !view.isPhone
+              color: rgbStr(landed ? winCol : pal.violet), border: rgbStr(landed ? winCol : pal.violet, 0.75), priority: v ? 2 : 1, noLeader: !view.isPhone
             });
           }
 
           // Bright high-arcing vote comet (distinct dashed trail — never looks like a broken branch!)
-          if (fired > 0.0 && fired < 1.0) {
+          if (fired > 0.0 && fired < 0.95) {
             var uF = easeIO(fired), arcX = lerp(tx, tallyX, uF), arcZ = lerp(tz, tallyZ, uF);
             var arcY = lerp(topY + 0.18, tallyY + 0.45, uF) + Math.sin(uF * Math.PI) * 1.1;
             var trailU = Math.max(0, uF - 0.18);
@@ -2253,7 +2267,7 @@
             pushLine(project(trX, trY, trZ), project(arcX, arcY, arcZ), rgbStr(winCol, 0.95), 3.0, [5, 4]);
             pushOrb(arcX, arcY, arcZ, 0.16, pal.white, 1, v ? 'teal' : 'coral', rgbStr(winCol, 1), false);
           }
-          if (fired >= 0.99) { if (v) yesSoFar++; else noSoFar++; }
+          if (landed) { if (v) yesSoFar++; else noSoFar++; }
         }
 
         // Clearly labelled dual-bar tally scoreboard!
@@ -2309,6 +2323,8 @@
         pushThickBeam(-4.2, 0.04, 0, 4.2, 0.04, 0, 0.03, pal.slate, 0.65, null, true);
         pushThickBeam(-4.2, 0.04, 0, -4.2, 3.95, 0, 0.03, pal.slate, 0.65, null, true);
         drawAxisTicksLinear(pal);
+        var axRb = project(4.25, 0.04, 0); pushLabel('Temp (°C)', axRb.x, axRb.y + 34, { priority: 2, noLeader: true });
+        var axTb = project(-4.2, 4.02, 0); pushLabel('Cups sold', axTb.x + 12, axTb.y - 30, { priority: 2, noLeader: true });
         var baseY = cupsToWY(GB_BASE);
         pushLine(project(-4.2, baseY, 0), project(4.2, baseY, 0), rgbStr(pal.white, 0.72), 2.0, [7, 5], 0, true);
         var blP = project(-3.8, baseY, 0); pushLabel('Mean 61.5 cups', blP.x + 28, blP.y - 20, { color: rgbStr(pal.white), border: rgbStr(pal.slate, 0.8), priority: 2 });
@@ -2350,7 +2366,7 @@
 
         activeNums.html = 'round <strong>' + rShow + '/' + GB_MAX_ROUNDS + '</strong> · SSE (total miss²) <strong>' + Math.round(sseNow).toLocaleString() + '</strong> · start <strong>' + Math.round(GB_ROUNDS[0].sse).toLocaleString() + '</strong>';
         activeNums.caption = lt < 5.5
-          ? 'Start at mean 61.5 cups (SSE 32,412). Measure every leftover miss.'
+          ? 'Mean 61.5 cups starts at SSE 32,412 (vs 40-cup start 50,902).'
           : lt < 12.0
             ? 'Each round fits a tiny 2-step stump, adding half its correction.'
             : lt < 18.0
@@ -2375,9 +2391,10 @@
         var cAx = project(-W_SQ * 0.56, 0.04, 0); pushLabel('Cloud (0–1)', cAx.x - 18, cAx.y, { priority: 2, noLeader: true });
 
         if (uStar > 0.04) {
-          pushLine(project(sx, 0.02, sz), project(sx, 0.72 * uStar, sz), rgbStr(pal.amber, 0.80 * uStar), 3.0);
-          var stP = pushDiamond(sx, 0.72 * uStar + 0.14, sz, 0.24, pal.amber, uStar, 'amber', true);
-          pushLabel('26.5°C, 45% · K=' + kVal + ' → ' + knn.yes + 'Y/' + knn.no + 'N (' + knn.predLabel + ')', stP.x, stP.y - 36, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.88), priority: 3 });
+          pushLine(project(sx, 0.02, sz), project(sx, 1.05 * uStar, sz), rgbStr(pal.amber, 0.88 * uStar), 3.2);
+          var stP = pushDiamond(sx, 1.05 * uStar + 0.16, sz, 0.25, pal.amber, uStar, 'amber', true);
+          drawQueue.push({ type: 'ringtop', z: -998, x: stP.x, y: stP.y, r: clamp(0.25 * stP.s, 9, 18), color: rgbStr(pal.white, 0.92 * uStar) });
+          pushLabel('26.5°C, 45% · K=' + kVal + ' → ' + knn.yes + 'Y/' + knn.no + 'N (' + knn.predLabel + ')', stP.x, stP.y - 38, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.88), priority: 3 });
         }
 
         if (uRing > 0.04) {
@@ -2527,11 +2544,22 @@
         var rlP = project((hx0 + hx1) * 0.5, 0.05, hz0);
         pushLabel('hot+clear flipped to No', rlP.x, rlP.y + 22, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.82), priority: 2 });
 
+        // Ring misclassified orbs cleanly when trained so viewer can count miss X/40!
+        if (uNet > 0.7) {
+          for (i = 0; i < 40; i++) {
+            var dn = DAYS[i], pn = nnForward(snap.params, dn.tx, dn.cy).p;
+            if ((pn >= 0.5 ? 1 : 0) !== dn.nnLabel) {
+              var pm = project(txToWX(dn.tx) * 0.90, 0.16, cyToWZ(dn.cy) * 0.72 + 1.15);
+              var rm = clamp((dn.nnFlipped ? 0.19 : 0.155) * pm.s, view.isPhone ? 4.8 : 5.5, view.isPhone ? 12.5 : 16.5) + 4.5;
+              drawQueue.push({ type: 'ringtop', z: -999, x: pm.x, y: pm.y, r: rm, color: rgbStr(pal.amber, 1) });
+            }
+          }
+        }
         activeNums.html = 'step <strong>' + snap.step + '/' + NN_TOTAL_STEPS + '</strong> · loss (error) <strong>' + snap.loss.toFixed(3) + '</strong> · miss <strong>' + snap.mistakes + '/40</strong> · mid-band <strong>' + Math.round(prMid * 100) + '%</strong> · hot+clear <strong>' + Math.round(prHot * 100) + '%</strong>';
         activeNums.caption = lt < 6.0
           ? 'New test rule: flip hot+clear days to No — a curve is needed.'
           : lt < 12.0
-            ? 'Three hidden neurons combine two inputs into a curved floor boundary.'
+            ? 'H1–H3 each learn one bend, combining into a curved floor line.'
             : lt < 18.0
               ? 'Gradient descent nudges weights to shrink loss (error) over 2,800 steps.'
               : 'Trained net bends around hot+clear (' + Math.round(NN_HOT_P * 100) + '%) vs mid-band days (' + Math.round(NN_PROBE_P * 100) + '%).';
@@ -2554,26 +2582,35 @@
         var probs = nwProbsAt(nSnap, ctxPair[0], ctxPair[1]);
         var topI = argmax(probs);
 
-        // Context blocks pushed wide & forward so NO winning tower can ever cover them!
-        pushBox(-3.55, 0, 0.66, 1.55, 1.55, 0.64, pal.violet, 0.92, { glow: 'violet', reflect: true, topMul: 1.38 });
-        pushBox(3.55, 0, 0.66, 1.55, 1.55, 0.64, pal.amber, 0.92, { glow: 'amber', reflect: true, topMul: 1.38 });
-        var c1P = project(-3.55, 0.72, 1.55), c2P = project(3.55, 0.72, 1.55);
+        // Context blocks pushed wide & forward so NO winning tower covers them on desktop OR phone!
+        pushBox(-3.75, 0, 0.66, 2.05, 1.55, 0.64, pal.violet, 0.92, { glow: 'violet', reflect: true, topMul: 1.38 });
+        pushBox(3.75, 0, 0.66, 2.05, 1.55, 0.64, pal.amber, 0.92, { glow: 'amber', reflect: true, topMul: 1.38 });
+        var c1P = project(-3.75, 0.72, 2.05), c2P = project(3.75, 0.72, 2.05);
         pushLabel('p₂: "' + ctxPair[0] + '"', c1P.x, c1P.y - 24, { color: rgbStr(pal.violet), border: rgbStr(pal.violet, 0.88), priority: 3 });
         pushLabel('p₁: "' + ctxPair[1] + '"', c2P.x, c2P.y - 24, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.88), priority: 3 });
 
-        // Show matching diary line clearly on floor apron!
-        var matchingLine = ctxIdx === 0 ? 'Diary: "hot day sell cold cups" (1 of 8 lines)'
+        // Show diary context lines clearly on floor apron!
+        var matchingLine = lt < 6.0 ? 'Diary (3/8): "hot day sell cold cups" · "cool day close early" · "sun day buy more lemons"'
+          : ctxIdx === 0 ? 'Diary: "hot day sell cold cups" (1 of 8 lines)'
           : ctxIdx === 1 ? 'Diary: "hot day sell cold cups" → after "day sell"'
           : 'Diary: "hot day sell cold cups" → after "sell cold"';
-        var dApron = project(0, 0.04, 1.85);
+        if (view.isPhone && lt < 6.0) matchingLine = 'Diary: "hot day sell cold cups" (+7 lines)';
+        var dApron = project(0, 0.04, 2.25);
         pushLabel(matchingLine, dApron.x, dApron.y + 18, { color: rgbStr(pal.white), border: rgbStr(pal.slate, 0.72), priority: 2, noLeader: true });
 
         var ranked = [];
         for (i = 0; i < V; i++) ranked.push({ i: i, p: probs[i] });
         ranked.sort(function (a, b) { return b.p - a.p; });
         var rotY = Math.sin(lt * 0.22) * 0.08;
-        var restSum = 0;
-        for (i = 3; i < ranked.length; i++) restSum += ranked[i].p;
+        // Exact 1-decimal rounding guaranteed to sum to 100.0%!
+        var r1 = function (x) { return Math.round(x * 10) / 10; };
+        var pTop1 = r1(probs[ranked[0].i] * 100);
+        var pRun1 = r1(probs[ranked[1].i] * 100);
+        var pRun2 = r1(probs[ranked[2].i] * 100);
+        var showRun1 = (nSnap.step > 0 && !view.isPhone && probs[ranked[1].i] >= 0.008);
+        var showRun2 = (nSnap.step > 0 && !view.isPhone && probs[ranked[2].i] >= 0.008);
+        var shownSum = pTop1 + (showRun1 ? pRun1 : 0) + (showRun2 ? pRun2 : 0);
+        var pRest = Math.max(0, r1(100 - shownSum));
 
         for (i = 0; i < V; i++) {
           var frac = i / (V - 1), ang = lerp(-1.12, 1.12, frac) + rotY, rad = 4.2;
@@ -2585,31 +2622,38 @@
           if (nSnap.step === 0 && i === 7) {
             var wp0 = project(wx, h + 0.22, wz);
             pushLabel('15 words tied ~7% each', wp0.x, wp0.y - 24, { color: rgbStr(pal.white), border: rgbStr(pal.violet, 0.75), priority: 3 });
+          } else if (nSnap.step === 0 && isTop) {
+            var wps = project(wx, h + 0.16, wz);
+            pushLabel(VOCAB[i] + ' ~7%', wps.x, wps.y - 16, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.75), priority: 2 });
           } else if (nSnap.step > 0 && isTop) {
             var wp = project(wx, h + 0.22, wz);
-            pushLabel(VOCAB[i] + ' ' + Math.round(probs[i] * 100) + '%', wp.x, wp.y - 24, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.92), priority: 3 });
-          } else if (nSnap.step > 0 && !view.isPhone && (i === ranked[1].i || i === ranked[2].i) && probs[i] >= 0.008) {
-            var wpr = project(wx, h + 0.18, wz);
-            pushLabel(VOCAB[i] + ' ' + (probs[i] * 100).toFixed(probs[i] < 0.02 ? 1 : 0) + '%', wpr.x, wpr.y - 18, { color: rgbStr(pal.white), border: rgbStr(pal.slate, 0.6), priority: 1 });
+            pushLabel(VOCAB[i] + ' ' + pTop1.toFixed(1) + '%', wp.x, wp.y - 24, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.92), priority: 3 });
+          } else if (showRun1 && i === ranked[1].i) {
+            var wpr1 = project(wx, h + 0.18, wz);
+            pushLabel(VOCAB[i] + ' ' + pRun1.toFixed(1) + '%', wpr1.x, wpr1.y - 18, { color: rgbStr(pal.white), border: rgbStr(pal.slate, 0.6), priority: 1 });
+          } else if (showRun2 && i === ranked[2].i) {
+            var wpr2 = project(wx, h + 0.18, wz);
+            pushLabel(VOCAB[i] + ' ' + pRun2.toFixed(1) + '%', wpr2.x, wpr2.y - 18, { color: rgbStr(pal.white), border: rgbStr(pal.slate, 0.6), priority: 1 });
           }
 
           if (isTop && nSnap.step > 0) {
             var pPulse = (lt * 0.9) % 1;
-            pushThickBeam(-3.55, 0.66, 1.55, wx, h * 0.82, wz, 0.055, pal.violet, 0.76, 'violet');
-            pushThickBeam(3.55, 0.66, 1.55, wx, h * 0.82, wz, 0.055, pal.amber, 0.76, 'amber');
-            pushOrb(lerp(-3.55, wx, pPulse), lerp(0.66, h * 0.82, pPulse), lerp(1.55, wz, pPulse), 0.13, pal.violet, 1, 'violet');
-            pushOrb(lerp(3.55, wx, pPulse), lerp(0.66, h * 0.82, pPulse), lerp(1.55, wz, pPulse), 0.13, pal.amber, 1, 'amber');
+            pushThickBeam(-3.75, 0.66, 2.05, wx, h * 0.82, wz, 0.055, pal.violet, 0.76, 'violet');
+            pushThickBeam(3.75, 0.66, 2.05, wx, h * 0.82, wz, 0.055, pal.amber, 0.76, 'amber');
+            pushOrb(lerp(-3.75, wx, pPulse), lerp(0.66, h * 0.82, pPulse), lerp(2.05, wz, pPulse), 0.13, pal.violet, 1, 'violet');
+            pushOrb(lerp(3.75, wx, pPulse), lerp(0.66, h * 0.82, pPulse), lerp(2.05, wz, pPulse), 0.13, pal.amber, 1, 'amber');
           }
         }
 
-        // Summarize remaining 12 words so nothing feels unexplained!
-        if (nSnap.step > 0 && !view.isPhone) {
+        // Summarize remaining words so displayed shares ALWAYS sum to exactly 100.0%!
+        if (nSnap.step > 0) {
+          var restCount = V - 1 - (showRun1 ? 1 : 0) - (showRun2 ? 1 : 0);
           var restP = project(0, 0.35, -2.55);
-          pushLabel('other 12 words: ' + (restSum * 100).toFixed(1) + '%', restP.x, restP.y - 12, { color: rgbStr(pal.slate), border: rgbStr(pal.slate, 0.55), priority: 1, noLeader: true });
+          pushLabel('other ' + restCount + ' words: ' + pRest.toFixed(1) + '%', restP.x, restP.y - 12, { color: rgbStr(pal.slate), border: rgbStr(pal.slate, 0.55), priority: 1, noLeader: true });
         }
 
         var pSum = 0; for (i = 0; i < V; i++) pSum += probs[i];
-        activeNums.html = 'step <strong>' + nSnap.step + '/' + NW_TOTAL_STEPS + '</strong> · loss (error) <strong>' + nSnap.loss.toFixed(2) + '</strong> · top <strong>"' + VOCAB[topI] + '" ' + Math.round(probs[topI] * 100) + '%</strong> · sum <strong>' + Math.round(pSum * 100) + '%</strong>';
+        activeNums.html = 'step <strong>' + nSnap.step + '/' + NW_TOTAL_STEPS + '</strong> · loss (error) <strong>' + nSnap.loss.toFixed(2) + '</strong> · top <strong>"' + VOCAB[topI] + '" ' + pTop1.toFixed(1) + '%</strong> · sum <strong>' + (pSum * 100).toFixed(1) + '%</strong>';
         activeNums.caption = lt < 6.0
           ? 'Switch to the 8-line stall diary: 15 words, all tied ~7%.'
           : lt < 11.5
@@ -2677,6 +2721,11 @@
               if (orb && boxHitsCircle(cand, orb.x, orb.y, orb.r + 3)) { hit = true; break; }
             }
           }
+          if (!hit) {
+            for (var tk = 0; tk < frameTicks.length; tk++) {
+              if (boxesOverlap(cand, frameTicks[tk], 3)) { hit = true; break; }
+            }
+          }
           if (!hit) { placed = cand; break; }
         }
         if (!placed) continue;
@@ -2711,7 +2760,12 @@
       var shadeSprite = pal.isDark ? ORB_SHADE_DARK : ORB_SHADE_LIGHT;
       for (var i = 0; i < drawQueue.length; i++) {
         var it = drawQueue[i];
-        if (it.type === 'puddle') {
+        if (it.type === 'ringtop') {
+          ctx.save(); ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
+          ctx.strokeStyle = it.color; ctx.lineWidth = 2.4; ctx.stroke();
+          ctx.restore();
+        } else if (it.type === 'puddle') {
           ctx.globalAlpha = clamp(it.alpha, 0, 1);
           ctx.beginPath(); ctx.ellipse(it.x, it.y, it.rx, it.ry, 0, 0, Math.PI * 2);
           ctx.fillStyle = rgbStr(it.rgb); ctx.fill();
@@ -2976,7 +3030,7 @@
       lastStateNumbers = {
         chapter: ch.id, chapterName: ch.name, caption: activeNums.caption,
         theme: currentTheme,
-        labels: frameLabels.slice(), orbs: frameOrbs.slice(),
+        labels: frameLabels.slice(), ticks: frameTicks.slice(), orbs: frameOrbs.slice(),
         sceneBounds: {
           minX: Number(cMinX.toFixed(1)), minY: Number(cMinY.toFixed(1)),
           maxX: Number(cMaxX.toFixed(1)), maxY: Number(cMaxY.toFixed(1)),

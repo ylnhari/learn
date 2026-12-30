@@ -492,6 +492,7 @@ CHECK_HUD_JS = """
   }
   const st = window.mlTest.state();
   const labels = st.labels || [];
+  const ticks = st.ticks || [];
   const orbs = st.orbs || [];
   for (let i = 0; i < labels.length; i++) {
     const a = labels[i];
@@ -505,6 +506,12 @@ CHECK_HUD_JS = """
         issues.push(`label overlap: "${a.text}" vs "${b.text}"`);
       }
     }
+    for (let tk = 0; tk < ticks.length; tk++) {
+      const b = ticks[tk];
+      if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) {
+        issues.push(`label overlaps axis tick "${b.text}": "${a.text}"`);
+      }
+    }
     for (let oi = 0; oi < orbs.length; oi++) {
       const o = orbs[oi];
       const nx = Math.max(a.x, Math.min(o.x, a.x + a.w));
@@ -513,6 +520,19 @@ CHECK_HUD_JS = """
       if (dx * dx + dy * dy < o.r * o.r) {
         issues.push(`label covers orb ${o.id}: "${a.text}"`);
         break;
+      }
+    }
+  }
+  const fp = document.getElementById('formula-pill');
+  if (fp && fp.scrollWidth > fp.clientWidth + 1) {
+    issues.push(`formula-pill truncated: scrollWidth=${fp.scrollWidth} > clientWidth=${fp.clientWidth}`);
+  }
+  if (isPhone) {
+    const navS = document.querySelector('.site-bar .site-nav-scroll');
+    const thBtn = document.querySelector('.site-bar .site-theme');
+    if (navS && thBtn) {
+      if (navS.getBoundingClientRect().right > thBtn.getBoundingClientRect().left + 1) {
+        issues.push(`site-bar nav overlaps theme button at phone width`);
       }
     }
   }
@@ -757,6 +777,64 @@ def run_checks() -> int:
                         if fst["sceneBounds"]["maxPct"] < 0.60:
                             errors.append(f"forest coverage < 60% at lt={flt}: {fst['sceneBounds']}")
 
+                    # Audit2 P1/P2 checks:
+                    # 1. Decision Tree no spoiler caption / legend count while sweeping
+                    dt7 = pill_at("tree", 7.0)
+                    dt7_leg = page.evaluate("() => document.getElementById('legend-row').textContent || ''")
+                    if "26.4" in (dt7["st"]["caption"] or ""):
+                        errors.append(f"tree spoiler caption at lt=7.0: {dt7['st']['caption']!r}")
+                    if "2/40" in dt7_leg:
+                        errors.append(f"tree spoiler legend (2/40) while sweeping at lt=7.0: {dt7_leg!r}")
+
+                    # 2. Logistic 50% cut label does not precede wall (lt=15.0)
+                    lg15 = pill_at("logistic", 15.0)["st"]
+                    if any("50% cut:" in lb["text"] for lb in lg15["labels"]):
+                        errors.append("logistic 50% cut label appears before cut wall")
+
+                    # 3. Random Forest visible T# Yes/No badge count matches live tally at lt=14.5
+                    rf14 = pill_at("forest", 14.5)
+                    rf_lbls = [lb["text"] for lb in rf14["st"]["labels"]]
+                    vis_y = sum(1 for s in rf_lbls if s.startswith("T") and s.endswith(" Yes"))
+                    vis_n = sum(1 for s in rf_lbls if s.startswith("T") and s.endswith(" No"))
+                    if f"{vis_y} Yes / {vis_n} No" not in rf14["pill"]:
+                        errors.append(f"forest badge/tally mismatch at lt=14.5: badges={vis_y}Y/{vis_n}N pill={rf14['pill']!r}")
+
+                    # 4. Boosting has Temp & Cups axis pills
+                    gb18 = pill_at("boosting", 18.0)["st"]
+                    gb_texts = {lb["text"] for lb in gb18["labels"]}
+                    if "Temp (°C)" not in gb_texts or "Cups sold" not in gb_texts:
+                        errors.append(f"boosting missing axis pills: {sorted(gb_texts)}")
+
+                    # 5. Next-Word displayed rounded percentage labels sum to 100.0%
+                    import re
+                    nw21 = pill_at("nextword", 21.5)["st"]
+                    pct_vals = []
+                    for lb in nw21["labels"]:
+                        m = re.search(r"([0-9]+\.[0-9]+)%", lb["text"])
+                        if m:
+                            pct_vals.append(float(m.group(1)))
+                    if not pct_vals or abs(sum(pct_vals) - 100.0) > 0.15:
+                        errors.append(f"nextword displayed pct labels do not sum to 100.0%: {pct_vals} (sum={sum(pct_vals):.2f})")
+
+                    # 6. Title entrance sweep stays inside header zone at lt=0.6s
+                    page.evaluate("(t) => window.mlTest.seek(t)", 24.6)
+                    title_ok = page.evaluate("""() => {
+                      const t = document.getElementById('algo-title').getBoundingClientRect();
+                      const h = document.getElementById('hud-top').getBoundingClientRect();
+                      return { tBot: t.bottom, hBot: h.bottom };
+                    }""")
+                    if title_ok["tBot"] > title_ok["hBot"] + 16:
+                        errors.append(f"sweeping title enters stage at lt=0.6s: title.bottom={title_ok['tBot']:.1f} hudTop.bottom={title_ok['hBot']:.1f}")
+
+                # Phone Random Forest growing trees must stay inside horizontal viewport
+                if vw == 390 and not reduced:
+                    ft0 = next(c["t0"] for c in chs if c["id"] == "forest")
+                    for flt in (6.5, 7.0, 8.0, 9.0):
+                        page.evaluate("(t) => window.mlTest.seek(t)", ft0 + flt)
+                        fsb = page.evaluate("() => window.mlTest.state().sceneBounds")
+                        if fsb["minX"] < 6 or fsb["maxX"] > vw - 6:
+                            errors.append(f"[390x844 forest @ lt={flt}] growing tree clipped: [{fsb['minX']}, {fsb['maxX']}]")
+
                     # Caption pacing check: <= 2.55 w/s and final caption held >= 3.0s
                     cap_issues = page.evaluate("""() => {
                       const out = [];
@@ -869,6 +947,10 @@ def run_checks() -> int:
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+    html_text = (ROOT / PAGE_REL).read_text(encoding="utf-8")
+    if "fitCamToBox" in html_text:
+        errors.append("dead helper fitCamToBox still present in journey.html")
 
     if errors:
         print(f"FAIL ({len(errors)} issues):")
