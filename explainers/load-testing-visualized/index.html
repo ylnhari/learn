@@ -68,7 +68,7 @@ h2{font:700 26px/1.15 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:
 .svgbox svg{min-width:640px;max-height:none}
 .e2cfg{display:inline-flex;align-items:center;gap:6px}.e2cfg>.mono{font-size:11.5px;color:var(--muted)}.e2cfg .seg .btn{font-size:12px;padding:3px 8px}
 .backbtn{position:fixed;right:18px;bottom:18px;z-index:50;font:600 12px var(--f-mono,monospace);padding:6px 12px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.15)}a.xref{color:var(--accent);text-decoration:underline dotted;text-underline-offset:3px}
-.spd{display:inline-flex;align-items:center;gap:2px;font:500 11px var(--f-mono,monospace);color:var(--muted)}.spd button{font:600 11px var(--f-mono,monospace);padding:2px 5px;border-radius:6px;border:1px solid var(--surface-2);background:transparent;color:var(--muted);cursor:pointer}.spd button[aria-pressed=true]{background:var(--accent);color:var(--on-fill);border-color:var(--accent)}
+.spd{display:inline-flex;align-items:center;gap:2px;font:500 11px var(--f-mono,monospace);color:var(--muted)}.spd button{font:600 11px var(--f-mono,monospace);padding:2px 5px;border-radius:6px;border:1px solid var(--surface-2);background:transparent;color:var(--muted);cursor:pointer}.spd button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--surface-2);padding:3px;border-radius:10px}
 .btn{font:500 13.5px var(--f-body);padding:6px 12px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink);cursor:pointer}
@@ -132,7 +132,7 @@ table.sum td.no{color:var(--bad);font-weight:600}
 @media (min-width:1280px){
   section.split .svgbox svg{min-width:0}
   section.split table.sum{min-width:0}
-  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px);max-height:calc(100vh - var(--site-bar-h, 0px) - 32px);overflow:auto}
+  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px)}
   section.split>.col-fig{min-width:0}
   section.split>.col-fig>.fig:first-child{margin-top:0}
   section.split .col-text .note{margin-top:14px}
@@ -658,7 +658,7 @@ function gamma(rng,k){if(k<1){return gamma(rng,k+1)*Math.pow(rng(),1/k);}const d
     const col=mode==='closed'?'var(--g0)':'var(--accent)';
     d.forEach(([t,v])=>C(svg,X(t),ly(v),v>100?3.6:2.2,`fill:${col};opacity:${v>100?.95:.55}`));
     if(mode==='closed'){const big=d.find(([,v])=>v>500);if(big){T(svg,X(big[0])+10,ly(big[1])+4,'one sample for the whole stall',{style:'font-size:12px;font-weight:700;fill:var(--bad)'});}}
-    else{T(svg,X(ST1)+8,ly(700),'every request in the stall waited',{style:'font-size:12px;font-weight:700;fill:var(--bad)'});}
+    else{T(svg,X(ST1)+8,ly(1000)-12,'every request in the stall waited',{style:'font-size:12px;font-weight:700;fill:var(--bad)'});}
     const lat=d.map(x=>x[1]),inStall=d.filter(x=>{const t=x.length>2?x[2]:x[0];return t>=ST0&&t<ST1;}).length;
     stats($('#co-stats'),[{v:lat.length,l:'requests measured'},{v:inStall,l:mode==='closed'?'sent during the stall':'meant to be sent during the stall',c:mode==='closed'?'warn':''},{v:ms(pct(lat,.5)),l:'p50'},{v:ms(pct(lat,.99)),l:'p99',c:pct(lat,.99)>100?'warn':'good'},{v:ms(Math.max(...lat)),l:'max'}]);
     const slow=lat.filter(v=>v>100).length;
@@ -785,7 +785,7 @@ function gamma(rng,k){if(k<1){return gamma(rng,k+1)*Math.pow(rng(),1/k);}const d
       R(svg,x0+.47*(x1-x0),Y(.95),.13*(x1-x0),Y(.3)-Y(.95),'fill:url(#hatchBad);opacity:.4');T(svg,x0+.47*(x1-x0),Y(.99),'2–5× spike: load > capacity',{style:'font-size:11.5px;fill:var(--bad);font-weight:700'});}
     if(mode==='soak'){pts.push([0,.55],[1,.55]);for(let h=1;h<=4;h++){const x=x0+h/4.2*(x1-x0);L(svg,x,y0+20,x,y1,'stroke:var(--line)');T(svg,x,y1+16,h+' h',{'text-anchor':'middle',style:'font-size:11px;fill:var(--muted)'});}
       const xt=x0+1/4.2*(x1-x0);L(svg,xt,y0,xt,y1,'stroke:var(--accent);stroke-width:1.5;stroke-dasharray:4 3');T(svg,xt+6,y0+12,'token/cert expiry + refresh',{style:'font-size:11.5px;fill:var(--accent);font-weight:700'});
-      T(svg,x0+8,Y(.62),'flat Poisson load at 50–70% of R_sla',{style:'font-size:12px;font-weight:700'});xlab='hours →';}
+      T(svg,xt+10,Y(.46),'flat Poisson load at 50–70% of R_sla',{style:'font-size:12px;font-weight:700'});xlab='hours →';}
     if(mode==='payload'){const B=[['min',.08],['p50',.16],['p95',.42],['max',.86]];B.forEach(([l,v],i)=>{const bx=x0+40+i*165;R(svg,bx,Y(v),110,Y(0)-Y(v),'fill:var(--g1)',{rx:5,style:'fill:var(--g1);'+A(i*.06)});T(svg,bx+55,y1+16,l+' size',{'text-anchor':'middle',style:'font-size:12px;font-weight:700'});});
       T(svg,x0+40+3*165+55,Y(.86)-8,'also: memory, batch padding',{'text-anchor':'middle',style:'font-size:11px;fill:var(--muted)'});xlab='';}
     if(pts.length){let d='';pts.forEach(([x,v],i)=>{d+=(i?'L':'M')+(x0+x*(x1-x0)).toFixed(1)+','+Y(v).toFixed(1);});P(svg,d+`L${x1},${y1}L${x0},${y1}Z`,'fill:var(--accent);opacity:.15');P(svg,d,'fill:none;stroke:var(--accent);stroke-width:2.8');}
@@ -921,7 +921,7 @@ function gamma(rng,k){if(k<1){return gamma(rng,k+1)*Math.pow(rng(),1/k);}const d
       T(svg,10,178,'PODS B, C',{class:'lbl'});R(svg,X(0),188,X(killed)-X(0),22,'fill:var(--g3)',{rx:4});R(svg,X(killed),188,X(60)-X(killed),22,'fill:var(--bad)',{rx:4});T(svg,X(killed)+6,203,'take A\'s load → probes fail',{style:'font-size:11.5px;font-weight:800;fill:#fff'});
       T(svg,x0,236,'A pod that was only busy was killed, and the load it',{style:'font-size:12.5px;font-weight:700'});T(svg,x0,254,'shed knocks over the rest: a cascade.',{style:'font-size:12.5px;font-weight:700'});}
     else{T(svg,x0-8,140,'health thread',{'text-anchor':'end',style:'font-size:12px;font-weight:700'});R(svg,X(0),128,X(60)-X(0),20,'fill:var(--g3);opacity:.5',{rx:4});T(svg,X(1),142,'separate thread answers in < 1 ms, whatever the worker is doing',{style:'font-size:11.5px;font-weight:700'});
-      T(svg,x0-8,190,'readiness',{'text-anchor':'end',style:'font-size:12px;font-weight:700'});R(svg,X(20),178,X(45)-X(20),20,'fill:var(--g1);opacity:.7',{rx:4});T(svg,X(20)+6,192,'queue too deep → not ready: traffic goes elsewhere, pod kept',{style:'font-size:11.5px;font-weight:700'});
+      T(svg,x0-8,190,'readiness',{'text-anchor':'end',style:'font-size:12px;font-weight:700'});R(svg,X(20),178,X(45)-X(20),20,'fill:var(--g1);opacity:.7',{rx:4});T(svg,X(20)+6,192,'not ready: traffic goes elsewhere',{style:'font-size:11.5px;font-weight:700'});
       T(svg,x0,240,'The pod stays alive, sheds new traffic while saturated, and recovers on its own.',{style:'font-size:12.5px;font-weight:700'});}
     $('#pb-note').innerHTML=sep?'Liveness answers "is the process stuck?", not "is it busy?". Busy is readiness\'s job: it removes the pod from load balancing without restarting it.':'Defaults: probe every 10 s, 1 s timeout, 3 failures in a row → restart. With <span class="mono">/healthz</span> on the same single worker, 30 seconds of busy is enough to kill the pod.';}
   seg($('#pb-seg'),[{l:'Probe on the busy worker',v:'shared'},{l:'Separate health thread + readiness',v:'sep'}],mode,v=>{mode=v;render();});render();
@@ -1024,7 +1024,7 @@ function gamma(rng,k){if(k<1){return gamma(rng,k+1)*Math.pow(rng(),1/k);}const d
       T(svg,x1,y1+32,'offered load (share of capacity) →',{'text-anchor':'end',class:'lbl'});T(svg,10,y0-12,'GOODPUT (requests that succeed within their deadline)',{class:'lbl'});
       let a='',b='';for(let v=0;v<=2;v+=.02){const no=v<=1?v:Math.max(0,1-(v-1)*2.2),sh=Math.min(v,0.97);a+=(v?'L':'M')+X(v).toFixed(1)+','+Y(no).toFixed(1);b+=(v?'L':'M')+X(v).toFixed(1)+','+Y(sh).toFixed(1);}
       P(svg,b,'fill:none;stroke:var(--ok);stroke-width:3');P(svg,a,'fill:none;stroke:var(--bad);stroke-width:3');L(svg,X(1),y0,X(1),y1,'stroke:var(--muted);stroke-dasharray:4 3');
-      T(svg,X(1.05),Y(1.03),'load shedding: excess rejected fast',{style:'font-size:12px;font-weight:800;fill:var(--ok)'});T(svg,X(1.2),Y(.25),'unbounded queue: everything late',{style:'font-size:12px;font-weight:800;fill:var(--bad)'});
+      T(svg,X(1.05),Y(1.03),'load shedding: excess rejected fast',{style:'font-size:12px;font-weight:800;fill:var(--ok)'});T(svg,X(1.24),Y(.62),'unbounded queue: everything late',{style:'font-size:12px;font-weight:800;fill:var(--bad)'});
       $('#gr-note').innerHTML='Without shedding, every request queues; once queueing exceeds the callers\' timeouts, the server spends its capacity on requests nobody is waiting for, and goodput falls toward zero. Rejecting the excess immediately keeps goodput at capacity and gives clients a clear signal to back off. (Curves illustrative.)';return;}
     /* timeouts */T(svg,10,18,'TIMEOUTS MUST SHRINK INWARD',{class:'lbl'});
     const L4=[['browser / client',10,'var(--g3)'],['API gateway',8,'var(--accent)'],['service',5,'var(--g1)'],['database call',2,'var(--g0)']];

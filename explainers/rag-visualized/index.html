@@ -132,7 +132,7 @@ table.sum td.no{color:var(--bad);font-weight:600}
 @media (min-width:1280px){
   section.split .svgbox svg{min-width:0}
   section.split table.sum{min-width:0}
-  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px);max-height:calc(100vh - var(--site-bar-h, 0px) - 32px);overflow:auto}
+  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px)}
   section.split>.col-fig{min-width:0}
   section.split>.col-fig>.fig:first-child{margin-top:0}
   section.split .col-text .note{margin-top:14px}
@@ -185,7 +185,7 @@ svg text{font-variant-ligatures:none}
 .cv-w{border-bottom:4px solid var(--c);padding-bottom:1px}.cv-ov{background:repeating-linear-gradient(135deg,transparent 0 4px,color-mix(in srgb,var(--accent) 22%,transparent) 4px 8px)}
 .cv-tag{display:inline-block;font:800 11px var(--f-mono);color:var(--on-fill);padding:0 6px;border-radius:6px;margin-right:4px;line-height:1.6}
 
-pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0 0;overflow-x:auto;white-space:pre}
+pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0 0;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 :root{--t7-indigo:#5b3fc4;--t7-emerald:#0b6850;--t7-amber:#92400e;--t7-rose:#be123c;--t7-cyan:#0369a1}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}}
 :root[data-theme="dark"]{--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}
@@ -209,6 +209,9 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 .t7-callout b{color:var(--t7-rose)}
 .fig .stat.good b{color:var(--t7-emerald)}
 .fig .stat.warn b{color:var(--t7-rose)}
+@media (min-width:1280px) and (max-width:1439px){section.split{display:block}section.split>.col-fig>.fig:first-child{margin-top:14px}.col-text .cap{max-width:80ch}}
+@media (max-width:1279px){.note{line-height:1.5}}
+.controls{gap:10px 18px}
 </style>
 </head>
 <body>
@@ -258,7 +261,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <header class="top">
   <div class="top-in">
     <h1>RAG, Visualized</h1>
-    <p class="dek">Ask <em>"my laptop got wet, will you fix it"</em> and keyword search (BM25) misses the warranty section altogether—matching "laptop" in the returns policy (C1) instead—while vector embeddings rank Warranty (C5) #1. Watch that real support document get parsed, chunked, indexed in BM25 and an HNSW graph, fused with RRF, reranked, packed into a prompt, and evaluated—every score computed live. Companion to <a href="../llm-inference-visualized/">LLM Inference, Visualized</a>; system designs that use RAG live on the <a href="../../#system-design">System Design</a> page.</p>
+    <p class="dek">Ask <em>"my laptop got wet, will you fix it"</em> and keyword search (BM25) misses the warranty section altogether—matching "laptop" in the returns policy (C1) instead—while vector embeddings rank Warranty (C5) #1. Watch that real support document get parsed, chunked, indexed in BM25 and an HNSW graph, fused with RRF, reranked, packed into a prompt, and evaluated, with the BM25, vector and fusion scores computed live. Companion to <a href="../llm-inference-visualized/">LLM Inference, Visualized</a>; system designs that use RAG live on the <a href="../../#system-design">System Design</a> page.</p>
     <nav class="parts" aria-label="Parts">
       <a href="#pipeline"><span>PART I</span><b>The idea</b><small>Why retrieve at all, the offline and online pipelines, and getting clean text out of PDFs.</small></a>
       <a href="#chunking"><span>PART II</span><b>Indexing</b><small>Chunking, the inverted index, embeddings, what a stored record looks like, and the HNSW graph.</small></a>
@@ -793,7 +796,7 @@ function querySeg(el,cb){let qi=0;seg(el,QUERIES.map((Q,i)=>({l:'"'+Q.q+'"',v:i}
   const svg=$('#st-svg');let dim=1024,prec=4;
   function render(){const n=Math.round(Math.pow(10,+$('#st-n').value));$('#st-nv').textContent=fmtN(n);clear(svg);
     TX(svg,10,18,'ONE STORED RECORD (CHUNK C3)',10.5,'fill:var(--muted);letter-spacing:.04em');
-    const v=EMB.C3;const lines=[['id','"guide-v3#C3"'],['vector',`[${v.slice(0,4).map(x=>x.toFixed(3)).join(', ')}, … ${dim-4} more]  ${{4:'float32',2:'float16',1:'int8',0.125:'1-bit'}[prec]} × ${dim}`],['text','"The battery should last about 10 hours on a full charge. If …"'],['metadata','{ doc: "laptop-guide", section: "Battery", page: 4,'],['','  updated: "2026-11-02", allowed_groups: ["support"] }'],['sparse terms','battery×2, drain, fast, hour, charge, firmware, … (inverted index)']];
+    const v=EMB.C3;const lines=[['id','"guide-v3#C3"'],['vector',`[${v.slice(0,4).map(x=>x.toFixed(3)).join(', ')}, … ${dim-4} more]  ${{4:'float32',2:'float16',1:'int8',0.125:'1-bit'}[prec]} × ${dim}`],['text','"The battery should last about 10 hours on a full charge. If …"'],['metadata','{ doc: "laptop-guide", section: "Battery", page: 4,'],['','  updated: "2026-11-02", allowed_groups: ["support"] }'],['sparse terms','battery×2, drain, fast, hour, charg, firmwar, … (inverted index)']];
     lines.forEach(([k,val],i)=>{const y=32+i*24;R(svg,10,y,740,22,`fill:${i%2?'var(--surface)':'var(--surface-2)'}`,{rx:4});TX(svg,18,y+16,k,12,'font-weight:800;fill:var(--accent)');TX(svg,130,y+16,val,11.5,'font-family:var(--f-mono)');});
     const vb=n*dim*prec,gb=n*2*16*4,tb=n*1500;/* graph: ~2M links of 4 bytes, M=16; text ~1.5 KB */
     TX(svg,10,196,`INDEX SIZE FOR ${fmtN(n)} CHUNKS`,10.5,'fill:var(--muted);letter-spacing:.04em');
@@ -901,7 +904,7 @@ function querySeg(el,cb){let qi=0;seg(el,QUERIES.map((Q,i)=>({l:'"'+Q.q+'"',v:i}
         if(!cross){box(svg,x,38,150,52,'var(--g1)',['question','"battery drains fast"'],{fs:12.5,fs2:10.5,lh:19});box(svg,x+190,38,150,52,'var(--g2)',['chunk C3','indexed ahead of time'],{fs:12.5,fs2:10.5,lh:19});
           box(svg,x,120,150,40,'var(--surface-2)',['encoder'],{ink:true,fs:12.5});box(svg,x+190,120,150,40,'var(--surface-2)',['encoder'],{ink:true,fs:12.5});arrow(svg,x+75,92,x+75,118);arrow(svg,x+265,92,x+265,118);
           box(svg,x,190,150,36,'var(--g1)',['vector q'],{fs:12});box(svg,x+190,190,150,36,'var(--g2)',['vector c'],{fs:12});arrow(svg,x+75,162,x+75,188);arrow(svg,x+265,162,x+265,188);
-          box(svg,x+95,252,150,36,'var(--accent)',['cosine = 0.83'],{fs:12.5});arrow(svg,x+75,228,x+150,250);arrow(svg,x+265,228,x+190,250);}
+          box(svg,x+95,252,150,36,'var(--accent)',['cosine = 0.84'],{fs:12.5});arrow(svg,x+75,228,x+150,250);arrow(svg,x+265,228,x+190,250);}
         else{box(svg,x,38,340,52,'var(--g3)',['[question] [SEP] [chunk C3]','read together, attention across both'],{fs:12.5,fs2:10.5,lh:19});box(svg,x+60,120,220,40,'var(--surface-2)',['cross-encoder'],{ink:true,fs:12.5});arrow(svg,x+170,92,x+170,118);
           box(svg,x+95,190,150,36,'var(--accent)',['relevance 0.97'],{fs:12.5});arrow(svg,x+170,162,x+170,188);TX(svg,x,250,'Must run once per (question, chunk) pair',12,'font-weight:700');TX(svg,x,268,'at query time: nothing can be precomputed.',12,'fill:var(--muted)');}};
       half(10,'BI-ENCODER (first-stage retrieval)',false);half(400,'CROSS-ENCODER (reranker)',true);L(svg,385,30,385,300,'stroke:var(--line)');
@@ -1202,7 +1205,7 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
     const boxes=shapes.map(s=>{const cs=getComputedStyle(s),f=rgb(cs.fill);if(!f||f.a===0)return null;const own=parseFloat((s.getAttribute('style')||'').match(/(?:^|;)\s*opacity\s*:\s*([\d.]+)/)?.[1]??'1');const op=own*(+cs.fillOpacity||1)*f.a;if(op<0.3)return null;const r=s.getBoundingClientRect();if(r.width<4||r.height<4)return null;return {s,r,c:mix(f,page,Math.min(op,1))};});
     svg.querySelectorAll('text').forEach(t=>{if(t.dataset.of===undefined)t.dataset.of=t.style.fill||'';t.style.fill=t.dataset.of;const r=t.getBoundingClientRect();if(!r.width)return;const cx=r.left+r.width/2,cy=r.top+r.height/2;
       let bg=page;for(let i=boxes.length-1;i>=0;i--){const b=boxes[i];if(!b)continue;if(!(b.s.compareDocumentPosition(t)&Node.DOCUMENT_POSITION_FOLLOWING))continue;if(cx>=b.r.left&&cx<=b.r.right&&cy>=b.r.top&&cy<=b.r.bottom){let inside=true;try{const m=b.s.getScreenCTM();if(m&&b.s.isPointInFill){const q=new DOMPoint(cx,cy).matrixTransform(m.inverse());inside=b.s.isPointInFill(q);}}catch(e){}if(inside){bg=b.c;break;}}}
-      const tc=rgb(getComputedStyle(t).fill);if(!tc)return;const vb=svg.viewBox&&svg.viewBox.baseVal,sc=vb&&vb.width?sr.width/vb.width:1;const need=parseFloat(getComputedStyle(t).fontSize)*sc<14?4.5:3;if(cr(mix(tc,bg,tc.a),bg)>=need)return;
+      const tc=rgb(getComputedStyle(t).fill);if(!tc)return;const vb=svg.viewBox&&svg.viewBox.baseVal,sc=vb&&vb.width?sr.width/vb.width:1;const need=parseFloat(getComputedStyle(t).fontSize)*sc<20?4.5:3;if(cr(mix(tc,bg,tc.a),bg)>=need)return;
       const cands=[['var(--ink)',ink],['var(--on-fill)',onf],['#ffffff',{r:255,g:255,b:255}],['#16141f',{r:22,g:20,b:31}]];let best=null,bc=cr(mix(tc,bg,tc.a),bg);for(const [v,c] of cands){const x=cr(c,bg);if(x>bc+0.05){bc=x;best=v;}}if(best)t.style.fill=best;});}
   const pend=new Set();let raf=0;
   const queue=svg=>{pend.add(svg);if(!raf)raf=requestAnimationFrame(()=>{raf=0;const a=[...pend];pend.clear();a.forEach(fix);});};

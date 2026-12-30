@@ -132,7 +132,7 @@ table.sum td.no{color:var(--bad);font-weight:600}
 @media (min-width:1280px){
   section.split .svgbox svg{min-width:0}
   section.split table.sum{min-width:0}
-  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px);max-height:calc(100vh - var(--site-bar-h, 0px) - 32px);overflow:auto}
+  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px)}
   section.split>.col-fig{min-width:0}
   section.split>.col-fig>.fig:first-child{margin-top:0}
   section.split .col-text .note{margin-top:14px}
@@ -225,6 +225,9 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 .t7-gpu-legend span{display:inline-flex;align-items:center;gap:5px}
 .t7-gpu-legend i{width:11px;height:11px;border-radius:3px;display:inline-block;border:1.5px solid currentColor}
 @media (max-width:520px){.t7-node-row{grid-template-columns:1fr;gap:4px}.t7-gpu{font-size:10px;padding:5px 0}}
+@media (min-width:1280px) and (max-width:1439px){section.split{display:block}section.split>.col-fig>.fig:first-child{margin-top:14px}.col-text .cap{max-width:80ch}}
+@media (max-width:1279px){.note{line-height:1.5}}
+.controls{gap:10px 18px}
 </style>
 </head>
 <body>
@@ -516,7 +519,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
 <section id="frameworks">
   <div class="sh"><span class="n">12</span><h2>Frameworks: which one for which job</h2></div>
   <ul class="cap">
-    <li><b>Fine-tuning on one node:</b> Hugging Face <b>TRL</b> (trainers for <a class="gl" href="#g-sft">SFT</a>, <a class="gl" href="#g-dpo">DPO</a>, <a class="gl" href="#g-rm">reward models</a>, <a class="gl" href="#g-grpo">GRPO</a> and more), and wrappers built on it or alongside it: <b>Axolotl</b> and <b>LLaMA-Factory</b> (config-file driven), <b>Unsloth</b> (fast single-GPU <a class="gl" href="#g-lora">LoRA</a>/QLoRA, including continued pretraining).</li>
+    <li><b>Fine-tuning on one node:</b> Hugging Face <b>TRL</b> (trainers for <a class="gl" href="#g-sft">SFT</a>, <a class="gl" href="#g-dpo">DPO</a>, <a class="gl" href="#g-rm">reward models</a>, <a class="gl" href="#g-grpo">GRPO</a> and more), and wrappers built on it or alongside it: <b>Axolotl</b> and <b>LLaMA-Factory</b> (config-file driven), <b>Unsloth</b> (fast <a class="gl" href="#g-lora">LoRA</a>/QLoRA, best known for single-GPU work and now also multi-GPU, including continued pretraining).</li>
     <li><b>Scaling out:</b> PyTorch <b><a class="gl" href="#g-zero">FSDP</a></b> or <b>DeepSpeed ZeRO</b> underneath, often via Hugging Face Accelerate.</li>
     <li><b>Pretraining at scale:</b> <b>Megatron-LM / NeMo</b> (NVIDIA; tensor, pipeline, context and expert parallelism), <b>torchtitan</b> (PyTorch-native reference).</li>
     <li><b>RL at scale:</b> <b>verl</b>, <b>OpenRLHF</b> and similar: they pair a training engine with a fast inference engine (vLLM, SGLang) for generating rollouts, usually coordinated with Ray.</li>
@@ -562,7 +565,7 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
   <div class="sh"><span class="n">15</span><h2>Watching a run: loss, learning rate, gradient norm</h2></div>
   <ul class="cap">
     <li>The <b>learning rate</b> usually warms up linearly from 0 over the first few hundred to few thousand steps, then decays (cosine, or held constant and dropped at the end). Too high and the <a class="gl" href="#g-loss">loss</a> spikes or diverges; too low and it learns slowly.</li>
-    <li><b>Gradient norm</b> (the size of the update) is the early-warning signal: it climbs before a loss spike. <b>Gradient clipping</b> (cap the norm, often at 1.0) prevents single bad batches from wrecking the run.</li>
+    <li><b>Gradient norm</b> (the overall size of the gradients) is the early-warning signal: it climbs before a loss spike. <b>Gradient clipping</b> (cap the norm, often at 1.0) prevents single bad batches from wrecking the run.</li>
     <li>For fine-tuning, watch a <b>validation loss</b> on held-out data: when it rises while training loss keeps falling, the model is memorising (overfitting); stop or use the earlier checkpoint.</li>
     <li>Also watch throughput (tokens per second, MFU), GPU memory, and data-loader wait time: a sudden throughput drop often means one slow node.</li>
   </ul>
@@ -846,7 +849,7 @@ const fmtT=h=>h<1/60?Math.round(h*3600)+' s':h<1?Math.round(h*60)+' min':h<48?h.
       const ph=[['pol','Prompt in → policy samples an answer.'],['rm','Reward model scores the answer: r = 7.2'],['ref','Reference gives its token probabilities; KL penalty = β × log(π/π_ref), subtracted from the reward.'],['val','Value model predicts the expected reward at each token; advantage = actual − predicted.'],['pol','PPO update: raise the probability of tokens with positive advantage, clipped so no step moves too far.']];
       Object.entries(N).forEach(([k,[x,y,n,s,c]])=>{const on=ph[step][0]===k;R(svg,x,y,200,80,`fill:${c};${c.includes('surface')?'stroke:var(--line);stroke-width:1.5':''};${on?'stroke:var(--ink);stroke-width:3':''}`,{rx:10});TM(svg,x+100,y+36,n,15,`font-weight:800;${c.includes('surface')?'':ON}`);TM(svg,x+100,y+56,s,11.5,c.includes('surface')?'fill:var(--muted)':ON);});
       arrow(svg,242,100,298,100,'var(--accent)');TM(svg,270,92,'answer',10.5,'fill:var(--accent)');arrow(svg,140,142,140,228,'var(--muted)',1);TM(svg,182,190,'KL',11,'font-weight:800;fill:var(--muted)');arrow(svg,400,142,400,228,'var(--muted)',1);TM(svg,432,190,'reward',11,'fill:var(--muted)');
-      P(svg,'M300,270 C200,330 120,330 90,144','stroke:var(--ok);stroke-width:2;fill:none;stroke-dasharray:5 4');TM(svg,180,330,'advantage → PPO update',11,'font-weight:700;fill:var(--ok)');
+      P(svg,'M400,310 L400,322 L20,322 L20,100 L37,100','stroke:var(--ok);stroke-width:2;fill:none;stroke-dasharray:5 4;marker-end:url(#arr)');TM(svg,210,338,'advantage → PPO update',11,'font-weight:700;fill:var(--ok)');
       const bx=540;TX(svg,bx,70,'STEP '+(step+1)+' OF 5',10.5,'fill:var(--muted);letter-spacing:.06em');
       const words=ph[step][1].split(' ');let line='',y=94;words.forEach(w=>{if((line+' '+w).length>28){TX(svg,bx,y,line.trim(),12.5);y+=20;line='';}line+=' '+w;});TX(svg,bx,y,line.trim(),12.5);
       TX(svg,bx,250,'MEMORY',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,272,'4 models (2 trained),',12.5,'font-weight:700');TX(svg,bx,293,'plus generation each step',12.5,'font-weight:700');
@@ -1221,7 +1224,7 @@ torchrun --nnodes=${n} --nproc-per-node=${g} \\
 (function(){
   const svg=$('#fw-svg');let sel=1;
   const COLS=['Pretraining','Mid-training','SFT','Preference','RL'];
-  const FW=[['Unsloth',1,4,'1 GPU','Fast single-GPU LoRA / QLoRA fine-tuning with custom kernels; continued pretraining, SFT, DPO and GRPO. Best when you have one GPU and want the most out of it.'],
+  const FW=[['Unsloth',1,4,'1 GPU → 1 node','Fast LoRA / QLoRA fine-tuning with custom kernels; continued pretraining, SFT, DPO and GRPO. Best known for getting the most out of one GPU; newer versions also run on several (DDP, FSDP2).'],
     ['Hugging Face TRL',2,4,'1 node → multi-node','Trainers for SFT, reward modelling, DPO and many variants, GRPO, RLOO and (experimental) PPO; uses vLLM for fast generation in online methods. Runs on Accelerate, so DDP, DeepSpeed ZeRO and FSDP are config switches.'],
     ['Axolotl',1,4,'1 node → multi-node','YAML-config fine-tuning on top of the Hugging Face stack: continued pretraining, SFT, preference methods and GRPO, with FSDP or DeepSpeed underneath.'],
     ['LLaMA-Factory',1,4,'1 node → multi-node','Config- or web-UI-driven fine-tuning of many model families: pretraining-style, SFT, reward model, PPO, DPO, KTO, ORPO.'],
@@ -1302,7 +1305,7 @@ torchrun --nnodes=${n} --nproc-per-node=${g} \\
     TX(svg,bx,190,'YOUNG\'S OPTIMUM √(2·c·MTBF)',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,216,opt>=60?(opt/60).toFixed(1)+' h':Math.round(opt)+' min',17,'font-weight:800;fill:var(--ok)');
     TX(svg,bx,248,'YOUR INTERVAL LOSES',10.5,'fill:var(--muted);letter-spacing:.06em');TX(svg,bx,274,(waste(I)*100).toFixed(1)+'% of GPU time',17,`font-weight:800;fill:${waste(I)>waste(opt)*1.5?'var(--bad)':'var(--ink)'}`);
     TX(svg,10,310,'Failure rate from Llama 3: 419 unexpected interruptions, 54 days, 16,384 GPUs',11,'fill:var(--muted)');TX(svg,10,329,'≈ one per 50,700 GPU-hours. Restart time assumed 10 min.',11,'fill:var(--muted)');
-    $('#fa-note').innerHTML=glink(`At 16,384 GPUs the model predicts a failure every ~3 hours, matching what Meta reported. Halve the save time with asynchronous checkpointing and the optimal interval shrinks by √2 and the loss falls with it. Young's formula is a first-order approximation; it assumes failures are random and saving blocks training.`);
+    $('#fa-note').innerHTML=glink(`At 16,384 GPUs the model predicts a failure every ~3 hours, matching what Meta reported. Halve the save time with asynchronous checkpointing and the optimal interval shrinks by √2 and the wasted time falls with it. Young's formula is a first-order approximation; it assumes failures are random and saving blocks training.`);
     stats($('#fa-stats'),[{v:fmtT(M/60),l:'mean time between failures'},{v:1440/M<0.1?(1440/M).toFixed(3):(1440/M).toFixed(1),l:'failures per day'},{v:opt>=60?(opt/60).toFixed(1)+' h':Math.round(opt)+' min',l:'best interval'},{v:(waste(opt)*100).toFixed(1)+'%',l:'time lost at best interval'}]);}
   ['#fa-g','#fa-c','#fa-i'].forEach(q=>$(q).addEventListener('input',render));render();
 })();
@@ -1320,12 +1323,12 @@ torchrun --nnodes=${n} --nproc-per-node=${g} \\
       if(m==='spike'){const s=Math.max(0,1-Math.abs(t-.6)/.03);g+=Math.max(0,(t-.45)/.15)*1.3*(t<.62?1:Math.max(0,1-(t-.62)/.06))+s*3;L+=s*2.2+(t>.6&&t<.7?(.7-t)*6:0);}
       if(m==='lrhigh'&&t>.25){const k=(t-.25)/.75;L+=k*k*6+Math.sin(t*90)*k*.8;g+=k*k*10+Math.abs(Math.sin(t*70))*k*2;}
       ln.push(L);vl.push(m==='overfit'?2+3.2*Math.exp(-t*7)+Math.max(0,t-.4)*2.4+(r()-.5)*.06:L+.08+(r()-.5)*.05);gn.push(g);}
-    const panel=(y,h,arr,mx,col,label,arr2,col2)=>{R(svg,60,y,660,h,'fill:var(--surface-2)',{rx:6});TX(svg,10,y+16,label,10.5,'font-weight:800;fill:var(--muted)');
+    const panel=(y,h,arr,mx,col,label,arr2,col2)=>{R(svg,60,y,660,h,'fill:var(--surface-2)',{rx:6});TX(svg,0,y+16,label,10.5,'font-weight:800;fill:var(--muted)');
       const ly=v=>y+h-4-Math.min(v,mx)/mx*(h-10);let d='';arr.forEach((v,i)=>d+=(i?'L':'M')+xs(i)+','+ly(v));P(svg,d,`stroke:${col};stroke-width:2.2;fill:none`);
       if(arr2){let d2='';arr2.forEach((v,i)=>d2+=(i?'L':'M')+xs(i)+','+ly(v));P(svg,d2,`stroke:${col2};stroke-width:2.2;fill:none;stroke-dasharray:6 4`);}};
     panel(14,120,ln,8,'var(--accent)','loss',m==='overfit'||m==='healthy'?vl:null,'var(--g3)');panel(144,70,lr,m==='lrhigh'?2.6:1.1,'var(--g1)','LR');panel(224,90,gn,m==='lrhigh'?12:5,'var(--g2)','grad norm');
     if(m==='spike'||m==='lrhigh'){const cl=224+90-4-1/(m==='lrhigh'?12:5)*80;L(svg,60,cl,720,cl,'stroke:var(--bad);stroke-dasharray:4 3');TX(svg,66,cl-4,'clip at 1.0',10,'fill:var(--bad)');}
-    if(m==='overfit'||m==='healthy'){L(svg,560,24,584,24,'stroke:var(--accent);stroke-width:2.5');TX(svg,590,28,'train',11);L(svg,630,24,654,24,'stroke:var(--g3);stroke-width:2.5;stroke-dasharray:6 4');TX(svg,660,28,'validation',11);}
+    if(m==='overfit'||m==='healthy'){L(svg,540,28,564,28,'stroke:var(--accent);stroke-width:2.5');TX(svg,570,32,'train',11);L(svg,610,28,634,28,'stroke:var(--g3);stroke-width:2.5;stroke-dasharray:6 4');TX(svg,640,32,'validation',11);}
     TM(svg,390,334,'training steps → (illustrative curves)',11,'fill:var(--muted)');
     $('#mo-note').innerHTML=glink(NOTE[m]);}
   seg($('#mo-seg'),[{l:'Healthy',v:'healthy'},{l:'Loss spike',v:'spike'},{l:'Overfitting',v:'overfit'},{l:'LR too high',v:'lrhigh'}],m,v=>{m=v;render();});render();
@@ -1386,7 +1389,7 @@ document.querySelectorAll('main section').forEach(sec=>{if(!sec.querySelector(':
     const boxes=shapes.map(s=>{const cs=getComputedStyle(s),f=rgb(cs.fill);if(!f||f.a===0)return null;const own=parseFloat((s.getAttribute('style')||'').match(/(?:^|;)\s*opacity\s*:\s*([\d.]+)/)?.[1]??'1');const op=own*(+cs.fillOpacity||1)*f.a;if(op<0.3)return null;const r=s.getBoundingClientRect();if(r.width<4||r.height<4)return null;return {s,r,c:mix(f,page,Math.min(op,1))};});
     svg.querySelectorAll('text').forEach(t=>{if(t.dataset.of===undefined)t.dataset.of=t.style.fill||'';t.style.fill=t.dataset.of;const r=t.getBoundingClientRect();if(!r.width)return;const cx=r.left+r.width/2,cy=r.top+r.height/2;
       let bg=page;for(let i=boxes.length-1;i>=0;i--){const b=boxes[i];if(!b)continue;if(!(b.s.compareDocumentPosition(t)&Node.DOCUMENT_POSITION_FOLLOWING))continue;if(cx>=b.r.left&&cx<=b.r.right&&cy>=b.r.top&&cy<=b.r.bottom){let inside=true;try{const m=b.s.getScreenCTM();if(m&&b.s.isPointInFill){const q=new DOMPoint(cx,cy).matrixTransform(m.inverse());inside=b.s.isPointInFill(q);}}catch(e){}if(inside){bg=b.c;break;}}}
-      const tc=rgb(getComputedStyle(t).fill);if(!tc)return;const vb=svg.viewBox&&svg.viewBox.baseVal,sc=vb&&vb.width?sr.width/vb.width:1;const need=parseFloat(getComputedStyle(t).fontSize)*sc<14?4.5:3;if(cr(mix(tc,bg,tc.a),bg)>=need)return;
+      const tc=rgb(getComputedStyle(t).fill);if(!tc)return;const vb=svg.viewBox&&svg.viewBox.baseVal,sc=vb&&vb.width?sr.width/vb.width:1;const need=parseFloat(getComputedStyle(t).fontSize)*sc<20?4.5:3;if(cr(mix(tc,bg,tc.a),bg)>=need)return;
       const cands=[['var(--ink)',ink],['var(--on-fill)',onf],['#ffffff',{r:255,g:255,b:255}],['#16141f',{r:22,g:20,b:31}]];let best=null,bc=cr(mix(tc,bg,tc.a),bg);for(const [v,c] of cands){const x=cr(c,bg);if(x>bc+0.05){bc=x;best=v;}}if(best)t.style.fill=best;});}
   const pend=new Set();let raf=0;
   const queue=svg=>{pend.add(svg);if(!raf)raf=requestAnimationFrame(()=>{raf=0;const a=[...pend];pend.clear();a.forEach(fix);});};

@@ -52,7 +52,7 @@ a:hover{color:var(--p)}
 .lb.a{color:var(--a)} .lb.b{color:var(--b)} .lb.c{color:var(--c)} .lb.p{color:var(--p)}
 .lb.ax{background:none;border:none;box-shadow:none;font-family:var(--mono);font-size:15px;color:var(--muted)}
 .lb.op{background:none;border:none;box-shadow:none;font-size:34px;font-weight:300;color:var(--muted)}
-.lb.num{background:none;border:none;box-shadow:none;padding:0;font-family:var(--mono);font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);transition:opacity .25s}
+.lb.num{background:none;border:none;box-shadow:none;padding:0;font-family:var(--mono);font-size:13px;font-weight:700;color:#141824;text-shadow:0 1px 1px rgba(255,255,255,.35);transition:opacity .25s}
 .lb.small{font-size:11.5px;font-weight:600}
 
 .card{position:absolute;left:22px;bottom:22px;z-index:4;width:min(430px,calc(100% - 44px));max-height:calc(100% - 96px);overflow:auto;background:var(--card);
@@ -98,6 +98,7 @@ footer{width:100%;max-width:var(--site-max-w, none);margin:0 auto;padding:0 var(
   .canvaswrap{position:relative;flex:1 1 0;min-height:220px;height:auto;overflow:hidden;
     background:radial-gradient(120% 90% at 50% 38%,var(--bg0) 0%,var(--bg0) 35%,var(--bg1) 100%)}
   .card{position:relative;left:auto;bottom:auto;width:auto;flex:0 1 auto;max-height:58%;overflow:auto;margin:-14px 10px 10px;border-radius:16px}
+  .card{display:flex;flex-direction:column}#st-body{order:1}.card .nav{margin:0 0 12px;padding:0 0 12px;border-top:none;border-bottom:1px solid var(--line)}
   .hint{top:auto;bottom:22px;right:12px;font-size:11px}
   .top{padding:12px 14px}.top h1{display:none}
   .wrap{grid-template-columns:1fr;padding:32px var(--site-gutter, clamp(14px, 2.5vw, 40px)) 40px}
@@ -623,7 +624,7 @@ function makeWorld(canvas){
   label('×','op',()=>W(flatC.A.clone().lerp(flatC.B,.5)),()=>st()===0&&state.fold<.1);
   label('=','op',()=>W(flatC.B.clone().lerp(flatC.C,.5)),()=>st()===0&&state.fold<.1);
   label('i →','ax',()=>W(V(half,-.35,-S*1.7)),()=>st()>=1&&st()<=3&&state.fold>.9);
-  label('j →','ax',()=>W(V(-S*1.7,-.35,half)),()=>st()>=1&&st()<=3&&state.fold>.9);
+  label('← j','ax',()=>W(V(-S*1.7,-.35,half)),()=>st()>=1&&st()<=3&&state.fold>.9);
   label('k ↓','ax',()=>W(V(-S*1.1,yOf(0)+.9,-S*1.1)),()=>st()>=1&&st()<=3&&state.fold>.9);
   label('k is added away','small p',()=>W(V(pick.i*S,yOf(N-1)-S*0.5,pick.j*S)).add(V(1.6,0,1.6)),()=>st()===2);
   // numbers on tiles: flat in step 1; the involved ones in step 3
@@ -673,7 +674,7 @@ function makeWorld(canvas){
       {pos:V(12.5,11.5,15.5),look:V(-.5,2.8,0)},
       {pos:V(19,17,23),look:V(-.5,4.2,0)},
       {pos:V(17.4,16.2,22.5),look:V(2.6,6.2,2.6)},
-      {pos:V(12.5,10.5,15),look:V(-.4,3.6,0)},
+      {pos:V(15,12.4,18),look:V(-.4,3.3,0)},
     ][step];
     const off=S3.pos.clone().sub(S3.look);
     if(asp<1)off.multiplyScalar(Math.min(1.8,0.98/asp));                // tall screens: step back
@@ -941,7 +942,7 @@ function go(s,fromHash){
   cur=(s+STEPS.length)%STEPS.length;playT=0;
   if(world)world.setStep(cur);
   ui.refresh();
-  if(!fromHash)history.replaceState(null,'',`#step-${cur+1}`);
+  if(!fromHash)try{history.replaceState(null,'',`#step-${cur+1}`);}catch(e){}
 }
 STEPS.forEach((_,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',`Step ${i+1}: ${STEPS[i].title}`);b.onclick=()=>{stopPlay();go(i);};$('#dots').appendChild(b);});
 $('#prev').onclick=()=>{stopPlay();go(cur-1);};

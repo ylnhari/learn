@@ -16,7 +16,7 @@
   --bg:#f6f5f9; --surface:#ffffff; --surface-2:#efedf5; --ink:#1c1a2b; --muted:#66637d; --line:#e2dfeb;
   --accent:#6a4fd0; --accent-soft:#ece6ff; --on-accent:#ffffff; --on-fill:#1c1a2b;
   --g0:#ffaa9c; --g1:#ffd073; --g2:#f5a3d6; --g3:#86dbbf;
-  --ok:#1f7d52; --bad:#c9302c; --warn:#b45309; --warn-fill:#f59e0b; --idle:#d9d6e3;
+  --ok:#1a6e47; --bad:#c9302c; --warn:#a34a07; --warn-fill:#f59e0b; --idle:#d9d6e3;
   --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
   --f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -163,7 +163,7 @@ pre.log{font:13px/1.6 var(--f-mono);background:#0d1220;color:#d6e2ff;border-radi
 @media (min-width:1280px){
   section.split .svgbox svg{min-width:0}
   section.split table.sum{min-width:0}
-  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px);max-height:calc(100vh - var(--site-bar-h, 0px) - 32px);overflow:auto}
+  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px)}
   section.split>.col-fig{min-width:0}
   section.split>.col-fig>.fig:first-child{margin-top:0}
   section.split .col-text .note{margin-top:14px}
@@ -187,6 +187,12 @@ nav.rail{margin-top:44px;max-height:calc(100vh - var(--site-bar-h, 0px) - 60px)}
 .sw.hatch{background:repeating-linear-gradient(45deg,var(--bad) 0 2px,transparent 2px 6px);border:1px solid var(--bad)}
 footer{width:100%;max-width:var(--site-max-w,none);margin:0 auto;padding:20px var(--site-gutter,clamp(14px,2.5vw,40px));color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+@media (min-width:1280px) and (max-width:1439px){section.split{display:block}section.split>.col-fig>.fig:first-child{margin-top:14px}.col-text .cap{max-width:80ch}}
+@media (max-width:1279px){.note{line-height:1.5}}
+.top-bar{margin-bottom:12px}
+.svgbox{margin-top:8px}
+a.gl[href="#g-max-model-len"]{white-space:nowrap}
+@media (max-width:700px){.tblwrap::before{content:'swipe sideways to see the whole table →';display:block;position:sticky;left:0;width:max-content;font:600 11px var(--f-mono);color:var(--muted);margin:0 0 4px}}
 </style>
 </head>
 <body>
@@ -253,7 +259,7 @@ footer{width:100%;max-width:var(--site-max-w,none);margin:0 auto;padding:20px va
   <ul class="cap">
     <li>A model's parameter count alone cannot tell you whether it fits in video random-access memory (VRAM) on a GPU.</li>
     <li>The exact same 70-billion-parameter model (<code>Llama-3.3-70B-Instruct</code>) needs <b>140 GB</b> of weights in brain float 16 (<b>BF16</b>, 2 bytes per number), <b>70 GB</b> in 8-bit floating point (<b>FP8</b>, 1 byte), or <b>35 GB</b> in NVIDIA 4-bit floating point (<b><a class="gl" href="#g-nvfp4-mxfp4-mxfp8">NVFP4</a></b>, 0.5 bytes).</li>
-    <li>Compare those three bars against a single 80 GB NVIDIA H100 (73.6 GB usable budget at the chooser's 0.92 utilization preset; vLLM's own CLI default is 0.90): size is only half the test — you also need conversation memory (section 4), hardware support for the number format (section 8), and a context within the model's max limit.</li>
+    <li>Compare those three bars against a single 80 GB NVIDIA H100 (73.6 GB usable budget at a 0.92 utilization limit): size is only half the test — you also need conversation memory (section 4), hardware support for the number format (section 8), and a context within the model's max limit.</li>
   </ul>
   <div class="fig">
     <div class="controls"><div class="seg" id="q-seg"></div></div>
@@ -269,7 +275,7 @@ footer{width:100%;max-width:var(--site-max-w,none);margin:0 auto;padding:20px va
   <ul class="cap">
     <li>Model weights live in GPU memory for the entire life of the server: <b>weights = parameters × bytes per parameter</b>.</li>
     <li>Standard precision sizes: <b>BF16</b> = 2 bytes; <b>FP8</b>, 8-bit integer (<b>INT8</b>), and Open Compute Project microscaling 8-bit float (<b><a class="gl" href="#g-nvfp4-mxfp4-mxfp8">MXFP8</a></b>) = 1 byte; 4-bit integer (<b>INT4</b>, including <b>AWQ</b>, <b>GPTQ</b>, and <b><a class="gl" href="#g-w4a16-w8a8">W4A16</a></b>), <b>NVFP4</b>, and microscaling 4-bit float (<b>MXFP4</b>) = 0.5 bytes.</li>
-    <li><b>Mixture of experts (<a class="gl" href="#g-moe">MoE</a>):</b> some models route each token through only a tiny slice of their parameters, yet <b>memory counts ALL parameters</b>. For example, <code>gpt-oss-120b</code> has 120B total parameters and only 5.1B active per token, yet all 120B weights sit in memory (63 GB curated in MXFP4 because non-expert layers stay higher precision).</li>
+    <li><b>Mixture of experts (<a class="gl" href="#g-moe">MoE</a>):</b> some models route each token through only a tiny slice of their parameters, yet <b>memory counts ALL parameters</b>. For example, <code>gpt-oss-120b</code> has about 117B total parameters (rounded to 120B on this page) and only 5.1B active per token, yet all of them sit in memory (63 GB curated in MXFP4 because non-expert layers stay higher precision).</li>
   </ul>
   <div class="fig">
     <div class="controls">
@@ -287,7 +293,8 @@ footer{width:100%;max-width:var(--site-max-w,none);margin:0 auto;padding:20px va
   <div class="sh"><span class="n">03</span><h2>The memory budget</h2></div>
   <p class="to"><b class="v v-t">TUNE</b><span class="g">▲ higher util expands the KV pool</span><span class="c">▼ lower safety margin for CUDA context and other processes</span><span class="u">✓ raise toward 0.95 on a dedicated server; avoid 0.98 if startup headroom is tight</span></p>
   <ul class="cap">
-    <li>vLLM never claims 100% of physical VRAM. Its hard ceiling is <b>budget = GPU count × physical VRAM × <a class="gl" href="#g-mem-util">--gpu-memory-utilization</a></b> (vLLM CLI default <b>0.90</b>; this chooser uses a <b>0.92</b> preset).</li>
+    <li>With a utilization limit set, vLLM does not use all of the physical VRAM. Its hard ceiling is <b>budget = GPU count × physical VRAM × <a class="gl" href="#g-mem-util">--gpu-memory-utilization</a></b> This page uses <b>0.92</b>, vLLM's default up to version 0.33.</li>
+    <li><b>vLLM 0.34 and newer:</b> on CUDA and ROCm, leaving the flag unset means 1.0, with the KV cache sized from the memory actually free after warm-up, so it can hold more than shown here. Setting the flag still caps vLLM at that share.</li>
     <li>Inside that budget sit weights, conversation cache (KV pool), and leftover headroom for working tensors. Everything above <code>util</code> (<code>1 − util</code>) stays outside vLLM's budget.</li>
     <li>There is no fixed "activation reserve" subtracted here. vLLM measures its activation peak at startup, and that peak varies too much to guess, so the chooser flags tight headroom instead (section 7).</li>
   </ul>
@@ -525,7 +532,7 @@ Budget : 2 x 80 GB x 0.92 = 147.20 GB
 VERDICT: FITS (FP8, native) [OK]
 Headroom: 66.46 GB | Worst-case full-context concurrency: 7 reqs</pre>
     <div class="note" style="margin-top:12px">
-      Prefer Google Colab or the live web app? <a href="https://colab.research.google.com/github/ylnhari/ml-scratchpad/blob/main/vllm-model-chooser-visualized/fit_calculator.ipynb">Open in Colab</a> · <a href="../../tools/vllm-model-chooser/">Try the live vLLM Model Chooser (135 models)</a>
+      Prefer Google Colab or the live web app? <a href="https://colab.research.google.com/github/ylnhari/ml-scratchpad/blob/main/vllm-model-chooser-visualized/fit_calculator.ipynb">Open in Colab</a> · <a href="../../tools/vllm-model-chooser/">Try the live vLLM Model Chooser (137 models)</a>
     </div>
   </div>
 </section>
@@ -545,7 +552,7 @@ Headroom: 66.46 GB | Worst-case full-context concurrency: 7 reqs</pre>
     <div class="gl-i" id="g-marlin"><dt>Marlin kernels</dt><dd>High-throughput CUDA kernels used in vLLM's software path to unpack quantized weights (such as INT4/AWQ/GPTQ or FP8 on Ampere A100) into FP16 on the fly when the GPU lacks native hardware math for that format. Section 8.</dd></div>
     <div class="gl-i" id="g-w4a16-w8a8"><dt>W4A16 / W8A8</dt><dd>Precision notation naming weight bit-width and activation bit-width: W4A16 keeps 4-bit weights in memory and unpacks to 16-bit floats for compute; W8A8 runs 8-bit integer weights and activations (native INT8 tensor cores on Ampere/Ada/Hopper; software Triton fallback in vLLM on Blackwell). Section 8.</dd></div>
     <div class="gl-i" id="g-nvfp4-mxfp4-mxfp8"><dt>NVFP4 / MXFP4 / MXFP8</dt><dd>Block-scaled 4-bit and 8-bit floating-point formats: NVFP4 (NVIDIA's 4-bit format, produced with tools such as NVIDIA ModelOpt) and MXFP8 (OCP microscaling FP8) run natively only on Blackwell GPUs; MXFP4 runs natively on Blackwell and via software dequantization on older GPUs. Section 8.</dd></div>
-    <div class="gl-i" id="g-mem-util"><dt>--gpu-memory-utilization</dt><dd>vLLM server flag (vLLM CLI default 0.90; this chooser uses a 0.92 preset) setting the fraction of each GPU's physical memory vLLM reserves as the hard ceiling for weights, activations, CUDA graphs, and the KV cache pool combined. Section 3.</dd></div>
+    <div class="gl-i" id="g-mem-util"><dt>--gpu-memory-utilization</dt><dd>vLLM server flag (0.92 on this page, the default up to vLLM 0.33; on CUDA and ROCm newer versions use 1.0 when it is unset) setting the fraction of each GPU's physical memory vLLM reserves as the hard ceiling for weights, activations, CUDA graphs, and the KV cache pool combined. Section 3.</dd></div>
     <div class="gl-i" id="g-max-model-len"><dt>--max-model-len</dt><dd>vLLM server flag capping the maximum combined prompt + output tokens any single request may hold, bounding worst-case KV cache allocation. Section 9 and section 12.</dd></div>
   </dl>
 </section>
@@ -589,7 +596,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /* ---------- Model and GPU data (vLLM Model Chooser dataset, 2026-12-12) ---------- */
-const DEFAULT_MEM_UTIL = 0.92;  // chooser preset (vLLM CLI default is 0.90)
+const DEFAULT_MEM_UTIL = 0.92;  // chooser preset (vLLM's default up to 0.33; 0.34+ uses 1.0 if unset)
 const TIGHT_HEADROOM_GB_PER_GPU = 8;
 const BYTES_PER_PARAM = { BF16: 2, FP8: 1, INT8: 1, INT4: 0.5, NVFP4: 0.5, MXFP4: 0.5, MXFP8: 1 };
 const KV_GB_PER_PARAM_PER_TOKEN = 3.3e-6;
@@ -816,8 +823,8 @@ function setKVDtype(v) {
   const svg = $('#w-svg');
   const FMTS = [
     { id: 'BF16', l: 'BF16 (2 B)', bpp: 2, col: 'var(--accent)' },
-    { id: 'FP8', l: 'FP8 / INT8 / MXFP8 (1 B)', bpp: 1, col: 'var(--g3)' },
-    { id: 'INT4', l: 'INT4 / NVFP4 / MXFP4 (0.5 B)', bpp: 0.5, col: 'var(--g2)' }
+    { id: 'FP8', l: 'FP8 / INT8 / MXFP8 (1 B)', bpp: 1, col: 'var(--accent)' },
+    { id: 'INT4', l: 'INT4 / NVFP4 / MXFP4 (0.5 B)', bpp: 0.5, col: 'var(--accent)' }
   ];
   const PRESETS = [
     { name: 'Llama-3.1-8B', total: 8, active: 8, fmt: 'BF16', curated: null },
@@ -852,7 +859,7 @@ function setKVDtype(v) {
     const x0 = 135, W = 580, maxScale = Math.max(305, gb * 1.12), sc = W / maxScale;
     TX(svg, 10, 124, 'WEIGHTS vs SINGLE-GPU PHYSICAL CAPACITIES', 10.5, 'fill:var(--muted);letter-spacing:.04em');
     R(svg, x0, 138, Math.max(6, gb * sc), 34, `fill:${fObj.col}`, { rx: 6 });
-    TX(svg, Math.min(x0 + gb * sc + 8, 660), 160, `${gb} GB${usingCurated ? ' (curated MXFP4)' : ''}`, 12.5, 'font-weight:800');
+    const gbLab = TX(svg, Math.min(x0 + gb * sc + 8, 660), 160, `${gb} GB${usingCurated ? ' (curated MXFP4)' : ''}`, 12.5, 'font-weight:800;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round');
     TX(svg, x0 - 10, 160, usingCurated ? 'MXFP4' : fObj.id, 12, 'text-anchor:end;font-weight:800');
     /* B200 (180) and B100 (192) share a row with labels on opposite sides; lines are drawn before labels so labels stay readable */
     const ticks = [[24, 'L4 24G'], [80, 'A100/H100 80G'], [141, 'H200 141G'], [180, 'B200 180G'], [192, 'B100 192G'], [288, 'B300 288G']].map(([v, lab], idx) => {
@@ -863,6 +870,7 @@ function setKVDtype(v) {
       return { gx, ly, anc, lab };
     }).filter(t => t.gx <= x0 + W + 15);
     ticks.forEach(t => L(svg, t.gx, 130, t.gx, t.ly - 10, 'stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 3'));
+    svg.appendChild(gbLab);
     ticks.forEach(t => TX(svg, t.gx, t.ly, t.lab, 9.5, `text-anchor:${t.anc};font-weight:700;fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round`));
     const formulaText = usingCurated
       ? `gpt-oss-120b MXFP4: 63 GB curated (naive 120 × 0.5 = 60 GB understates non-expert layers)`
@@ -1159,7 +1167,7 @@ function setKVDtype(v) {
     clear(svg);
     const isFp8 = SHARED.kvDtype === 'fp8';
     TX(svg, 10, 18, `KV CACHE SIZE PER FULL REQUEST: FP16 (2 B) vs FP8 (1 B) — CURRENTLY ${SHARED.kvDtype.toUpperCase()}`, 10.5, 'fill:var(--muted);letter-spacing:.04em');
-    const x0 = 215, W = 430, maxV = 44, sc = W / maxV;
+    const x0 = 215, W = 365, maxV = 44, sc = W / maxV;
     CASES.forEach((c, i) => {
       const m = MODELS_DATA.find(x => x.name === c.m);
       const v16 = estKVCacheGB(m, c.tok, 'fp16');
@@ -1173,7 +1181,7 @@ function setKVDtype(v) {
     });
     $('#kd-note').innerHTML = secLink(isFp8
       ? 'FP8 KV cache active across section 5, section 7, section 9, and section 10: every request takes half the KV cache memory. Check accuracy on your workload before enabling in production.'
-      : 'FP16 KV cache active (vLLM default auto = 2 bytes per value). Switch to FP8 above to cut KV memory 2× across sections 5, 7, 9, and 10.');
+      : 'FP16 KV cache active (2 bytes per value, what vLLM\'s auto setting gives most models; DeepSeek-V3.2 already defaults to FP8 there). Switch to FP8 above to cut KV memory 2× across sections 5, 7, 9, and 10.');
     const g4 = estKVCacheGB(MODELS_DATA.find(x => x.name === 'gemma-4-31B-it'), 131072, SHARED.kvDtype);
     const l70 = estKVCacheGB(MODELS_DATA.find(x => x.name === 'Llama-3.3-70B-Instruct'), 32768, SHARED.kvDtype);
     stats($('#kd-stats'), [
@@ -1238,7 +1246,7 @@ function setKVDtype(v) {
     }
     const bx = x0 + res.usable * sc;
     L(svg, bx, yB - 8, bx, yB + hB + 14, 'stroke:var(--ink);stroke-width:2.5;stroke-dasharray:5 4');
-    TR(svg, Math.min(x0 + W, Math.max(x0 + 130, bx)), yB + hB + 28, `budget = ${fmtGB2(res.usable)} GB`, 11, 'font-weight:800;fill:var(--accent)');
+    TR(svg, Math.min(x0 + W, Math.max(x0 + 130, bx)), yB + hB + 46, `budget = ${fmtGB2(res.usable)} GB`, 11, 'font-weight:800;fill:var(--accent)');
     TX(svg, x0, yB + hB + 28, res.reason === 'context'
       ? `${tok.toLocaleString('en-US')} tokens exceeds ${mod.name}'s ${res.maxContext.toLocaleString('en-US')}-token max context`
       : `${res.fits ? 'Chosen' : 'Smallest'} (${res.prec}): ${fmtGB2(res.weights)} GB weights + ${fmtGB2(res.kv)} GB KV = ${fmtGB2(res.weights + res.kv)} GB${!res.fits && res.reason === 'quant' ? ' — fits VRAM, unsupported on ' + GPU_CONFIG[gpuType].name : ''}`, 11, 'font-weight:700');
@@ -1558,7 +1566,7 @@ function setKVDtype(v) {
 const PYCODE = `# vLLM Model Chooser — pure-Python fit calculator (no NumPy required)
 # Model data: vLLM Model Chooser dataset (2026-12-12)
 
-DEFAULT_MEM_UTIL = 0.92  # chooser preset (vLLM CLI default is 0.90)
+DEFAULT_MEM_UTIL = 0.92  # chooser preset (vLLM's default up to 0.33; 0.34+ uses 1.0 if unset)
 TIGHT_HEADROOM_GB_PER_GPU = 8
 
 GPU_CONFIG = {
@@ -1826,7 +1834,7 @@ document.querySelectorAll('main section').forEach(sec => {
       }
       const tc = rgb(getComputedStyle(t).fill); if (!tc) return;
       const vb = svg.viewBox && svg.viewBox.baseVal, sc = vb && vb.width ? sr.width / vb.width : 1;
-      const need = parseFloat(getComputedStyle(t).fontSize) * sc < 14 ? 4.5 : 3;
+      const need = parseFloat(getComputedStyle(t).fontSize) * sc < 20 ? 4.5 : 3;
       if (cr(mix(tc, bg, tc.a), bg) >= need) return;
       const cands = [['var(--ink)', ink], ['var(--on-fill)', onf], ['#ffffff', { r: 255, g: 255, b: 255 }], ['#16141f', { r: 22, g: 20, b: 31 }]];
       let best = null, bc = cr(mix(tc, bg, tc.a), bg);

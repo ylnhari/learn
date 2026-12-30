@@ -86,8 +86,8 @@ h2{font:700 26px/1.15 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:
 .stat b{display:block;font:700 18px var(--f-mono);font-variant-numeric:tabular-nums}
 .stat span{font-size:12px;color:var(--muted)}
 .stat.good b{color:var(--ok)} .stat.warn b{color:var(--bad)}
-.note{font:500 13.5px var(--f-body);color:var(--ink);background:var(--accent-soft);border-radius:10px;padding:8px 12px;margin-top:10px}
-label.ctl{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.note{font:500 13.5px/1.5 var(--f-body);color:var(--ink);background:var(--accent-soft);border-radius:10px;padding:8px 12px;margin-top:10px}
+label.ctl{display:block;font-size:12px;color:var(--muted)}label.ctl select,label.ctl input{display:block;margin-top:3px}
 select,input[type=range]{font:500 13px var(--f-body);color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
 input[type=range]{padding:0;accent-color:var(--accent);width:170px}
 .mono{font-family:var(--f-mono)}
@@ -134,7 +134,7 @@ table.sum td.no{color:var(--bad);font-weight:600}
 @media (min-width:1280px){
   section.split .svgbox svg{min-width:0}
   section.split table.sum{min-width:0}
-  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px);max-height:calc(100vh - var(--site-bar-h, 0px) - 32px);overflow:auto}
+  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px)}
   section.split>.col-fig{min-width:0}
   section.split>.col-fig>.fig:first-child{margin-top:0}
   section.split .col-text .note{margin-top:14px}
@@ -535,7 +535,7 @@ footer{width:100%;max-width:var(--site-max-w, none);margin:0 auto;padding:20px v
 </section>
 
 <section id="roofline">
-  <div class="sh"><span class="n">12</span><h2>Compute-bound or memory-bound? The roofline</h2></div>
+  <div class="sh"><span class="n">12</span><h2>Compute-bound or <span style="white-space:nowrap">memory-bound?</span> The roofline</h2></div>
   <p class="cap">Every kernel needs arithmetic (FLOPs, floating-point operations) and bytes transferred (read + written) in HBM. Their ratio, FLOPs per byte transferred, is its <b>arithmetic intensity</b>. An H100 SXM5 can do about 989 trillion BF16 (bfloat16, a 2-byte number format) FLOPs per second on its tensor cores but move only about 3.35 TB per second from/to HBM, so a kernel needs about <b>295 FLOPs per byte</b> before the tensor cores, not memory, become the limit.</p>
   <p class="cap">For a weight matrix W multiplied by the activations A of <b>n tokens</b> (C = A·W in BF16), each weight is read once and reused n times, and total HBM bytes transferred include reading W + A and writing C (<code>bytes = 2·(K·N + n·K + n·N)</code>): so intensity grows with n. Drag n: one inference step for a single request (n = 1) is deep in the memory-bound zone; a training batch or a long prompt is compute-bound.</p>
   <div class="fig">
@@ -783,7 +783,7 @@ function box(p,x,y,w,h,t1,t2,fill,o){o=o||{};const g=S('g',{},p);
   if(t2)T(g,x+w/2,y+h/2+14,t2,{'text-anchor':'middle',style:`font-size:${o.fs2||10.5}px;fill:${tc}`});return g;}
 function arr(p,x1,y1,x2,y2,col,o){o=o||{};return S('line',{x1,y1,x2,y2,'marker-end':'url(#arr)',style:`stroke:${col||'var(--muted)'};stroke-width:${o.w||2}${o.dash?';stroke-dasharray:5 4':''}`},p);}
 function lbl(p,x,y,s,o){o=o||{};return T(p,x,y,s,Object.assign({style:`font-size:${o.fs||11}px;${o.b?'font-weight:700;':''}fill:${o.c||'var(--muted)'}`},o.a?{'text-anchor':o.a}:{}));}
-function mono(p,x,y,lines,o){o=o||{};lines.forEach((ln,i)=>T(p,x,y+i*(o.lh||16),ln,{style:`font:${o.w||500} ${o.fs||12}px var(--f-mono);fill:${o.c||'var(--ink)'}`}));}
+function mono(p,x,y,lines,o){o=o||{};lines.forEach((ln,i)=>T(p,x,y+i*(o.lh||16),ln.replace(/ /g,'\u00a0'),{style:`font:${o.w||500} ${o.fs||12}px var(--f-mono);fill:${o.c||'var(--ink)'}`}));}
 /* generic step-through figure: chips + prev/next/play + note */
 function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=null;
   const chips=$('#'+pre+'-chips');if(chips)steps.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=(i+1)+' '+s.n;b.onclick=()=>{stop();k=i;render();};chips.appendChild(b);});
@@ -890,7 +890,7 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
   const svg=$('#lb-svg');
   const OPS=[
     {k:'norm',n:'RMSNorm',lib:'Triton or custom CUDA',kind:'element-wise / reduction',bound:'memory',d:'Reads each token\'s h numbers, computes their root-mean-square and rescales them. Little arithmetic per byte, so it is limited by memory speed. Inference engines and compilers often fuse it with the residual add (section 14).'},
-    {k:'qkv',n:'QKV GEMM',lib:'cuBLAS / CUTLASS',kind:'GEMM on tensor cores',bound:'compute in prefill, memory in decode',d:'One matrix multiply produces Q, K and V for every token. This is where the weights are, so it dominates time. Section 12 shows why it is fast in prefill but memory-bound in decode.'},
+    {k:'qkv',n:'QKV GEMM',lib:'cuBLAS / CUTLASS',kind:'GEMM on tensor cores',bound:'compute in prefill, memory in decode',d:'One matrix multiply produces Q, K and V for every token. GEMMs like this one hold almost all the weights, so together they dominate time. Section 12 shows why it is fast in prefill but memory-bound in decode.'},
     {k:'rope',n:'RoPE',lib:'custom CUDA or Triton',kind:'element-wise',bound:'memory',d:'Rotates pairs of numbers in Q and K by an angle set by the token\'s position. Pure element-wise work.'},
     {k:'attn',n:'Attention',lib:'FlashAttention / FlashInfer',kind:'fused attention kernel',bound:'memory in decode (reads the KV cache)',d:'One fused kernel computes scores, softmax and the weighted sum of values in on-chip memory, never writing the full score table to HBM. In decode it mostly streams the KV cache, block by block.'},
     {k:'o',n:'O-proj GEMM',lib:'cuBLAS / CUTLASS',kind:'GEMM on tensor cores',bound:'like QKV',d:'Mixes the attention heads back together with the output projection W_O.'},
@@ -1046,7 +1046,7 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
       arr(svg,500,480,500,518,'var(--muted)',{w:2});arr(svg,500,518,500,480,'var(--muted)',{w:2});
       tag(box(svg,16,522,728,48,'Chip level: L2 cache · 50 MB (shared by all 132 SMs)','every read & write to the 80 GB HBM3 (5 active stacks) passes through L2','var(--surface-2)',{on:selU==='l2',fs:11.5,fs2:10}),'l2');}
     else{svg.setAttribute('viewBox','0 0 760 360');lbl(svg,20,24,'ONE SM PARTITION, ONE CLOCK CYCLE',{b:1});
-      for(let w=0;w<8;w++){const y=40+w*30,ready=[1,0,1,1,0,0,1,0][w];R(svg,20,y,150,24,ready?'fill:var(--g3)':'fill:url(#hatch)',{rx:4});T(svg,28,y+16,`warp ${w} · ${ready?'ready':'waiting for memory'}`,{style:'font-size:10.5px;font-weight:700'});}
+      for(let w=0;w<8;w++){const y=40+w*30,ready=[1,0,1,1,0,0,1,0][w];R(svg,20,y,184,24,ready?'fill:var(--g3)':'fill:var(--surface-2);stroke:var(--muted);stroke-dasharray:3 3',{rx:4});T(svg,28,y+16,`warp ${w} · ${ready?'ready':'waiting for memory'}`,{style:'font-size:10.5px;font-weight:700'});}
       tag(box(svg,208,118,186,66,'warp scheduler + dispatch','picks warp 2 each cycle','var(--g2)',{on:selU==='sched',fs:10,fs2:10}),'sched');arr(svg,170,112,206,148,'var(--accent)',{w:2.5});
       [72,150,228].forEach(yy=>arr(svg,394,150,432,yy,'var(--muted)'));
       tag(box(svg,436,42,304,54,'32 FP32 · 16 INT32 · 16 FP64','CUDA cores (elementwise, indexing, HPC)','var(--g3)',{on:selU==='fp32'||selU==='int32'||selU==='fp64',fs:11,fs2:10}),'fp32');
@@ -1159,7 +1159,7 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
       box(svg,sx+12,104,246,40,'4 tensor cores','C_tile += A_slice · B_slice',k===4?'var(--accent)':'var(--g2)',{on:k===4,fs:11.5});
       box(svg,sx+12,154,246,40,'registers: C tile accumulators','',k===5?'var(--accent)':'var(--g3)',{on:k===5,fs:11});
       if(k===3)arr(svg,160,100,sx+10,77,'var(--accent)',{w:2.5});if(k===5)arr(svg,sx+10,174,cx+190,cy+60,'var(--accent)',{w:2.5});}
-    if(dec){R(svg,470,30,270,150,'fill:var(--surface-2)',{rx:10});lbl(svg,486,58,'per weight read from HBM:',{b:1,c:'var(--ink)',fs:12});lbl(svg,486,82,'prefill (512 tokens): 128 uses per load',{fs:11.5});lbl(svg,486,104,'decode (1 token): used once',{fs:11.5,c:'var(--bad)',b:1});lbl(svg,486,140,'batching many requests raises this',{fs:11});lbl(svg,486,158,'number again (section 12).',{fs:11});}
+    if(dec){R(svg,470,30,270,150,'fill:var(--surface-2)',{rx:10});lbl(svg,486,58,'per weight read from HBM:',{b:1,c:'var(--ink)',fs:12});lbl(svg,486,82,'prefill (512 tokens): used 128×',{fs:11.5});lbl(svg,486,104,'decode (1 token): used once',{fs:11.5,c:'var(--bad)',b:1});lbl(svg,486,140,'batching many requests raises this',{fs:11});lbl(svg,486,158,'number again (section 12).',{fs:11});}
   },3600);
 })();
 
@@ -1174,7 +1174,7 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     lbl(svg,X0,Y1-10,'achievable TFLOPS (log)',{b:1,fs:10.5});lbl(svg,X1,Y0+34,'arithmetic intensity: FLOPs per byte transferred (read + written, log)',{a:'end',b:1,fs:10.5});
     const pts=[[0.5,0.5*BW],[ridge,PK],[4000,PK]];S('polyline',{points:pts.map(p=>lx(p[0])+','+ly(p[1])).join(' '),style:'fill:none;stroke:var(--accent);stroke-width:3'},svg);
     S('line',{x1:lx(ridge),x2:lx(ridge),y1:ly(PK),y2:Y0,style:'stroke:var(--muted);stroke-dasharray:4 4'},svg);lbl(svg,lx(ridge)+6,Y0-8,'ridge ≈ 295',{fs:10.5,b:1});
-    lbl(svg,lx(2),ly(30),'memory-bound: speed = intensity × 3.35 TB/s',{fs:11,b:1,c:'var(--ink)'});lbl(svg,lx(400),ly(PK)-10,'compute-bound: 989 TFLOPS',{fs:11,b:1,c:'var(--ink)'});
+    lbl(svg,lx(5),ly(4),'memory-bound: speed = intensity × 3.35 TB/s',{fs:11,b:1,c:'var(--ink)'});lbl(svg,lx(400),ly(PK)-10,'compute-bound: 989 TFLOPS',{fs:11,b:1,c:'var(--ink)'});
     S('circle',{cx:lx(I),cy:ly(Math.max(att,1)),r:7,style:'fill:var(--bad);stroke:var(--surface);stroke-width:2'},svg);
     const flops=2*n*K*N,bytes=2*(K*N+n*K+n*N),tus=Math.max(flops/(PK*1e12),bytes/(BW*1e12))*1e6;
     stats($('#rf-stats'),[{v:I.toFixed(1),l:'FLOPs per byte transferred (W+A read, C written)'},{v:Math.round(att)+' TFLOPS',l:'best possible speed'},{v:I<ridge?'memory-bound':'compute-bound',l:'limited by',c:I<ridge?'warn':'good'},{v:tus<10?tus.toFixed(1)+' µs':Math.round(tus)+' µs',l:'lower bound on time (BF16, 4096 × 4096 weight)'}]);}
@@ -1352,7 +1352,7 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     {n:'Shared-memory tiling',v:14,path:[1,1,0,0],c:'Each thread block loads a tile of A and a tile of B into <b>shared memory</b> once; all its threads then reuse those numbers many times. HBM traffic drops by roughly the tile size.',lim:'shared-memory bandwidth and instruction count'},
     {n:'Register tiling',v:7,path:[1,1,1,0],c:'Each thread computes a small block of outputs (say 8 × 8) instead of one, keeping operands in <b>registers</b> and reusing each loaded value several times. More registers per thread means fewer warps fit on an SM (lower occupancy), a trade-off kernels tune.',lim:'fused multiply-add (FMA) throughput of the CUDA cores'},
     {n:'Tensor cores',v:2.2,path:[1,1,1,1],c:'Warps issue matrix-multiply-accumulate instructions (mma; on Hopper, wgmma for a warp group of 4 warps, which reads its inputs straight from shared memory) that run on the <b>tensor cores</b>, doing a small matrix product per instruction in BF16 or FP8. This is where most of the GPU\'s FLOPs are.',lim:'keeping the tensor cores fed with data'},
-    {n:'Async copies + pipelining',v:1.5,path:[1,1,1,1],c:'While the tensor cores work on one pair of tiles, the <b>TMA</b> unit already copies the next pair into shared memory (double or multi-buffering). Some warps only load, others only compute (warp specialization). This is roughly what cuBLAS, CUTLASS and FlashAttention-3 do on an H100.',lim:'close to the hardware peak'}];
+    {n:'Async copies + pipelining',v:1.5,path:[1,1,1,1],c:'While the tensor cores work on one pair of tiles, the <b>TMA</b> unit already copies the next pair into shared memory (double or multi-buffering). Some warps only load, others only compute (warp specialization). This is roughly what cuBLAS, CUTLASS and FlashAttention-3 do on an H100.',lim:'the tensor cores themselves (close to the hardware peak)'}];
   stepper('op',ST,(svg,st,k)=>{
     lbl(svg,20,20,'TIME FOR THE SAME MATRIX MULTIPLY (illustrative, naive = 100)',{b:1,fs:10.5});
     ST.forEach((s,i)=>{const y=32+i*30,w=Math.max(4,4.9*s.v),on=i===k;T(svg,190,y+15,s.n,{'text-anchor':'end',style:`font-size:11.5px;${on?'font-weight:800':'font-weight:500'}`});
@@ -1371,7 +1371,7 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
     const K=mode==='un'?[{n:'add',r:['x','residual'],w:['s']},{n:'RMSNorm',r:['s'],w:['normed']},{n:'× scale',r:['normed'],w:['y']}]:[{n:'fused: add + RMSNorm + × scale',r:['x','residual'],w:['s','y']}];
     R(svg,20,200,720,40,'fill:var(--g0)',{rx:8});T(svg,380,225,'HBM',{'text-anchor':'middle',style:'font-weight:800;font-size:14px;fill:var(--on-fill)'});
     const kw=mode==='un'?210:500;K.forEach((kk,i)=>{const x=mode==='un'?30+i*240:130;box(svg,x,40,kw,56,kk.n,'one kernel',`var(--g${i===1?1:3})`,{fs:12.5});
-      kk.r.forEach((r,j)=>{const ax=x+18+j*(kw/kk.r.length);arr(svg,ax,198,ax,98,'var(--accent)');lbl(svg,ax+4,150,'read '+r,{fs:10,c:'var(--accent)',b:1});});
+      kk.r.forEach((r,j)=>{const ax=x+18+j*(mode==='un'?80:kw/kk.r.length);arr(svg,ax,198,ax,98,'var(--accent)');lbl(svg,ax+4,150,'read '+r,{fs:10,c:'var(--accent)',b:1});});
       kk.w.forEach((w,j)=>{const ax=x+kw-18-j*60;arr(svg,ax,98,ax,198,'var(--bad)');lbl(svg,ax-4,128,'write '+w,{a:'end',fs:10,c:'var(--bad)',b:1});});});
     const tensors=K.reduce((a,k)=>a+k.r.length+k.w.length,0),bytes=tensors*T1,us=bytes/BW*1e6;
     lbl(svg,20,262,mode==='un'?'Intermediate results s and normed make round trips through HBM.':'s and y are written because the next layer needs both; everything else stays in registers.',{fs:11,b:1,c:'var(--ink)'});
@@ -1666,12 +1666,12 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
       stats($('#rk-stats'),[{v:'8',l:'GPUs in one NVLink domain'},{v:'640 GB',l:'HBM3 in total'},{v:'900 GB/s',l:'NVLink per GPU (both ways)'},{v:'8 × 400 Gb/s',l:'network cards for GPU traffic'}]);
       $('#rk-note').innerHTML=glink('The classic unit: 8 GPUs fully connected by NVSwitch. Anything that needs more than 8 GPUs must cross the network, which is why tensor parallelism is usually kept inside one server.');}
     else if(lv==='rack'){R(svg,250,10,260,360,'fill:var(--surface-2)',{rx:10});lbl(svg,520,30,'ONE GB200 NVL72 RACK',{b:1,fs:10.5});
-      let y=18;for(let i=0;i<27;i++){const sw=i>=9&&i<18;R(svg,262,y,236,11,sw?'fill:var(--g2)':'fill:var(--g0)',{rx:2});
+      let y=18;for(let i=0;i<27;i++){const sw=i>=10&&i<19;R(svg,262,y,236,11,sw?'fill:var(--g2)':'fill:var(--g0)',{rx:2});
         if(!sw){for(let g=0;g<4;g++)R(svg,300+g*30,y+2,22,7,'fill:var(--accent)',{rx:1.5});for(let c=0;c<2;c++)R(svg,430+c*26,y+2,18,7,'fill:var(--g3)',{rx:1.5});}y+=13;}
       lbl(svg,520,60,'18 compute trays,',{fs:11.5,c:'var(--ink)',b:1});lbl(svg,520,79,'each: 4 Blackwell GPUs',{fs:11});lbl(svg,520,98,'+ 2 Grace CPUs',{fs:11});
       lbl(svg,520,158,'9 NVLink switch trays',{fs:11.5,c:'var(--ink)',b:1});lbl(svg,520,177,'connect all 72 GPUs',{fs:11});lbl(svg,520,196,'as one NVLink domain',{fs:11});
       [['var(--accent)','GPU'],['var(--g3)','CPU'],['var(--g2)','NVLink switch tray']].forEach(([c,l],i)=>{R(svg,20,40+i*22,12,12,`fill:${c}`,{rx:2});lbl(svg,38,51+i*22,l,{fs:11});});
-      lbl(svg,20,138,'Trays drawn in a simple order;',{fs:10.5});lbl(svg,20,157,'the real rack interleaves them.',{fs:10.5});
+      lbl(svg,20,138,'From the top: 10 compute, 9 NVLink',{fs:10.5});lbl(svg,20,157,'switch, 8 compute (simplified).',{fs:10.5});
       stats($('#rk-stats'),[{v:'72',l:'Blackwell GPUs in one NVLink domain'},{v:'36',l:'Grace CPUs'},{v:'1.8 TB/s',l:'NVLink per GPU (both ways)'},{v:'130 TB/s',l:'total NVLink bandwidth'}]);
       $('#rk-note').innerHTML=glink('A rack-scale system: the NVLink domain grows from 8 GPUs to 72, connected by NVLink switch trays through a copper spine at the back of the rack. Models too big for 8 GPUs can now keep their heavy communication on NVLink. The whole rack is liquid-cooled.');}
     else{lbl(svg,20,24,'A CLUSTER: SERVERS ON A FAT-TREE NETWORK',{b:1,fs:10.5});

@@ -369,6 +369,29 @@ def check_frontier_plot_page() -> list[str]:
     return [f"{rel_path}: {err}" for err in check_frontier_plot.check_html(html)]
 
 
+# Claims a review proved wrong; each must never come back. (page, pattern, why)
+STALE_CLAIMS = (
+    ("explainers/vllm-model-chooser-visualized/index.html",
+     r"CLI\s+default\s+(is\s+)?(<b>)?0\.90",
+     "vLLM's default is 0.92 up to 0.33 and 1.0 from 0.34 (vllm/config/cache.py)"),
+    ("explainers/llm-training-visualized/index.html",
+     r"fast\s+single-GPU\s+(<a[^>]*>)?LoRA",
+     "Unsloth also supports multi-GPU training"),
+    ("explainers/rag-visualized/index.html",
+     r"every score computed live",
+     "reranker scores, latencies and quality curves on the page are illustrative"),
+)
+
+
+def check_stale_claims() -> list[str]:
+    errors = []
+    for rel, pattern, why in STALE_CLAIMS:
+        path = ROOT / rel
+        if path.exists() and re.search(pattern, path.read_text(encoding="utf-8"), re.I):
+            errors.append(f"{rel}: claim matching {pattern!r} is back: {why}")
+    return errors
+
+
 def main() -> int:
     cache: dict[Path, LinkCollector] = {}
     html_files = iter_html_files()
@@ -381,6 +404,7 @@ def main() -> int:
     errors.extend(check_folder_coverage(covered_dirs))
     errors.extend(check_search_index(cache))
     errors.extend(check_frontier_plot_page())
+    errors.extend(check_stale_claims())
 
     if errors:
         print(f"FAILED: {len(errors)} issue(s) found:", file=sys.stderr)

@@ -134,7 +134,7 @@ table.sum td.no{color:var(--bad);font-weight:600}
 @media (min-width:1280px){
   section.split .svgbox svg{min-width:0}
   section.split table.sum{min-width:0}
-  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px);max-height:calc(100vh - var(--site-bar-h, 0px) - 32px);overflow:auto}
+  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px)}
   section.split>.col-fig{min-width:0}
   section.split>.col-fig>.fig:first-child{margin-top:0}
   section.split .col-text .note{margin-top:14px}
@@ -775,7 +775,7 @@ function wrapText(p,x,y,str,maxChars,size,lh,extra){const step=Math.max(lh||18,M
     const fcG=S('g',{style:'cursor:pointer'},svg);
     fcG.onclick=()=>{sel='feature-column';render();updSeg();};
     R(fcG,22,170,286,62,`fill:${fcHit?'var(--accent)':'var(--surface)'};stroke:${fcHit?'var(--ink)':'var(--line)'};stroke-width:${fcHit?2.5:1.2}`,{rx:8});
-    TX(fcG,32,186,'FEATURE COLUMN: category',10.5,`font-weight:800;fill:${fcHit?'var(--on-accent)':'var(--muted)'}`);
+    TX(fcG,32,186,'FEATURE COLUMNS: category, rating',10.5,`font-weight:800;fill:${fcHit?'var(--on-accent)':'var(--muted)'}`);
     bx(32,194,132,30,['feature'],'var(--g1)',['category=Tools'],{fs:11,lh:12});
     bx(172,194,126,30,['feature'],'var(--g1)',['rating=4.8'],{fs:11,lh:12});
     bx(22,238,286,36,['label'],'var(--g3)',['LABEL: clicked = 1'],{fs:12});
@@ -1012,7 +1012,7 @@ function wrapText(p,x,y,str,maxChars,size,lh,extra){const step=Math.max(lh||18,M
       cks.forEach(([l,p],i)=>TX(svg,26,192+i*22,(p?'✓ ':'✕ ')+l,11,`font-weight:700;fill:${p?'var(--ok)':'var(--bad)'}`));
       TX(svg,26,266,'Pre-export issue → email alert; live serving issue → page on-call!',10.5,'font-weight:700;fill:var(--accent)');
       R(svg,510,36,240,248,`fill:${ok?'var(--ok)':'var(--bad)'}`,{rx:12});
-      TM(svg,630,130,ok?'EXPORT':'BLOCK',26,'font-weight:800;'+ON);
+      TM(svg,630,130,ok?'EXPORT':'BLOCK',26,'font-weight:800;fill:var(--on-accent)');
       TM(svg,630,162,ok?'Held-out AUC & checks pass':'Send email alert; keep prod model',11,'font-weight:700;'+ON);
       $('#mn-note').innerHTML=glink('Rule 9: check held-out AUC before exporting. Pre-export failures warrant an email alert, whereas exporting a broken model to live users requires a page.');
       stats($('#mn-stats'),[{v:score.toFixed(3),l:'held-out AUC (illustrative)',c:passScore?'good':'warn'},{v:nanOk?'Clean':'NaN / bias',l:'extra checks (our addition)',c:nanOk?'good':'warn'},{v:ok?'EXPORT':'BLOCK (email)',l:'gate decision',c:ok?'good':'warn'}]);
@@ -1125,7 +1125,7 @@ function wrapText(p,x,y,str,maxChars,size,lh,extra){const step=Math.max(lh||18,M
       T(svg,lx(6)+12,candY-2,'1M: intersect cols → millions',{'text-anchor':'start',style:'font-size:10.5px;font-weight:800;fill:var(--accent)'});
       T(svg,lx(6)+12,candY+16,'fewer left after reg/selection',{'text-anchor':'start',style:'font-size:10.5px;font-weight:700;fill:var(--accent)'});
       /* exact guide tier markers */
-      [[3,12,'1K → ~12',10,-10],[7,1e5,'10M → ~100K',10,16],[9.5,1e7,'Billions → ~10M',-122,-12]].forEach(([ee,ff,lab,ox,oy])=>{
+      [[3,12,'1K → ~12',14,4],[7,1e5,'10M → ~100K',10,16],[9.5,1e7,'Billions → ~10M',-122,-12]].forEach(([ee,ff,lab,ox,oy])=>{
         C(svg,lx(ee),ly(ff),5,'fill:var(--g2);stroke:var(--surface);stroke-width:1.5');TX(svg,lx(ee)+ox,ly(ff)+oy,lab,10.5,'font-weight:800;fill:var(--g2)');});
       /* slider marker */
       L(svg,lx(e),y0,lx(e),y0+h,'stroke:var(--accent);stroke-width:1.5');
@@ -1298,7 +1298,7 @@ function wrapText(p,x,y,str,maxChars,size,lh,extra){const step=Math.max(lh||18,M
         TX(svg,230,208,'feedback loop: served rank shapes future clicks!',11,'font-weight:800;fill:var(--bad)');
       } else {
         const hx=cause===0?376:226;L(svg,hx,102,hx,140,'stroke:var(--bad);stroke-width:2.5;stroke-dasharray:4 3');
-        TM(svg,hx,125,'≠ skew!',11,'font-weight:800;fill:var(--bad)');
+        TX(svg,hx+9,125,'≠ skew!',11,'font-weight:800;fill:var(--bad)');
       }
       CAUSES.forEach((c,i)=>{const on=i===cause,x=10+i*250;const g=S('g',{style:'cursor:pointer'},svg);g.onclick=()=>{cause=i;render();};
         R(g,x,226,240,42,`fill:${on?'var(--accent)':'var(--surface-2)'};stroke:${on?'var(--ink)':'var(--line)'}`,{rx:8});
