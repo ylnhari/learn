@@ -489,6 +489,7 @@ CHECK_HUD_JS = """
   }
   const st = window.mlTest.state();
   const labels = st.labels || [];
+  const orbs = st.orbs || [];
   for (let i = 0; i < labels.length; i++) {
     const a = labels[i];
     if (a.x < -1 || a.y < -1 || a.x + a.w > vw + 1 || a.y + a.h > vh + 1) {
@@ -501,6 +502,20 @@ CHECK_HUD_JS = """
         issues.push(`label overlap: "${a.text}" vs "${b.text}"`);
       }
     }
+    for (let oi = 0; oi < orbs.length; oi++) {
+      const o = orbs[oi];
+      const nx = Math.max(a.x, Math.min(o.x, a.x + a.w));
+      const ny = Math.max(a.y, Math.min(o.y, a.y + a.h));
+      const dx = o.x - nx, dy = o.y - ny;
+      if (dx * dx + dy * dy < o.r * o.r) {
+        issues.push(`label covers orb ${o.id}: "${a.text}"`);
+        break;
+      }
+    }
+  }
+  const sb = st.sceneBounds;
+  if (!sb || !(sb.maxPct >= 0.60)) {
+    issues.push(`scene too small: maxPct=${sb ? sb.maxPct : 'missing'} < 0.60 (pctW=${sb ? sb.pctW : '?'}, pctH=${sb ? sb.pctH : '?'})`);
   }
   if (isPhone) {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -636,6 +651,7 @@ def run_checks() -> int:
                           let prev = null;
                           let maxMove = 0, worstT = 0, worstId = '';
                           let badOrbCount = 0;
+                          let minCoverage = 1.0, minCovT = 0, minCovCh = '';
                           const tStart = performance.now();
                           let frames = 0;
                           for (let k = 0; k <= Math.round(dur * 30); k++) {
@@ -643,6 +659,11 @@ def run_checks() -> int:
                             const st = window.mlTest.seek(t);
                             frames++;
                             if (!st.orbs || st.orbs.length !== 40) badOrbCount++;
+                            if (!st.sceneBounds || st.sceneBounds.maxPct < minCoverage) {
+                              minCoverage = st.sceneBounds ? st.sceneBounds.maxPct : 0;
+                              minCovT = t;
+                              minCovCh = st.chapter || '';
+                            }
                             if (prev) {
                               for (let i = 0; i < 40; i++) {
                                 const dx = st.orbs[i].x - prev[i].x;
@@ -654,12 +675,16 @@ def run_checks() -> int:
                             prev = st.orbs;
                           }
                           const elapsed = performance.now() - tStart;
-                          return { maxMove, worstT, worstId, badOrbCount, frames, avgMs: elapsed / frames };
+                          return { maxMove, worstT, worstId, badOrbCount, minCoverage, minCovT, minCovCh, frames, avgMs: elapsed / frames };
                         }"""
                     )
-                    print(f"[{tag}] sweep {sweep['frames']} frames: avg={sweep['avgMs']:.2f}ms maxOrbStep={sweep['maxMove']:.2f}px ({sweep['worstId']} @ t={sweep['worstT']:.2f}s)")
+                    print(f"[{tag}] sweep {sweep['frames']} frames: avg={sweep['avgMs']:.2f}ms maxOrbStep={sweep['maxMove']:.2f}px ({sweep['worstId']} @ t={sweep['worstT']:.2f}s) minCoverage={sweep['minCoverage']*100:.1f}% ({sweep['minCovCh']} @ t={sweep['minCovT']:.2f}s)")
                     if sweep["badOrbCount"] > 0:
                         errors.append(f"[{tag}] {sweep['badOrbCount']} frames did not have 40 orbs")
+                    if sweep["minCoverage"] < 0.60:
+                        errors.append(
+                            f"[{tag}] min scene coverage {sweep['minCoverage']*100:.1f}% < 60% ({sweep['minCovCh']} @ t={sweep['minCovT']:.2f}s)"
+                        )
                     if sweep["maxMove"] > max_step_allowed:
                         errors.append(
                             f"[{tag}] orb jump {sweep['maxMove']:.1f}px > {max_step_allowed:.1f}px ({sweep['worstId']} @ t={sweep['worstT']:.2f}s)"

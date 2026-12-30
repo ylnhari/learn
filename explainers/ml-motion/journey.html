@@ -7,29 +7,23 @@
   <style>
     :root,
     :root[data-theme="dark"] {
-      --bg-0: #06080f;
-      --bg-1: #0e1222;
-      --bg-glow: rgba(245, 158, 11, 0.14);
-      --bg-glow-2: rgba(45, 212, 191, 0.08);
-      --ink: #f4f1ea;
-      --ink-dim: rgba(244, 241, 234, 0.72);
-      --ink-faint: rgba(244, 241, 234, 0.50);
-      --surface: rgba(14, 18, 32, 0.74);
-      --surface-strong: rgba(16, 21, 38, 0.88);
-      --line: rgba(244, 241, 234, 0.13);
-      --line-strong: rgba(244, 241, 234, 0.24);
+      --bg-0: #05070e;
+      --bg-1: #0c1120;
+      --ink: #f6f3ec;
+      --ink-dim: rgba(246, 243, 236, 0.74);
+      --ink-faint: rgba(246, 243, 236, 0.52);
+      --surface: rgba(12, 16, 30, 0.72);
+      --surface-strong: rgba(16, 22, 40, 0.90);
+      --line: rgba(246, 243, 236, 0.13);
+      --line-strong: rgba(246, 243, 236, 0.24);
       --amber: #fbbf24;
-      --amber-soft: rgba(245, 158, 11, 0.18);
       --teal: #2dd4bf;
-      --teal-soft: rgba(45, 212, 191, 0.16);
       --violet: #b7a3ff;
-      --violet-soft: rgba(183, 163, 255, 0.18);
       --coral: #fb7185;
       --blue: #60a5fa;
       --slate: #94a3b8;
-      --pill-bg: rgba(12, 16, 28, 0.82);
-      --pill-border: rgba(244, 241, 234, 0.20);
       --on-amber: #15120b;
+      --accent: #fbbf24;
       --font-display: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       --font-body: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
@@ -37,35 +31,27 @@
     }
 
     :root[data-theme="light"] {
-      --bg-0: #f4f1ea;
-      --bg-1: #e6e0d3;
-      --bg-glow: rgba(217, 119, 6, 0.12);
-      --bg-glow-2: rgba(10, 102, 95, 0.09);
+      --bg-0: #f4f0e7;
+      --bg-1: #e4ddcf;
       --ink: #171522;
       --ink-dim: rgba(23, 21, 34, 0.74);
       --ink-faint: rgba(23, 21, 34, 0.56);
       --surface: rgba(255, 253, 248, 0.84);
-      --surface-strong: rgba(255, 253, 248, 0.94);
+      --surface-strong: rgba(255, 253, 248, 0.95);
       --line: rgba(23, 21, 34, 0.13);
       --line-strong: rgba(23, 21, 34, 0.24);
       --amber: #b45309;
-      --amber-soft: rgba(217, 119, 6, 0.13);
       --teal: #0a665f;
-      --teal-soft: rgba(10, 102, 95, 0.12);
       --violet: #5b3ec2;
-      --violet-soft: rgba(91, 62, 194, 0.12);
       --coral: #be123c;
       --blue: #1d4ed8;
       --slate: #475569;
-      --pill-bg: rgba(255, 253, 248, 0.92);
-      --pill-border: rgba(23, 21, 34, 0.18);
       --on-amber: #ffffff;
+      --accent: #b45309;
       color-scheme: light;
     }
 
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
+    *, *::before, *::after { box-sizing: border-box; }
 
     html, body {
       margin: 0;
@@ -97,8 +83,8 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 16px 24px 14px;
-      gap: 8px;
+      padding: 12px 22px 10px;
+      gap: 6px;
     }
 
     /* Top HUD */
@@ -113,9 +99,9 @@
     .hud-head {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 2px;
       min-width: 0;
-      max-width: min(760px, 68vw);
+      max-width: min(760px, 65vw);
     }
 
     .eyebrow {
@@ -124,11 +110,11 @@
       align-items: center;
       gap: 6px 10px;
       font-family: var(--font-mono);
-      font-size: 11.5px;
-      letter-spacing: 0.06em;
+      font-size: 11px;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
-      color: var(--amber);
-      font-weight: 600;
+      color: var(--accent);
+      font-weight: 700;
     }
 
     .eyebrow-note {
@@ -141,18 +127,25 @@
     .algo-title {
       margin: 0;
       font-family: var(--font-display);
-      font-size: clamp(26px, 3.6vw, 48px);
+      font-size: clamp(24px, 3.2vw, 44px);
       font-weight: 800;
       letter-spacing: -0.03em;
       line-height: 1.02;
       color: var(--ink);
+      transform-origin: left top;
+      will-change: transform;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    :root[data-theme="light"] .algo-title {
+      text-shadow: 0 1px 10px rgba(255, 253, 248, 0.85);
     }
 
     .algo-question {
       margin: 0;
-      font-size: clamp(14px, 1.3vw, 17px);
+      font-size: clamp(13.5px, 1.2vw, 16px);
       font-weight: 500;
-      line-height: 1.28;
+      line-height: 1.24;
       color: var(--ink-dim);
     }
 
@@ -160,7 +153,7 @@
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 7px;
+      gap: 5px;
       min-width: 0;
       flex-shrink: 0;
     }
@@ -174,12 +167,12 @@
     .formula-pill {
       display: inline-flex;
       align-items: center;
-      padding: 6px 12px;
-      border-radius: 10px;
+      padding: 5px 11px;
+      border-radius: 9px;
       border: 1px solid var(--line-strong);
       background: var(--surface);
       font-family: var(--font-mono);
-      font-size: clamp(12px, 1.05vw, 14px);
+      font-size: clamp(12px, 1vw, 13.5px);
       font-weight: 600;
       color: var(--ink);
       white-space: nowrap;
@@ -191,13 +184,13 @@
       flex-wrap: wrap;
       justify-content: flex-end;
       align-items: center;
-      gap: 4px 12px;
-      padding: 5px 11px;
-      border-radius: 9px;
+      gap: 3px 11px;
+      padding: 4px 10px;
+      border-radius: 8px;
       border: 1px solid var(--line);
       background: var(--surface);
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 11.5px;
       font-variant-numeric: tabular-nums;
       color: var(--ink-dim);
       backdrop-filter: blur(8px);
@@ -214,14 +207,14 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      height: 32px;
-      padding: 0 11px;
+      height: 30px;
+      padding: 0 10px;
       border-radius: 999px;
       border: 1px solid var(--line-strong);
       background: var(--surface);
       color: var(--ink);
       font-family: var(--font-mono);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       backdrop-filter: blur(8px);
@@ -237,7 +230,7 @@
     .hud-bottom {
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 5px;
       min-width: 0;
     }
 
@@ -246,18 +239,18 @@
       flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 4px 18px;
+      gap: 3px 16px;
       min-width: 0;
     }
 
     .caption-text {
       margin: 0;
-      font-size: clamp(14px, 1.25vw, 17px);
+      font-size: clamp(13.5px, 1.18vw, 16px);
       font-weight: 500;
-      line-height: 1.3;
+      line-height: 1.26;
       color: var(--ink);
-      max-width: 68ch;
-      text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+      max-width: 72ch;
+      text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
     }
 
     :root[data-theme="light"] .caption-text {
@@ -266,7 +259,7 @@
 
     .use-when {
       margin: 0;
-      font-size: clamp(12.5px, 1vw, 14px);
+      font-size: clamp(12.5px, 0.98vw, 14px);
       font-weight: 600;
       color: var(--teal);
       white-space: nowrap;
@@ -276,9 +269,9 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 5px 14px;
-      min-height: 20px;
-      font-size: 12px;
+      gap: 4px 14px;
+      min-height: 18px;
+      font-size: 11.5px;
       font-weight: 500;
       color: var(--ink-dim);
     }
@@ -297,25 +290,9 @@
       flex-shrink: 0;
     }
 
-    .legend-swatch.is-line {
-      width: 14px;
-      height: 4px;
-      border-radius: 2px;
-    }
-
-    .legend-swatch.is-box {
-      width: 10px;
-      height: 10px;
-      border-radius: 2px;
-    }
-
-    .legend-swatch.is-ring {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: transparent;
-      border: 2px solid currentColor;
-    }
+    .legend-swatch.is-line { width: 14px; height: 4px; border-radius: 2px; }
+    .legend-swatch.is-box { width: 10px; height: 10px; border-radius: 2px; }
+    .legend-swatch.is-ring { width: 10px; height: 10px; border-radius: 50%; background: transparent; border: 2px solid currentColor; }
 
     /* Timeline */
     .timeline {
@@ -336,7 +313,7 @@
       font-size: 11.5px;
       font-weight: 600;
       line-height: 1;
-      height: 29px;
+      height: 27px;
       padding: 0 6px;
       border-radius: 7px;
       cursor: pointer;
@@ -347,21 +324,9 @@
       transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
     }
 
-    .tl-btn:hover {
-      border-color: var(--line-strong);
-      color: var(--ink);
-    }
-
-    .tl-btn.is-past {
-      color: var(--ink-dim);
-      border-color: var(--line-strong);
-    }
-
-    .tl-btn.is-active {
-      color: var(--amber);
-      border-color: var(--amber);
-      background: var(--surface-strong);
-    }
+    .tl-btn:hover { border-color: var(--line-strong); color: var(--ink); }
+    .tl-btn.is-past { color: var(--ink-dim); border-color: var(--line-strong); }
+    .tl-btn.is-active { color: var(--amber); border-color: var(--amber); background: var(--surface-strong); }
 
     .tl-fill {
       position: absolute;
@@ -373,15 +338,8 @@
       pointer-events: none;
     }
 
-    .tl-btn.is-past .tl-fill {
-      width: 100%;
-      opacity: 0.45;
-    }
-
-    .tl-label {
-      position: relative;
-      z-index: 1;
-    }
+    .tl-btn.is-past .tl-fill { width: 100%; opacity: 0.45; }
+    .tl-label { position: relative; z-index: 1; }
 
     /* Controls */
     .controls {
@@ -389,87 +347,51 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 6px 10px;
-      border-radius: 12px;
+      padding: 5px 9px;
+      border-radius: 11px;
       border: 1px solid var(--line);
       background: var(--surface);
       backdrop-filter: blur(8px);
       min-width: 0;
     }
 
-    .ctrl-btns {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
+    .ctrl-btns { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 
     .ctrl-btn {
       appearance: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      height: 30px;
+      height: 28px;
       padding: 0 11px;
-      border-radius: 8px;
+      border-radius: 7px;
       border: 1px solid var(--line-strong);
       background: transparent;
       color: var(--ink);
       font-family: var(--font-body);
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       line-height: 1;
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+      transition: border-color 0.14s ease, color 0.14s ease;
     }
 
-    .ctrl-btn:hover {
-      border-color: var(--amber);
-      color: var(--amber);
-    }
+    .ctrl-btn:hover { border-color: var(--amber); color: var(--amber); }
+    .ctrl-btn-primary { background: var(--amber); border-color: var(--amber); color: var(--on-amber); min-width: 68px; }
+    .ctrl-btn-primary:hover { color: var(--on-amber); filter: brightness(1.07); }
 
-    .ctrl-btn-primary {
-      background: var(--amber);
-      border-color: var(--amber);
-      color: var(--on-amber);
-      min-width: 72px;
-    }
-
-    .ctrl-btn-primary:hover {
-      color: var(--on-amber);
-      filter: brightness(1.07);
-    }
-
-    .ctrl-btn:focus-visible,
-    .tl-btn:focus-visible,
-    .theme-btn:focus-visible,
-    .scrubber:focus-visible {
+    .ctrl-btn:focus-visible, .tl-btn:focus-visible, .theme-btn:focus-visible, .scrubber:focus-visible {
       outline: 2px solid var(--amber);
       outline-offset: 2px;
     }
 
-    .scrub-wrap {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-
-    .scrubber {
-      width: 100%;
-      min-width: 0;
-      height: 22px;
-      margin: 0;
-      accent-color: var(--amber);
-      cursor: pointer;
-      background: transparent;
-    }
+    .scrub-wrap { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
+    .scrubber { width: 100%; min-width: 0; height: 20px; margin: 0; accent-color: var(--amber); cursor: pointer; background: transparent; }
 
     .time-readout {
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 11.5px;
       font-variant-numeric: tabular-nums;
       color: var(--ink-dim);
       white-space: nowrap;
@@ -488,136 +410,44 @@
       border: 0;
     }
 
-    /* Compact laptop / 1280x720 tuning */
+    /* Compact laptop / 1280x720 */
     @media (max-width: 1360px) and (min-width: 761px) {
-      .hud {
-        padding: 12px 18px 11px;
-      }
-      .algo-title {
-        font-size: clamp(24px, 3vw, 36px);
-      }
+      .hud { padding: 10px 18px 9px; gap: 4px; }
+      .algo-title { font-size: clamp(24px, 2.8vw, 35px); }
     }
 
-    /* Phone portrait layout (390x844 and narrow viewports) — ALL text >= 13px */
+    /* Phone portrait (390x844 and narrow) — ALL visible text >= 13px */
     @media (max-width: 760px) {
-      .hud {
-        padding: 10px 12px 10px;
-        gap: 6px;
-      }
-      .hud-top {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 5px;
-      }
-      .hud-head {
-        max-width: none;
-        gap: 2px;
-      }
-      .eyebrow {
-        font-size: 13px;
-        letter-spacing: 0.02em;
-        justify-content: space-between;
-      }
-      .eyebrow-note {
-        font-size: 13px;
-      }
-      .algo-title {
-        font-size: 24px;
-        line-height: 1.06;
-      }
-      .algo-question {
-        font-size: 13.5px;
-        line-height: 1.24;
-      }
-      .hud-meta {
-        align-items: stretch;
-        gap: 4px;
-      }
-      .meta-row {
-        justify-content: space-between;
-      }
-      .formula-pill {
-        flex: 1 1 auto;
-        min-width: 0;
-        padding: 4px 8px;
-        font-size: 13px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .theme-btn {
-        height: 30px;
-        padding: 0 9px;
-        font-size: 13px;
-      }
-      .nums-pill {
-        justify-content: flex-start;
-        padding: 3px 8px;
-        font-size: 13px;
-        gap: 2px 10px;
-      }
-      .hud-bottom {
-        gap: 5px;
-      }
-      .caption-bar {
-        flex-direction: column;
-        gap: 2px;
-      }
-      .caption-text {
-        font-size: 13.5px;
-        line-height: 1.25;
-      }
-      .use-when {
-        font-size: 13px;
-        white-space: normal;
-        line-height: 1.22;
-      }
-      .legend-row {
-        font-size: 13px;
-        gap: 2px 10px;
-        min-height: 18px;
-      }
-      .timeline {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 4px;
-      }
-      .tl-btn {
-        font-size: 13px;
-        height: 27px;
-        padding: 0 4px;
-      }
-      .controls {
-        flex-wrap: wrap;
-        gap: 5px 8px;
-        padding: 5px 8px;
-      }
-      .ctrl-btns {
-        width: 100%;
-        justify-content: space-between;
-        gap: 5px;
-      }
-      .ctrl-btn {
-        flex: 1 1 0;
-        height: 30px;
-        padding: 0 6px;
-        font-size: 13px;
-      }
-      .ctrl-btn-primary {
-        flex: 1.2 1 0;
-        min-width: 0;
-      }
-      .scrub-wrap {
-        width: 100%;
-        gap: 8px;
-      }
-      .time-readout {
-        font-size: 13px;
-      }
+      .hud { padding: 8px 10px 8px; gap: 4px; }
+      .hud-top { flex-direction: column; align-items: stretch; gap: 4px; }
+      .hud-head { max-width: none; gap: 1px; }
+      .eyebrow { font-size: 13px; letter-spacing: 0.01em; justify-content: space-between; }
+      .eyebrow-note { font-size: 13px; }
+      .algo-title { font-size: 23px; line-height: 1.05; }
+      .algo-question { font-size: 13.5px; line-height: 1.22; }
+      .hud-meta { align-items: stretch; gap: 3px; }
+      .meta-row { justify-content: space-between; gap: 6px; }
+      .formula-pill { flex: 1 1 auto; min-width: 0; padding: 3px 8px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+      .theme-btn { height: 28px; padding: 0 9px; font-size: 13px; }
+      .nums-pill { justify-content: flex-start; padding: 2px 8px; font-size: 13px; gap: 1px 9px; line-height: 1.25; }
+      .hud-bottom { gap: 4px; }
+      .caption-bar { flex-direction: column; gap: 1px; }
+      .caption-text { font-size: 13.5px; line-height: 1.22; }
+      .use-when { font-size: 13px; white-space: normal; line-height: 1.18; }
+      .legend-row { font-size: 13px; gap: 1px 10px; min-height: 16px; line-height: 1.2; }
+      .timeline { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+      .tl-btn { font-size: 13px; height: 26px; padding: 0 4px; }
+      .controls { flex-wrap: wrap; gap: 4px 6px; padding: 4px 7px; }
+      .ctrl-btns { width: 100%; justify-content: space-between; gap: 4px; }
+      .ctrl-btn { flex: 1 1 0; height: 28px; padding: 0 5px; font-size: 13px; }
+      .ctrl-btn-primary { flex: 1.2 1 0; min-width: 0; }
+      .scrub-wrap { width: 100%; gap: 7px; }
+      .time-readout { font-size: 13px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .tl-btn, .ctrl-btn, .theme-btn {
-        transition: none !important;
-      }
+      .tl-btn, .ctrl-btn, .theme-btn { transition: none !important; }
+      .algo-title { will-change: auto; }
     }
   </style>
 </head>
@@ -676,46 +506,26 @@
     // =========================================================================
     var STOCK = 70;
     var RAW_DAYS = [
-      { id: 'd01', temp: 14.0, cups: 14 },
-      { id: 'd02', temp: 14.8, cups: 11 },
-      { id: 'd03', temp: 15.5, cups: 22 },
-      { id: 'd04', temp: 16.2, cups: 18 },
-      { id: 'd05', temp: 16.9, cups: 27 },
-      { id: 'd06', temp: 17.4, cups: 23 },
-      { id: 'd07', temp: 18.0, cups: 31 },
-      { id: 'd08', temp: 18.6, cups: 26 },
-      { id: 'd09', temp: 19.3, cups: 38 },
-      { id: 'd10', temp: 19.8, cups: 32 },
-      { id: 'd11', temp: 20.5, cups: 42 },
-      { id: 'd12', temp: 21.1, cups: 36 },
-      { id: 'd13', temp: 21.7, cups: 48 },
-      { id: 'd14', temp: 22.3, cups: 44 },
-      { id: 'd15', temp: 22.8, cups: 52 },
-      { id: 'd16', temp: 23.4, cups: 46 },
-      { id: 'd17', temp: 23.9, cups: 57 },
-      { id: 'd18', temp: 24.4, cups: 54 },
-      { id: 'd19', temp: 24.9, cups: 63 },
-      { id: 'd20', temp: 25.4, cups: 72 },
-      { id: 'd21', temp: 25.8, cups: 58 },
-      { id: 'd22', temp: 26.2, cups: 66 },
-      { id: 'd23', temp: 26.6, cups: 75 },
-      { id: 'd24', temp: 27.0, cups: 64 },
-      { id: 'd25', temp: 27.4, cups: 74 },
-      { id: 'd26', temp: 27.9, cups: 79 },
-      { id: 'd27', temp: 28.3, cups: 68 },
-      { id: 'd28', temp: 28.8, cups: 83 },
-      { id: 'd29', temp: 29.2, cups: 77 },
-      { id: 'd30', temp: 29.8, cups: 86 },
-      { id: 'd31', temp: 30.4, cups: 81 },
-      { id: 'd32', temp: 31.0, cups: 92 },
-      { id: 'd33', temp: 31.6, cups: 87 },
-      { id: 'd34', temp: 32.2, cups: 98 },
-      { id: 'd35', temp: 32.7, cups: 91 },
-      { id: 'd36', temp: 33.3, cups: 103 },
-      { id: 'd37', temp: 33.9, cups: 96 },
-      { id: 'd38', temp: 34.5, cups: 108 },
-      { id: 'd39', temp: 35.1, cups: 104 },
-      { id: 'd40', temp: 35.8, cups: 114 }
+      { id: 'd01', temp: 14.0, cups: 14 }, { id: 'd02', temp: 14.8, cups: 11 },
+      { id: 'd03', temp: 15.5, cups: 22 }, { id: 'd04', temp: 16.2, cups: 18 },
+      { id: 'd05', temp: 16.9, cups: 27 }, { id: 'd06', temp: 17.4, cups: 23 },
+      { id: 'd07', temp: 18.0, cups: 31 }, { id: 'd08', temp: 18.6, cups: 26 },
+      { id: 'd09', temp: 19.3, cups: 38 }, { id: 'd10', temp: 19.8, cups: 32 },
+      { id: 'd11', temp: 20.5, cups: 42 }, { id: 'd12', temp: 21.1, cups: 36 },
+      { id: 'd13', temp: 21.7, cups: 48 }, { id: 'd14', temp: 22.3, cups: 44 },
+      { id: 'd15', temp: 22.8, cups: 52 }, { id: 'd16', temp: 23.4, cups: 46 },
+      { id: 'd17', temp: 23.9, cups: 57 }, { id: 'd18', temp: 24.4, cups: 54 },
+      { id: 'd19', temp: 24.9, cups: 63 }, { id: 'd20', temp: 25.4, cups: 72 },
+      { id: 'd21', temp: 25.8, cups: 58 }, { id: 'd22', temp: 26.2, cups: 66 },
+      { id: 'd23', temp: 26.6, cups: 75 }, { id: 'd24', temp: 27.0, cups: 64 },
+      { id: 'd25', temp: 27.4, cups: 74 }, { id: 'd26', temp: 27.9, cups: 79 },
+      { id: 'd27', temp: 28.3, cups: 68 }, { id: 'd28', temp: 28.8, cups: 83 },
+      { id: 'd29', temp: 29.2, cups: 77 }, { id: 'd30', temp: 29.8, cups: 86 },
+      { id: 'd31', temp: 30.4, cups: 81 }, { id: 'd32', temp: 31.0, cups: 92 },
+      { id: 'd33', temp: 31.6, cups: 87 }, { id: 'd34', temp: 32.2, cups: 98 },
+      { id: 'd35', temp: 32.7, cups: 91 }, { id: 'd36', temp: 33.3, cups: 103 },
+      { id: 'd37', temp: 33.9, cups: 96 }, { id: 'd38', temp: 34.5, cups: 108 },
+      { id: 'd39', temp: 35.1, cups: 104 }, { id: 'd40', temp: 35.8, cups: 114 }
     ];
 
     var WEEKEND_IDS = {
@@ -725,20 +535,15 @@
     };
 
     var CLOUD_COVER = {
-      d01: 86, d02: 68, d03: 52, d04: 90, d05: 74,
-      d06: 44, d07: 78, d08: 60, d09: 36, d10: 82,
-      d11: 66, d12: 48, d13: 88, d14: 58, d15: 72,
-      d16: 34, d17: 62, d18: 80, d19: 50,
-      d20: 60, d21: 70, d22: 66, d23: 38, d24: 62,
-      d25: 32, d26: 26, d27: 28, d28: 20, d29: 42,
-      d30: 14, d31: 54, d32: 24, d33: 36, d34: 12,
-      d35: 48, d36: 18, d37: 40, d38: 10, d39: 30,
-      d40: 22
+      d01: 86, d02: 68, d03: 52, d04: 90, d05: 74, d06: 44, d07: 78, d08: 60, d09: 36, d10: 82,
+      d11: 66, d12: 48, d13: 88, d14: 58, d15: 72, d16: 34, d17: 62, d18: 80, d19: 50, d20: 60,
+      d21: 70, d22: 66, d23: 38, d24: 62, d25: 32, d26: 26, d27: 28, d28: 20, d29: 42, d30: 14,
+      d31: 54, d32: 24, d33: 36, d34: 12, d35: 48, d36: 18, d37: 40, d38: 10, d39: 30, d40: 22
     };
 
     var T_MIN = 12, T_MAX = 38, T_SPAN = 26;
     var C_MIN = 0, C_MAX = 100, C_SPAN = 100;
-    var CUPS_MIN = 0, CUPS_MAX = 125;
+    var CUPS_MAX = 125;
     var RULE_TEMP_MIN = 29.5, RULE_CLOUD_MAX = 30;
 
     var DAYS = RAW_DAYS.map(function (d, idx) {
@@ -746,22 +551,16 @@
       var soldOut = d.cups >= STOCK ? 1 : 0;
       var hotClear = d.temp >= RULE_TEMP_MIN && cloud <= RULE_CLOUD_MAX;
       return {
-        idx: idx,
-        id: d.id,
-        temp: d.temp,
-        cups: d.cups,
-        soldOut: soldOut,
-        weekend: WEEKEND_IDS[d.id] ? 1 : 0,
-        cloud: cloud,
-        tx: (d.temp - T_MIN) / T_SPAN,
-        cy: (cloud - C_MIN) / C_SPAN,
+        idx: idx, id: d.id, temp: d.temp, cups: d.cups, soldOut: soldOut,
+        weekend: WEEKEND_IDS[d.id] ? 1 : 0, cloud: cloud,
+        tx: (d.temp - T_MIN) / T_SPAN, cy: (cloud - C_MIN) / C_SPAN,
         nnLabel: (soldOut === 1 && !hotClear) ? 1 : 0,
         nnFlipped: (soldOut === 1 && hotClear) ? 1 : 0
       };
     });
 
     // =========================================================================
-    // 2. MATH HELPERS & EXACT MODEL FITS (MATCHING ALL 8 CHAPTER PAGES)
+    // 2. MATH HELPERS & EXACT MODEL FITS
     // =========================================================================
     function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
     function lerp(a, b, u) { return a + (b - a) * u; }
@@ -775,33 +574,25 @@
       return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
     }
     function easeOut(u) {
-      var x = clamp(u, 0, 1);
-      var i = 1 - x;
+      var x = clamp(u, 0, 1), i = 1 - x;
       return 1 - i * i * i;
     }
     function mean(arr) {
-      var s = 0;
-      for (var i = 0; i < arr.length; i++) s += arr[i];
+      var s = 0; for (var i = 0; i < arr.length; i++) s += arr[i];
       return arr.length ? s / arr.length : 0;
     }
     function sumSq(arr) {
-      var s = 0;
-      for (var i = 0; i < arr.length; i++) s += arr[i] * arr[i];
+      var s = 0; for (var i = 0; i < arr.length; i++) s += arr[i] * arr[i];
       return s;
     }
     function sigmoid(z) {
-      if (z >= 0) {
-        var ez = Math.exp(-z);
-        return 1 / (1 + ez);
-      }
-      var en = Math.exp(z);
-      return en / (1 + en);
+      if (z >= 0) { var ez = Math.exp(-z); return 1 / (1 + ez); }
+      var en = Math.exp(z); return en / (1 + en);
     }
     function mulberry32(seed) {
       var a = seed >>> 0;
       return function () {
-        a |= 0;
-        a = (a + 0x6D2B79F5) | 0;
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
         var t = Math.imul(a ^ (a >>> 15), 1 | a);
         t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -816,19 +607,14 @@
     function fitOLS(xs, ys) {
       var mx = mean(xs), my = mean(ys), sxx = 0, sxy = 0;
       for (var i = 0; i < xs.length; i++) {
-        var dx = xs[i] - mx;
-        sxx += dx * dx;
-        sxy += dx * (ys[i] - my);
+        var dx = xs[i] - mx; sxx += dx * dx; sxy += dx * (ys[i] - my);
       }
       var w = sxy / sxx;
       return { w: w, b: my - w * mx, mx: mx, my: my };
     }
     function computeSSE(xs, ys, w, b) {
       var s = 0;
-      for (var i = 0; i < xs.length; i++) {
-        var e = ys[i] - (w * xs[i] + b);
-        s += e * e;
-      }
+      for (var i = 0; i < xs.length; i++) { var e = ys[i] - (w * xs[i] + b); s += e * e; }
       return s;
     }
     var OLS_LIN = fitOLS(XS, Y_CUPS);
@@ -849,16 +635,13 @@
       for (var it = 0; it < 60; it++) {
         var gw = 0, gb = 0, hww = 0, hbb = 0, hwb = 0;
         for (var j = 0; j < n; j++) {
-          var p = sigmoid(wz * zs[j] + bz);
-          var diff = p - ys[j];
-          var wt = Math.max(p * (1 - p), 1e-12);
+          var p = sigmoid(wz * zs[j] + bz), diff = p - ys[j], wt = Math.max(p * (1 - p), 1e-12);
           gw += diff * zs[j]; gb += diff;
           hww += wt * zs[j] * zs[j]; hbb += wt; hwb += wt * zs[j];
         }
         var det = hww * hbb - hwb * hwb;
         if (Math.abs(det) < 1e-18) break;
-        var dw = (hbb * gw - hwb * gb) / det;
-        var db = (-hwb * gw + hww * gb) / det;
+        var dw = (hbb * gw - hwb * gb) / det, db = (-hwb * gw + hww * gb) / det;
         wz -= dw; bz -= db;
         if (Math.max(Math.abs(dw), Math.abs(db)) < 1e-12) break;
       }
@@ -875,16 +658,9 @@
       for (var i = 0; i < n; i++) yes += rows[i].soldOut;
       var no = n - yes;
       if (n === 0) return { n: 0, yes: 0, no: 0, pYes: 0, pNo: 0, gini: 0, pred: 0, predLabel: 'No', predPct: 0, mistakes: 0 };
-      var pYes = yes / n, pNo = no / n;
-      var gini = 1 - pYes * pYes - pNo * pNo;
-      var pred = yes > no ? 1 : 0;
-      var mistakes = pred === 1 ? no : yes;
-      return {
-        n: n, yes: yes, no: no, pYes: pYes, pNo: pNo, gini: gini,
-        pred: pred, predLabel: pred === 1 ? 'Yes' : 'No',
-        predPct: Math.round((pred === 1 ? pYes : pNo) * 100),
-        mistakes: mistakes
-      };
+      var pYes = yes / n, pNo = no / n, gini = 1 - pYes * pYes - pNo * pNo;
+      var pred = yes > no ? 1 : 0, mistakes = pred === 1 ? no : yes;
+      return { n: n, yes: yes, no: no, pYes: pYes, pNo: pNo, gini: gini, pred: pred, predLabel: pred === 1 ? 'Yes' : 'No', predPct: Math.round((pred === 1 ? pYes : pNo) * 100), mistakes: mistakes };
     }
     function evalTempCut(rows, cutTemp) {
       var L = [], R = [];
@@ -930,8 +706,7 @@
     var SWAY_S1 = findBestSplit(SWAY_ROWS);
 
     function growSmallTree(rows) {
-      var totalN = rows.length || 1;
-      var rootStats = groupStats(rows);
+      var totalN = rows.length || 1, rootStats = groupStats(rows);
       var rootSplit = rootStats.gini > 1e-12 ? findBestSplit(rows) : null;
       if (!rootSplit || rootSplit.weightedGini >= rootStats.gini - 1e-12) {
         return { isLeaf: true, stats: rootStats, split: null, left: null, right: null };
@@ -948,8 +723,7 @@
         var side = rightGain > leftGain + 1e-12 ? 'right' : 'left';
         var cand = side === 'right' ? rightCand : leftCand;
         var child = {
-          isLeaf: false,
-          stats: side === 'right' ? rootSplit.rightStats : rootSplit.leftStats,
+          isLeaf: false, stats: side === 'right' ? rootSplit.rightStats : rootSplit.leftStats,
           split: { feature: cand.feature, threshold: cand.threshold },
           left: { isLeaf: true, stats: cand.leftStats, split: null, left: null, right: null },
           right: { isLeaf: true, stats: cand.rightStats, split: null, left: null, right: null }
@@ -966,26 +740,16 @@
       }
       return cur.stats.pred;
     }
-    var NUM_TREES = 7;
-    var FOREST_SEED = 202604;
-    var fRng = mulberry32(FOREST_SEED);
-    var FOREST = [];
+    var NUM_TREES = 7, FOREST_SEED = 202604, fRng = mulberry32(FOREST_SEED), FOREST = [];
     for (var ti = 0; ti < NUM_TREES; ti++) {
       var sRows = [], counts = new Array(40);
       for (var ci = 0; ci < 40; ci++) counts[ci] = 0;
-      for (var pi = 0; pi < 40; pi++) {
-        var di = Math.floor(fRng() * 40);
-        sRows.push(DAYS[di]);
-        counts[di] += 1;
-      }
+      for (var pi = 0; pi < 40; pi++) { var di = Math.floor(fRng() * 40); sRows.push(DAYS[di]); counts[di] += 1; }
       FOREST.push({ idx: ti, counts: counts, root: growSmallTree(sRows) });
     }
     function tallyForest(temp, wknd) {
       var votes = [], yes = 0;
-      for (var i = 0; i < FOREST.length; i++) {
-        var v = predictTree(FOREST[i].root, temp, wknd);
-        votes.push(v); yes += v;
-      }
+      for (var i = 0; i < FOREST.length; i++) { var v = predictTree(FOREST[i].root, temp, wknd); votes.push(v); yes += v; }
       return { votes: votes, yes: yes, no: NUM_TREES - yes, majority: yes > (NUM_TREES - yes) ? 1 : 0, majorityLabel: yes > (NUM_TREES - yes) ? 'Yes' : 'No' };
     }
     var RF_CANDS = [
@@ -999,7 +763,7 @@
     }
     var RF_TALLY = tallyForest(RF_PROBE_T, RF_PROBE_WKND);
 
-    // --- 2.5 Gradient Boosting (Exact exhaustive stumps, LR=0.5, 30 rounds) ---
+    // --- 2.5 Gradient Boosting (Exact stumps, LR=0.5, 30 rounds) ---
     var GB_LR = 0.5, GB_MAX_ROUNDS = 30;
     function findBestStump(rows, residuals) {
       var temps = rows.map(function (r) { return r.temp; }).sort(function (a, b) { return a - b; });
@@ -1007,35 +771,26 @@
       for (var i = 0; i < temps.length; i++) if (i === 0 || temps[i] !== temps[i - 1]) uniq.push(temps[i]);
       var best = null;
       for (var j = 0; j < uniq.length - 1; j++) {
-        var mid = (uniq[j] + uniq[j + 1]) / 2;
-        var sL = 0, sR = 0, nL = 0, nR = 0;
+        var mid = (uniq[j] + uniq[j + 1]) / 2, sL = 0, sR = 0, nL = 0, nR = 0;
         for (var k = 0; k < rows.length; k++) {
           if (rows[k].temp <= mid) { sL += residuals[k]; nL++; } else { sR += residuals[k]; nR++; }
         }
         if (!nL || !nR) continue;
         var mL = sL / nL, mR = sR / nR, sse = 0;
-        for (var m = 0; m < rows.length; m++) {
-          var df = residuals[m] - (rows[m].temp <= mid ? mL : mR);
-          sse += df * df;
-        }
-        if (!best || sse < best.stumpSSE - 1e-12) {
-          best = { threshold: mid, leftMean: mL, rightMean: mR, stumpSSE: sse };
-        }
+        for (var m = 0; m < rows.length; m++) { var df = residuals[m] - (rows[m].temp <= mid ? mL : mR); sse += df * df; }
+        if (!best || sse < best.stumpSSE - 1e-12) best = { threshold: mid, leftMean: mL, rightMean: mR, stumpSSE: sse };
       }
       return best;
     }
-    var GB_BASE = mean(Y_CUPS);
-    var GB_ROUNDS = [];
+    var GB_BASE = mean(Y_CUPS), GB_ROUNDS = [];
     (function () {
       var preds = DAYS.map(function () { return GB_BASE; });
       var res = DAYS.map(function (d, i) { return d.cups - preds[i]; });
       GB_ROUNDS.push({ r: 0, threshold: null, leftMean: 0, rightMean: 0, preds: preds.slice(), res: res.slice(), sse: sumSq(res) });
       for (var r = 1; r <= GB_MAX_ROUNDS; r++) {
-        var st = findBestStump(DAYS, res);
-        var nP = [], nR = [];
+        var st = findBestStump(DAYS, res), nP = [], nR = [];
         for (var i = 0; i < DAYS.length; i++) {
-          var tv = DAYS[i].temp <= st.threshold ? st.leftMean : st.rightMean;
-          var p = preds[i] + GB_LR * tv;
+          var p = preds[i] + GB_LR * (DAYS[i].temp <= st.threshold ? st.leftMean : st.rightMean);
           nP.push(p); nR.push(DAYS[i].cups - p);
         }
         GB_ROUNDS.push({ r: r, threshold: st.threshold, leftMean: st.leftMean, rightMean: st.rightMean, preds: nP, res: nR, sse: sumSq(nR) });
@@ -1043,13 +798,8 @@
       }
     })();
     var GB_SSE_BY_ROUND = GB_ROUNDS.map(function (rec) { return rec.sse; });
-    var GB_THRESH_LIST = [];
-    for (var gi = 0; gi <= 120; gi++) {
-      var tg = T_MIN + (gi / 120) * T_SPAN;
-      GB_THRESH_LIST.push(tg);
-    }
 
-    // --- 2.6 Nearest Neighbours (Scaled [0,1]x[0,1]) ---
+    // --- 2.6 Nearest Neighbours ---
     var KNN_STAR = { temp: 26.5, cloud: 45, tx: (26.5 - T_MIN) / T_SPAN, cy: 0.45 };
     function computeKnn(kVal) {
       var list = DAYS.map(function (d) {
@@ -1070,8 +820,7 @@
     var KM_START_A = [{ tx: 0.14, cy: 0.88 }, { tx: 0.52, cy: 0.86 }, { tx: 0.86, cy: 0.18 }];
     var KM_ITERS = [];
     (function () {
-      var ctrs = KM_START_A.map(function (c) { return { tx: c.tx, cy: c.cy }; });
-      var prev = null;
+      var ctrs = KM_START_A.map(function (c) { return { tx: c.tx, cy: c.cy }; }), prev = null;
       for (var it = 0; it < 20; it++) {
         var asn = [], chg = 0;
         for (var i = 0; i < 40; i++) {
@@ -1080,19 +829,15 @@
             var dx = DAYS[i].tx - ctrs[g].tx, dy = DAYS[i].cy - ctrs[g].cy, d2 = dx * dx + dy * dy;
             if (d2 < bestD2 - 1e-15) { bestD2 = d2; bestG = g; }
           }
-          asn.push(bestG);
-          if (!prev || prev[i] !== bestG) chg++;
+          asn.push(bestG); if (!prev || prev[i] !== bestG) chg++;
         }
-        var sseAssign = 0;
+        var sseAssign = 0, sTx = [0, 0, 0], sCy = [0, 0, 0], cnt = [0, 0, 0];
         for (var a = 0; a < 40; a++) {
           var dx1 = DAYS[a].tx - ctrs[asn[a]].tx, dy1 = DAYS[a].cy - ctrs[asn[a]].cy;
           sseAssign += dx1 * dx1 + dy1 * dy1;
+          sTx[asn[a]] += DAYS[a].tx; sCy[asn[a]] += DAYS[a].cy; cnt[asn[a]]++;
         }
-        var sTx = [0, 0, 0], sCy = [0, 0, 0], cnt = [0, 0, 0];
-        for (var b = 0; b < 40; b++) { sTx[asn[b]] += DAYS[b].tx; sCy[asn[b]] += DAYS[b].cy; cnt[asn[b]]++; }
-        var nCtrs = ctrs.map(function (c, g) {
-          return cnt[g] > 0 ? { tx: sTx[g] / cnt[g], cy: sCy[g] / cnt[g] } : { tx: c.tx, cy: c.cy };
-        });
+        var nCtrs = ctrs.map(function (c, g) { return cnt[g] > 0 ? { tx: sTx[g] / cnt[g], cy: sCy[g] / cnt[g] } : { tx: c.tx, cy: c.cy }; });
         var sseUpd = 0;
         for (var e = 0; e < 40; e++) {
           var dx2 = DAYS[e].tx - nCtrs[asn[e]].tx, dy2 = DAYS[e].cy - nCtrs[asn[e]].cy;
@@ -1109,7 +854,7 @@
       if (ki < KM_ITERS.length - 1) KM_SSE_HISTORY.push(KM_ITERS[ki].sseUpd);
     }
 
-    // --- 2.8 Neural Network (2 -> 3 -> 1 MLP, full-batch GD) ---
+    // --- 2.8 Neural Network (2->3->1 full-batch GD) ---
     var NN_LR = 1.2, NN_TOTAL_STEPS = 2800, NN_SNAP_EVERY = 40;
     var NN_INIT = {
       h: [{ w1: 4.0, w2: -0.8, b: -1.7 }, { w1: -0.8, w2: 3.2, b: -0.5 }, { w1: -3.0, w2: 1.0, b: 1.75 }],
@@ -1125,15 +870,12 @@
       var h0 = sigmoid(p.h[0].w1 * tx + p.h[0].w2 * cy + p.h[0].b);
       var h1 = sigmoid(p.h[1].w1 * tx + p.h[1].w2 * cy + p.h[1].b);
       var h2 = sigmoid(p.h[2].w1 * tx + p.h[2].w2 * cy + p.h[2].b);
-      var z = p.out.v[0] * h0 + p.out.v[1] * h1 + p.out.v[2] * h2 + p.out.b;
-      return { h: [h0, h1, h2], p: sigmoid(z) };
+      return { h: [h0, h1, h2], p: sigmoid(p.out.v[0] * h0 + p.out.v[1] * h1 + p.out.v[2] * h2 + p.out.b) };
     }
     function nnEval(p) {
       var loss = 0, miss = 0;
       for (var i = 0; i < 40; i++) {
-        var f = nnForward(p, DAYS[i].tx, DAYS[i].cy);
-        var pc = clamp(f.p, 1e-12, 1 - 1e-12);
-        var y = DAYS[i].nnLabel;
+        var f = nnForward(p, DAYS[i].tx, DAYS[i].cy), pc = clamp(f.p, 1e-12, 1 - 1e-12), y = DAYS[i].nnLabel;
         loss += -(y * Math.log(pc) + (1 - y) * Math.log(1 - pc));
         if ((f.p >= 0.5 ? 1 : 0) !== y) miss++;
       }
@@ -1144,16 +886,12 @@
       var p = nnClone(NN_INIT);
       for (var s = 0; s <= NN_TOTAL_STEPS; s++) {
         if (s % NN_SNAP_EVERY === 0 || s === NN_TOTAL_STEPS) {
-          var ev = nnEval(p);
-          NN_HISTORY.push({ step: s, params: nnClone(p), loss: ev.loss, mistakes: ev.mistakes });
+          var ev = nnEval(p); NN_HISTORY.push({ step: s, params: nnClone(p), loss: ev.loss, mistakes: ev.mistakes });
         }
         if (s < NN_TOTAL_STEPS) {
-          var gh = [{ w1: 0, w2: 0, b: 0 }, { w1: 0, w2: 0, b: 0 }, { w1: 0, w2: 0, b: 0 }];
-          var gv = [0, 0, 0], gbO = 0;
+          var gh = [{ w1: 0, w2: 0, b: 0 }, { w1: 0, w2: 0, b: 0 }, { w1: 0, w2: 0, b: 0 }], gv = [0, 0, 0], gbO = 0;
           for (var i = 0; i < 40; i++) {
-            var d = DAYS[i], f = nnForward(p, d.tx, d.cy);
-            var dzO = (f.p - d.nnLabel) / 40;
-            gbO += dzO;
+            var d = DAYS[i], f = nnForward(p, d.tx, d.cy), dzO = (f.p - d.nnLabel) / 40; gbO += dzO;
             for (var j = 0; j < 3; j++) {
               gv[j] += dzO * f.h[j];
               var dzH = dzO * p.out.v[j] * f.h[j] * (1 - f.h[j]);
@@ -1169,44 +907,33 @@
       }
     })();
     var NN_FINAL = NN_HISTORY[NN_HISTORY.length - 1];
-    var NN_PROBE_T = 26.5, NN_PROBE_C = 45;
-    var NN_HOT_T = 31.0, NN_HOT_C = 20;
+    var NN_PROBE_T = 26.5, NN_PROBE_C = 45, NN_HOT_T = 31.0, NN_HOT_C = 20;
     var NN_PROBE_P = nnForward(NN_FINAL.params, (NN_PROBE_T - T_MIN) / T_SPAN, NN_PROBE_C / 100).p;
     var NN_HOT_P = nnForward(NN_FINAL.params, (NN_HOT_T - T_MIN) / T_SPAN, NN_HOT_C / 100).p;
 
     // --- 2.9 Next-Word Prediction (15-word diary softmax net, seed 42) ---
     var DIARY = [
-      'hot day sell cold cups',
-      'cool day close early',
-      'rain day close early',
-      'sun day buy more lemons',
-      'hot sun add cold ice',
-      'cool sun sell more cups',
-      'hot rain add more ice',
-      'cool rain close early'
+      'hot day sell cold cups', 'cool day close early', 'rain day close early', 'sun day buy more lemons',
+      'hot sun add cold ice', 'cool sun sell more cups', 'hot rain add more ice', 'cool rain close early'
     ];
     var TOK_LINES = DIARY.map(function (l) { return l.toLowerCase().split(/\s+/); });
     var vMap = {};
     TOK_LINES.forEach(function (ls) { ls.forEach(function (w) { vMap[w] = true; }); });
-    var VOCAB = Object.keys(vMap).sort();
-    var V = VOCAB.length; // 15
-    var W2I = {};
+    var VOCAB = Object.keys(vMap).sort(), V = VOCAB.length, W2I = {};
     for (var vi = 0; vi < V; vi++) W2I[VOCAB[vi]] = vi;
     var TRIGRAM_EX = [];
     for (var li = 0; li < TOK_LINES.length; li++) {
       var tk = TOK_LINES[li];
-      for (var ti2 = 2; ti2 < tk.length; ti2++) {
-        TRIGRAM_EX.push({ p2: W2I[tk[ti2 - 2]], p1: W2I[tk[ti2 - 1]], y: W2I[tk[ti2]] });
-      }
+      for (var ti2 = 2; ti2 < tk.length; ti2++) TRIGRAM_EX.push({ p2: W2I[tk[ti2 - 2]], p1: W2I[tk[ti2 - 1]], y: W2I[tk[ti2]] });
     }
     var NW_LR = 1.2, NW_TOTAL_STEPS = 800, NW_SNAP_EVERY = 20;
     function nwSoftmax(scores) {
-      var mx = -Infinity;
-      for (var i = 0; i < V; i++) if (scores[i] > mx) mx = scores[i];
+      var mx = -Infinity, i, j, k;
+      for (i = 0; i < V; i++) if (scores[i] > mx) mx = scores[i];
       var ex = new Array(V), sm = 0;
-      for (var j = 0; j < V; j++) { ex[j] = Math.exp(scores[j] - mx); sm += ex[j]; }
+      for (j = 0; j < V; j++) { ex[j] = Math.exp(scores[j] - mx); sm += ex[j]; }
       var pr = new Array(V);
-      for (var k = 0; k < V; k++) pr[k] = ex[k] / sm;
+      for (k = 0; k < V; k++) pr[k] = ex[k] / sm;
       return pr;
     }
     function nwScores(p, p2, p1) {
@@ -1215,73 +942,45 @@
       return out;
     }
     function nwClone(p) {
-      return {
-        W1: p.W1.map(function (r) { return r.slice(); }),
-        W2: p.W2.map(function (r) { return r.slice(); }),
-        b: p.b.slice()
-      };
+      return { W1: p.W1.map(function (r) { return r.slice(); }), W2: p.W2.map(function (r) { return r.slice(); }), b: p.b.slice() };
     }
     function nwEval(p) {
       var loss = 0;
       for (var i = 0; i < TRIGRAM_EX.length; i++) {
-        var ex = TRIGRAM_EX[i];
-        var pr = nwSoftmax(nwScores(p, ex.p2, ex.p1));
+        var ex = TRIGRAM_EX[i], pr = nwSoftmax(nwScores(p, ex.p2, ex.p1));
         loss += -Math.log(clamp(pr[ex.y], 1e-12, 1));
       }
       return loss / TRIGRAM_EX.length;
     }
     var NW_HISTORY = [];
     (function () {
-      var rng = mulberry32(42);
-      var W1 = [], W2 = [], b = [];
+      var rng = mulberry32(42), W1 = [], W2 = [], b = [];
       for (var r = 0; r < V; r++) {
         W1.push([]); W2.push([]);
-        for (var c = 0; c < V; c++) {
-          W1[r].push((rng() * 2 - 1) * 0.08);
-          W2[r].push((rng() * 2 - 1) * 0.08);
-        }
+        for (var c = 0; c < V; c++) { W1[r].push((rng() * 2 - 1) * 0.08); W2[r].push((rng() * 2 - 1) * 0.08); }
       }
       for (var j = 0; j < V; j++) b.push((rng() * 2 - 1) * 0.04);
       var p = { W1: W1, W2: W2, b: b };
       for (var s = 0; s <= NW_TOTAL_STEPS; s++) {
-        if (s % NW_SNAP_EVERY === 0 || s === NW_TOTAL_STEPS) {
-          NW_HISTORY.push({ step: s, params: nwClone(p), loss: nwEval(p) });
-        }
+        if (s % NW_SNAP_EVERY === 0 || s === NW_TOTAL_STEPS) NW_HISTORY.push({ step: s, params: nwClone(p), loss: nwEval(p) });
         if (s < NW_TOTAL_STEPS) {
-          var g1 = [], g2 = [], gb = new Array(V);
-          for (var rr = 0; rr < V; rr++) {
-            g1.push(new Array(V).fill(0));
-            g2.push(new Array(V).fill(0));
-          }
-          for (var zz = 0; zz < V; zz++) gb[zz] = 0;
-          var n = TRIGRAM_EX.length;
+          var g1 = [], g2 = [], gb = new Array(V).fill(0), n = TRIGRAM_EX.length;
+          for (var rr = 0; rr < V; rr++) { g1.push(new Array(V).fill(0)); g2.push(new Array(V).fill(0)); }
           for (var i = 0; i < n; i++) {
-            var ex = TRIGRAM_EX[i];
-            var pr = nwSoftmax(nwScores(p, ex.p2, ex.p1));
+            var ex = TRIGRAM_EX[i], pr = nwSoftmax(nwScores(p, ex.p2, ex.p1));
             for (var y = 0; y < V; y++) {
               var df = (pr[y] - (y === ex.y ? 1 : 0)) / n;
               g1[ex.p2][y] += df; g2[ex.p1][y] += df; gb[y] += df;
             }
           }
-          for (var r2 = 0; r2 < V; r2++) {
-            for (var c2 = 0; c2 < V; c2++) {
-              p.W1[r2][c2] -= NW_LR * g1[r2][c2];
-              p.W2[r2][c2] -= NW_LR * g2[r2][c2];
-            }
-          }
+          for (var r2 = 0; r2 < V; r2++) for (var c2 = 0; c2 < V; c2++) { p.W1[r2][c2] -= NW_LR * g1[r2][c2]; p.W2[r2][c2] -= NW_LR * g2[r2][c2]; }
           for (var b2 = 0; b2 < V; b2++) p.b[b2] -= NW_LR * gb[b2];
         }
       }
     })();
     var NW_FINAL = NW_HISTORY[NW_HISTORY.length - 1];
-    function nwProbsAt(snap, w2, w1) {
-      return nwSoftmax(nwScores(snap.params, W2I[w2], W2I[w1]));
-    }
-    var NW_CTX_SEQ = [
-      ['hot', 'day'],
-      ['day', 'sell'],
-      ['sell', 'cold']
-    ];
+    function nwProbsAt(snap, w2, w1) { return nwSoftmax(nwScores(snap.params, W2I[w2], W2I[w1])); }
+    var NW_CTX_SEQ = [['hot', 'day'], ['day', 'sell'], ['sell', 'cold']];
     function argmax(arr) {
       var bi = 0, bv = -Infinity;
       for (var i = 0; i < arr.length; i++) if (arr[i] > bv) { bv = arr[i]; bi = i; }
@@ -1289,63 +988,36 @@
     }
 
     // =========================================================================
-    // 3. CHAPTER METADATA (EXACT ORDER, 18s EACH = 162s CONTINUOUS FILM)
+    // 3. CHAPTER METADATA (9 CONTIGUOUS CHAPTERS, 18s EACH = 162s FILM)
     // =========================================================================
     var CHAPTERS = [
-      {
-        id: 'linear', name: 'Linear Regression', short: 'Linear', t0: 0, t1: 18, tStill: 15.5,
-        question: 'How many cups will we sell?',
-        formula: 'cups = w × temp + b',
-        useWhen: 'Use it when you want a number that rises or falls steadily.'
-      },
-      {
-        id: 'logistic', name: 'Logistic Regression', short: 'Logistic', t0: 18, t1: 36, tStill: 33.5,
-        question: 'Will the stall sell out (70+ cups)?',
-        formula: 'chance = sigmoid(w × temp + b)',
-        useWhen: 'Use it when you need a yes/no chance from 0% to 100%.'
-      },
-      {
-        id: 'tree', name: 'Decision Tree', short: 'Decision Tree', t0: 36, t1: 54, tStill: 51.0,
-        question: 'Which yes/no rules split days cleanest?',
-        formula: 'Gini = 1 − (pYes² + pNo²)',
-        useWhen: 'Use it when you want clear if-then rules you can explain.'
-      },
-      {
-        id: 'forest', name: 'Random Forest', short: 'Random Forest', t0: 54, t1: 72, tStill: 69.5,
-        question: 'What if 7 different trees vote together?',
-        formula: 'answer = majority of 7 tree votes',
-        useWhen: 'Use it when one tree wobbles and you want steady votes.'
-      },
-      {
-        id: 'boosting', name: 'Gradient Boosting', short: 'Boosting', t0: 72, t1: 90, tStill: 87.5,
-        question: 'How do small steps shrink leftover errors?',
-        formula: 'new = old + 0.5 × small tree',
-        useWhen: 'Use it when you want top accuracy on structured tables.'
-      },
-      {
-        id: 'knn', name: 'Nearest Neighbours', short: 'k-NN', t0: 90, t1: 108, tStill: 102.5,
-        question: 'Who are the closest past days?',
-        formula: 'dist = √(Δtemp² + Δcloud²)',
-        useWhen: 'Use it when similar past examples are your best guide.'
-      },
-      {
-        id: 'kmeans', name: 'K-Means', short: 'K-Means', t0: 108, t1: 126, tStill: 123.5,
-        question: 'Can we group days with no labels?',
-        formula: 'assign nearest → move to mean',
-        useWhen: 'Use it when data has no labels and you want natural groups.'
-      },
-      {
-        id: 'neural', name: 'Neural Network', short: 'Neural Net', t0: 126, t1: 144, tStill: 141.5,
-        question: 'How do layered neurons learn curved rules?',
-        formula: 'out = σ(Σ vᵢ · σ(wᵢ·x + bᵢ) + b)',
-        useWhen: 'Use it when patterns bend across many inputs at once.'
-      },
-      {
-        id: 'nextword', name: 'Next-Word Prediction', short: 'Next Word', t0: 144, t1: 162, tStill: 158.0,
-        question: 'Given two words, which word comes next?',
-        formula: 'P(w) = softmax(W₁·p₂ + W₂·p₁ + b)',
-        useWhen: 'Use it when you predict the next item in a sequence.'
-      }
+      { id: 'linear', name: 'Linear Regression', short: 'Linear', t0: 0, t1: 18, tStill: 15.5, accent: 'teal',
+        question: 'How many cups will we sell?', formula: 'cups = w × temp + b',
+        useWhen: 'Use it when you want a number that rises or falls steadily.' },
+      { id: 'logistic', name: 'Logistic Regression', short: 'Logistic', t0: 18, t1: 36, tStill: 33.5, accent: 'violet',
+        question: 'Will the stall sell out (70+ cups)?', formula: 'chance = sigmoid(w × temp + b)',
+        useWhen: 'Use it when you need a yes/no chance from 0% to 100%.' },
+      { id: 'tree', name: 'Decision Tree', short: 'Decision Tree', t0: 36, t1: 54, tStill: 51.0, accent: 'amber',
+        question: 'Which yes/no rules split days cleanest?', formula: 'Gini = 1 − (pYes² + pNo²)',
+        useWhen: 'Use it when you want clear if-then rules you can explain.' },
+      { id: 'forest', name: 'Random Forest', short: 'Random Forest', t0: 54, t1: 72, tStill: 69.5, accent: 'teal',
+        question: 'What if 7 different trees vote together?', formula: 'answer = majority of 7 tree votes',
+        useWhen: 'Use it when one tree wobbles and you want steady votes.' },
+      { id: 'boosting', name: 'Gradient Boosting', short: 'Boosting', t0: 72, t1: 90, tStill: 87.5, accent: 'coral',
+        question: 'How do small steps shrink leftover errors?', formula: 'new = old + 0.5 × small tree',
+        useWhen: 'Use it when you want top accuracy on structured tables.' },
+      { id: 'knn', name: 'Nearest Neighbours', short: 'k-NN', t0: 90, t1: 108, tStill: 102.5, accent: 'amber',
+        question: 'Who are the closest past days?', formula: 'dist = √(Δtemp² + Δcloud²)',
+        useWhen: 'Use it when similar past examples are your best guide.' },
+      { id: 'kmeans', name: 'K-Means', short: 'K-Means', t0: 108, t1: 126, tStill: 123.5, accent: 'violet',
+        question: 'Can we group days with no labels?', formula: 'assign nearest → move to mean',
+        useWhen: 'Use it when data has no labels and you want natural groups.' },
+      { id: 'neural', name: 'Neural Network', short: 'Neural Net', t0: 126, t1: 144, tStill: 141.5, accent: 'violet',
+        question: 'How do layered neurons learn curved rules?', formula: 'out = σ(Σ vᵢ · σ(wᵢ·x + bᵢ) + b)',
+        useWhen: 'Use it when patterns bend across many inputs at once.' },
+      { id: 'nextword', name: 'Next-Word Prediction', short: 'Next Word', t0: 144, t1: 162, tStill: 158.0, accent: 'teal',
+        question: 'Given two words, which word comes next?', formula: 'P(w) = softmax(W₁·p₂ + W₂·p₁ + b)',
+        useWhen: 'Use it when you predict the next item in a sequence.' }
     ];
     var DURATION = 162;
 
@@ -1357,53 +1029,40 @@
     }
 
     // =========================================================================
-    // 4. PRE-COMPUTED WORLD COORDINATES & CACHED GLOW SPRITES (< 4ms/FRAME)
+    // 4. WORLD SPACE, PALETTES & CACHED GLOSSY / GLOW SPRITES
     // =========================================================================
-    var W_SPAN_X = 6.2;
-    var W_SPAN_Z = 4.6;
-    var W_MAX_Y = 3.6;
+    var W_SPAN_X = 9.0;
+    var W_SPAN_Z = 5.2;
+    var W_MAX_Y = 3.9;
 
     function tempToWX(temp) { return ((temp - T_MIN) / T_SPAN - 0.5) * W_SPAN_X; }
     function txToWX(tx) { return (tx - 0.5) * W_SPAN_X; }
-    function cloudToWZ(cloud) { return (cloud / 100 - 0.5) * W_SPAN_Z; }
     function cyToWZ(cy) { return (cy - 0.5) * W_SPAN_Z; }
-    function cupsToWY(cups) { return (cups / CUPS_MAX) * W_MAX_Y; }
-    function probToWY(p) { return 0.35 + p * 2.55; }
+    function cupsToWY(cups) { return 0.14 + (cups / CUPS_MAX) * W_MAX_Y; }
+    function probToWY(p) { return 0.42 + p * 3.1; }
 
     var PALETTE = {
       dark: {
-        bg0: '#06080f', bg1: '#0e1326',
-        amber: [251, 191, 36],
-        teal: [45, 212, 191],
-        violet: [183, 163, 255],
-        coral: [251, 113, 133],
-        blue: [96, 165, 250],
-        slate: [148, 163, 184],
-        silver: [203, 213, 225],
-        white: [250, 248, 242],
+        bg0: '#04060d', bg1: '#0b1224', horizon: '#14203b',
+        amber: [251, 191, 36], teal: [45, 212, 191], violet: [183, 163, 255],
+        coral: [251, 113, 133], blue: [96, 165, 250], slate: [148, 163, 184],
+        silver: [203, 213, 225], white: [250, 248, 242],
         grid: 'rgba(244, 241, 234, 0.085)',
-        gridStrong: 'rgba(244, 241, 234, 0.22)',
-        floorFill: 'rgba(18, 23, 42, 0.55)',
-        pillBg: 'rgba(10, 14, 26, 0.86)',
-        pillBorder: 'rgba(244, 241, 234, 0.22)',
-        pillInk: '#f4f1ea',
+        gridStrong: 'rgba(244, 241, 234, 0.28)',
+        pillBg: 'rgba(9, 13, 26, 0.90)',
+        pillBorder: 'rgba(244, 241, 234, 0.26)',
+        pillInk: '#f6f3ec',
         isDark: true
       },
       light: {
-        bg0: '#f4f1ea', bg1: '#e4ddd0',
-        amber: [194, 96, 10],
-        teal: [10, 116, 108],
-        violet: [98, 66, 204],
-        coral: [190, 24, 68],
-        blue: [29, 78, 216],
-        slate: [71, 85, 105],
-        silver: [110, 118, 134],
-        white: [23, 21, 34],
-        grid: 'rgba(23, 21, 34, 0.085)',
-        gridStrong: 'rgba(23, 21, 34, 0.24)',
-        floorFill: 'rgba(255, 253, 248, 0.65)',
-        pillBg: 'rgba(255, 253, 248, 0.94)',
-        pillBorder: 'rgba(23, 21, 34, 0.20)',
+        bg0: '#f5f1e8', bg1: '#e3dac8', horizon: '#d6ccb7',
+        amber: [194, 96, 10], teal: [10, 116, 108], violet: [98, 66, 204],
+        coral: [190, 24, 68], blue: [29, 78, 216], slate: [71, 85, 105],
+        silver: [110, 118, 134], white: [23, 21, 34],
+        grid: 'rgba(23, 21, 34, 0.09)',
+        gridStrong: 'rgba(23, 21, 34, 0.28)',
+        pillBg: 'rgba(255, 253, 248, 0.95)',
+        pillBorder: 'rgba(23, 21, 34, 0.22)',
         pillInk: '#171522',
         isDark: false
       }
@@ -1413,25 +1072,65 @@
     function getGlowSprite(theme, name, rgb) {
       var key = theme + ':' + name;
       if (GLOW_CACHE[key]) return GLOW_CACHE[key];
-      var c = document.createElement('canvas');
-      c.width = 96; c.height = 96;
+      var c = document.createElement('canvas'); c.width = 96; c.height = 96;
       var g = c.getContext('2d');
-      var grad = g.createRadialGradient(48, 48, 2, 48, 48, 48);
+      var grad = g.createRadialGradient(48, 48, 1, 48, 48, 48);
       if (theme === 'dark') {
         grad.addColorStop(0.0, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.95)');
-        grad.addColorStop(0.22, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.45)');
-        grad.addColorStop(0.55, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.12)');
+        grad.addColorStop(0.22, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.48)');
+        grad.addColorStop(0.55, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.14)');
         grad.addColorStop(1.0, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0)');
       } else {
         grad.addColorStop(0.0, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.42)');
-        grad.addColorStop(0.35, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.14)');
+        grad.addColorStop(0.38, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.14)');
         grad.addColorStop(1.0, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0)');
       }
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 96, 96);
+      g.fillStyle = grad; g.fillRect(0, 0, 96, 96);
       GLOW_CACHE[key] = c;
       return c;
     }
+
+    // Cached glossy sphere shading overlay (one drawImage gives rich glass orb depth!)
+    var ORB_SHADE_DARK = (function () {
+      var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      var g = c.getContext('2d');
+      g.save(); g.beginPath(); g.arc(32, 32, 31, 0, Math.PI * 2); g.clip();
+      var base = g.createRadialGradient(22, 19, 3, 32, 32, 33);
+      base.addColorStop(0.0, 'rgba(255,255,255,0.58)');
+      base.addColorStop(0.28, 'rgba(255,255,255,0.12)');
+      base.addColorStop(0.68, 'rgba(0,0,0,0.06)');
+      base.addColorStop(1.0, 'rgba(0,0,0,0.48)');
+      g.fillStyle = base; g.fillRect(0, 0, 64, 64);
+      var spec = g.createRadialGradient(21, 17, 1, 21, 17, 11);
+      spec.addColorStop(0.0, 'rgba(255,255,255,0.96)');
+      spec.addColorStop(0.5, 'rgba(255,255,255,0.40)');
+      spec.addColorStop(1.0, 'rgba(255,255,255,0)');
+      g.fillStyle = spec; g.fillRect(0, 0, 64, 64);
+      var rim = g.createRadialGradient(44, 48, 2, 44, 48, 18);
+      rim.addColorStop(0.0, 'rgba(255,255,255,0.26)');
+      rim.addColorStop(1.0, 'rgba(255,255,255,0)');
+      g.fillStyle = rim; g.fillRect(0, 0, 64, 64);
+      g.restore();
+      return c;
+    })();
+
+    var ORB_SHADE_LIGHT = (function () {
+      var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      var g = c.getContext('2d');
+      g.save(); g.beginPath(); g.arc(32, 32, 31, 0, Math.PI * 2); g.clip();
+      var base = g.createRadialGradient(22, 19, 3, 32, 32, 33);
+      base.addColorStop(0.0, 'rgba(255,255,255,0.68)');
+      base.addColorStop(0.32, 'rgba(255,255,255,0.16)');
+      base.addColorStop(0.70, 'rgba(0,0,0,0.08)');
+      base.addColorStop(1.0, 'rgba(0,0,0,0.34)');
+      g.fillStyle = base; g.fillRect(0, 0, 64, 64);
+      var spec = g.createRadialGradient(21, 17, 1, 21, 17, 10);
+      spec.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+      spec.addColorStop(1.0, 'rgba(255,255,255,0)');
+      g.fillStyle = spec; g.fillRect(0, 0, 64, 64);
+      g.restore();
+      return c;
+    })();
 
     function rgbStr(c, a) {
       if (a === undefined) return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')';
@@ -1446,94 +1145,172 @@
     }
 
     // =========================================================================
-    // 5. 3D PERSPECTIVE CAMERA, PROJECTION & DRAW PRIMITIVES
+    // 5. 3D PERSPECTIVE CAMERA, AUTO-FIT, SCENE BOUNDS & PRIMITIVES
     // =========================================================================
     var canvas = document.getElementById('stage');
     var ctx = canvas.getContext('2d');
     var hudTopEl = document.getElementById('hud-top');
     var hudBottomEl = document.getElementById('hud-bottom');
 
-    var view = { w: 1280, h: 720, dpr: 1, safeTop: 112, safeBot: 580, cx: 640, cy: 345, scale: 1 };
-    var cam = { yaw: 0.34, pitch: 0.28, dist: 11.4, tx: 0, ty: 1.35, tz: 0, fov: 620, cosY: 1, sinY: 0, cosP: 1, sinP: 0 };
+    var view = {
+      w: 1280, h: 720, dpr: 1, isPhone: false,
+      stableTop: 102, stableBot: 562,
+      safeTop: 102, safeBot: 562,
+      freeW: 1240, freeH: 460,
+      cx: 640, cy: 332,
+      yStretch: 1.0, xCompress: 1.0
+    };
+    var cam = { yaw: 0.25, pitch: 0.26, dist: 8.5, tx: 0, ty: 1.5, tz: 0, fov: 880, cosY: 1, sinY: 0, cosP: 1, sinP: 0 };
 
     function updateCamTrig() {
-      cam.cosY = Math.cos(cam.yaw);
-      cam.sinY = Math.sin(cam.yaw);
-      cam.cosP = Math.cos(cam.pitch);
-      cam.sinP = Math.sin(cam.pitch);
+      cam.cosY = Math.cos(cam.yaw); cam.sinY = Math.sin(cam.yaw);
+      cam.cosP = Math.cos(cam.pitch); cam.sinP = Math.sin(cam.pitch);
     }
 
     function project(wx, wy, wz) {
-      var dx = wx - cam.tx;
-      var dy = wy - cam.ty;
+      var dx = (wx - cam.tx) * view.xCompress;
+      var dy = (wy - cam.ty) * view.yStretch;
       var dz = wz - cam.tz;
       var rx = dx * cam.cosY - dz * cam.sinY;
       var rz = dx * cam.sinY + dz * cam.cosY;
       var ry = dy * cam.cosP - rz * cam.sinP;
       var cz = dy * cam.sinP + rz * cam.cosP + cam.dist;
-      if (cz < 0.8) cz = 0.8;
+      if (cz < 1.0) cz = 1.0;
       var s = cam.fov / cz;
       return { x: view.cx + rx * s, y: view.cy - ry * s, z: cz, s: s };
+    }
+
+    // Analytical damped auto-fit camera distance so chapter bbox fills ~82-88% of free stage!
+    function fitCamToBox(c, boxPts, targetFillW, targetFillH, minDist, maxDist) {
+      var dist = c.dist || 9.0;
+      var cosY = Math.cos(c.yaw), sinY = Math.sin(c.yaw);
+      var cosP = Math.cos(c.pitch), sinP = Math.sin(c.pitch);
+      var xs = view.xCompress, ys = view.yStretch;
+      for (var it = 0; it < 6; it++) {
+        var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (var i = 0; i < boxPts.length; i++) {
+          var p = boxPts[i];
+          var dx = (p[0] - c.tx) * xs;
+          var dy = (p[1] - c.ty) * ys;
+          var dz = p[2] - c.tz;
+          var rx = dx * cosY - dz * sinY;
+          var rz = dx * sinY + dz * cosY;
+          var ry = dy * cosP - rz * sinP;
+          var cz = dy * sinP + rz * cosP + dist;
+          if (cz < 1.2) cz = 1.2;
+          var s = cam.fov / cz;
+          var sx = view.cx + rx * s, sy = view.cy - ry * s;
+          if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
+          if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
+        }
+        var bw = Math.max(20, maxX - minX);
+        var bh = Math.max(20, maxY - minY);
+        var worst = Math.max(bw / targetFillW, bh / targetFillH);
+        dist = clamp(dist * (0.32 + 0.68 * worst), minDist, maxDist);
+      }
+      return dist;
     }
 
     var drawQueue = [];
     var labelQueue = [];
     var frameLabels = [];
     var frameOrbs = new Array(40);
+    var sceneBox = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
 
     function clearQueues() {
       drawQueue.length = 0;
       labelQueue.length = 0;
       frameLabels.length = 0;
+      sceneBox.minX = Infinity; sceneBox.minY = Infinity;
+      sceneBox.maxX = -Infinity; sceneBox.maxY = -Infinity;
     }
 
-    function pushQuad(p0, p1, p2, p3, fill, stroke, lw, depthBias) {
-      var z = (p0.z + p1.z + p2.z + p3.z) * 0.25 + (depthBias || 0);
+    function trackPt(p, pad) {
+      var m = pad || 0;
+      if (p.x - m < sceneBox.minX) sceneBox.minX = p.x - m;
+      if (p.x + m > sceneBox.maxX) sceneBox.maxX = p.x + m;
+      if (p.y - m < sceneBox.minY) sceneBox.minY = p.y - m;
+      if (p.y + m > sceneBox.maxY) sceneBox.maxY = p.y + m;
+    }
+
+    function pushQuad(p0, p1, p2, p3, fill, stroke, lw, depthBias, track) {
+      if (track) { trackPt(p0); trackPt(p1); trackPt(p2); trackPt(p3); }
       drawQueue.push({
-        type: 'quad', z: z, p0: p0, p1: p1, p2: p2, p3: p3, fill: fill, stroke: stroke || null, lw: lw || 1
+        type: 'quad', z: (p0.z + p1.z + p2.z + p3.z) * 0.25 + (depthBias || 0),
+        p0: p0, p1: p1, p2: p2, p3: p3, fill: fill, stroke: stroke || null, lw: lw || 1
       });
     }
 
-    function pushLine(p0, p1, color, lw, dash, depthBias) {
+    function pushLine(p0, p1, color, lw, dash, depthBias, track) {
+      if (track) { trackPt(p0); trackPt(p1); }
       drawQueue.push({
-        type: 'line', z: (p0.z + p1.z) * 0.5 + (depthBias || 0), p0: p0, p1: p1, color: color, lw: lw || 1.5, dash: dash || null
+        type: 'line', z: (p0.z + p1.z) * 0.5 + (depthBias || 0),
+        p0: p0, p1: p1, color: color, lw: lw || 1.5, dash: dash || null
       });
     }
 
-    function pushOrb(wx, wy, wz, radiusW, rgb, alpha, glowName, ringColor, ringDash, storeIdx) {
+    function pushThickBeam(x0, y0, z0, x1, y1, z1, radiusW, rgb, alpha, glowName, track) {
+      var p0 = project(x0, y0, z0), p1 = project(x1, y1, z1);
+      if (track) { trackPt(p0, 4); trackPt(p1, 4); }
+      var pxW = clamp(radiusW * ((p0.s + p1.s) * 0.5), 2.5, 22);
+      var z = (p0.z + p1.z) * 0.5;
+      drawQueue.push({
+        type: 'beam', z: z, p0: p0, p1: p1, w: pxW, rgb: rgb, alpha: alpha, glowName: glowName || null
+      });
+      return { p0: p0, p1: p1 };
+    }
+
+    function pushOrb(wx, wy, wz, radiusW, rgb, alpha, glowName, ringColor, ringDash, storeIdx, reflect) {
       var p = project(wx, wy, wz);
-      var r = clamp(radiusW * p.s, 4.2, view.w < 760 ? 11.5 : 15);
+      var r = clamp(radiusW * p.s, view.isPhone ? 5.2 : 6.0, view.isPhone ? 14.5 : 19.0);
       drawQueue.push({
         type: 'orb', z: p.z, x: p.x, y: p.y, r: r, rgb: rgb, alpha: alpha, glowName: glowName,
         ringColor: ringColor || null, ringDash: !!ringDash
       });
+      if (reflect && wy > 0.02 && wy < 3.6) {
+        var fade = clamp(1 - wy / 3.8, 0.08, 0.40) * alpha;
+        var rp = project(wx, 0.008, wz);
+        drawQueue.push({
+          type: 'puddle', z: rp.z + 2.4, x: rp.x, y: rp.y, rx: r * 1.45, ry: r * 0.52,
+          rgb: rgb, alpha: fade * (PALETTE[currentTheme].isDark ? 0.55 : 0.30)
+        });
+      }
       if (storeIdx !== undefined && storeIdx >= 0 && storeIdx < 40) {
+        trackPt(p, r);
         frameOrbs[storeIdx] = { id: DAYS[storeIdx].id, x: Number(p.x.toFixed(1)), y: Number(p.y.toFixed(1)), r: Number(r.toFixed(1)) };
       }
       return p;
     }
 
-    function pushDiamond(wx, wy, wz, sizeW, rgb, alpha, glowName, labelStroke) {
-      var top = project(wx, wy + sizeW * 1.35, wz);
-      var bot = project(wx, wy - sizeW * 1.1, wz);
-      var px = project(wx + sizeW, wy, wz);
-      var nx = project(wx - sizeW, wy, wz);
-      var pz = project(wx, wy, wz + sizeW);
-      var nz = project(wx, wy, wz - sizeW);
+    function pushGlassNode(wx, wy, wz, radiusW, rgb, alpha, glowName, track) {
+      var p = project(wx, wy, wz);
+      var r = clamp(radiusW * p.s, 11, view.isPhone ? 24 : 36);
+      if (track) trackPt(p, r);
+      drawQueue.push({ type: 'halo', z: p.z + 0.08, x: p.x, y: p.y, r: r * 2.55, rgb: rgb, glowName: glowName, alpha: alpha * 0.85 });
+      drawQueue.push({ type: 'glassnode', z: p.z, x: p.x, y: p.y, r: r, rgb: rgb, alpha: alpha });
+      return p;
+    }
+
+    function pushDiamond(wx, wy, wz, sizeW, rgb, alpha, glowName, track) {
+      var top = project(wx, wy + sizeW * 1.45, wz);
+      var bot = project(wx, wy - sizeW * 1.15, wz);
+      var px = project(wx + sizeW, wy, wz), nx = project(wx - sizeW, wy, wz);
+      var pz = project(wx, wy, wz + sizeW), nz = project(wx, wy, wz - sizeW);
       var c = project(wx, wy, wz);
+      if (track) { trackPt(top, 4); trackPt(bot, 4); trackPt(px, 4); trackPt(nx, 4); }
+      drawQueue.push({ type: 'halo', z: c.z + 0.06, x: c.x, y: c.y, r: clamp(sizeW * 3.9 * c.s, 18, 66), rgb: rgb, glowName: glowName, alpha: alpha * 0.82 });
+      var stroke = rgbStr(PALETTE[currentTheme].white, alpha * 0.45);
       var faces = [
-        [top, px, pz, 1.18], [top, pz, nx, 0.96], [top, nx, nz, 0.72], [top, nz, px, 0.88],
-        [bot, pz, px, 0.78], [bot, nx, pz, 0.65], [bot, nz, nx, 0.50], [bot, px, nz, 0.58]
+        [top, px, pz, 1.25], [top, pz, nx, 1.02], [top, nx, nz, 0.72], [top, nz, px, 0.90],
+        [bot, pz, px, 0.80], [bot, nx, pz, 0.66], [bot, nz, nx, 0.48], [bot, px, nz, 0.58]
       ];
-      drawQueue.push({ type: 'halo', z: c.z + 0.05, x: c.x, y: c.y, r: clamp(sizeW * 3.8 * c.s, 14, 52), rgb: rgb, glowName: glowName, alpha: alpha * 0.7 });
       for (var i = 0; i < faces.length; i++) {
         var f = faces[i];
-        pushQuad(f[0], f[1], f[2], f[2], rgbStr(shadeRgb(rgb, f[3]), alpha * 0.92), labelStroke || rgbStr(PALETTE[currentTheme].white, alpha * 0.4), 0.9);
+        pushQuad(f[0], f[1], f[2], f[2], rgbStr(shadeRgb(rgb, f[3]), alpha * 0.94), stroke, 0.9);
       }
       return c;
     }
 
-    // Extruded glowing 3D box (tower / slab / wall) with directional top/front/side shading
     function pushBox(cx, y0, y1, cz, sx, sz, rgb, alpha, opts) {
       if (Math.abs(y1 - y0) < 0.004 || alpha < 0.01) return;
       var lo = Math.min(y0, y1), hi = Math.max(y0, y1);
@@ -1542,125 +1319,146 @@
       var b2 = project(cx + hx, lo, cz + hz), b3 = project(cx - hx, lo, cz + hz);
       var t0 = project(cx - hx, hi, cz - hz), t1 = project(cx + hx, hi, cz - hz);
       var t2 = project(cx + hx, hi, cz + hz), t3 = project(cx - hx, hi, cz + hz);
-      var stroke = (opts && opts.stroke) || rgbStr(PALETTE[currentTheme].white, alpha * 0.24);
-      var topMul = (opts && opts.topMul) || 1.24;
-      var lw = (opts && opts.lw) || 0.85;
-      pushQuad(t0, t1, t2, t3, rgbStr(shadeRgb(rgb, topMul), alpha * 0.96), stroke, lw);
-      pushQuad(b3, b2, t2, t3, rgbStr(shadeRgb(rgb, 0.92), alpha * 0.88), stroke, lw);
-      pushQuad(b1, b0, t0, t1, rgbStr(shadeRgb(rgb, 0.58), alpha * 0.82), stroke, lw);
-      pushQuad(b0, b3, t3, t0, rgbStr(shadeRgb(rgb, 0.72), alpha * 0.86), stroke, lw);
-      pushQuad(b2, b1, t1, t2, rgbStr(shadeRgb(rgb, 0.80), alpha * 0.86), stroke, lw);
+      var track = !(opts && opts.noTrack);
+      var stroke = (opts && opts.stroke) || rgbStr(PALETTE[currentTheme].white, alpha * 0.28);
+      var topMul = (opts && opts.topMul) || 1.28;
+      var lw = (opts && opts.lw) || 0.9;
+      pushQuad(t0, t1, t2, t3, rgbStr(shadeRgb(rgb, topMul), alpha * 0.98), stroke, lw, 0, track);
+      pushQuad(b3, b2, t2, t3, rgbStr(shadeRgb(rgb, 0.94), alpha * 0.90), stroke, lw, 0, track);
+      pushQuad(b1, b0, t0, t1, rgbStr(shadeRgb(rgb, 0.58), alpha * 0.84), stroke, lw);
+      pushQuad(b0, b3, t3, t0, rgbStr(shadeRgb(rgb, 0.72), alpha * 0.88), stroke, lw);
+      pushQuad(b2, b1, t1, t2, rgbStr(shadeRgb(rgb, 0.82), alpha * 0.88), stroke, lw);
       if (opts && opts.glow) {
         var topC = project(cx, hi, cz);
-        drawQueue.push({ type: 'halo', z: topC.z + 0.02, x: topC.x, y: topC.y, r: clamp(Math.max(sx, sz) * 2.5 * topC.s, 14, 62), rgb: rgb, glowName: opts.glow, alpha: alpha * 0.45 });
+        drawQueue.push({ type: 'halo', z: topC.z + 0.02, x: topC.x, y: topC.y, r: clamp(Math.max(sx, sz) * 2.6 * topC.s, 18, 72), rgb: rgb, glowName: opts.glow, alpha: alpha * 0.52 });
+      }
+      if (opts && opts.reflect && lo < 0.25) {
+        var rp = project(cx, 0.008, cz);
+        drawQueue.push({
+          type: 'puddle', z: rp.z + 2.5, x: rp.x, y: rp.y,
+          rx: clamp(sx * 0.95 * rp.s, 10, 68), ry: clamp(sz * 0.36 * rp.s, 4, 24),
+          rgb: rgb, alpha: alpha * (PALETTE[currentTheme].isDark ? 0.34 : 0.16)
+        });
       }
     }
 
     function pushLabel(text, x, y, opts) {
       labelQueue.push({
-        text: text, x: x, y: y,
+        text: text, x: x, y: y, anchorX: x, anchorY: y,
         color: (opts && opts.color) || null,
         border: (opts && opts.border) || null,
         priority: (opts && opts.priority) || 1,
-        dy: (opts && opts.dy) || 0
+        dy: (opts && opts.dy) || 0,
+        dx: (opts && opts.dx) || 0,
+        leader: !(opts && opts.noLeader)
       });
     }
 
     // =========================================================================
-    // 6. SMOOTH CONTINUOUS ORB POSES & CAMERA POSES PER CHAPTER
+    // 6. CANONICAL BOUNDS, ORB POSES & CAMERA POSES (CONTINUOUS + AUTO-FIT)
     // =========================================================================
+    var CH_BOX = [
+      // 0: Linear Regression
+      [[-4.4, 0, -0.8], [4.4, 0, 0.8], [-4.4, 4.10, -0.8], [4.4, 4.10, 0.8]],
+      // 1: Logistic Regression
+      [[-4.4, 0, -1.2], [4.4, 0, 1.2], [-4.4, 3.75, -1.2], [4.4, 3.75, 1.2]],
+      // 2: Decision Tree
+      [[-4.4, 0, -2.5], [4.4, 0, 2.5], [-4.4, 2.55, -2.5], [4.4, 2.55, 2.5]],
+      // 3: Random Forest
+      [[-4.5, 0, -2.5], [4.5, 0, 2.0], [-4.5, 3.25, -2.5], [4.5, 3.25, 2.0]],
+      // 4: Gradient Boosting
+      [[-4.4, 0, -0.9], [5.15, 0, 0.9], [-4.4, 4.05, -0.9], [5.15, 4.05, 0.9]],
+      // 5: k-NN
+      [[-3.9, 0, -2.2], [3.9, 0, 2.2], [-3.9, 0.85, -2.2], [3.9, 0.85, 2.2]],
+      // 6: K-Means
+      [[-3.9, 0, -2.2], [3.9, 0, 2.2], [-3.9, 1.35, -2.2], [3.9, 1.35, 2.2]],
+      // 7: Neural Network
+      [[-4.3, 0, -2.6], [4.3, 0, 2.1], [-4.3, 3.80, -2.6], [4.3, 3.80, 2.1]],
+      // 8: Next-Word
+      [[-4.7, 0, -2.4], [4.7, 0, 2.5], [-4.7, 4.10, -2.4], [4.7, 4.10, 2.5]]
+    ];
+
     function getFloorOrb(i) {
-      return { wx: txToWX(DAYS[i].tx), wy: 0.14, wz: cyToWZ(DAYS[i].cy) };
+      return { wx: txToWX(DAYS[i].tx), wy: 0.19, wz: cyToWZ(DAYS[i].cy) };
     }
 
-    // Raw chapter pose (before boundary blend): returns { cam, orbs[40], state }
     function getChapterRawPose(chIdx, lt, pal) {
       var orbs = new Array(40);
-      var c = { yaw: 0.34, pitch: 0.28, dist: 11.4, tx: 0, ty: 1.4, tz: 0 };
-      var i, d, wx, wy, wz, rgb, ring = null, ringDash = false;
+      var c = { yaw: 0.25, pitch: 0.24, dist: 9.0, tx: 0, ty: 1.5, tz: 0 };
+      var orbit = Math.sin(lt * 0.31) * 0.085;
+      var i, d, wx, wy, wz, rgb, pushIn;
 
       if (chIdx === 0) {
-        // LINEAR REGRESSION: (temp, cups) rising line beam + miss² square on d25
-        var uLift = smooth5(prog(lt, 5.2, 8.2));
-        var uTilt = smooth5(prog(lt, 8.6, 13.8));
-        var wCur = lt >= 8.6 ? lerp(0, OLS_LIN.w, uTilt) : 0;
-        var bCur = lt >= 8.6 ? (OLS_LIN.my - wCur * OLS_LIN.mx) : lerp(LIN_BAD_B, OLS_LIN.my, uLift);
-        c.yaw = lerp(-0.18, 0.28, smooth5(lt / 18)) + Math.sin(lt * 0.25) * 0.04;
-        c.pitch = 0.20 + Math.sin(lt * 0.2) * 0.025;
-        c.dist = 10.6;
-        c.ty = 1.65;
+        // LINEAR REGRESSION
+        pushIn = smooth5(prog(lt, 8.2, 13.5)) * (1 - smooth5(prog(lt, 15.2, 17.5)));
+        c.yaw = lerp(-0.18, 0.20, smooth5(lt / 18)) + orbit * 0.7;
+        c.pitch = 0.18 + Math.sin(lt * 0.22) * 0.03;
+        c.tx = 0; c.ty = 2.02; c.tz = 0;
+        c.dist = fitCamToBox(c, CH_BOX[0], view.freeW * 0.88, view.freeH * 0.84, 5.5, 24) * lerp(1.0, 0.91, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
-          wx = tempToWX(d.temp);
-          wy = cupsToWY(d.cups);
-          wz = (i % 5 - 2) * 0.12;
-          orbs[i] = { wx: wx, wy: wy, wz: wz, r: 0.135, rgb: pal.amber, glow: 'amber', alpha: 1, ring: null, ringDash: false };
+          orbs[i] = { wx: tempToWX(d.temp), wy: cupsToWY(d.cups), wz: (i % 5 - 2) * 0.14, r: 0.19, rgb: pal.amber, glow: 'amber', alpha: 1, ring: null, ringDash: false };
         }
-        return { cam: c, orbs: orbs, meta: { w: wCur, b: bCur, sse: computeSSE(XS, Y_CUPS, wCur, bCur) } };
+        return { cam: c, orbs: orbs };
       }
 
       if (chIdx === 1) {
-        // LOGISTIC REGRESSION: orbs morph to 0/1 rows, S-curve ribbon bends
-        var uRow = smooth5(prog(lt, 0.5, 3.6));
-        var uBend = smooth5(prog(lt, 8.2, 12.8));
-        c.yaw = lerp(0.28, -0.22, smooth5(lt / 18));
-        c.pitch = lerp(0.22, 0.27, smooth5(lt / 18));
-        c.dist = 10.5;
-        c.ty = 1.55;
+        // LOGISTIC REGRESSION
+        var uRow = smooth5(prog(lt, 0.4, 3.6));
+        pushIn = smooth5(prog(lt, 8.2, 13.0)) * (1 - smooth5(prog(lt, 15.2, 17.5)));
+        c.yaw = lerp(0.20, -0.22, smooth5(lt / 18)) + orbit * 0.65;
+        c.pitch = lerp(0.20, 0.26, smooth5(lt / 18));
+        c.tx = 0; c.ty = 1.92; c.tz = 0;
+        c.dist = fitCamToBox(c, CH_BOX[1], view.freeW * 0.88, view.freeH * 0.84, 5.5, 24) * lerp(1.0, 0.91, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
-          wx = tempToWX(d.temp);
-          wy = lerp(cupsToWY(d.cups), probToWY(d.soldOut), uRow);
-          wz = lerp((i % 5 - 2) * 0.12, d.soldOut ? 0.28 : -0.28, uRow);
           rgb = lerpRgbArr(pal.amber, d.soldOut ? pal.teal : pal.slate, smooth5(prog(lt, 0.4, 2.8)));
-          orbs[i] = { wx: wx, wy: wy, wz: wz, r: 0.135, rgb: rgb, glow: d.soldOut ? 'teal' : 'slate', alpha: 1, ring: null, ringDash: false };
+          orbs[i] = {
+            wx: tempToWX(d.temp), wy: lerp(cupsToWY(d.cups), probToWY(d.soldOut), uRow),
+            wz: lerp((i % 5 - 2) * 0.14, d.soldOut ? 0.34 : -0.34, uRow),
+            r: 0.19, rgb: rgb, glow: d.soldOut ? 'teal' : 'slate', alpha: 1, ring: null, ringDash: false
+          };
         }
-        var sigW = lerp(4 * OLS_BIN.w, LOGISTIC.w, uBend);
-        var sigB = lerp(4 * (OLS_BIN.b - 0.5), LOGISTIC.b, uBend);
-        return { cam: c, orbs: orbs, meta: { uRow: uRow, uBend: uBend, w: sigW, b: sigB } };
+        return { cam: c, orbs: orbs };
       }
 
       if (chIdx === 2) {
-        // DECISION TREE: orbs drop to (temp, weekend) floor, glowing walls rise
+        // DECISION TREE
         var uDrop = smooth5(prog(lt, 0.4, 3.4));
         var uWk = smooth5(prog(lt, 7.6, 10.2));
-        c.yaw = lerp(-0.22, 0.36, smooth5(lt / 18));
-        c.pitch = lerp(0.32, 0.56, smooth5(lt / 18));
-        c.dist = 10.2;
-        c.ty = 0.65;
+        pushIn = smooth5(prog(lt, 9.6, 14.0)) * (1 - smooth5(prog(lt, 15.8, 17.8)));
+        c.yaw = lerp(-0.20, 0.30, smooth5(lt / 18)) + orbit * 0.6;
+        c.pitch = lerp(0.32, view.isPhone ? 0.62 : 0.48, smooth5(lt / 18));
+        c.tx = 0; c.ty = 0.95; c.tz = 0;
+        c.dist = fitCamToBox(c, CH_BOX[2], view.freeW * 0.92, view.freeH * 0.90, 5.2, 24) * lerp(1.0, 0.90, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
-          wx = tempToWX(d.temp);
-          wy = lerp(probToWY(d.soldOut), 0.16, uDrop);
-          var zWknd = (d.weekend ? 1.05 : -1.05) + ((i % 3) - 1) * 0.22;
-          wz = lerp(d.soldOut ? 0.28 : -0.28, zWknd, uDrop * uWk);
+          var zWknd = (d.weekend ? 1.25 : -1.25) + ((i % 3) - 1) * 0.25;
           orbs[i] = {
-            wx: wx, wy: wy, wz: wz, r: 0.14,
-            rgb: d.soldOut ? pal.teal : pal.slate, glow: d.soldOut ? 'teal' : 'slate', alpha: 1,
-            ring: d.weekend && uWk > 0.25 ? rgbStr(pal.amber, uWk * 0.9) : null, ringDash: false
+            wx: tempToWX(d.temp), wy: lerp(probToWY(d.soldOut), 0.20, uDrop),
+            wz: lerp(d.soldOut ? 0.34 : -0.34, zWknd, uDrop * uWk),
+            r: 0.19, rgb: d.soldOut ? pal.teal : pal.slate, glow: d.soldOut ? 'teal' : 'slate', alpha: 1,
+            ring: d.weekend && uWk > 0.25 ? rgbStr(pal.amber, uWk * 0.92) : null, ringDash: false
           };
         }
-        return { cam: c, orbs: orbs, meta: { uDrop: uDrop, uWk: uWk } };
+        return { cam: c, orbs: orbs };
       }
 
       if (chIdx === 3) {
-        // RANDOM FOREST: 40 orbs sit slightly forward on floor, 7 3D trees rise behind & vote
+        // RANDOM FOREST
         var uSway = prog(lt, 1.5, 4.5);
-        var uGrove = smooth5(prog(lt, 4.5, 8.2));
-        c.yaw = lerp(0.24, -0.18, smooth5(lt / 18));
-        c.pitch = 0.38;
-        c.dist = 11.4;
-        c.ty = 1.15;
-        c.tz = -0.35;
+        pushIn = smooth5(prog(lt, 9.0, 13.5)) * (1 - smooth5(prog(lt, 15.8, 17.8)));
+        c.yaw = lerp(0.24, -0.18, smooth5(lt / 18)) + orbit * 0.55;
+        c.pitch = view.isPhone ? 0.36 : 0.30;
+        c.tx = 0; c.ty = 1.48; c.tz = -0.35;
+        c.dist = fitCamToBox(c, CH_BOX[3], view.freeW * 0.92, view.freeH * 0.90, 5.2, 24) * lerp(1.0, 0.90, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
-          wx = tempToWX(d.temp) * 0.88;
-          wy = 0.16;
-          wz = (d.weekend ? 1.45 : 0.72) + ((i % 3) - 1) * 0.18;
           var isDrop = (d.id === 'd21' || d.id === 'd22');
           var dropLit = isDrop && uSway > 0.05 && uSway < 0.95;
           orbs[i] = {
-            wx: wx, wy: wy, wz: wz, r: dropLit ? 0.165 : 0.125,
+            wx: tempToWX(d.temp) * 0.96, wy: 0.19, wz: (d.weekend ? 1.55 : 0.88) + ((i % 3) - 1) * 0.19,
+            r: dropLit ? 0.22 : 0.165,
             rgb: dropLit ? pal.coral : (d.soldOut ? pal.teal : pal.slate),
             glow: dropLit ? 'coral' : (d.soldOut ? 'teal' : 'slate'),
             alpha: 1,
@@ -1668,130 +1466,116 @@
             ringDash: dropLit
           };
         }
-        return { cam: c, orbs: orbs, meta: { uSway: uSway, uGrove: uGrove } };
+        return { cam: c, orbs: orbs };
       }
 
       if (chIdx === 4) {
-        // GRADIENT BOOSTING: orbs lift back to (temp, cups), stacked slabs shrink error bars
+        // GRADIENT BOOSTING
         var uLiftB = smooth5(prog(lt, 0.2, 2.8));
-        c.yaw = lerp(-0.22, 0.30, smooth5(lt / 18));
-        c.pitch = 0.23;
-        c.dist = 10.9;
-        c.ty = 1.6;
+        pushIn = smooth5(prog(lt, 8.5, 13.5)) * (1 - smooth5(prog(lt, 15.8, 17.8)));
+        c.yaw = lerp(-0.20, 0.24, smooth5(lt / 18)) + orbit * 0.6;
+        c.pitch = 0.22;
+        c.tx = 0.35; c.ty = 2.02; c.tz = 0;
+        c.dist = fitCamToBox(c, CH_BOX[4], view.freeW * 0.88, view.freeH * 0.84, 5.5, 25) * lerp(1.0, 0.92, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
-          wx = tempToWX(d.temp);
-          wy = lerp(0.16, cupsToWY(d.cups), uLiftB);
-          wz = lerp(0.8, (i % 5 - 2) * 0.14, uLiftB);
           rgb = lerpRgbArr(d.soldOut ? pal.teal : pal.slate, pal.amber, uLiftB);
-          orbs[i] = { wx: wx, wy: wy, wz: wz, r: 0.135, rgb: rgb, glow: 'amber', alpha: 1, ring: null, ringDash: false };
+          orbs[i] = {
+            wx: tempToWX(d.temp), wy: lerp(0.19, cupsToWY(d.cups), uLiftB),
+            wz: lerp(0.95, (i % 5 - 2) * 0.14, uLiftB),
+            r: 0.19, rgb: rgb, glow: 'amber', alpha: 1, ring: null, ringDash: false
+          };
         }
-        return { cam: c, orbs: orbs, meta: { uLiftB: uLiftB } };
+        return { cam: c, orbs: orbs };
       }
 
       if (chIdx === 5) {
-        // NEAREST NEIGHBOURS: orbs glide onto scaled (temp, cloud) floor map
+        // NEAREST NEIGHBOURS
         var uMap = smooth5(prog(lt, 0.3, 3.0));
-        c.yaw = lerp(0.28, -0.14, smooth5(lt / 18));
-        c.pitch = lerp(0.32, 0.68, smooth5(prog(lt, 0.0, 4.0)));
-        c.dist = 9.9;
-        c.ty = 0.45;
+        pushIn = smooth5(prog(lt, 6.2, 12.2)) * (1 - smooth5(prog(lt, 15.5, 17.8)));
+        c.yaw = lerp(0.24, -0.16, smooth5(lt / 18)) + orbit * 0.6;
+        c.pitch = lerp(0.32, view.isPhone ? 0.86 : 0.62, smooth5(prog(lt, 0.0, 3.8)));
+        c.tx = 0; c.ty = 0.42; c.tz = 0;
+        c.dist = fitCamToBox(c, CH_BOX[5], view.freeW * 0.92, view.freeH * 0.88, 4.8, 24) * lerp(1.0, 0.90, pushIn);
         var activeK = lt < 10.8 ? 1 : (lt < 14.4 ? 5 : 15);
         var activeSet = {};
         var knnObj = activeK === 1 ? KNN_1 : (activeK === 5 ? KNN_5 : KNN_15);
-        if (lt >= 5.2) {
-          for (var nbI = 0; nbI < knnObj.neighbours.length; nbI++) activeSet[knnObj.neighbours[nbI].idx] = true;
-        }
+        if (lt >= 5.2) for (var nbI = 0; nbI < knnObj.neighbours.length; nbI++) activeSet[knnObj.neighbours[nbI].idx] = true;
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
-          var fo = getFloorOrb(i);
-          var lit = lt < 5.2 || activeSet[i];
+          var fo = getFloorOrb(i), lit = lt < 5.2 || activeSet[i];
           orbs[i] = {
-            wx: fo.wx, wy: lerp(cupsToWY(d.cups), 0.16, uMap), wz: fo.wz,
-            r: (lt >= 5.2 && activeSet[i]) ? 0.16 : 0.13,
+            wx: fo.wx, wy: lerp(cupsToWY(d.cups), 0.19, uMap), wz: fo.wz,
+            r: (lt >= 5.2 && activeSet[i]) ? 0.22 : 0.175,
             rgb: d.soldOut ? pal.teal : pal.slate, glow: d.soldOut ? 'teal' : 'slate',
-            alpha: lit ? 1.0 : 0.34,
-            ring: (lt >= 5.2 && activeSet[i]) ? rgbStr(pal.amber, 0.9) : null, ringDash: false
+            alpha: lit ? 1.0 : 0.36,
+            ring: (lt >= 5.2 && activeSet[i]) ? rgbStr(pal.amber, 0.95) : null, ringDash: false
           };
         }
-        return { cam: c, orbs: orbs, meta: { activeK: activeK, knnObj: knnObj } };
+        return { cam: c, orbs: orbs };
       }
 
       if (chIdx === 6) {
-        // K-MEANS: labels hidden (grey), 3 beacons drop, drag orb colours & settle
-        c.yaw = lerp(-0.14, 0.34, smooth5(lt / 18));
-        c.pitch = 0.64;
-        c.dist = 10.1;
-        c.ty = 0.42;
-        var KM_COLS = [pal.teal, pal.amber, pal.violet];
-        var KM_GLOW = ['teal', 'amber', 'violet'];
-        // Map local time 2.5..15.5 across KM_ITERS
+        // K-MEANS
+        pushIn = smooth5(prog(lt, 4.0, 12.0)) * (1 - smooth5(prog(lt, 15.8, 17.8)));
+        c.yaw = lerp(-0.16, 0.26, smooth5(lt / 18)) + orbit * 0.6;
+        c.pitch = view.isPhone ? 0.80 : 0.58;
+        c.tx = 0; c.ty = 0.65; c.tz = 0;
+        c.dist = fitCamToBox(c, CH_BOX[6], view.freeW * 0.92, view.freeH * 0.88, 4.8, 24) * lerp(1.0, 0.90, pushIn);
+        var KM_COLS = [pal.teal, pal.amber, pal.violet], KM_GLOW = ['teal', 'amber', 'violet'];
         var nIt = KM_ITERS.length;
         var kmPos = clamp((lt - 2.4) / 12.6, 0, 1) * Math.max(nIt - 1, 1);
-        var kmIdx = Math.min(Math.floor(kmPos), nIt - 1);
-        var kmFrac = kmPos - kmIdx;
-        var curIt = KM_ITERS[kmIdx];
-        var uColor = smooth5(prog(lt, 2.2, 4.2));
+        var kmIdx = Math.min(Math.floor(kmPos), nIt - 1), kmFrac = kmPos - kmIdx;
+        var curIt = KM_ITERS[kmIdx], uColor = smooth5(prog(lt, 2.2, 4.2));
         for (i = 0; i < 40; i++) {
-          var fo2 = getFloorOrb(i);
-          var gId = curIt.assignments[i];
-          var gCol = KM_COLS[gId];
+          var fo2 = getFloorOrb(i), gId = curIt.assignments[i];
           var prevCol = (kmIdx > 0) ? KM_COLS[KM_ITERS[kmIdx - 1].assignments[i]] : pal.silver;
-          var colNow = lt < 2.2 ? pal.silver : lerpRgbArr(prevCol, gCol, kmIdx === 0 ? uColor : smooth5(prog(kmFrac, 0.0, 0.35)));
+          var colNow = lt < 2.2 ? pal.silver : lerpRgbArr(prevCol, KM_COLS[gId], kmIdx === 0 ? uColor : smooth5(prog(kmFrac, 0.0, 0.35)));
           orbs[i] = {
-            wx: fo2.wx, wy: 0.16, wz: fo2.wz, r: 0.135,
-            rgb: colNow, glow: lt < 2.2 ? 'silver' : KM_GLOW[gId], alpha: 1,
-            ring: null, ringDash: false
+            wx: fo2.wx, wy: 0.19, wz: fo2.wz, r: 0.19,
+            rgb: colNow, glow: lt < 2.2 ? 'silver' : KM_GLOW[gId], alpha: 1, ring: null, ringDash: false
           };
         }
-        return { cam: c, orbs: orbs, meta: { kmIdx: kmIdx, kmFrac: kmFrac, curIt: curIt } };
+        return { cam: c, orbs: orbs };
       }
 
       if (chIdx === 7) {
-        // NEURAL NETWORK: 40 orbs sit on front (temp,cloud) map, 3D 2->3->1 net rises behind
-        c.yaw = lerp(0.32, -0.22, smooth5(lt / 18));
-        c.pitch = 0.34;
-        c.dist = 11.4;
-        c.ty = 1.28;
-        c.tz = -0.35;
-        var uNetShow = smooth5(prog(lt, 0.5, 3.0));
+        // NEURAL NETWORK
+        pushIn = smooth5(prog(lt, 6.0, 12.5)) * (1 - smooth5(prog(lt, 15.8, 17.8)));
+        c.yaw = lerp(0.26, -0.22, smooth5(lt / 18)) + orbit * 0.6;
+        c.pitch = view.isPhone ? 0.36 : 0.28;
+        c.tx = 0; c.ty = 1.72; c.tz = -0.35;
+        c.dist = fitCamToBox(c, CH_BOX[7], view.freeW * 0.88, view.freeH * 0.84, 5.5, 25) * lerp(1.0, 0.91, pushIn);
         for (i = 0; i < 40; i++) {
           d = DAYS[i];
-          wx = txToWX(d.tx) * 0.90;
-          wz = cyToWZ(d.cy) * 0.62 + 1.15;
+          wx = txToWX(d.tx) * 0.90; wz = cyToWZ(d.cy) * 0.66 + 1.2;
           orbs[i] = {
-            wx: wx, wy: 0.16, wz: wz, r: d.nnFlipped ? 0.155 : 0.125,
+            wx: wx, wy: 0.19, wz: wz, r: d.nnFlipped ? 0.205 : 0.165,
             rgb: d.nnLabel ? pal.teal : (d.nnFlipped ? pal.coral : pal.slate),
             glow: d.nnLabel ? 'teal' : (d.nnFlipped ? 'coral' : 'slate'),
-            alpha: 1,
-            ring: d.nnFlipped ? rgbStr(pal.coral, 0.95) : null,
-            ringDash: !!d.nnFlipped
+            alpha: 1, ring: d.nnFlipped ? rgbStr(pal.coral, 0.95) : null, ringDash: !!d.nnFlipped
           };
         }
-        return { cam: c, orbs: orbs, meta: { uNetShow: uNetShow } };
+        return { cam: c, orbs: orbs };
       }
 
-      // chIdx === 8: NEXT-WORD PREDICTION: 40 orbs glide into curved history arc in front of 15 towering word cubes
-      c.yaw = lerp(-0.24, 0.24, smooth5(lt / 18)) + Math.sin(lt * 0.32) * 0.05;
-      c.pitch = 0.27 + Math.sin(lt * 0.22) * 0.02;
-      c.dist = 12.2;
-      c.ty = 1.45;
-      c.tz = -0.25;
+      // chIdx === 8: NEXT-WORD PREDICTION
+      pushIn = smooth5(prog(lt, 7.2, 13.0)) * (1 - smooth5(prog(lt, 16.0, 17.8)));
+      c.yaw = lerp(-0.22, 0.22, smooth5(lt / 18)) + orbit * 0.65;
+      c.pitch = view.isPhone ? 0.26 : 0.24;
+      c.tx = 0; c.ty = 1.85; c.tz = -0.2;
+      c.dist = fitCamToBox(c, CH_BOX[8], view.freeW * 0.90, view.freeH * 0.85, 5.5, 26) * lerp(1.0, 0.92, pushIn);
       for (i = 0; i < 40; i++) {
         d = DAYS[i];
-        var frac = i / 39;
-        var ang = lerp(-1.12, 1.12, frac);
-        var rad = 4.15;
-        wx = Math.sin(ang) * rad;
-        wz = Math.cos(ang) * 1.15 + 1.45;
-        wy = 0.14 + Math.sin(frac * Math.PI * 2 + lt * 0.3) * 0.04;
+        var frac = i / 39, ang = lerp(-1.16, 1.16, frac);
         orbs[i] = {
-          wx: wx, wy: wy, wz: wz, r: 0.105,
+          wx: Math.sin(ang) * 4.55, wy: 0.18 + Math.sin(frac * Math.PI * 2 + lt * 0.35) * 0.05,
+          wz: Math.cos(ang) * 1.15 + 1.35, r: 0.145,
           rgb: d.soldOut ? pal.teal : pal.amber, glow: d.soldOut ? 'teal' : 'amber',
-          alpha: 0.85, ring: null, ringDash: false
+          alpha: 0.90, ring: null, ringDash: false
         };
       }
-      return { cam: c, orbs: orbs, meta: {} };
+      return { cam: c, orbs: orbs };
     }
 
     function blendPose(pA, pB, u) {
@@ -1801,118 +1585,223 @@
         orbs[i] = {
           wx: lerp(a.wx, b.wx, u), wy: lerp(a.wy, b.wy, u), wz: lerp(a.wz, b.wz, u),
           r: lerp(a.r, b.r, u), rgb: lerpRgbArr(a.rgb, b.rgb, u),
-          glow: u < 0.5 ? a.glow : b.glow,
-          alpha: lerp(a.alpha, b.alpha, u),
-          ring: u > 0.35 ? b.ring : a.ring,
-          ringDash: u > 0.5 ? b.ringDash : a.ringDash
+          glow: u < 0.5 ? a.glow : b.glow, alpha: lerp(a.alpha, b.alpha, u),
+          ring: u > 0.35 ? b.ring : a.ring, ringDash: u > 0.5 ? b.ringDash : a.ringDash
         };
       }
       return {
         cam: {
-          yaw: lerp(pA.cam.yaw, pB.cam.yaw, u),
-          pitch: lerp(pA.cam.pitch, pB.cam.pitch, u),
-          dist: lerp(pA.cam.dist, pB.cam.dist, u),
-          tx: lerp(pA.cam.tx, pB.cam.tx, u),
-          ty: lerp(pA.cam.ty, pB.cam.ty, u),
-          tz: lerp(pA.cam.tz, pB.cam.tz, u)
+          yaw: lerp(pA.cam.yaw, pB.cam.yaw, u), pitch: lerp(pA.cam.pitch, pB.cam.pitch, u),
+          dist: lerp(pA.cam.dist, pB.cam.dist, u), tx: lerp(pA.cam.tx, pB.cam.tx, u),
+          ty: lerp(pA.cam.ty, pB.cam.ty, u), tz: lerp(pA.cam.tz, pB.cam.tz, u)
         },
         orbs: orbs
       };
     }
 
     // =========================================================================
-    // 7. SCENE RENDERERS (GRID + CHAPTER 3D GEOMETRY + LABELS)
+    // 7. CINEMATIC STAGE (HORIZON GRID, VOLUMETRIC GLOW, 9 SOLID STRUCTURES)
     // =========================================================================
-    function drawBackground(pal) {
+    function drawBackgroundAndVolumetric(pal, accentRgb) {
       var g = ctx.createLinearGradient(0, 0, 0, view.h);
       g.addColorStop(0, pal.bg0);
+      g.addColorStop(0.54, pal.horizon);
       g.addColorStop(1, pal.bg1);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, view.w, view.h);
 
-      // Warm cinematic spotlight bloom behind the stage
-      var r1 = Math.max(view.w, view.h) * 0.62;
-      var rg1 = ctx.createRadialGradient(view.cx, view.cy * 0.92, 10, view.cx, view.cy * 0.92, r1);
-      rg1.addColorStop(0, pal.isDark ? 'rgba(245, 158, 11, 0.14)' : 'rgba(217, 119, 6, 0.10)');
-      rg1.addColorStop(0.45, pal.isDark ? 'rgba(45, 212, 191, 0.06)' : 'rgba(10, 102, 95, 0.04)');
-      rg1.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = rg1;
-      ctx.fillRect(0, 0, view.w, view.h);
-    }
+      // Lit horizon line behind stage
+      var hY = view.cy + (view.isPhone ? 20 : 12);
+      var hg = ctx.createLinearGradient(0, hY - 90, 0, hY + 90);
+      hg.addColorStop(0, 'rgba(0,0,0,0)');
+      hg.addColorStop(0.5, rgbStr(accentRgb, pal.isDark ? 0.16 : 0.11));
+      hg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = hg;
+      ctx.fillRect(0, hY - 90, view.w, 180);
 
-    function pushFloorGrid(pal, sx, sz, cz, alpha) {
-      var hx = sx * 0.5, hz = sz * 0.5;
-      var p0 = project(-hx, 0, cz - hz), p1 = project(hx, 0, cz - hz);
-      var p2 = project(hx, 0, cz + hz), p3 = project(-hx, 0, cz + hz);
-      pushQuad(p0, p1, p2, p3, pal.isDark ? 'rgba(14, 19, 36, ' + (0.58 * alpha).toFixed(3) + ')' : 'rgba(255,253,248,' + (0.62 * alpha).toFixed(3) + ')', rgbStr(pal.white, 0.16 * alpha), 1.0, 2.0);
-      var steps = 8;
-      for (var i = 1; i < steps; i++) {
-        var fx = -hx + (i / steps) * sx;
-        var fz = cz - hz + (i / steps) * sz;
-        pushLine(project(fx, 0.005, cz - hz), project(fx, 0.005, cz + hz), rgbStr(pal.white, 0.075 * alpha), 1, null, 1.8);
-        pushLine(project(-hx, 0.005, fz), project(hx, 0.005, fz), rgbStr(pal.white, 0.075 * alpha), 1, null, 1.8);
+      // Volumetric bloom behind current structure
+      var rad = Math.max(view.w, view.h) * 0.56;
+      var rg = ctx.createRadialGradient(view.cx, view.cy - 18, 12, view.cx, view.cy - 18, rad);
+      rg.addColorStop(0, rgbStr(accentRgb, pal.isDark ? 0.22 : 0.14));
+      rg.addColorStop(0.36, rgbStr(pal.amber, pal.isDark ? 0.08 : 0.05));
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, view.w, view.h);
+
+      // Subtle diagonal volumetric spotlight shafts on dark stage
+      if (pal.isDark) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        var sh1 = ctx.createLinearGradient(view.cx - 220, 0, view.cx, view.cy + 160);
+        sh1.addColorStop(0, rgbStr(accentRgb, 0.085));
+        sh1.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sh1;
+        ctx.beginPath();
+        ctx.moveTo(view.cx - 260, 0); ctx.lineTo(view.cx - 60, 0);
+        ctx.lineTo(view.cx + 220, view.h); ctx.lineTo(view.cx - 120, view.h);
+        ctx.closePath(); ctx.fill();
+
+        var sh2 = ctx.createLinearGradient(view.cx + 240, 0, view.cx - 40, view.cy + 140);
+        sh2.addColorStop(0, rgbStr(pal.amber, 0.055));
+        sh2.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sh2;
+        ctx.beginPath();
+        ctx.moveTo(view.cx + 120, 0); ctx.lineTo(view.cx + 300, 0);
+        ctx.lineTo(view.cx + 80, view.h); ctx.lineTo(view.cx - 240, view.h);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
       }
     }
 
+    // Sweeping lit horizon grid + glossy dark studio floor pad
+    function drawHorizonAndFloor(pal, sx, sz, cz, accentRgb) {
+      var extX = 16, extZ = 14, i, p0, p1;
+      ctx.save();
+      ctx.lineWidth = 1;
+      for (i = -8; i <= 8; i++) {
+        var gx = (i / 8) * extX;
+        p0 = project(gx, -0.02, cz - extZ); p1 = project(gx, -0.02, cz + extZ);
+        var fadeX = 1 - Math.abs(i) / 9;
+        ctx.strokeStyle = rgbStr(accentRgb, (pal.isDark ? 0.14 : 0.10) * fadeX);
+        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+      }
+      for (i = -7; i <= 7; i++) {
+        var gz = cz + (i / 7) * extZ;
+        p0 = project(-extX, -0.02, gz); p1 = project(extX, -0.02, gz);
+        var fadeZ = 1 - Math.abs(i) / 8;
+        ctx.strokeStyle = rgbStr(accentRgb, (pal.isDark ? 0.12 : 0.09) * fadeZ);
+        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+      }
+      ctx.restore();
+
+      // Main glossy floor slab
+      var hx = sx * 0.5, hz = sz * 0.5;
+      var q0 = project(-hx, 0, cz - hz), q1 = project(hx, 0, cz - hz);
+      var q2 = project(hx, 0, cz + hz), q3 = project(-hx, 0, cz + hz);
+      var fg = ctx.createLinearGradient(0, Math.min(q0.y, q1.y), 0, Math.max(q2.y, q3.y));
+      if (pal.isDark) {
+        fg.addColorStop(0, 'rgba(14, 21, 42, 0.72)');
+        fg.addColorStop(0.5, 'rgba(18, 27, 50, 0.84)');
+        fg.addColorStop(1, 'rgba(10, 14, 28, 0.92)');
+      } else {
+        fg.addColorStop(0, 'rgba(255, 253, 248, 0.76)');
+        fg.addColorStop(1, 'rgba(232, 224, 208, 0.88)');
+      }
+      ctx.beginPath(); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.lineTo(q3.x, q3.y); ctx.closePath();
+      ctx.fillStyle = fg; ctx.fill();
+      ctx.strokeStyle = rgbStr(accentRgb, pal.isDark ? 0.42 : 0.35); ctx.lineWidth = 1.5; ctx.stroke();
+
+      // Crisp inner grid lines
+      ctx.strokeStyle = pal.grid; ctx.lineWidth = 1;
+      for (i = 1; i < 8; i++) {
+        var fx = -hx + (i / 8) * sx, fz = cz - hz + (i / 8) * sz;
+        p0 = project(fx, 0.002, cz - hz); p1 = project(fx, 0.002, cz + hz);
+        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+        p0 = project(-hx, 0.002, fz); p1 = project(hx, 0.002, fz);
+        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+      }
+    }
+
+    // Draw Voronoi coloured territory floor for K-Means directly before drawQueue
+    function drawKMeansVoronoi(liveCtrs, cols, alpha) {
+      if (alpha < 0.05) return;
+      var nx = 18, nz = 12, hx = W_SPAN_X * 0.5, hz = W_SPAN_Z * 0.5;
+      var grid = [];
+      for (var ix = 0; ix < nx; ix++) {
+        grid.push([]);
+        var tx = (ix + 0.5) / nx;
+        for (var iz = 0; iz < nz; iz++) {
+          var cy = (iz + 0.5) / nz;
+          var bg = 0, bd2 = Infinity;
+          for (var g = 0; g < 3; g++) {
+            var dx = tx - liveCtrs[g].tx, dy = cy - liveCtrs[g].cy, d2 = dx * dx + dy * dy;
+            if (d2 < bd2) { bd2 = d2; bg = g; }
+          }
+          grid[ix].push(bg);
+        }
+      }
+      var dxW = W_SPAN_X / nx, dzW = W_SPAN_Z / nz;
+      ctx.save();
+      for (var ix2 = 0; ix2 < nx; ix2++) {
+        var x0 = -hx + ix2 * dxW, x1 = x0 + dxW;
+        for (var iz2 = 0; iz2 < nz; iz2++) {
+          var z0 = -hz + iz2 * dzW, z1 = z0 + dzW, gId = grid[ix2][iz2];
+          var q0 = project(x0, 0.006, z0), q1 = project(x1, 0.006, z0);
+          var q2 = project(x1, 0.006, z1), q3 = project(x0, 0.006, z1);
+          trackPt(q0); trackPt(q2);
+          ctx.beginPath(); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.lineTo(q3.x, q3.y); ctx.closePath();
+          ctx.fillStyle = rgbStr(cols[gId], 0.25 * alpha);
+          ctx.fill();
+          // Crisp territory border seams
+          if (ix2 < nx - 1 && grid[ix2 + 1][iz2] !== gId) {
+            ctx.strokeStyle = rgbStr(PALETTE[currentTheme].white, 0.42 * alpha); ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.stroke();
+          }
+          if (iz2 < nz - 1 && grid[ix2][iz2 + 1] !== gId) {
+            ctx.strokeStyle = rgbStr(PALETTE[currentTheme].white, 0.42 * alpha); ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(q3.x, q3.y); ctx.lineTo(q2.x, q2.y); ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
     function renderChapterExtras(chIdx, lt, pal, activeNums) {
-      var i, p0, p1;
+      var i;
 
       if (chIdx === 0) {
-        // --- LINEAR REGRESSION ---
+        // --- 0: LINEAR REGRESSION ---
         var uLift = smooth5(prog(lt, 5.2, 8.2));
         var uTilt = smooth5(prog(lt, 8.6, 13.8));
         var w = lt >= 8.6 ? lerp(0, OLS_LIN.w, uTilt) : 0;
         var b = lt >= 8.6 ? (OLS_LIN.my - w * OLS_LIN.mx) : lerp(LIN_BAD_B, OLS_LIN.my, uLift);
         var sse = computeSSE(XS, Y_CUPS, w, b);
-        var uLine = smooth5(prog(lt, 1.0, 2.8));
-        var uErr = smooth5(prog(lt, 2.8, 4.8)) * (1 - smooth5(prog(lt, 13.8, 15.0)));
+        var uLine = smooth5(prog(lt, 0.8, 2.5));
+        var uErr = smooth5(prog(lt, 2.5, 4.4)) * (1 - smooth5(prog(lt, 13.8, 15.0)));
 
-        // Floor & temp axis labels
-        pushLine(project(-3.1, 0, 0), project(3.1, 0, 0), pal.gridStrong, 1.4);
-        pushLine(project(-3.1, 0, 0), project(-3.1, 3.6, 0), pal.gridStrong, 1.4);
-        var axR = project(3.15, 0, 0); pushLabel('Temp (°C)', axR.x, axR.y + 18, { priority: 2 });
-        var axT = project(-3.1, 3.65, 0); pushLabel('Cups sold', axT.x, axT.y - 16, { priority: 2 });
+        // Thick axis rails
+        pushThickBeam(-4.2, 0.04, 0, 4.2, 0.04, 0, 0.03, pal.slate, 0.65, null, true);
+        pushThickBeam(-4.2, 0.04, 0, -4.2, 4.05, 0, 0.03, pal.slate, 0.65, null, true);
+        var axR = project(4.25, 0.04, 0); pushLabel('Temp (°C)', axR.x, axR.y + 20, { priority: 2, noLeader: true });
+        var axT = project(-4.2, 4.1, 0); pushLabel('Cups sold', axT.x, axT.y - 16, { priority: 2, noLeader: true });
 
-        // Vertical miss stems + glowing miss² square on d25
+        // Real translucent squared-miss squares + vertical stems
         if (uErr > 0.04) {
           for (i = 0; i < 40; i++) {
-            var d = DAYS[i];
-            var wx = tempToWX(d.temp), wz = (i % 5 - 2) * 0.12;
-            var yHat = cupsToWY(w * d.temp + b);
-            var yAct = cupsToWY(d.cups);
-            pushLine(project(wx, yAct, wz), project(wx, yHat, wz), rgbStr(pal.amber, 0.55 * uErr), i === 24 ? 2.6 : 1.3);
+            var d = DAYS[i], wx = tempToWX(d.temp), wz = (i % 5 - 2) * 0.14;
+            var yHat = cupsToWY(w * d.temp + b), yAct = cupsToWY(d.cups);
+            var isKey = (i === 24);
+            var errH = Math.abs(yAct - yHat);
+            pushLine(project(wx, yAct, wz), project(wx, yHat, wz), rgbStr(pal.amber, (isKey ? 0.95 : 0.55) * uErr), isKey ? 3.2 : 1.5);
+            // Real translucent squares for noticeable misses (and always d25!)
+            if (isKey || (errH > 0.48 && i % 3 === 0)) {
+              var yLo = Math.min(yAct, yHat), side = Math.max(errH, 0.28);
+              var sqW = side * 0.72; // crisp square look in perspective
+              pushQuad(
+                project(wx, yLo, wz), project(wx + sqW, yLo, wz),
+                project(wx + sqW, yLo + side, wz), project(wx, yLo + side, wz),
+                rgbStr(pal.amber, (isKey ? 0.34 : 0.16) * uErr),
+                rgbStr(pal.amber, (isKey ? 0.95 : 0.55) * uErr), isKey ? 1.8 : 1.0
+              );
+              if (isKey) {
+                var sqL = project(wx + sqW, yLo + side * 0.5, wz);
+                pushLabel('d25 miss²', sqL.x + 48, sqL.y + 8, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.8), priority: 2 });
+              }
+            }
           }
-          var ex = DAYS[24]; // d25
-          var exX = tempToWX(ex.temp), exZ = (24 % 5 - 2) * 0.12;
-          var exY0 = cupsToWY(Math.min(ex.cups, w * ex.temp + b));
-          var exY1 = cupsToWY(Math.max(ex.cups, w * ex.temp + b));
-          var side = Math.max(Math.abs(exY1 - exY0), 0.24);
-          pushQuad(
-            project(exX, exY0, exZ), project(exX + side * 0.85, exY0, exZ),
-            project(exX + side * 0.85, exY0 + side, exZ), project(exX, exY0 + side, exZ),
-            rgbStr(pal.amber, 0.22 * uErr), rgbStr(pal.amber, 0.85 * uErr), 1.4
-          );
-          var sqL = project(exX + side * 0.45, exY0 + side * 0.5, exZ);
-          pushLabel('d25 miss²', sqL.x + 28, sqL.y - 10, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.6) });
         }
 
-        // Extruded glowing 3D beam (fitted line)
+        // Thick glowing 3D regression beam
         if (uLine > 0.02) {
-          var xA = T_MIN, xB = lerp(T_MIN, T_MAX, uLine);
-          var segs = 14;
-          for (i = 0; i < segs; i++) {
-            var ta = lerp(xA, xB, i / segs), tb = lerp(xA, xB, (i + 1) / segs);
-            var ya = cupsToWY(w * ta + b), yb = cupsToWY(w * tb + b);
-            pushQuad(
-              project(tempToWX(ta), ya - 0.06, -0.18), project(tempToWX(tb), yb - 0.06, -0.18),
-              project(tempToWX(tb), yb + 0.06, 0.18), project(tempToWX(ta), ya + 0.06, 0.18),
-              rgbStr(pal.teal, 0.82 * uLine), rgbStr(pal.white, 0.35 * uLine), 0.8
-            );
-          }
-          // Pivot ring at mean during tilt
+          var xB = lerp(T_MIN, T_MAX, uLine);
+          var ya = cupsToWY(w * T_MIN + b), yb = cupsToWY(w * xB + b);
+          pushThickBeam(tempToWX(T_MIN), ya, 0, tempToWX(xB), yb, 0, 0.145, pal.teal, 0.95 * uLine, 'teal', true);
+          pushLine(project(tempToWX(T_MIN), ya, 0.05), project(tempToWX(xB), yb, 0.05), rgbStr(pal.white, 0.78 * uLine), 2.4);
+          // Floor shadow beam
+          pushLine(project(tempToWX(T_MIN), 0.012, 0), project(tempToWX(xB), 0.012, 0), rgbStr(pal.teal, 0.30 * uLine), 5);
           if (lt >= 8.2 && lt < 14.2) {
-            var pv = pushDiamond(tempToWX(OLS_LIN.mx), cupsToWY(OLS_LIN.my), 0, 0.20, pal.violet, 0.9, 'violet');
-            pushLabel('pivot (mean)', pv.x, pv.y - 26, { color: rgbStr(pal.violet), border: rgbStr(pal.violet, 0.6) });
+            var pv = pushDiamond(tempToWX(OLS_LIN.mx), cupsToWY(OLS_LIN.my), 0, 0.28, pal.violet, 0.95, 'violet', true);
+            pushLabel('pivot (mean)', pv.x, pv.y - 38, { color: rgbStr(pal.violet), border: rgbStr(pal.violet, 0.75), priority: 3 });
           }
         }
 
@@ -1920,89 +1809,86 @@
         var uProbe = smooth5(prog(lt, 14.0, 15.6));
         if (uProbe > 0.05) {
           var pX = tempToWX(LIN_PROBE_T), pY = cupsToWY(LIN_PROBE_CUPS);
-          pushLine(project(pX, 0, 0), project(pX, pY * uProbe, 0), rgbStr(pal.white, 0.85 * uProbe), 2, [6, 4]);
-          if (uProbe > 0.6) {
-            var hit = pushDiamond(pX, pY, 0, 0.19, pal.teal, uProbe, 'teal');
-            pushLabel('29°C → ' + Math.round(LIN_PROBE_CUPS) + ' cups', hit.x, hit.y - 28, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.7), priority: 3 });
+          pushLine(project(pX, 0.02, 0), project(pX, pY * uProbe, 0), rgbStr(pal.white, 0.92 * uProbe), 2.6, [7, 5]);
+          if (uProbe > 0.55) {
+            var hit = pushDiamond(pX, pY, 0, 0.26, pal.teal, uProbe, 'teal', true);
+            pushLabel('29°C → ' + Math.round(LIN_PROBE_CUPS) + ' cups', hit.x - 16, hit.y - 44, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.85), priority: 3 });
           }
         }
         activeNums.html = 'slope <strong>' + w.toFixed(2) + '</strong> · intercept <strong>' + b.toFixed(1) + '</strong> · SSE <strong>' + Math.round(sse).toLocaleString() + '</strong>';
         activeNums.caption = lt < 5.0
-          ? 'Start with a flat 40-cup guess; vertical bars show how far each day misses.'
+          ? 'Start with a flat 40-cup guess; translucent squares show each squared miss.'
           : lt < 13.8
             ? 'Lift height b to the mean, then tilt slope w to shrink all 40 squared misses.'
             : 'Best line: ' + OLS_LIN.w.toFixed(2) + ' cups per °C. At 29°C it predicts ~' + Math.round(LIN_PROBE_CUPS) + ' cups.';
         activeNums.legend = [
           { type: 'dot', color: rgbStr(pal.amber), label: '40 stall days' },
-          { type: 'line', color: rgbStr(pal.teal), label: 'Fitted line beam' },
+          { type: 'line', color: rgbStr(pal.teal), label: 'Glowing line beam' },
           { type: 'box', color: rgbStr(pal.amber), label: 'Squared miss' }
         ];
       }
 
       else if (chIdx === 1) {
-        // --- LOGISTIC REGRESSION ---
-        var uRow = smooth5(prog(lt, 0.5, 3.6));
+        // --- 1: LOGISTIC REGRESSION ---
         var uStock = smooth5(prog(lt, 0.0, 1.2)) * (1 - smooth5(prog(lt, 2.8, 4.0)));
         var uLinFail = smooth5(prog(lt, 4.0, 5.2)) * (1 - smooth5(prog(lt, 7.6, 8.6)));
         var uBend = smooth5(prog(lt, 8.2, 12.8));
         var uCut = smooth5(prog(lt, 12.6, 14.6));
 
-        // 70-cup plane during transition
         if (uStock > 0.04) {
           var sy = cupsToWY(STOCK);
-          pushQuad(project(-3.1, sy, -0.9), project(3.1, sy, -0.9), project(3.1, sy, 0.9), project(-3.1, sy, 0.9),
-            rgbStr(pal.teal, 0.18 * uStock), rgbStr(pal.teal, 0.72 * uStock), 1.4);
-          var sl = project(-2.4, sy, 0.9);
-          pushLabel('Stock: 70 cups = Sold out', sl.x, sl.y - 16, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.65) });
+          pushQuad(project(-4.2, sy, -1.1), project(4.2, sy, -1.1), project(4.2, sy, 1.1), project(-4.2, sy, 1.1),
+            rgbStr(pal.teal, 0.20 * uStock), rgbStr(pal.teal, 0.80 * uStock), 1.6, 0, true);
+          var sl = project(-3.1, sy, 1.1);
+          pushLabel('70 cups = Sold out', sl.x, sl.y - 24, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.75) });
         }
 
-        // Impossible bands >100% and <0%
         if (uLinFail > 0.04) {
           var yTop = probToWY(1.0), yBot = probToWY(0.0);
-          pushQuad(project(-3.1, yTop, -0.6), project(3.1, yTop, -0.6), project(3.1, yTop + 0.72, -0.6), project(-3.1, yTop + 0.72, -0.6),
-            rgbStr(pal.coral, 0.18 * uLinFail), rgbStr(pal.coral, 0.55 * uLinFail), 1);
-          pushQuad(project(-3.1, yBot - 0.72, -0.6), project(3.1, yBot - 0.72, -0.6), project(3.1, yBot, -0.6), project(-3.1, yBot, -0.6),
-            rgbStr(pal.coral, 0.18 * uLinFail), rgbStr(pal.coral, 0.55 * uLinFail), 1);
-          var bT = project(1.75, yTop + 0.36, -0.6); pushLabel('>100% impossible', bT.x, bT.y, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.6) });
-          var bB = project(-1.75, yBot - 0.36, -0.6); pushLabel('<0% impossible', bB.x, bB.y, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.6) });
+          pushQuad(project(-4.2, yTop, -1.0), project(4.2, yTop, -1.0), project(4.2, yTop + 0.82, -1.0), project(-4.2, yTop + 0.82, -1.0),
+            rgbStr(pal.coral, 0.22 * uLinFail), rgbStr(pal.coral, 0.68 * uLinFail), 1.3);
+          pushQuad(project(-4.2, yBot - 0.55, -1.0), project(4.2, yBot - 0.55, -1.0), project(4.2, yBot, -1.0), project(-4.2, yBot, -1.0),
+            rgbStr(pal.coral, 0.22 * uLinFail), rgbStr(pal.coral, 0.68 * uLinFail), 1.3);
+          var bT = project(2.1, yTop + 0.45, -1.0); pushLabel('>100% impossible', bT.x, bT.y - 8, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.75) });
+          var bB = project(-2.1, yBot - 0.30, -1.0); pushLabel('<0% impossible', bB.x, bB.y + 12, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.75) });
         }
 
-        // 0% and 100% axis tags
-        var pY0 = project(-3.2, probToWY(0), 0); pushLabel('No (0%)', pY0.x - 16, pY0.y, { color: rgbStr(pal.slate) });
-        var pY1 = project(-3.2, probToWY(1), 0); pushLabel('Yes (100%)', pY1.x - 16, pY1.y, { color: rgbStr(pal.teal) });
+        var pY0 = project(-4.35, probToWY(0), 0); pushLabel('No (0%)', pY0.x - 16, pY0.y, { color: rgbStr(pal.slate), noLeader: true });
+        var pY1 = project(-4.35, probToWY(1), 0); pushLabel('Yes (100%)', pY1.x - 16, pY1.y, { color: rgbStr(pal.teal), noLeader: true });
 
-        // Straight failing line -> bends smoothly into 3D S-curve ribbon!
+        // Wide solid 3D S-curve glass ribbon surface!
         var sigW = lerp(4 * OLS_BIN.w, LOGISTIC.w, uBend);
         var sigB = lerp(4 * (OLS_BIN.b - 0.5), LOGISTIC.b, uBend);
         var showRibbon = smooth5(prog(lt, 3.6, 4.8));
         if (showRibbon > 0.04) {
-          var steps = 32;
+          var steps = 34, rz = 1.15, thick = 0.09;
           for (i = 0; i < steps; i++) {
             var ta = lerp(T_MIN, T_MAX, i / steps), tb = lerp(T_MIN, T_MAX, (i + 1) / steps);
-            var pa = lt < 8.2 ? clamp(OLS_BIN.w * ta + OLS_BIN.b, -0.32, 1.32) : sigmoid(sigW * ta + sigB);
-            var pb = lt < 8.2 ? clamp(OLS_BIN.w * tb + OLS_BIN.b, -0.32, 1.32) : sigmoid(sigW * tb + sigB);
+            var pa = lt < 8.2 ? clamp(OLS_BIN.w * ta + OLS_BIN.b, -0.26, 1.26) : sigmoid(sigW * ta + sigB);
+            var pb = lt < 8.2 ? clamp(OLS_BIN.w * tb + OLS_BIN.b, -0.26, 1.26) : sigmoid(sigW * tb + sigB);
+            var xa = tempToWX(ta), xb = tempToWX(tb), ya = probToWY(pa), yb = probToWY(pb);
             var ribCol = lt < 8.2 && (pa < 0 || pa > 1) ? pal.coral : lerpRgbArr(pal.slate, pal.teal, clamp(pa, 0, 1));
-            pushQuad(
-              project(tempToWX(ta), probToWY(pa), -0.52), project(tempToWX(tb), probToWY(pb), -0.52),
-              project(tempToWX(tb), probToWY(pb), 0.52), project(tempToWX(ta), probToWY(pa), 0.52),
-              rgbStr(ribCol, 0.55 * showRibbon), rgbStr(pal.white, 0.25 * showRibbon), 0.7
-            );
-            pushLine(project(tempToWX(ta), probToWY(pa), 0.52), project(tempToWX(tb), probToWY(pb), 0.52), rgbStr(pal.violet, 0.92 * showRibbon), 2.3);
+            pushQuad(project(xa, ya, -rz), project(xb, yb, -rz), project(xb, yb, rz), project(xa, ya, rz),
+              rgbStr(ribCol, 0.72 * showRibbon), rgbStr(pal.white, 0.22 * showRibbon), 0.7, 0, true);
+            // Solid extruded front edge skirt
+            pushQuad(project(xa, ya - thick, rz), project(xb, yb - thick, rz), project(xb, yb, rz), project(xa, ya, rz),
+              rgbStr(shadeRgb(ribCol, 0.65), 0.88 * showRibbon), null, 0);
+            pushLine(project(xa, ya, rz), project(xb, yb, rz), rgbStr(pal.violet, 0.96 * showRibbon), 3.0);
+            pushLine(project(xa, ya, -rz), project(xb, yb, -rz), rgbStr(pal.white, 0.55 * showRibbon), 1.4);
           }
         }
 
-        // 50% decision cut wall + probe at 29.5°C
         if (uCut > 0.04) {
           var cx = tempToWX(LOG_CUT_T);
-          pushQuad(project(cx, 0, -0.7), project(cx, 0, 0.7), project(cx, probToWY(1.05), 0.7), project(cx, probToWY(1.05), -0.7),
-            rgbStr(pal.violet, 0.14 * uCut), rgbStr(pal.violet, 0.7 * uCut), 1.3);
+          pushQuad(project(cx, 0.02, -1.25), project(cx, 0.02, 1.25), project(cx, probToWY(1.08), 1.25), project(cx, probToWY(1.08), -1.25),
+            rgbStr(pal.violet, 0.20 * uCut), rgbStr(pal.violet, 0.85 * uCut), 1.8, 0, true);
           var cutL = project(cx, probToWY(1.12), 0);
-          pushLabel('50% cut: ' + LOG_CUT_T.toFixed(1) + '°C', cutL.x, cutL.y - 12, { color: rgbStr(pal.violet), border: rgbStr(pal.violet, 0.7), priority: 3 });
+          pushLabel('50% cut: ' + LOG_CUT_T.toFixed(1) + '°C', cutL.x - 10, cutL.y - 26, { color: rgbStr(pal.violet), border: rgbStr(pal.violet, 0.85), priority: 3 });
 
           var pX = tempToWX(LOG_PROBE_T), pY = probToWY(LOG_PROBE_P);
-          var hit = pushDiamond(pX, pY, 0.1, 0.18, pal.amber, uCut, 'amber');
-          pushLine(project(pX, 0, 0.1), project(pX, pY, 0.1), rgbStr(pal.amber, 0.8 * uCut), 1.8, [5, 4]);
-          pushLabel('29.5°C → ' + Math.round(LOG_PROBE_P * 100) + '%', hit.x + 28, hit.y - 18, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.7), priority: 3 });
+          var hit = pushDiamond(pX, pY, 0.25, 0.25, pal.amber, uCut, 'amber', true);
+          pushLine(project(pX, 0.02, 0.25), project(pX, pY, 0.25), rgbStr(pal.amber, 0.88 * uCut), 2.3, [5, 4]);
+          pushLabel('29.5°C → ' + Math.round(LOG_PROBE_P * 100) + '%', hit.x + 56, hit.y + 20, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.8), priority: 3 });
         }
         activeNums.html = '50% cut <strong>' + LOG_CUT_T.toFixed(1) + '°C</strong> · at 29.5°C <strong>' + Math.round(LOG_PROBE_P * 100) + '%</strong> · w <strong>' + sigW.toFixed(2) + '</strong>';
         activeNums.caption = lt < 4.0
@@ -2013,135 +1899,191 @@
         activeNums.legend = [
           { type: 'dot', color: rgbStr(pal.teal), label: 'Yes (sold out)' },
           { type: 'dot', color: rgbStr(pal.slate), label: 'No' },
-          { type: 'line', color: rgbStr(pal.violet), label: 'S-curve ribbon' },
+          { type: 'line', color: rgbStr(pal.violet), label: 'Wide S-ribbon' },
           { type: 'box', color: rgbStr(pal.violet), label: '50% cut wall' }
         ];
       }
 
       else if (chIdx === 2) {
-        // --- DECISION TREE ---
+        // --- 2: DECISION TREE ---
         var uSweep = prog(lt, 3.2, 6.8);
         var cutT = lt < 6.8 ? lerp(18.0, TREE_S1.threshold, easeIO(uSweep)) : TREE_S1.threshold;
         if (lt >= 3.2 && lt < 5.0) cutT = lerp(18.0, 32.0, easeIO(prog(lt, 3.2, 5.0)));
         else if (lt >= 5.0 && lt < 6.8) cutT = lerp(32.0, TREE_S1.threshold, easeIO(prog(lt, 5.0, 6.8)));
-        var uW1 = smooth5(prog(lt, 3.0, 3.9));
+        var uW1 = smooth5(prog(lt, 1.4, 2.8));
         var uW2 = smooth5(prog(lt, 9.6, 12.2));
         var cx1 = tempToWX(cutT);
 
-        // Floor regions
+        // Vivid coloured floor regions + tall lit solid split walls
         if (uW1 > 0.05) {
-          pushQuad(project(-3.1, 0.02, -2.3), project(cx1, 0.02, -2.3), project(cx1, 0.02, 2.3), project(-3.1, 0.02, 2.3),
-            rgbStr(pal.slate, 0.14 * uW1), rgbStr(pal.slate, 0.35 * uW1), 1, 1.5);
+          pushQuad(project(-4.2, 0.02, -2.5), project(cx1, 0.02, -2.5), project(cx1, 0.02, 2.5), project(-4.2, 0.02, 2.5),
+            rgbStr(pal.blue, 0.18 * uW1), rgbStr(pal.blue, 0.55 * uW1), 1.4, 1.5, true);
           if (uW2 > 0.05) {
-            pushQuad(project(cx1, 0.02, 0), project(3.1, 0.02, 0), project(3.1, 0.02, 2.3), project(cx1, 0.02, 2.3),
-              rgbStr(pal.teal, 0.22 * uW2), rgbStr(pal.teal, 0.55 * uW2), 1, 1.4);
-            pushQuad(project(cx1, 0.02, -2.3), project(3.1, 0.02, -2.3), project(3.1, 0.02, 0), project(cx1, 0.02, 0),
-              rgbStr(pal.slate, 0.18 * uW2), rgbStr(pal.slate, 0.45 * uW2), 1, 1.4);
+            pushQuad(project(cx1, 0.02, 0), project(4.2, 0.02, 0), project(4.2, 0.02, 2.5), project(cx1, 0.02, 2.5),
+              rgbStr(pal.teal, 0.30 * uW2), rgbStr(pal.teal, 0.80 * uW2), 1.8, 1.4, true);
+            pushQuad(project(cx1, 0.02, -2.5), project(4.2, 0.02, -2.5), project(4.2, 0.02, 0), project(cx1, 0.02, 0),
+              rgbStr(pal.violet, 0.22 * uW2), rgbStr(pal.violet, 0.65 * uW2), 1.5, 1.4, true);
           }
-          // Wall 1: Temp split rising from floor
-          var h1 = 1.65 * uW1;
-          pushBox(cx1, 0, h1, 0, 0.09, 4.6, pal.amber, 0.62 * uW1, { glow: 'amber' });
-          var wl1 = project(cx1, h1 + 0.15, 2.15);
-          pushLabel('temp ≤ ' + cutT.toFixed(1) + '°C', wl1.x, wl1.y - 16, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.75), priority: 3 });
+          // Tall lit Wall 1
+          var h1 = 2.45 * uW1;
+          pushBox(cx1, 0, h1, 0, 0.15, 5.0, pal.amber, 0.72 * uW1, { glow: 'amber', reflect: true, topMul: 1.45 });
+          var wl1 = project(cx1, h1 + 0.18, 2.35);
+          pushLabel('temp ≤ ' + cutT.toFixed(1) + '°C', wl1.x, wl1.y - 26, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.85), priority: 3 });
         }
 
-        // Wall 2: Weekend split on the warm side
         if (uW2 > 0.05) {
-          var h2 = 1.25 * uW2;
-          pushBox((cx1 + 3.1) * 0.5, 0, h2, 0, Math.max(0.2, 3.1 - cx1), 0.09, pal.teal, 0.66 * uW2, { glow: 'teal' });
-          var wl2 = project(2.85, h2 + 0.15, 0);
-          pushLabel('Weekend?', wl2.x, wl2.y - 14, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.7), priority: 3 });
-          var lC = project((-3.1 + cx1) * 0.5, 0.25, 0);
-          pushLabel('Cool → No', lC.x, lC.y, { color: rgbStr(pal.slate) });
-          var lWk = project((cx1 + 3.1) * 0.5, 0.25, 1.45);
-          pushLabel('Warm Wknd → Yes', lWk.x, lWk.y, { color: rgbStr(pal.teal) });
-          var lWd = project((cx1 + 3.1) * 0.5, 0.25, -1.45);
-          pushLabel('Warm Wkdy → No', lWd.x, lWd.y, { color: rgbStr(pal.slate) });
+          var h2 = 1.92 * uW2;
+          pushBox((cx1 + 4.2) * 0.5, 0, h2, 0, Math.max(0.2, 4.2 - cx1), 0.15, pal.teal, 0.76 * uW2, { glow: 'teal', reflect: true, topMul: 1.45 });
+          var wl2 = project(4.1, h2 + 0.20, 0);
+          pushLabel('Weekend?', wl2.x, wl2.y - 22, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.85), priority: 3 });
+
+          // Outer-corner labels completely clear of all 40 orbs!
+          var lC = project(-3.55, 0.12, -2.28);
+          pushLabel('Cool → No', lC.x, lC.y - 18, { color: rgbStr(pal.blue), border: rgbStr(pal.blue, 0.72), priority: 2 });
+          var lWk = project(3.25, 0.12, 2.38);
+          pushLabel('Warm Wknd → Yes', lWk.x, lWk.y + 22, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.78), priority: 2 });
+          var lWd = project(3.15, 0.12, -2.35);
+          pushLabel('Warm Wkdy → No', lWd.x, lWd.y - 20, { color: rgbStr(pal.violet), border: rgbStr(pal.violet, 0.72), priority: 2 });
         }
 
         var gNow = lt < 6.8 ? evalTempCut(DAYS, cutT).weightedGini : (lt < 10.5 ? TREE_S1.weightedGini : TREE_WEIGHTED_GINI);
         activeNums.html = 'split 1 <strong>' + TREE_S1.threshold.toFixed(1) + '°C</strong> · split 2 <strong>weekend</strong> · Gini <strong>' + gNow.toFixed(3) + '</strong> · miss <strong>' + TREE_MISTAKES + '/40</strong>';
         activeNums.caption = lt < 7.2
-          ? 'One curve ignores weekends — slide a wall to find the purest temperature cut.'
+          ? 'One curve ignores weekends — slide a tall wall to find the purest temperature cut.'
           : lt < 11.8
             ? 'Lock ' + TREE_S1.threshold.toFixed(1) + '°C, then raise a second wall on the warm side for weekends.'
-            : 'Three clean rooms with just ' + TREE_MISTAKES + ' mistakes out of 40 days.';
+            : 'Three lit regions with just ' + TREE_MISTAKES + ' mistakes out of 40 days.';
         activeNums.legend = [
           { type: 'ring', color: rgbStr(pal.amber), label: 'Weekend day' },
           { type: 'box', color: rgbStr(pal.amber), label: 'Temp split wall' },
-          { type: 'box', color: rgbStr(pal.teal), label: 'Weekend split wall' }
+          { type: 'box', color: rgbStr(pal.teal), label: 'Weekend wall' }
         ];
       }
 
       else if (chIdx === 3) {
-        // --- RANDOM FOREST ---
+        // --- 3: RANDOM FOREST: 7 BIG BRANCHING 3D TREES + FLYING VOTE COMETS + BIG TALLY ---
         var uSway = prog(lt, 1.5, 4.5);
         var uGrove = smooth5(prog(lt, 4.5, 8.0));
-        var uVote = prog(lt, 9.2, 14.5);
+        var uVote = prog(lt, 9.0, 14.4);
 
-        // Sway hint in front
         if (uSway > 0.05 && uSway < 0.98) {
           var sCut = lerp(TREE_S1.threshold, SWAY_S1.threshold, Math.sin(uSway * Math.PI));
-          var scx = tempToWX(sCut) * 0.88;
-          pushBox(scx, 0, 1.15, 1.1, 0.07, 1.9, pal.coral, 0.55);
-          var slb = project(scx, 1.35, 1.1);
-          pushLabel('Drop 2 days → ' + sCut.toFixed(1) + '°C', slb.x, slb.y - 12, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.7), priority: 3 });
+          var scx = tempToWX(sCut) * 0.96;
+          pushBox(scx, 0, 1.85, 1.25, 0.11, 2.0, pal.coral, 0.68, { glow: 'coral', reflect: true });
+          var slb = project(scx, 2.05, 1.25);
+          pushLabel('Drop 2 days → ' + sCut.toFixed(1) + '°C', slb.x, slb.y - 22, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.85), priority: 3 });
         }
 
-        // 7 miniature glowing 3D trees in a semicircle grove
-        var tallyX = 0, tallyY = 2.65, tallyZ = 0.65;
+        // Big central tally podium above the arc
+        var tallyX = 0, tallyY = 2.65, tallyZ = 0.20;
         var yesSoFar = 0, noSoFar = 0;
-        for (i = 0; i < NUM_TREES; i++) {
-          var ang = lerp(-1.08, 1.08, i / (NUM_TREES - 1));
-          var tx = Math.sin(ang) * 3.15;
-          var tz = -Math.cos(ang) * 1.55 - 0.55;
-          var grow = smooth5(prog(lt, 4.3 + i * 0.35, 5.8 + i * 0.35));
-          if (grow < 0.02) continue;
-          var v = RF_TALLY.votes[i];
-          var fired = prog(uVote, i * 0.10, i * 0.10 + 0.32);
-          var canopyCol = fired > 0.05 ? (v ? pal.teal : pal.slate) : pal.violet;
-          var canopyGlow = fired > 0.05 ? (v ? 'teal' : 'slate') : 'violet';
-          // Trunk + 2-tier extruded cube canopy
-          pushBox(tx, 0, 0.65 * grow, tz, 0.16, 0.16, pal.amber, 0.82 * grow);
-          pushBox(tx, 0.58 * grow, 1.18 * grow, tz, 0.72 * grow, 0.72 * grow, canopyCol, 0.82 * grow);
-          pushBox(tx, 1.12 * grow, 1.62 * grow, tz, 0.44 * grow, 0.44 * grow, canopyCol, 0.92 * grow, { glow: canopyGlow });
-          var tl = project(tx, 1.85 * grow, tz);
-          if (fired > 0.1) pushLabel('T' + (i + 1) + (v ? ' Yes' : ' No'), tl.x, tl.y - 8, { color: rgbStr(canopyCol), border: rgbStr(canopyCol, 0.6) });
-          else if (uGrove > 0.7) pushLabel('T' + (i + 1), tl.x, tl.y - 8, { color: rgbStr(pal.violet) });
 
-          // Flying glowing vote orb along curved arc into majority tally!
+        for (i = 0; i < NUM_TREES; i++) {
+          var ang = lerp(-1.12, 1.12, i / (NUM_TREES - 1));
+          var tx = Math.sin(ang) * 4.25;
+          var tz = -Math.cos(ang) * 1.85 - 0.65;
+          var grow = smooth5(prog(lt, 4.2 + i * 0.32, 5.7 + i * 0.32));
+          if (grow < 0.02) continue;
+
+          var v = RF_TALLY.votes[i], tNode = FOREST[i].root;
+          var fired = prog(uVote, i * 0.10, i * 0.10 + 0.30);
+          var treeCol = fired > 0.05 ? (v ? pal.teal : pal.slate) : pal.violet;
+          var treeGlow = fired > 0.05 ? (v ? 'teal' : 'slate') : 'violet';
+
+          // Lit base pad + reflection on glossy floor
+          var bp = project(tx, 0.015, tz);
+          drawQueue.push({ type: 'puddle', z: bp.z + 2.3, x: bp.x, y: bp.y, rx: clamp(0.45 * bp.s, 8, 28), ry: clamp(0.18 * bp.s, 4, 12), rgb: treeCol, alpha: 0.42 * grow });
+
+          // Sturdy amber trunk to root split node
+          var yRoot = 0.88 * grow, yBranch = 1.62 * grow, spread = 0.48 * grow;
+          pushThickBeam(tx, 0, tz, tx, yRoot, tz, 0.10, pal.amber, 0.92 * grow, null, true);
+          pushGlassNode(tx, yRoot, tz, 0.16 * grow, pal.amber, 0.95 * grow, 'amber', true);
+
+          // True left & right branches matching FOREST[i].root!
+          var lx = tx - spread, rx = tx + spread;
+          pushThickBeam(tx, yRoot, tz, lx, yBranch, tz, 0.075, treeCol, 0.90 * grow);
+          pushThickBeam(tx, yRoot, tz, rx, yBranch, tz, 0.075, treeCol, 0.90 * grow);
+
+          var lCol = tNode.isLeaf
+            ? (tNode.stats.pred === 1 ? pal.teal : pal.slate)
+            : ((tNode.left && tNode.left.stats.pred === 1) ? pal.teal : pal.slate);
+          var rCol = tNode.isLeaf
+            ? (tNode.stats.pred === 1 ? pal.teal : pal.slate)
+            : ((tNode.right && tNode.right.stats.pred === 1) ? pal.teal : pal.slate);
+          pushGlassNode(lx, yBranch, tz, 0.16 * grow, fired > 0.05 ? lCol : treeCol, 0.95 * grow, lCol === pal.teal ? 'teal' : 'slate', true);
+          pushGlassNode(rx, yBranch, tz, 0.16 * grow, fired > 0.05 ? rCol : treeCol, 0.95 * grow, rCol === pal.teal ? 'teal' : 'slate', true);
+
+          // Grandchildren branch crown if this tree grew a second split!
+          var hasLChild = tNode.left && !tNode.left.isLeaf;
+          var hasRChild = tNode.right && !tNode.right.isLeaf;
+          var topY = yBranch + 0.18 * grow;
+          if (hasLChild || hasRChild) {
+            var cxT = hasRChild ? rx : lx, yTopT = 2.22 * grow, cNode = hasRChild ? tNode.right : tNode.left;
+            var clCol = cNode.left.stats.pred === 1 ? pal.teal : pal.slate;
+            var crCol = cNode.right.stats.pred === 1 ? pal.teal : pal.slate;
+            pushThickBeam(cxT, yBranch, tz, cxT - 0.28 * grow, yTopT, tz, 0.06, treeCol, 0.88 * grow);
+            pushThickBeam(cxT, yBranch, tz, cxT + 0.28 * grow, yTopT, tz, 0.06, treeCol, 0.88 * grow);
+            pushGlassNode(cxT - 0.28 * grow, yTopT, tz, 0.145 * grow, fired > 0.05 ? clCol : treeCol, 0.95 * grow, clCol === pal.teal ? 'teal' : 'slate', true);
+            pushGlassNode(cxT + 0.28 * grow, yTopT, tz, 0.145 * grow, fired > 0.05 ? crCol : treeCol, 0.95 * grow, crCol === pal.teal ? 'teal' : 'slate', true);
+            topY = yTopT + 0.16 * grow;
+          } else {
+            // Soft top foliage crown orb for depth
+            pushGlassNode(tx, yBranch + 0.34 * grow, tz, 0.15 * grow, treeCol, 0.85 * grow, treeGlow, true);
+            topY = yBranch + 0.50 * grow;
+          }
+
+          // Canopy volumetric glow behind each tree
+          var cp = project(tx, (yRoot + topY) * 0.5, tz);
+          drawQueue.push({ type: 'halo', z: cp.z + 0.25, x: cp.x, y: cp.y, r: clamp(0.95 * cp.s * grow, 24, 66), rgb: treeCol, glowName: treeGlow, alpha: 0.42 * grow });
+
+          // Staggered compact labels below base so ZERO overlap on desktop OR phone!
+          var baseLbl = project(tx, 0.0, tz);
+          var tag = view.isPhone
+            ? ('T' + (i + 1) + (fired > 0.1 ? (v ? ':Y' : ':N') : ''))
+            : ('T' + (i + 1) + (fired > 0.1 ? (v ? ' Yes' : ' No') : ''));
+          if (fired > 0.1 || uGrove > 0.72) {
+            pushLabel(tag, baseLbl.x, baseLbl.y + (view.isPhone ? (i % 2 === 0 ? 18 : 42) : 22), {
+              color: rgbStr(treeCol), border: rgbStr(treeCol, 0.72), priority: v ? 2 : 1, noLeader: !view.isPhone
+            });
+          }
+
+          // Flying glowing vote comet + trail arc into big tally scoreboard!
           if (fired > 0.0 && fired < 1.0) {
-            var uF = easeIO(fired);
-            var vx = lerp(tx, tallyX, uF);
-            var vz = lerp(tz, tallyZ, uF);
-            var vy = lerp(1.55, tallyY, uF) + Math.sin(uF * Math.PI) * 0.9;
-            pushOrb(vx, vy, vz, 0.14, v ? pal.teal : pal.slate, 1, v ? 'teal' : 'slate');
+            var uF = easeIO(fired), arcX = lerp(tx, tallyX, uF), arcZ = lerp(tz, tallyZ, uF);
+            var arcY = lerp(topY, tallyY + 0.35, uF) + Math.sin(uF * Math.PI) * 1.15;
+            var trailU = Math.max(0, uF - 0.16);
+            var trX = lerp(tx, tallyX, trailU), trZ = lerp(tz, tallyZ, trailU);
+            var trY = lerp(topY, tallyY + 0.35, trailU) + Math.sin(trailU * Math.PI) * 1.15;
+            pushThickBeam(trX, trY, trZ, arcX, arcY, arcZ, 0.07, v ? pal.teal : pal.slate, 0.85, v ? 'teal' : 'slate');
+            pushOrb(arcX, arcY, arcZ, 0.18, v ? pal.teal : pal.slate, 1, v ? 'teal' : 'slate');
           }
           if (fired >= 0.99) { if (v) yesSoFar++; else noSoFar++; }
         }
 
-        // Central majority tally tower
+        // Big 3D dual-bar Tally Scoreboard
         if (uVote > 0.05) {
           var majYes = yesSoFar >= noSoFar;
-          var tallH = 0.25 + (yesSoFar + noSoFar) * 0.14;
-          pushBox(tallyX, 2.05, 2.05 + tallH, tallyZ, 0.72, 0.56, majYes ? pal.teal : pal.slate, 0.85, { glow: majYes ? 'teal' : 'slate' });
-          var tp = project(tallyX, 2.2 + tallH, tallyZ);
-          pushLabel(yesSoFar + ' Yes · ' + noSoFar + ' No', tp.x, tp.y - 14, { color: rgbStr(majYes ? pal.teal : pal.slate), border: rgbStr(pal.amber, 0.8), priority: 3 });
+          var hYes = 0.16 + yesSoFar * 0.22, hNo = 0.16 + noSoFar * 0.22;
+          pushBox(tallyX - 0.42, tallyY - 0.55, tallyY - 0.55 + hYes, tallyZ, 0.56, 0.48, pal.teal, 0.92, { glow: 'teal' });
+          pushBox(tallyX + 0.42, tallyY - 0.55, tallyY - 0.55 + hNo, tallyZ, 0.56, 0.48, pal.slate, 0.92, { glow: 'slate' });
+          var tp = project(tallyX, tallyY - 0.55 + Math.max(hYes, hNo) + 0.28, tallyZ);
+          pushLabel(yesSoFar + ' Yes · ' + noSoFar + ' No', tp.x, tp.y - 24, {
+            color: rgbStr(majYes ? pal.teal : pal.white), border: rgbStr(pal.amber, 0.92), priority: 3
+          });
         }
 
-        // Probe query marker
         if (uGrove > 0.5) {
-          var qp = pushDiamond(tempToWX(RF_PROBE_T) * 0.88, 0.55, 1.85, 0.17, pal.amber, smooth5(prog(lt, 7.0, 8.2)), 'amber');
-          pushLabel(RF_PROBE_T.toFixed(1) + '°C ' + (RF_PROBE_WKND ? 'Wknd' : 'Wkdy'), qp.x, qp.y + 24, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.7), priority: 2 });
+          var qp = pushDiamond(tempToWX(RF_PROBE_T) * 0.96, 0.62, 1.92, 0.22, pal.amber, smooth5(prog(lt, 7.0, 8.2)), 'amber', true);
+          pushLabel(RF_PROBE_T.toFixed(1) + '°C ' + (RF_PROBE_WKND ? 'Wknd' : 'Wkdy'), qp.x, qp.y + 30, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.8), priority: 2 });
         }
         activeNums.html = 'trees <strong>7</strong> · votes <strong>' + RF_TALLY.yes + ' Yes / ' + RF_TALLY.no + ' No</strong> · winner <strong>' + RF_TALLY.majorityLabel + '</strong>';
         activeNums.caption = lt < 4.5
           ? 'One tree wobbles if two days disappear (' + TREE_S1.threshold.toFixed(1) + '°C → ' + SWAY_S1.threshold.toFixed(1) + '°C).'
           : lt < 9.2
-            ? 'Grow 7 trees from 7 random draws of the same 40 days.'
-            : 'Each tree launches a vote — majority wins (' + RF_TALLY.yes + ' Yes vs ' + RF_TALLY.no + ' No).';
+            ? 'Grow 7 branching decision trees from 7 random draws of the same 40 days.'
+            : 'Each tree launches a vote comet — majority wins (' + RF_TALLY.yes + ' Yes vs ' + RF_TALLY.no + ' No).';
         activeNums.legend = [
-          { type: 'box', color: rgbStr(pal.violet), label: '7 bootstrap trees' },
+          { type: 'box', color: rgbStr(pal.violet), label: '7 decision trees' },
           { type: 'dot', color: rgbStr(pal.teal), label: 'Yes vote' },
           { type: 'dot', color: rgbStr(pal.slate), label: 'No vote' },
           { type: 'box', color: rgbStr(pal.amber), label: 'Query day' }
@@ -2149,57 +2091,62 @@
       }
 
       else if (chIdx === 4) {
-        // --- GRADIENT BOOSTING ---
+        // --- 4: GRADIENT BOOSTING ---
         var rFloat = 0;
         if (lt >= 3.2 && lt < 6.0) rFloat = easeIO(prog(lt, 3.2, 5.2));
         else if (lt >= 6.0 && lt < 8.8) rFloat = 1 + easeIO(prog(lt, 6.0, 8.0));
         else if (lt >= 8.8 && lt < 11.4) rFloat = 2 + easeIO(prog(lt, 8.8, 10.6));
         else if (lt >= 11.4) rFloat = 3 + easeOut(prog(lt, 11.4, 16.0)) * (GB_MAX_ROUNDS - 3);
         var rLo = Math.floor(rFloat), rHi = Math.min(rLo + 1, GB_MAX_ROUNDS), rf = rFloat - rLo;
-        var recLo = GB_ROUNDS[rLo], recHi = GB_ROUNDS[rHi];
-        var sseNow = lerp(recLo.sse, recHi.sse, rf);
-        var rShow = Math.round(rFloat);
+        var recLo = GB_ROUNDS[rLo], recHi = GB_ROUNDS[rHi], sseNow = lerp(recLo.sse, recHi.sse, rf), rShow = Math.round(rFloat);
 
-        // Error bars shrinking every round!
         for (i = 0; i < 40; i++) {
-          var db = DAYS[i];
-          var pHat = lerp(recLo.preds[i], recHi.preds[i], rf);
-          var err = db.cups - pHat;
+          var db = DAYS[i], pHat = lerp(recLo.preds[i], recHi.preds[i], rf), err = db.cups - pHat;
           var wx = tempToWX(db.temp), wz = (i % 5 - 2) * 0.14;
           pushLine(project(wx, cupsToWY(db.cups), wz), project(wx, cupsToWY(pHat), wz),
-            rgbStr(err >= 0 ? pal.amber : pal.teal, 0.72), 2.1);
+            rgbStr(err >= 0 ? pal.amber : pal.teal, 0.78), 2.5);
         }
 
-        // Stacked extruded correction step slabs across temperature
-        var bins = 26;
+        // Large solid stacked correction steps rising from base guess!
+        var bins = 24, baseY = cupsToWY(GB_BASE);
         for (i = 0; i < bins; i++) {
-          var ta = lerp(T_MIN, T_MAX, i / bins), tb = lerp(T_MIN, T_MAX, (i + 1) / bins);
-          var tm = (ta + tb) * 0.5;
+          var ta = lerp(T_MIN, T_MAX, i / bins), tb = lerp(T_MIN, T_MAX, (i + 1) / bins), tm = (ta + tb) * 0.5;
           var valLo = GB_BASE, valHi = GB_BASE;
           for (var rr = 1; rr <= rHi; rr++) {
-            var st = GB_ROUNDS[rr];
-            var contrib = GB_LR * (tm <= st.threshold ? st.leftMean : st.rightMean);
+            var st = GB_ROUNDS[rr], contrib = GB_LR * (tm <= st.threshold ? st.leftMean : st.rightMean);
             if (rr <= rLo) valLo += contrib;
             valHi += contrib;
           }
-          var vCur = lerp(valLo, valHi, rf);
-          var slabCol = lerpRgbArr(pal.blue, pal.teal, clamp(rShow / 20, 0, 1));
-          pushBox(tempToWX(tm), Math.max(0, cupsToWY(vCur) - 0.10), cupsToWY(vCur) + 0.04, 0,
-            (W_SPAN_X / bins) * 0.94, 0.55, slabCol, 0.62);
+          var vCur = lerp(valLo, valHi, rf), yTop = cupsToWY(vCur);
+          var slabCol = lerpRgbArr(pal.blue, pal.teal, clamp(rShow / 18, 0, 1));
+          pushBox(tempToWX(tm), Math.min(baseY, yTop) - 0.04, Math.max(baseY, yTop) + 0.08, 0,
+            (W_SPAN_X / bins) * 0.94, 1.05, slabCol, 0.70, { topMul: 1.35, reflect: i % 4 === 0 });
         }
 
-        // Side SSE drop bar (3D tower shrinking smoothly!)
-        var sseRatio = clamp(sseNow / GB_ROUNDS[0].sse, 0.02, 1);
-        pushBox(3.55, 0, 3.0 * sseRatio, -0.5, 0.42, 0.42, pal.coral, 0.85, { glow: 'coral' });
-        var sseLp = project(3.55, 3.0 * sseRatio + 0.25, -0.5);
-        pushLabel('SSE ' + Math.round(sseNow).toLocaleString(), sseLp.x, sseLp.y - 12, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.7), priority: 3 });
+        // HUGE collapsing SSE error tower with start-height ghost wireframe cage!
+        var txE = 4.65, tzE = -0.35, maxH = 3.75, sseRatio = clamp(sseNow / GB_ROUNDS[0].sse, 0.03, 1);
+        var eW = 0.85, eH = maxH * sseRatio;
+        // Ghost start cage
+        var c0 = project(txE - eW / 2, maxH, tzE - eW / 2), c1 = project(txE + eW / 2, maxH, tzE - eW / 2);
+        var c2 = project(txE + eW / 2, maxH, tzE + eW / 2), c3 = project(txE - eW / 2, maxH, tzE + eW / 2);
+        var b0 = project(txE - eW / 2, 0.02, tzE - eW / 2), b1 = project(txE + eW / 2, 0.02, tzE - eW / 2);
+        var b2 = project(txE + eW / 2, 0.02, tzE + eW / 2), b3 = project(txE - eW / 2, 0.02, tzE + eW / 2);
+        var cageCol = rgbStr(pal.coral, 0.36);
+        pushLine(c0, c1, cageCol, 1.2, [4, 4], 0, true); pushLine(c1, c2, cageCol, 1.2, [4, 4]);
+        pushLine(c2, c3, cageCol, 1.2, [4, 4]); pushLine(c3, c0, cageCol, 1.2, [4, 4]);
+        pushLine(b0, c0, cageCol, 1.1, [4, 4]); pushLine(b1, c1, cageCol, 1.1, [4, 4]);
+        pushLine(b2, c2, cageCol, 1.1, [4, 4]); pushLine(b3, c3, cageCol, 1.1, [4, 4]);
+        // Solid shrinking error tower
+        pushBox(txE, 0, eH, tzE, eW * 0.92, eW * 0.92, pal.coral, 0.92, { glow: 'coral', reflect: true, topMul: 1.4 });
+        var sseLp = project(txE, eH + 0.25, tzE);
+        pushLabel('SSE ' + Math.round(sseNow).toLocaleString(), sseLp.x, sseLp.y - 20, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.85), priority: 3 });
 
         activeNums.html = 'round <strong>' + rShow + '/' + GB_MAX_ROUNDS + '</strong> · SSE <strong>' + Math.round(sseNow).toLocaleString() + '</strong> · start <strong>' + Math.round(GB_ROUNDS[0].sse).toLocaleString() + '</strong>';
         activeNums.caption = rShow === 0
-          ? 'Instead of parallel voters, start with a flat 61.5-cup guess and measure every miss.'
+          ? 'Start with a flat 61.5-cup guess and measure every leftover miss.'
           : rShow <= 3
-            ? 'Round ' + rShow + ': fit a tiny stump to leftover misses and add 0.5 × stump.'
-            : 'Rounds 4–30 stack tiny correction steps until the miss tower nearly vanishes.';
+            ? 'Round ' + rShow + ': stack a small correction step (0.5 × stump) onto the leftover misses.'
+            : 'Rounds 4–30 stack correction steps until the big SSE error tower collapses.';
         activeNums.legend = [
           { type: 'box', color: rgbStr(pal.blue), label: 'Stacked guess steps' },
           { type: 'line', color: rgbStr(pal.amber), label: 'Too low miss' },
@@ -2209,38 +2156,39 @@
       }
 
       else if (chIdx === 5) {
-        // --- NEAREST NEIGHBOURS ---
+        // --- 5: NEAREST NEIGHBOURS ---
         var kVal = lt < 10.8 ? 1 : (lt < 14.4 ? 5 : 15);
         var knn = kVal === 1 ? KNN_1 : (kVal === 5 ? KNN_5 : KNN_15);
-        var uStar = smooth5(prog(lt, 2.8, 4.4));
-        var uRing = smooth5(prog(lt, 4.8, 6.4));
+        var uStar = smooth5(prog(lt, 2.8, 4.4)), uRing = smooth5(prog(lt, 4.8, 6.4));
         var sx = txToWX(KNN_STAR.tx), sz = cyToWZ(KNN_STAR.cy);
 
-        // Floor axes labels
-        var tAx = project(0, 0.04, W_SPAN_Z * 0.56); pushLabel('Temp (0–1)', tAx.x, tAx.y + 8, { priority: 2 });
-        var cAx = project(-W_SPAN_X * 0.55, 0.04, 0); pushLabel('Cloud (0–1)', cAx.x - 18, cAx.y, { priority: 2 });
+        var tAx = project(0, 0.04, W_SPAN_Z * 0.56); pushLabel('Temp (0–1)', tAx.x, tAx.y + 18, { priority: 2, noLeader: true });
+        var cAx = project(-W_SPAN_X * 0.53, 0.04, 0); pushLabel('Cloud (0–1)', cAx.x - 18, cAx.y, { priority: 2, noLeader: true });
 
         if (uStar > 0.04) {
-          var stP = pushDiamond(sx, 0.36 * uStar + 0.14, sz, 0.22, pal.amber, uStar, 'amber');
-          pushLabel('Query · K=' + kVal + ' → ' + knn.predLabel, stP.x, stP.y - 26, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.75), priority: 3 });
+          pushLine(project(sx, 0.02, sz), project(sx, 1.35 * uStar, sz), rgbStr(pal.amber, 0.45 * uStar), 6);
+          var stP = pushDiamond(sx, 0.55 * uStar + 0.16, sz, 0.30, pal.amber, uStar, 'amber', true);
+          pushLabel('Query · K=' + kVal + ' → ' + knn.predLabel, stP.x, stP.y - 38, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.85), priority: 3 });
         }
 
-        // Expanding 3D elliptical neighbour ring (scaled circle in world XZ!)
         if (uRing > 0.04) {
-          var rWorld = knn.radiusDist * uRing;
-          var rSegs = 48;
-          for (i = 0; i < rSegs; i++) {
-            var a0 = (i / rSegs) * Math.PI * 2, a1 = ((i + 1) / rSegs) * Math.PI * 2;
-            var x0 = sx + Math.cos(a0) * rWorld * W_SPAN_X, z0 = sz + Math.sin(a0) * rWorld * W_SPAN_Z;
-            var x1 = sx + Math.cos(a1) * rWorld * W_SPAN_X, z1 = sz + Math.sin(a1) * rWorld * W_SPAN_Z;
-            pushLine(project(x0, 0.05, z0), project(x1, 0.05, z1), rgbStr(pal.amber, 0.75 * uRing), 2.1);
+          var rWorld = knn.radiusDist * uRing, rSegs = 48;
+          // Translucent amber neighbourhood disc on floor!
+          ctx.save(); ctx.beginPath();
+          for (i = 0; i <= rSegs; i++) {
+            var aa = (i / rSegs) * Math.PI * 2;
+            var rp = project(sx + Math.cos(aa) * rWorld * W_SPAN_X, 0.03, sz + Math.sin(aa) * rWorld * W_SPAN_Z);
+            if (i === 0) ctx.moveTo(rp.x, rp.y); else ctx.lineTo(rp.x, rp.y);
+            if (i % 12 === 0) trackPt(rp);
           }
-          // Glowing rays to the K closest neighbours
+          ctx.closePath();
+          ctx.fillStyle = rgbStr(pal.amber, 0.14 * uRing); ctx.fill();
+          ctx.strokeStyle = rgbStr(pal.amber, 0.90 * uRing); ctx.lineWidth = 2.8; ctx.stroke();
+          ctx.restore();
+
           for (var ni = 0; ni < knn.neighbours.length; ni++) {
-            var nb = knn.neighbours[ni];
-            var nd = DAYS[nb.idx];
-            pushLine(project(sx, 0.22, sz), project(txToWX(nd.tx), 0.18, cyToWZ(nd.cy)),
-              rgbStr(nd.soldOut ? pal.teal : pal.slate, 0.78 * uRing), ni < 3 ? 2.1 : 1.3);
+            var nb = knn.neighbours[ni], nd = DAYS[nb.idx];
+            pushThickBeam(sx, 0.35, sz, txToWX(nd.tx), 0.20, cyToWZ(nd.cy), 0.032, nd.soldOut ? pal.teal : pal.slate, 0.82 * uRing, null);
           }
         }
         activeNums.html = 'K=<strong>' + kVal + '</strong> · vote <strong>' + knn.yes + ' Yes / ' + knn.no + ' No</strong> · winner <strong>' + knn.predLabel + '</strong> · r=<strong>' + knn.radiusDist.toFixed(3) + '</strong>';
@@ -2252,122 +2200,106 @@
               ? 'K = 5 grows the ring to let 5 nearest days vote.'
               : 'K = 15 widens the ring for a smoother majority vote.';
         activeNums.legend = [
-          { type: 'box', color: rgbStr(pal.amber), label: 'Query star & ring' },
+          { type: 'box', color: rgbStr(pal.amber), label: 'Query beacon & ring' },
           { type: 'dot', color: rgbStr(pal.teal), label: 'Yes neighbour' },
           { type: 'dot', color: rgbStr(pal.slate), label: 'No neighbour' }
         ];
       }
 
       else if (chIdx === 6) {
-        // --- K-MEANS ---
-        var KM_COLS = [pal.teal, pal.amber, pal.violet];
-        var KM_GLOW = ['teal', 'amber', 'violet'];
+        // --- 6: K-MEANS: COLOURED VORONOI FLOOR + TALL OBELISK BEACONS ---
+        var KM_COLS = [pal.teal, pal.amber, pal.violet], KM_GLOW = ['teal', 'amber', 'violet'];
         var nIt = KM_ITERS.length;
         var kmPos = clamp((lt - 2.4) / 12.6, 0, 1) * Math.max(nIt - 1, 1);
-        var kmIdx = Math.min(Math.floor(kmPos), nIt - 1);
-        var kmFrac = kmPos - kmIdx;
-        var curIt = KM_ITERS[kmIdx];
-        var uMove = smooth5(prog(kmFrac, 0.35, 0.92));
-        var uDrop = smooth5(prog(lt, 1.0, 2.5));
+        var kmIdx = Math.min(Math.floor(kmPos), nIt - 1), kmFrac = kmPos - kmIdx;
+        var curIt = KM_ITERS[kmIdx], uMove = smooth5(prog(kmFrac, 0.35, 0.92)), uDrop = smooth5(prog(lt, 1.0, 2.5));
         var sseNowK = lerp(curIt.sseAssign, curIt.sseUpd, uMove);
 
-        // Draw faint tethers from orbs to current moving centre beacons
+        var liveCtrs = [];
+        for (var g = 0; g < 3; g++) {
+          liveCtrs.push({ tx: lerp(curIt.prevCtrs[g].tx, curIt.nextCtrs[g].tx, uMove), cy: lerp(curIt.prevCtrs[g].cy, curIt.nextCtrs[g].cy, uMove) });
+        }
+        drawKMeansVoronoi(liveCtrs, KM_COLS, smooth5(prog(lt, 2.0, 3.6)));
+
         if (uDrop > 0.2) {
-          var liveCtrs = [];
-          for (var g = 0; g < 3; g++) {
-            var cxk = lerp(curIt.prevCtrs[g].tx, curIt.nextCtrs[g].tx, uMove);
-            var cyk = lerp(curIt.prevCtrs[g].cy, curIt.nextCtrs[g].cy, uMove);
-            liveCtrs.push({ tx: cxk, cy: cyk });
-          }
           for (i = 0; i < 40; i++) {
-            var gId = curIt.assignments[i];
-            var lc = liveCtrs[gId];
-            pushLine(project(txToWX(DAYS[i].tx), 0.14, cyToWZ(DAYS[i].cy)),
-              project(txToWX(lc.tx), 0.42, cyToWZ(lc.cy)),
-              rgbStr(KM_COLS[gId], 0.32 * uDrop), 1.2);
+            var gId = curIt.assignments[i], lc = liveCtrs[gId];
+            pushLine(project(txToWX(DAYS[i].tx), 0.19, cyToWZ(DAYS[i].cy)),
+              project(txToWX(lc.tx), 0.25, cyToWZ(lc.cy)), rgbStr(KM_COLS[gId], 0.42 * uDrop), 1.5);
           }
           for (var g2 = 0; g2 < 3; g2++) {
-            var cp = pushDiamond(txToWX(liveCtrs[g2].tx), 0.42 + (1 - uDrop) * 2.2, cyToWZ(liveCtrs[g2].cy), 0.24, KM_COLS[g2], uDrop, KM_GLOW[g2]);
-            pushLabel('C' + (g2 + 1), cp.x, cp.y - 24, { color: rgbStr(KM_COLS[g2]), border: rgbStr(KM_COLS[g2], 0.75), priority: 3 });
+            var bx = txToWX(liveCtrs[g2].tx), bz = cyToWZ(liveCtrs[g2].cy), dropY = (1 - uDrop) * 2.2;
+            // Large glowing obelisk beacon + crystal crown!
+            pushBox(bx, dropY, dropY + 0.18, bz, 0.62, 0.62, KM_COLS[g2], 0.88 * uDrop, { reflect: true });
+            pushThickBeam(bx, dropY + 0.18, bz, bx, dropY + 1.38, bz, 0.14, KM_COLS[g2], 0.90 * uDrop, KM_GLOW[g2], true);
+            var cp = pushDiamond(bx, dropY + 1.52, bz, 0.30, KM_COLS[g2], uDrop, KM_GLOW[g2], true);
+            pushLabel('C' + (g2 + 1), cp.x, cp.y - 30, { color: rgbStr(KM_COLS[g2]), border: rgbStr(KM_COLS[g2], 0.88), priority: 3 });
           }
         }
         activeNums.html = 'K=<strong>3</strong> · step <strong>' + (kmIdx + 1) + '/' + nIt + '</strong> · switched <strong>' + curIt.changed + '</strong> · dist² <strong>' + sseNowK.toFixed(3) + '</strong>';
         activeNums.caption = lt < 2.6
-          ? 'Hide all labels — drop 3 random cluster beacons onto the unlabelled map.'
+          ? 'Hide all labels — drop 3 large cluster beacons onto the unlabelled map.'
           : curIt.changed > 0
-            ? 'Snap each orb to its nearest beacon, then glide every beacon to its group average.'
+            ? 'Territories shift as beacons drag orbs and glide to their group averages.'
             : 'No orb switches anymore — total dist² fell to ' + curIt.sseUpd.toFixed(3) + ' and settled.';
         activeNums.legend = [
-          { type: 'box', color: rgbStr(pal.teal), label: 'Group 1 & beacon' },
-          { type: 'box', color: rgbStr(pal.amber), label: 'Group 2 & beacon' },
-          { type: 'box', color: rgbStr(pal.violet), label: 'Group 3 & beacon' }
+          { type: 'box', color: rgbStr(pal.teal), label: 'Territory 1 & beacon' },
+          { type: 'box', color: rgbStr(pal.amber), label: 'Territory 2 & beacon' },
+          { type: 'box', color: rgbStr(pal.violet), label: 'Territory 3 & beacon' }
         ];
       }
 
       else if (chIdx === 7) {
-        // --- NEURAL NETWORK ---
+        // --- 7: NEURAL NETWORK: BIG GLOSSY 2->3->1 NODES + WEIGHTED EDGES + PULSES ---
         var uTrain = smooth5(prog(lt, 2.5, 13.5));
         var hIdx = clamp(Math.floor(uTrain * (NN_HISTORY.length - 1)), 0, NN_HISTORY.length - 1);
-        var snap = NN_HISTORY[hIdx];
-        var uNet = smooth5(prog(lt, 0.4, 2.8));
+        var snap = NN_HISTORY[hIdx], uNet = smooth5(prog(lt, 0.4, 2.8));
 
-        // 3D layered network rising behind the floor map!
-        var inpPos = [{ x: -1.1, y: 1.55, z: -1.15, lbl: 'Temp' }, { x: 1.1, y: 1.55, z: -1.15, lbl: 'Cloud' }];
+        var inpPos = [{ x: -1.85, y: 1.55, z: -0.95, lbl: 'Temp' }, { x: 1.85, y: 1.55, z: -0.95, lbl: 'Cloud' }];
         var hidPos = [
-          { x: -1.75, y: 2.35, z: -2.0, lbl: 'H1', col: pal.violet, glow: 'violet' },
-          { x: 0.0,   y: 2.55, z: -2.0, lbl: 'H2', col: pal.amber,  glow: 'amber'  },
-          { x: 1.75,  y: 2.35, z: -2.0, lbl: 'H3', col: pal.blue,   glow: 'blue'   }
+          { x: -2.95, y: 2.55, z: -1.85, lbl: 'H1', col: pal.violet, glow: 'violet' },
+          { x: 0.0,   y: 2.75, z: -1.85, lbl: 'H2', col: pal.amber,  glow: 'amber'  },
+          { x: 2.95,  y: 2.55, z: -1.85, lbl: 'H3', col: pal.blue,   glow: 'blue'   }
         ];
-        var outPos = { x: 0.0, y: 3.15, z: -2.85, lbl: 'Out' };
+        var outPos = { x: 0.0, y: 3.55, z: -2.65, lbl: 'Out' };
 
-        // Edges + animated forward signal pulses
-        var pulsePhase = (lt * 0.95) % 1;
+        var pulsePhase = (lt * 1.05) % 1;
         for (var hi = 0; hi < 3; hi++) {
-          var hp = hidPos[hi];
-          var w1 = snap.params.h[hi].w1, w2 = snap.params.h[hi].w2;
-          var e1Col = w1 >= 0 ? pal.teal : pal.amber;
-          var e2Col = w2 >= 0 ? pal.teal : pal.amber;
-          pushLine(project(inpPos[0].x, inpPos[0].y, inpPos[0].z), project(hp.x, hp.y, hp.z),
-            rgbStr(e1Col, 0.65 * uNet), clamp(1 + Math.abs(w1) * 0.3, 1, 3.6));
-          pushLine(project(inpPos[1].x, inpPos[1].y, inpPos[1].z), project(hp.x, hp.y, hp.z),
-            rgbStr(e2Col, 0.65 * uNet), clamp(1 + Math.abs(w2) * 0.3, 1, 3.6));
-
+          var hp = hidPos[hi], w1 = snap.params.h[hi].w1, w2 = snap.params.h[hi].w2;
+          var e1Col = w1 >= 0 ? pal.teal : pal.amber, e2Col = w2 >= 0 ? pal.teal : pal.amber;
+          pushThickBeam(inpPos[0].x, inpPos[0].y, inpPos[0].z, hp.x, hp.y, hp.z, clamp(0.03 + Math.abs(w1) * 0.015, 0.035, 0.11), e1Col, 0.78 * uNet, null);
+          pushThickBeam(inpPos[1].x, inpPos[1].y, inpPos[1].z, hp.x, hp.y, hp.z, clamp(0.03 + Math.abs(w2) * 0.015, 0.035, 0.11), e2Col, 0.78 * uNet, null);
           var v = snap.params.out.v[hi];
-          pushLine(project(hp.x, hp.y, hp.z), project(outPos.x, outPos.y, outPos.z),
-            rgbStr(v >= 0 ? pal.teal : pal.coral, 0.72 * uNet), clamp(1 + Math.abs(v) * 0.25, 1, 3.8));
+          pushThickBeam(hp.x, hp.y, hp.z, outPos.x, outPos.y, outPos.z, clamp(0.04 + Math.abs(v) * 0.014, 0.04, 0.12), v >= 0 ? pal.teal : pal.coral, 0.85 * uNet, null);
 
-          // Signal pulses streaming forward
-          if (uNet > 0.6) {
-            var q1 = (pulsePhase + hi * 0.28) % 1;
-            var ip0 = inpPos[hi % 2];
-            pushOrb(lerp(ip0.x, hp.x, q1), lerp(ip0.y, hp.y, q1), lerp(ip0.z, hp.z, q1), 0.08, e1Col, 0.95, w1 >= 0 ? 'teal' : 'amber');
-            var q2 = (pulsePhase + hi * 0.19 + 0.5) % 1;
-            pushOrb(lerp(hp.x, outPos.x, q2), lerp(hp.y, outPos.y, q2), lerp(hp.z, outPos.z, q2), 0.085, v >= 0 ? pal.teal : pal.coral, 0.95, v >= 0 ? 'teal' : 'coral');
+          if (uNet > 0.55) {
+            var q1 = (pulsePhase + hi * 0.31) % 1, ipA = inpPos[hi % 2];
+            pushOrb(lerp(ipA.x, hp.x, q1), lerp(ipA.y, hp.y, q1), lerp(ipA.z, hp.z, q1), 0.13, e1Col, 0.98, w1 >= 0 ? 'teal' : 'amber');
+            var q2 = (pulsePhase + hi * 0.23 + 0.5) % 1;
+            pushOrb(lerp(hp.x, outPos.x, q2), lerp(hp.y, outPos.y, q2), lerp(hp.z, outPos.z, q2), 0.14, v >= 0 ? pal.teal : pal.coral, 0.98, v >= 0 ? 'teal' : 'coral');
           }
         }
 
-        // Draw nodes
+        // Large glossy 3D glass nodes!
         for (i = 0; i < 2; i++) {
-          var np = pushDiamond(inpPos[i].x, inpPos[i].y, inpPos[i].z, 0.22, pal.amber, uNet, 'amber');
-          pushLabel(inpPos[i].lbl, np.x, np.y + 22, { color: rgbStr(pal.amber) });
+          var np = pushGlassNode(inpPos[i].x, inpPos[i].y, inpPos[i].z, 0.34, pal.amber, uNet, 'amber', true);
+          pushLabel(inpPos[i].lbl, np.x, np.y + 34, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.75) });
         }
         for (var hn = 0; hn < 3; hn++) {
-          var hNode = pushDiamond(hidPos[hn].x, hidPos[hn].y, hidPos[hn].z, 0.24, hidPos[hn].col, uNet, hidPos[hn].glow);
-          pushLabel(hidPos[hn].lbl, hNode.x, hNode.y - 24, { color: rgbStr(hidPos[hn].col) });
+          var hNode = pushGlassNode(hidPos[hn].x, hidPos[hn].y, hidPos[hn].z, 0.36, hidPos[hn].col, uNet, hidPos[hn].glow, true);
+          pushLabel(hidPos[hn].lbl, hNode.x, hNode.y - 38, { color: rgbStr(hidPos[hn].col), border: rgbStr(hidPos[hn].col, 0.75) });
         }
-        var oNode = pushDiamond(outPos.x, outPos.y, outPos.z, 0.28, pal.teal, uNet, 'teal');
+        var oNode = pushGlassNode(outPos.x, outPos.y, outPos.z, 0.42, pal.teal, uNet, 'teal', true);
         var prTest = nnForward(snap.params, (NN_HOT_T - T_MIN) / T_SPAN, NN_HOT_C / 100).p;
-        pushLabel('Out · hot+clear ' + Math.round(prTest * 100) + '%', oNode.x, oNode.y - 28, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.75), priority: 3 });
+        pushLabel('Out · hot+clear ' + Math.round(prTest * 100) + '%', oNode.x, oNode.y - 44, { color: rgbStr(pal.teal), border: rgbStr(pal.teal, 0.88), priority: 3 });
 
-        // Highlight the hot+clear rule region on the floor map
-        var hx0 = txToWX((RULE_TEMP_MIN - T_MIN) / T_SPAN) * 0.90;
-        var hz1 = cyToWZ(RULE_CLOUD_MAX / 100) * 0.62 + 1.15;
-        var hz0 = cyToWZ(0) * 0.62 + 1.15;
-        var hx1 = txToWX(1) * 0.90;
+        // Raised hot+clear = No region frame on floor
+        var hx0 = txToWX((RULE_TEMP_MIN - T_MIN) / T_SPAN) * 0.90, hx1 = txToWX(1) * 0.90;
+        var hz0 = cyToWZ(0) * 0.66 + 1.2, hz1 = cyToWZ(RULE_CLOUD_MAX / 100) * 0.66 + 1.2;
         pushQuad(project(hx0, 0.03, hz0), project(hx1, 0.03, hz0), project(hx1, 0.03, hz1), project(hx0, 0.03, hz1),
-          rgbStr(pal.coral, 0.24), rgbStr(pal.coral, 0.78), 1.5, 1.3);
+          rgbStr(pal.coral, 0.28), rgbStr(pal.coral, 0.90), 2.0, 1.2, true);
         var rlP = project((hx0 + hx1) * 0.5, 0.05, hz0);
-        pushLabel('hot+clear = No', rlP.x, rlP.y + 18, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.65) });
+        pushLabel('hot+clear = No', rlP.x + 12, rlP.y + 24, { color: rgbStr(pal.coral), border: rgbStr(pal.coral, 0.8), priority: 2 });
 
         var prLive = nnForward(snap.params, (NN_PROBE_T - T_MIN) / T_SPAN, NN_PROBE_C / 100).p;
         activeNums.html = 'step <strong>' + snap.step + '/' + NN_TOTAL_STEPS + '</strong> · loss <strong>' + snap.loss.toFixed(3) + '</strong> · miss <strong>' + snap.mistakes + '/40</strong> · out <strong>' + Math.round(prLive * 100) + '%</strong>';
@@ -2384,157 +2316,201 @@
       }
 
       else if (chIdx === 8) {
-        // --- NEXT-WORD PREDICTION: 15 glowing 3D cube towers in an amphitheater! ---
+        // --- 8: NEXT-WORD PREDICTION: 15 TALL LABELLED TOWERS + ENERGY ARCS ---
         var uTr = smooth5(prog(lt, 1.2, 8.6));
         var nIdx = clamp(Math.floor(uTr * (NW_HISTORY.length - 1)), 0, NW_HISTORY.length - 1);
         var nSnap = NW_HISTORY[nIdx];
-
-        // Context sequence cycles calmly after training
         var ctxIdx = lt < 11.2 ? 0 : (lt < 14.5 ? 1 : 2);
         var ctxPair = NW_CTX_SEQ[ctxIdx];
         var probs = nwProbsAt(nSnap, ctxPair[0], ctxPair[1]);
         var topI = argmax(probs);
 
-        // Two glowing context word blocks on the left/front feeding the towers
-        var c1P = project(-2.1, 0.35, 0.95), c2P = project(2.1, 0.35, 0.95);
-        pushBox(-2.1, 0, 0.52, 0.95, 1.25, 0.58, pal.violet, 0.85, { glow: 'violet' });
-        pushBox(2.1, 0, 0.52, 0.95, 1.25, 0.58, pal.amber, 0.85, { glow: 'amber' });
-        pushLabel('"' + ctxPair[0] + '"', c1P.x, c1P.y - 26, { color: rgbStr(pal.violet), border: rgbStr(pal.violet, 0.75), priority: 3 });
-        pushLabel('"' + ctxPair[1] + '"', c2P.x, c2P.y - 26, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.75), priority: 3 });
+        // Large glowing context blocks
+        pushBox(-2.6, 0, 0.72, 0.85, 1.55, 0.72, pal.violet, 0.90, { glow: 'violet', reflect: true, topMul: 1.38 });
+        pushBox(2.6, 0, 0.72, 0.85, 1.55, 0.72, pal.amber, 0.90, { glow: 'amber', reflect: true, topMul: 1.38 });
+        var c1P = project(-2.6, 0.85, 0.85), c2P = project(2.6, 0.85, 0.85);
+        pushLabel('"' + ctxPair[0] + '"', c1P.x, c1P.y - 26, { color: rgbStr(pal.violet), border: rgbStr(pal.violet, 0.85), priority: 3 });
+        pushLabel('"' + ctxPair[1] + '"', c2P.x, c2P.y - 26, { color: rgbStr(pal.amber), border: rgbStr(pal.amber, 0.85), priority: 3 });
 
-        // 15 glowing 3D cube towers representing softmax probability of every diary word!
-        var rotY = Math.sin(lt * 0.25) * 0.14;
+        var rotY = Math.sin(lt * 0.25) * 0.12;
+        var ranked = [];
+        for (i = 0; i < V; i++) ranked.push({ i: i, p: probs[i] });
+        ranked.sort(function (a, b) { return b.p - a.p; });
+        var showSet = {};
+        for (i = 0; i < Math.min(4, ranked.length); i++) showSet[ranked[i].i] = true;
+
         for (i = 0; i < V; i++) {
-          var frac = i / (V - 1);
-          var ang = lerp(-1.12, 1.12, frac) + rotY;
-          var rad = 3.55;
-          var wx = Math.sin(ang) * rad;
-          var wz = -Math.cos(ang) * 1.45 - 0.85;
-          var h = 0.12 + probs[i] * 3.15;
+          var frac = i / (V - 1), ang = lerp(-1.14, 1.14, frac) + rotY, rad = 4.25;
+          var wx = Math.sin(ang) * rad, wz = -Math.cos(ang) * 1.55 - 0.85;
+          var h = 0.20 + probs[i] * 3.85;
           var isTop = i === topI;
           var col = isTop ? pal.teal : lerpRgbArr(pal.violet, pal.slate, 1 - clamp(probs[i] * 3.5, 0, 1));
-          pushBox(wx, 0, h, wz, 0.38, 0.38, col, isTop ? 0.95 : 0.76, isTop ? { glow: 'teal' } : null);
+          pushBox(wx, 0, h, wz, 0.46, 0.46, col, isTop ? 0.96 : 0.80, { glow: isTop ? 'teal' : null, reflect: isTop || probs[i] >= 0.05, topMul: 1.4 });
 
-          if (isTop || probs[i] >= 0.08) {
-            var wp = project(wx, h + 0.18, wz);
-            pushLabel(VOCAB[i] + ' ' + Math.round(probs[i] * 100) + '%', wp.x, wp.y - 12, {
+          if (isTop || (!view.isPhone && showSet[i] && probs[i] >= 0.03) || (view.isPhone && probs[i] >= 0.08)) {
+            var wp = project(wx, h + 0.22, wz);
+            pushLabel(VOCAB[i] + ' ' + Math.round(probs[i] * 100) + '%', wp.x, wp.y - (isTop ? 24 : 18), {
               color: isTop ? rgbStr(pal.teal) : rgbStr(pal.white),
-              border: isTop ? rgbStr(pal.teal, 0.85) : null,
+              border: isTop ? rgbStr(pal.teal, 0.92) : rgbStr(pal.violet, 0.5),
               priority: isTop ? 3 : 1
             });
           }
-          // Glowing energy stream from context words to winning tower
+
           if (isTop) {
-            pushLine(project(-2.1, 0.52, 0.95), project(wx, h * 0.85, wz), rgbStr(pal.violet, 0.55), 1.7);
-            pushLine(project(2.1, 0.52, 0.95), project(wx, h * 0.85, wz), rgbStr(pal.amber, 0.55), 1.7);
+            var pPulse = (lt * 0.9) % 1;
+            pushThickBeam(-2.6, 0.72, 0.85, wx, h * 0.82, wz, 0.06, pal.violet, 0.75, 'violet');
+            pushThickBeam(2.6, 0.72, 0.85, wx, h * 0.82, wz, 0.06, pal.amber, 0.75, 'amber');
+            pushOrb(lerp(-2.6, wx, pPulse), lerp(0.72, h * 0.82, pPulse), lerp(0.85, wz, pPulse), 0.14, pal.violet, 1, 'violet');
+            pushOrb(lerp(2.6, wx, pPulse), lerp(0.72, h * 0.82, pPulse), lerp(0.85, wz, pPulse), 0.14, pal.amber, 1, 'amber');
           }
         }
-        var pSum = 0;
-        for (i = 0; i < V; i++) pSum += probs[i];
+
+        var pSum = 0; for (i = 0; i < V; i++) pSum += probs[i];
         activeNums.html = 'step <strong>' + nSnap.step + '/' + NW_TOTAL_STEPS + '</strong> · loss <strong>' + nSnap.loss.toFixed(2) + '</strong> · top <strong>"' + VOCAB[topI] + '" ' + Math.round(probs[topI] * 100) + '%</strong> · sum <strong>' + Math.round(pSum * 100) + '%</strong>';
         activeNums.caption = lt < 9.2
-          ? 'Replace Yes/No with 15 word towers — softmax turns scores into shares summing to 100%.'
+          ? 'Replace Yes/No with 15 tall word towers — softmax turns scores into shares summing to 100%.'
           : 'Feed "' + ctxPair[0] + ' ' + ctxPair[1] + '" → "' + VOCAB[topI] + '" towers highest (' + Math.round(probs[topI] * 100) + '%).';
         activeNums.legend = [
           { type: 'box', color: rgbStr(pal.violet), label: 'Context word 1' },
           { type: 'box', color: rgbStr(pal.amber), label: 'Context word 2' },
-          { type: 'box', color: rgbStr(pal.teal), label: 'Top next-word tower' },
+          { type: 'box', color: rgbStr(pal.teal), label: 'Top word tower' },
           { type: 'dot', color: rgbStr(pal.teal), label: '40 stall days → diary' }
         ];
       }
     }
 
     // =========================================================================
-    // 8. LABEL COLLISION AVOIDER & CANVAS PAINTER
+    // 8. ORB- & LABEL-COLLISION-FREE PLACER + FAST PAINTER
     // =========================================================================
     function boxesOverlap(a, b, pad) {
       return a.x < b.x + b.w + pad && a.x + a.w + pad > b.x && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
     }
 
+    function boxHitsCircle(b, cx, cy, r) {
+      var nx = clamp(cx, b.x, b.x + b.w);
+      var ny = clamp(cy, b.y, b.y + b.h);
+      var dx = cx - nx, dy = cy - ny;
+      return (dx * dx + dy * dy) < (r * r);
+    }
+
+    var cachedBodyFont = getComputedStyle(document.body).fontFamily;
+    var LABEL_TRIES = [
+      [0, 0], [0, -26], [0, 26], [-34, -22], [34, -22], [-34, 22], [34, 22],
+      [0, -52], [0, 52], [-66, 0], [66, 0], [-66, -38], [66, -38], [-66, 38], [66, 38],
+      [0, -82], [0, 82], [-96, -24], [96, -24], [-96, 24], [96, 24],
+      [-50, -76], [50, -76], [-50, 76], [50, 76],
+      [-118, -56], [118, -56], [-118, 56], [118, 56]
+    ];
+
     function flushLabels(pal) {
       labelQueue.sort(function (a, b) { return b.priority - a.priority; });
-      var fontSize = view.w < 760 ? 13 : 12;
-      ctx.font = '600 ' + fontSize + 'px ' + getComputedStyle(document.body).fontFamily;
+      var fontSize = view.isPhone ? 13 : 12;
+      ctx.font = '600 ' + fontSize + 'px ' + cachedBodyFont;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      var padX = 7, hBox = fontSize + 9;
-      var minX = 10, maxX = view.w - 10;
-      var minY = view.safeTop + 6, maxY = view.safeBot - 6;
-      var tries = [[0, 0], [0, -24], [0, 24], [-40, 0], [40, 0], [0, -48], [0, 48]];
+      var padX = 7, hBox = fontSize + 8;
+      var minX = 8, maxX = view.w - 8;
+      var minY = view.safeTop + 4, maxY = view.safeBot - 4;
+      if (maxY - minY < hBox + 6) return;
 
       for (var i = 0; i < labelQueue.length; i++) {
         var lb = labelQueue[i];
         var tw = Math.ceil(ctx.measureText(lb.text).width);
         var wBox = tw + padX * 2;
         var placed = null;
-        for (var ti = 0; ti < tries.length; ti++) {
-          var cx = lb.x + tries[ti][0];
-          var cy = lb.y + lb.dy + tries[ti][1];
+        for (var ti = 0; ti < LABEL_TRIES.length; ti++) {
+          var cx = lb.x + lb.dx + LABEL_TRIES[ti][0];
+          var cy = lb.y + lb.dy + LABEL_TRIES[ti][1];
           var bx = clamp(cx - wBox * 0.5, minX, maxX - wBox);
           var by = clamp(cy - hBox * 0.5, minY, maxY - hBox);
           var cand = { x: bx, y: by, w: wBox, h: hBox };
           var hit = false;
           for (var j = 0; j < frameLabels.length; j++) {
-            if (boxesOverlap(cand, frameLabels[j], 4)) { hit = true; break; }
+            if (boxesOverlap(cand, frameLabels[j], 5)) { hit = true; break; }
+          }
+          if (!hit) {
+            for (var oi = 0; oi < 40; oi++) {
+              var orb = frameOrbs[oi];
+              if (orb && boxHitsCircle(cand, orb.x, orb.y, orb.r + 3)) { hit = true; break; }
+            }
           }
           if (!hit) { placed = cand; break; }
         }
         if (!placed) continue;
         frameLabels.push({ text: lb.text, x: placed.x, y: placed.y, w: placed.w, h: placed.h });
 
+        // Subtle leader line if label shifted away from its anchor
+        var midX = placed.x + placed.w * 0.5, midY = placed.y + placed.h * 0.5;
+        if (lb.leader && Math.hypot(midX - lb.anchorX, midY - lb.anchorY) > 26 && lb.anchorY >= view.safeTop && lb.anchorY <= view.safeBot) {
+          ctx.strokeStyle = lb.border || pal.pillBorder;
+          ctx.lineWidth = 1;
+          ctx.globalAlpha = 0.55;
+          ctx.beginPath(); ctx.moveTo(lb.anchorX, lb.anchorY); ctx.lineTo(midX, midY); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
         ctx.fillStyle = pal.pillBg;
         ctx.strokeStyle = lb.border || pal.pillBorder;
-        ctx.lineWidth = 1.1;
+        ctx.lineWidth = 1.15;
         roundRect(ctx, placed.x, placed.y, placed.w, placed.h, 6);
-        ctx.fill();
-        ctx.stroke();
+        ctx.fill(); ctx.stroke();
 
         ctx.fillStyle = lb.color || pal.pillInk;
-        ctx.fillText(lb.text, placed.x + placed.w * 0.5, placed.y + placed.h * 0.5 + 0.5);
+        ctx.fillText(lb.text, midX, midY + 0.5);
       }
     }
 
     function roundRect(c, x, y, w, h, r) {
       c.beginPath();
-      c.moveTo(x + r, y);
-      c.lineTo(x + w - r, y);
-      c.quadraticCurveTo(x + w, y, x + w, y + r);
-      c.lineTo(x + w, y + h - r);
-      c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-      c.lineTo(x + r, y + h);
-      c.quadraticCurveTo(x, y + h, x, y + h - r);
-      c.lineTo(x, y + r);
-      c.quadraticCurveTo(x, y, x + r, y);
+      c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+      c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+      c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y);
       c.closePath();
     }
 
     function flushDrawQueue(pal) {
       drawQueue.sort(function (a, b) { return b.z - a.z; });
+      var shadeSprite = pal.isDark ? ORB_SHADE_DARK : ORB_SHADE_LIGHT;
       for (var i = 0; i < drawQueue.length; i++) {
         var it = drawQueue[i];
-        if (it.type === 'quad') {
+        if (it.type === 'puddle') {
+          ctx.save();
+          ctx.globalAlpha = clamp(it.alpha, 0, 1);
+          if (pal.isDark) ctx.globalCompositeOperation = 'lighter';
           ctx.beginPath();
-          ctx.moveTo(it.p0.x, it.p0.y);
-          ctx.lineTo(it.p1.x, it.p1.y);
-          ctx.lineTo(it.p2.x, it.p2.y);
-          ctx.lineTo(it.p3.x, it.p3.y);
-          ctx.closePath();
-          ctx.fillStyle = it.fill;
+          ctx.ellipse(it.x, it.y, it.rx, it.ry, 0, 0, Math.PI * 2);
+          ctx.fillStyle = rgbStr(it.rgb);
           ctx.fill();
-          if (it.stroke) {
-            ctx.strokeStyle = it.stroke;
-            ctx.lineWidth = it.lw;
-            ctx.stroke();
-          }
+          ctx.restore();
+        } else if (it.type === 'quad') {
+          ctx.beginPath();
+          ctx.moveTo(it.p0.x, it.p0.y); ctx.lineTo(it.p1.x, it.p1.y);
+          ctx.lineTo(it.p2.x, it.p2.y); ctx.lineTo(it.p3.x, it.p3.y); ctx.closePath();
+          ctx.fillStyle = it.fill; ctx.fill();
+          if (it.stroke) { ctx.strokeStyle = it.stroke; ctx.lineWidth = it.lw; ctx.stroke(); }
         } else if (it.type === 'line') {
           ctx.save();
           if (it.dash) ctx.setLineDash(it.dash);
-          ctx.beginPath();
-          ctx.moveTo(it.p0.x, it.p0.y);
-          ctx.lineTo(it.p1.x, it.p1.y);
-          ctx.strokeStyle = it.color;
-          ctx.lineWidth = it.lw;
-          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(it.p0.x, it.p0.y); ctx.lineTo(it.p1.x, it.p1.y);
+          ctx.strokeStyle = it.color; ctx.lineWidth = it.lw; ctx.stroke();
+          ctx.restore();
+        } else if (it.type === 'beam') {
+          ctx.save();
+          ctx.lineCap = 'round';
+          if (it.glowName && pal.isDark) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = rgbStr(it.rgb, 0.28 * it.alpha);
+            ctx.lineWidth = it.w * 2.2;
+            ctx.beginPath(); ctx.moveTo(it.p0.x, it.p0.y); ctx.lineTo(it.p1.x, it.p1.y); ctx.stroke();
+            ctx.globalCompositeOperation = 'source-over';
+          }
+          ctx.strokeStyle = rgbStr(shadeRgb(it.rgb, 0.72), 0.94 * it.alpha);
+          ctx.lineWidth = it.w;
+          ctx.beginPath(); ctx.moveTo(it.p0.x, it.p0.y); ctx.lineTo(it.p1.x, it.p1.y); ctx.stroke();
+          ctx.strokeStyle = rgbStr(shadeRgb(it.rgb, 1.32), 0.88 * it.alpha);
+          ctx.lineWidth = it.w * 0.48;
+          ctx.beginPath(); ctx.moveTo(it.p0.x, it.p0.y); ctx.lineTo(it.p1.x, it.p1.y); ctx.stroke();
           ctx.restore();
         } else if (it.type === 'halo') {
           var sp = getGlowSprite(currentTheme, it.glowName, it.rgb);
@@ -2543,33 +2519,34 @@
           if (pal.isDark) ctx.globalCompositeOperation = 'lighter';
           ctx.drawImage(sp, it.x - it.r, it.y - it.r, it.r * 2, it.r * 2);
           ctx.restore();
+        } else if (it.type === 'glassnode') {
+          ctx.save();
+          ctx.globalAlpha = clamp(it.alpha, 0, 1);
+          ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
+          ctx.fillStyle = rgbStr(it.rgb, 0.90); ctx.fill();
+          ctx.drawImage(shadeSprite, it.x - it.r, it.y - it.r, it.r * 2, it.r * 2);
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = rgbStr(pal.white, 0.72);
+          ctx.stroke();
+          ctx.restore();
         } else if (it.type === 'orb') {
           var gsp = getGlowSprite(currentTheme, it.glowName, it.rgb);
-          var gr = it.r * 3.1;
+          var gr = it.r * 3.15;
           ctx.save();
-          ctx.globalAlpha = clamp(it.alpha * (pal.isDark ? 0.72 : 0.35), 0, 1);
+          ctx.globalAlpha = clamp(it.alpha * (pal.isDark ? 0.76 : 0.36), 0, 1);
           if (pal.isDark) ctx.globalCompositeOperation = 'lighter';
           ctx.drawImage(gsp, it.x - gr, it.y - gr, gr * 2, gr * 2);
           ctx.restore();
 
           ctx.save();
           ctx.globalAlpha = clamp(it.alpha, 0, 1);
-          ctx.beginPath();
-          ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
-          ctx.fillStyle = rgbStr(it.rgb);
-          ctx.fill();
-          // Crisp specular highlight dot for real 3D orb depth
-          ctx.beginPath();
-          ctx.arc(it.x - it.r * 0.28, it.y - it.r * 0.30, it.r * 0.32, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255,255,255,' + (pal.isDark ? '0.68' : '0.52') + ')';
-          ctx.fill();
+          ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
+          ctx.fillStyle = rgbStr(it.rgb); ctx.fill();
+          ctx.drawImage(shadeSprite, it.x - it.r, it.y - it.r, it.r * 2, it.r * 2);
           if (it.ringColor) {
             if (it.ringDash) ctx.setLineDash([3, 3]);
-            ctx.beginPath();
-            ctx.arc(it.x, it.y, it.r + 3.2, 0, Math.PI * 2);
-            ctx.strokeStyle = it.ringColor;
-            ctx.lineWidth = 2;
-            ctx.stroke();
+            ctx.beginPath(); ctx.arc(it.x, it.y, it.r + 3.4, 0, Math.PI * 2);
+            ctx.strokeStyle = it.ringColor; ctx.lineWidth = 2.1; ctx.stroke();
           }
           ctx.restore();
         }
@@ -2577,12 +2554,12 @@
     }
 
     // =========================================================================
-    // 9. HUD WIRING, THEME, RESIZE & PURE renderAt(t)
+    // 9. HUD WIRING, SWEEPING TITLE, THEME, RESIZE & PURE renderAt(t)
     // =========================================================================
     var currentTheme = 'dark';
     var currentT = 0;
-    var playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var playing = !reducedMotion;
     var lastFrameTs = null;
     var rafId = null;
 
@@ -2605,83 +2582,66 @@
 
     var tlBtns = CHAPTERS.map(function (ch, idx) {
       var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'tl-btn';
-      b.setAttribute('aria-label', 'Jump to ' + ch.name);
-      b.title = ch.name;
-      var fill = document.createElement('span');
-      fill.className = 'tl-fill';
-      var lbl = document.createElement('span');
-      lbl.className = 'tl-label';
-      lbl.textContent = ch.short;
-      b.appendChild(fill);
-      b.appendChild(lbl);
-      b.addEventListener('click', function () {
-        var targetT = reducedMotion ? ch.tStill : ch.t0 + 0.01;
-        setTime(targetT, true);
-      });
+      b.type = 'button'; b.className = 'tl-btn';
+      b.setAttribute('aria-label', 'Jump to ' + ch.name); b.title = ch.name;
+      var fill = document.createElement('span'); fill.className = 'tl-fill';
+      var lbl = document.createElement('span'); lbl.className = 'tl-label'; lbl.textContent = ch.short;
+      b.appendChild(fill); b.appendChild(lbl);
+      b.addEventListener('click', function () { setTime(reducedMotion ? ch.tStill : ch.t0 + 0.01, true); });
       timelineEl.appendChild(b);
       return { btn: b, fill: fill, ch: ch, idx: idx };
     });
 
     function fmtClock(sec) {
       var s = Math.max(0, Math.floor(sec));
-      var m = Math.floor(s / 60);
-      var r = s % 60;
-      return m + ':' + (r < 10 ? '0' : '') + r;
+      return Math.floor(s / 60) + ':' + ((s % 60) < 10 ? '0' : '') + (s % 60);
     }
 
-    var lastLegendKey = '';
+    var lastLegendKey = '', lastNumsHtml = '', lastCaption = '', lastChIdx = -1, lastSizeKey = '', lastClock = '';
     function updateLegend(items) {
       var key = items.map(function (x) { return x.label + x.color; }).join('|');
       if (key === lastLegendKey) return;
       lastLegendKey = key;
       legendRow.innerHTML = '';
       for (var i = 0; i < items.length; i++) {
-        var it = items[i];
-        var sp = document.createElement('span');
-        sp.className = 'legend-item';
+        var it = items[i], sp = document.createElement('span'); sp.className = 'legend-item';
         var sw = document.createElement('span');
         sw.className = 'legend-swatch' + (it.type === 'line' ? ' is-line' : it.type === 'box' ? ' is-box' : it.type === 'ring' ? ' is-ring' : '');
-        if (it.type === 'ring') sw.style.color = it.color;
-        else sw.style.background = it.color;
-        var tx = document.createTextNode(it.label);
-        sp.appendChild(sw); sp.appendChild(tx);
+        if (it.type === 'ring') sw.style.color = it.color; else sw.style.background = it.color;
+        sp.appendChild(sw); sp.appendChild(document.createTextNode(it.label));
         legendRow.appendChild(sp);
       }
     }
 
     function measureCanvasSize() {
-      var w = window.innerWidth;
-      var h = window.innerHeight;
+      var w = window.innerWidth, h = window.innerHeight;
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-        canvas.style.width = w + 'px';
-        canvas.style.height = h + 'px';
+      var sizeKey = w + 'x' + h + '@' + dpr;
+      if (sizeKey !== lastSizeKey) {
+        lastSizeKey = sizeKey;
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+        view.w = w; view.h = h; view.dpr = dpr;
+        view.isPhone = w < 760;
+        view.yStretch = view.isPhone ? 1.60 : 1.0;
+        view.xCompress = view.isPhone ? 0.68 : 1.0;
+        view.stableTop = view.isPhone ? 152 : 98;
+        view.stableBot = view.isPhone ? (h - 262) : (h - 148);
+        view.freeW = Math.max(240, w - (view.isPhone ? 18 : 36));
+        view.freeH = Math.max(220, view.stableBot - view.stableTop);
+        view.cx = w * 0.5;
+        view.cy = (view.stableTop + view.stableBot) * 0.5;
+        cam.fov = view.isPhone ? Math.min(view.freeW * 1.45, 560) : Math.min(view.freeW * 0.90, 1080);
+        measureSafeLabelBounds();
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      view.w = w;
-      view.h = h;
-      view.dpr = dpr;
-      var isPhone = w < 760;
-      var stableTop = isPhone ? 148 : 112;
-      var stableBot = isPhone ? (h - 268) : (h - 166);
-      view.cx = w * 0.5;
-      view.cy = (stableTop + stableBot) * 0.5;
-      var availH = Math.max(220, stableBot - stableTop);
-      var availW = Math.max(260, w - (isPhone ? 24 : 40));
-      cam.fov = isPhone
-        ? Math.min(availW * 1.18, availH * 1.55, 520)
-        : Math.min(availW * 0.92, availH * 1.48, 860);
     }
 
     function measureSafeLabelBounds() {
       var topR = hudTopEl.getBoundingClientRect();
       var botR = hudBottomEl.getBoundingClientRect();
-      view.safeTop = Math.max(60, Math.ceil(topR.bottom + 4));
-      view.safeBot = Math.min(view.h - 60, Math.floor(botR.top - 4));
+      view.safeTop = Math.max(54, Math.ceil(topR.bottom + 4));
+      view.safeBot = Math.min(view.h - 54, Math.floor(botR.top - 4));
     }
 
     var lastStateNumbers = null;
@@ -2693,66 +2653,82 @@
       var chIdx = getChapterIndex(t);
       var ch = CHAPTERS[chIdx];
       var lt = t - ch.t0;
+      var accentRgb = pal[ch.accent] || pal.amber;
 
-      // Smooth C2 boundary morph from previous chapter's end pose during first 3.2s!
+      // Smooth C2 boundary morph (position + auto-fitted camera) across first 3.2s
       var pose = getChapterRawPose(chIdx, lt, pal);
       if (chIdx > 0 && lt < 3.2) {
         var prevEndPose = getChapterRawPose(chIdx - 1, 18.0, pal);
-        var uMorph = smooth5(lt / 3.2);
-        pose = blendPose(prevEndPose, pose, uMorph);
+        pose = blendPose(prevEndPose, pose, smooth5(lt / 3.2));
       }
 
-      cam.yaw = pose.cam.yaw;
-      cam.pitch = pose.cam.pitch;
-      cam.dist = pose.cam.dist + (view.w < 760 ? 1.1 : 0);
-      cam.tx = pose.cam.tx;
-      cam.ty = pose.cam.ty;
-      cam.tz = pose.cam.tz;
+      cam.yaw = pose.cam.yaw; cam.pitch = pose.cam.pitch; cam.dist = pose.cam.dist;
+      cam.tx = pose.cam.tx; cam.ty = pose.cam.ty; cam.tz = pose.cam.tz;
       updateCamTrig();
 
-      // Clear & build frame geometry
       clearQueues();
-      drawBackground(pal);
+      drawBackgroundAndVolumetric(pal, accentRgb);
 
-      var floorW = chIdx === 8 ? 8.8 : 6.4;
-      var floorZ = chIdx === 8 ? 4.4 : 4.6;
-      pushFloorGrid(pal, floorW, floorZ, chIdx === 7 || chIdx === 8 ? -0.35 : 0, 1);
+      var floorW = chIdx === 8 ? 9.8 : W_SPAN_X;
+      var floorZ = chIdx === 8 ? 4.8 : W_SPAN_Z;
+      drawHorizonAndFloor(pal, floorW, floorZ, chIdx === 7 || chIdx === 8 ? -0.35 : 0, accentRgb);
 
       var activeNums = { html: '', caption: '', legend: [] };
       renderChapterExtras(chIdx, lt, pal, activeNums);
 
-      // Update HUD text BEFORE measuring safe bounds for canvas labels
-      eyebrowStep.textContent = 'Chapter ' + (chIdx + 1) + ' of 9';
-      algoTitle.textContent = ch.name;
-      algoQuestion.textContent = ch.question;
-      formulaPill.textContent = ch.formula;
-      useWhenEl.textContent = ch.useWhen;
-      numsPill.innerHTML = activeNums.html;
-      captionText.textContent = activeNums.caption;
+      // Update DOM only when changed (keeps 4861-frame sweep blazing fast!)
+      if (chIdx !== lastChIdx) {
+        lastChIdx = chIdx;
+        eyebrowStep.textContent = 'Chapter ' + (chIdx + 1) + ' of 9';
+        algoTitle.textContent = ch.name;
+        algoQuestion.textContent = ch.question;
+        formulaPill.textContent = ch.formula;
+        useWhenEl.textContent = ch.useWhen;
+        document.documentElement.style.setProperty('--accent', rgbStr(accentRgb));
+        measureSafeLabelBounds();
+      }
+      if (activeNums.html !== lastNumsHtml) { lastNumsHtml = activeNums.html; numsPill.innerHTML = activeNums.html; }
+      if (activeNums.caption !== lastCaption) { lastCaption = activeNums.caption; captionText.textContent = activeNums.caption; }
       updateLegend(activeNums.legend);
 
+      // Sweeping chapter title animation (ALWAYS visible — never blank!)
+      if (!reducedMotion && lt < 1.8) {
+        var uSw = easeOut(clamp(lt / 1.8, 0, 1));
+        var sc = view.isPhone ? lerp(1.18, 1.0, uSw) : lerp(1.48, 1.0, uSw);
+        var txT = view.isPhone ? 0 : lerp(view.w * 0.14, 0, uSw);
+        var tyT = view.isPhone ? lerp(view.h * 0.12, 0, uSw) : lerp(view.h * 0.22, 0, uSw);
+        algoTitle.style.transform = 'translate(' + txT.toFixed(1) + 'px,' + tyT.toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
+      } else if (algoTitle.style.transform) {
+        algoTitle.style.transform = '';
+      }
+
       for (var ti = 0; ti < tlBtns.length; ti++) {
-        var tb = tlBtns[ti];
-        var isAct = ti === chIdx;
-        var isPast = ti < chIdx;
+        var tb = tlBtns[ti], isAct = ti === chIdx, isPast = ti < chIdx;
         tb.btn.classList.toggle('is-active', isAct);
         tb.btn.classList.toggle('is-past', isPast);
         tb.fill.style.width = isAct ? (clamp(lt / (ch.t1 - ch.t0), 0, 1) * 100).toFixed(1) + '%' : (isPast ? '100%' : '0%');
       }
       scrubber.value = t.toFixed(2);
-      timeReadout.textContent = fmtClock(t) + ' / ' + fmtClock(DURATION);
-      btnPlay.textContent = playing ? 'Pause' : 'Play';
+      var clk = fmtClock(t) + ' / ' + fmtClock(DURATION);
+      if (clk !== lastClock) { lastClock = clk; timeReadout.textContent = clk; }
+      var playLbl = playing ? 'Pause' : 'Play';
+      if (btnPlay.textContent !== playLbl) btnPlay.textContent = playLbl;
 
-      measureSafeLabelBounds();
-
-      // Push ALL 40 persistent glowing day orbs!
+      // Push ALL 40 persistent glossy day orbs with floor reflections!
       for (var oi = 0; oi < 40; oi++) {
         var o = pose.orbs[oi];
-        pushOrb(o.wx, o.wy, o.wz, o.r, o.rgb, o.alpha, o.glow, o.ring, o.ringDash, oi);
+        pushOrb(o.wx, o.wy, o.wz, o.r, o.rgb, o.alpha, o.glow, o.ring, o.ringDash, oi, true);
       }
 
       flushDrawQueue(pal);
       flushLabels(pal);
+
+      var cMinX = clamp(sceneBox.minX, 0, view.w), cMaxX = clamp(sceneBox.maxX, 0, view.w);
+      var cMinY = clamp(sceneBox.minY, 0, view.h), cMaxY = clamp(sceneBox.maxY, 0, view.h);
+      var bw = Math.max(0, cMaxX - cMinX), bh = Math.max(0, cMaxY - cMinY);
+      var stageH = Math.max(1, view.safeBot - view.safeTop);
+      var pctW = bw / Math.max(1, view.w);
+      var pctH = bh / stageH;
 
       lastStateNumbers = {
         chapter: ch.id,
@@ -2760,6 +2736,15 @@
         caption: activeNums.caption,
         labels: frameLabels.slice(),
         orbs: frameOrbs.slice(),
+        sceneBounds: {
+          minX: Number(cMinX.toFixed(1)), minY: Number(cMinY.toFixed(1)),
+          maxX: Number(cMaxX.toFixed(1)), maxY: Number(cMaxY.toFixed(1)),
+          w: Number(bw.toFixed(1)), h: Number(bh.toFixed(1)),
+          stageTop: view.safeTop, stageBot: view.safeBot,
+          stageW: view.w, stageH: stageH,
+          pctW: Number(pctW.toFixed(3)), pctH: Number(pctH.toFixed(3)),
+          maxPct: Number(Math.max(pctW, pctH).toFixed(3))
+        },
         numbers: {
           linear: { slope: OLS_LIN.w, intercept: OLS_LIN.b, sseStart: LIN_SSE_START, sseMin: LIN_SSE_MIN, probeTemp: LIN_PROBE_T, probeCups: LIN_PROBE_CUPS },
           logistic: { w: LOGISTIC.w, b: LOGISTIC.b, cutTemp: LOG_CUT_T, probeTemp: LOG_PROBE_T, probeProb: LOG_PROBE_P },
@@ -2770,25 +2755,18 @@
           kmeans: { k: 3, startId: 'A', sseHistory: KM_SSE_HISTORY.slice(), finalSse: KM_SSE_HISTORY[KM_SSE_HISTORY.length - 1] },
           neural: { steps: NN_TOTAL_STEPS, lr: NN_LR, startLoss: NN_HISTORY[0].loss, finalLoss: NN_FINAL.loss, finalMistakes: NN_FINAL.mistakes, probeTemp: NN_PROBE_T, probeCloud: NN_PROBE_C, probeProb: NN_PROBE_P, hotClearTemp: NN_HOT_T, hotClearCloud: NN_HOT_C, hotClearProb: NN_HOT_P },
           nextword: {
-            vocabSize: V,
-            context: ['hot', 'day'],
+            vocabSize: V, context: ['hot', 'day'],
             topWord: VOCAB[argmax(nwProbsAt(NW_FINAL, 'hot', 'day'))],
             probs: nwProbsAt(NW_FINAL, 'hot', 'day'),
             probSum: nwProbsAt(NW_FINAL, 'hot', 'day').reduce(function (a, b) { return a + b; }, 0),
-            startLoss: NW_HISTORY[0].loss,
-            finalLoss: NW_FINAL.loss
+            startLoss: NW_HISTORY[0].loss, finalLoss: NW_FINAL.loss
           }
         }
       };
       return lastStateNumbers;
     }
 
-    function setTime(t, pause) {
-      if (pause) playing = false;
-      lastFrameTs = null;
-      return renderAt(t);
-    }
-
+    function setTime(t, pause) { if (pause) playing = false; lastFrameTs = null; return renderAt(t); }
     function setTheme(theme) {
       currentTheme = theme === 'light' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', currentTheme);
@@ -2798,9 +2776,7 @@
 
     btnPlay.addEventListener('click', function () {
       if (currentT >= DURATION - 0.05) currentT = 0;
-      playing = !playing;
-      lastFrameTs = null;
-      renderAt(currentT);
+      playing = !playing; lastFrameTs = null; renderAt(currentT);
     });
     btnPrev.addEventListener('click', function () {
       var ci = getChapterIndex(currentT);
@@ -2813,17 +2789,11 @@
       setTime(reducedMotion ? CHAPTERS[target].tStill : CHAPTERS[target].t0, reducedMotion);
     });
     btnRestart.addEventListener('click', function () {
-      playing = !reducedMotion;
-      lastFrameTs = null;
-      renderAt(reducedMotion ? CHAPTERS[0].tStill : 0);
+      playing = !reducedMotion; lastFrameTs = null; renderAt(reducedMotion ? CHAPTERS[0].tStill : 0);
     });
-    btnTheme.addEventListener('click', function () {
-      setTheme(currentTheme === 'dark' ? 'light' : 'dark');
-    });
-    scrubber.addEventListener('input', function () {
-      setTime(parseFloat(scrubber.value) || 0, true);
-    });
-    window.addEventListener('resize', function () { renderAt(currentT); });
+    btnTheme.addEventListener('click', function () { setTheme(currentTheme === 'dark' ? 'light' : 'dark'); });
+    scrubber.addEventListener('input', function () { setTime(parseFloat(scrubber.value) || 0, true); });
+    window.addEventListener('resize', function () { lastSizeKey = ''; renderAt(currentT); });
     window.addEventListener('keydown', function (ev) {
       if (ev.target && /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
       if (ev.code === 'Space') { ev.preventDefault(); btnPlay.click(); }
@@ -2836,35 +2806,23 @@
     function tick(ts) {
       if (playing && document.visibilityState === 'visible') {
         if (lastFrameTs !== null) {
-          var dt = Math.min((ts - lastFrameTs) / 1000, 0.1);
-          var nextT = currentT + dt;
-          if (nextT >= DURATION) {
-            nextT = DURATION;
-            playing = false;
-          }
+          var dt = Math.min((ts - lastFrameTs) / 1000, 0.1), nextT = currentT + dt;
+          if (nextT >= DURATION) { nextT = DURATION; playing = false; }
           renderAt(nextT);
         }
         lastFrameTs = ts;
-      } else {
-        lastFrameTs = null;
-      }
+      } else { lastFrameTs = null; }
       rafId = requestAnimationFrame(tick);
     }
 
-    // Test hook required by scripts/check_ml_journey.py
     window.mlTest = {
       duration: DURATION,
       chapters: CHAPTERS.map(function (c) { return { id: c.id, name: c.name, t0: c.t0, t1: c.t1 }; }),
-      seek: function (t) {
-        return setTime(Number(t) || 0, true);
-      },
-      state: function () {
-        return lastStateNumbers || renderAt(currentT);
-      },
+      seek: function (t) { return setTime(Number(t) || 0, true); },
+      state: function () { return lastStateNumbers || renderAt(currentT); },
       setTheme: setTheme
     };
 
-    // Initial render
     renderAt(reducedMotion ? CHAPTERS[0].tStill : 0);
     rafId = requestAnimationFrame(tick);
   })();
