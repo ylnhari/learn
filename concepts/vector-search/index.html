@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vector similarity and search — Learn</title>
+<meta name="description" content="Find the nearest vectors without checking them all. Vector similarity and search, each with a small worked visual.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../concepts.css">
+<script src="../../assets/site.js"></script>
+<script src="../viz.js"></script><script src="../scenes-eval.js"></script><script src="../scenes-ml.js"></script><script src="../scenes-systems.js"></script>
+</head>
+<body class="cx">
+<main class="site-container cx-main">
+<header class="cx-head"><h1>Vector similarity and search</h1><p>Find the nearest vectors without checking them all.</p></header>
+<nav aria-label="Concept families"><ul class="cx-fams"><li><a href="../ranking-metrics/">Ranking and recommendation metrics</a></li><li><a href="../classification-metrics/">Classification and calibration metrics</a></li><li><a href="../error-metrics/">Error metrics and regression losses</a></li><li><a href="../serving-metrics/">Serving, system and cost metrics</a></li><li><a href="../experiments/">Experiments, statistics and drift</a></li><li><a href="../vector-search/" aria-current="page">Vector similarity and search</a></li><li><a href="../retrieval/">Text retrieval and ranking pipelines</a></li><li><a href="../training/">Losses, optimisation and learning to rank</a></li><li><a href="../classical-models/">Classical models and explanations</a></li><li><a href="../llm-training/">LLM training and alignment</a></li><li><a href="../llm-evals/">Evaluating models and agents</a></li><li><a href="../inference/">Attention, caching and decoding</a></li><li><a href="../parallelism/">Parallelism and collectives</a></li><li><a href="../quantization/">Quantisation</a></li><li><a href="../systems/">Reliability, data and compiler algorithms</a></li></ul></nav>
+<div class="cx-layout">
+<nav class="cx-rail" aria-label="Terms on this page"><a href="#cosine-similarity">Cosine similarity</a><a href="#dot-product">Dot product (maximum inner product)</a><a href="#l2-distance">L2 (Euclidean) distance</a><a href="#exact-search">Exact k-nearest-neighbour search</a><a href="#ann">Approximate nearest neighbour (ANN)</a><a href="#hnsw">HNSW</a><a href="#ivf">IVF (inverted file index)</a><a href="#product-quantization">Product quantisation (PQ)</a><a href="#scann">ScaNN</a><a href="#k-means">k-means</a></nav>
+<div class="cx-grid">
+<article class="cx-card" id="cosine-similarity"><div class="cx-in"><div class="cx-text"><h2>Cosine similarity</h2><p>Cosine of the angle between two vectors; length is ignored.</p><dl><dt>Use</dt><dd>Text embeddings.</dd><dt>Trap</dt><dd>On unit vectors it ranks the same as dot product and L2; on others it does not.</dd></dl></div><figure class="cx-fig" data-viz="cosine-similarity"></figure></div></article>
+<article class="cx-card" id="dot-product"><div class="cx-in"><div class="cx-text"><h2>Dot product (maximum inner product)</h2><p>Multiply matching parts and add.</p><dl><dt>Use</dt><dd>Attention scores and models trained with it.</dd><dt>Trap</dt><dd>Longer vectors win even when the direction is worse.</dd></dl></div><figure class="cx-fig" data-viz="dot-product"></figure></div></article>
+<article class="cx-card" id="l2-distance"><div class="cx-in"><div class="cx-text"><h2>L2 (Euclidean) distance</h2><p>Straight-line distance between two points.</p><dl><dt>Use</dt><dd>When magnitude carries meaning.</dd><dt>Trap</dt><dd>Features on big scales swamp the rest.</dd></dl></div><figure class="cx-fig" data-viz="l2-distance"></figure></div></article>
+<article class="cx-card" id="exact-search"><div class="cx-in"><div class="cx-text"><h2>Exact k-nearest-neighbour search</h2><p>Compare the query with every vector.</p><dl><dt>Use</dt><dd>Small collections, and as the ground truth for recall.</dd><dt>Trap</dt><dd>Cost grows in a straight line with the collection.</dd></dl></div><figure class="cx-fig" data-viz="exact-search"></figure></div></article>
+<article class="cx-card" id="ann"><div class="cx-in"><div class="cx-text"><h2>Approximate nearest neighbour (ANN)</h2><p>Search only a promising part, accepting some misses.</p><dl><dt>Use</dt><dd>Millions of vectors and a tight time budget.</dd><dt>Trap</dt><dd>Always report recall with the speed.</dd></dl></div><figure class="cx-fig" data-viz="ann"></figure></div></article>
+<article class="cx-card" id="hnsw"><div class="cx-in"><div class="cx-text"><h2>HNSW</h2><p>A layered neighbour graph: take long hops on top, then short hops below.</p><dl><dt>Use</dt><dd>High recall, low latency, data in memory, frequent inserts.</dd><dt>Trap</dt><dd>The graph links cost a lot of memory, and deletes are awkward.</dd></dl></div><figure class="cx-fig" data-viz="hnsw"></figure></div></article>
+<article class="cx-card" id="ivf"><div class="cx-in"><div class="cx-text"><h2>IVF (inverted file index)</h2><p>Cluster the vectors; search only the few clusters nearest the query.</p><dl><dt>Use</dt><dd>Large collections where memory matters.</dd><dt>Trap</dt><dd>A neighbour just across a cluster edge is missed if too few clusters are probed.</dd></dl></div><figure class="cx-fig" data-viz="ivf"></figure></div></article>
+<article class="cx-card" id="product-quantization"><div class="cx-in"><div class="cx-text"><h2>Product quantisation (PQ)</h2><p>Split a vector into pieces and store each as the number of its nearest prototype.</p><dl><dt>Use</dt><dd>Fitting very large collections in memory.</dd><dt>Trap</dt><dd>Distances become approximate; re-score the best hits on full vectors.</dd></dl></div><figure class="cx-fig" data-viz="product-quantization"></figure></div></article>
+<article class="cx-card" id="scann"><div class="cx-in"><div class="cx-text"><h2>ScaNN</h2><p>Partition, then quantise so that error along the vector&#x27;s own direction is penalised more.</p><dl><dt>Use</dt><dd>Fast maximum inner product search.</dd><dt>Trap</dt><dd>Tuning leaves, probes and re-scoring decides recall.</dd></dl></div><figure class="cx-fig" data-viz="scann"></figure></div></article>
+<article class="cx-card" id="k-means"><div class="cx-in"><div class="cx-text"><h2>k-means</h2><p>Alternate: assign points to the nearest centre, move each centre to the mean.</p><dl><dt>Use</dt><dd>Building IVF cells and PQ codebooks.</dd><dt>Trap</dt><dd>The result depends on the starting centres and on choosing k.</dd></dl></div><figure class="cx-fig" data-viz="k-means"></figure></div></article>
+</div>
+</div>
+</main>
+</body>
+</html>

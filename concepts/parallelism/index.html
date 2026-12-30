@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallelism and collectives — Learn</title>
+<meta name="description" content="Spreading one model over many GPUs. Parallelism and collectives, each with a small worked visual.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../concepts.css">
+<script src="../../assets/site.js"></script>
+<script src="../viz.js"></script><script src="../scenes-eval.js"></script><script src="../scenes-ml.js"></script><script src="../scenes-systems.js"></script>
+</head>
+<body class="cx">
+<main class="site-container cx-main">
+<header class="cx-head"><h1>Parallelism and collectives</h1><p>Spreading one model over many GPUs.</p></header>
+<nav aria-label="Concept families"><ul class="cx-fams"><li><a href="../ranking-metrics/">Ranking and recommendation metrics</a></li><li><a href="../classification-metrics/">Classification and calibration metrics</a></li><li><a href="../error-metrics/">Error metrics and regression losses</a></li><li><a href="../serving-metrics/">Serving, system and cost metrics</a></li><li><a href="../experiments/">Experiments, statistics and drift</a></li><li><a href="../vector-search/">Vector similarity and search</a></li><li><a href="../retrieval/">Text retrieval and ranking pipelines</a></li><li><a href="../training/">Losses, optimisation and learning to rank</a></li><li><a href="../classical-models/">Classical models and explanations</a></li><li><a href="../llm-training/">LLM training and alignment</a></li><li><a href="../llm-evals/">Evaluating models and agents</a></li><li><a href="../inference/">Attention, caching and decoding</a></li><li><a href="../parallelism/" aria-current="page">Parallelism and collectives</a></li><li><a href="../quantization/">Quantisation</a></li><li><a href="../systems/">Reliability, data and compiler algorithms</a></li></ul></nav>
+<div class="cx-layout">
+<nav class="cx-rail" aria-label="Terms on this page"><a href="#data-parallelism">Data parallelism</a><a href="#tensor-parallelism">Tensor parallelism</a><a href="#pipeline-parallelism">Pipeline parallelism</a><a href="#expert-parallelism">Expert parallelism</a><a href="#sequence-parallelism">Sequence (context) parallelism</a><a href="#zero-fsdp">ZeRO and FSDP</a><a href="#moe">Mixture of experts (MoE)</a><a href="#all-reduce">All-reduce</a><a href="#all-gather">All-gather and reduce-scatter</a></nav>
+<div class="cx-grid">
+<article class="cx-card" id="data-parallelism"><div class="cx-in"><div class="cx-text"><h2>Data parallelism</h2><p>Every GPU holds the whole model and gets different data.</p><dl><dt>Use</dt><dd>The model fits on one GPU.</dd><dt>Trap</dt><dd>Gradients must be synchronised each step.</dd></dl></div><figure class="cx-fig" data-viz="data-parallelism"></figure></div></article>
+<article class="cx-card" id="tensor-parallelism"><div class="cx-in"><div class="cx-text"><h2>Tensor parallelism</h2><p>Each layer&#x27;s matrices are split across GPUs.</p><dl><dt>Use</dt><dd>One layer is too big or too slow for one GPU.</dd><dt>Trap</dt><dd>It communicates at every layer, so it needs a fast link.</dd></dl></div><figure class="cx-fig" data-viz="tensor-parallelism"></figure></div></article>
+<article class="cx-card" id="pipeline-parallelism"><div class="cx-in"><div class="cx-text"><h2>Pipeline parallelism</h2><p>Different layers live on different GPUs.</p><dl><dt>Use</dt><dd>Models too big for one node.</dd><dt>Trap</dt><dd>GPUs sit idle while the pipeline fills and drains.</dd></dl></div><figure class="cx-fig" data-viz="pipeline-parallelism"></figure></div></article>
+<article class="cx-card" id="expert-parallelism"><div class="cx-in"><div class="cx-text"><h2>Expert parallelism</h2><p>Different experts of a mixture live on different GPUs.</p><dl><dt>Use</dt><dd>Large MoE models.</dd><dt>Trap</dt><dd>Popular experts overload their GPU.</dd></dl></div><figure class="cx-fig" data-viz="expert-parallelism"></figure></div></article>
+<article class="cx-card" id="sequence-parallelism"><div class="cx-in"><div class="cx-text"><h2>Sequence (context) parallelism</h2><p>A long sequence is split across GPUs.</p><dl><dt>Use</dt><dd>Very long contexts.</dd><dt>Trap</dt><dd>Every token still needs to see the others, so data moves.</dd></dl></div><figure class="cx-fig" data-viz="sequence-parallelism"></figure></div></article>
+<article class="cx-card" id="zero-fsdp"><div class="cx-in"><div class="cx-text"><h2>ZeRO and FSDP</h2><p>Data parallelism that shards optimiser state, then gradients, then weights.</p><dl><dt>Use</dt><dd>Training beyond one GPU&#x27;s memory.</dd><dt>Trap</dt><dd>Less memory means more communication.</dd></dl></div><figure class="cx-fig" data-viz="zero-fsdp"></figure></div></article>
+<article class="cx-card" id="moe"><div class="cx-in"><div class="cx-text"><h2>Mixture of experts (MoE)</h2><p>A router sends each token to a few of many feed-forward experts.</p><dl><dt>Use</dt><dd>More parameters without more compute per token.</dd><dt>Trap</dt><dd>All experts still have to be in memory.</dd></dl></div><figure class="cx-fig" data-viz="moe"></figure></div></article>
+<article class="cx-card" id="all-reduce"><div class="cx-in"><div class="cx-text"><h2>All-reduce</h2><p>Every GPU ends with the sum of everyone&#x27;s values.</p><dl><dt>Use</dt><dd>Gradient sync and tensor parallelism.</dd><dt>Trap</dt><dd>The slowest GPU sets the pace.</dd></dl></div><figure class="cx-fig" data-viz="all-reduce"></figure></div></article>
+<article class="cx-card" id="all-gather"><div class="cx-in"><div class="cx-text"><h2>All-gather and reduce-scatter</h2><p>All-gather: everyone collects every piece. Reduce-scatter: everyone keeps one summed piece.</p><dl><dt>Use</dt><dd>The two halves of an all-reduce.</dd><dt>Trap</dt><dd>Received data grows with the number of GPUs.</dd></dl></div><figure class="cx-fig" data-viz="all-gather"></figure></div></article>
+</div>
+</div>
+</main>
+</body>
+</html>

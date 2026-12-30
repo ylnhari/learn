@@ -6,10 +6,11 @@ Static GitHub Pages portal **Learn** (`https://ylnhari.github.io/learn/`): inter
 
 ## Folder Map
 
-- `index.html`: the only home page (`#explainers`, `#notebooks`, `#3d`, `#system-design`, `#tools`, `#blog`, `#interview`).
+- `index.html`: the only home page (`#explainers`, `#notebooks`, `#3d`, `#system-design`, `#tools`, `#blog`, `#concepts`, `#interview`).
 - `catalog.json`: data catalog rendered by `index.html` and used by search. `search-index.json`: deep section and glossary index for the search box.
 - `assets/site.css`, `assets/site.js`: shared tokens, sticky top bar, footer, light/dark toggle. `assets/style.css`: blog typography and layout.
 - `explainers/` (incl. `classical-ml/`, 13 lessons), `notebooks/` (nine exports; old explainer URLs redirect here; `explainers/vllm-memory/visual/` stays in Explainers), `3d/` (Three.js), `system-design/` (`image-recommendation/`, shared `assets/`, `_template/`), `tools/` (`vllm-model-chooser/`), `blog/` (`blog/<slug>/`, `_templates/`).
+- `concepts/`: one page per family of metrics and algorithms, generated. `assets/concept-links.js` (loaded by `site.js`) links the first mention of each term per section on every page except `interview/`.
 - `interview/`: built course generated from the sibling `interview-prep` repo. Never hand-edit.
 - `scripts/check_links.py`: stdlib checker for relative links, `#anchors`, `catalog.json` coverage, and `check_frontier_plot.py` checks on the frontier plot page when it exists.
 - `scripts/check_frontier_plot.py`: stdlib checker for `blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html` review invariants (also run by `scripts/check_links.py` when that page exists).
@@ -22,6 +23,12 @@ Section `index.html` files (`explainers/`, `notebooks/`, `3d/`, `system-design/`
 2. In `<head>` include `assets/site.css` and `assets/site.js` by relative path (blog posts also `assets/style.css`).
 3. Add one entry to the matching `catalog.json` array (`notebooks` for notebook exports, `explainers` for visual guides). Notebooks is a format, never a sidebar topic. Keep existing `topics[]` and `subtopics[]`; update `search-index.json` for deep indexing.
 4. Run `python scripts/check_links.py`; exit code must be `0`.
+
+## Concepts: metrics and algorithms
+
+- Edit terms in `scripts/concepts_data.py` (name, match patterns, meaning, use, trap) and give each term a visual in `concepts/scenes-*.js`, then run `python scripts/build_concepts.py`. Never hand-edit the generated `concepts/<family>/index.html`, `assets/concept-terms.js`, or the concept entries in `catalog.json` and `search-index.json`.
+- A page that introduces a new metric or algorithm adds it there. Put `data-no-concept` on an element that must not be linked. Never type links into dated blog text; the linker adds them when the page renders.
+- Run `python scripts/check_concepts.py` (exit `0`): a known term without a link, a missing target or a stale generated file fails. Run `python scripts/test_check_concepts.py` after changing the checker or the linker.
 
 ## Design & Engineering Rules
 
@@ -59,7 +66,7 @@ Then run `python scripts/check_links.py` from `learn/` (exit `0`).
 
 ## Pre-push hook
 
-Enable the repo pre-push checks (`check_links.py`, `check_posts.py --browser`, and `check_pages.py` on changed HTML) with:
+Enable the repo pre-push checks (`check_links.py`, `check_posts.py --browser`, `check_concepts.py`, and `check_pages.py` on changed HTML) with:
 
 ```sh
 git config core.hooksPath .githooks

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classification and calibration metrics — Learn</title>
+<meta name="description" content="Right or wrong, and how sure? Classification and calibration metrics, each with a small worked visual.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../concepts.css">
+<script src="../../assets/site.js"></script>
+<script src="../viz.js"></script><script src="../scenes-eval.js"></script><script src="../scenes-ml.js"></script><script src="../scenes-systems.js"></script>
+</head>
+<body class="cx">
+<main class="site-container cx-main">
+<header class="cx-head"><h1>Classification and calibration metrics</h1><p>Right or wrong, and how sure?</p></header>
+<nav aria-label="Concept families"><ul class="cx-fams"><li><a href="../ranking-metrics/">Ranking and recommendation metrics</a></li><li><a href="../classification-metrics/" aria-current="page">Classification and calibration metrics</a></li><li><a href="../error-metrics/">Error metrics and regression losses</a></li><li><a href="../serving-metrics/">Serving, system and cost metrics</a></li><li><a href="../experiments/">Experiments, statistics and drift</a></li><li><a href="../vector-search/">Vector similarity and search</a></li><li><a href="../retrieval/">Text retrieval and ranking pipelines</a></li><li><a href="../training/">Losses, optimisation and learning to rank</a></li><li><a href="../classical-models/">Classical models and explanations</a></li><li><a href="../llm-training/">LLM training and alignment</a></li><li><a href="../llm-evals/">Evaluating models and agents</a></li><li><a href="../inference/">Attention, caching and decoding</a></li><li><a href="../parallelism/">Parallelism and collectives</a></li><li><a href="../quantization/">Quantisation</a></li><li><a href="../systems/">Reliability, data and compiler algorithms</a></li></ul></nav>
+<div class="cx-layout">
+<nav class="cx-rail" aria-label="Terms on this page"><a href="#confusion-matrix">Confusion matrix</a><a href="#accuracy">Accuracy</a><a href="#precision">Precision</a><a href="#recall">Recall</a><a href="#f1-score">F1 score</a><a href="#roc-auc">ROC curve and AUC</a><a href="#pr-auc">Precision–recall curve</a><a href="#log-loss">Log loss</a><a href="#brier-score">Brier score</a><a href="#calibration">Calibration and ECE</a></nav>
+<div class="cx-grid">
+<article class="cx-card" id="confusion-matrix"><div class="cx-in"><div class="cx-text"><h2>Confusion matrix</h2><p>Counts of true and false positives and negatives at one threshold.</p><dl><dt>Use</dt><dd>Start here; most classifier metrics are ratios of these four.</dd><dt>Trap</dt><dd>It changes with the threshold.</dd></dl></div><figure class="cx-fig" data-viz="confusion-matrix"></figure></div></article>
+<article class="cx-card" id="accuracy"><div class="cx-in"><div class="cx-text"><h2>Accuracy</h2><p>Share of all predictions that are correct.</p><dl><dt>Use</dt><dd>Classes are balanced and both mistakes cost the same.</dd><dt>Trap</dt><dd>With 1% positives, always saying no scores 99%.</dd></dl></div><figure class="cx-fig" data-viz="accuracy"></figure></div></article>
+<article class="cx-card" id="precision"><div class="cx-in"><div class="cx-text"><h2>Precision</h2><p>Of the items flagged positive, the share that really are.</p><dl><dt>Use</dt><dd>A false alarm is expensive.</dd><dt>Trap</dt><dd>Flag almost nothing and it looks perfect. Read it with recall.</dd></dl></div><figure class="cx-fig" data-viz="precision"></figure></div></article>
+<article class="cx-card" id="recall"><div class="cx-in"><div class="cx-text"><h2>Recall</h2><p>Of the real positives, the share that was found.</p><dl><dt>Use</dt><dd>A miss is expensive: fraud, disease, retrieval.</dd><dt>Trap</dt><dd>Flag everything and it reaches 100%.</dd></dl></div><figure class="cx-fig" data-viz="recall"></figure></div></article>
+<article class="cx-card" id="f1-score"><div class="cx-in"><div class="cx-text"><h2>F1 score</h2><p>Harmonic mean of precision and recall.</p><dl><dt>Use</dt><dd>One number is needed and positives are rare.</dd><dt>Trap</dt><dd>Ignores true negatives and fixes precision and recall at equal weight.</dd></dl></div><figure class="cx-fig" data-viz="f1-score"></figure></div></article>
+<article class="cx-card" id="roc-auc"><div class="cx-in"><div class="cx-text"><h2>ROC curve and AUC</h2><p>True positive rate against false positive rate at every threshold. AUC is the chance a random positive outscores a random negative.</p><dl><dt>Use</dt><dd>Comparing how well models order cases, whatever the threshold.</dd><dt>Trap</dt><dd>Looks optimistic when positives are very rare, and says nothing about calibration.</dd></dl></div><figure class="cx-fig" data-viz="roc-auc"></figure></div></article>
+<article class="cx-card" id="pr-auc"><div class="cx-in"><div class="cx-text"><h2>Precision–recall curve</h2><p>Precision against recall at every threshold.</p><dl><dt>Use</dt><dd>Rare positives.</dd><dt>Trap</dt><dd>Its baseline is the positive rate, so values from different datasets do not compare.</dd></dl></div><figure class="cx-fig" data-viz="pr-auc"></figure></div></article>
+<article class="cx-card" id="log-loss"><div class="cx-in"><div class="cx-text"><h2>Log loss</h2><p>Average negative log of the probability given to what happened.</p><dl><dt>Use</dt><dd>Training and scoring probabilities, not just labels.</dd><dt>Trap</dt><dd>One confident wrong answer can dominate the average.</dd></dl></div><figure class="cx-fig" data-viz="log-loss"></figure></div></article>
+<article class="cx-card" id="brier-score"><div class="cx-in"><div class="cx-text"><h2>Brier score</h2><p>Mean squared gap between the predicted probability and the 0 or 1 outcome.</p><dl><dt>Use</dt><dd>A bounded, readable score for probabilities.</dd><dt>Trap</dt><dd>On rare events a model that always says the base rate already scores low.</dd></dl></div><figure class="cx-fig" data-viz="brier-score"></figure></div></article>
+<article class="cx-card" id="calibration"><div class="cx-in"><div class="cx-text"><h2>Calibration and ECE</h2><p>Of the cases given 70%, about 70% should happen.</p><dl><dt>Use</dt><dd>The number itself is used: bidding, risk, triage thresholds.</dd><dt>Trap</dt><dd>ECE depends on how you bin, and can be low for a useless model.</dd></dl></div><figure class="cx-fig" data-viz="calibration"></figure></div></article>
+</div>
+</div>
+</main>
+</body>
+</html>

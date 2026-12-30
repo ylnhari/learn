@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantisation — Learn</title>
+<meta name="description" content="Fewer bits, nearly the same answers. Quantisation, each with a small worked visual.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../concepts.css">
+<script src="../../assets/site.js"></script>
+<script src="../viz.js"></script><script src="../scenes-eval.js"></script><script src="../scenes-ml.js"></script><script src="../scenes-systems.js"></script>
+</head>
+<body class="cx">
+<main class="site-container cx-main">
+<header class="cx-head"><h1>Quantisation</h1><p>Fewer bits, nearly the same answers.</p></header>
+<nav aria-label="Concept families"><ul class="cx-fams"><li><a href="../ranking-metrics/">Ranking and recommendation metrics</a></li><li><a href="../classification-metrics/">Classification and calibration metrics</a></li><li><a href="../error-metrics/">Error metrics and regression losses</a></li><li><a href="../serving-metrics/">Serving, system and cost metrics</a></li><li><a href="../experiments/">Experiments, statistics and drift</a></li><li><a href="../vector-search/">Vector similarity and search</a></li><li><a href="../retrieval/">Text retrieval and ranking pipelines</a></li><li><a href="../training/">Losses, optimisation and learning to rank</a></li><li><a href="../classical-models/">Classical models and explanations</a></li><li><a href="../llm-training/">LLM training and alignment</a></li><li><a href="../llm-evals/">Evaluating models and agents</a></li><li><a href="../inference/">Attention, caching and decoding</a></li><li><a href="../parallelism/">Parallelism and collectives</a></li><li><a href="../quantization/" aria-current="page">Quantisation</a></li><li><a href="../systems/">Reliability, data and compiler algorithms</a></li></ul></nav>
+<div class="cx-layout">
+<nav class="cx-rail" aria-label="Terms on this page"><a href="#quantization">Quantisation</a><a href="#gptq">GPTQ</a><a href="#awq">AWQ</a><a href="#turboquant">TurboQuant</a><a href="#bitnet">BitNet (1.58-bit)</a></nav>
+<div class="cx-grid">
+<article class="cx-card" id="quantization"><div class="cx-in"><div class="cx-text"><h2>Quantisation</h2><p>Store numbers with fewer bits using a scale.</p><dl><dt>Use</dt><dd>Fitting bigger models and speeding memory-bound work.</dd><dt>Trap</dt><dd>Measure quality on your own task; outliers break a shared scale.</dd></dl></div><figure class="cx-fig" data-viz="quantization"></figure></div></article>
+<article class="cx-card" id="gptq"><div class="cx-in"><div class="cx-text"><h2>GPTQ</h2><p>Quantise a layer column by column, adjusting the rest to absorb each error.</p><dl><dt>Use</dt><dd>4-bit weights after training, using calibration data.</dd><dt>Trap</dt><dd>Unusual calibration data hurts quality.</dd></dl></div><figure class="cx-fig" data-viz="gptq"></figure></div></article>
+<article class="cx-card" id="awq"><div class="cx-in"><div class="cx-text"><h2>AWQ</h2><p>Protect the weights that large activations depend on by rescaling those channels before quantising.</p><dl><dt>Use</dt><dd>4-bit weights after training.</dd><dt>Trap</dt><dd>Needs representative calibration data.</dd></dl></div><figure class="cx-fig" data-viz="awq"></figure></div></article>
+<article class="cx-card" id="turboquant"><div class="cx-in"><div class="cx-text"><h2>TurboQuant</h2><p>Randomly rotate a vector to spread out its large values, then quantise each coordinate.</p><dl><dt>Use</dt><dd>Compressing KV cache and vectors without training.</dd><dt>Trap</dt><dd>Rotation must be reused consistently; low bit widths still lose detail.</dd></dl></div><figure class="cx-fig" data-viz="turboquant"></figure></div></article>
+<article class="cx-card" id="bitnet"><div class="cx-in"><div class="cx-text"><h2>BitNet (1.58-bit)</h2><p>Weights restricted to −1, 0 and +1 during training.</p><dl><dt>Use</dt><dd>Very cheap CPU inference for models trained this way.</dd><dt>Trap</dt><dd>You cannot get it by rounding an ordinary model.</dd></dl></div><figure class="cx-fig" data-viz="bitnet"></figure></div></article>
+</div>
+</div>
+</main>
+</body>
+</html>

@@ -24,8 +24,8 @@ SKIP_DIRS = {
     "_templates",
 }
 
-CONTENT_SECTIONS = ("explainers", "notebooks", "3d", "system-design", "tools", "blog")
-CATALOG_SECTIONS = ("explainers", "notebooks", "3d", "systemDesign", "tools", "blog", "interview")
+CONTENT_SECTIONS = ("explainers", "notebooks", "3d", "system-design", "tools", "blog", "concepts")
+CATALOG_SECTIONS = ("explainers", "notebooks", "3d", "systemDesign", "tools", "blog", "concepts", "interview")
 
 FRONTIER_PLOT_REL_PATH = (
     Path("blog") / "2026-07-13-open-source-vs-paid-frontier-llms" / "interactive.html"

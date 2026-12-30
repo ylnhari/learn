@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluating models and agents — Learn</title>
+<meta name="description" content="Did it do the job, reliably? Evaluating models and agents, each with a small worked visual.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../concepts.css">
+<script src="../../assets/site.js"></script>
+<script src="../viz.js"></script><script src="../scenes-eval.js"></script><script src="../scenes-ml.js"></script><script src="../scenes-systems.js"></script>
+</head>
+<body class="cx">
+<main class="site-container cx-main">
+<header class="cx-head"><h1>Evaluating models and agents</h1><p>Did it do the job, reliably?</p></header>
+<nav aria-label="Concept families"><ul class="cx-fams"><li><a href="../ranking-metrics/">Ranking and recommendation metrics</a></li><li><a href="../classification-metrics/">Classification and calibration metrics</a></li><li><a href="../error-metrics/">Error metrics and regression losses</a></li><li><a href="../serving-metrics/">Serving, system and cost metrics</a></li><li><a href="../experiments/">Experiments, statistics and drift</a></li><li><a href="../vector-search/">Vector similarity and search</a></li><li><a href="../retrieval/">Text retrieval and ranking pipelines</a></li><li><a href="../training/">Losses, optimisation and learning to rank</a></li><li><a href="../classical-models/">Classical models and explanations</a></li><li><a href="../llm-training/">LLM training and alignment</a></li><li><a href="../llm-evals/" aria-current="page">Evaluating models and agents</a></li><li><a href="../inference/">Attention, caching and decoding</a></li><li><a href="../parallelism/">Parallelism and collectives</a></li><li><a href="../quantization/">Quantisation</a></li><li><a href="../systems/">Reliability, data and compiler algorithms</a></li></ul></nav>
+<div class="cx-layout">
+<nav class="cx-rail" aria-label="Terms on this page"><a href="#faithfulness">Faithfulness (groundedness)</a><a href="#llm-judge">LLM-as-a-judge</a><a href="#pass-at-k">pass@k and pass^k</a><a href="#cohens-kappa">Cohen&#x27;s kappa</a><a href="#benchmark-scores">Benchmarks: SWE-bench, BrowseComp and more</a></nav>
+<div class="cx-grid">
+<article class="cx-card" id="faithfulness"><div class="cx-in"><div class="cx-text"><h2>Faithfulness (groundedness)</h2><p>Share of claims in an answer that the retrieved text supports.</p><dl><dt>Use</dt><dd>Checking RAG answers.</dd><dt>Trap</dt><dd>A faithful answer to the wrong passage is still wrong.</dd></dl></div><figure class="cx-fig" data-viz="faithfulness"></figure></div></article>
+<article class="cx-card" id="llm-judge"><div class="cx-in"><div class="cx-text"><h2>LLM-as-a-judge</h2><p>A model grades outputs against a rubric.</p><dl><dt>Use</dt><dd>Scoring open-ended answers at scale.</dd><dt>Trap</dt><dd>Check it against human labels; position and length can sway it.</dd></dl></div><figure class="cx-fig" data-viz="llm-judge"></figure></div></article>
+<article class="cx-card" id="pass-at-k"><div class="cx-in"><div class="cx-text"><h2>pass@k and pass^k</h2><p>pass@k: at least one of k tries succeeds. pass^k: all k succeed.</p><dl><dt>Use</dt><dd>@ for when you can check and retry, ^ for unattended agents.</dd><dt>Trap</dt><dd>A high pass@k can hide a very unreliable agent.</dd></dl></div><figure class="cx-fig" data-viz="pass-at-k"></figure></div></article>
+<article class="cx-card" id="cohens-kappa"><div class="cx-in"><div class="cx-text"><h2>Cohen&#x27;s kappa</h2><p>Agreement between two raters beyond what chance would give.</p><dl><dt>Use</dt><dd>Validating labels or an LLM judge.</dd><dt>Trap</dt><dd>Very unbalanced classes make it look low.</dd></dl></div><figure class="cx-fig" data-viz="cohens-kappa"></figure></div></article>
+<article class="cx-card" id="benchmark-scores"><div class="cx-in"><div class="cx-text"><h2>Benchmarks: SWE-bench, BrowseComp and more</h2><p>A fixed task set with a scoring rule. SWE-bench fixes real code issues; BrowseComp finds hard facts online.</p><dl><dt>Use</dt><dd>A first filter between models.</dd><dt>Trap</dt><dd>Scores depend on the harness, and public tasks can leak into training.</dd></dl></div><figure class="cx-fig" data-viz="benchmark-scores"></figure></div></article>
+</div>
+</div>
+</main>
+</body>
+</html>

@@ -2430,6 +2430,7 @@
     systemDesign: 'System Design',
     tools: 'Tool',
     blog: 'Blog',
+    concepts: 'Concepts',
     interview: 'Course'
   };
 
@@ -3230,6 +3231,7 @@
       systemDesign: 'system-design',
       tools: 'tools',
       blog: 'blog',
+      concepts: 'concepts',
       interview: 'interview'
     };
 
@@ -3332,6 +3334,7 @@
     appendFeatured('grid-3d', cat['3d'], '3d', true);
     appendFeatured('grid-system-design', cat.systemDesign, 'systemDesign', true);
     appendFeatured('grid-tools', cat.tools, 'tools', true);
+    appendFeatured('grid-concepts', cat.concepts, 'concepts', false);
 
     const lBlog = document.getElementById('list-blog');
     const posts = (cat.blog || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
@@ -3344,7 +3347,7 @@
 
     appendFeatured('grid-interview', cat.interview, 'interview', false);
 
-    const knownKeys = new Set(['topics', '_upcoming', 'explainers', 'notebooks', '3d', 'systemDesign', 'tools', 'blog', 'interview']);
+    const knownKeys = new Set(['topics', '_upcoming', 'explainers', 'notebooks', '3d', 'systemDesign', 'tools', 'blog', 'concepts', 'interview']);
     const extraWrap = document.getElementById('extra-sections');
     Object.keys(cat).forEach(key => {
       if (knownKeys.has(key) || !Array.isArray(cat[key]) || !cat[key].length) return;
@@ -3374,6 +3377,7 @@
     setTxt('count-system-design', (cat.systemDesign || []).length);
     setTxt('count-tools', (cat.tools || []).length);
     setTxt('count-blog', (cat.blog || []).length);
+    setTxt('count-concepts', (cat.concepts || []).length);
     setTxt('count-interview', (cat.interview || []).length);
     setTxt('start-explainers-meta', (cat.explainers || []).length + ' interactive guides');
     setTxt('start-paths-meta', LEARNING_PATHS.length + ' topic tracks');
@@ -3522,6 +3526,7 @@
       'system-design': 0,
       tools: 0,
       blog: 0,
+      concepts: 0,
       interview: 0
     };
     const topicCounts = {};

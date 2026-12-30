@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranking and recommendation metrics — Learn</title>
+<meta name="description" content="Is the right thing near the top? Ranking and recommendation metrics, each with a small worked visual.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../concepts.css">
+<script src="../../assets/site.js"></script>
+<script src="../viz.js"></script><script src="../scenes-eval.js"></script><script src="../scenes-ml.js"></script><script src="../scenes-systems.js"></script>
+</head>
+<body class="cx">
+<main class="site-container cx-main">
+<header class="cx-head"><h1>Ranking and recommendation metrics</h1><p>Is the right thing near the top?</p></header>
+<nav aria-label="Concept families"><ul class="cx-fams"><li><a href="../ranking-metrics/" aria-current="page">Ranking and recommendation metrics</a></li><li><a href="../classification-metrics/">Classification and calibration metrics</a></li><li><a href="../error-metrics/">Error metrics and regression losses</a></li><li><a href="../serving-metrics/">Serving, system and cost metrics</a></li><li><a href="../experiments/">Experiments, statistics and drift</a></li><li><a href="../vector-search/">Vector similarity and search</a></li><li><a href="../retrieval/">Text retrieval and ranking pipelines</a></li><li><a href="../training/">Losses, optimisation and learning to rank</a></li><li><a href="../classical-models/">Classical models and explanations</a></li><li><a href="../llm-training/">LLM training and alignment</a></li><li><a href="../llm-evals/">Evaluating models and agents</a></li><li><a href="../inference/">Attention, caching and decoding</a></li><li><a href="../parallelism/">Parallelism and collectives</a></li><li><a href="../quantization/">Quantisation</a></li><li><a href="../systems/">Reliability, data and compiler algorithms</a></li></ul></nav>
+<div class="cx-layout">
+<nav class="cx-rail" aria-label="Terms on this page"><a href="#precision-at-k">Precision@k</a><a href="#recall-at-k">Recall@k</a><a href="#mrr">Mean reciprocal rank (MRR)</a><a href="#average-precision">Mean average precision (MAP)</a><a href="#ndcg">NDCG</a><a href="#ctr">Click-through rate (CTR)</a><a href="#cvr">Conversion rate (CVR)</a><a href="#diversity">Diversity (MMR)</a></nav>
+<div class="cx-grid">
+<article class="cx-card" id="precision-at-k"><div class="cx-in"><div class="cx-text"><h2>Precision@k</h2><p>Share of the top k results that are relevant.</p><dl><dt>Use</dt><dd>You only show k items and every slot should be good.</dd><dt>Trap</dt><dd>Order inside the top k does not count.</dd></dl></div><figure class="cx-fig" data-viz="precision-at-k"></figure></div></article>
+<article class="cx-card" id="recall-at-k"><div class="cx-in"><div class="cx-text"><h2>Recall@k</h2><p>Share of all relevant items that made the top k.</p><dl><dt>Use</dt><dd>Judging a retriever or candidate generator: what it misses, no later stage can recover.</dd><dt>Trap</dt><dd>A large enough k scores 1.0 and proves nothing.</dd></dl></div><figure class="cx-fig" data-viz="recall-at-k"></figure></div></article>
+<article class="cx-card" id="mrr"><div class="cx-in"><div class="cx-text"><h2>Mean reciprocal rank (MRR)</h2><p>One over the position of the first relevant result, averaged over queries.</p><dl><dt>Use</dt><dd>One good answer is enough, as in question answering.</dd><dt>Trap</dt><dd>Everything after the first hit is ignored.</dd></dl></div><figure class="cx-fig" data-viz="mrr"></figure></div></article>
+<article class="cx-card" id="average-precision"><div class="cx-in"><div class="cx-text"><h2>Mean average precision (MAP)</h2><p>Precision measured at each relevant hit, averaged, then averaged over queries.</p><dl><dt>Use</dt><dd>Several relevant items, yes or no labels, order matters.</dd><dt>Trap</dt><dd>Cannot express that one item is more relevant than another.</dd></dl></div><figure class="cx-fig" data-viz="average-precision"></figure></div></article>
+<article class="cx-card" id="ndcg"><div class="cx-in"><div class="cx-text"><h2>NDCG</h2><p>Gain of each result, discounted by position, divided by the best possible order.</p><dl><dt>Use</dt><dd>Graded relevance and position matter. The usual offline ranking score.</dd><dt>Trap</dt><dd>Gain can be linear or 2^rel − 1. Compare only numbers computed the same way.</dd></dl></div><figure class="cx-fig" data-viz="ndcg"></figure></div></article>
+<article class="cx-card" id="ctr"><div class="cx-in"><div class="cx-text"><h2>Click-through rate (CTR)</h2><p>Clicks divided by impressions.</p><dl><dt>Use</dt><dd>Measuring or predicting immediate interest.</dd><dt>Trap</dt><dd>Top positions get clicked more whatever their quality. Optimising clicks alone rewards clickbait.</dd></dl></div><figure class="cx-fig" data-viz="ctr"></figure></div></article>
+<article class="cx-card" id="cvr"><div class="cx-in"><div class="cx-text"><h2>Conversion rate (CVR)</h2><p>Conversions divided by clicks.</p><dl><dt>Use</dt><dd>The click is not the goal; the purchase or signup is.</dd><dt>Trap</dt><dd>Labelled only on clicked items, so training on clicks alone is biased.</dd></dl></div><figure class="cx-fig" data-viz="cvr"></figure></div></article>
+<article class="cx-card" id="diversity"><div class="cx-in"><div class="cx-text"><h2>Diversity (MMR)</h2><p>Re-ordering so near-duplicates do not fill the list.</p><dl><dt>Use</dt><dd>Feeds and recommendations where ten similar items is a bad page.</dd><dt>Trap</dt><dd>Too much weight on novelty drops the relevant items.</dd></dl></div><figure class="cx-fig" data-viz="diversity"></figure></div></article>
+</div>
+</div>
+</main>
+</body>
+</html>

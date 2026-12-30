@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Error metrics and regression losses — Learn</title>
+<meta name="description" content="How far off is the number? Error metrics and regression losses, each with a small worked visual.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../concepts.css">
+<script src="../../assets/site.js"></script>
+<script src="../viz.js"></script><script src="../scenes-eval.js"></script><script src="../scenes-ml.js"></script><script src="../scenes-systems.js"></script>
+</head>
+<body class="cx">
+<main class="site-container cx-main">
+<header class="cx-head"><h1>Error metrics and regression losses</h1><p>How far off is the number?</p></header>
+<nav aria-label="Concept families"><ul class="cx-fams"><li><a href="../ranking-metrics/">Ranking and recommendation metrics</a></li><li><a href="../classification-metrics/">Classification and calibration metrics</a></li><li><a href="../error-metrics/" aria-current="page">Error metrics and regression losses</a></li><li><a href="../serving-metrics/">Serving, system and cost metrics</a></li><li><a href="../experiments/">Experiments, statistics and drift</a></li><li><a href="../vector-search/">Vector similarity and search</a></li><li><a href="../retrieval/">Text retrieval and ranking pipelines</a></li><li><a href="../training/">Losses, optimisation and learning to rank</a></li><li><a href="../classical-models/">Classical models and explanations</a></li><li><a href="../llm-training/">LLM training and alignment</a></li><li><a href="../llm-evals/">Evaluating models and agents</a></li><li><a href="../inference/">Attention, caching and decoding</a></li><li><a href="../parallelism/">Parallelism and collectives</a></li><li><a href="../quantization/">Quantisation</a></li><li><a href="../systems/">Reliability, data and compiler algorithms</a></li></ul></nav>
+<div class="cx-layout">
+<nav class="cx-rail" aria-label="Terms on this page"><a href="#mse">Mean squared error (MSE)</a><a href="#rmse">Root mean squared error (RMSE)</a><a href="#mae">Mean absolute error (MAE)</a><a href="#wape">WAPE</a><a href="#r-squared">R²</a><a href="#quantile-loss">Quantile (pinball) loss</a><a href="#huber-loss">Huber loss</a><a href="#interval-coverage">Interval coverage</a><a href="#relative-error">Relative error</a><a href="#dynamic-range">Dynamic range</a></nav>
+<div class="cx-grid">
+<article class="cx-card" id="mse"><div class="cx-in"><div class="cx-text"><h2>Mean squared error (MSE)</h2><p>Average of the squared errors.</p><dl><dt>Use</dt><dd>Large misses should hurt much more; you want the mean.</dd><dt>Trap</dt><dd>One outlier can dominate, and the unit is squared.</dd></dl></div><figure class="cx-fig" data-viz="mse"></figure></div></article>
+<article class="cx-card" id="rmse"><div class="cx-in"><div class="cx-text"><h2>Root mean squared error (RMSE)</h2><p>Square root of MSE, back in the target&#x27;s unit.</p><dl><dt>Use</dt><dd>Reporting an error people can read while still punishing big misses.</dd><dt>Trap</dt><dd>It is not the average miss; it is never smaller than MAE.</dd></dl></div><figure class="cx-fig" data-viz="rmse"></figure></div></article>
+<article class="cx-card" id="mae"><div class="cx-in"><div class="cx-text"><h2>Mean absolute error (MAE)</h2><p>Average size of the errors.</p><dl><dt>Use</dt><dd>Outliers exist; you want the median.</dd><dt>Trap</dt><dd>Its gradient has the same size near zero and far away.</dd></dl></div><figure class="cx-fig" data-viz="mae"></figure></div></article>
+<article class="cx-card" id="wape"><div class="cx-in"><div class="cx-text"><h2>WAPE</h2><p>Total absolute error divided by total actual demand.</p><dl><dt>Use</dt><dd>Forecasting many series, including small ones.</dd><dt>Trap</dt><dd>Big series dominate it. Plain MAPE breaks when an actual value is zero.</dd></dl></div><figure class="cx-fig" data-viz="wape"></figure></div></article>
+<article class="cx-card" id="r-squared"><div class="cx-in"><div class="cx-text"><h2>R²</h2><p>Share of variance the model explains compared with always predicting the mean.</p><dl><dt>Use</dt><dd>A quick unitless fit check for regression.</dd><dt>Trap</dt><dd>Negative on bad test fits, and never falls on training data when features are added to least squares.</dd></dl></div><figure class="cx-fig" data-viz="r-squared"></figure></div></article>
+<article class="cx-card" id="quantile-loss"><div class="cx-in"><div class="cx-text"><h2>Quantile (pinball) loss</h2><p>Penalises over and under prediction unequally, so the best answer is a chosen quantile.</p><dl><dt>Use</dt><dd>Stock, capacity and risk, where running short costs more than excess.</dd><dt>Trap</dt><dd>Separately fitted quantiles can cross.</dd></dl></div><figure class="cx-fig" data-viz="quantile-loss"></figure></div></article>
+<article class="cx-card" id="huber-loss"><div class="cx-in"><div class="cx-text"><h2>Huber loss</h2><p>Squared near zero, linear far away.</p><dl><dt>Use</dt><dd>Mostly clean data with a few wild points.</dd><dt>Trap</dt><dd>The switch point δ is in target units and needs tuning.</dd></dl></div><figure class="cx-fig" data-viz="huber-loss"></figure></div></article>
+<article class="cx-card" id="interval-coverage"><div class="cx-in"><div class="cx-text"><h2>Interval coverage</h2><p>Share of actual values that fall inside the predicted range.</p><dl><dt>Use</dt><dd>Checking that an 80% interval really holds 80% of the time.</dd><dt>Trap</dt><dd>An extremely wide interval covers everything and is useless. Report width too.</dd></dl></div><figure class="cx-fig" data-viz="interval-coverage"></figure></div></article>
+<article class="cx-card" id="relative-error"><div class="cx-in"><div class="cx-text"><h2>Relative error</h2><p>Error divided by the true value.</p><dl><dt>Use</dt><dd>Comparing number formats or quantities on very different scales.</dd><dt>Trap</dt><dd>Explodes near zero.</dd></dl></div><figure class="cx-fig" data-viz="relative-error"></figure></div></article>
+<article class="cx-card" id="dynamic-range"><div class="cx-in"><div class="cx-text"><h2>Dynamic range</h2><p>Ratio of the largest to the smallest magnitude a format can hold.</p><dl><dt>Use</dt><dd>Choosing exponent bits against mantissa bits.</dd><dt>Trap</dt><dd>More range means less precision at the same width.</dd></dl></div><figure class="cx-fig" data-viz="dynamic-range"></figure></div></article>
+</div>
+</div>
+</main>
+</body>
+</html>

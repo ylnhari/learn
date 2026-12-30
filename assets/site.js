@@ -28,6 +28,16 @@
   }
 
   var ROOT = deriveRoot();
+
+  // Term links: the term list, then the linker, kept in order.
+  if (!/\/interview\//.test(location.pathname)) {
+    ['assets/concept-terms.js', 'assets/concept-links.js'].forEach(function (file) {
+      var s = document.createElement('script');
+      s.src = ROOT + file;
+      s.async = false;
+      document.head.appendChild(s);
+    });
+  }
   var HOME_HREF = ROOT || './';
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
@@ -130,6 +140,7 @@
     if (/\/system-design\//.test(path)) return 'system-design';
     if (/\/tools\//.test(path)) return 'tools';
     if (/\/blog\//.test(path)) return 'blog';
+    if (/\/concepts\//.test(path)) return 'concepts';
     if (/\/interview\//.test(path)) return 'interview';
     return '';
   }
@@ -146,6 +157,7 @@
       ['system-design', 'System design'],
       ['tools', 'Tools'],
       ['blog', 'Blog'],
+      ['concepts', 'Concepts'],
       ['interview', 'Interview']
     ];
 

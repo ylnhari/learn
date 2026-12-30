@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classical models and explanations — Learn</title>
+<meta name="description" content="The workhorses, and why they answered that. Classical models and explanations, each with a small worked visual.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../concepts.css">
+<script src="../../assets/site.js"></script>
+<script src="../viz.js"></script><script src="../scenes-eval.js"></script><script src="../scenes-ml.js"></script><script src="../scenes-systems.js"></script>
+</head>
+<body class="cx">
+<main class="site-container cx-main">
+<header class="cx-head"><h1>Classical models and explanations</h1><p>The workhorses, and why they answered that.</p></header>
+<nav aria-label="Concept families"><ul class="cx-fams"><li><a href="../ranking-metrics/">Ranking and recommendation metrics</a></li><li><a href="../classification-metrics/">Classification and calibration metrics</a></li><li><a href="../error-metrics/">Error metrics and regression losses</a></li><li><a href="../serving-metrics/">Serving, system and cost metrics</a></li><li><a href="../experiments/">Experiments, statistics and drift</a></li><li><a href="../vector-search/">Vector similarity and search</a></li><li><a href="../retrieval/">Text retrieval and ranking pipelines</a></li><li><a href="../training/">Losses, optimisation and learning to rank</a></li><li><a href="../classical-models/" aria-current="page">Classical models and explanations</a></li><li><a href="../llm-training/">LLM training and alignment</a></li><li><a href="../llm-evals/">Evaluating models and agents</a></li><li><a href="../inference/">Attention, caching and decoding</a></li><li><a href="../parallelism/">Parallelism and collectives</a></li><li><a href="../quantization/">Quantisation</a></li><li><a href="../systems/">Reliability, data and compiler algorithms</a></li></ul></nav>
+<div class="cx-layout">
+<nav class="cx-rail" aria-label="Terms on this page"><a href="#linear-regression">Linear regression</a><a href="#logistic-regression">Logistic regression</a><a href="#poisson-regression">Poisson regression</a><a href="#decision-tree">Decision tree</a><a href="#gini-impurity">Gini impurity and entropy</a><a href="#random-forest">Bagging and random forests</a><a href="#gradient-boosting">Gradient boosting</a><a href="#stacking">Stacking and ensembles</a><a href="#shap">SHAP values</a><a href="#permutation-importance">Permutation importance</a><a href="#target-encoding">Target encoding</a><a href="#platt-scaling">Platt, isotonic and temperature scaling</a></nav>
+<div class="cx-grid">
+<article class="cx-card" id="linear-regression"><div class="cx-in"><div class="cx-text"><h2>Linear regression</h2><p>Fit a straight line that minimises squared error.</p><dl><dt>Use</dt><dd>A number to predict and a readable baseline.</dd><dt>Trap</dt><dd>A few extreme points can tilt the whole line.</dd></dl></div><figure class="cx-fig" data-viz="linear-regression"></figure></div></article>
+<article class="cx-card" id="logistic-regression"><div class="cx-in"><div class="cx-text"><h2>Logistic regression</h2><p>A linear score passed through a sigmoid to give a probability.</p><dl><dt>Use</dt><dd>A fast, well-behaved classification baseline.</dd><dt>Trap</dt><dd>It only draws straight boundaries unless you add features.</dd></dl></div><figure class="cx-fig" data-viz="logistic-regression"></figure></div></article>
+<article class="cx-card" id="poisson-regression"><div class="cx-in"><div class="cx-text"><h2>Poisson regression</h2><p>Models the log of an expected count.</p><dl><dt>Use</dt><dd>Demand, visits, defects.</dd><dt>Trap</dt><dd>Real counts often vary more than Poisson allows.</dd></dl></div><figure class="cx-fig" data-viz="poisson-regression"></figure></div></article>
+<article class="cx-card" id="decision-tree"><div class="cx-in"><div class="cx-text"><h2>Decision tree</h2><p>Ask yes or no questions; predict from the leaf reached.</p><dl><dt>Use</dt><dd>Readable rules on tabular data.</dd><dt>Trap</dt><dd>A deep tree memorises, and small data changes reshape it.</dd></dl></div><figure class="cx-fig" data-viz="decision-tree"></figure></div></article>
+<article class="cx-card" id="gini-impurity"><div class="cx-in"><div class="cx-text"><h2>Gini impurity and entropy</h2><p>How mixed the classes are in a node.</p><dl><dt>Use</dt><dd>Choosing a tree&#x27;s split.</dd><dt>Trap</dt><dd>Greedy splitting favours features with many possible cuts.</dd></dl></div><figure class="cx-fig" data-viz="gini-impurity"></figure></div></article>
+<article class="cx-card" id="random-forest"><div class="cx-in"><div class="cx-text"><h2>Bagging and random forests</h2><p>Many trees on resampled data, averaged.</p><dl><dt>Use</dt><dd>A strong default that needs little tuning.</dd><dt>Trap</dt><dd>Averaging cuts variance, not bias.</dd></dl></div><figure class="cx-fig" data-viz="random-forest"></figure></div></article>
+<article class="cx-card" id="gradient-boosting"><div class="cx-in"><div class="cx-text"><h2>Gradient boosting</h2><p>Add small trees one after another, each fixing what is left.</p><dl><dt>Use</dt><dd>Tabular data, usually the one to beat.</dd><dt>Trap</dt><dd>Too many rounds overfit; watch validation.</dd></dl></div><figure class="cx-fig" data-viz="gradient-boosting"></figure></div></article>
+<article class="cx-card" id="stacking"><div class="cx-in"><div class="cx-text"><h2>Stacking and ensembles</h2><p>A second model learns how to combine the first ones.</p><dl><dt>Use</dt><dd>Models that err differently.</dd><dt>Trap</dt><dd>Train the combiner on out-of-fold predictions or it leaks.</dd></dl></div><figure class="cx-fig" data-viz="stacking"></figure></div></article>
+<article class="cx-card" id="shap"><div class="cx-in"><div class="cx-text"><h2>SHAP values</h2><p>Each feature&#x27;s fair share of one prediction, averaged over all orders of adding features.</p><dl><dt>Use</dt><dd>Explaining a single decision.</dd><dt>Trap</dt><dd>It explains the model, not cause and effect.</dd></dl></div><figure class="cx-fig" data-viz="shap"></figure></div></article>
+<article class="cx-card" id="permutation-importance"><div class="cx-in"><div class="cx-text"><h2>Permutation importance</h2><p>Shuffle one feature and see how much the score drops.</p><dl><dt>Use</dt><dd>A model-agnostic global ranking.</dd><dt>Trap</dt><dd>Correlated features hide each other&#x27;s importance.</dd></dl></div><figure class="cx-fig" data-viz="permutation-importance"></figure></div></article>
+<article class="cx-card" id="target-encoding"><div class="cx-in"><div class="cx-text"><h2>Target encoding</h2><p>Replace a category with the average outcome of its rows.</p><dl><dt>Use</dt><dd>Many categories, such as postcodes.</dd><dt>Trap</dt><dd>Computing it with the row&#x27;s own label leaks the answer.</dd></dl></div><figure class="cx-fig" data-viz="target-encoding"></figure></div></article>
+<article class="cx-card" id="platt-scaling"><div class="cx-in"><div class="cx-text"><h2>Platt, isotonic and temperature scaling</h2><p>A small mapping from raw scores to honest probabilities.</p><dl><dt>Use</dt><dd>A good ranker with badly scaled probabilities.</dd><dt>Trap</dt><dd>Fit it on data the model never trained on.</dd></dl></div><figure class="cx-fig" data-viz="platt-scaling"></figure></div></article>
+</div>
+</div>
+</main>
+</body>
+</html>

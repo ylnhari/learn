@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM training and alignment — Learn</title>
+<meta name="description" content="From next-token prediction to following instructions. LLM training and alignment, each with a small worked visual.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../concepts.css">
+<script src="../../assets/site.js"></script>
+<script src="../viz.js"></script><script src="../scenes-eval.js"></script><script src="../scenes-ml.js"></script><script src="../scenes-systems.js"></script>
+</head>
+<body class="cx">
+<main class="site-container cx-main">
+<header class="cx-head"><h1>LLM training and alignment</h1><p>From next-token prediction to following instructions.</p></header>
+<nav aria-label="Concept families"><ul class="cx-fams"><li><a href="../ranking-metrics/">Ranking and recommendation metrics</a></li><li><a href="../classification-metrics/">Classification and calibration metrics</a></li><li><a href="../error-metrics/">Error metrics and regression losses</a></li><li><a href="../serving-metrics/">Serving, system and cost metrics</a></li><li><a href="../experiments/">Experiments, statistics and drift</a></li><li><a href="../vector-search/">Vector similarity and search</a></li><li><a href="../retrieval/">Text retrieval and ranking pipelines</a></li><li><a href="../training/">Losses, optimisation and learning to rank</a></li><li><a href="../classical-models/">Classical models and explanations</a></li><li><a href="../llm-training/" aria-current="page">LLM training and alignment</a></li><li><a href="../llm-evals/">Evaluating models and agents</a></li><li><a href="../inference/">Attention, caching and decoding</a></li><li><a href="../parallelism/">Parallelism and collectives</a></li><li><a href="../quantization/">Quantisation</a></li><li><a href="../systems/">Reliability, data and compiler algorithms</a></li></ul></nav>
+<div class="cx-layout">
+<nav class="cx-rail" aria-label="Terms on this page"><a href="#sft">Supervised fine-tuning (SFT)</a><a href="#rlhf">RLHF</a><a href="#ppo">PPO</a><a href="#dpo">DPO</a><a href="#grpo">GRPO</a><a href="#lora">LoRA and QLoRA</a><a href="#distillation">Distillation</a><a href="#mixed-precision">Mixed precision and loss scaling</a><a href="#gradient-checkpointing">Gradient (activation) checkpointing</a><a href="#gradient-clipping">Gradient clipping</a></nav>
+<div class="cx-grid">
+<article class="cx-card" id="sft"><div class="cx-in"><div class="cx-text"><h2>Supervised fine-tuning (SFT)</h2><p>Continue training on example prompts with good answers.</p><dl><dt>Use</dt><dd>Teaching format and instruction following.</dd><dt>Trap</dt><dd>It copies the examples, mistakes included.</dd></dl></div><figure class="cx-fig" data-viz="sft"></figure></div></article>
+<article class="cx-card" id="rlhf"><div class="cx-in"><div class="cx-text"><h2>RLHF</h2><p>People compare answers, a reward model learns the preference, the model optimises it.</p><dl><dt>Use</dt><dd>Qualities hard to show but easy to compare.</dd><dt>Trap</dt><dd>The model learns to please the reward model&#x27;s blind spots.</dd></dl></div><figure class="cx-fig" data-viz="rlhf"></figure></div></article>
+<article class="cx-card" id="ppo"><div class="cx-in"><div class="cx-text"><h2>PPO</h2><p>Policy gradient that stops rewarding a change once it moves too far from the old policy.</p><dl><dt>Use</dt><dd>The classic RLHF optimiser.</dd><dt>Trap</dt><dd>Needs a value model and careful tuning.</dd></dl></div><figure class="cx-fig" data-viz="ppo"></figure></div></article>
+<article class="cx-card" id="dpo"><div class="cx-in"><div class="cx-text"><h2>DPO</h2><p>Trains directly on preferred and rejected pairs, with no separate reward model.</p><dl><dt>Use</dt><dd>Preference tuning with less machinery.</dd><dt>Trap</dt><dd>Only as good as the fixed pairs collected.</dd></dl></div><figure class="cx-fig" data-viz="dpo"></figure></div></article>
+<article class="cx-card" id="grpo"><div class="cx-in"><div class="cx-text"><h2>GRPO</h2><p>Sample a group of answers and reward each against the group average.</p><dl><dt>Use</dt><dd>Verifiable tasks such as maths and code.</dd><dt>Trap</dt><dd>A reward that can be gamed will be.</dd></dl></div><figure class="cx-fig" data-viz="grpo"></figure></div></article>
+<article class="cx-card" id="lora"><div class="cx-in"><div class="cx-text"><h2>LoRA and QLoRA</h2><p>Freeze the weights and train two thin matrices added on top.</p><dl><dt>Use</dt><dd>Cheap fine-tuning and many task variants.</dd><dt>Trap</dt><dd>Very different tasks may need more rank than it has.</dd></dl></div><figure class="cx-fig" data-viz="lora"></figure></div></article>
+<article class="cx-card" id="distillation"><div class="cx-in"><div class="cx-text"><h2>Distillation</h2><p>Train a small model to copy a large model&#x27;s output probabilities.</p><dl><dt>Use</dt><dd>Cheaper serving at most of the quality.</dd><dt>Trap</dt><dd>The student inherits the teacher&#x27;s errors.</dd></dl></div><figure class="cx-fig" data-viz="distillation"></figure></div></article>
+<article class="cx-card" id="mixed-precision"><div class="cx-in"><div class="cx-text"><h2>Mixed precision and loss scaling</h2><p>Compute in a small format, keep sensitive values in a larger one.</p><dl><dt>Use</dt><dd>Faster, lighter training.</dd><dt>Trap</dt><dd>In FP16, tiny gradients round to zero without loss scaling.</dd></dl></div><figure class="cx-fig" data-viz="mixed-precision"></figure></div></article>
+<article class="cx-card" id="gradient-checkpointing"><div class="cx-in"><div class="cx-text"><h2>Gradient (activation) checkpointing</h2><p>Keep only some activations and recompute the rest on the way back.</p><dl><dt>Use</dt><dd>Training that does not fit in memory.</dd><dt>Trap</dt><dd>It trades extra compute for that memory.</dd></dl></div><figure class="cx-fig" data-viz="gradient-checkpointing"></figure></div></article>
+<article class="cx-card" id="gradient-clipping"><div class="cx-in"><div class="cx-text"><h2>Gradient clipping</h2><p>Shrink a gradient whose length exceeds a limit.</p><dl><dt>Use</dt><dd>Preventing loss spikes.</dd><dt>Trap</dt><dd>A limit set too low slows learning.</dd></dl></div><figure class="cx-fig" data-viz="gradient-clipping"></figure></div></article>
+</div>
+</div>
+</main>
+</body>
+</html>
