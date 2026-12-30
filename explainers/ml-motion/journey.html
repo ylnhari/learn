@@ -1752,6 +1752,9 @@
           if (p[2] < minWZ) minWZ = p[2]; if (p[2] > maxWZ) maxWZ = p[2];
         }
 
+        var kFill = (tk >= 120 && tk <= 123) ? 0.90 : 0.82;
+        var kTargetW = Math.min(view.w * kFill, limR - limL - 8);
+        var kTargetH = Math.min(stageH * kFill, limB - limT - 8);
         var tx = (minWX + maxWX) * 0.5, ty = (minWY + maxWY) * 0.5, tz = (minWZ + maxWZ) * 0.5;
         var dist = 10.5;
         for (var it = 0; it < 12; it++) {
@@ -1773,8 +1776,8 @@
             }
           }
           var bw = Math.max(20, sMaxX - sMinX), bh = Math.max(20, sMaxY - sMinY);
-          // Target 75% coverage in the tighter axis
-          var fitScale = Math.max(bw / Math.max(60, targetW), bh / Math.max(60, targetH));
+          // Target fill coverage in the tighter axis (slightly tighter for k-NN 120..123s mid-morph)
+          var fitScale = Math.max(bw / Math.max(60, kTargetW), bh / Math.max(60, kTargetH));
           // Also ensure every orb stays strictly inside [limL, limR] x [limT, limB] (>= 10px margin)
           var overL = oMinL < limL ? (view.cx - oMinL) / Math.max(1, view.cx - limL) : 0;
           var overR = oMaxR > limR ? (oMaxR - view.cx) / Math.max(1, limR - view.cx) : 0;
