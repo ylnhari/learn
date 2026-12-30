@@ -60,7 +60,7 @@ button.cx-cell { cursor: pointer; }
 .cx-cell.cx-b { background: color-mix(in srgb, var(--cx-b) 18%, var(--site-surface)); border-color: var(--cx-b); }
 .cx-cell.cx-w { background: color-mix(in srgb, var(--cx-w) 22%, var(--site-surface)); border-color: var(--cx-w); }
 .cx-cell.cx-m { color: var(--site-muted); }
-.cx-cell.cx-x { opacity: .4; border-style: dashed; }
+.cx-cell.cx-x { background: transparent; border-color: var(--site-line); border-style: dashed; color: var(--site-muted); }
 .cx-cell.cx-k { border: 3px solid var(--site-ink); font-weight: 700; }
 
 .cx-track, .cx-tl { position: relative; height: 18px; border-radius: 6px; background: var(--site-surface-2); overflow: hidden; }
@@ -72,7 +72,11 @@ button.cx-cell { cursor: pointer; }
 .cx-stack .cx-row { flex-wrap: wrap; row-gap: 2px; }
 .cx-stack .cx-lab { flex-basis: 100%; max-width: none; }
 .cx-tl i { position: absolute; top: 0; bottom: 0; box-sizing: border-box; border-right: 1px solid var(--site-surface); font: 600 11px/18px var(--site-f-mono); font-style: normal; text-align: center; overflow: hidden; white-space: nowrap; color: var(--site-on-accent); }
-.cx-now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--site-ink); }
+.cx-tl.cx-timed { height: 24px; }
+.cx-timed i { line-height: 24px !important; }
+.cx-now { position: absolute; height: 4px; width: 3px; margin-left: -1.5px; background: var(--site-ink); }
+.cx-now.cx-top { top: 0; }
+.cx-now.cx-end { bottom: 0; }
 .cx-track i.cx-a, .cx-tl i.cx-a { background: var(--site-accent); }
 .cx-track i.cx-g, .cx-tl i.cx-g { background: var(--cx-g); }
 .cx-track i.cx-b, .cx-tl i.cx-b { background: var(--cx-b); }
@@ -99,10 +103,11 @@ button.cx-cell { cursor: pointer; }
 @media (max-width: 900px) {
   /* A faded edge shows these rows scroll. */
   .cx-fams, .cx-rail { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); padding-right: 36px; }
+  .cx-fams.cx-scrolled, .cx-rail.cx-scrolled { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
   .cx-fams { display: flex; overflow-x: auto; margin-bottom: 8px; }
   .cx-fams a { white-space: nowrap; }
   .cx-layout { display: block; }
-  .cx-rail { display: flex; gap: 6px; overflow-x: auto; position: sticky; top: var(--site-bar-h, 44px); max-height: none; z-index: 20; margin: 0 0 12px; padding: 8px 0; background: var(--site-bg); }
+  .cx-rail { display: flex; gap: 6px; overflow-x: auto; position: sticky; top: var(--site-bar-h, 44px); max-height: none; z-index: 20; margin: 0 0 12px; padding: 8px 36px 8px 0; background: var(--site-bg); }
   .cx-rail a { flex: 0 0 auto; white-space: nowrap; background: var(--site-surface); border: 1px solid var(--site-line); border-radius: 999px; padding: 4px 10px; }
   .cx-card { padding: 13px; scroll-margin-top: calc(var(--site-bar-h, 44px) + 56px); }
 }

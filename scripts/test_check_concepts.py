@@ -71,6 +71,12 @@ class LinkerTest(unittest.TestCase):
         self.assertIsNotNone(check_concepts.link_error(base + "nope/#ndcg", self.tmp))
         self.assertIsNone(check_concepts.link_error(base + "ranking-metrics/#ndcg", self.tmp))
 
+    def test_no_alias_starts_or_ends_with_a_space(self):
+        for _slug, _title, _topic, _dek, items in check_concepts.build_concepts.FAMILIES:
+            for tid, _name, aliases, *_ in items:
+                for alias in aliases.split("||"):
+                    self.assertEqual(alias, alias.strip(), tid)
+
     def test_all_term_targets_exist(self):
         self.assertEqual(check_concepts.target_errors(), [])
 
@@ -168,6 +174,10 @@ class NumbersTest(unittest.TestCase):
                 got["ap_empty"] = await calc("average-precision")
                 got["precision"] = await calc("precision-at-k")
                 got["recall"] = await calc("recall-at-k")
+                await visit("classification-metrics")
+                got["f1"] = await page.inner_text("#f1-score .cx-stage")
+                await visit("classical-models")
+                got["poisson_ticks"] = await page.eval_on_selector_all("#poisson-regression svg text", "a => a.map(t => t.textContent)")
                 await visit("retrieval")
                 await page.click('#hybrid-search button:text-is("fused")')
                 got["fused"] = await page.inner_text("#hybrid-search .cx-stage")
@@ -207,6 +217,17 @@ class NumbersTest(unittest.TestCase):
 
     def test_precision_and_recall_start_with_different_answers(self):
         self.assertNotEqual(self.got["precision"].split("=")[-1], self.got["recall"].split("=")[-1])
+
+    def test_f1_and_plain_mean_print_differently_at_the_default(self):
+        printed = re.findall(r"0\.\d+", self.got["f1"])
+        self.assertEqual(len(printed), 4, self.got["f1"])
+        self.assertNotEqual(printed[2], printed[3])
+
+    def test_count_axis_is_labelled_in_whole_numbers(self):
+        ticks = [t for t in self.got["poisson_ticks"] if t]
+        self.assertIn("15", ticks)
+        self.assertNotIn("-0.5", ticks)
+        self.assertNotIn("15.5", ticks)
 
     def test_fused_results_show_where_each_came_from(self):
         self.assertRegex(self.got["fused"], r"keyword #\d")

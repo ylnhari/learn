@@ -41,9 +41,12 @@
         body.appendChild(b);
       });
       if (row.now != null) {
-        var n = el('b', 'cx-now');
-        n.style.left = (row.now / row.T * 100) + '%';
-        body.appendChild(n);
+        body.classList.add('cx-timed');
+        ['cx-top', 'cx-end'].forEach(function (edge) {
+          var n = el('b', 'cx-now ' + edge);
+          n.style.left = (row.now / row.T * 100) + '%';
+          body.appendChild(n);
+        });
       }
     } else {
       body.classList.add('cx-cells');
@@ -81,8 +84,9 @@
     var cramped = [].some.call(stage.querySelectorAll('.cx-cells'), function (b) {
       var n = b.children.length;
       if (n < 2) return false;
+      if (b.classList.contains('cx-nw') && b.firstChild.textContent.length > 1 && b.clientWidth / n < 36) return true;
       var most = Math.max.apply(null, [].map.call(b.children, function (c) { return c.textContent.length; }));
-      return n * (most * 7.3 + 15) > b.clientWidth;
+      return n * (most * 8 + 18) > b.clientWidth;
     });
     if (long || cramped) stage.classList.add('cx-stack');
   }
@@ -98,7 +102,7 @@
       maxN = Math.max(maxN, b.children.length);
       [].forEach.call(b.children, function (c) { maxLen = Math.max(maxLen, len(c)); });
     });
-    var fit = Math.max(1, Math.floor((width + 3) / (maxLen * 7.3 + 15)));
+    var fit = Math.max(1, Math.floor((width + 3) / (maxLen * 8 + 18)));
     var cols = Math.min(maxN, fit);
     if (cols < maxN) while (cols > 1 && maxN % cols) cols--;
     bodies.forEach(function (b) {
@@ -146,7 +150,8 @@
   function drawPlot(host, p) {
     var avail = Math.max(240, host.clientWidth || 320);
     var H = p.h || 210;
-    var L = p.bare ? 8 : 40, R = 12, T = 14, B = p.bare ? 10 : 34;
+    var L = p.bare ? 8 : 40, R = 12, T = p.yl && !p.bare ? 24 : 14, B = p.bare ? 10 : 34;
+    var tx = p.xt || p.x, ty = p.y;
     var W = avail;
     if (p.eq) {
       var dx = p.x[1] - p.x[0], dy = p.y[1] - p.y[0];
@@ -174,12 +179,12 @@
     var fmt = function (v) { return Math.abs(v) >= 1000 ? (v / 1000) + 'k' : String(+v.toFixed(2)); };
     if (!p.bare) {
       sv('path', { d: 'M' + L + ' ' + T + 'V' + (H - B) + 'H' + (W - R), 'class': 'cx-axis' }, svg);
-      txt(L - 5, H - B + 4, fmt(p.y[0]), 'end');
-      txt(L - 5, T + 6, fmt(p.y[1]), 'end');
-      txt(L, H - B + 15, fmt(p.x[0]));
-      txt(W - R, H - B + 15, fmt(p.x[1]), 'end');
+      txt(L - 5, Y(ty[0]) + 4, fmt(ty[0]), 'end');
+      txt(L - 5, Y(ty[1]) + 4, fmt(ty[1]), 'end');
+      txt(X(tx[0]), H - B + 15, fmt(tx[0]), p.xt ? 'middle' : 'start');
+      txt(X(tx[1]), H - B + 15, fmt(tx[1]), p.xt ? 'middle' : 'end');
       if (p.xl) txt((L + W - R) / 2, H - 5, p.xl, 'middle');
-      if (p.yl) txt(L + 6, T + 6, p.yl);
+      if (p.yl) txt(4, 11, p.yl);
     }
     (p.rects || []).forEach(function (r) {
       sv('rect', { x: X(r[0]), y: Y(r[1] + r[3]), width: Math.max(0, X(r[0] + r[2]) - X(r[0])), height: Math.max(0, Y(r[1]) - Y(r[1] + r[3])), 'class': 'cx-r cx-s-' + (r[4] || 'a') }, svg);
@@ -267,6 +272,7 @@
       var key = c[0];
       if (Array.isArray(c[2])) {
         state[key] = c[3] != null ? c[3] : c[2][0];
+        if (c[2].length < 2) return;
         var seg = el('span', 'cx-seg');
         seg.setAttribute('role', 'group');
         seg.setAttribute('aria-label', c[1]);
@@ -359,6 +365,11 @@
   document.addEventListener('DOMContentLoaded', function () {
     window.CX.mountAll();
     var fams = document.querySelector('.cx-fams'), on = fams && fams.querySelector('[aria-current="page"]');
+    [].forEach.call(document.querySelectorAll('.cx-fams, .cx-rail'), function (list) {
+      var mark = function () { list.classList.toggle('cx-scrolled', list.scrollLeft > 0); };
+      list.addEventListener('scroll', mark, { passive: true });
+      requestAnimationFrame(mark);
+    });
     if (on) fams.scrollLeft += on.getBoundingClientRect().left - fams.getBoundingClientRect().left - (fams.clientWidth - on.offsetWidth) / 2;
     if (location.hash.length > 1) {
       var t = document.getElementById(location.hash.slice(1));

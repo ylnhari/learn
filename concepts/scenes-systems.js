@@ -310,7 +310,7 @@
   def('rate-limiting', { c: [['b', 'bucket size', 1, 8, 1, 4], NOW(12, 12)], play: 't', f: function (s) {
     var req = [1, 1, 1, 1, 1, 0, 0, 0, 3, 0, 0, 1], tok = s.b, row = [];
     req.forEach(function (n, t) { if (t) tok = Math.min(s.b, tok + 0.5); var ok = 0; while (ok < n && tok >= 1) { tok--; ok++; } if (t < s.t) row.push([ok + '/' + n, n === 0 ? 'm' : ok === n ? 'g' : 'b']); });
-    return { rows: [{ l: 'allowed / asked', nw: true, c: row }], calc: ['refill 0.5 tokens per tick, cap ' + s.b, 'each request spends 1, else it is rejected'] };
+    return { rows: [{ l: 'allowed / asked', c: row }], calc: ['refill 0.5 tokens per tick, cap ' + s.b, 'each request spends 1, else it is rejected'] };
   } });
   stepper('circuit-breaker', [['closed', 'g', 'calls pass; failures 0'], ['closed', 'g', 'calls pass; failures 3 of 3'], ['open', 'b', 'calls fail instantly; wait 30 s'], ['half-open', 'w', 'one probe call'], ['closed', 'g', 'probe succeeded: traffic resumes']].map(function (x) {
     return { rows: [{ l: 'caller', c: [['request', 'a']] }, { l: 'breaker', c: [[x[0], x[1]]] }, { l: 'dependency', c: [[x[0] === 'open' ? 'not called' : 'called', 'm']] }], calc: [x[2]] };
@@ -334,7 +334,7 @@
   }));
   def('checkpointing', { c: [['e', 'save every', 1, 5, 1, 3], ['c', 'crash at step', 2, 12, 1, 8]], f: function (s) {
     var last = Math.floor((s.c - 1) / s.e) * s.e;
-    return { rows: [{ l: 'steps', nw: true, c: R(12).map(function (i) { var n = i + 1; return [n % s.e === 0 ? n + ' ●' : String(n), n === s.c ? 'b' : n <= last ? 'g' : n < s.c ? 'w' : 'm']; }) }], calc: ['resume from step ' + last, 'finished steps to redo: ' + (s.c - 1 - last)] };
+    return { rows: [{ l: 'steps', c: R(12).map(function (i) { var n = i + 1; return [n % s.e === 0 ? n + ' ●' : String(n), n === s.c ? 'b' : n <= last ? 'g' : n < s.c ? 'w' : 'm']; }) }], calc: ['resume from step ' + last, 'finished steps to redo: ' + (s.c - 1 - last)] };
   } });
   def('exactly-once', { c: [['m', 'guarantee', ['at-most-once', 'at-least-once', 'at-least-once + dedupe'], 'at-least-once']], f: function (s) {
     var once = s.m === 'at-most-once', dd = s.m.indexOf('dedupe') >= 0;

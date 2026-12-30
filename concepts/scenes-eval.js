@@ -108,9 +108,10 @@
   thr('precision', { TP: 'k', FN: 'x', TN: 'x' }, function (c, p) { return ['TP / (TP + FP)', p == null ? 'nothing flagged: undefined' : '= ' + c.tp + ' / (' + c.tp + ' + ' + c.fp + ') = ' + f(p)]; });
   thr('recall', { TP: 'k', FP: 'x', TN: 'x' }, function (c, p, r) { return ['TP / (TP + FN) = ' + c.tp + ' / (' + c.tp + ' + ' + c.fn + ') = ' + f(r)]; });
   def('f1-score', { c: [TH], f: function (s) {
+    var f3 = function (x) { return f(x, 3); };
     var c = at(s.th), p = c.tp + c.fp ? c.tp / (c.tp + c.fp) : 0, r = c.tp / (c.tp + c.fn), v = p + r ? 2 * p * r / (p + r) : 0;
-    return { rows: [{ l: 'precision', bar: p, v: f(p) }, { l: 'recall', bar: r, v: f(r), cls: 'g' }, { l: 'F1', bar: v, v: f(v), cls: 'w' }, { l: 'plain mean', bar: (p + r) / 2, v: f((p + r) / 2), cls: 'm' }],
-      calc: ['F1 = 2PR / (P + R) = 2 × ' + f(p) + ' × ' + f(r) + ' / (' + f(p) + ' + ' + f(r) + ') = ' + f(v), 'it sits closer to the weaker of the two'] };
+    return { rows: [{ l: 'precision', bar: p, v: f3(p) }, { l: 'recall', bar: r, v: f3(r), cls: 'g' }, { l: 'F1', bar: v, v: f3(v), cls: 'w' }, { l: 'plain mean', bar: (p + r) / 2, v: f3((p + r) / 2), cls: 'm' }],
+      calc: ['F1 = 2PR / (P + R) = 2 × ' + f3(p) + ' × ' + f3(r) + ' / (' + f3(p) + ' + ' + f3(r) + ') = ' + f3(v), 'it sits closer to the weaker of the two'] };
   } });
 
   function points(kind) {

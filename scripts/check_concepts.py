@@ -5,7 +5,7 @@
 2. Every concept target (family page + anchor) exists.
 3. In a rendered browser, every section that mentions a term links to it, and
    every link into concepts/ resolves.
-4. Concept pages lay out cleanly at phone to 2560px: even cards and cells, round
+4. Concept pages lay out cleanly from 375px to 2560px, light and dark: even cards and cells, round
    plots, labels clear of the drawing, visible bars and no two figures alike.
 
 Needs Playwright (Chromium). Run from the repo root:
@@ -97,10 +97,11 @@ AUDIT_JS = r"""
 """
 
 
-LAYOUT_WIDTHS = (390, 1280, 1440, 1920, 2560)
+LAYOUT_WIDTHS = (375, 390, 1280, 1440, 1920, 2560)
+DARK_WIDTHS = (390, 1440)
 
 LAYOUT_JS = r"""
-() => {
+async () => {
   const out = [];
   const box = e => e.getBoundingClientRect();
   const cards = [...document.querySelectorAll('.cx-card')];
@@ -120,6 +121,35 @@ LAYOUT_JS = r"""
     if (/NaN|Infinity|\/ 0(?![.\d])/.test(fig.textContent)) say('NaN, Infinity or division by zero shown');
     const shape = stage.innerHTML.replace(/ (width|height|viewBox|data-[a-z]+|style)="[^"]*"/g, '');
     if (seen.has(shape)) say('same visual as ' + seen.get(shape)); else seen.set(shape, id);
+    for (const seg of fig.querySelectorAll('.cx-seg'))
+      if (seg.children.length < 2) say('a switch with only one choice');
+    for (const now of fig.querySelectorAll('.cx-now')) {
+      const n = box(now);
+      for (const part of now.parentNode.querySelectorAll('i')) {
+        if (!part.textContent) continue;
+        const r = document.createRange(); r.selectNodeContents(part);
+        const t = r.getBoundingClientRect();
+        if (n.left < t.right && t.left < n.right && n.top < t.bottom - 0.5 && t.top < n.bottom - 0.5) say('time marker crosses the label ' + part.textContent);
+      }
+    }
+    for (const cell of fig.querySelectorAll('.cx-cell')) {
+      const len = cell.textContent.length;
+      if (cell.scrollWidth > cell.clientWidth + 1) say('cell text overflows: ' + cell.textContent);
+      if (len > 1 && box(cell).width < 32) say('cell narrower than 32px: ' + cell.textContent);
+      if (len > 1 && len <= 5) {
+        const r = document.createRange(); r.selectNodeContents(cell);
+        if (new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1) say('short cell text wraps: ' + cell.textContent);
+      }
+    }
+    for (const cell of fig.querySelectorAll('.cx-cell.cx-x')) {
+      const rgb = c => { const v = c.match(/[\d.]+/g).map(Number); return c.startsWith('color(') ? v.slice(0, 3).map(x => x * 255).concat(v.slice(3)) : v; };
+      const lum = c => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => { const x = c[i] / 255; return sum + k * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); }, 0);
+      const style = getComputedStyle(cell), under = rgb(getComputedStyle(card).backgroundColor), ink = rgb(style.color);
+      const alpha = Number(style.opacity) * (ink.length > 3 ? ink[3] : 1);
+      const seen = [0, 1, 2].map(i => ink[i] * alpha + under[i] * (1 - alpha));
+      const [hi, lo] = [lum(seen), lum(under)].sort((a, b) => b - a);
+      if ((hi + 0.05) / (lo + 0.05) < 4.5) say('faded cell is hard to read: ' + cell.textContent);
+    }
     for (const body of fig.querySelectorAll('.cx-cells')) {
       const cells = [...body.children].filter(c => !c.style.gridColumn);
       if (cells.length > 1) {
@@ -143,7 +173,7 @@ LAYOUT_JS = r"""
       if (wrapped && texts.includes('\u2192')) say('a row with arrows is stacked, so the arrows point the wrong way');
       if (wrapped && texts.length <= 4 && texts.every(t => t.length <= 6)) say('a short row of ' + texts.length + ' wraps');
     }
-    const odd = fig.textContent.match(/(?<![\d.,])1 (tokens|steps|requests|tries|users|layers|keys)/);
+    const odd = fig.textContent.match(/(?<![\d.,])1 (tokens|steps|requests|tries|users|layers|keys|words|chunks|cells|points)/);
     if (odd) say('plural after one: ' + odd[0]);
     const lines = new Map();
     for (const b of rows) {
@@ -180,7 +210,7 @@ LAYOUT_JS = r"""
       const solid = e => !e.classList.contains('cx-gh');
       const dots = [...svg.querySelectorAll('circle')].filter(solid);
       const strokes = [...svg.querySelectorAll('line, path.cx-line')].filter(solid);
-      const texts = [...svg.querySelectorAll('text.cx-lbl')];
+      const texts = [...svg.querySelectorAll('text')];
       for (const label of texts) {
         const g = label.getBBox();
         const x0 = g.x + 1, x1 = g.x + g.width - 1, y0 = g.y + 2, y1 = g.y + g.height - 2;
@@ -202,6 +232,13 @@ LAYOUT_JS = r"""
   }
   for (const list of document.querySelectorAll('.cx-fams, .cx-rail')) {
     if (list.scrollWidth <= list.clientWidth + 1) continue;
+    if (parseFloat(getComputedStyle(list).paddingRight) < 36) out.push('the faded edge of a scrolling row covers its last item');
+    const was = list.scrollLeft;
+    const frame = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    list.scrollLeft = 40; list.dispatchEvent(new Event('scroll')); await frame();
+    const moved = getComputedStyle(list);
+    if (!/^linear-gradient\(to right, rgba\(0, 0, 0, 0\)/.test(moved.maskImage || moved.webkitMaskImage)) out.push('a scrolled row has no cue on its left edge');
+    list.scrollLeft = was; list.dispatchEvent(new Event('scroll')); await frame();
     const style = getComputedStyle(list);
     if ((style.maskImage || style.webkitMaskImage || 'none') === 'none') out.push('a row scrolls sideways with no visible cue');
     const on = list.querySelector('[aria-current="page"]');
@@ -220,13 +257,13 @@ async def layout_audit(slugs: list[str], root: Path = ROOT, widths=LAYOUT_WIDTHS
         browser = await p.chromium.launch()
         sem = asyncio.Semaphore(jobs)
 
-        async def one(slug: str, width: int) -> None:
+        async def one(slug: str, width: int, scheme: str) -> None:
             async with sem:
-                context = await new_context(browser, root, width)
+                context = await new_context(browser, root, width, scheme)
                 page = await context.new_page()
                 crashes: list[str] = []
                 page.on("pageerror", lambda exc: crashes.append(str(exc)))
-                where = f"concepts/{slug}/ at {width}px"
+                where = f"concepts/{slug}/ at {width}px {scheme}"
                 try:
                     await page.goto(f"{check_pages.FAKE_ORIGIN}/concepts/{slug}/index.html", timeout=90000)
                     await page.wait_for_timeout(700)
@@ -237,14 +274,15 @@ async def layout_audit(slugs: list[str], root: Path = ROOT, widths=LAYOUT_WIDTHS
                 finally:
                     await context.close()
 
-        await asyncio.gather(*(one(s, w) for s in slugs for w in widths))
+        views = [(w, "light") for w in widths] + [(w, "dark") for w in DARK_WIDTHS]
+        await asyncio.gather(*(one(s, w, c) for s in slugs for w, c in views))
         await browser.close()
     return sorted(errors)
 
 
-async def new_context(browser, root: Path, width: int = 1440):
+async def new_context(browser, root: Path, width: int = 1440, scheme: str = "light"):
     """A browser context that serves the repo from disk and blocks everything else."""
-    context = await browser.new_context(viewport={"width": width, "height": 900}, reduced_motion="reduce")
+    context = await browser.new_context(viewport={"width": width, "height": 900}, color_scheme=scheme, reduced_motion="reduce")
 
     async def serve(route):
         url = urlsplit(route.request.url)

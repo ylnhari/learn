@@ -559,7 +559,7 @@ FAMILIES = [
     ]),
     ("systems", "Reliability, data and compiler algorithms", "gpus-systems",
      "Keeping it up, correct and fast.", [
-        ("lru", "LRU eviction", r"=\bLRU\b|| least[- ]recently[- ]used",
+        ("lru", "LRU eviction", r"=\bLRU\b||least[- ]recently[- ]used",
          "When full, drop what has gone unused longest.", "Caches with recency patterns.",
          "One big scan flushes everything useful."),
         ("ttl", "Time to live (TTL)", r"=\bTTLs?\b||time[- ]to[- ]live",

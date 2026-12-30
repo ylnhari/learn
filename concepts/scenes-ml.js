@@ -208,7 +208,7 @@
     var t = 'Refunds are allowed within 30 days . Opened software is excluded . Keep the receipt .'.split(' ').filter(function (w) { return w !== '.'; });
     var out = [];
     for (var i = 0; i < t.length; i += s.s - s.o) { out.push(t.slice(i, i + s.s)); if (i + s.s >= t.length) break; }
-    return { rows: out.map(function (c, i) { return { l: 'chunk ' + (i + 1), c: c.map(function (w, j) { return [w, i && j < s.o ? 'w' : 'a']; }) }; }), calc: [out.length + ' chunks, ' + s.o + ' words repeated between neighbours'] };
+    return { rows: out.map(function (c, i) { return { l: 'chunk ' + (i + 1), c: c.map(function (w, j) { return [w, i && j < s.o ? 'w' : 'a']; }) }; }), calc: [out.length + ' chunks, ' + s.o + (s.o === 1 ? ' word' : ' words') + ' repeated between neighbours'] };
   } });
   def('filtered-search', { c: [['m', 'filter', ['after search', 'before search'], 'after search']], f: function (s) {
     var d = [['HR 0.95', 0], ['HR 0.93', 0], ['Sales 0.90', 1], ['HR 0.88', 0], ['Sales 0.80', 1], ['Sales 0.75', 1]];
@@ -317,7 +317,7 @@
   } });
   def('poisson-regression', { c: [['x', 'temperature index x', 0, 5, 0.5, 2]], f: function (s) {
     var lam = Math.exp(0.2 + 0.4 * s.x), fact = 1, pts = R(16).map(function (k) { if (k) fact *= k; return Math.exp(-lam) * Math.pow(lam, k) / fact; });
-    return { plot: { x: [-0.5, 15.5], y: [0, 0.4], xl: 'count', yl: 'chance', rects: pts.map(function (p, k) { return [k - 0.4, 0, 0.8, Math.min(0.4, p), 'a']; }) }, calc: ['expected count = e^(0.2 + 0.4x) = ' + f(lam), 'variance equals the mean in Poisson'] };
+    return { plot: { x: [-0.5, 15.5], xt: [0, 15], y: [0, 0.4], xl: 'count', yl: 'chance', rects: pts.map(function (p, k) { return [k - 0.4, 0, 0.8, Math.min(0.4, p), 'a']; }) }, calc: ['expected count = e^(0.2 + 0.4x) = ' + f(lam), 'variance equals the mean in Poisson'] };
   } });
   var TREE = [[2, 0], [3, 0], [4, 0], [5, 1], [6, 0], [7, 1], [8, 1], [9, 1]];
   var gini = function (a) { if (!a.length) return 0; var p = mean(a.map(function (r) { return r[1]; })); return 1 - p * p - (1 - p) * (1 - p); };

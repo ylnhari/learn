@@ -164,7 +164,7 @@ window.LEARN_TERMS=/*terms*/{"scopes":{"stream": "^(explainers/streaming|system-
 ["awq", "quantization", "AWQ", ["=\\bAWQ\\b"]],
 ["turboquant", "quantization", "TurboQuant", ["TurboQuant"]],
 ["bitnet", "quantization", "BitNet (1.58-bit)", ["=\\bBitNet\\b"]],
-["lru", "systems", "LRU eviction", ["=\\bLRU\\b", " least[- ]recently[- ]used"]],
+["lru", "systems", "LRU eviction", ["=\\bLRU\\b", "least[- ]recently[- ]used"]],
 ["ttl", "systems", "Time to live (TTL)", ["=\\bTTLs?\\b", "time[- ]to[- ]live"]],
 ["rate-limiting", "systems", "Rate limiting (token bucket)", ["token[- ]bucket", "rate[- ]limit(?:s|ed|er|ers|ing)?@@serve"]],
 ["circuit-breaker", "systems", "Circuit breaker", ["circuit[- ]break(?:er|ers|ing)"]],
