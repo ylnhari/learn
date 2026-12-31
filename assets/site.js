@@ -184,7 +184,8 @@
       ['tools', 'Tools'],
       ['blog', 'Blog'],
       ['concepts', 'Concepts'],
-      ['interview', 'Interview']
+      ['interview', 'Interview'],
+      ['sites', 'Sites']
     ];
 
     var bar = document.createElement('header');
