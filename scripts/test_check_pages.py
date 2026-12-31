@@ -1039,6 +1039,557 @@ class DsLayoutRulesTests(unittest.TestCase):
             good = run_checker(root, "--pages", "r23_good.html", "--widths", "1440")
             self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
 
+    def test_r9_and_r14_run_on_non_ds_pages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            sample = (
+                "This paragraph is intentionally long enough to wrap onto multiple lines "
+                "across a wide desktop viewport so we can verify that non-ds pages are "
+                "checked by the same full-width desktop layout rules as system-design pages."
+            )
+            (root / "plain_r9_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>Plain R9 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                f"<body><main><p id='plain-narrow' style='max-width:45ch;'>{sample}</p></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad9 = run_checker(root, "--pages", "plain_r9_bad.html", "--widths", "1440")
+            self.assertEqual(bad9.returncode, 1, bad9.stdout + "\n" + bad9.stderr)
+            self.assertIn("plain_r9_bad.html|R9|p#plain-narrow", bad9.stderr)
+
+            (root / "plain_r9_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>Plain R9 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                f"<body><main><p id='plain-wide'>{sample}</p></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good9 = run_checker(root, "--pages", "plain_r9_good.html", "--widths", "1440")
+            self.assertEqual(good9.returncode, 0, good9.stdout + "\n" + good9.stderr)
+
+            (root / "plain_r14_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>Plain R14 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                f"<body><main><p id='plain-cols' style='column-count:2;'>{sample}</p></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad14 = run_checker(root, "--pages", "plain_r14_bad.html", "--widths", "1440")
+            self.assertEqual(bad14.returncode, 1, bad14.stdout + "\n" + bad14.stderr)
+            self.assertIn("plain_r14_bad.html|R14|p#plain-cols", bad14.stderr)
+
+            (root / "plain_r14_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>Plain R14 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                f"<body><main><p id='plain-single'>{sample}</p></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good14 = run_checker(root, "--pages", "plain_r14_good.html", "--widths", "1440")
+            self.assertEqual(good14.returncode, 0, good14.stdout + "\n" + good14.stderr)
+
+    def test_r25_narrow_text_beside_sibling_and_narrow_chart_fail_and_good_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            long_text = (
+                "This paragraph sits inside a wide track next to a sidebar or card sibling "
+                "and is artificially capped to a narrow column, leaving a wide blank strip "
+                "inside its own grid cell instead of filling the available space."
+            )
+            (root / "r25_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R25 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div style='display:grid;grid-template-columns:1fr 220px;gap:24px;'>"
+                f"<p id='r25-sib' style='max-width:38ch;margin:0;'>{long_text}</p>"
+                "<aside style='background:#eee;padding:12px;'>Sibling</aside>"
+                "</div>"
+                "<div style='width:100%;margin-top:20px;'>"
+                "<div id='r25-chart' class='chart' style='width:420px;height:180px;background:#eee;'>Chart</div>"
+                "</div>"
+                "</main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r25_bad.html", "--widths", "1440,1920")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r25_bad.html|R25|p#r25-sib", bad.stderr)
+            self.assertIn("r25_bad.html|R25|div#r25-chart", bad.stderr)
+
+            (root / "r25_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R25 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div style='display:grid;grid-template-columns:1fr 220px;gap:24px;'>"
+                f"<p id='r25-ok' style='margin:0;'>{long_text}</p>"
+                "<aside style='background:#eee;padding:12px;'>Sibling</aside>"
+                "</div>"
+                "<div style='width:100%;margin-top:20px;'>"
+                "<div id='r25-chart-ok' class='chart' style='width:100%;height:180px;background:#eee;'>Chart</div>"
+                "</div>"
+                "</main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r25_good.html", "--widths", "1440,1920")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r26_section_description_wrapping_with_room_fails_and_good_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            desc = "How LLMs run in production: KV cache, batching, disaggregation, and routing."
+            (root / "r26_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R26 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div class='cat-head' style='display:flex;flex-wrap:wrap;gap:4px 14px;width:1200px;'>"
+                "<h3 class='cat-title' style='margin:0;'>Inference &amp; Serving</h3>"
+                f"<p id='r26-desc' class='cat-desc' style='margin:0;max-width:280px;'>{desc}</p>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r26_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r26_bad.html|R26|p#r26-desc", bad.stderr)
+
+            (root / "r26_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R26 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div class='cat-head' style='display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;width:1200px;'>"
+                "<h3 class='cat-title' style='margin:0;flex:0 0 auto;'>Inference &amp; Serving</h3>"
+                f"<p id='r26-desc-ok' class='cat-desc' style='margin:0;flex:1 1 auto;min-width:0;max-width:none;'>{desc}</p>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r26_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r27_home_map_share_and_fit_fails_and_good_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r27_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R27 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='hero-atlas' style='display:grid;grid-template-columns:1fr 1fr;gap:16px;width:1200px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='height:400px;'>"
+                "<button id='kmap-mode-3d'>3D</button><button id='kmap-mode-2d'>2D</button>"
+                "</div></section>"
+                "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr 1fr;gap:8px;'>"
+                "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
+                "<script>window.__kmapMetrics={mode:'3d',fillW:0.32,fillH:0.28,clippedNodes:1,clippedPills:0};</script>"
+                "</main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r27_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r27_bad.html|R27|", bad.stderr)
+
+            (root / "r27_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R27 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='height:400px;'>"
+                "<button id='kmap-mode-3d'>3D</button><button id='kmap-mode-2d'>2D</button>"
+                "</div></section>"
+                "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
+                "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
+                "<script>"
+                "window.__kmapMetrics={mode:'3d',fillW:0.78,fillH:0.76,clippedNodes:0,clippedPills:0};"
+                "document.getElementById('kmap-mode-2d').onclick=()=>{window.__kmapMetrics={mode:'2d',fillW:0.82,fillH:0.78,clippedNodes:0,clippedPills:0};};"
+                "document.getElementById('kmap-mode-3d').onclick=()=>{window.__kmapMetrics={mode:'3d',fillW:0.78,fillH:0.76,clippedNodes:0,clippedPills:0};};"
+                "</script>"
+                "</main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r27_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r28_rail_collapse_control_and_widening_fails_and_good_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r28_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><div class='wrap' style='display:grid;grid-template-columns:208px 1fr;gap:24px;'>"
+                "<nav class='rail' style='min-height:200px;background:#eee;'>Links</nav>"
+                "<main>Main content without collapse button</main>"
+                "</div></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r28_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r28_bad.html|R28|", bad.stderr)
+
+            (root / "r28_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "</style></head>"
+                "<body><header class='site-bar'><button type='button' class='site-rail-toggle' "
+                "aria-controls='r28-rail' aria-expanded='true'>Hide</button></header>"
+                "<div class='wrap'>"
+                "<nav id='r28-rail' class='rail' style='min-height:200px;background:#eee;'>Links</nav>"
+                "<main>Main content widens when collapsed</main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-toggle');"
+                "let c=false;"
+                "btn.onclick=()=>{c=!c;btn.setAttribute('aria-expanded',String(!c));"
+                "document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "if(!c)document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}};"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r28_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r28_detects_shell_rail_and_generic_left_sidebar(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r28_shell_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 shell bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><div class='shell' style='display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;'>"
+                "<aside class='rail' id='rail' style='min-height:240px;background:#eee;'>Course rail</aside>"
+                "<main class='book'>Course content without collapse button</main>"
+                "</div></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_shell = run_checker(root, "--pages", "r28_shell_bad.html", "--widths", "1440")
+            self.assertEqual(bad_shell.returncode, 1, bad_shell.stdout + "\n" + bad_shell.stderr)
+            self.assertIn("r28_shell_bad.html|R28|", bad_shell.stderr)
+
+            (root / "r28_generic_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 generic bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><div style='display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;'>"
+                "<aside class='sidebar' style='min-height:240px;background:#eee;'>Sidebar</aside>"
+                "<main>Content beside an unrecognized left sidebar</main>"
+                "</div></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_gen = run_checker(root, "--pages", "r28_generic_bad.html", "--widths", "1440")
+            self.assertEqual(bad_gen.returncode, 1, bad_gen.stdout + "\n" + bad_gen.stderr)
+            self.assertIn("r28_generic_bad.html|R28|", bad_gen.stderr)
+
+    def test_r9_block_segments_measure_lines_and_card_is_not_skipped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            long_text = (
+                "This sentence is intentionally long enough to wrap onto multiple visual lines "
+                "inside an artificially narrow column so the segment line-fill check catches it."
+            )
+            (root / "r9_structured_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R9 structured good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div class='note' style='width:100%;'>"
+                "<strong style='display:block;'>Heading</strong>"
+                "Short single-line note body."
+                "</div>"
+                "<ul style='width:100%;list-style:none;padding:0;'>"
+                "<li><a href='#a'><strong style='display:block;'>Source Title</strong></a>Short one-line description.</li>"
+                "</ul></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good_struct = run_checker(root, "--pages", "r9_structured_good.html", "--widths", "1440")
+            self.assertEqual(good_struct.returncode, 0, good_struct.stdout + "\n" + good_struct.stderr)
+
+            (root / "r9_block_child_narrow_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R9 block child narrow bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='outer-note' class='note' style='width:100%;'>"
+                "<strong style='display:block;'>Heading</strong>"
+                f"<p id='inner-narrow' style='max-width:45ch;margin:0;'>{long_text}</p>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_inner = run_checker(root, "--pages", "r9_block_child_narrow_bad.html", "--widths", "1440")
+            self.assertEqual(bad_inner.returncode, 1, bad_inner.stdout + "\n" + bad_inner.stderr)
+            self.assertIn("r9_block_child_narrow_bad.html|R9|", bad_inner.stderr)
+
+            (root / "r9_structured_capped_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R9 structured capped bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='capped-note' class='note' style='max-width:50ch;'>"
+                "<strong style='display:block;'>Heading</strong>"
+                "Short note line inside an artificially capped callout box."
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_capped = run_checker(root, "--pages", "r9_structured_capped_bad.html", "--widths", "1440")
+            self.assertEqual(bad_capped.returncode, 1, bad_capped.stdout + "\n" + bad_capped.stderr)
+            self.assertIn("r9_structured_capped_bad.html|R9|div#capped-note", bad_capped.stderr)
+
+            (root / "r9_card_not_skipped_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R9 card bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main><div class='card' style='width:100%;'>"
+                f"<p id='card-narrow' style='max-width:45ch;margin:0;'>{long_text}</p>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_card = run_checker(root, "--pages", "r9_card_not_skipped_bad.html", "--widths", "1440")
+            self.assertEqual(bad_card.returncode, 1, bad_card.stdout + "\n" + bad_card.stderr)
+            self.assertIn("r9_card_not_skipped_bad.html|R9|p#card-narrow", bad_card.stderr)
+
+    def test_r25_explicit_br_full_width_slot_passes_and_capped_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r25_br_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R25 br good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div style='display:grid;grid-template-columns:1fr 300px;gap:24px;'>"
+                "<p style='margin:0;'>First short poetic line.<br>Second short poetic line.</p>"
+                "<aside style='background:#eee;padding:12px;'>Art</aside>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r25_br_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+            (root / "r25_br_capped_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R25 br capped bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div style='display:grid;grid-template-columns:1fr 300px;gap:24px;'>"
+                "<p id='br-narrow' style='margin:0;max-width:34ch;'>First short poetic line.<br>Second short poetic line.</p>"
+                "<aside style='background:#eee;padding:12px;'>Art</aside>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r25_br_capped_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r25_br_capped_bad.html|R25|p#br-narrow", bad.stderr)
+
+    def test_r11_named_grid_template_areas_hero_passes_while_orphan_grids_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r11_areas_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R11 areas good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div style='display:grid;grid-template-columns:1fr 320px;"
+                "grid-template-areas:\"eye eye\" \"title search\" \"dek search\";gap:12px;'>"
+                "<span style='grid-area:eye;'>Eyebrow</span>"
+                "<h1 style='grid-area:title;margin:0;'>Title</h1>"
+                "<p style='grid-area:dek;margin:0;'>Dek copy</p>"
+                "<div style='grid-area:search;'>Search box</div>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r11_areas_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+            (root / "r11_areas_orphan_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R11 areas orphan bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='areas-orphan' style='display:grid;grid-template-columns:1fr 1fr;"
+                "grid-template-areas:\"a b\" \"c d\" \"e .\";gap:12px;'>"
+                "<div style='grid-area:a;'>1</div><div style='grid-area:b;'>2</div>"
+                "<div style='grid-area:c;'>3</div><div style='grid-area:d;'>4</div>"
+                "<div style='grid-area:e;'>5</div>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_areas = run_checker(root, "--pages", "r11_areas_orphan_bad.html", "--widths", "1440")
+            self.assertEqual(bad_areas.returncode, 1, bad_areas.stdout + "\n" + bad_areas.stderr)
+            self.assertIn("r11_areas_orphan_bad.html|R11|div#areas-orphan", bad_areas.stderr)
+
+            (root / "r11_orphan_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R11 orphan bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='orphan-grid' style='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;'>"
+                "<div>1</div><div>2</div><div>3</div><div>4</div>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r11_orphan_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r11_orphan_bad.html|R11|div#orphan-grid", bad.stderr)
+
+    def test_r11_prime_two_col_orphan_fails_and_align_end_single_row_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r11_align_end_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R11 align-end single row good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div style='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end;'>"
+                "<div style='height:48px;'>A</div>"
+                "<div style='height:96px;'>B</div>"
+                "<div style='height:48px;'>C</div>"
+                "<div style='height:48px;'>D</div>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r11_align_end_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+            (root / "r11_prime2_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R11 prime 2-col orphan bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='prime2-grid' style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;'>"
+                "<div>1</div><div>2</div><div>3</div><div>4</div><div>5</div>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r11_prime2_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r11_prime2_bad.html|R11|div#prime2-grid", bad.stderr)
+
+    def test_r10_runs_on_non_ds_pages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r10_plain_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R10 plain bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main><section>"
+                "<p id='shifted' style='margin-left:60px;'>Misaligned paragraph on a non-ds page.</p>"
+                "</section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r10_plain_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r10_plain_bad.html|R10|p#shifted", bad.stderr)
+
+            (root / "r10_plain_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R10 plain good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main><section>"
+                "<p style='margin:0;'>Flush-left paragraph on a non-ds page.</p>"
+                "</section></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r10_plain_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r9_narrow_card_word_wrap_passes_while_capped_and_wide_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r9_narrow_card_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R9 narrow card good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div style='width:38ch;font:15px/1.4 monospace;'>"
+                "<p style='margin:0;'>alpha beta gamma delta epsilo measurements</p>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r9_narrow_card_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+            (root / "r9_narrow_card_capped_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R9 narrow card capped bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div style='width:38ch;font:15px/1.4 monospace;'>"
+                "<p id='capped-narrow' style='margin:0;max-width:26ch;'>alpha beta gamma delta epsilo measurements</p>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_capped = run_checker(root, "--pages", "r9_narrow_card_capped_bad.html", "--widths", "1440")
+            self.assertEqual(bad_capped.returncode, 1, bad_capped.stdout + "\n" + bad_capped.stderr)
+            self.assertIn("r9_narrow_card_capped_bad.html|R9|p#capped-narrow", bad_capped.stderr)
+
+            (root / "r9_wide_ragged_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R9 wide ragged bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div style='width:68ch;font:15px/1.4 monospace;'>"
+                "<p id='wide-ragged' style='margin:0;'>xxxxxxxxxx xxxxxxxxxx xxxxxxxxxx xxxxxxxxxx xxxxxxxx yyyyyyyyyyyyyyyyyyyy</p>"
+                "</div></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_wide = run_checker(root, "--pages", "r9_wide_ragged_bad.html", "--widths", "1440")
+            self.assertEqual(bad_wide.returncode, 1, bad_wide.stdout + "\n" + bad_wide.stderr)
+            self.assertIn("r9_wide_ragged_bad.html|R9|p#wide-ragged", bad_wide.stderr)
+
+    def test_r9_inline_flex_eyebrow_single_row_passes_and_wrapped_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r9_eyebrow_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R9 eyebrow good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main style='padding:16px;'><header>"
+                "<p class='eyebrow' style='display:inline-flex;align-items:center;gap:6px;"
+                "font:700 11px monospace;padding:4px 10px;border:1px solid #999;margin:0;white-space:nowrap;'>"
+                "DEEP DIVE &middot; <span class='sd-ext' style='display:inline-flex;align-items:center;"
+                "margin:0;padding:2px 8px;font:700 10.5px/1.2 monospace;border:1px solid #999;'>Extension</span>"
+                "</p></header></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r9_eyebrow_good.html", "--widths", "1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+            (root / "r9_eyebrow_wrapped_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R9 eyebrow wrapped bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main style='padding:16px;'><header>"
+                "<p id='wrapped-eyebrow' class='eyebrow' style='display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;"
+                "max-width:120px;font:700 11px monospace;padding:4px 10px;border:1px solid #999;margin:0;'>"
+                "DEEP DIVE &middot; <span class='sd-ext' style='display:inline-flex;align-items:center;"
+                "margin:0;padding:2px 8px;font:700 10.5px/1.2 monospace;border:1px solid #999;'>Extension</span>"
+                "</p></header></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad = run_checker(root, "--pages", "r9_eyebrow_wrapped_bad.html", "--widths", "1440")
+            self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
+            self.assertIn("r9_eyebrow_wrapped_bad.html|R9|p#wrapped-eyebrow", bad.stderr)
+
 
 if __name__ == "__main__":
     raise SystemExit(unittest.main())

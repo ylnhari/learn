@@ -275,12 +275,12 @@ h1 {
   font: 600 clamp(16px, 2vw, 19.5px)/1.4 var(--f-display);
   color: var(--ink);
   margin: 0 0 10px;
-  max-width: 66ch;
+  max-width: none;
 }
 
 .dek {
   color: var(--muted);
-  max-width: 66ch;
+  max-width: none;
   margin: 0;
 }
 
@@ -311,7 +311,7 @@ h1 {
   border-left: 4px solid var(--sim-indigo);
   border-radius: 14px;
   padding: 14px 16px;
-  max-width: 74ch;
+  max-width: none;
 }
 @media (min-width: 1440px) {
   header.top:has(> .case-card) {
@@ -331,7 +331,7 @@ h1 {
     max-width: none;
   }
   header.top:has(> .case-card) > .case-card .case-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   header.top:has(> .case-card) > :is(details, noscript) { grid-column: 1 / -1; }
 }
@@ -413,7 +413,7 @@ details.read-guide {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px 14px;
-  max-width: 74ch;
+  max-width: none;
 }
 
 details.read-guide summary {
@@ -589,13 +589,13 @@ h2 {
 }
 
 .prose {
-  max-width: 66ch;
+  max-width: none;
   margin: 8px 0 0;
   color: var(--ink);
 }
 
 .prose-muted {
-  max-width: 66ch;
+  max-width: none;
   margin: 8px 0 0;
   color: var(--muted);
 }
@@ -608,7 +608,7 @@ h2 {
 /* Prediction prompt */
 .predict-box {
   margin-top: 12px;
-  max-width: 66ch;
+  max-width: none;
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: 11px;
@@ -749,6 +749,11 @@ h2 {
   gap: 10px 14px;
   margin-bottom: 12px;
   align-items: end;
+}
+@media (min-width: 900px) {
+  .deck:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .deck:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .deck:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 label.ctl,
@@ -930,8 +935,42 @@ input[type="text"]:disabled {
 
 .svg-wrap svg {
   width: 100%;
+  max-width: 900px;
   height: auto;
   display: block;
+  margin-inline: auto;
+}
+@media (min-width: 1440px) {
+  .fig:has(> .svg-wrap + :is(.stats, .formula, .note, .sim-split)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 24px;
+  }
+  .fig:has(> .svg-wrap + :is(.stats, .formula, .note, .sim-split)) > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .fig:has(> .svg-wrap + :is(.stats, .formula, .note, .sim-split)) > .svg-wrap {
+    flex: 1 1 52%;
+    max-width: 900px;
+  }
+  .fig:has(> .svg-wrap + :is(.stats, .formula, .note, .sim-split)) > .svg-wrap + :is(.stats, .formula, .note, .sim-split) {
+    flex: 1 1 38%;
+    min-width: 300px;
+    margin-top: 0;
+  }
+  .fig > .svg-wrap + .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fig > .svg-wrap + .sim-split {
+    grid-template-columns: 1fr;
+  }
+}
+@media (min-width: 1900px) {
+  .fig > .svg-wrap + .sim-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 svg text {

@@ -13,7 +13,7 @@
   /* Shared fluid page frame: identical left/right edges across every page type */
   --site-gutter: clamp(14px, 2.5vw, 40px);
   --site-max-w: 2400px;
-  --site-measure: 70ch;
+  --site-measure: none;
   --site-rail-w: 208px;
   --site-rail-gap: clamp(24px, 2.5vw, 40px);
   --site-fig-max-h: max(72vh, 560px);
@@ -97,59 +97,11 @@ html {
 }
 
 .site-prose {
-  max-width: var(--site-measure, 70ch);
+  max-width: none;
 }
 
-/* Zero-specificity readable measure for ordinary body, list, caption, status and source text.
-   Leaves cards, grids, nav, tables, code and SVG labels untouched, and yields to any page override. */
-:where(
-  p,
-  li,
-  blockquote,
-  figcaption,
-  dd,
-  .cap,
-  .dek,
-  .small,
-  .status,
-  .caption,
-  .prose,
-  .prose-muted,
-  .sources-list li,
-  .note,
-  .failure,
-  .predict,
-  .callout-bad,
-  .callout-note,
-  .diagram-reading,
-  .diagram-scroll-hint,
-  .lesson-context,
-  .visual-task,
-  .qa-q,
-  .qa-a
-):where(:not(
-  nav *,
-  .site-bar *,
-  .site-footer *,
-  .site-gl-pop *,
-  .site-related *,
-  table *,
-  pre *,
-  svg *,
-  .legend *,
-  .hero-meta *,
-  .controls *,
-  .seg *,
-  .chips *,
-  .tabs *,
-  .stats *,
-  .metric-grid *,
-  .case-grid *,
-  .hud-ctl-grid *,
-  .steps4 *
-)) {
-  max-width: var(--site-measure, 70ch);
-}
+/* Full-width text rule: text spans the full width of its content area with no ch cap.
+   (Legacy --site-measure token is kept as `none` for compatibility with older pages.) */
 
 .site-brand {
   font-family: var(--site-f-display);
@@ -519,7 +471,7 @@ body.jp-Notebook .jp-RenderedHTMLCommon > h1,
 body.jp-Notebook .jp-RenderedHTMLCommon > h2,
 body.jp-Notebook .jp-RenderedHTMLCommon > h3,
 body.jp-Notebook .jp-RenderedHTMLCommon > h4 {
-  max-width: var(--site-measure, 70ch);
+  max-width: none;
 }
 
 body.jp-Notebook .jp-Cell-inputArea,
@@ -538,9 +490,20 @@ body.jp-Notebook .jp-InputArea-editor .highlight pre {
   box-sizing: border-box;
 }
 
+body.jp-Notebook .jp-RenderedImage,
+body.jp-Notebook .jp-RenderedSVG,
+body.jp-Notebook .jp-RenderedMermaid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
 body.jp-Notebook .jp-RenderedImage img,
 body.jp-Notebook .jp-RenderedSVG svg,
 body.jp-Notebook .jp-RenderedMermaid img {
+  display: block;
+  margin-inline: auto;
   max-width: 100%;
   width: auto;
   max-height: var(--site-fig-max-h, max(72vh, 560px));
@@ -892,3 +855,133 @@ a[data-gl-pop="short"] {
 .home .kmap-formats { display:flex; flex-wrap:wrap; gap:8px 16px; padding:12px 16px 0; font-size:12px; }
 .home .kmap-formats a { color:var(--site-muted); text-decoration:none; }
 .home .kmap-formats a:hover { color:var(--site-accent); text-decoration:underline; }
+
+/* Shared collapsible left rail / sidebar (Rule D) */
+.site-rail-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--site-line);
+  background: var(--site-surface-2);
+  color: var(--site-ink);
+  font-family: var(--site-f-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.site-rail-toggle:hover {
+  border-color: var(--site-accent);
+  color: var(--site-accent);
+}
+
+.site-rail-toggle:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 2px;
+}
+
+.site-rail-toggle[aria-expanded="false"] {
+  background: var(--site-accent-soft);
+  border-color: color-mix(in srgb, var(--site-accent) 45%, var(--site-line));
+  color: var(--site-accent);
+}
+
+html[data-rail-active="true"] .site-rail-toggle {
+  display: inline-flex;
+}
+
+html[data-rail-active="true"][data-rail-collapsed="true"] .home-layout > #home-sidebar,
+html[data-rail-active="true"][data-rail-collapsed="true"] .wrap > nav.rail,
+html[data-rail-active="true"][data-rail-collapsed="true"] .layout > nav.rail,
+html[data-rail-active="true"][data-rail-collapsed="true"] .layout > .rail,
+html[data-rail-active="true"][data-rail-collapsed="true"] .lesson-layout > nav.rail,
+html[data-rail-active="true"][data-rail-collapsed="true"] .lesson-layout > .rail,
+html[data-rail-active="true"][data-rail-collapsed="true"] .shell > .rail,
+html[data-rail-active="true"][data-rail-collapsed="true"] body.public-course .shell > .rail,
+html[data-rail-active="true"][data-rail-collapsed="true"] .cx-layout > nav.cx-rail,
+html[data-rail-active="true"][data-rail-collapsed="true"] .vmc-layout > aside.vmc-filters-panel,
+html[data-rail-active="true"][data-rail-collapsed="true"] [data-site-rail-target="true"] {
+  display: none !important;
+}
+
+html[data-rail-active="true"][data-rail-collapsed="true"] .wrap,
+html[data-rail-active="true"][data-rail-collapsed="true"] .layout,
+html[data-rail-active="true"][data-rail-collapsed="true"] .lesson-layout,
+html[data-rail-active="true"][data-rail-collapsed="true"] .shell,
+html[data-rail-active="true"][data-rail-collapsed="true"] body.public-course .shell,
+html[data-rail-active="true"][data-rail-collapsed="true"] .cx-layout,
+html[data-rail-active="true"][data-rail-collapsed="true"] .vmc-layout,
+html[data-rail-active="true"][data-rail-collapsed="true"] [data-site-rail-layout="true"] {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0 !important;
+}
+
+html[data-rail-active="true"][data-rail-collapsed="true"] .home-layout > .home-main-wrap {
+  width: 100%;
+  max-width: none;
+}
+
+/* Shared orphan-card prevention & balanced control sizing on desktop */
+@media (min-width: 700px) {
+  html dl.gl-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html dl.gl-list > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 900px) {
+  html ul.c-sources > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Interview course grids: scoped to interview pages, fixed column counts, and a card left alone on the last row spans it,
+   whatever the number of chapters. */
+@media (min-width: 900px) {
+  html[data-site-section="interview"] .catalog-grid,
+  html[data-site-section="interview"] .chs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-site-section="interview"] .catalog-grid > :last-child:nth-child(odd),
+  html[data-site-section="interview"] .chs > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (min-width: 1400px) {
+  html[data-site-section="interview"] .catalog-grid,
+  html[data-site-section="interview"] .chs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-site-section="interview"] .catalog-grid > :last-child:nth-child(odd),
+  html[data-site-section="interview"] .chs > :last-child:nth-child(odd) { grid-column: auto; }
+  html[data-site-section="interview"] .catalog-grid > :last-child:nth-child(3n+1),
+  html[data-site-section="interview"] .chs > :last-child:nth-child(3n+1) { grid-column: 1 / -1; }
+}
+
+/* Stretch lone or paired controls cleanly inside .fig .controls (older explainers) */
+html .fig .controls > label.ctl {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+html .fig .controls > span > label.ctl {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+html .fig .controls > label.ctl input[type="range"],
+html .fig .controls > label.ctl select,
+html .fig .controls > span > label.ctl input[type="range"],
+html .fig .controls > span > label.ctl select {
+  width: 100%;
+  max-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-rail-toggle {
+    transition: none !important;
+  }
+}

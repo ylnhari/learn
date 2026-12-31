@@ -45,7 +45,7 @@ body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body)}
 a{color:var(--accent)}
 
 h1{font:800 clamp(34px,5vw,58px)/1.02 var(--f-display);margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
-.dek{color:var(--muted);max-width:var(--site-measure, 70ch);margin:0}
+.dek{color:var(--muted);max-width:none;margin:0}
 .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px;font:500 13px var(--f-mono)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .sw{width:14px;height:14px;border-radius:4px;display:inline-block}
@@ -63,7 +63,7 @@ section{padding:30px 0 10px;scroll-margin-top:10px}
 .sh .n{display:block;margin-bottom:4px}
 .sh .n{font:700 13px var(--f-mono);color:var(--accent)}
 h2{font:700 26px/1.15 var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:balance}
-.cap{color:var(--muted);margin:6px 0 0;max-width:var(--site-measure, 70ch)}
+.cap{color:var(--muted);margin:6px 0 0;max-width:none}
 .fig{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
 .fig svg{width:100%;height:auto;max-height:var(--site-fig-max-h, max(72vh, 560px));margin-inline:auto;display:block}
 .svgbox{overflow-x:auto}
@@ -124,21 +124,16 @@ table.sum td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 table.sum td.k{font-weight:700}
 table.sum td.ok{color:var(--ok);font-weight:600}
 table.sum td.no{color:var(--bad);font-weight:600}
-/* wide screens: text column (sticky) beside the figure column */
+/* wide screens: stack text full-width above full-width figures (no blank left strip below sticky text) */
 @media (min-width:1280px){
-  section.split{display:grid;grid-template-columns:minmax(300px,370px) minmax(0,1fr);gap:44px;align-items:start}
-}
-@media (min-width:1280px) and (max-width:1439px){
-  section.split{grid-template-columns:290px minmax(0,1fr);gap:32px}
-}
-@media (min-width:1280px){
+  section.split,
+  section.split>.col-text,
+  section.split>.col-fig{display:block;position:static;max-height:none;overflow:visible}
   section.split .svgbox svg{min-width:0}
   section.split table.sum{min-width:0}
-  section.split>.col-text{position:sticky;top:calc(var(--site-bar-h, 0px) + 16px)}
-  section.split>.col-fig{min-width:0}
-  section.split>.col-fig>.fig:first-child{margin-top:0}
+  section.split>.col-fig>.fig:first-child{margin-top:14px}
   section.split .col-text .note{margin-top:14px}
-  .dek{max-width:var(--site-measure, 70ch)}
+  .dek{max-width:none}
 }
 .col-text .cap{max-width:none}
 /* text column is the reading column: larger type on wide screens, where the figure leaves room */

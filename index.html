@@ -85,31 +85,67 @@
         </div>
       </div>
 
-      <nav class="start-here" aria-label="Start here">
-        <div class="start-here-label">Start here</div>
-        <div class="start-here-grid">
-          <a class="start-card start-card--primary" href="interview/">
-            <span class="start-card-kicker">Structured course</span>
-            <span class="start-card-title">Interview course</span>
-            <span class="start-card-meta">45 chapters · 7 tracks</span>
-          </a>
-          <button class="start-card" id="start-paths-btn" type="button">
-            <span class="start-card-kicker">Curated order</span>
-            <span class="start-card-title">Guided learning paths</span>
-            <span class="start-card-meta" id="start-paths-meta">Pick a topic track</span>
-          </button>
-          <a class="start-card" href="#explainers">
-            <span class="start-card-kicker">Visual guides</span>
-            <span class="start-card-title">Explainers</span>
-            <span class="start-card-meta" id="start-explainers-meta">Interactive lessons</span>
-          </a>
-          <a class="start-card" href="tools/vllm-model-chooser/">
-            <span class="start-card-kicker">Tool</span>
-            <span class="start-card-title">vLLM Model Chooser</span>
-            <span class="start-card-meta">Check GPU memory fit</span>
-          </a>
-        </div>
-      </nav>
+      <div class="hero-atlas" id="hero-atlas">
+        <section class="kmap-section" id="kmap-section" aria-label="Interactive knowledge map">
+          <div class="kmap-stage" id="kmap-stage">
+            <div class="kmap-viewport" id="kmap-viewport">
+              <div class="kmap-hud">
+                <div class="kmap-badge">
+                  <span>Knowledge Map</span>
+                  <span class="kmap-badge-meta" id="kmap-meta">Loading…</span>
+                  <span class="kmap-badge-hint">Drag to orbit, click a node</span>
+                </div>
+                <div class="kmap-actions">
+                  <div class="kmap-seg" role="group" aria-label="Map projection">
+                    <button class="kmap-btn" id="kmap-mode-3d" type="button" aria-pressed="true">3D</button>
+                    <button class="kmap-btn" id="kmap-mode-2d" type="button" aria-pressed="false">2D</button>
+                  </div>
+                  <button class="kmap-reset" id="kmap-reset" type="button">Reset</button>
+                  <button class="kmap-clear" id="kmap-clear-filters" type="button" hidden>Clear filters</button>
+                </div>
+              </div>
+
+              <canvas id="kmap-canvas" tabindex="0" role="img" aria-label="Interactive 3D knowledge map of Learn topics. Drag or use arrow keys to rotate, bracket keys to cycle nodes, Enter to open."></canvas>
+
+              <div class="kmap-tip" id="kmap-tip" hidden>
+                <div class="kmap-tip-text">
+                  <div class="kmap-tip-meta" id="kmap-tip-meta"></div>
+                  <div class="kmap-tip-title" id="kmap-tip-title"></div>
+                </div>
+                <a class="kmap-tip-open" id="kmap-tip-open" href="#explainers">Open →</a>
+              </div>
+
+              <div class="kmap-fallback" id="kmap-fallback" hidden></div>
+            </div>
+          </div>
+        </section>
+
+        <nav class="start-here" aria-label="Start here">
+          <div class="start-here-label">Start here</div>
+          <div class="start-here-grid">
+            <a class="start-card start-card--primary" href="interview/">
+              <span class="start-card-kicker">Structured course</span>
+              <span class="start-card-title">Interview course</span>
+              <span class="start-card-meta">45 chapters · 7 tracks</span>
+            </a>
+            <button class="start-card" id="start-paths-btn" type="button">
+              <span class="start-card-kicker">Curated order</span>
+              <span class="start-card-title">Guided learning paths</span>
+              <span class="start-card-meta" id="start-paths-meta">Pick a topic track</span>
+            </button>
+            <a class="start-card" href="#explainers">
+              <span class="start-card-kicker">Visual guides</span>
+              <span class="start-card-title">Explainers</span>
+              <span class="start-card-meta" id="start-explainers-meta">Interactive lessons</span>
+            </a>
+            <a class="start-card" href="tools/vllm-model-chooser/">
+              <span class="start-card-kicker">Tool</span>
+              <span class="start-card-title">vLLM Model Chooser</span>
+              <span class="start-card-meta">Check GPU memory fit</span>
+            </a>
+          </div>
+        </nav>
+      </div>
     </section>
 
     <section class="paths-band" id="learning-paths" aria-label="Guided learning paths" hidden>
@@ -119,40 +155,6 @@
           <button class="paths-close-btn" id="paths-close-btn" type="button" hidden>Hide</button>
         </div>
         <div class="path-flow" id="path-flow"></div>
-      </div>
-    </section>
-
-    <section class="kmap-section" id="kmap-section" aria-label="Interactive knowledge map">
-      <div class="kmap-stage" id="kmap-stage">
-        <div class="kmap-viewport" id="kmap-viewport">
-          <div class="kmap-hud">
-            <div class="kmap-badge">
-              <span>Knowledge Map</span>
-              <span class="kmap-badge-meta" id="kmap-meta">Loading…</span>
-              <span class="kmap-badge-hint">Drag to orbit, click a node</span>
-            </div>
-            <div class="kmap-actions">
-              <div class="kmap-seg" role="group" aria-label="Map projection">
-                <button class="kmap-btn" id="kmap-mode-3d" type="button" aria-pressed="true">3D</button>
-                <button class="kmap-btn" id="kmap-mode-2d" type="button" aria-pressed="false">2D</button>
-              </div>
-              <button class="kmap-reset" id="kmap-reset" type="button">Reset</button>
-              <button class="kmap-clear" id="kmap-clear-filters" type="button" hidden>Clear filters</button>
-            </div>
-          </div>
-
-          <canvas id="kmap-canvas" tabindex="0" role="img" aria-label="Interactive 3D knowledge map of Learn topics. Drag or use arrow keys to rotate, bracket keys to cycle nodes, Enter to open."></canvas>
-
-          <div class="kmap-tip" id="kmap-tip" hidden>
-            <div class="kmap-tip-text">
-              <div class="kmap-tip-meta" id="kmap-tip-meta"></div>
-              <div class="kmap-tip-title" id="kmap-tip-title"></div>
-            </div>
-            <a class="kmap-tip-open" id="kmap-tip-open" href="#explainers">Open →</a>
-          </div>
-
-          <div class="kmap-fallback" id="kmap-fallback" hidden></div>
-        </div>
       </div>
     </section>
 
