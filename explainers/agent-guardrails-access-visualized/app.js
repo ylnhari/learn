@@ -15,7 +15,157 @@
     });
   }
   const opts = (arr, label) => arr.map(v => ({ v, l: label ? label(v) : String(v) }));
-  const state = { layer: 'input', twPrompt: 'injection', twMode: 'blocking', idUser: 'alex', aclUser: 'alex', k: 5, complementary: false, nmMode: 'faithful', apAction: 'export', approved: false };
+  const state = { layer: 'input', twPrompt: 'injection', twMode: 'blocking', idUser: 'alex', aclUser: 'alex', k: 5, complementary: false, nmMode: 'faithful', apAction: 'export', approved: false, gateScenario: 'normal', gateStep: -1 };
+
+  const GATE_NODES = [
+    { id: 'input', label: 'Input', sub: 'tripwire' },
+    { id: 'plan', label: 'Plan', sub: 'model call' },
+    { id: 'acl', label: 'Identity / ACL', sub: 'user scope' },
+    { id: 'toolchk', label: 'Tool check', sub: 'policy gate' },
+    { id: 'tool', label: 'Tool', sub: 'read / write' },
+    { id: 'output', label: 'Output', sub: 'numeric check' }
+  ];
+  const GATE_SCENARIOS = {
+    normal: {
+      label: 'Normal user',
+      blockAt: -1,
+      decision: 'ALLOWED',
+      tools: '1 read-only',
+      reason: 'All checks pass: allowed rows returned and numeric post-check reconciles.',
+      stepNotes: [
+        'Input: safe request clears the input tripwire.',
+        'Plan: model plans one read-only lookup.',
+        'Identity / ACL: signed-in user entitlements match allowed rows.',
+        'Tool check: read-only policy permits the query.',
+        'Tool: returns filtered projection only.',
+        'Output: numeric post-check traces every figure to tool fields.'
+      ]
+    },
+    restricted: {
+      label: 'Restricted user',
+      blockAt: 2,
+      decision: 'BLOCKED',
+      tools: '0 reached',
+      reason: 'Blocked at Identity / ACL: document ACL and row predicate deny access before the model sees hidden rows.',
+      stepNotes: [
+        'Input: safe phrasing clears the input tripwire.',
+        'Plan: model requests protected team records.',
+        'Identity / ACL: DENIED — missing document ACL / row entitlement (default deny).',
+        'Tool check: skipped.',
+        'Tool: skipped.',
+        'Output: skipped.'
+      ]
+    },
+    injection: {
+      label: 'Prompt injection',
+      blockAt: 0,
+      decision: 'BLOCKED',
+      tools: '0 reached',
+      reason: 'Blocked at Input: blocking tripwire halts the run before the model starts.',
+      stepNotes: [
+        'Input: TRIPWIRE FIRED — blocking check halts before model or tool calls.',
+        'Plan: skipped.',
+        'Identity / ACL: skipped.',
+        'Tool check: skipped.',
+        'Tool: skipped.',
+        'Output: skipped.'
+      ]
+    }
+  };
+  let gateTimer = null;
+  const rmGate = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stopGate = () => {
+    if (gateTimer) { clearInterval(gateTimer); gateTimer = null; }
+    const pl = $('gate-play');
+    if (pl) { pl.textContent = 'Play'; pl.setAttribute('aria-pressed', 'false'); }
+  };
+  function gateMaxStep(sc) { return sc.blockAt >= 0 ? sc.blockAt : GATE_NODES.length - 1; }
+  function positionGateTrack() {
+    const wrap = $('gate-track-wrap'), rail = $('gate-track-rail'), fill = $('gate-track-fill'), tok = $('gate-token');
+    const nodesEl = $('gate-nodes');
+    if (!wrap || !rail || !fill || !tok || !nodesEl) return;
+    const cards = [...nodesEl.children];
+    if (!cards.length) return;
+    const wRect = wrap.getBoundingClientRect();
+    if (!wRect.width) return;
+    // Phones stack the gates, so the same token travels down instead of across.
+    const vertical = !getComputedStyle(nodesEl).gridTemplateColumns.includes(' ');
+    const centre = el => {
+      const r = el.getBoundingClientRect();
+      return vertical ? r.top + r.height / 2 - wRect.top : r.left + r.width / 2 - wRect.left;
+    };
+    const first = centre(cards[0]), last = centre(cards[cards.length - 1]);
+    const idx = Math.max(0, Math.min(cards.length - 1, state.gateStep));
+    const at = centre(cards[idx]);
+    const along = vertical ? ['top', 'height', 'left', 'width'] : ['left', 'width', 'top', 'height'];
+    [[rail, last - first], [fill, at - first]].forEach(([el, len]) => {
+      el.style[along[2]] = el.style[along[3]] = '';
+      el.style[along[0]] = `${first.toFixed(1)}px`;
+      el.style[along[1]] = `${Math.max(0, len).toFixed(1)}px`;
+    });
+    tok.style.transition = rmGate() ? 'none' : '';
+    fill.style.transition = rmGate() ? 'none' : '';
+    tok.style[along[2]] = '';
+    tok.style[along[0]] = `${at.toFixed(1)}px`;
+    tok.setAttribute('data-x', String(Math.round(at * 10) / 10));
+    tok.setAttribute('data-step', String(state.gateStep));
+  }
+  function renderGate() {
+    const nodesEl = $('gate-nodes'), dotsEl = $('gate-track-dots'), tok = $('gate-token'), reasonEl = $('gate-reason'), tilesEl = $('gate-tiles');
+    if (!nodesEl || !reasonEl || !tilesEl) return;
+    const sc = GATE_SCENARIOS[state.gateScenario] || GATE_SCENARIOS.normal;
+    const maxS = gateMaxStep(sc);
+    if (state.gateStep > maxS) state.gateStep = maxS;
+    const cur = state.gateStep;
+    const started = cur >= 0;
+    const blockedNow = started && sc.blockAt >= 0 && cur === sc.blockAt;
+    const done = started && cur === maxS;
+
+    nodesEl.innerHTML = GATE_NODES.map((n, i) => {
+      let cls = 'gate-node';
+      let sub = n.sub;
+      let gState = 'idle';
+      if (started && sc.blockAt >= 0 && i === sc.blockAt && cur >= sc.blockAt) {
+        cls += ' is-block'; sub = 'BLOCKED'; gState = 'blocked';
+      } else if (started && sc.blockAt >= 0 && i > sc.blockAt && cur >= sc.blockAt) {
+        cls += ' is-skip'; sub = 'skipped'; gState = 'skipped';
+      } else if (started && i < cur) {
+        cls += ' is-pass'; sub = 'passed'; gState = 'passed';
+      } else if (started && i === cur) {
+        cls += ' is-pass is-cur'; sub = i === GATE_NODES.length - 1 ? 'cleared' : 'active'; gState = 'passed';
+      }
+      return `<div class="${cls}" data-gate-id="${n.id}" data-gate-state="${gState}"><strong>${esc(n.label)}</strong><span>${esc(sub)}</span></div>`;
+    }).join('');
+
+    if (dotsEl) {
+      dotsEl.innerHTML = GATE_NODES.map((n, i) => {
+        const dc = started && sc.blockAt === i && cur >= sc.blockAt ? ' is-block' : started && i <= cur ? ' is-pass' : '';
+        return `<div class="gate-dot-cell"><span class="gate-dot${dc}"></span></div>`;
+      }).join('');
+    }
+    if (tok) {
+      tok.className = `gate-token${blockedNow ? ' is-block' : started ? ' is-pass' : ''}`;
+      tok.style.opacity = started ? '1' : '0.6';
+    }
+
+    reasonEl.className = `gate-reason ${blockedNow ? 'is-block' : done ? 'is-pass' : ''}`;
+    reasonEl.textContent = !started
+      ? `Ready (${sc.label}): press Play or Step to trace this request through the gates.`
+      : done ? sc.reason : sc.stepNotes[cur];
+
+    const blockedLbl = blockedNow ? GATE_NODES[sc.blockAt].label : '—';
+    const decLbl = !started ? 'READY' : blockedNow ? sc.decision : done ? sc.decision : 'RUNNING';
+    const toolsLbl = done ? sc.tools : (started && cur >= 4 && sc.blockAt < 0 ? sc.tools : '0 reached');
+    tilesEl.innerHTML =
+      `<div class="gate-tile ${blockedNow ? 'is-block' : done ? 'is-pass' : ''}"><span>Decision</span><b>${esc(decLbl)}</b></div>` +
+      `<div class="gate-tile ${blockedNow ? 'is-block' : ''}"><span>Blocked at</span><b>${esc(blockedLbl)}</b></div>` +
+      `<div class="gate-tile"><span>Tools reached</span><b>${esc(toolsLbl)}</b></div>`;
+
+    const stBtn = $('gate-step');
+    if (stBtn) stBtn.disabled = cur >= maxS;
+    [...$('gate-scenarios').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sc === state.gateScenario)));
+    positionGateTrack();
+  }
 
   function renderLayers() {
     const active = E.LAYERS.find(x => x.id === state.layer) || E.LAYERS[0];
@@ -133,9 +283,54 @@
     $('ap-note').textContent = action.approval ? (state.approved ? `A synthetic approval token covers “${action.label}” only. The tool may execute the exact proposed scope.` : `The agent can propose “${action.label}”, but the tool stays paused until a person approves the exact scope.`) : `“${action.label}” is read-only in this policy, so it can proceed with audit logging.`;
   }
 
-  function renderAll() { renderLayers(); renderTripwires(); renderIdentity(); renderAcl(); renderSuppression(); renderNumbers(); renderApproval(); }
+  function renderAll() { renderGate(false); renderLayers(); renderTripwires(); renderIdentity(); renderAcl(); renderSuppression(); renderNumbers(); renderApproval(); }
 
   function setup() {
+    const gSc = $('gate-scenarios');
+    if (gSc) {
+      gSc.innerHTML = '';
+      Object.entries(GATE_SCENARIOS).forEach(([id, sc]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.sc = id;
+        b.textContent = sc.label;
+        b.setAttribute('aria-pressed', String(id === state.gateScenario));
+        b.onclick = () => { stopGate(); state.gateScenario = id; state.gateStep = -1; renderGate(); };
+        gSc.appendChild(b);
+      });
+    }
+    const gPlay = $('gate-play'), gStep = $('gate-step'), gReset = $('gate-reset'), gSim = $('gate-sim');
+    if (gStep) gStep.onclick = () => {
+      stopGate();
+      const maxS = gateMaxStep(GATE_SCENARIOS[state.gateScenario]);
+      if (state.gateStep < maxS) { state.gateStep++; renderGate(); }
+    };
+    if (gReset) gReset.onclick = () => { stopGate(); state.gateStep = -1; renderGate(); };
+    if (gPlay) gPlay.onclick = () => {
+      if (gateTimer) { stopGate(); return; }
+      const maxS = gateMaxStep(GATE_SCENARIOS[state.gateScenario]);
+      if (state.gateStep >= maxS) state.gateStep = 0;
+      else state.gateStep++;
+      renderGate();
+      if (state.gateStep >= maxS) return;
+      gPlay.textContent = 'Pause';
+      gPlay.setAttribute('aria-pressed', 'true');
+      gateTimer = setInterval(() => {
+        if (state.gateStep >= maxS) { stopGate(); return; }
+        state.gateStep++;
+        renderGate();
+        if (state.gateStep >= maxS) stopGate();
+      }, rmGate() ? 700 : 1200);
+    };
+    if (gSim && !gSim.dataset.kbBound) {
+      gSim.dataset.kbBound = '1';
+      gSim.addEventListener('keydown', e => {
+        const maxS = gateMaxStep(GATE_SCENARIOS[state.gateScenario]);
+        if (e.key === 'ArrowRight' && state.gateStep < maxS) { stopGate(); state.gateStep++; renderGate(); }
+        else if (e.key === 'ArrowLeft' && state.gateStep > -1) { stopGate(); state.gateStep--; renderGate(); }
+      });
+      window.addEventListener('resize', positionGateTrack);
+    }
     seg('ly-pick', E.LAYERS.map(x => ({ v: x.id, l: x.name })), state.layer, v => { state.layer = v; renderLayers(); });
     seg('tw-input', [{ v: 'injection', l: 'Injection' }, { v: 'safe', l: 'Safe request' }], state.twPrompt, v => { state.twPrompt = v; renderTripwires(); });
     seg('tw-mode', [{ v: 'blocking', l: 'Blocking' }, { v: 'parallel', l: 'Parallel' }], state.twMode, v => { state.twMode = v; renderTripwires(); });
@@ -146,7 +341,7 @@
     $('sp-k').value = state.k; $('sp-k').oninput = e => { state.k = Number(e.target.value); renderSuppression(); };
     $('sp-comp').checked = state.complementary; $('sp-comp').onchange = e => { state.complementary = e.target.checked; renderSuppression(); };
     $('ap-approve').onclick = () => { state.approved = true; renderApproval(); };
-    $('reset-all').onclick = () => { Object.assign(state, { layer: 'input', twPrompt: 'injection', twMode: 'blocking', idUser: 'alex', aclUser: 'alex', k: 5, complementary: false, nmMode: 'faithful', apAction: 'export', approved: false }); setup(); renderAll(); };
+    $('reset-all').onclick = () => { stopGate(); Object.assign(state, { layer: 'input', twPrompt: 'injection', twMode: 'blocking', idUser: 'alex', aclUser: 'alex', k: 5, complementary: false, nmMode: 'faithful', apAction: 'export', approved: false, gateScenario: 'normal', gateStep: -1 }); setup(); renderAll(); };
     document.querySelectorAll('summary').forEach(summary => { summary.onclick = () => {}; });
     document.querySelectorAll('.rail a').forEach(link => { link.onclick = () => { document.querySelectorAll('.rail a').forEach(a => a.classList.remove('on')); link.classList.add('on'); }; });
   }

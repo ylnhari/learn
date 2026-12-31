@@ -225,32 +225,32 @@
       {
         name: 'Live read',
         steps: [
-          { from: 'client', to: 'serve', note: 'Admit the recommendation request only if queue depth and remaining deadline allow.' },
-          { from: 'serve', to: 'recall', note: 'Fan out to parallel retrieval branches; merge, deduplicate, and keep top K candidates.' },
-          { from: 'recall', to: 'feature', note: 'Filter obvious restrictions, then batch online feature lookups under a strict timeout.' },
-          { from: 'feature', to: 'rank', note: 'Score pCTR and pCVR|click; compute pCTCVR = pCTR × pCVR|click and stamp model version.' },
-          { from: 'rank', to: 'policy', note: 'Sort by expected value, apply category caps, and recheck authoritative eligibility.' },
-          { from: 'policy', to: 'client', note: 'Return 10 slots and impression IDs; only rendered slots become exposure events.' }
+          { from: 'client', to: 'serve', label:'Admit',meta: ['≤ 100 ms p99', 'limit: 10'], note: 'Admit the recommendation request only if queue depth and remaining deadline allow.' },
+          { from: 'serve', to: 'recall', label:'Recall',meta: ['1M → K=500', '2 ms merge'], note: 'Fan out to parallel retrieval branches; merge, deduplicate, and keep top K candidates.' },
+          { from: 'recall', to: 'feature', label:'Features',meta: ['Filter 2 ms', '30 ms timeout'], note: 'Filter obvious restrictions, then batch online feature lookups under a strict timeout.' },
+          { from: 'feature', to: 'rank', label:'Score',meta: ['150 scored (30% of K=500)', 'batch 64'], note: 'Score pCTR and pCVR|click; compute pCTCVR = pCTR × pCVR|click and stamp model version.' },
+          { from: 'rank', to: 'policy', label:'Re-rank',meta: ['policy 2 ms', '10 slots'], note: 'Sort by expected value, apply category caps, and recheck authoritative eligibility.' },
+          { from: 'policy', to: 'client', label:'Return 10',meta: ['10 slots', '1,500 B resp.'], note: 'Return 10 slots and impression IDs; only rendered slots become exposure events.' }
         ]
       },
       {
         name: 'Durable feedback',
         steps: [
-          { from: 'client', to: 'log', note: 'Append render_ack, click, and conversion events with unique event_id; ack 202 after durable write.' },
-          { from: 'log', to: 'train', note: 'Deduplicate by event_id, join on impression_id, and mature conversion labels using point-in-time joins.' },
-          { from: 'train', to: 'model', note: 'Validate calibration on temporal holdouts and publish a versioned model + index bundle.' },
-          { from: 'model', to: 'feature', note: 'Roll out updated feature tables and scorer weights asynchronously without blocking live reads.' }
+          { from: 'client', to: 'log', label:'Log events',meta: ['500 B/event', '202 Accepted'], note: 'Append render_ack, click, and conversion events with unique event_id; ack 202 after durable write.' },
+          { from: 'log', to: 'train', label:'Join labels',meta: ['event_id dedup', 'PIT label join'], note: 'Deduplicate by event_id, join on impression_id, and mature conversion labels using point-in-time joins.' },
+          { from: 'train', to: 'model', label:'Publish',meta: ['rank-v14'], note: 'Validate calibration on temporal holdouts and publish a versioned model + index bundle.' },
+          { from: 'model', to: 'feature', label:'Roll out',meta: ['512 B/record'], note: 'Roll out updated feature tables and scorer weights asynchronously without blocking live reads.' }
         ]
       },
       {
         name: 'Feature timeout fallback',
         steps: [
-          { from: 'client', to: 'serve', note: 'Request arrives during a feature-store latency spike.' },
-          { from: 'serve', to: 'recall', note: 'Bounded recall returns K candidate IDs within budget.' },
-          { from: 'recall', to: 'feature', note: 'Batched feature lookup hits the configured timeout deadline; abort waiting and substitute cached defaults.' },
-          { from: 'feature', to: 'rank', note: 'Score candidates using versioned fallback defaults and tag response metadata degraded: true.' },
-          { from: 'rank', to: 'policy', note: 'Authoritative eligibility check still runs; never bypass safety or stock gates.' },
-          { from: 'policy', to: 'client', note: 'Serve a safe degraded slate within the 100 ms SLA rather than timing out.' }
+          { from: 'client', to: 'serve', label:'Request',meta: ['≤ 100 ms p99'], note: 'Request arrives during a feature-store latency spike.' },
+          { from: 'serve', to: 'recall', label:'Recall',meta: ['K=500', '2 ms merge'], note: 'Bounded recall returns K candidate IDs within budget.' },
+          { from: 'recall', to: 'feature', label:'Timeout',meta: ['30 ms timeout'], note: 'Batched feature lookup hits the configured timeout deadline; abort waiting and substitute cached defaults.' },
+          { from: 'feature', to: 'rank', label:'Defaults',meta: ['degraded: true'], note: 'Score candidates using versioned fallback defaults and tag response metadata degraded: true.' },
+          { from: 'rank', to: 'policy', label:'Eligibility',meta: ['policy 2 ms'], note: 'Authoritative eligibility check still runs; never bypass safety or stock gates.' },
+          { from: 'policy', to: 'client', label:'Safe slate',meta: ['10 slots', '≤ 100 ms'], note: 'Serve a safe degraded slate within the 100 ms SLA rather than timing out.' }
         ]
       }
     ]

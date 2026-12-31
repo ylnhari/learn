@@ -42,9 +42,27 @@
     <div class="hero-card"><span class="badge t-derived">Derived / tool boundary</span><strong>On behalf of</strong><p>The agent carries the user’s identity and entitlements. It is not a super-user with a friendly prompt.</p></div>
   </div>
 
-  <div class="flow" aria-label="A guarded agent loop">
-    <span>Input</span><b aria-hidden="true">→</b><span>Plan</span><b aria-hidden="true">→</b><span>Tool check</span><b aria-hidden="true">→</b><span>Tool</span><b aria-hidden="true">→</b><span>Output</span>
-  </div>
+  <section class="gate-sim" id="gate-sim" data-no-concept aria-label="Interactive request-gate simulator">
+    <div class="gate-top">
+      <div class="gate-scenarios" id="gate-scenarios" role="group" aria-label="Request scenario"></div>
+      <div class="gate-ctls" role="group" aria-label="Simulation controls">
+        <button type="button" id="gate-play" aria-pressed="false">Play</button>
+        <button type="button" id="gate-step">Step</button>
+        <button type="button" id="gate-reset">Reset</button>
+      </div>
+    </div>
+    <div class="gate-lane">
+    <div class="gate-nodes" id="gate-nodes"></div>
+    <div class="gate-track-wrap" id="gate-track-wrap" aria-hidden="true">
+      <div class="gate-track-rail" id="gate-track-rail"></div>
+      <div class="gate-track-fill" id="gate-track-fill"></div>
+      <div class="gate-track-dots" id="gate-track-dots"></div>
+      <div class="gate-token" id="gate-token" data-flow-token="guardrails-gate" data-step="-1" data-x="0"></div>
+    </div>
+    </div>
+    <p class="gate-reason" id="gate-reason" aria-live="polite"></p>
+    <div class="gate-tiles" id="gate-tiles"></div>
+  </section>
   <p><span class="badge t-illustrative">All rows, names, timings and counts are synthetic assumptions · results are computed live</span></p>
   <button id="reset-all" type="button" class="reset">Reset all labs</button>
   <details>

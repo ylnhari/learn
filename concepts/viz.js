@@ -248,8 +248,14 @@
     var timer = null;
 
     function draw(focusKey) {
+      if (state._cleanup) { state._cleanup(); state._cleanup = null; }
       var s = d.f(state);
       stage.textContent = '';
+      if (s.flow) {
+        var flowHost = el('div', 'cx-flow');
+        stage.appendChild(flowHost);
+        s.flow(flowHost, state);
+      }
       (s.rows || []).forEach(function (row) { stage.appendChild(drawRow(row, state, draw)); });
       if (s.plot) {
         var host = el('div', 'cx-plot');
@@ -261,6 +267,7 @@
       layoutCells(stage);
       layoutTimelines(stage);
       calc.textContent = '';
+      calc.hidden = !s.calc;
       (s.calc || []).forEach(function (line) { calc.appendChild(el('div', '', line)); });
       if (focusKey != null) {
         var f = stage.querySelector('[data-k="' + focusKey + '"]');
@@ -319,7 +326,8 @@
       btn.addEventListener('click', function () {
         if (timer) return stop();
         var i = inputs[d.play];
-        if (+i.inp.value >= i.c[3]) i.inp.value = i.c[2];
+        /* restart: the first Play on an untouched slider tells the whole story. */
+        if (+i.inp.value >= i.c[3] || (d.restart && i.inp.value == i.c[5])) i.inp.value = i.c[2];
         btn.textContent = 'Pause';
         var step = function () {
           state[d.play] = +i.inp.value;

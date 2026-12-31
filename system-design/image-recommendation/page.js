@@ -429,26 +429,26 @@ SD.arch('#arch-svg',{
   edges:BUILDUP_SPEC.edges.map(e=>({from:e.from,to:e.to,dashed:e.dashed,via:e.via})),
   flows:[
     {name:'Online (~100 ms)',steps:[
-      {from:'u',to:'gw',note:'User pastes or crops an image; POST /v1/recommendations/by-image hits the API Gateway.'},
-      {from:'gw',to:'ph',note:'Gateway normalizes pixels, runs a fast NSFW check (&lt;10 ms), and probes the pHash Cache for identical recent pastes.'},
-      {from:'gw',to:'rec',note:'On a pHash miss (or with cached top-500 IDs on a hit), Gateway forwards the request to Rec Service.'},
-      {from:'rec',to:'qt',note:'Query Tower encodes only the pasted pixels + crop box into a 512-d float32 embedding (~25 ms); keeping Stage 1 user-free makes the pHash cache valid.'},
-      {from:'rec',to:'vdb',note:'Stage 1: ANN search over HNSW + real-time delta shard pulls top 500 visually similar item IDs (~15 ms).'},
-      {from:'rec',to:'fs',note:'One pipelined Redis MGET fetches live price, stock, rolling CTR, pHash, and user history for those 500 IDs (~10 ms).'},
-      {from:'rec',to:'rank',note:'Stage 2: Cross-Encoder scores [query + user + item] cross-features over the 500 candidates (~35 ms).'},
-      {from:'rank',to:'log',note:'Log serving-time feature snapshots and shown item IDs asynchronously to Kafka → Parquet to prevent training-serving skew.'},
-      {from:'gw',to:'u',note:'Stage 3 drops out-of-stock and near-duplicate listings, returning the top 20 recommendations via Gateway in ~100 ms.'}
+      {from:'u',to:'gw',label:'Paste image',meta:['~400 KB image','~100 ms target'],note:'User pastes or crops an image; POST /v1/recommendations/by-image hits the API Gateway.'},
+      {from:'gw',to:'ph',label:'pHash probe',meta:['10 ms cold','6 ms pHash hit'],note:'Gateway normalizes pixels, runs a fast NSFW check (&lt;10 ms), and probes the pHash Cache for identical recent pastes.'},
+      {from:'gw',to:'rec',label:'Forward',meta:['top-500 IDs'],note:'On a pHash miss (or with cached top-500 IDs on a hit), Gateway forwards the request to Rec Service.'},
+      {from:'rec',to:'qt',label:'Embed',meta:['25 ms','512-d fp32'],note:'Query Tower encodes only the pasted pixels + crop box into a 512-d float32 embedding (~25 ms); keeping Stage 1 user-free makes the pHash cache valid.'},
+      {from:'rec',to:'vdb',label:'ANN search',meta:['15 ms','20M → 500'],note:'Stage 1: ANN search over HNSW + real-time delta shard pulls top 500 visually similar item IDs (~15 ms).'},
+      {from:'rec',to:'fs',label:'Hydrate',meta:['10 ms','MGET 500'],note:'One pipelined Redis MGET fetches live price, stock, rolling CTR, pHash, and user history for those 500 IDs (~10 ms).'},
+      {from:'rec',to:'rank',label:'Cross-score',meta:['35 ms','500 → 50'],note:'Stage 2: Cross-Encoder scores [query + user + item] cross-features over the 500 candidates (~35 ms).'},
+      {from:'rank',to:'log',label:'Log',meta:['~20 KB/query'],note:'Log serving-time feature snapshots and shown item IDs asynchronously to Kafka → Parquet to prevent training-serving skew.'},
+      {from:'gw',to:'u',label:'Return 20',meta:['5 ms rules','50 → 20'],note:'Stage 3 drops out-of-stock and near-duplicate listings, returning the top 20 recommendations via Gateway in ~100 ms.'}
     ]},
     {name:'Catalog & Delta',steps:[
-      {from:'cat',to:'it',note:'New or updated catalog items stream via change-data-capture into the Item Tower GPU pool.'},
-      {from:'it',to:'vdb',note:'Item Tower computes version-tagged vectors and writes them into the in-memory delta shard (merged nightly into main HNSW).'},
-      {from:'it',to:'fs',note:'Updated product metadata, perceptual hashes, and initial attributes sync into the Redis Feature Store.'}
+      {from:'cat',to:'it',label:'CDC stream',meta:['CDC stream'],note:'New or updated catalog items stream via change-data-capture into the Item Tower GPU pool.'},
+      {from:'it',to:'vdb',label:'Vectors',meta:['512-d','2,304 B/vec'],note:'Item Tower computes version-tagged vectors and writes them into the in-memory delta shard (merged nightly into main HNSW).'},
+      {from:'it',to:'fs',label:'Attributes',meta:['512 B/item'],note:'Updated product metadata, perceptual hashes, and initial attributes sync into the Redis Feature Store.'}
     ]},
     {name:'Feedback & Retrain',steps:[
-      {from:'u',to:'gw',note:'User clicks or purchases a recommended item; POST /v1/events/feedback fires asynchronously.'},
-      {from:'gw',to:'rec',note:'Event ingester attaches request_id and impression position.'},
-      {from:'rec',to:'log',note:'Clicks join with the exact serving-time feature snapshot logged in Kafka → Parquet.'},
-      {from:'log',to:'it',note:'Offline trainer updates both towers jointly using InfoNCE contrastive loss, sampling-bias correction, and hard negatives.'}
+      {from:'u',to:'gw',label:'Click',meta:['202 Accepted'],note:'User clicks or purchases a recommended item; POST /v1/events/feedback fires asynchronously.'},
+      {from:'gw',to:'rec',label:'Attach IDs',meta:['request_id + pos'],note:'Event ingester attaches request_id and impression position.'},
+      {from:'rec',to:'log',label:'Join',meta:['~1 KB/impr.'],note:'Clicks join with the exact serving-time feature snapshot logged in Kafka → Parquet.'},
+      {from:'log',to:'it',label:'Retrain',meta:['90 d window'],note:'Offline trainer updates both towers jointly using InfoNCE contrastive loss, sampling-bias correction, and hard negatives.'}
     ]}
   ]
 });

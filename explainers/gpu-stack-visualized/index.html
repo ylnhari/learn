@@ -243,6 +243,33 @@ footer{width:100%;max-width:var(--site-max-w, none);margin:0 auto;padding:20px v
 @media (max-width:860px){.gen-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:480px){.gen-grid{grid-template-columns:1fr}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+.jr-node{transition:opacity .2s ease}
+.svgbox.jr-narrow::before{content:none}
+.svgbox.jr-narrow svg{min-width:0;width:100%}
+.jr-hand{display:block;margin-top:6px;font:500 12px/1.45 var(--f-mono);overflow-wrap:anywhere}
+.jr-hoplog{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:8px 12px}
+.jr-hoplog summary{cursor:pointer;font:700 12px/1.4 var(--f-mono);color:var(--accent);letter-spacing:.04em;text-transform:uppercase;list-style:none}
+.jr-hoplog summary::before{content:'▸ ';display:inline-block}
+.jr-hoplog[open] summary::before{content:'▾ '}
+.jr-hop-head{display:grid;grid-template-columns:32px minmax(120px,1fr) minmax(0,1.6fr) 54px;gap:6px 10px;padding:8px 8px 4px;font:700 10.5px/1.2 var(--f-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border-bottom:1px solid var(--line)}
+.jr-hop-list{list-style:none;margin:0;padding:0;display:grid;gap:2px;margin-top:4px}
+.jr-hop-row{display:grid;grid-template-columns:32px minmax(120px,1fr) minmax(0,1.6fr) 54px;gap:6px 10px;align-items:baseline;width:100%;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--ink);font:500 12.5px/1.35 var(--f-body);cursor:pointer}
+.jr-hop-row:hover{background:var(--surface);border-color:var(--line)}
+.jr-hop-row.is-cur{background:var(--accent-soft);border-color:var(--accent)}
+.jr-hop-row.is-later{opacity:.62}
+.jr-hop-num{font:700 12px var(--f-mono);color:var(--accent);font-variant-numeric:tabular-nums}
+.jr-hop-name{font-weight:700;color:var(--ink);min-width:0;overflow-wrap:anywhere}
+.jr-hop-pay{font:500 11.5px var(--f-mono);color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.jr-hop-dom{font:700 10.5px var(--f-mono);text-transform:uppercase;text-align:right;color:var(--muted)}
+.jr-hop-row.is-cur .jr-hop-dom{color:var(--accent)}
+@media (max-width:560px){
+  .jr-hop-head{display:none}
+  .jr-hop-row{grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px}
+  .jr-hop-dom{grid-column:3;grid-row:1}
+  .jr-hop-pay{grid-column:2 / -1;font-size:11px}
+}
+@media (prefers-reduced-motion: reduce){.jr-node{transition:none!important}}
+@media print{.jr-token,#jr-prev,#jr-next,#jr-play,#jr-chips,.spd{display:none!important}.jr-node{opacity:1!important}.jr-hoplog{break-inside:avoid}}
 :root{--t7-indigo:#5b3fc4;--t7-emerald:#0b6850;--t7-amber:#92400e;--t7-rose:#be123c;--t7-cyan:#0369a1}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}}
 :root[data-theme="dark"]{--t7-indigo:#b7a3ff;--t7-emerald:#34d399;--t7-amber:#fbbf24;--t7-rose:#fb7185;--t7-cyan:#38bdf8}
@@ -336,6 +363,11 @@ footer{width:100%;max-width:var(--site-max-w, none);margin:0 auto;padding:20px v
     <div class="chips" id="jr-chips"></div>
     <div class="note" id="jr-note" style="margin:10px 0;min-height:96px"></div>
     <div class="svgbox"><svg id="jr-svg" viewBox="0 0 760 520" role="img" aria-label="The layers a training or inference step passes through"></svg></div>
+    <details open class="jr-hoplog" id="jr-hoplog" data-no-concept>
+      <summary>Hop log (boundaries crossed)</summary>
+      <div class="jr-hop-head"><span>#</span><span>Layer</span><span>Handed down</span><span style="text-align:right">Side</span></div>
+      <ol class="jr-hop-list" id="jr-hop-list"></ol>
+    </details>
   </div>
 </section>
 
@@ -823,18 +855,111 @@ function stepper(pre,steps,draw,ms){const svg=$('#'+pre+'-svg');let k=0,timer=nu
       ...COMMON,
       {n:'Other GPUs',t:'NVLink · NVSwitch · InfiniBand',hand:['gradients from every GPU,','summed with All-Reduce'],side:'link',c:'Every GPU computed gradients on different data; NCCL sums them across all GPUs, over NVLink inside a server and InfiniBand between servers. Sections 15 to 17.'},
       {n:'Back up',t:'optimizer step → next batch',hand:['updated weights on every GPU','then the next batch'],side:'cpu',c:'Every GPU applies the same update to its copy of the weights, and the loop moves to the next batch. Section 19.'}]};
-  let mode='inf',ctl=null;
-  function draw(svg,st,k){const LS=L[mode],x0=60,w=300,h=34,g=7,N=LS.length;
+  let mode='inf',k=0,prevK=0,maxVisited=0,timer=null,raf=0;
+  const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stopAnim=()=>{if(raf){cancelAnimationFrame(raf);raf=0;}};
+  const stop=()=>{clearInterval(timer);timer=null;const pl=$('#jr-play');if(pl){pl.textContent='Play';pl.setAttribute('aria-pressed','false');}};
+  const domLbl=s=>s==='gpu'?'GPU':s==='link'?'Link':'CPU';
+  function renderHopLog(focusIdx){
+    const list=$('#jr-hop-list');if(!list)return;
+    const LS=L[mode];
+    const totalB=Math.max(1,LS.length-1);
+    const sumEl=$('#jr-hoplog summary');
+    if(sumEl)sumEl.textContent=maxVisited>k?`Hop log (back at ${k} of ${totalB} boundaries; ${maxVisited} reached)`:`Hop log (${k} of ${totalB} boundaries crossed)`;
+    list.innerHTML='';
+    for(let i=0;i<=maxVisited;i++){
+      const s=LS[i];
+      const li=document.createElement('li');
+      const b=document.createElement('button');
+      b.type='button';
+      b.className='jr-hop-row'+(i===k?' is-cur':i>k?' is-later':'');
+      b.dataset.step=String(i);
+      if(i===k)b.setAttribute('aria-current','step');
+      b.innerHTML=`<span class="jr-hop-num">${i+1}</span><span class="jr-hop-name">${s.n}</span><span class="jr-hop-pay">${s.hand.join(' ')}</span><span class="jr-hop-dom">${domLbl(s.side)}</span>`;
+      b.onclick=()=>{stop();if(i!==k){prevK=k;k=i;render(true,i);}};
+      li.appendChild(b);
+      list.appendChild(li);
+    }
+    if(typeof focusIdx==='number'){
+      const tgt=list.querySelector(`.jr-hop-row[data-step="${focusIdx}"]`);
+      if(tgt)tgt.focus();
+    }
+  }
+  function draw(svg,st,idx,animate){
+    const LS=L[mode],x0=60,w=300,h=34,g=7,N=LS.length;
+    svg.dataset.step=String(idx);
     const band=(i0,n,lbl,fill)=>{const y=10+i0*(h+g),hh=n*(h+g)-g;R(svg,8,y,22,hh,fill,{rx:6});T(svg,19,y+hh/2,lbl,{'text-anchor':'middle',style:'font:700 10.5px var(--f-mono);fill:var(--ink)',transform:`rotate(-90 19 ${y+hh/2})`});};
     band(0,6,'CPU','fill:var(--surface-2)');band(6,4,'GPU','fill:var(--g0);opacity:.55');band(10,1,'LINKS','fill:var(--g2);opacity:.55');
-    LS.forEach((l,i)=>{const y=10+i*(h+g),on=i===k,done=i<k;
+    S('line',{x1:45,y1:10+h/2,x2:45,y2:10+(N-1)*(h+g)+h/2,style:'stroke:var(--line);stroke-width:2'},svg);
+    LS.forEach((l,i)=>{const y=10+i*(h+g),on=i===idx,done=i<idx;
       const fill=on?'var(--accent)':l.side==='gpu'?'var(--g0)':l.side==='link'?'var(--g2)':i===N-1?'var(--g3)':'var(--g1)';
-      const gg=box(svg,x0,y,w,h,l.n,l.t,fill,{on,fs:12,fs2:10});gg.style.opacity=(done||on)?1:.7;
-      if(i<N-1)S('line',{x1:x0+w/2,y1:y+h,x2:x0+w/2,y2:y+h+g,style:'stroke:var(--muted);stroke-width:1.5'},svg);});
-    const y=10+k*(h+g);arr(svg,x0+w+6,y+h/2,412,y+h/2,'var(--accent)',{w:2.5});
+      const nState=on?'active':done?'done':'dim';
+      const gg=box(svg,x0,y,w,h,l.n,l.t,fill,{on,fs:12,fs2:10});
+      gg.classList.add('jr-node');
+      gg.setAttribute('data-node-id','jr-'+i);
+      gg.setAttribute('data-node-state',nState);
+      gg.style.cursor='pointer';
+      gg.style.opacity=on?1:done?0.86:0.70;
+      gg.addEventListener('click',()=>{stop();if(i!==k){prevK=k;k=i;render(true);}});
+      if(i<N-1)S('line',{x1:x0+w/2,y1:y+h,x2:x0+w/2,y2:y+h+g,style:`stroke:${i<idx?'var(--accent)':'var(--muted)'};stroke-width:1.5;opacity:${i<idx?0.95:0.65}`},svg);});
+    const y=10+idx*(h+g);
+    const ty=y+h/2,sy=10+prevK*(h+g)+h/2;
+    S('line',{x1:51,y1:ty,x2:60,y2:ty,style:'stroke:var(--accent);stroke-width:2'},svg);
+    const shouldAnim=!!animate&&!reduceMotion()&&prevK!==idx;
+    const initY=shouldAnim?sy:ty;
+    const tok=S('g',{class:'jr-token','data-flow-token':'gpu-stack','data-step':String(idx),'data-x':'45','data-y':String(ty),transform:`translate(45,${initY})`,'pointer-events':'none'},svg);
+    S('circle',{cx:0,cy:0,r:9,style:'fill:var(--accent);opacity:.24'},tok);
+    S('circle',{cx:0,cy:0,r:5.2,style:'fill:var(--accent);stroke:var(--surface);stroke-width:2'},tok);
+    if(shouldAnim){
+      const dur=420/SPEED,t0=performance.now();
+      const tick=now=>{
+        const u=Math.min(1,(now-t0)/dur);
+        const e=u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+        tok.setAttribute('transform',`translate(45,${(sy+(ty-sy)*e).toFixed(1)})`);
+        if(u<1)raf=requestAnimationFrame(tick);else raf=0;
+      };
+      raf=requestAnimationFrame(tick);
+    }
+    if(narrowMq.matches)return; /* phones: the handed-down value is shown in the note above */
+    arr(svg,x0+w+6,y+h/2,412,y+h/2,'var(--accent)',{w:2.5});
     const by=Math.min(Math.max(y-30,10),520-110);R(svg,416,by,330,100,'fill:var(--surface-2);stroke:var(--accent);stroke-width:2',{rx:10});
-    lbl(svg,430,by+22,k===N-1?'WHAT GOES BACK UP':'HANDS DOWN TO THE NEXT LAYER',{b:1,fs:10.5});mono(svg,430,by+48,st.hand,{fs:11.5,lh:18});}
-  function mk(){if(ctl)ctl.stop();$('#jr-chips').innerHTML='';ctl=stepper('jr',L[mode],draw,3600);}
+    lbl(svg,430,by+22,idx===N-1?'WHAT GOES BACK UP':'HANDS DOWN TO THE NEXT LAYER',{b:1,fs:10.5});mono(svg,430,by+48,st.hand,{fs:11.5,lh:18});
+  }
+  const narrowMq=matchMedia('(max-width: 600px)');
+  narrowMq.addEventListener('change',()=>render(false));
+  function render(animate,focusHopIdx){
+    stopAnim();
+    if(k>maxVisited)maxVisited=k;
+    const svg=$('#jr-svg'),LS=L[mode],st=LS[k];
+    const narrow=narrowMq.matches;
+    svg.setAttribute('viewBox',narrow?'0 0 368 520':'0 0 760 520');
+    svg.parentElement.classList.toggle('jr-narrow',narrow);
+    clear(svg);
+    draw(svg,st,k,animate);
+    $('#jr-note').innerHTML=`<b class="mono" style="color:var(--accent)">${k+1}/${LS.length} · ${st.n}</b><br>${glink(st.c)}`+(narrow?`<span class="jr-hand" data-no-concept><b>${k===LS.length-1?'Goes back up':'Hands down'}:</b> ${st.hand.join(' ')}</span>`:'');
+    const chips=$('#jr-chips');
+    if(chips)[...chips.children].forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===k));if(i===k)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
+    const pv=$('#jr-prev'),nx=$('#jr-next');if(pv)pv.disabled=k===0;if(nx)nx.disabled=k===LS.length-1;
+    renderHopLog(focusHopIdx);
+  }
+  function mk(){
+    stop();stopAnim();k=0;prevK=0;maxVisited=0;
+    const chips=$('#jr-chips'),LS=L[mode];
+    chips.innerHTML='';
+    LS.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=(i+1)+' '+s.n;b.onclick=()=>{stop();if(i!==k){prevK=k;k=i;render(true);}};chips.appendChild(b);});
+    render(false);
+  }
+  const pv=$('#jr-prev'),nx=$('#jr-next'),pl=$('#jr-play');
+  if(pv)pv.onclick=()=>{stop();if(k>0){prevK=k;k--;render(true);}};
+  if(nx)nx.onclick=()=>{stop();if(k<L[mode].length-1){prevK=k;k++;render(true);}};
+  if(pl)pl.onclick=()=>{if(timer){stop();return;}const LS=L[mode];prevK=k;k=k>=LS.length-1?0:k+1;render(true);pl.textContent='Pause';pl.setAttribute('aria-pressed','true');if(k>=LS.length-1){stop();return;}timer=setInterval(()=>{if(k>=LS.length-1){stop();return;}prevK=k;k++;render(true);if(k>=LS.length-1)stop();},reduceMotion()?900:3600);};
+  const jrFig=$('#journey .fig')||$('#jr-chips')?.parentElement;
+  if(jrFig)jrFig.addEventListener('keydown',e=>{
+    if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA'))return;
+    const LS=L[mode];
+    if(e.key==='ArrowLeft'&&k>0){e.preventDefault();stop();prevK=k;k--;render(true);const curChip=$('#jr-chips')?.children[k];if(e.target&&e.target.classList.contains('chip')&&curChip)curChip.focus();}
+    else if(e.key==='ArrowRight'&&k<LS.length-1){e.preventDefault();stop();prevK=k;k++;render(true);const curChip=$('#jr-chips')?.children[k];if(e.target&&e.target.classList.contains('chip')&&curChip)curChip.focus();}
+  });
   seg($('#jr-seg'),[{l:'Inference request',v:'inf'},{l:'Training step',v:'train'}],mode,v=>{mode=v;mk();});mk();
 })();
 

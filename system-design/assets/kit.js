@@ -442,28 +442,138 @@ spec = {
   viewBox:[w,h],
   nodes:[{id,label,sub?,x,y,w?,h?,kind}],   kind: client | edge | service | cache | store | queue | external | worker
   edges:[{from,to,label?,dashed?}],          drawn as straight arrows between box borders
-  flows:[{name, steps:[{from,to,note}]}],    each step lights up one hop; note explains it
+  flows:[{name, steps:[{from,to,label?,note}]}],  each step lights up one hop; label is its short name in the strip
   controls:'#id', note:'#id'                 containers for the flow picker/buttons and the step note
 } */
 SD.KINDS={client:['var(--surface-2)','client'],edge:['var(--g2)','edge / load balancer'],service:['var(--accent-soft)','service'],worker:['var(--g1)','worker / async'],cache:['var(--g0)','cache'],store:['var(--g3)','database / storage'],queue:['var(--g1)','queue / stream'],external:['var(--idle)','external']};
 SD.arch=function(sel,spec){
   const svg=$(sel),[W,H]=spec.viewBox||[760,420];svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.classList.add('sd-arch-svg');
   const byId={};spec.nodes.forEach(n=>{n.w=n.w||130;n.h=n.h||48;byId[n.id]=n;});
-  let flow=0,step=-1,timer=null;
-  const ends=(a,b)=>_ends(byId,a,b,'arch');
-  function render(){clear(svg);const cur=step>=0&&spec.flows&&spec.flows[flow]?spec.flows[flow].steps[step]:null;
-    const done=new Set();if(spec.flows&&spec.flows[flow])spec.flows[flow].steps.slice(0,Math.max(0,step)).forEach(s=>done.add(s.from+'>'+s.to));
-    const drawEdge=(a,b,label,dashed,mode,via)=>{const ep=_edgePath(byId,{from:a,to:b,via},'arch');const col=mode==='cur'?'var(--accent)':mode==='done'?'color-mix(in srgb,var(--accent) 55%,var(--muted))':'var(--muted)';
-      P(svg,ep.d,`stroke:${col};stroke-width:${mode==='cur'?3:mode==='done'?2:1.3};${dashed?'stroke-dasharray:5 4;':''}fill:none`).setAttribute('marker-end',mode==='cur'?'url(#sdArrCur)':'url(#sdArr)');
-      if(label){const mx=(ep.x1+ep.x2)/2,my=(ep.y1+ep.y2)/2;const t=T(svg,mx,my-6,label,{'text-anchor':'middle',style:`font-size:11px;font-weight:600;fill:${mode==='cur'?'var(--accent)':'var(--muted)'};paint-order:stroke;stroke:var(--surface);stroke-width:4`});}
-      if(mode==='cur'&&!RM){const d=S('circle',{r:5,style:'fill:var(--accent)'},svg);S('animateMotion',{dur:'1.1s',repeatCount:'indefinite',path:ep.d},d);}};
+  const hasFlows=!!(spec.flows&&spec.flows.length);
+  let picked=false; // true once the reader has chosen a flow
+  let flow=0,step=hasFlows&&spec.flows[0].steps&&spec.flows[0].steps.length?0:-1,timer=null,raf=0,lastAnimKey=null;
+  const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stopAnim=()=>{if(raf){cancelAnimationFrame(raf);raf=0;}};
+  const nodeCenter=id=>{const n=byId[id];return n?[n.x+n.w/2,n.y+n.h/2]:[0,0];};
+  let stepStrip=null,pvBtn=null,nxBtn=null,plBtn=null;
+  function updateControls(){
+    if(!hasFlows)return;
+    const f=spec.flows[flow],steps=f?f.steps||[]:[];
+    if(pvBtn)pvBtn.disabled=step<=0;
+    if(nxBtn)nxBtn.disabled=step>=steps.length-1;
+    if(stepStrip){
+      const key=`${flow}:${steps.length}`;
+      if(stepStrip.dataset.key!==key){
+        stepStrip.dataset.key=key;
+        stepStrip.innerHTML='';
+        stepStrip.classList.toggle('has-names',steps.some(s=>s.label));
+        steps.forEach((st,i)=>{
+          const b=document.createElement('button');
+          b.type='button';
+          b.className='sd-arch-step';
+          b.dataset.step=String(i);
+          const num=document.createElement('span');num.className='sd-arch-num';num.textContent=String(i+1);
+          b.appendChild(num);
+          if(st.label){const nm=document.createElement('span');nm.className='sd-arch-name';nm.textContent=st.label;b.appendChild(nm);}
+          const fromN=byId[st.from]?byId[st.from].label:st.from;
+          const toN=byId[st.to]?byId[st.to].label:st.to;
+          b.title=`Step ${i+1}: ${st.label?st.label+' · ':''}${fromN} → ${toN}`;
+          b.setAttribute('aria-label',`Step ${i+1} of ${steps.length}: ${st.label?st.label+', ':''}${fromN} to ${toN}`);
+          b.onclick=()=>{stop();if(i!==step){step=i;render(true);}};
+          stepStrip.appendChild(b);
+        });
+      }
+      [...stepStrip.children].forEach((b,i)=>{
+        const isCur=i===step;
+        b.classList.toggle('is-done',step>=0&&i<step);
+        b.classList.toggle('is-cur',isCur);
+        if(isCur)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+      });
+    }
+  }
+  function render(animate){
+    stopAnim();clear(svg);
+    const f=hasFlows?spec.flows[flow]:null;
+    const steps=f?f.steps||[]:[];
+    const cur=step>=0&&steps[step]?steps[step]:null;
+    svg.dataset.archFlow=String(flow);
+    svg.dataset.archStep=String(step);
+    const done=new Set(),visited=new Set();
+    if(cur){
+      steps.slice(0,Math.max(0,step)).forEach(s=>{done.add(s.from+'>'+s.to);visited.add(s.from);visited.add(s.to);});
+    }
+    const edgeLayer=S('g',{class:'sd-arch-edges'},svg);
+    let curPathEl=null,curEp=null;
+    const drawEdge=(a,b,label,dashed,mode,via)=>{
+      const ep=_edgePath(byId,{from:a,to:b,via},'arch');
+      const dim=cur&&mode==='';
+      const col=mode==='cur'?'var(--accent)':mode==='done'?'color-mix(in srgb,var(--accent) 58%,var(--muted))':'var(--muted)';
+      const st=`stroke:${col};stroke-width:${mode==='cur'?3:mode==='done'?2:1.3};${dashed?'stroke-dasharray:5 4;':''}${dim?'opacity:.52;':''}fill:none`;
+      const pathEl=P(edgeLayer,ep.d,st);
+      pathEl.setAttribute('marker-end',mode==='cur'?'url(#sdArrCur)':'url(#sdArr)');
+      if(mode==='cur'){curPathEl=pathEl;curEp=ep;}
+      if(label){
+        const mx=(ep.x1+ep.x2)/2,my=(ep.y1+ep.y2)/2;
+        T(edgeLayer,mx,my-6,label,{'text-anchor':'middle',style:`font-size:11px;font-weight:600;fill:${mode==='cur'?'var(--accent)':'var(--muted)'};${dim?'opacity:.68;':''}paint-order:stroke;stroke:var(--surface);stroke-width:4`});
+      }
+    };
     const drawn=new Set();
-    (spec.edges||[]).forEach(e=>{const k=e.from+'>'+e.to;drawn.add(k);drawEdge(e.from,e.to,e.label,e.dashed,cur&&cur.from===e.from&&cur.to===e.to?'cur':done.has(k)?'done':'',e.via);});
+    (spec.edges||[]).forEach(e=>{
+      const k=e.from+'>'+e.to;drawn.add(k);
+      drawEdge(e.from,e.to,e.label,e.dashed,cur&&cur.from===e.from&&cur.to===e.to?'cur':done.has(k)?'done':'',e.via);
+    });
     if(cur&&!drawn.has(cur.from+'>'+cur.to))drawEdge(cur.from,cur.to,cur.label,false,'cur');
-    spec.nodes.forEach(n=>{const [fill]=SD.KINDS[n.kind]||SD.KINDS.service;const on=cur&&(cur.from===n.id||cur.to===n.id);
-      R(svg,n.x,n.y,n.w,n.h,`fill:${fill};stroke:${on?'var(--accent)':'var(--line)'};stroke-width:${on?2.5:1.2}`,{rx:n.kind==='store'?14:9});
-      T(svg,n.x+n.w/2,n.y+(n.sub?n.h/2-5:n.h/2+5),n.label,{'text-anchor':'middle',style:'font-size:12.5px;font-weight:800;fill:var(--on-fill)'});
-      if(n.sub)T(svg,n.x+n.w/2,n.y+n.h/2+15,n.sub,{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--on-fill);opacity:.8'});});
+    const nodeLayer=S('g',{class:'sd-arch-nodes'},svg);
+    spec.nodes.forEach(n=>{
+      const [fill]=SD.KINDS[n.kind]||SD.KINDS.service;
+      let nState='idle';
+      if(cur){
+        if(n.id===cur.to)nState='active';
+        else if(n.id===cur.from)nState='from';
+        else if(visited.has(n.id))nState='done';
+        else nState='dim';
+      }
+      const g=S('g',{class:`sd-arch-node is-${nState}`,'data-node-id':n.id,'data-node-state':nState,style:nState==='dim'?'opacity:.72':nState==='done'?'opacity:.86':nState==='from'?'opacity:.95':'opacity:1'},nodeLayer);
+      const rx=n.kind==='store'?14:9;
+      if(nState==='active'){
+        R(g,n.x-5,n.y-5,n.w+10,n.h+10,'fill:none;stroke:var(--accent);stroke-width:2.5;stroke-opacity:.52',{rx:rx+4,class:'sd-arch-halo'});
+      }
+      const stroke=nState==='active'?'var(--accent)':nState==='from'?'color-mix(in srgb,var(--accent) 65%,var(--line))':'var(--line)';
+      const sw=nState==='active'?3:nState==='from'?2:1.2;
+      R(g,n.x,n.y,n.w,n.h,`fill:${fill};stroke:${stroke};stroke-width:${sw}`,{rx});
+      T(g,n.x+n.w/2,n.y+(n.sub?n.h/2-5:n.h/2+5),n.label,{'text-anchor':'middle',style:'font-size:12.5px;font-weight:800;fill:var(--on-fill)'});
+      if(n.sub)T(g,n.x+n.w/2,n.y+n.h/2+15,n.sub,{'text-anchor':'middle',style:'font-size:10.5px;fill:var(--on-fill);opacity:.8'});
+    });
+    if(cur&&curEp){
+      const endX=curEp.x2,endY=curEp.y2;
+      const startX=curEp.x1,startY=curEp.y1;
+      const animKey=`${flow}:${step}`;
+      const shouldAnim=!!animate&&!reduceMotion()&&curPathEl&&typeof curPathEl.getTotalLength==='function'&&animKey!==lastAnimKey;
+      lastAnimKey=animKey;
+      const initX=shouldAnim?startX:endX,initY=shouldAnim?startY:endY;
+      const tok=S('g',{class:'sd-flow-token','data-flow-token':'arch','data-step':String(step),'data-from':cur.from,'data-to':cur.to,'data-x':String(Math.round(endX*10)/10),'data-y':String(Math.round(endY*10)/10),transform:`translate(${initX.toFixed(1)},${initY.toFixed(1)})`,'pointer-events':'none'},svg);
+      C(tok,0,0,10,'fill:var(--accent);opacity:.22');
+      C(tok,0,0,5.5,'fill:var(--accent);stroke:var(--surface);stroke-width:2');
+      if(shouldAnim){
+        const totalLen=curPathEl.getTotalLength()||1;
+        const dur=520;
+        const t0=performance.now();
+        const tick=now=>{
+          const u=Math.min(1,(now-t0)/dur);
+          const e=u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+          const pt=curPathEl.getPointAtLength(totalLen*e);
+          tok.setAttribute('transform',`translate(${pt.x.toFixed(1)},${pt.y.toFixed(1)})`);
+          if(u<1)raf=requestAnimationFrame(tick);else raf=0;
+        };
+        raf=requestAnimationFrame(tick);
+      }
+    }else if(hasFlows&&steps[0]){
+      const [sx,sy]=nodeCenter(steps[0].from);
+      const tok=S('g',{class:'sd-flow-token','data-flow-token':'arch','data-step':'-1','data-x':String(Math.round(sx*10)/10),'data-y':String(Math.round(sy*10)/10),transform:`translate(${sx.toFixed(1)},${sy.toFixed(1)})`,'pointer-events':'none'},svg);
+      C(tok,0,0,8,'fill:var(--accent);opacity:.2');
+      C(tok,0,0,4.5,'fill:var(--accent);stroke:var(--surface);stroke-width:1.8');
+    }
     const used=[...new Set(spec.nodes.map(n=>n.kind))];
     const box=svg.parentElement&&svg.parentElement.classList.contains('svgbox')?svg.parentElement:null;
     if(box){
@@ -476,15 +586,92 @@ SD.arch=function(sel,spec){
       used.forEach(k=>{const l=_kindLabel(spec,k),iw=30+l.length*6.6;if(row.length&&lx+iw>W-10){rows.push(row);row=[];lx=10;}row.push({k,l,x:lx});lx+=iw;});
       if(row.length)rows.push(row);
       const legRowH=18;svg.setAttribute('viewBox',`0 0 ${W} ${H+(rows.length-1)*legRowH}`);
-      rows.forEach((r,ri)=>{const ry=H-18+ri*legRowH;r.forEach(({k,l,x})=>{const key=_kindKey(k),[f]=SD.KINDS[key];const swFill=key==='client'?'color-mix(in srgb,var(--ink) 12%,var(--surface))':key==='service'?'color-mix(in srgb,var(--accent) 24%,var(--surface-2))':f;const swStroke=key==='client'?'var(--muted)':key==='service'?'color-mix(in srgb,var(--accent) 55%,var(--muted))':'var(--line)';R(svg,x,ry,12,12,`fill:${swFill};stroke:${swStroke};stroke-width:1.2`,{rx:3});T(svg,x+16,ry+10,l,{style:'font-size:10.5px;fill:var(--muted)'});});});
+      rows.forEach((r,ri)=>{const ry=H-18+ri*legRowH;r.forEach(({k,l,x})=>{const key=_kindKey(k),[fc]=SD.KINDS[key];const swFill=key==='client'?'color-mix(in srgb,var(--ink) 12%,var(--surface))':key==='service'?'color-mix(in srgb,var(--accent) 24%,var(--surface-2))':fc;const swStroke=key==='client'?'var(--muted)':key==='service'?'color-mix(in srgb,var(--accent) 55%,var(--muted))':'var(--line)';R(svg,x,ry,12,12,`fill:${swFill};stroke:${swStroke};stroke-width:1.2`,{rx:3});T(svg,x+16,ry+10,l,{style:'font-size:10.5px;fill:var(--muted)'});});});
     }
-    if(spec.note){const nb=$(spec.note);if(nb)nb.innerHTML=cur?glink(`<b>Step ${step+1} of ${spec.flows[flow].steps.length}:</b> ${cur.note}`):(spec.flows&&spec.flows.length?glink(`Pick a flow and press <b>Next</b> or <b>Play</b> to follow one request through the system.`):'');}}
-  if(spec.controls&&spec.flows&&spec.flows.length){const box=$(spec.controls);box.innerHTML='<div class="seg"></div><button class="btn solid" type="button">◀ Prev</button><button class="btn solid" type="button">Next ▶</button><button class="btn solid" type="button">Play</button>';
-    const [sg,pv,nx,pl]=box.children;const stop=()=>{if(timer){clearInterval(timer);timer=null;pl.textContent='Play';}};
-    seg(sg,spec.flows.map((f,i)=>({l:f.name,v:i})),0,v=>{stop();flow=v;step=-1;render();});
-    pv.onclick=()=>{stop();step=Math.max(-1,step-1);render();};nx.onclick=()=>{stop();step=Math.min(spec.flows[flow].steps.length-1,step+1);render();};
-    pl.onclick=()=>{if(timer){stop();return;}pl.textContent='Pause';if(step>=spec.flows[flow].steps.length-1)step=-1;timer=setInterval(()=>{step++;render();if(step>=spec.flows[flow].steps.length-1)stop();},1800);};}
-  render();return {render,setFlow:i=>{flow=i;step=-1;render();}};
+    if(spec.note){
+      const nb=$(spec.note);
+      if(nb){
+        nb.classList.add('sd-arch-step-card');
+        if(cur){
+          const fromLbl=byId[cur.from]?byId[cur.from].label:cur.from;
+          const toLbl=byId[cur.to]?byId[cur.to].label:cur.to;
+          const metaArr=Array.isArray(cur.meta)?cur.meta:(cur.meta?[cur.meta]:[]);
+          const metaHtml=metaArr.length?`<span class="sd-step-meta" data-no-concept>${metaArr.map(m=>`<b>${_esc(m)}</b>`).join('')}</span>`:'';
+          nb.innerHTML=`<div class="sd-step-head"><span class="sd-step-num" data-no-concept>Step ${step+1} / ${steps.length}</span><span class="sd-step-hop" data-no-concept>${_esc(fromLbl)} → ${_esc(toLbl)}</span>${metaHtml}</div><div class="sd-step-note">${glink(cur.note)}</div>`;
+        }else{
+          nb.innerHTML=hasFlows?glink('Pick a flow and press <b>Next</b> or <b>Play</b> to follow one request through the system.'):'';
+        }
+      }
+    }
+    updateControls();
+    if(box){
+      if(animate&&cur&&box.scrollWidth>box.clientWidth+2&&byId[cur.to]){
+        const tn=byId[cur.to];
+        const scale=svg.getBoundingClientRect().width/(W||1);
+        if(scale>0){
+          const targetX=(tn.x+tn.w/2)*scale-box.clientWidth/2;
+          box.scrollTo({left:Math.max(0,targetX),behavior:reduceMotion()?'auto':'smooth'});
+        }
+      }else if(!animate){
+        // First load starts at the left edge; a later flow switch brings that step's two nodes into view.
+        let left=0;
+        // Measured from the drawn nodes: the box has its own padding and the svg its own offset.
+        const q=st=>svg.querySelector('[data-node-state="'+st+'"]');
+        const moved=picked||step>0; // only the untouched first view stays at the left edge
+        const a=moved&&cur&&q('from'),b=moved&&cur&&q('active');
+        if(a&&b){
+          const base=box.getBoundingClientRect().left+box.clientLeft-box.scrollLeft;
+          const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
+          // Both nodes if they fit; otherwise the node the request is going to.
+          const lo=Math.min(ra.left,rb.left)-base,hi=Math.max(ra.right,rb.right)-base,w=box.clientWidth;
+          if(hi>w-4)left=Math.max(0,hi-lo<=w?(lo+hi-w)/2:(rb.left<ra.left?rb.left-base-4:rb.right-base-w+4));
+        }
+        if(box.scrollLeft!==left)box.scrollLeft=left;
+      }
+    }
+  }
+  const stop=()=>{if(timer){clearInterval(timer);timer=null;}if(plBtn){plBtn.textContent='Play';plBtn.setAttribute('aria-pressed','false');plBtn.setAttribute('aria-label','Play flow');}};
+  if(spec.controls&&hasFlows){
+    const box=$(spec.controls);
+    box.classList.add('sd-arch-ctl');
+    box.innerHTML='<div class="seg" role="group" aria-label="Request flows"></div>'+
+      '<div class="sd-arch-playbar" role="group" aria-label="Playback controls" data-no-concept>'+
+        '<button class="btn solid sd-arch-back" type="button" aria-label="Previous step">◀ Back</button>'+
+        '<button class="btn solid sd-arch-play" type="button" aria-pressed="false" aria-label="Play flow">Play</button>'+
+        '<button class="btn solid sd-arch-next" type="button" aria-label="Next step">Next ▶</button>'+
+      '</div>'+
+      '<div class="sd-arch-steps" role="group" aria-label="Flow steps" data-no-concept></div>';
+    const [sg,bar,stepsEl]=box.children;
+    [pvBtn,plBtn,nxBtn]=bar.children;
+    stepStrip=stepsEl;
+    seg(sg,spec.flows.map((f,i)=>({l:f.name,v:i})),0,v=>{stop();picked=true;flow=v;step=spec.flows[v].steps&&spec.flows[v].steps.length?0:-1;lastAnimKey=null;render(false);});
+    pvBtn.onclick=()=>{stop();if(step>0){step--;render(true);}};
+    nxBtn.onclick=()=>{stop();if(step<spec.flows[flow].steps.length-1){step++;render(true);}};
+    plBtn.onclick=()=>{
+      if(timer){stop();return;}
+      const len=spec.flows[flow].steps.length;
+      if(!len)return;
+      plBtn.textContent='Pause';plBtn.setAttribute('aria-pressed','true');plBtn.setAttribute('aria-label','Pause flow');
+      if(step>=len-1){step=0;render(true);}else{step++;render(true);}
+      if(step>=len-1){stop();return;}
+      timer=setInterval(()=>{
+        if(step>=len-1){stop();return;}
+        step++;render(true);
+        if(step>=len-1)stop();
+      },reduceMotion()?1200:1800);
+    };
+    box.addEventListener('keydown',e=>{
+      if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA'))return;
+      if(e.key==='ArrowLeft'){e.preventDefault();stop();if(step>0){step--;render(true);}}
+      else if(e.key==='ArrowRight'){e.preventDefault();stop();if(step<spec.flows[flow].steps.length-1){step++;render(true);}}
+    });
+  }
+  render(false);
+  return {
+    render:()=>render(false),
+    setFlow:i=>{stop();picked=true;flow=i;step=spec.flows[i]&&spec.flows[i].steps.length?0:-1;lastAnimKey=null;render(false);},
+    setStep:s=>{stop();const len=hasFlows?spec.flows[flow].steps.length:0;step=Math.max(0,Math.min(len-1,s));render(true);}
+  };
 };
 
 /* ---------- SD.estimator: back-of-envelope calculator ----------

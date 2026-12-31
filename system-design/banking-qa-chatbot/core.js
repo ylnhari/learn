@@ -248,33 +248,33 @@
       {
         name: 'Flow A · Certified metric (P by E)',
         steps: [
-          { from: 'gw', to: 'orch', note: 'Gateway verifies AM PM SSO identity, passes input guardrails, and forwards identity to Router.' },
-          { from: 'orch', to: 'kg', note: 'resolve_terms maps "P by E" -> metric:pe_ratio (0.98) and resolves fund:Y-001 + benchmark via KG.' },
-          { from: 'orch', to: 'skills', note: 'Router loads valuation-multiples skill instructions on demand (progressive disclosure).' },
-          { from: 'skills', to: 'tools', note: 'Typed tools call check_access (allowed), get_metric_definition (v3 harmonic mean), and compute_metric.' },
-          { from: 'tools', to: 'sem', note: 'Identity reaches Semantic Layer RLS; computes Fund Y (20.89x) and benchmark (19.25x) with tool checkpoint.' },
-          { from: 'gov', to: 'tools', note: 'Numeric post-check confirms all numbers match this turn’s tools; saves audit snapshot.' }
+          { from: 'gw', to: 'orch', label:'Verify user',meta: ['JWT'], note: 'Gateway verifies AM PM SSO identity, passes input guardrails, and forwards identity to Router.' },
+          { from: 'orch', to: 'kg', label:'Resolve terms',meta: ['0.98 conf.'], note: 'resolve_terms maps "P by E" -> metric:pe_ratio (0.98) and resolves fund:Y-001 + benchmark via KG.' },
+          { from: 'orch', to: 'skills', label:'Load skill',meta: ['32 skills', '85% small model'], note: 'Router loads valuation-multiples skill instructions on demand (progressive disclosure).' },
+          { from: 'skills', to: 'tools', label:'Call tools',meta: ['8 tool families'], note: 'Typed tools call check_access (allowed), get_metric_definition (v3 harmonic mean), and compute_metric.' },
+          { from: 'tools', to: 'sem', label:'Compute',meta: ['20.89x · 19.25x', '94.0% cov.'], note: 'Identity reaches Semantic Layer RLS; computes Fund Y (20.89x) and benchmark (19.25x) with tool checkpoint.' },
+          { from: 'gov', to: 'tools', label:'Post-check',meta: ['post-check', '45 KB audit'], note: 'Numeric post-check confirms all numbers match this turn’s tools; saves audit snapshot.' }
         ]
       },
       {
         name: 'Flow B · Permissioned RAG policy',
         steps: [
-          { from: 'gw', to: 'orch', note: 'Risk analyst enters with verified division=risk JWT and passes PII/injection checks.' },
-          { from: 'orch', to: 'skills', note: 'Router loads Risk skill body; Product/AM skills stay unseen.' },
-          { from: 'skills', to: 'tools', note: 'Skill invokes doc_retrieval with caller identity attached.' },
-          { from: 'tools', to: 'docs', note: 'Hybrid Doc Index applies division_acl BEFORE BM25+vector similarity, reranks, and returns cited chunks.' },
-          { from: 'gov', to: 'tools', note: 'Output guardrails verify citations, effective date, and advice filter before reply.' }
+          { from: 'gw', to: 'orch', label:'Verify user',meta: ['JWT'], note: 'Risk analyst enters with verified division=risk JWT and passes PII/injection checks.' },
+          { from: 'orch', to: 'skills', label:'Load skill',meta: ['32 skills'], note: 'Router loads Risk skill body; Product/AM skills stay unseen.' },
+          { from: 'skills', to: 'tools', label:'Call search',meta: ['doc_retrieval'], note: 'Skill invokes doc_retrieval with caller identity attached.' },
+          { from: 'tools', to: 'docs', label:'ACL filter',meta: ['0% leakage', 'ACL pre-filter'], note: 'Hybrid Doc Index applies division_acl BEFORE BM25+vector similarity, reranks, and returns cited chunks.' },
+          { from: 'gov', to: 'tools', label:'Verify cites',meta: ['45 KB audit', '1–7 yr'], note: 'Output guardrails verify citations, effective date, and advice filter before reply.' }
         ]
       },
       {
         name: 'Flow C · Hybrid fan-out (10% issuer limit)',
         steps: [
-          { from: 'gw', to: 'orch', note: 'Risk officer asks if Desk A breaches the 10% single-issuer cap.' },
-          { from: 'orch', to: 'skills', note: 'Router fans out to isolated Risk Exposure and Policy sub-agent contexts.' },
-          { from: 'skills', to: 'tools', note: 'Tools fetch live issuer exposures via Semantic Layer and guideline text via Hybrid Doc Index.' },
-          { from: 'tools', to: 'sem', note: 'Semantic Layer returns caller-entitled Desk A issuer weights.' },
-          { from: 'tools', to: 'docs', note: 'Hybrid Doc Index returns Policy §4.2 10% limit and waiver rules.' },
-          { from: 'gov', to: 'tools', note: 'Calculator computes headroom and numeric post-check verifies both figures before merge.' }
+          { from: 'gw', to: 'orch', label:'Question',meta: ['JWT'], note: 'Risk officer asks if Desk A breaches the 10% single-issuer cap.' },
+          { from: 'orch', to: 'skills', label:'Fan out',meta: ['Risk + Policy'], note: 'Router fans out to isolated Risk Exposure and Policy sub-agent contexts.' },
+          { from: 'skills', to: 'tools', label:'Fetch',meta: ['8 tool families'], note: 'Tools fetch live issuer exposures via Semantic Layer and guideline text via Hybrid Doc Index.' },
+          { from: 'tools', to: 'sem', label:'Exposures',meta: ['RLS filtered'], note: 'Semantic Layer returns caller-entitled Desk A issuer weights.' },
+          { from: 'tools', to: 'docs', label:'Policy',meta: ['Policy §4.2'], note: 'Hybrid Doc Index returns Policy §4.2 10% limit and waiver rules.' },
+          { from: 'gov', to: 'tools', label:'Headroom',meta: ['post-check', '45 KB audit'], note: 'Calculator computes headroom and numeric post-check verifies both figures before merge.' }
         ]
       }
     ]

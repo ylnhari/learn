@@ -162,6 +162,25 @@ ul.rows{margin:6px 0;padding-left:20px}
 ul.rows li{margin:2px 0}
 footer{width:100%;max-width:var(--site-max-w, none);margin:0 auto;padding:20px var(--site-gutter, clamp(14px, 2.5vw, 40px));color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+.pl-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+.pl-playbar{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pl-steps{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px 20px;min-width:0}
+.pl-grp{flex:1 1 400px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;align-content:start;min-width:0}
+.pl-grp-lbl{grid-column:1 / -1;font:700 10.5px/1 var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.pl-step{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:3px 0;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+.pl-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface-2);font:700 11.5px/1 var(--f-mono)}
+.pl-name{font:500 11px/1.25 var(--f-body);color:var(--muted);text-align:center;max-width:100%}
+.pl-step:hover .pl-num{border-color:var(--accent)}
+.pl-step.is-done .pl-num{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent-soft) 65%,var(--surface))}
+.pl-step.is-cur .pl-num{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.pl-step.is-cur .pl-name{color:var(--ink);font-weight:700}
+.pl-node{transition:opacity .2s ease}
+.pl-step-card{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;background:var(--surface-2);color:var(--ink)}
+.pl-step-head{font:700 10.5px/1.3 var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-bottom:4px}
+.pl-step-text{margin:0;font:500 13px/1.5 var(--f-body);color:var(--ink)}
+@media (min-width:1280px){.pl-step-text{font-size:15px}.pl-name{font-size:12px}}
+@media (prefers-reduced-motion: reduce){.pl-node{transition:none!important}}
+@media print{.pl-controls,.pl-token{display:none!important}.pl-node{opacity:1!important}}
 .sub-h{font-size:18px;margin:22px 0 4px;font-weight:800}
 .to{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:4px 0 8px;font:500 13px/1.45 var(--f-body);color:var(--ink);max-width:var(--site-measure, 70ch)}.to span{white-space:normal}.to .g{color:var(--ok)}.to .c{color:var(--bad)}.to .u,.to .x{color:var(--muted)}.v{font:800 10.5px var(--f-mono);letter-spacing:.04em;padding:2px 7px;border-radius:5px;color:#fff}.v-d{background:#176843}.v-t{background:#5b3fc4}.v-c{background:#9a5a06}
 .qa{display:grid;gap:8px;margin-top:14px;max-width:none}
@@ -276,8 +295,9 @@ pre.code{font:500 12.5px/1.55 var(--f-mono);background:var(--surface-2);border:1
     <li>Why not just paste everything into the prompt? For small collections you can: Anthropic suggests that under about 200,000 tokens (about 500 pages) the whole knowledge base can go in the prompt. Beyond that, retrieval keeps prompts short, cheap, fresh and permission-aware.</li>
   </ul>
   <div class="fig">
-    <div class="controls"><div class="seg" id="pl-seg"></div></div>
-    <div class="svgbox"><svg id="pl-svg" viewBox="0 0 760 330" role="img" aria-label="Offline indexing and online query pipelines"></svg></div>
+    <div class="controls pl-controls" id="pl-seg" data-no-concept></div>
+    <div class="svgbox"><svg id="pl-svg" viewBox="0 0 760 226" role="img" aria-label="Offline indexing and online query pipelines"></svg></div>
+    <div class="pl-step-card" id="pl-step-card" aria-live="polite"></div>
     <div class="note" id="pl-note"></div>
   </div>
 </section>
@@ -672,20 +692,111 @@ function querySeg(el,cb){let qi=0;seg(el,QUERIES.map((Q,i)=>({l:'"'+Q.q+'"',v:i}
 
 /* ---------- 01 pipeline ---------- */
 (function(){
-  const svg=$('#pl-svg');let step=0,lane='both';
+  const svg=$('#pl-svg'),ctl=$('#pl-seg');let step=0,prevStep=0,timer=null,raf=0;
+  const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stopAnim=()=>{if(raf){cancelAnimationFrame(raf);raf=0;}};
   const OFF=[['Load','PDF, HTML, wiki','Connectors pull documents and their metadata (owner, date, permissions) from each source.'],['Parse','→ text + structure','Layout-aware parsing gives ordered text, headings and tables (section 02). Our example: one document, 3 sections.'],['Chunk','→ C1 … C6','Split into retrievable units with section metadata (section 03).'],['Keyword index','terms → postings','Analyze each chunk into terms and add them to the inverted index (section 04).'],['Embed','text → vector','The embedding model turns each chunk into a vector (section 05).'],['Store','vector DB + engine','Records = ID, vector, text, metadata; vectors go into an HNSW graph (sections 06–07).']];
   const ON_=[['Question','from the user','The user asks a question, maybe mid-conversation.'],['Rewrite','optional','An LLM can turn a follow-up into a standalone search query (section 11).'],['Retrieve ×2','BM25 + vector','Both indexes are searched in parallel, top ~50 each (sections 07–09).'],['Fuse','RRF','The two ranked lists are merged by rank (section 09).'],['Rerank','cross-encoder','A sharper model reorders the top candidates (section 10).'],['Prompt + LLM','top k chunks','The best chunks, tagged with IDs, go into the prompt; the model answers and cites [C3] (section 12).']];
-  function render(){clear(svg);
-    const row=(y,arr,col,label,act)=>{TX(svg,10,y-10,label,10.5,'fill:var(--muted);letter-spacing:.06em');const w=112,g=12;
-      arr.forEach(([a,b],i)=>{const x=10+i*(w+g),on=act===i;const gg=S('g',{style:'cursor:pointer'},svg);gg.onclick=()=>{step=(label.startsWith('OFF')?0:6)+i;render();};
-        R(gg,x,y,w,62,`fill:${col};${on?'stroke:var(--ink);stroke-width:3':''};${A(i*.04)}`,{rx:9});TM(gg,x+w/2,y+27,a,12.5,'font-weight:800;'+ON);TM(gg,x+w/2,y+45,b,10,ON);
-        if(i<arr.length-1)arrow(svg,x+w+1,y+31,x+w+g-1,y+31,'var(--muted)');});};
-    row(30,OFF,'var(--g1)','OFFLINE: WHEN DOCUMENTS CHANGE',step<6?step:-1);row(150,ON_,'var(--g2)','ONLINE: EVERY QUESTION',step>=6?step-6:-1);
-    P(svg,'M666,92 L666,120 L314,120 L314,140','stroke:var(--accent);stroke-width:2;fill:none;stroke-dasharray:5 4');arrow(svg,314,138,314,149,'var(--accent)');TX(svg,330,138,'the online search reads the stores built offline',11,'font-weight:700;fill:var(--accent)');
-    const cur=step<6?OFF[step]:ON_[step-6];R(svg,10,236,740,86,'fill:var(--surface-2)',{rx:10});TX(svg,24,260,(step<6?'OFFLINE ':'ONLINE ')+'STEP '+((step%6)+1)+': '+cur[0].toUpperCase(),10.5,'fill:var(--muted);letter-spacing:.06em');
-    const words=cur[2].split(' ');let line='',y=282;words.forEach(w=>{if((line+' '+w).length>92){TX(svg,24,y,line.trim(),13);y+=22;line='';}line+=' '+w;});TX(svg,24,y,line.trim(),13);
-    $('#pl-note').innerHTML=glink('Click any stage, or use Next. Offline work runs when documents are added or changed; its cost is paid once. Online work runs on every question, so its latency is what users feel (section 15).');}
-  seg($('#pl-seg'),[{l:'◀ Back',v:'b'},{l:'Next ▶',v:'n'}],null,v=>{step=(step+(v==='n'?1:11))%12;render();});render();
+  const ALL=[...OFF,...ON_];
+  const w=112,g=12;
+  const posOf=i=>i<6?[10+i*(w+g)+w/2,30]:[10+(i-6)*(w+g)+w/2,150];
+  let pvBtn=null,plBtn=null,nxBtn=null,stepBtns=[];
+  const stop=()=>{if(timer){clearInterval(timer);timer=null;}if(plBtn){plBtn.textContent='Play';plBtn.setAttribute('aria-pressed','false');plBtn.setAttribute('aria-label','Play pipeline');}};
+  function buildControls(){
+    ctl.innerHTML='<div class="pl-playbar" role="group" aria-label="Playback controls">'+
+      '<button type="button" class="btn solid" id="pl-back" aria-label="Previous step">◀ Back</button>'+
+      '<button type="button" class="btn solid" id="pl-play" aria-pressed="false" aria-label="Play pipeline">Play</button>'+
+      '<button type="button" class="btn solid" id="pl-next" aria-label="Next step">Next ▶</button>'+
+      '</div><div class="pl-steps" role="group" aria-label="Pipeline steps"></div>';
+    pvBtn=ctl.querySelector('#pl-back');plBtn=ctl.querySelector('#pl-play');nxBtn=ctl.querySelector('#pl-next');
+    const strip=ctl.querySelector('.pl-steps');
+    stepBtns=[];
+    let grp=null;const addLbl=txt=>{grp=document.createElement('div');grp.className='pl-grp';grp.setAttribute('role','group');grp.setAttribute('aria-label',txt+' steps');const s=document.createElement('span');s.className='pl-grp-lbl';s.textContent=txt;grp.appendChild(s);strip.appendChild(grp);};
+    const named=(b,i,name)=>{b.innerHTML=`<span class="pl-num">${i+1}</span><span class="pl-name" data-no-concept>${name}</span>`;};
+    addLbl('Offline');
+    OFF.forEach((st,i)=>{const b=document.createElement('button');b.type='button';b.className='pl-step';b.dataset.step=String(i);named(b,i,st[0]);b.title=`Offline ${i+1}: ${st[0]}`;b.setAttribute('aria-label',`Offline step ${i+1}: ${st[0]}`);b.onclick=()=>{stop();if(i!==step){prevStep=step;step=i;render(true);}};grp.appendChild(b);stepBtns.push(b);});
+    addLbl('Online');
+    ON_.forEach((st,i)=>{const idx=6+i;const b=document.createElement('button');b.type='button';b.className='pl-step';b.dataset.step=String(idx);named(b,i,st[0]);b.title=`Online ${i+1}: ${st[0]}`;b.setAttribute('aria-label',`Online step ${i+1}: ${st[0]}`);b.onclick=()=>{stop();if(idx!==step){prevStep=step;step=idx;render(true);}};grp.appendChild(b);stepBtns.push(b);});
+    pvBtn.onclick=()=>{stop();if(step>0){prevStep=step;step--;render(true);}};
+    nxBtn.onclick=()=>{stop();if(step<11){prevStep=step;step++;render(true);}};
+    plBtn.onclick=()=>{
+      if(timer){stop();return;}
+      plBtn.textContent='Pause';plBtn.setAttribute('aria-pressed','true');plBtn.setAttribute('aria-label','Pause pipeline');
+      prevStep=step;step=step>=11?0:step+1;render(true);
+      if(step>=11){stop();return;}
+      timer=setInterval(()=>{
+        if(step>=11){stop();return;}
+        prevStep=step;step++;render(true);
+        if(step>=11)stop();
+      },reduceMotion()?1200:1800);
+    };
+    ctl.addEventListener('keydown',e=>{
+      if(e.key==='ArrowLeft'){e.preventDefault();stop();if(step>0){prevStep=step;step--;render(true);if(e.target&&e.target.classList.contains('pl-step')&&stepBtns[step])stepBtns[step].focus();}}
+      else if(e.key==='ArrowRight'){e.preventDefault();stop();if(step<11){prevStep=step;step++;render(true);if(e.target&&e.target.classList.contains('pl-step')&&stepBtns[step])stepBtns[step].focus();}}
+    });
+  }
+  function updateControls(){
+    if(pvBtn)pvBtn.disabled=step<=0;
+    if(nxBtn)nxBtn.disabled=step>=11;
+    stepBtns.forEach((b,i)=>{
+      b.classList.toggle('is-done',i<step);
+      b.classList.toggle('is-cur',i===step);
+      if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+    });
+  }
+  function render(animate){
+    stopAnim();clear(svg);
+    svg.dataset.step=String(step);
+    const row=(y,arr,col,label,baseIdx)=>{TX(svg,10,y-10,label,10.5,'fill:var(--muted);letter-spacing:.06em');
+      arr.forEach(([a,b],i)=>{const idx=baseIdx+i,x=10+i*(w+g),on=idx===step,done=idx<step;
+        const nState=on?'active':done?'done':'dim';
+        const gg=S('g',{class:'pl-node','data-node-id':'pl-'+idx,'data-node-state':nState,style:`cursor:pointer;opacity:${on?1:done?0.86:0.7}`},svg);
+        gg.onclick=()=>{stop();if(idx!==step){prevStep=step;step=idx;render(true);}};
+        if(on)R(gg,x-4,y-4,w+8,70,'fill:none;stroke:var(--accent);stroke-width:2;stroke-opacity:.45',{rx:12});
+        R(gg,x,y,w,62,`fill:${col};${on?'stroke:var(--ink);stroke-width:2.8':''}`,{rx:9});TM(gg,x+w/2,y+27,a,12.5,'font-weight:800;'+ON);TM(gg,x+w/2,y+45,b,10,ON);
+        if(i<arr.length-1)arrow(svg,x+w+1,y+31,x+w+g-1,y+31,idx<step?'var(--accent)':'var(--muted)');});};
+    row(30,OFF,'var(--g1)','OFFLINE: WHEN DOCUMENTS CHANGE',0);
+    row(150,ON_,'var(--g2)','ONLINE: EVERY QUESTION',6);
+    const bridgeHot=step===5||step===8;
+    P(svg,'M666,92 L666,120 L314,120 L314,140',`stroke:var(--accent);stroke-width:${bridgeHot?2.8:2};fill:none;stroke-dasharray:5 4;opacity:${bridgeHot?1:0.55}`);arrow(svg,314,138,314,149,'var(--accent)');TX(svg,330,138,'the online search reads the stores built offline',11,'font-weight:700;fill:var(--accent)');
+    const [ex,ey]=posOf(step),[sx,sy]=posOf(prevStep);
+    const shouldAnim=!!animate&&!reduceMotion()&&prevStep!==step&&((prevStep<6&&step<6)||(prevStep>=6&&step>=6));
+    const tx0=shouldAnim?sx:ex,ty0=shouldAnim?sy:ey;
+    const tok=S('g',{class:'pl-token','data-flow-token':'rag','data-step':String(step),'data-x':String(ex),'data-y':String(ey),transform:`translate(${tx0},${ty0})`,'pointer-events':'none'},svg);
+    C(tok,0,0,10,'fill:var(--accent);opacity:.24');
+    C(tok,0,0,5.5,'fill:var(--accent);stroke:var(--surface);stroke-width:2');
+    if(shouldAnim){
+      const pathD=`M${sx},${sy} L${ex},${ey}`;
+      const guide=S('path',{d:pathD,fill:'none',stroke:'none'},svg);
+      const len=guide.getTotalLength()||1;
+      const dur=480/SPEED,t0=performance.now();
+      const tick=now=>{
+        const u=Math.min(1,(now-t0)/dur);
+        const e=u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+        const pt=guide.getPointAtLength(len*e);
+        tok.setAttribute('transform',`translate(${pt.x.toFixed(1)},${pt.y.toFixed(1)})`);
+        if(u<1)raf=requestAnimationFrame(tick);else{guide.remove();raf=0;}
+      };
+      raf=requestAnimationFrame(tick);
+    }
+    const cur=ALL[step];
+    const stepCard=$('#pl-step-card');
+    if(stepCard){
+      const phase=step<6?'OFFLINE':'ONLINE';
+      stepCard.innerHTML=`<div class="pl-step-head" data-no-concept>${phase} STEP ${(step%6)+1}: ${cur[0].toUpperCase()}</div><p class="pl-step-text">${cur[2]}</p>`;
+    }
+    $('#pl-note').innerHTML=glink('Press Play, Next, or click any numbered pill or stage. Offline work runs when documents change (paid once). Online work runs on every question, so its latency is what users feel (section 15).');
+    updateControls();
+    const sbox=svg.closest('.svgbox');
+    if(sbox&&sbox.scrollWidth>sbox.clientWidth+2){
+      const scale=svg.getBoundingClientRect().width/760;
+      if(scale>0){
+        const targetX=ex*scale-sbox.clientWidth/2;
+        sbox.scrollTo({left:Math.max(0,targetX),behavior:reduceMotion()?'auto':'smooth'});
+      }
+    }
+  }
+  buildControls();render(false);
 })();
 
 /* ---------- 02 parsing ---------- */

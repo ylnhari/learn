@@ -107,6 +107,62 @@ button.cx-cell { cursor: pointer; }
 
 .cx-calc { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--site-surface-2); font: 500 12.5px/1.6 var(--site-f-mono); overflow-wrap: anywhere; }
 
+/* Inline flow visuals (Latency hop path, Rate limiting token bucket) */
+.cx-flow { margin-bottom: 8px; padding: 8px 10px; border: 1px solid var(--site-line); border-radius: 12px; background: var(--site-surface-2); display: grid; gap: 6px; min-width: 0; }
+.cx-flow-head { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 6px 8px; min-width: 0; }
+.cx-flow-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font: 600 11px/1.2 var(--site-f-mono); color: var(--site-muted); min-width: 0; }
+.cx-flow-leg span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cx-flow-leg i { display: inline-block; width: 8px; height: 8px; border-radius: 999px; flex: 0 0 auto; }
+.cx-flow-leg i.is-req { background: var(--site-accent); }
+.cx-flow-leg i.is-res { background: var(--cx-g); }
+.cx-flow-leg i.is-rej { background: var(--cx-b); }
+.cx-flow-leg i.is-tok { background: var(--cx-w); }
+.cx-replay { font: 600 11.5px/1 var(--site-f-body); padding: 5px 10px; border: 1px solid var(--site-line); border-radius: 8px; background: var(--site-surface); color: var(--site-ink); cursor: pointer; white-space: nowrap; flex: 0 0 auto; }
+.cx-replay:hover { border-color: var(--site-accent); }
+.cx-replay:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 2px; }
+.cx-hop-nodes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.cx-hop-node { background: var(--site-surface); border: 1.5px solid var(--site-line); border-radius: 8px; padding: 6px 4px; text-align: center; min-width: 0; }
+.cx-hop-node.is-w { background: color-mix(in srgb, var(--cx-w) 16%, var(--site-surface)); border-color: var(--cx-w); }
+.cx-hop-node.is-a { background: color-mix(in srgb, var(--site-accent) 16%, var(--site-surface)); border-color: var(--site-accent); }
+.cx-hop-node.is-g { background: color-mix(in srgb, var(--cx-g) 15%, var(--site-surface)); border-color: var(--cx-g); }
+.cx-hop-node b { display: block; font: 700 11.5px/1.25 var(--site-f-mono); color: var(--site-ink); }
+.cx-hop-node small { display: block; font: 600 11px/1.25 var(--site-f-mono); color: var(--site-muted); font-variant-numeric: tabular-nums; }
+.cx-rl-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 6px; align-items: stretch; }
+.cx-rl-node, .cx-rl-out { background: var(--site-surface); border: 1.5px solid var(--site-line); border-radius: 8px; padding: 4px 5px; display: grid; align-content: center; justify-items: center; text-align: center; min-width: 0; }
+.cx-rl-node b, .cx-rl-out b, .cx-rl-bucket b { font: 700 11.5px/1.2 var(--site-f-mono); color: var(--site-ink); }
+.cx-rl-node small, .cx-rl-out small, .cx-rl-bucket small { font: 600 11px/1.2 var(--site-f-mono); color: var(--site-muted); font-variant-numeric: tabular-nums; }
+.cx-rl-bucket { position: relative; overflow: hidden; background: var(--site-surface); border: 2px solid var(--cx-w); border-radius: 10px; padding: 4px 5px; display: grid; align-content: center; justify-items: center; text-align: center; gap: 1px; min-width: 0; }
+.cx-rl-fill { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--cx-w) 34%, var(--site-surface)); pointer-events: none; z-index: 0; }
+.cx-rl-bucket > :not(.cx-rl-fill) { position: relative; z-index: 1; }
+.cx-rl-refill { font: 600 11px/1.15 var(--site-f-mono); color: var(--site-muted); }
+.cx-rl-outs { display: grid; gap: 4px; min-width: 0; }
+.cx-rl-out.is-g { background: color-mix(in srgb, var(--cx-g) 15%, var(--site-surface)); border-color: var(--cx-g); }
+.cx-rl-out.is-b { background: color-mix(in srgb, var(--cx-b) 13%, var(--site-surface)); border-color: var(--cx-b); }
+.cx-flow-track-wrap { position: relative; height: 18px; display: grid; gap: 6px; align-items: center; }
+.cx-flow-track-wrap.is-hop { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cx-flow-track-wrap.is-rl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); }
+.cx-track-col { position: relative; height: 18px; display: grid; place-items: center; min-width: 0; }
+.cx-track-col::before, .cx-track-col::after { content: ''; position: absolute; top: 50%; height: 2.5px; margin-top: -1.25px; background: var(--rail-l, var(--site-accent)); opacity: .6; pointer-events: none; z-index: 0; }
+.cx-track-col::before { left: -3px; right: 50%; }
+.cx-track-col::after { left: 50%; right: -3px; background: var(--rail-r, var(--site-accent)); }
+.cx-track-col:first-child::before, .cx-track-col:last-child::after { display: none; }
+.cx-track-dot { position: relative; z-index: 1; width: 9px; height: 9px; border-radius: 999px; background: var(--site-surface); border: 1.8px solid var(--dot-c, var(--site-line)); box-sizing: border-box; }
+.cx-track-tok { position: absolute; top: 50%; left: 50%; width: 11px; height: 11px; border-radius: 999px; transform: translate(-50%, -50%); background: var(--tok-c, var(--site-accent)); border: 1.8px solid var(--site-surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tok-c, var(--site-accent)) 28%, transparent); pointer-events: none; z-index: 2; box-sizing: border-box; }
+.cx-flow-status { font: 600 11px/1.3 var(--site-f-mono); color: var(--site-muted); min-height: 1.3em; }
+@container (max-width: 300px) {
+  .cx-hop-nodes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx-rl-grid { grid-template-columns: minmax(0, 1fr); }
+  .cx-rl-outs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx-flow-track-wrap { display: none; }
+  .cx-flow-head { flex-wrap: wrap; }
+}
+@media print {
+  .cx-replay { display: none !important; }
+  .cx-track-tok { display: none !important; }
+  /* "Press Replay" means nothing on paper. */
+  .cx-flow-track-wrap.is-hop + .cx-flow-status { display: none; }
+}
+
 @media (max-width: 900px) {
   /* A faded edge shows these rows scroll. */
   .cx-fams, .cx-rail { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); padding-right: 36px; }
