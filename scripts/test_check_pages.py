@@ -1234,28 +1234,363 @@ class DsLayoutRulesTests(unittest.TestCase):
             self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
             self.assertIn("r28_bad.html|R28|", bad.stderr)
 
-            (root / "r28_good.html").write_text(
+            (root / "r28_topbar_bad.html").write_text(
                 "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
-                "<title>R28 good</title><link rel='icon' href='data:,'>"
+                "<title>R28 topbar bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><header class='site-bar'><button type='button' class='site-rail-toggle' "
+                "aria-controls='r28-tb-rail' aria-expanded='true'>Hide</button></header>"
+                "<div class='wrap' style='display:grid;grid-template-columns:208px 1fr;gap:24px;'>"
+                "<nav id='r28-tb-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-tb-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main>Content</main>"
+                "</div></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_tb = run_checker(root, "--pages", "r28_topbar_bad.html", "--widths", "1440")
+            self.assertEqual(bad_tb.returncode, 1, bad_tb.stdout + "\n" + bad_tb.stderr)
+            self.assertIn("r28_topbar_bad.html|R28|button.site-rail-toggle", bad_tb.stderr)
+
+            (root / "r28_no_fab_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 no fab bad</title><link rel='icon' href='data:,'>"
                 "<link rel='stylesheet' href='assets/site.css'>"
                 "<style>"
                 ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
                 "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;}"
                 "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
                 "</style></head>"
-                "<body><header class='site-bar'><button type='button' class='site-rail-toggle' "
-                "aria-controls='r28-rail' aria-expanded='true'>Hide</button></header>"
+                "<body><div class='wrap'>"
+                "<nav id='r28-nf-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-nf-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main>Content without floating button after collapse</main>"
+                "</div><script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "btn.onclick=()=>{btn.setAttribute('aria-expanded','false');"
+                "document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "try{localStorage.setItem('learn-rail-collapsed','1');}catch(_){}};"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_nf = run_checker(root, "--pages", "r28_no_fab_bad.html", "--widths", "1440")
+            self.assertEqual(bad_nf.returncode, 1, bad_nf.stdout + "\n" + bad_nf.stderr)
+            self.assertIn("r28_no_fab_bad.html|R28|.site-rail-fab", bad_nf.stderr)
+
+            (root / "r28_overlap_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 overlap bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:0;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-ov-rail' aria-label='Open menu' aria-expanded='true'></button>"
                 "<div class='wrap'>"
-                "<nav id='r28-rail' class='rail' style='min-height:200px;background:#eee;'>Links</nav>"
-                "<main>Main content widens when collapsed</main>"
+                "<nav id='r28-ov-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-ov-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Overlapped text right under the floating button</p></main>"
                 "</div>"
                 "<script>"
-                "const btn=document.querySelector('.site-rail-toggle');"
-                "let c=false;"
-                "btn.onclick=()=>{c=!c;btn.setAttribute('aria-expanded',String(!c));"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_ov = run_checker(root, "--pages", "r28_overlap_bad.html", "--widths", "1440")
+            self.assertEqual(bad_ov.returncode, 1, bad_ov.stdout + "\n" + bad_ov.stderr)
+            self.assertIn("r28_overlap_bad.html|R28|.site-rail-fab", bad_ov.stderr)
+            self.assertIn("overlaps", bad_ov.stderr)
+
+            (root / "r28_svg_overlap_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 svg overlap bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:0;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-svg-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-svg-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-svg-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><canvas width='200' height='80' style='display:block;width:200px;height:80px;'></canvas></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_svg_ov = run_checker(root, "--pages", "r28_svg_overlap_bad.html", "--widths", "1440")
+            self.assertEqual(bad_svg_ov.returncode, 1, bad_svg_ov.stdout + "\n" + bad_svg_ov.stderr)
+            self.assertIn("r28_svg_overlap_bad.html|R28|.site-rail-fab", bad_svg_ov.stderr)
+            self.assertIn("fig:canvas", bad_svg_ov.stderr)
+
+            (root / "r28_scroll_overlap_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 scroll overlap bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-sc-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap' style='min-height:1100px;'>"
+                "<nav id='r28-sc-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-sc-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Top content stays clear</p></main>"
+                "</div>"
+                "<section style='height:900px;padding:16px 0;'><p id='low-hit' style='margin:0;'>Lower section overlaps scrolled button</p></section>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_sc_ov = run_checker(root, "--pages", "r28_scroll_overlap_bad.html", "--widths", "1440")
+            self.assertEqual(bad_sc_ov.returncode, 1, bad_sc_ov.stdout + "\n" + bad_sc_ov.stderr)
+            self.assertIn("r28_scroll_overlap_bad.html|R28|.site-rail-fab", bad_sc_ov.stderr)
+            self.assertIn("p#low-hit", bad_sc_ov.stderr)
+
+            (root / "r28_dom_order_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 dom order bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<div class='wrap'>"
+                "<nav id='r28-do-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-do-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Main content precedes button</p></main>"
+                "</div>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-do-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_do = run_checker(root, "--pages", "r28_dom_order_bad.html", "--widths", "1440")
+            self.assertEqual(bad_do.returncode, 1, bad_do.stdout + "\n" + bad_do.stderr)
+            self.assertIn("DOM order", bad_do.stderr)
+
+            (root / "r28_collapse_aria_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 collapse aria bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-ca-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-ca-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-ca-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Collapse button aria stays true</p></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_ca = run_checker(root, "--pages", "r28_collapse_aria_bad.html", "--widths", "1440")
+            self.assertEqual(bad_ca.returncode, 1, bad_ca.stdout + "\n" + bad_ca.stderr)
+            self.assertIn("collapse button after collapse", bad_ca.stderr)
+
+            (root / "r28_label_mismatch_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 label mismatch bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-lm-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-lm-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Filters</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-lm-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Label mismatch with panel title</p></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_lm = run_checker(root, "--pages", "r28_label_mismatch_bad.html", "--widths", "1440")
+            self.assertEqual(bad_lm.returncode, 1, bad_lm.stdout + "\n" + bad_lm.stderr)
+            self.assertIn("does not match panel title", bad_lm.stderr)
+
+            (root / "r28_no_reopen_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 no reopen bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-nr-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-nr-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-nr-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Main content widens cleanly</p></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "btn.onclick=()=>{btn.setAttribute('aria-expanded','false');fab.setAttribute('aria-expanded','false');"
                 "document.documentElement.setAttribute('data-rail-collapsed','true');"
-                "if(!c)document.documentElement.removeAttribute('data-rail-collapsed');"
-                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}};"
+                "try{localStorage.setItem('learn-rail-collapsed','1');}catch(_){}};"
+                "fab.onclick=()=>{};"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_nr = run_checker(root, "--pages", "r28_no_reopen_bad.html", "--widths", "1440")
+            self.assertEqual(bad_nr.returncode, 1, bad_nr.stdout + "\n" + bad_nr.stderr)
+            self.assertIn("r28_no_reopen_bad.html|R28|.site-rail-fab", bad_nr.stderr)
+            self.assertIn("did not reopen", bad_nr.stderr)
+
+            (root / "r28_no_widen_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 no widen bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .wrap > main{grid-column:2;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-nw-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-nw-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-nw-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Content does not widen</p></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_nw = run_checker(root, "--pages", "r28_no_widen_bad.html", "--widths", "1440")
+            self.assertEqual(bad_nw.returncode, 1, bad_nw.stdout + "\n" + bad_nw.stderr)
+            self.assertIn("r28_no_widen_bad.html|R28|", bad_nw.stderr)
+            self.assertIn("did not widen", bad_nw.stderr)
+
+            (root / "r28_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Main content widens cleanly without overlapping the floating button</p></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
                 "</script></body></html>\n",
                 encoding="utf-8",
             )

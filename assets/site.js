@@ -1359,13 +1359,19 @@
     var root = document.documentElement;
     if (!found) {
       root.removeAttribute('data-rail-active');
+      var staleFab = document.querySelector('.site-rail-fab');
+      if (staleFab && staleFab.parentNode) staleFab.parentNode.removeChild(staleFab);
       return;
     }
 
     var rail = found.rail;
     var layout = found.layout;
     var bp = found.bp;
-    var noun = found.kind === 'filters' ? 'filters' : (found.kind === 'sidebar' ? 'sidebar' : 'sidebar');
+    var isHomeRail = found.kind === 'sidebar' || rail.id === 'home-sidebar';
+    var isFiltersRail = found.kind === 'filters';
+    var panelTitle = isHomeRail ? 'Topics' : (isFiltersRail ? 'Filters' : 'Menu');
+    var collapseLabel = 'Collapse ' + panelTitle.toLowerCase();
+    var expandLabel = 'Open ' + panelTitle.toLowerCase();
 
     if (!rail.id) {
       rail.id = 'site-left-rail';
@@ -1373,29 +1379,208 @@
     rail.setAttribute('data-site-rail-target', 'true');
     layout.setAttribute('data-site-rail-layout', 'true');
 
-    var inner = document.querySelector('.site-bar-inner');
-    var toggleBtn = inner ? inner.querySelector('.site-rail-toggle') : null;
-    if (inner && !toggleBtn) {
-      toggleBtn = document.createElement('button');
-      toggleBtn.type = 'button';
-      toggleBtn.className = 'site-rail-toggle';
-      toggleBtn.setAttribute('aria-controls', rail.id);
-      toggleBtn.innerHTML =
+    // Mark every outer frame band (header, content, glossary, footer) that should share
+    // the collapsed left gutter so headers and lower sections line up with content.
+    var frameEls = [];
+    var visibilityAnchor = layout;
+    if (isHomeRail) {
+      var homeShell = layout.querySelector('.home-shell');
+      if (homeShell) frameEls.push(homeShell);
+      visibilityAnchor = null;
+    } else if (isFiltersRail) {
+      var vmcContainers = document.querySelectorAll('.min-h-screen .site-container');
+      for (var vi = 0; vi < vmcContainers.length; vi++) {
+        frameEls.push(vmcContainers[vi]);
+      }
+      if (!frameEls.length) frameEls.push(layout);
+      visibilityAnchor = document.querySelector('nav.vmc-nav') || layout;
+    } else if (found.kind === 'rail' && layout.classList.contains('cx-layout')) {
+      var cxMain = layout.closest('.cx-main');
+      frameEls.push(cxMain || layout);
+      visibilityAnchor = cxMain || layout;
+    } else if (found.kind === 'rail' && layout.classList.contains('lesson-layout')) {
+      var lessonShell = layout.closest('.shell');
+      frameEls.push(lessonShell || layout);
+      visibilityAnchor = lessonShell || layout;
+    } else if (found.kind === 'rail' && layout.classList.contains('shell')) {
+      frameEls.push(layout);
+      var courseTopInner = document.querySelector('header.top > .top-inner');
+      if (courseTopInner) frameEls.push(courseTopInner);
+      visibilityAnchor = layout;
+    } else {
+      frameEls.push(layout);
+      visibilityAnchor = layout;
+    }
+    var siteFooterInner = document.querySelector('.site-footer > .site-footer-inner');
+    if (siteFooterInner) frameEls.push(siteFooterInner);
+    var bodyFooter = document.querySelector('body > footer:not(.site-footer)');
+    if (bodyFooter) frameEls.push(bodyFooter);
+    for (var fi = 0; fi < frameEls.length; fi++) {
+      frameEls[fi].setAttribute('data-site-rail-frame', 'true');
+    }
+
+    var legacyToggle = document.querySelector('.site-bar .site-rail-toggle');
+    if (legacyToggle && legacyToggle.parentNode) {
+      legacyToggle.parentNode.removeChild(legacyToggle);
+    }
+
+    function createCollapseBtn() {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'site-rail-collapse-btn';
+      btn.setAttribute('aria-controls', rail.id);
+      btn.setAttribute('aria-label', collapseLabel);
+      btn.setAttribute('title', collapseLabel);
+      btn.innerHTML =
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
           '<rect x="3" y="4" width="18" height="16" rx="2"/>' +
           '<line x1="9" y1="4" x2="9" y2="20"/>' +
-        '</svg>' +
-        '<span class="site-rail-toggle-label">Sidebar</span>';
-      var brand = inner.querySelector('.site-brand');
-      if (brand && brand.nextSibling) {
-        inner.insertBefore(toggleBtn, brand.nextSibling);
+          '<polyline points="16 9 13 12 16 15"/>' +
+        '</svg>';
+      return btn;
+    }
+
+    var collapseBtn = null;
+    if (isHomeRail) {
+      var topicsToggle = rail.querySelector('#sb-topics-toggle');
+      if (topicsToggle && topicsToggle.parentNode) {
+        var existingRow = topicsToggle.parentNode.querySelector('.site-rail-head-row');
+        if (!existingRow) {
+          existingRow = document.createElement('div');
+          existingRow.className = 'site-rail-head-row';
+          topicsToggle.parentNode.insertBefore(existingRow, topicsToggle);
+          existingRow.appendChild(topicsToggle);
+        }
+        collapseBtn = existingRow.querySelector('.site-rail-collapse-btn');
+        if (!collapseBtn) {
+          collapseBtn = createCollapseBtn();
+          existingRow.appendChild(collapseBtn);
+        }
+      }
+    }
+    if (!collapseBtn) {
+      var panelHead = rail.querySelector(':scope > .site-rail-panel-head');
+      if (!panelHead) {
+        panelHead = document.createElement('div');
+        panelHead.className = 'site-rail-panel-head';
+        var titleEl = document.createElement('span');
+        titleEl.className = 'site-rail-panel-title';
+        titleEl.textContent = panelTitle;
+        collapseBtn = createCollapseBtn();
+        panelHead.appendChild(titleEl);
+        panelHead.appendChild(collapseBtn);
+        rail.insertBefore(panelHead, rail.firstChild);
       } else {
-        inner.appendChild(toggleBtn);
+        collapseBtn = panelHead.querySelector('.site-rail-collapse-btn');
+        if (!collapseBtn) {
+          collapseBtn = createCollapseBtn();
+          panelHead.appendChild(collapseBtn);
+        }
+      }
+    }
+
+    var fabBtn = document.querySelector('.site-rail-fab');
+    if (!fabBtn) {
+      fabBtn = document.createElement('button');
+      fabBtn.type = 'button';
+      fabBtn.className = 'site-rail-fab';
+      fabBtn.setAttribute('aria-controls', rail.id);
+      fabBtn.setAttribute('aria-label', expandLabel);
+      fabBtn.setAttribute('title', expandLabel);
+      fabBtn.innerHTML =
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<rect x="3" y="4" width="18" height="16" rx="2"/>' +
+          '<line x1="9" y1="4" x2="9" y2="20"/>' +
+          '<polyline points="13 9 16 12 13 15"/>' +
+        '</svg>';
+      var siteBar = document.querySelector('.site-bar');
+      if (siteBar && siteBar.parentNode) {
+        siteBar.parentNode.insertBefore(fabBtn, siteBar.nextSibling);
+      } else {
+        document.body.insertBefore(fabBtn, document.body.firstChild);
       }
     }
 
     var mqRail = window.matchMedia ? window.matchMedia('(min-width: ' + bp + 'px)') : null;
     var collapsed = readSavedRailCollapsed();
+    var lastFabTop = '';
+    var lastFabLeft = '';
+    var fabRaf = 0;
+
+    function isDesktopActive() {
+      return mqRail ? mqRail.matches : ((window.innerWidth || root.clientWidth || 0) >= bp);
+    }
+
+    function readBarHeight() {
+      var val = getComputedStyle(document.documentElement).getPropertyValue('--site-bar-h');
+      var parsed = parseFloat(val);
+      return isFinite(parsed) && parsed > 0 ? parsed : 44;
+    }
+
+    function syncFabPosition() {
+      if (!isDesktopActive() || !collapsed) {
+        fabBtn.removeAttribute('data-fab-hidden');
+        if (lastFabTop !== '') {
+          root.style.removeProperty('--site-rail-fab-top');
+          lastFabTop = '';
+        }
+        if (lastFabLeft !== '') {
+          root.style.removeProperty('--site-rail-fab-left');
+          lastFabLeft = '';
+        }
+        return;
+      }
+      var barH = readBarHeight();
+      var topPx;
+      if (isHomeRail) {
+        // Level with the TOPICS heading row inside the sticky #home-sidebar card.
+        topPx = Math.round(barH + 75);
+      } else if (found.kind === 'rail' && layout.classList.contains('shell')) {
+        var courseHeader = document.querySelector('header.top');
+        var headerBottom = courseHeader ? courseHeader.getBoundingClientRect().bottom : (barH + 52);
+        topPx = Math.max(Math.round(barH + 12), Math.round(headerBottom + 12));
+      } else {
+        topPx = Math.round(barH + 12);
+      }
+
+      var cw = root.clientWidth || window.innerWidth || 0;
+      var maxW = parseFloat(getComputedStyle(root).getPropertyValue('--site-max-w')) || 2400;
+      var outerLeft = Math.max(0, Math.round((cw - maxW) / 2));
+      var leftPx = outerLeft + 10;
+
+      // While the rail's layout frame is still below that position (for example
+      // under a full-height 3D stage on 3d/gpu-collectives) the button follows the
+      // frame down, and is hidden only once the frame is off the bottom of the screen.
+      var anchorTop = visibilityAnchor ? Math.round(visibilityAnchor.getBoundingClientRect().top) : 0;
+      if (anchorTop > topPx + 1) topPx = anchorTop;
+      var viewH = window.innerHeight || root.clientHeight || 0;
+      var offScreen = viewH > 0 && topPx + 36 > viewH;
+
+      var topStr = topPx + 'px';
+      if (topStr !== lastFabTop) {
+        root.style.setProperty('--site-rail-fab-top', topStr);
+        lastFabTop = topStr;
+      }
+      var leftStr = leftPx + 'px';
+      if (leftStr !== lastFabLeft) {
+        root.style.setProperty('--site-rail-fab-left', leftStr);
+        lastFabLeft = leftStr;
+      }
+
+      if (offScreen) {
+        fabBtn.setAttribute('data-fab-hidden', 'true');
+      } else {
+        fabBtn.removeAttribute('data-fab-hidden');
+      }
+    }
+
+    function scheduleFabSync() {
+      if (fabRaf || !isDesktopActive() || !collapsed) return;
+      fabRaf = window.requestAnimationFrame(function () {
+        fabRaf = 0;
+        syncFabPosition();
+      });
+    }
 
     function notifyLayoutChange() {
       try {
@@ -1415,10 +1600,6 @@
       }
     }
 
-    function isDesktopActive() {
-      return mqRail ? mqRail.matches : ((window.innerWidth || root.clientWidth || 0) >= bp);
-    }
-
     function syncRailUi(fireEvent) {
       var active = isDesktopActive();
       if (active) {
@@ -1431,30 +1612,49 @@
       } else {
         root.removeAttribute('data-rail-collapsed');
       }
-      if (toggleBtn) {
-        var expanded = !collapsed;
-        toggleBtn.setAttribute('aria-expanded', String(expanded));
-        var actionLabel = (expanded ? 'Collapse ' : 'Expand ') + noun;
-        toggleBtn.setAttribute('aria-label', actionLabel);
-        toggleBtn.setAttribute('title', actionLabel);
-        var lbl = toggleBtn.querySelector('.site-rail-toggle-label');
-        if (lbl) lbl.textContent = expanded ? 'Hide' : 'Show';
+      var expanded = !collapsed;
+      if (collapseBtn) {
+        collapseBtn.setAttribute('aria-expanded', String(expanded));
       }
+      if (fabBtn) {
+        fabBtn.setAttribute('aria-expanded', String(expanded));
+      }
+      syncFabPosition();
       if (fireEvent) notifyLayoutChange();
     }
 
-    function setCollapsed(next) {
+    function setCollapsed(next, opts) {
       collapsed = !!next;
       writeSavedRailCollapsed(collapsed);
       syncRailUi(true);
+      if (opts && opts.moveFocus && isDesktopActive()) {
+        if (collapsed && fabBtn && !fabBtn.hasAttribute('data-fab-hidden') && typeof fabBtn.focus === 'function') {
+          fabBtn.focus({ preventScroll: true });
+        } else if (!collapsed) {
+          if (collapseBtn && typeof collapseBtn.focus === 'function') {
+            collapseBtn.focus({ preventScroll: true });
+          } else if (rail && typeof rail.focus === 'function') {
+            rail.focus({ preventScroll: true });
+          }
+        }
+      }
     }
 
-    if (toggleBtn && !toggleBtn.dataset.bound) {
-      toggleBtn.dataset.bound = '1';
-      toggleBtn.addEventListener('click', function () {
-        setCollapsed(!collapsed);
+    if (collapseBtn && !collapseBtn.dataset.bound) {
+      collapseBtn.dataset.bound = '1';
+      collapseBtn.addEventListener('click', function () {
+        setCollapsed(true, { moveFocus: true });
       });
     }
+    if (fabBtn && !fabBtn.dataset.bound) {
+      fabBtn.dataset.bound = '1';
+      fabBtn.addEventListener('click', function () {
+        setCollapsed(false, { moveFocus: true });
+      });
+    }
+
+    window.addEventListener('scroll', scheduleFabSync, { passive: true });
+    window.addEventListener('resize', scheduleFabSync, { passive: true });
 
     if (mqRail && mqRail.addEventListener) {
       mqRail.addEventListener('change', function () {

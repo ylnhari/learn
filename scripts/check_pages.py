@@ -1928,7 +1928,24 @@ async def check_one_viewport(
                     await page.click("#kmap-mode-3d")
                     await wait_stable_layout(page, has_clock, required_stable=2, max_frames=6)
 
-                # R28: every page with a visible left rail/sidebar has a working collapse control and content widens.
+            # Its own width gate: the floating menu exists at every desktop width, not only
+            # at the widths the map check above uses.
+            if width >= 961:
+                # R28: no top-bar rail toggle; every page with a visible left rail has a floating panel
+                # collapse button, a non-overlapping left-edge floating reopen button when collapsed,
+                # widening content, persisted state, and working reopen.
+                has_topbar_toggle = await page.evaluate(
+                    "() => !!document.querySelector('.site-bar .site-rail-toggle')"
+                )
+                if has_topbar_toggle:
+                    findings.append({
+                        "page": rel_path,
+                        "width": width,
+                        "rule": "R28",
+                        "element": "button.site-rail-toggle",
+                        "detail": f"top-bar rail toggle must not exist at {width}px (use in-panel collapse button and floating edge button)",
+                    })
+
                 rail_info = await page.evaluate(
                     """() => {
                       const selectors = [
@@ -1983,16 +2000,16 @@ async def check_one_viewport(
                         || document.querySelector('main');
                       const mainW = main ? Math.round(main.getBoundingClientRect().width) : 0;
                       const railId = rail.id || '';
-                      const toggle = document.querySelector('.site-rail-toggle')
-                        || (railId ? document.querySelector(`button[aria-controls="${railId}"]`) : null);
+                      const toggle = rail.querySelector('.site-rail-collapse-btn')
+                        || (railId ? rail.querySelector(`button[aria-controls="${railId}"]`) : null);
                       if (!toggle) {
-                        return { ok: false, reason: 'missing', railSig: rail.id ? `#${rail.id}` : rail.className || rail.tagName.toLowerCase(), mainW };
+                        return { ok: false, reason: 'missing', railId, railSig: rail.id ? `#${rail.id}` : rail.className || rail.tagName.toLowerCase(), mainW };
                       }
                       const tr = toggle.getBoundingClientRect();
                       const tcs = getComputedStyle(toggle);
                       const visible = tcs.display !== 'none' && tcs.visibility !== 'hidden' && tr.width > 0 && tr.height > 0;
                       if (!visible) {
-                        return { ok: false, reason: 'hidden', railSig: rail.id ? `#${rail.id}` : rail.tagName.toLowerCase(), mainW };
+                        return { ok: false, reason: 'hidden', railId, railSig: rail.id ? `#${rail.id}` : rail.tagName.toLowerCase(), mainW };
                       }
                       return {
                         ok: true,
@@ -2010,28 +2027,70 @@ async def check_one_viewport(
                             "width": width,
                             "rule": "R28",
                             "element": str(rail_info["railSig"]),
-                            "detail": f"left rail has {rail_info['reason']} collapse toggle button at {width}px",
+                            "detail": f"left rail has {rail_info['reason']} in-panel collapse button at {width}px",
                         })
                     elif rail_info.get("ariaExpanded") != "true":
                         findings.append({
                             "page": rel_path,
                             "width": width,
                             "rule": "R28",
-                            "element": "button.site-rail-toggle",
+                            "element": "button.site-rail-collapse-btn",
                             "detail": f"expected aria-expanded='true' before collapse, got {rail_info.get('ariaExpanded')!r}",
                         })
                     else:
-                        btn_sel = ".site-rail-toggle"
-                        if not await page.locator(btn_sel).count() and rail_info.get("railId"):
-                            btn_sel = f"button[aria-controls=\"{rail_info['railId']}\"]"
+                        rail_id = rail_info.get("railId") or ""
+                        btn_sel = ".site-rail-collapse-btn"
+                        if not await page.locator(btn_sel).count() and rail_id:
+                            btn_sel = f"#{rail_id} button[aria-controls=\"{rail_id}\"]"
                         btn_loc = page.locator(btn_sel).first
                         await btn_loc.focus()
                         await page.keyboard.press("Enter")
                         await wait_stable_layout(page, has_clock, required_stable=2, max_frames=8)
+                        # The reopen button must be on screen where the reader collapsed the
+                        # menu, and again at the top of the page when the rail starts high up.
+                        for spot in ("after-click", "page-top"):
+                            if spot == "page-top":
+                                await page.evaluate("() => window.scrollTo(0, 0)")
+                            await page.evaluate("() => window.dispatchEvent(new Event('scroll'))")
+                            if has_clock:
+                                await page.clock.run_for(64)
+                            lost = await page.evaluate(
+                                """(spot) => {
+                                  const l = document.querySelector('[data-site-rail-layout]');
+                                  if (spot === 'page-top' && l && l.getBoundingClientRect().top > window.innerHeight / 2) return false;
+                                  const f = document.querySelector('.site-rail-fab');
+                                  if (!f) return false;
+                                  const r = f.getBoundingClientRect();
+                                  return getComputedStyle(f).display === 'none' || r.width < 1 || r.top < 0 || r.bottom > window.innerHeight;
+                                }""",
+                                spot,
+                            )
+                            if lost:
+                                findings.append({
+                                    "page": rel_path,
+                                    "width": width,
+                                    "rule": "R28",
+                                    "element": ".site-rail-fab",
+                                    "detail": f"no floating reopen button on screen ({spot}) at {width}px",
+                                })
+                        # Under a full-height stage the rail starts below the first screen,
+                        # so scroll there before asserting the button.
+                        await page.evaluate(
+                            "() => { const l = document.querySelector('[data-site-rail-layout]');"
+                            " if (l && l.getBoundingClientRect().top > 40) l.scrollIntoView();"
+                            " window.dispatchEvent(new Event('scroll')); }"
+                        )
+                        if has_clock:
+                            await page.clock.run_for(64)
+                        await wait_stable_layout(page, has_clock, required_stable=2, max_frames=8)
                         after = await page.evaluate(
-                            """({ btnSel, railId }) => {
-                              const btn = document.querySelector(btnSel);
+                            r"""({ railId, btnSel }) => {
                               const rail = railId ? document.getElementById(railId) : document.querySelector('[data-site-rail-target="true"]');
+                              const collapseBtn = document.querySelector(btnSel)
+                                || (rail ? (rail.querySelector('.site-rail-collapse-btn') || (railId ? rail.querySelector(`button[aria-controls="${railId}"]`) : null)) : null);
+                              const collapseAriaExpanded = collapseBtn ? collapseBtn.getAttribute('aria-expanded') : null;
+                              const panelTitleEl = rail ? rail.querySelector('.site-rail-panel-title, #sb-topics-toggle span') : null;
+                              const panelTitle = panelTitleEl ? (panelTitleEl.textContent || '').trim() : '';
                               const main = document.querySelector('.cx-grid')
                                 || document.querySelector('.home-main-wrap')
                                 || document.querySelector('.shell > .book')
@@ -2044,23 +2103,210 @@ async def check_one_viewport(
                               const mainW = main ? Math.round(main.getBoundingClientRect().width) : 0;
                               let saved = null;
                               try { saved = localStorage.getItem('learn-rail-collapsed'); } catch (_) {}
+
+                              let fab = document.querySelector('.site-rail-fab');
+                              if (!fab && railId) {
+                                const cands = Array.from(document.querySelectorAll(`button[aria-controls="${railId}"]`));
+                                fab = cands.find((b) => !b.closest('.site-bar') && (!rail || !rail.contains(b))) || null;
+                              }
+                              const fabVisible = !!fab && (() => {
+                                const fcs = getComputedStyle(fab);
+                                const fr = fab.getBoundingClientRect();
+                                return fcs.display !== 'none' && fcs.visibility !== 'hidden' && parseFloat(fcs.opacity) > 0 && fr.width > 0 && fr.height > 0;
+                              })();
+                              const fabInTopBar = !!fab && !!fab.closest('.site-bar');
+                              const fabLabel = fab ? ((fab.getAttribute('aria-label') || fab.getAttribute('title') || fab.textContent || '').trim()) : '';
+                              const fabPrecedesMain = !!(fab && main && (fab.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING));
+
+                              let headerMisalign = null;
+                              if (main) {
+                                const hdr = document.querySelector('header.cx-head, header.masthead, nav.vmc-nav .site-container > div, header.page-hero, header.top > .top-inner');
+                                if (hdr) {
+                                  const hr = hdr.getBoundingClientRect();
+                                  const mr = main.getBoundingClientRect();
+                                  if (hr.width > 0 && mr.width > 0) {
+                                    const hcs = getComputedStyle(hdr);
+                                    const mcs = getComputedStyle(main);
+                                    const hLeft = hr.left + (hdr.matches('header.top > .top-inner') ? (parseFloat(hcs.paddingLeft) || 0) : 0);
+                                    const mLeft = mr.left + (main.matches('main') && !main.classList.contains('book') ? (parseFloat(mcs.paddingLeft) || 0) : 0);
+                                    if (Math.abs(hLeft - mLeft) > 4) {
+                                      headerMisalign = `header left=${Math.round(hLeft)}px vs content left=${Math.round(mLeft)}px`;
+                                    }
+                                  }
+                                }
+                              }
+
+                              const vh = document.documentElement.clientHeight || window.innerHeight || 900;
+                              const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
+                              const origY = window.scrollY;
+                              const step = Math.max(Math.floor(vh / 2), Math.ceil(maxScroll / 30) || 1);
+                              const scrollPositions = [];
+                              for (let y = 0; y < maxScroll; y += step) scrollPositions.push(y);
+                              scrollPositions.push(maxScroll);
+
                               return {
-                                ariaExpanded: btn ? btn.getAttribute('aria-expanded') : null,
+                                fabExists: !!fab,
+                                fabVisible,
+                                fabInTopBar,
+                                fabAriaExpanded: fab ? fab.getAttribute('aria-expanded') : null,
+                                fabLabel,
+                                fabPrecedesMain,
+                                panelTitle,
+                                collapseAriaExpanded,
+                                fabSel: fab && fab.classList.contains('site-rail-fab') ? '.site-rail-fab' : (railId ? `button[aria-controls="${railId}"]` : '.site-rail-fab'),
                                 railHidden,
                                 railW,
                                 mainW,
                                 saved,
+                                headerMisalign,
+                                origY,
+                                scrollPositions,
                               };
                             }""",
-                            {"btnSel": btn_sel, "railId": rail_info.get("railId") or ""},
+                            {"railId": rail_id, "btnSel": btn_sel},
                         )
-                        if after["ariaExpanded"] != "false" or not after["railHidden"]:
+
+                        # Scan floating button overlap against canvas, SVG, controls, and text
+                        # at every half viewport down the entire page (clock-safe Python loop).
+                        overlaps: list[str] = []
+                        if after["fabExists"]:
+                            seen_overlaps: set[str] = set()
+                            for sy in after["scrollPositions"]:
+                                await page.evaluate("(y) => window.scrollTo(0, y)", sy)
+                                # The paused clock can hold back the native scroll event the button follows.
+                                await page.evaluate("() => window.dispatchEvent(new Event('scroll'))")
+                                if has_clock:
+                                    await page.clock.run_for(64)
+                                if has_clock:
+                                    await page.clock.run_for(16)
+                                else:
+                                    await page.evaluate("() => new Promise(r => requestAnimationFrame(() => r()))")
+                                hits = await page.evaluate(
+                                    r"""({ railId }) => {
+                                      const rail = railId ? document.getElementById(railId) : document.querySelector('[data-site-rail-target="true"]');
+                                      let fab = document.querySelector('.site-rail-fab');
+                                      if (!fab && railId) {
+                                        const cands = Array.from(document.querySelectorAll(`button[aria-controls="${railId}"]`));
+                                        fab = cands.find((b) => !b.closest('.site-bar') && (!rail || !rail.contains(b))) || null;
+                                      }
+                                      if (!fab) return [];
+                                      const fcs = getComputedStyle(fab);
+                                      const fr = fab.getBoundingClientRect();
+                                      if (fcs.display === 'none' || fcs.visibility === 'hidden' || parseFloat(fcs.opacity) === 0 || fr.width <= 0.5 || fr.height <= 0.5) return [];
+                                      const vw = document.documentElement.clientWidth || window.innerWidth;
+                                      const vh = document.documentElement.clientHeight || window.innerHeight;
+                                      const found = [];
+
+                                      function isVisibleEl(el) {
+                                        if (!el || el.nodeType !== 1) return false;
+                                        const cs = getComputedStyle(el);
+                                        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+                                        const r = el.getBoundingClientRect();
+                                        return r.width > 0.5 && r.height > 0.5;
+                                      }
+
+                                      function clippedRect(el, rect) {
+                                        let l = Math.max(0, rect.left);
+                                        let t = Math.max(0, rect.top);
+                                        let r = Math.min(vw, rect.right);
+                                        let b = Math.min(vh, rect.bottom);
+                                        let cur = el.parentElement;
+                                        while (cur && cur !== document.documentElement) {
+                                          const pcs = getComputedStyle(cur);
+                                          if (pcs.overflowX === 'hidden' || pcs.overflowX === 'clip' || pcs.overflowX === 'auto' || pcs.overflowX === 'scroll') {
+                                            const cr = cur.getBoundingClientRect();
+                                            l = Math.max(l, cr.left);
+                                            r = Math.min(r, cr.right);
+                                          }
+                                          if (pcs.overflowY === 'hidden' || pcs.overflowY === 'clip' || pcs.overflowY === 'auto' || pcs.overflowY === 'scroll') {
+                                            const cr = cur.getBoundingClientRect();
+                                            t = Math.max(t, cr.top);
+                                            b = Math.min(b, cr.bottom);
+                                          }
+                                          cur = cur.parentElement;
+                                        }
+                                        if (r <= l + 0.5 || b <= t + 0.5) return null;
+                                        return { left: l, top: t, right: r, bottom: b };
+                                      }
+
+                                      function hitsFab(rect) {
+                                        const ovX = Math.min(fr.right, rect.right) - Math.max(fr.left, rect.left);
+                                        const ovY = Math.min(fr.bottom, rect.bottom) - Math.max(fr.top, rect.top);
+                                        return ovX > 1 && ovY > 1;
+                                      }
+
+                                      function descEl(el) {
+                                        const tag = el.tagName.toLowerCase();
+                                        if (el.id) return `${tag}#${el.id}`;
+                                        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+                                        return txt ? `${tag} "${txt}"` : tag;
+                                      }
+
+                                      for (const fig of document.querySelectorAll('canvas, svg')) {
+                                        if (fig === fab || fab.contains(fig) || (rail && rail.contains(fig))) continue;
+                                        if (fig.closest('.site-bar, .site-gl-pop, .blog-chart-modal, defs, clipPath, mask, pattern, symbol, [hidden]')) continue;
+                                        if (!isVisibleEl(fig)) continue;
+                                        const cr = clippedRect(fig, fig.getBoundingClientRect());
+                                        if (!cr || !hitsFab(cr)) continue;
+                                        found.push(`fig:${descEl(fig)}`);
+                                        if (found.length >= 3) return found;
+                                      }
+
+                                      for (const ctrl of document.querySelectorAll('a, button, input:not([type="hidden"]), select, textarea, summary, [role="button"]')) {
+                                        if (ctrl === fab || fab.contains(ctrl) || (rail && rail.contains(ctrl))) continue;
+                                        if (ctrl.closest('.site-bar, .site-gl-pop, .blog-chart-modal, [hidden]')) continue;
+                                        if (!isVisibleEl(ctrl)) continue;
+                                        const cr = clippedRect(ctrl, ctrl.getBoundingClientRect());
+                                        if (!cr || !hitsFab(cr)) continue;
+                                        found.push(`ctrl:${descEl(ctrl)}`);
+                                        if (found.length >= 3) return found;
+                                      }
+
+                                      const range = document.createRange();
+                                      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+                                        acceptNode(n) {
+                                          if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+                                          const p = n.parentElement;
+                                          if (!p || p === fab || fab.contains(p) || (rail && rail.contains(p))) return NodeFilter.FILTER_REJECT;
+                                          if (p.closest('.site-bar, .site-gl-pop, .blog-chart-modal, script, style, noscript, svg, [hidden]')) return NodeFilter.FILTER_REJECT;
+                                          return isVisibleEl(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+                                        },
+                                      });
+                                      let tn;
+                                      while ((tn = walker.nextNode())) {
+                                        range.selectNodeContents(tn);
+                                        for (const r of range.getClientRects()) {
+                                          if (r.width <= 0.5 || r.height <= 0.5) continue;
+                                          const cr = clippedRect(tn.parentElement, r);
+                                          if (!cr || !hitsFab(cr)) continue;
+                                          found.push(`text:${descEl(tn.parentElement)}`);
+                                          break;
+                                        }
+                                        if (found.length >= 3) return found;
+                                      }
+                                      return found;
+                                    }""",
+                                    {"railId": rail_id},
+                                )
+                                for h in hits:
+                                    if h not in seen_overlaps:
+                                        seen_overlaps.add(h)
+                                        overlaps.append(h)
+                                if len(overlaps) >= 3:
+                                    break
+                            await page.evaluate("(y) => window.scrollTo(0, y)", after["origY"])
+                            if has_clock:
+                                await page.clock.run_for(16)
+                            else:
+                                await page.evaluate("() => new Promise(r => requestAnimationFrame(() => r()))")
+                        after["overlaps"] = overlaps
+                        if not after["railHidden"]:
                             findings.append({
                                 "page": rel_path,
                                 "width": width,
                                 "rule": "R28",
                                 "element": btn_sel,
-                                "detail": f"collapse did not hide rail (aria-expanded={after['ariaExpanded']!r}, railHidden={after['railHidden']}, railW={after['railW']}px)",
+                                "detail": f"collapse did not hide rail (railHidden={after['railHidden']}, railW={after['railW']}px)",
                             })
                         elif after["mainW"] <= rail_info["mainW"] + 80:
                             findings.append({
@@ -2069,6 +2315,63 @@ async def check_one_viewport(
                                 "rule": "R28",
                                 "element": btn_sel,
                                 "detail": f"content did not widen after collapse (before={rail_info['mainW']}px, after={after['mainW']}px)",
+                            })
+                        if after["collapseAriaExpanded"] != "false":
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R28",
+                                "element": btn_sel,
+                                "detail": f"expected aria-expanded='false' on collapse button after collapse, got {after['collapseAriaExpanded']!r}",
+                            })
+                        if not after["fabExists"] or not after["fabVisible"] or after["fabInTopBar"]:
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R28",
+                                "element": ".site-rail-fab",
+                                "detail": f"collapsed rail lacks visible floating toggle button outside top bar (exists={after['fabExists']}, visible={after['fabVisible']}, inTopBar={after['fabInTopBar']})",
+                            })
+                        else:
+                            if after["fabAriaExpanded"] != "false":
+                                findings.append({
+                                    "page": rel_path,
+                                    "width": width,
+                                    "rule": "R28",
+                                    "element": ".site-rail-fab",
+                                    "detail": f"expected aria-expanded='false' on floating toggle button while collapsed, got {after['fabAriaExpanded']!r}",
+                                })
+                            if not after["fabPrecedesMain"]:
+                                findings.append({
+                                    "page": rel_path,
+                                    "width": width,
+                                    "rule": "R28",
+                                    "element": ".site-rail-fab",
+                                    "detail": "floating toggle button must precede main content in DOM order",
+                                })
+                            if after["panelTitle"] and after["panelTitle"].lower() not in after["fabLabel"].lower():
+                                findings.append({
+                                    "page": rel_path,
+                                    "width": width,
+                                    "rule": "R28",
+                                    "element": ".site-rail-fab",
+                                    "detail": f"floating button label {after['fabLabel']!r} does not match panel title {after['panelTitle']!r}",
+                                })
+                        if after["headerMisalign"]:
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R28",
+                                "element": ".site-rail-fab",
+                                "detail": f"collapsed header misaligned with content: {after['headerMisalign']}",
+                            })
+                        if after["overlaps"]:
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R28",
+                                "element": ".site-rail-fab",
+                                "detail": f"floating toggle button overlaps page text, controls, canvas, or SVG: {', '.join(after['overlaps'])}",
                             })
                         if after.get("saved") != "1":
                             findings.append({
@@ -2088,10 +2391,43 @@ async def check_one_viewport(
                                 "element": item["element"],
                                 "detail": f"[collapsed] {item['detail']}",
                             })
-                        # Restore expanded state.
-                        await btn_loc.focus()
-                        await page.keyboard.press("Enter")
-                        await wait_stable_layout(page, has_clock, required_stable=2, max_frames=6)
+                        # Reopen via floating button and verify the panel returns.
+                        if after["fabExists"] and after["fabVisible"]:
+                            fab_loc = page.locator(after["fabSel"]).first
+                            await fab_loc.focus()
+                            await page.keyboard.press("Enter")
+                            await wait_stable_layout(page, has_clock, required_stable=2, max_frames=8)
+                            reopened = await page.evaluate(
+                                """({ railId, btnSel }) => {
+                                  const rail = railId ? document.getElementById(railId) : document.querySelector('[data-site-rail-target="true"]');
+                                  const railW = rail ? Math.round(rail.getBoundingClientRect().width) : 0;
+                                  const railVisible = !!rail && getComputedStyle(rail).display !== 'none' && railW > 1;
+                                  const btn = document.querySelector(btnSel);
+                                  const ariaExpanded = btn ? btn.getAttribute('aria-expanded') : null;
+                                  const fab = document.querySelector('.site-rail-fab');
+                                  const fabHidden = !fab || getComputedStyle(fab).display === 'none' || fab.getBoundingClientRect().width <= 0.5;
+                                  let saved = null;
+                                  try { saved = localStorage.getItem('learn-rail-collapsed'); } catch (_) {}
+                                  return { railVisible, railW, ariaExpanded, fabHidden, saved };
+                                }""",
+                                {"railId": rail_id, "btnSel": btn_sel},
+                            )
+                            if not reopened["railVisible"] or reopened["ariaExpanded"] != "true" or not reopened["fabHidden"]:
+                                findings.append({
+                                    "page": rel_path,
+                                    "width": width,
+                                    "rule": "R28",
+                                    "element": ".site-rail-fab",
+                                    "detail": f"floating toggle button did not reopen the panel (railVisible={reopened['railVisible']}, ariaExpanded={reopened['ariaExpanded']!r}, fabHidden={reopened['fabHidden']})",
+                                })
+                            if reopened.get("saved") != "0":
+                                findings.append({
+                                    "page": rel_path,
+                                    "width": width,
+                                    "rule": "R28",
+                                    "element": ".site-rail-fab",
+                                    "detail": f"reopened state not persisted in localStorage (got {reopened.get('saved')!r})",
+                                })
         except Exception as exc:
             findings.append({
                 "page": rel_path,
