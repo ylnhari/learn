@@ -65,30 +65,42 @@ class CheckWatchStepsTest(unittest.TestCase):
         passing = [
             {
                 "step": 0,
-                "label": "step 1 (tokens)",
+                "label": "[desktop no-preference] step 1 (tokens)",
                 "stationId": "tokens",
                 "stationHidden": False,
                 "playing": False,
+                "viewportW": 1280,
+                "viewportH": 720,
+                "cardRight": 482,
+                "proj": {"x0": 540, "y0": 240, "x1": 1180, "y1": 480, "inFront": 8},
                 "matCount": 0,
                 "matInstances": 0,
                 "drawn": {"visible": 5},
                 "opaquePixels": 1200,
                 "chipLabels": 5,
                 "matLabels": 0,
-                "rect": [550, 250, 1100, 450],
+                "labelClips": [],
+                "labelOverlaps": [],
+                "rect": [540, 240, 1180, 480],
             },
             {
                 "step": 2,
-                "label": "step 3 (embed)",
+                "label": "[desktop no-preference] step 3 (embed)",
                 "stationId": "embed",
                 "stationHidden": False,
                 "playing": False,
+                "viewportW": 1280,
+                "viewportH": 720,
+                "cardRight": 482,
+                "proj": {"x0": 520, "y0": 120, "x1": 1200, "y1": 620, "inFront": 8},
                 "matCount": 2,
                 "matInstances": 96,
                 "drawn": {"visible": 96},
                 "opaquePixels": 8000,
                 "chipLabels": 0,
                 "matLabels": 1,
+                "labelClips": [],
+                "labelOverlaps": [],
                 "rect": [520, 120, 1200, 620],
             },
         ]
@@ -97,24 +109,32 @@ class CheckWatchStepsTest(unittest.TestCase):
         failing = [
             {
                 "step": 0,
-                "label": "step 1 (tokens)",
+                "label": "[desktop reduce] initial load step 1 (tokens)",
                 "stationId": "tokens",
-                "stationHidden": True,
+                "stationHidden": False,
                 "playing": False,
+                "viewportW": 1280,
+                "viewportH": 720,
+                "cardRight": 482,
+                "proj": {"x0": -900, "y0": -400, "x1": 100, "y1": 900, "inFront": 4},
                 "matCount": 0,
                 "matInstances": 0,
                 "drawn": {"visible": 0},
                 "opaquePixels": 0,
                 "chipLabels": 0,
                 "matLabels": 0,
-                "rect": [550, 250, 1100, 450],
+                "labelClips": ['the [-10,10,20,30]'],
+                "labelOverlaps": ['"the" overlaps "cat"'],
+                "rect": [482, 0, 1280, 720],
             }
         ]
         errors = check_watch_steps.evaluate_results(failing, view_decl_lines=[305, 946])
         self.assertTrue(any("multiple declarations of `view`" in e for e in errors), errors)
-        self.assertTrue(any("hidden" in e for e in errors), errors)
+        self.assertTrue(any("corners in front of camera" in e for e in errors), errors)
         self.assertTrue(any("opaque pixel" in e for e in errors), errors)
         self.assertTrue(any("token word label" in e for e in errors), errors)
+        self.assertTrue(any("clipped label" in e for e in errors), errors)
+        self.assertTrue(any("overlapping labels" in e for e in errors), errors)
 
     def test_find_view_declarations(self):
         one = "<script type='module'>const view = {}; const viewAspect = 1; // const view = 2;</script>"
@@ -126,6 +146,47 @@ class CheckWatchStepsTest(unittest.TestCase):
         errors = check_watch_steps.check_watch_steps(root=ROOT, page_rel=PAGE_REL)
         self.assertEqual(errors, [])
 
+    def test_reduced_motion_flyto_regression_fails(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            _copy_site_deps(ROOT, tmp, PAGE_REL)
+            page_dir = tmp / "3d" / "transformer"
+            page_dir.mkdir(parents=True, exist_ok=True)
+            html = (ROOT / PAGE_REL).read_text(encoding="utf-8")
+
+            fixed_flyto = (
+                "function flyTo(v,dur=1.3){\n"
+                "  fly.p1.copy(v.pos);fly.t1.copy(v.tgt);\n"
+                "  if(RM){camera.position.copy(v.pos);controls.target.copy(v.tgt);fly.t=1;return;}\n"
+                "  fly.p0.copy(camera.position);fly.t0.copy(controls.target);fly.t=0;\n"
+                "  fly.dur=dur*clamp(fly.p0.distanceTo(fly.p1)/40,0.75,1.6);\n"
+                "}"
+            )
+            broken_flyto = (
+                "function flyTo(v,dur=1.3){\n"
+                "  if(RM){camera.position.copy(v.pos);controls.target.copy(v.tgt);fly.t=1;return;}\n"
+                "  fly.p0.copy(camera.position);fly.t0.copy(controls.target);fly.p1.copy(v.pos);fly.t1.copy(v.tgt);fly.t=0;\n"
+                "  fly.dur=dur*clamp(fly.p0.distanceTo(fly.p1)/40,0.75,1.6);\n"
+                "}"
+            )
+            self.assertIn(fixed_flyto, html)
+            html = html.replace(fixed_flyto, broken_flyto, 1)
+            (page_dir / "index.html").write_text(html, encoding="utf-8")
+
+            errors = check_watch_steps.check_watch_steps(
+                root=tmp,
+                page_rel=PAGE_REL,
+                modes=("reduce",),
+                initial_hashes=("", "#step-5"),
+                steps=(),
+                check_mobile=False,
+            )
+            self.assertTrue(errors, "expected reduced-motion flyTo bug to fail")
+            self.assertTrue(any("[desktop reduce] initial load" in e for e in errors), errors)
+            self.assertTrue(any("step 5" in e for e in errors), errors)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_unfixed_page_fails_without_helper(self):
         tmp = Path(tempfile.mkdtemp())
         try:
@@ -134,8 +195,8 @@ class CheckWatchStepsTest(unittest.TestCase):
             page_dir.mkdir(parents=True, exist_ok=True)
             html = (ROOT / PAGE_REL).read_text(encoding="utf-8")
 
-            # Reintroduce both original faults (shadowed `view` + hidden step-1 chips/labels)
-            # and remove window.__tf.drawn to prove the check catches the unfixed page.
+            # Reintroduce original faults (shadowed `view` + hidden step-1 chips/labels
+            # + reduced-motion flyTo bug) and remove window.__tf.drawn/projBox.
             shadow_target = (
                 "/* ============================================================\n"
                 "   7. the state: which parts are reached, which one is in focus\n"
@@ -174,9 +235,20 @@ class CheckWatchStepsTest(unittest.TestCase):
             self.assertIn(drawn_line, html)
             html = html.replace(drawn_line, "", 1)
 
+            proj_line = "  projBox:idx=>world?world.projBox(idx):null,\n"
+            self.assertIn(proj_line, html)
+            html = html.replace(proj_line, "", 1)
+
             (page_dir / "index.html").write_text(html, encoding="utf-8")
 
-            errors = check_watch_steps.check_watch_steps(root=tmp, page_rel=PAGE_REL)
+            errors = check_watch_steps.check_watch_steps(
+                root=tmp,
+                page_rel=PAGE_REL,
+                modes=("no-preference",),
+                initial_hashes=("",),
+                steps=(0,),
+                check_mobile=False,
+            )
             self.assertTrue(errors, "expected unfixed page to fail")
             self.assertTrue(any("multiple declarations of `view`" in e for e in errors), errors)
             self.assertTrue(any("hidden" in e for e in errors), errors)

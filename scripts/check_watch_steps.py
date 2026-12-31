@@ -1,19 +1,28 @@
 #!/usr/bin/env python3
-"""Check that every Watch step on 3d/transformer/index.html draws visible content at t = 0.
+"""Check that every Watch step on 3d/transformer/index.html renders visibly at t = 0
+using the page's own camera (never moving it with window.__tf.cam).
 
-Opens the page in headless Chromium (Playwright), verifies there is only one
-declaration of `view` in the page scripts (catching shadowing bugs that hide
-all stations), checks initial load, and steps through every Watch step at its
-first frame (t = 0, not playing).
+Checks:
+1. Only one declaration of `view` exists in inline scripts (no shadowing).
+2. Desktop (1280x720) with reduced_motion='no-preference' AND 'reduce':
+   - Initial load (no hash) and #step-5 render the right station on load without
+     calling go() or cam(), verified with real WebGL draw calls and opaque pixels
+     on the first frame.
+   - Every Watch step (1..15) at its first frame after the page's own camera
+     arrives: station is not hidden, geometry projects inside the viewport and
+     outside the card (via window.__tf.projBox when present), instances have
+     non-zero scale/opacity, and primary labels are visible.
+3. Mobile (390x844):
+   - Initial load renders a real WebGL frame with opaque pixels.
+   - Every Watch step at its first frame renders visibly with no clipped labels
+     and no overlapping visible labels inside #labels (also checks the end of
+     step 2 where token IDs are visible).
 
-Verifies what a reader actually sees:
-- the step's station is not hidden;
-- opaque WebGL canvas pixels inside the step's projected station box after a
-  render tick (`tf.advance` with a small positive dt);
-- visible 3D mesh/instance counts with non-zero scale and opacity (via
-  window.__tf.drawn when present, and directly from station matrices when not);
-- visible labels (sentence word labels on `tokens`, matrix labels on all other
-  stations).
+Performance: after each page's first real frame verifies WebGL rendering, an
+init-script guard skips WebGL rasterization (`draw*` / `clear`) for the rest of
+that page's step checks so CPU SwiftShader is not spent re-rasterizing shadow
+maps and clearcoat materials during fly animations. All camera, matrix,
+projection, instance, and label-box checks still execute in full.
 
 Run from the repo root:
   python scripts/check_watch_steps.py
@@ -35,6 +44,9 @@ FAKE_ORIGIN = f"http://{FAKE_HOST}"
 MIN_OPAQUE_PIXELS = 50
 MIN_TOKEN_LABELS = 5
 MIN_MAT_LABELS = 1
+MIN_VISIBLE_BOX_FRAC = 0.75
+EDGE_TOL_PX = 36.0
+INITIAL_HASHES = ("", "#step-5")
 
 MIME_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -66,21 +78,61 @@ COMMENT_OR_STRING_RE = re.compile(
 )
 VIEW_DECL_RE = re.compile(r"\b(?:const|let|var)\s+view\s*(?=[=;,])")
 
+# Lets the first real frame (and PMREM setup) draw normally to prove WebGL works,
+# then allows skipping expensive CPU SwiftShader rasterization during fly loops.
+RASTER_STUB_JS = r"""
+(() => {
+  window.__tfSkipRaster = false;
+  window.__tfRealDraws = 0;
+  for (const Ctx of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+    if (!Ctx || !Ctx.prototype) continue;
+    for (const fn of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+      const orig = Ctx.prototype[fn];
+      if (typeof orig !== 'function') continue;
+      Ctx.prototype[fn] = function () {
+        if (window.__tfSkipRaster) return;
+        window.__tfRealDraws++;
+        return orig.apply(this, arguments);
+      };
+    }
+    const origClear = Ctx.prototype.clear;
+    if (typeof origClear === 'function') {
+      Ctx.prototype.clear = function () {
+        if (window.__tfSkipRaster) return;
+        return origClear.apply(this, arguments);
+      };
+    }
+  }
+})();
+"""
+
 INSPECT_STEP_JS = r"""
-(stepIdx) => {
+({ stepIdx, modeLabel, checkOverlaps, finishStep, checkPixels }) => {
   const tf = window.__tf;
   if (!tf) return { error: 'window.__tf missing' };
   if (!tf.webgl) return { error: 'WebGL did not initialize (three.js missing or WebGL unavailable)' };
   const isInitial = stepIdx === -1;
-  const s = isInitial ? 0 : stepIdx;
+  if (!isInitial) {
+    tf.go(stepIdx);
+    // Let the page's own camera fly finish without calling tf.cam().
+    for (let k = 0; k < 80 && tf.W_.phase === 'fly'; k++) {
+      tf.advance(0.05);
+    }
+  }
+  const s = tf.W_.step;
   const step = tf.steps[s];
   if (!step) return { error: `step ${s} not found` };
   const stId = Array.isArray(step.st) ? step.st[0] : step.st;
   const st = tf.stations.find(x => x.id === stId);
   if (!st) return { error: `station ${stId} not found` };
 
-  if (!isInitial) {
-    tf.go(s);
+  if (finishStep) {
+    for (let k = 0; k < 40 && tf.W_.phase !== 'hold'; k++) {
+      tf.advance(0.05);
+    }
+  } else if (isInitial) {
+    // Ensure a render tick and label placement happen using the page's own camera.
+    tf.advance(0.001);
   }
 
   const cw = document.querySelector('#cw');
@@ -90,70 +142,29 @@ INSPECT_STEP_JS = r"""
   const cr = card.getBoundingClientRect();
   const wr = cw.getBoundingClientRect();
   const phone = matchMedia('(max-width:760px)').matches;
-  const offX = phone ? 0 : Math.max(0, (cr.right - wr.left) / 2 * 0.92);
-  const offY = phone ? 24 : 0;
-  const viewAspect = Math.max(0.3, (W - offX * 2) / (Hh - offY * 2));
-  const fov = 32;
-  const tanHalfV = Math.tan(fov * Math.PI / 360);
-  const tanHalfH = tanHalfV * viewAspect;
-
-  const dirLen = Math.hypot(0.3, 0.22, 1);
-  const dir = [0.3 / dirLen, 0.22 / dirLen, 1 / dirLen];
-  const bmin = st.box.min, bmax = st.box.max;
-  const c = [(bmin.x + bmax.x) / 2, (bmin.y + bmax.y) / 2, (bmin.z + bmax.z) / 2];
-  const sz = [bmax.x - bmin.x, bmax.y - bmin.y, bmax.z - bmin.z];
-  const d = Math.max(sz[0] / 2 / tanHalfH * 1.1, (sz[1] / 2 + 0.9) / tanHalfV * 1.1 * 1.08) + sz[2];
-  const pos = [c[0] + dir[0] * d, c[1] + dir[1] * d, c[2] + dir[2] * d];
-  if (!isInitial) {
-    tf.cam(pos, c);
-  }
-  // Advance a small positive step so matrices, chips, render buffer, and labels are updated.
-  // For go(s) + cam(), fly.t === 1 and phase === 'fly', so this flips to 'anim' with t === 0.
-  tf.advance(0.001);
-
-  // Project st.box onto CSS viewport pixels to measure only this station's pixels.
-  const fLen = Math.hypot(c[0] - pos[0], c[1] - pos[1], c[2] - pos[2]);
-  const fwd = [(c[0] - pos[0]) / fLen, (c[1] - pos[1]) / fLen, (c[2] - pos[2]) / fLen];
-  const rLen = Math.hypot(-fwd[2], fwd[0]) || 1;
-  const rgt = [-fwd[2] / rLen, 0, fwd[0] / rLen];
-  const up = [
-    rgt[1] * fwd[2] - rgt[2] * fwd[1],
-    rgt[2] * fwd[0] - rgt[0] * fwd[2],
-    rgt[0] * fwd[1] - rgt[1] * fwd[0],
-  ];
-  const focal = (Hh / 2) / tanHalfV;
-  let x0 = W, y0 = Hh, x1 = 0, y1 = 0;
-  for (const px of [bmin.x, bmax.x]) {
-    for (const py of [bmin.y, bmax.y]) {
-      for (const pz of [bmin.z, bmax.z]) {
-        const rx = px - pos[0], ry = py - pos[1], rz = pz - pos[2];
-        const xc = rx * rgt[0] + ry * rgt[1] + rz * rgt[2];
-        const yc = rx * up[0] + ry * up[1] + rz * up[2];
-        const zc = rx * fwd[0] + ry * fwd[1] + rz * fwd[2];
-        if (zc <= 0.1) continue;
-        const sx = (W / 2 + offX) + (xc / zc) * focal;
-        const sy = (Hh / 2 + offY) - (yc / zc) * focal;
-        if (sx < x0) x0 = sx;
-        if (sy < y0) y0 = sy;
-        if (sx > x1) x1 = sx;
-        if (sy > y1) y1 = sy;
-      }
-    }
-  }
   const cardRight = phone ? 0 : Math.max(0, cr.right - wr.left);
-  const rx0 = Math.max(0, Math.floor(Math.max(x0, cardRight)));
-  const ry0 = Math.max(0, Math.floor(y0));
-  const rx1 = Math.min(W, Math.ceil(x1));
-  const ry1 = Math.min(Hh, Math.ceil(y1));
 
-  const glCanvas = document.querySelector('#c3d');
-  const off = document.createElement('canvas');
-  off.width = W;
-  off.height = Hh;
-  const ctx = off.getContext('2d');
-  ctx.drawImage(glCanvas, 0, 0, W, Hh);
+  // Use the page's own camera projection when available (never moves camera).
+  const proj = typeof tf.projBox === 'function' ? tf.projBox(st.idx) : null;
+  let rx0 = Math.max(0, Math.floor(cardRight));
+  let ry0 = 0;
+  let rx1 = W;
+  let ry1 = Hh;
+  if (proj) {
+    rx0 = Math.max(0, Math.floor(Math.max(proj.x0, cardRight)));
+    ry0 = Math.max(0, Math.floor(proj.y0));
+    rx1 = Math.min(W, Math.ceil(proj.x1));
+    ry1 = Math.min(Hh, Math.ceil(proj.y1));
+  }
+
   let opaquePixels = 0;
-  if (rx1 > rx0 && ry1 > ry0) {
+  if (checkPixels && rx1 > rx0 && ry1 > ry0) {
+    const glCanvas = document.querySelector('#c3d');
+    const off = document.createElement('canvas');
+    off.width = W;
+    off.height = Hh;
+    const ctx = off.getContext('2d');
+    ctx.drawImage(glCanvas, 0, 0, W, Hh);
     const data = ctx.getImageData(rx0, ry0, rx1 - rx0, ry1 - ry0).data;
     for (let i = 3; i < data.length; i += 4) {
       if (data[i] >= 200) opaquePixels++;
@@ -181,27 +192,65 @@ INSPECT_STEP_JS = r"""
     }
   }
 
-  const countLabels = (sel) => [...document.querySelectorAll(sel)].filter(el => {
+  const isVisibleLabel = (el) => {
     const cs = getComputedStyle(el);
     return cs.visibility === 'visible' && parseFloat(cs.opacity || '1') > 0.1;
-  }).length;
+  };
+  const countLabels = (sel) => [...document.querySelectorAll(sel)].filter(isVisibleLabel).length;
   const chipLabels = countLabels('#labels .lb.chip3d');
   const matLabels = countLabels('#labels .lb.mt');
 
+  const labelClips = [];
+  const labelOverlaps = [];
+  if (checkOverlaps) {
+    const vis = [...document.querySelectorAll('#labels .lb')].filter(isVisibleLabel).map(el => {
+      const r = el.getBoundingClientRect();
+      return {
+        txt: (el.textContent || '').trim().slice(0, 24),
+        l: r.left - wr.left,
+        r: r.right - wr.left,
+        t: r.top - wr.top,
+        b: r.bottom - wr.top,
+      };
+    });
+    for (const v of vis) {
+      if (v.l < -2 || v.r > W + 2 || v.t < -2 || v.b > Hh + 2) {
+        labelClips.push(`${v.txt} [${Math.round(v.l)},${Math.round(v.t)},${Math.round(v.r)},${Math.round(v.b)}]`);
+      }
+    }
+    for (let i = 0; i < vis.length; i++) {
+      for (let j = i + 1; j < vis.length; j++) {
+        const a = vis[i], b = vis[j];
+        if (!(a.r <= b.l || a.l >= b.r || a.b <= b.t || a.t >= b.b)) {
+          labelOverlaps.push(`"${a.txt}" overlaps "${b.txt}"`);
+        }
+      }
+    }
+  }
+
+  const suffix = finishStep ? ' (end)' : '';
   return {
     step: s,
-    label: isInitial ? 'initial load (step 1)' : `step ${s + 1} (${stId})`,
+    label: `${modeLabel} ${isInitial ? `initial load step ${s + 1}` : `step ${s + 1}`} (${stId})${suffix}`,
     stationId: stId,
     stationHidden: !!st.hidden,
     playing: !!tf.W_.playing,
     t: tf.W_.t,
     p: st.p,
+    viewportW: W,
+    viewportH: Hh,
+    cardRight,
+    proj,
     matCount: st.mats ? st.mats.length : 0,
     matInstances,
     drawn,
+    checkedPixels: !!checkPixels,
     opaquePixels,
+    realDraws: typeof window.__tfRealDraws === 'number' ? window.__tfRealDraws : null,
     chipLabels,
     matLabels,
+    labelClips,
+    labelOverlaps,
     rect: [rx0, ry0, rx1, ry1],
   };
 }
@@ -230,8 +279,50 @@ def find_view_declarations(html_text: str) -> list[int]:
     return lines
 
 
+def _check_projection(label: str, r: dict) -> list[str]:
+    proj = r.get("proj")
+    if not proj:
+        return []
+    errors: list[str] = []
+    w = float(r.get("viewportW", proj.get("w", 0)))
+    h = float(r.get("viewportH", proj.get("h", 0)))
+    card_right = float(r.get("cardRight", 0))
+    x0, y0, x1, y1 = float(proj["x0"]), float(proj["y0"]), float(proj["x1"]), float(proj["y1"])
+    in_front = int(proj.get("inFront", 0))
+    if in_front < 8:
+        errors.append(f"{label}: station box has only {in_front}/8 corners in front of camera")
+        return errors
+    cx = (x0 + x1) / 2.0
+    cy = (y0 + y1) / 2.0
+    if not (card_right <= cx <= w and 0 <= cy <= h):
+        errors.append(
+            f"{label}: station center ({cx:.0f},{cy:.0f}) outside visible stage "
+            f"[{card_right:.0f}..{w:.0f}, 0..{h:.0f}]"
+        )
+    if (
+        x0 < card_right - EDGE_TOL_PX
+        or x1 > w + EDGE_TOL_PX
+        or y0 < -EDGE_TOL_PX
+        or y1 > h + EDGE_TOL_PX
+    ):
+        errors.append(
+            f"{label}: station box [{x0:.0f},{y0:.0f},{x1:.0f},{y1:.0f}] extends outside "
+            f"visible stage [{card_right:.0f}..{w:.0f}, 0..{h:.0f}]"
+        )
+    box_area = max(0.0, x1 - x0) * max(0.0, y1 - y0)
+    vis_w = max(0.0, min(x1, w) - max(x0, card_right))
+    vis_h = max(0.0, min(y1, h) - max(y0, 0.0))
+    frac = (vis_w * vis_h / box_area) if box_area > 0 else 0.0
+    if frac < MIN_VISIBLE_BOX_FRAC:
+        errors.append(
+            f"{label}: only {frac * 100:.0f}% of station box is visible outside the card "
+            f"(min {MIN_VISIBLE_BOX_FRAC * 100:.0f}%)"
+        )
+    return errors
+
+
 def evaluate_results(results: list[dict], view_decl_lines: list[int] | None = None) -> list[str]:
-    """Return human-readable failure messages for any shadowed `view` or blank Watch step."""
+    """Return human-readable failure messages for any shadowed `view`, framing bug, label bug, or blank step."""
     errors: list[str] = []
     if view_decl_lines is not None and len(view_decl_lines) > 1:
         line_list = ", ".join(str(n) for n in view_decl_lines)
@@ -248,12 +339,17 @@ def evaluate_results(results: list[dict], view_decl_lines: list[int] | None = No
             errors.append(f"{label}: expected not playing at first frame")
         if r.get("stationHidden"):
             errors.append(f"{label}: station {r.get('stationId')} is hidden")
-        opaque = int(r.get("opaquePixels", 0))
-        if opaque < MIN_OPAQUE_PIXELS:
-            errors.append(
-                f"{label}: drew only {opaque} opaque pixel(s) in station rect "
-                f"{r.get('rect')} (min {MIN_OPAQUE_PIXELS})"
-            )
+        errors.extend(_check_projection(label, r))
+        if r.get("checkedPixels", True):
+            real_draws = r.get("realDraws")
+            if real_draws is not None and int(real_draws) <= 0:
+                errors.append(f"{label}: no real WebGL draw calls occurred on first frame")
+            opaque = int(r.get("opaquePixels", 0))
+            if opaque < MIN_OPAQUE_PIXELS:
+                errors.append(
+                    f"{label}: drew only {opaque} opaque pixel(s) in station rect "
+                    f"{r.get('rect')} (min {MIN_OPAQUE_PIXELS})"
+                )
         drawn = r.get("drawn")
         if drawn is not None and int(drawn.get("visible", 0)) <= 0:
             errors.append(f"{label}: window.__tf.drawn reported 0 visible meshes/instances")
@@ -270,6 +366,10 @@ def evaluate_results(results: list[dict], view_decl_lines: list[int] | None = No
                 f"{label}: only {r.get('matLabels', 0)} visible matrix label(s) "
                 f"(expected >= {MIN_MAT_LABELS})"
             )
+        for clip in r.get("labelClips") or ():
+            errors.append(f"{label}: clipped label {clip}")
+        for ov in r.get("labelOverlaps") or ():
+            errors.append(f"{label}: overlapping labels: {ov}")
     return errors
 
 
@@ -298,8 +398,32 @@ def _make_route_handler(root: Path):
     return handler
 
 
-def check_watch_steps(root: Path = ROOT, page_rel: str = DEFAULT_PAGE) -> list[str]:
-    """Open the transformer page in headless Chromium and check every Watch step at t = 0."""
+def _load_page(browser, root: Path, page_rel: str, *, width: int, height: int, reduced_motion: str, url_hash: str = ""):
+    context = browser.new_context(
+        viewport={"width": width, "height": height},
+        device_scale_factor=1,
+        reduced_motion=reduced_motion,
+    )
+    context.add_init_script(RASTER_STUB_JS)
+    page = context.new_page()
+    page.route("**/*", _make_route_handler(root))
+    url = f"{FAKE_ORIGIN}/{page_rel.lstrip('/')}{url_hash}"
+    page.goto(url, wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_function("() => window.__tfReady === true", timeout=20000)
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => r()))")
+    return context, page
+
+
+def check_watch_steps(
+    root: Path = ROOT,
+    page_rel: str = DEFAULT_PAGE,
+    *,
+    modes: tuple[str, ...] = ("no-preference", "reduce"),
+    initial_hashes: tuple[str, ...] = INITIAL_HASHES,
+    steps: tuple[int, ...] | None = None,
+    check_mobile: bool = True,
+) -> list[str]:
+    """Open the transformer page in headless Chromium and check Watch steps using its own camera."""
     page_path = (root / page_rel).resolve()
     if not page_path.is_file():
         return [f"page not found: {page_rel}"]
@@ -314,26 +438,105 @@ def check_watch_steps(root: Path = ROOT, page_rel: str = DEFAULT_PAGE) -> list[s
     with sync_playwright() as p:
         browser = p.chromium.launch(args=CHROMIUM_ARGS)
         try:
-            context = browser.new_context(
-                viewport={"width": 1280, "height": 720},
-                device_scale_factor=1,
-            )
-            page = context.new_page()
-            page.route("**/*", _make_route_handler(root))
-            url = f"{FAKE_ORIGIN}/{page_rel.lstrip('/')}"
-            page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_function("() => window.__tfReady === true", timeout=20000)
-            # Let the initial animation frame and ResizeObserver settle before measuring.
-            page.evaluate("() => new Promise(r => requestAnimationFrame(() => r()))")
+            # Desktop checks under both no-preference and reduced motion.
+            for rm in modes:
+                mode_label = f"[desktop {rm}]"
+                for url_hash in initial_hashes:
+                    ctx, page = _load_page(
+                        browser, root, page_rel, width=1280, height=720, reduced_motion=rm, url_hash=url_hash
+                    )
+                    try:
+                        # First frame runs with real WebGL draw calls and opaque pixel verification.
+                        results.append(
+                            page.evaluate(
+                                INSPECT_STEP_JS,
+                                {
+                                    "stepIdx": -1,
+                                    "modeLabel": mode_label,
+                                    "checkOverlaps": False,
+                                    "finishStep": False,
+                                    "checkPixels": True,
+                                },
+                            )
+                        )
+                        if url_hash == "":
+                            step_count = page.evaluate(
+                                "() => window.__tf && window.__tf.steps ? window.__tf.steps.length : 0"
+                            )
+                            if not step_count:
+                                return evaluate_results(
+                                    [{"label": f"{mode_label} page", "error": "window.__tf.steps is missing or empty"}],
+                                    view_decl_lines,
+                                )
+                            step_indices = range(step_count) if steps is None else [i for i in steps if 0 <= i < step_count]
+                            if step_indices:
+                                # Skip CPU rasterization after the first real frame proved WebGL renders.
+                                page.evaluate("() => { window.__tfSkipRaster = true; }")
+                            for idx in step_indices:
+                                results.append(
+                                    page.evaluate(
+                                        INSPECT_STEP_JS,
+                                        {
+                                            "stepIdx": idx,
+                                            "modeLabel": mode_label,
+                                            "checkOverlaps": False,
+                                            "finishStep": False,
+                                            "checkPixels": False,
+                                        },
+                                    )
+                                )
+                    finally:
+                        ctx.close()
 
-            step_count = page.evaluate("() => window.__tf && window.__tf.steps ? window.__tf.steps.length : 0")
-            if not step_count:
-                return evaluate_results([{"label": "page", "error": "window.__tf.steps is missing or empty"}], view_decl_lines)
-
-            # Inspect initial load state before any go() call, then every step at its first frame.
-            results.append(page.evaluate(INSPECT_STEP_JS, -1))
-            for idx in range(step_count):
-                results.append(page.evaluate(INSPECT_STEP_JS, idx))
+            # Mobile (390x844) pass: real frame check on load, then fast label/framing check on all steps.
+            if check_mobile:
+                ctx, page = _load_page(
+                    browser, root, page_rel, width=390, height=844, reduced_motion="no-preference"
+                )
+                try:
+                    results.append(
+                        page.evaluate(
+                            INSPECT_STEP_JS,
+                            {
+                                "stepIdx": -1,
+                                "modeLabel": "[mobile 390px]",
+                                "checkOverlaps": True,
+                                "finishStep": False,
+                                "checkPixels": True,
+                            },
+                        )
+                    )
+                    step_count = page.evaluate("() => window.__tf && window.__tf.steps ? window.__tf.steps.length : 0")
+                    step_indices = range(step_count) if steps is None else [i for i in steps if 0 <= i < step_count]
+                    page.evaluate("() => { window.__tfSkipRaster = true; }")
+                    for idx in step_indices:
+                        results.append(
+                            page.evaluate(
+                                INSPECT_STEP_JS,
+                                {
+                                    "stepIdx": idx,
+                                    "modeLabel": "[mobile 390px]",
+                                    "checkOverlaps": True,
+                                    "finishStep": False,
+                                    "checkPixels": False,
+                                },
+                            )
+                        )
+                    if step_count > 1 and (steps is None or 1 in steps):
+                        results.append(
+                            page.evaluate(
+                                INSPECT_STEP_JS,
+                                {
+                                    "stepIdx": 1,
+                                    "modeLabel": "[mobile 390px]",
+                                    "checkOverlaps": True,
+                                    "finishStep": True,
+                                    "checkPixels": False,
+                                },
+                            )
+                        )
+                finally:
+                    ctx.close()
         finally:
             browser.close()
 
@@ -341,7 +544,7 @@ def check_watch_steps(root: Path = ROOT, page_rel: str = DEFAULT_PAGE) -> list[s
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Verify every Watch step in 3d/transformer/index.html draws at t = 0.")
+    parser = argparse.ArgumentParser(description="Verify every Watch step in 3d/transformer/index.html renders visibly.")
     parser.add_argument("--root", type=Path, default=ROOT, help="Site root directory (default: repo root).")
     parser.add_argument("--page", default=DEFAULT_PAGE, help=f"Repo-relative HTML path (default: {DEFAULT_PAGE}).")
     return parser.parse_args(argv)
@@ -359,7 +562,10 @@ def main(argv: list[str] | None = None) -> int:
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         return 1
-    print(f"OK: all Watch steps in {args.page} draw visible content on initial load and at t = 0.")
+    print(
+        f"OK: all Watch steps in {args.page} render inside the viewport with visible labels "
+        "(desktop normal, desktop reduced motion, and 390px mobile)."
+    )
     return 0
 
 

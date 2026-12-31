@@ -174,7 +174,7 @@ details.w summary{cursor:pointer;font-size:12px;color:var(--muted);margin:4px 0}
 .lb.chip3d{font:700 13px var(--mono);color:#121726}
 .lb.note{font-size:11.5px;color:var(--muted);font-style:italic}
 .whole{font:inherit;font-size:13px}
-@media (max-width:760px){.modes button{padding:4px 9px;font-size:12px}.top{flex-wrap:wrap}.top h1{order:-1}.card{width:auto}}
+@media (max-width:760px){.modes button{padding:4px 9px;font-size:12px}.top{flex-wrap:wrap}.top h1{order:-1}.card{width:auto}.lb.chip3d{font-size:10.5px}.lb.mt{font-size:10px}.lb.mt.lr{font-size:9px}.lb.op2{font-size:9.5px;padding:2px 6px}.lb.sym{font-size:14px}.lb.st{font-size:11px;padding:2px 7px}.lb.pct{font-size:9.5px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js"}}</script>
 </head>
@@ -703,11 +703,20 @@ function flyCell(mA,r,c,mB,r2,c2,t,lift=1.2){
 const labBox=$('#labels');const LB={};let W=1,Hh=1,offX=0,offY=0;
 function lab(id,cls,html){let e=LB[id];if(!e){e=document.createElement('div');labBox.appendChild(e);LB[id]=e;e._on=false;}
   if(e.className!=='lb '+cls)e.className='lb '+cls;if(html!==undefined&&e._h!==html){e.innerHTML=html;e._h=html;}return e;}
-const PV=new THREE.Vector3();let FR=0;
+const PV=new THREE.Vector3();let FR=0,NQ=null;
 function place(e,v,show,op){
   if(!show){if(e._on){e.style.visibility='hidden';e._on=false;}return;}
+  PV.copy(v).project(camera);const x=(PV.x+1)/2*W,y=(1-PV.y)/2*Hh;
+  if(NQ){
+    if(PV.z>=1||x<0||x>W||y<0||y>Hh){if(e._on){e.style.visibility='hidden';e._on=false;}return;}
+    const cls=e.className;
+    const prio=cls.includes('chip3d')||cls==='lb mt'?0:(cls.includes('lr')||cls.includes('pct')?1:(cls.includes('op2')?2:(cls.includes('sym')?3:4)));
+    e.style.left=x+'px';e.style.top=y+'px';e.style.opacity=op===undefined?'':op;
+    NQ.push({e,prio});
+    return;
+  }
   e._seen=FR;
-  PV.copy(v).project(camera);const x=(PV.x+1)/2*W,y=(1-PV.y)/2*Hh,ok=PV.z<1&&x>-60&&x<W+60&&y>56&&y<Hh+30;
+  const ok=PV.z<1&&x>-60&&x<W+60&&y>56&&y<Hh+30;
   e.style.visibility=ok?'visible':'hidden';e._on=ok;e.style.left=x+'px';e.style.top=y+'px';e.style.opacity=op===undefined?'':op;
 }
 
@@ -978,8 +987,9 @@ function fitBox(box,dir=DIR,margin=1.1){
 }
 fly.p0=new THREE.Vector3();fly.p1=new THREE.Vector3();fly.t0=new THREE.Vector3();fly.t1=new THREE.Vector3();
 function flyTo(v,dur=1.3){
+  fly.p1.copy(v.pos);fly.t1.copy(v.tgt);
   if(RM){camera.position.copy(v.pos);controls.target.copy(v.tgt);fly.t=1;return;}
-  fly.p0.copy(camera.position);fly.t0.copy(controls.target);fly.p1.copy(v.pos);fly.t1.copy(v.tgt);fly.t=0;
+  fly.p0.copy(camera.position);fly.t0.copy(controls.target);fly.t=0;
   fly.dur=dur*clamp(fly.p0.distanceTo(fly.p1)/40,0.75,1.6);
 }
 function boxOf(list){const b=new THREE.Box3();list.forEach(x=>b.union(x.box||x));return b;}
@@ -1006,17 +1016,31 @@ function ovTick(dt){
    ============================================================ */
 const tv=new THREE.Vector3();
 function labels(){
-  FR++;labelsInner();
+  FR++;NQ=(PHONE||W<640)?[]:null;
+  labelsInner();
+  if(NQ){
+    NQ.sort((a,b)=>a.prio-b.prio);
+    const br=labBox.getBoundingClientRect(),kept=[],PAD=2;
+    for(const item of NQ){
+      const e=item.e,r=e.getBoundingClientRect();
+      const l=r.left-br.left,rr=r.right-br.left,t=r.top-br.top,bt=r.bottom-br.top;
+      const inView=r.width>0&&r.height>0&&l>=2&&rr<=W-2&&t>=2&&bt<=Hh-2;
+      const hit=kept.some(k=>!(rr+PAD<=k.l||l-PAD>=k.r||bt+PAD<=k.t||t-PAD>=k.b));
+      if(inView&&!hit){e.style.visibility='visible';e._on=true;e._seen=FR;kept.push({l,r:rr,t,b:bt});}
+      else{e.style.visibility='hidden';e._on=false;}
+    }
+    NQ=null;
+  }
   for(const id in LB){const e=LB[id];if(e._on&&e._seen!==FR){e.style.visibility='hidden';e._on=false;}}
 }
 const fmtN=v=>Math.abs(v)>=10?v.toFixed(0):Math.abs(v)>=1?v.toFixed(1):v.toFixed(2).replace(/^(-?)0\./,'$1.');
 let OVX=-1e9;
 function labelsInner(){OVX=-1e9;
-  const f=view.focus,ov=view.overview,multi=false;
+  const f=view.focus,ov=view.overview,multi=false,narrow=!!NQ;
   const near=i=>!ov&&i===f;
   STATIONS.forEach((st,i)=>{
     const reached=!st.hidden,isF=near(i)&&reached,show=reached||st.mats.some(m=>m.learned);
-    const nb=Math.abs(i-f)===1&&f>=0;const showT=(ov&&reached)||(!multi&&nb&&reached)||(multi&&isF);
+    const nb=Math.abs(i-f)===1&&f>=0;const showT=(ov&&reached)||(!narrow&&!multi&&nb&&reached)||(multi&&isF);
     let skipT=false;if(showT&&ov){PV.set((st.box.min.x+st.box.max.x)/2,st.box.max.y+0.9,0.2).project(camera);const sx=(PV.x+1)/2*W;if(Math.abs(sx-OVX)<118)skipT=true;else OVX=sx;}
     if(showT&&!skipT){const e=lab('st'+i,'st',st.title);if(!e.onclick)e.onclick=()=>{setMode('explore');select(i,'out');};
       place(e,tv.set((st.box.min.x+st.box.max.x)/2,st.box.max.y+0.9,0.2),true,ov||multi?1:0.75);}
@@ -1024,13 +1048,13 @@ function labelsInner(){OVX=-1e9;
     if(!isF||multi)return;
     st.mats.forEach(m=>{
       const vis=isF&&!m.hidden&&(m.rev.some(x=>x>0.5)||m.learned);
-      place(lab('m'+m.id,'mt',`${m.name} <span>${m.R}×${m.C}${m.learned?' · learned':''}</span>`),tv.set(m.x+m.w/2,m.y-m.h/2-0.12,m.z),vis);
-      if(m.rows){m.rows.forEach((w,r)=>place(lab('r'+m.id+'_'+r,'tok',w),tv.set(m.x-0.08,m.y+m.cellY(r),m.z),vis&&!multi));}
-      if(m.cols){m.cols.forEach((w,c)=>place(lab('c'+m.id+'_'+c,'colw',w),tv.set(m.x+m.cellX(c),m.y+m.h/2+0.12,m.z),vis&&!multi));}
-      if(FLAT>0.6&&vis){for(let r=0;r<m.R;r++)for(let c=0;c<m.C;c++){const i=r*m.C+c,v=m.data[r][c];
+      place(lab('m'+m.id,'mt',narrow?m.name:`${m.name} <span>${m.R}×${m.C}${m.learned?' · learned':''}</span>`),tv.set(m.x+m.w/2,m.y-m.h/2-0.12,m.z),vis);
+      if(m.rows&&!narrow){m.rows.forEach((w,r)=>place(lab('r'+m.id+'_'+r,'tok',w),tv.set(m.x-0.08,m.y+m.cellY(r),m.z),vis&&!multi));}
+      if(m.cols&&!narrow){m.cols.forEach((w,c)=>place(lab('c'+m.id+'_'+c,'colw',w),tv.set(m.x+m.cellX(c),m.y+m.h/2+0.12,m.z),vis&&!multi));}
+      if(FLAT>0.6&&vis&&!narrow){for(let r=0;r<m.R;r++)for(let c=0;c<m.C;c++){const i=r*m.C+c,v=m.data[r][c];
         place(lab('n'+m.id+'_'+i,'num'+(m.masked(r,c)?' ghost':''),m.masked(r,c)?'–':fmtN(v)),tv.set(m.x+m.cellX(c),m.y+m.cellY(r),m.z+0.12),m.rev[i]>0.5);}}
-      if(m.head!==undefined&&m===st.mats.find(x=>x.head===m.head)){place(lab('h'+m.id,'note','head '+(m.head+1)),tv.set(m.x-0.9,m.y+m.h/2+0.25,m.z),vis&&!multi);}
-      if(m.split){place(lab('hs'+m.id+'a','note','head 1'),tv.set(m.x+m.cellX(1.5),m.y+m.h/2+0.22,m.z),vis&&!multi);place(lab('hs'+m.id+'b','note','head 2'),tv.set(m.x+m.cellX(5.5)+HG/2,m.y+m.h/2+0.22,m.z),vis&&!multi);}
+      if(!narrow&&m.head!==undefined&&m===st.mats.find(x=>x.head===m.head)){place(lab('h'+m.id,'note','head '+(m.head+1)),tv.set(m.x-0.9,m.y+m.h/2+0.25,m.z),vis&&!multi);}
+      if(!narrow&&m.split){place(lab('hs'+m.id+'a','note','head 1'),tv.set(m.x+m.cellX(1.5),m.y+m.h/2+0.22,m.z),vis&&!multi);place(lab('hs'+m.id+'b','note','head 2'),tv.set(m.x+m.cellX(5.5)+HG/2,m.y+m.h/2+0.22,m.z),vis&&!multi);}
     });
     st.syms.forEach((s,j)=>{const e=lab('s'+i+'_'+j,s.op?'op2':'sym',s.op?`${s.sym} ${s.op}`:s.sym);place(e,tv.set(s.x,s.y,0.2),true);});
   });
@@ -1042,7 +1066,7 @@ function labelsInner(){OVX=-1e9;
   }
   const n=ST.next,np=n.hidden?0:n.p,inN=near(n.idx);
   VOCAB.forEach((w,i)=>{const x=n.bx+i*n.bp+n.bw/2,pr=M.probs[0][i];
-    place(lab('bw'+i,'colw',w),tv.set(x,-3.35,0.3),inN&&!n.hidden);
+    place(lab('bw'+i,'colw',w),tv.set(x,-3.35,0.3),!narrow&&inN&&!n.hidden);
     place(lab('bp'+i,'pct',(pr*100).toFixed(pr<0.1?1:0)+'%'),tv.set(x,-3.2+pr*5.2*easeOut(clamp((np-0.05)/0.5))+0.12,0.3),inN&&np>0.3&&pr>0.004);});
   const sent=[...words,VOCAB[TF.best]];
   sent.forEach((w,i)=>{let x=n.bx+i*1.0+0.45,y=2.4;const fl=clamp((np-0.68)/0.32);
@@ -1130,9 +1154,24 @@ function drawn(idx){
   return {visible:mats+tokChips+nxtChips+nxtBars,mats,chips:tokChips+nxtChips,bars:nxtBars};
 }
 
+function projBox(idx){
+  const st=STATIONS[idx];if(!st)return null;
+  camera.updateMatrixWorld();camera.updateProjectionMatrix();
+  const b=camBox(st,st.p),min=b.min,max=b.max;
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,inFront=0;
+  const v=new THREE.Vector3();
+  for(const px of [min.x,max.x])for(const py of [min.y,max.y])for(const pz of [min.z,max.z]){
+    v.set(px,py,pz).project(camera);
+    if(v.z>=-1&&v.z<=1)inFront++;
+    const sx=(v.x+1)/2*W,sy=(1-v.y)/2*Hh;
+    if(sx<x0)x0=sx;if(sy<y0)y0=sy;if(sx>x1)x1=sx;if(sy>y1)y1=sy;
+  }
+  return {x0,y0,x1,y1,inFront,w:W,h:Hh,camPos:camera.position.toArray(),camTgt:controls.target.toArray()};
+}
+
 return {
   STATIONS,ST,MATS,total:()=>TOTAL,DIR,DIR3,DIRF,camera,controls,
-  applyState,anim,resize,flyTo,fitBox,camBox,ovAt,readColours,drawn,
+  applyState,anim,resize,flyTo,fitBox,camBox,ovAt,readColours,drawn,projBox,
   setViewDir(f){DIR.copy(f?DIRF:DIR3);},
   syncCam(){camera.position.copy(fly.p1);controls.target.copy(fly.t1);fly.t=1;},
   cam(p,t){camera.position.set(...p);controls.target.set(...t);fly.t=1;},
@@ -1375,6 +1414,7 @@ canvas.setAttribute('aria-label','3D view of a tiny transformer: the sentence "t
 setTimeout(()=>{$('#hint').classList.add('gone');},9000);
 window.__tf={total:()=>world?world.total():0,cam:(p,t)=>world&&world.cam(p,t),steps:STEPS,stations:STATIONS,go,select,setPhase,model:M,setMode,view,W_,X_,webgl:!!world,
   drawn:idx=>world?world.drawn(idx):null,
+  projBox:idx=>world?world.projBox(idx):null,
   advance(sec){if(world)world.advance(sec);}};
 window.__tfReady=true;
 if(world)world.start();

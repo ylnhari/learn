@@ -296,19 +296,139 @@ def _line_display_points(line: Any) -> tuple[np.ndarray, str]:
     return disp, kind
 
 
+def _ensure_utf8_stdio() -> None:
+    """Reconfigure stdout/stderr to UTF-8 so Unicode cell output and errors work on cp1252."""
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name, None)
+        if stream is None:
+            continue
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            enc = (getattr(stream, "encoding", "") or "").lower()
+            if enc not in ("utf-8", "utf8"):
+                reconfigure(encoding="utf-8", errors="replace")
+
+
+def _iter_axis_tick_texts(axis: Any) -> list[Text]:
+    """Return visible tick labels whose tick location lies within the axis view interval."""
+    if not axis.get_visible():
+        return []
+    lo, hi = sorted(axis.get_view_interval())
+    out: list[Text] = []
+    for tick in list(axis.get_major_ticks()) + list(axis.get_minor_ticks()):
+        if not tick.get_visible():
+            continue
+        try:
+            loc_f = float(tick.get_loc())
+        except (TypeError, ValueError):
+            continue
+        if not np.isfinite(loc_f):
+            continue
+        if not (
+            lo <= loc_f <= hi
+            or np.isclose(loc_f, lo, rtol=1e-9, atol=1e-12)
+            or np.isclose(loc_f, hi, rtol=1e-9, atol=1e-12)
+        ):
+            continue
+        for lbl in (tick.label1, tick.label2):
+            if lbl.get_visible():
+                out.append(lbl)
+    return out
+
+
+def _check_text_in_canvas(
+    t: Text,
+    role: str,
+    scope: str,
+    renderer: Any,
+    fig_bbox: Any,
+    seen: set[int],
+    errors: list[str],
+    tol: float = 1.0,
+) -> None:
+    if id(t) in seen:
+        return
+    seen.add(id(t))
+    if not t.get_visible():
+        return
+    alpha = t.get_alpha()
+    if alpha is not None and alpha <= 0:
+        return
+    s = t.get_text()
+    if not s or not s.strip():
+        return
+    tb = Text.get_window_extent(t, renderer=renderer)
+    if not np.isfinite([tb.x0, tb.y0, tb.x1, tb.y1]).all():
+        return
+    if tb.width <= 0 or tb.height <= 0:
+        return
+    overflows: list[str] = []
+    if tb.x0 < fig_bbox.x0 - tol:
+        overflows.append(f"left by {fig_bbox.x0 - tb.x0:.1f}px")
+    if tb.x1 > fig_bbox.x1 + tol:
+        overflows.append(f"right by {tb.x1 - fig_bbox.x1:.1f}px")
+    if tb.y0 < fig_bbox.y0 - tol:
+        overflows.append(f"bottom by {fig_bbox.y0 - tb.y0:.1f}px")
+    if tb.y1 > fig_bbox.y1 + tol:
+        overflows.append(f"top by {tb.y1 - fig_bbox.y1:.1f}px")
+    if overflows:
+        errors.append(
+            f"{scope}: {role} {_short_label(s)} extends outside figure canvas "
+            f"({', '.join(overflows)})"
+        )
+
+
 def check_figure_geometry(fig: Any, label: str = "figure") -> list[str]:
-    """Check one Matplotlib figure for text overlaps, line crossings, and patch spills."""
+    """Check one Matplotlib figure for text overlaps, line crossings, patch spills, and canvas overflows."""
     errors: list[str] = []
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
+    fig_bbox = fig.bbox
+    seen_texts: set[int] = set()
+
+    suptitle = getattr(fig, "_suptitle", None)
+    for t in fig.texts:
+        role = "suptitle" if t is suptitle else "figure text"
+        _check_text_in_canvas(t, role, label, renderer, fig_bbox, seen_texts, errors)
+    for leg in fig.legends:
+        if not leg.get_visible():
+            continue
+        for t in leg.get_texts():
+            _check_text_in_canvas(t, "legend", label, renderer, fig_bbox, seen_texts, errors)
+        _check_text_in_canvas(leg.get_title(), "legend title", label, renderer, fig_bbox, seen_texts, errors)
 
     for ax_idx, ax in enumerate(fig.axes):
+        if not ax.get_visible():
+            continue
         ax_label = f"{label} axes[{ax_idx}]"
         ax_bbox = ax.bbox
+
+        # Check all visible text artists against the figure canvas.
+        for title_attr in ("title", "_left_title", "_right_title"):
+            title_artist = getattr(ax, title_attr, None)
+            if title_artist is not None:
+                _check_text_in_canvas(title_artist, "title", ax_label, renderer, fig_bbox, seen_texts, errors)
+        if ax.axison:
+            if ax.xaxis.get_visible():
+                _check_text_in_canvas(ax.xaxis.label, "xlabel", ax_label, renderer, fig_bbox, seen_texts, errors)
+                _check_text_in_canvas(ax.xaxis.get_offset_text(), "offset text", ax_label, renderer, fig_bbox, seen_texts, errors)
+                for lbl in _iter_axis_tick_texts(ax.xaxis):
+                    _check_text_in_canvas(lbl, "tick label", ax_label, renderer, fig_bbox, seen_texts, errors)
+            if ax.yaxis.get_visible():
+                _check_text_in_canvas(ax.yaxis.label, "ylabel", ax_label, renderer, fig_bbox, seen_texts, errors)
+                _check_text_in_canvas(ax.yaxis.get_offset_text(), "offset text", ax_label, renderer, fig_bbox, seen_texts, errors)
+                for lbl in _iter_axis_tick_texts(ax.yaxis):
+                    _check_text_in_canvas(lbl, "tick label", ax_label, renderer, fig_bbox, seen_texts, errors)
+        leg = ax.get_legend()
+        if leg is not None and leg.get_visible():
+            for t in leg.get_texts():
+                _check_text_in_canvas(t, "legend", ax_label, renderer, fig_bbox, seen_texts, errors)
+            _check_text_in_canvas(leg.get_title(), "legend title", ax_label, renderer, fig_bbox, seen_texts, errors)
 
         # Collect visible non-empty text artists inside this axes.
         texts: list[tuple[Text, Any]] = []
         for t in ax.texts:
+            _check_text_in_canvas(t, "text", ax_label, renderer, fig_bbox, seen_texts, errors)
             if not t.get_visible():
                 continue
             s = t.get_text()
@@ -616,6 +736,7 @@ def run(
     skip_browser: bool = False,
     root: Path = ROOT,
 ) -> int:
+    _ensure_utf8_stdio()
     raw_bytes = notebook_path.read_bytes()
     html_text = raw_bytes.decode("utf-8")
     eol = "\r\n" if "\r\n" in html_text[:2000] else "\n"
@@ -666,6 +787,7 @@ def run(
 
 
 def main(argv: list[str] | None = None) -> int:
+    _ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Check notebook charts and visual explainer SVGs.")
     parser.add_argument("--notebook", type=Path, default=NOTEBOOK_PATH)
     parser.add_argument("--write", action="store_true", help="Re-render and embed fresh PNGs with code hashes.")

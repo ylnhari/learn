@@ -1646,16 +1646,22 @@
     function project(x3, y3, z3, x2, y2, cy, sy, cp, sp, mtr) {
       const [rx, ry, rz] = rotatePoint(x3, y3, z3, cy, sy, cp, sp);
       const pScale = TAN_SCALE / Math.max(0.7, CAM_D + rz);
-      const p3x = mtr.cx + (rx * pScale - midPx) * mtr.fitX;
-      const p3y = mtr.cy + (ry * pScale - midPy) * mtr.fitY;
+      const ux3 = rx * pScale - midPx;
+      const uy3 = ry * pScale - midPy;
+      const p3x = mtr.cx + ux3 * mtr.fitX;
+      const p3y = mtr.cy + uy3 * mtr.fitY;
 
-      const p2x = mtr.cx + (x2 - midX2) * mtr.scale2X;
-      const p2y = mtr.cy + (y2 - midY2) * mtr.scale2Y;
+      const ux2 = x2 - midX2;
+      const uy2 = y2 - midY2;
+      const p2x = mtr.cx + ux2 * mtr.scale2X;
+      const p2y = mtr.cy + uy2 * mtr.scale2Y;
 
       const m = morph;
       return {
         sx: p2x + (p3x - p2x) * m,
         sy: p2y + (p3y - p2y) * m,
+        ux: ux2 + (ux3 - ux2) * m,
+        uy: uy2 + (uy3 - uy2) * m,
         pScale: 1 + (pScale - 1) * m,
         depth: rz * m
       };
@@ -2151,6 +2157,8 @@
         const p = project(n.x3, n.y3 + bob, n.z3, n.x2, n.y2, cy, sy, cp, sp, mtr);
         n.sx = p.sx;
         n.sy = p.sy;
+        n.ux = p.ux;
+        n.uy = p.uy;
         n.depth = p.depth;
         const depthNorm = Math.max(0, Math.min(1, (1 - p.depth) * 0.5));
         const match = !activeFilterSet || activeFilterSet.has(n.id);
@@ -2224,6 +2232,17 @@
         }
       }
 
+      // Capture the live canvas transform and CSS box mapping used to draw nodes
+      const drawT = ctx.getTransform ? ctx.getTransform() : null;
+      const canvasRect = canvas.getBoundingClientRect();
+      const vpRect = viewport.getBoundingClientRect();
+      const bufToCssX = (canvas.width > 0 && canvasRect.width > 0) ? canvasRect.width / canvas.width : 1;
+      const bufToCssY = (canvas.height > 0 && canvasRect.height > 0) ? canvasRect.height / canvas.height : 1;
+      const offX = canvasRect.left - vpRect.left;
+      const offY = canvasRect.top - vpRect.top;
+      const tx = drawT ? Math.hypot(drawT.a, drawT.b) : 1;
+      const ty = drawT ? Math.hypot(drawT.c, drawT.d) : 1;
+
       // Painter's sort nodes back-to-front with glowing halos and 3D specular highlights
       const sorted = nodes.slice().sort((a, b) => b.depth - a.depth);
       for (let i = 0; i < sorted.length; i++) {
@@ -2280,13 +2299,24 @@
       // Readable cluster pills placed outside their cluster, never colliding with dots or each other
       const placedPills = placeClusterPills(mtr, cy, sy, cp, sp, dt) || [];
 
-      // Expose lightweight fit metrics for automated layout checks (R27)
+      // Expose live rendered node positions and fit metrics for automated layout checks (R27)
+      const points = [];
       let nMinX = Infinity, nMaxX = -Infinity, nMinY = Infinity, nMaxY = -Infinity;
       let clippedNodes = 0;
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
         if (activeFilterSet && !activeFilterSet.has(n.id)) continue;
-        const l = n.sx - n.sr, r = n.sx + n.sr, t = n.sy - n.sr, b = n.sy + n.sr;
+        const scrX = (drawT ? (drawT.a * n.sx + drawT.c * n.sy + drawT.e) : n.sx) * bufToCssX + offX;
+        const scrY = (drawT ? (drawT.b * n.sx + drawT.d * n.sy + drawT.f) : n.sy) * bufToCssY + offY;
+        const scrR = n.sr * ((tx * bufToCssX + ty * bufToCssY) * 0.5);
+        points.push({
+          sx: Number(scrX.toFixed(2)),
+          sy: Number(scrY.toFixed(2)),
+          sr: Number(scrR.toFixed(2)),
+          ux: Number((n.ux || 0).toFixed(5)),
+          uy: Number((n.uy || 0).toFixed(5))
+        });
+        const l = scrX - scrR, r = scrX + scrR, t = scrY - scrR, b = scrY + scrR;
         if (l < nMinX) nMinX = l;
         if (r > nMaxX) nMaxX = r;
         if (t < nMinY) nMinY = t;
@@ -2316,6 +2346,7 @@
           mode,
           width,
           height,
+          usableH: Math.round(usableH),
           hudTopPad,
           fitX: Number(mtr.fitX.toFixed(2)),
           fitY: Number(mtr.fitY.toFixed(2)),
@@ -2331,7 +2362,8 @@
           clippedNodes,
           clippedPills,
           nodeBounds: { minX: Math.round(nMinX), maxX: Math.round(nMaxX), minY: Math.round(nMinY), maxY: Math.round(nMaxY) },
-          pillBounds: { minX: Math.round(pMinX), maxX: Math.round(pMaxX), minY: Math.round(pMinY), maxY: Math.round(pMaxY) }
+          pillBounds: { minX: Math.round(pMinX), maxX: Math.round(pMaxX), minY: Math.round(pMinY), maxY: Math.round(pMaxY) },
+          points
         };
         window.__kmapMetrics = metrics;
         viewport.dataset.kmapMode = mode;

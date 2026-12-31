@@ -8,6 +8,7 @@ Run from the repo root:
 from __future__ import annotations
 
 import base64
+import io
 import sys
 import tempfile
 import unittest
@@ -227,6 +228,78 @@ class TestCheckNotebookCharts(unittest.TestCase):
             self.assertIn("<!-- UNTOUCHED_PREFIX -->", after_apply)
             self.assertIn("<!-- UNTOUCHED_SUFFIX -->", after_apply)
             self.assertEqual(cnc.run(nb, write=False, skip_browser=True), 0)
+
+    def test_title_extending_outside_canvas_fails(self) -> None:
+        fig, (_, a2) = plt.subplots(1, 2, figsize=(9, 3.6))
+        a2.bar(["1024", "2048", "4096", "8192", "16384"], [1, 2, 3, 4, 5])
+        a2.set_title("Worst inter-token latency for everyone else while that prompt is chunking")
+        errors = cnc.check_figure_geometry(fig, "clipped_title")
+        self.assertTrue(
+            any("title" in e and "extends outside figure canvas" in e and "right" in e for e in errors),
+            errors,
+        )
+
+    def test_wrapped_title_inside_canvas_passes(self) -> None:
+        fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 3.6))
+        a1.bar(["1024", "2048", "4096", "8192", "16384"], [1, 2, 3, 4, 5])
+        a1.set_title("TTFT of a 16 000-token prompt:\nbigger cap → fewer, longer steps")
+        a2.bar(["1024", "2048", "4096", "8192", "16384"], [1, 2, 3, 4, 5])
+        a2.set_title("Worst inter-token latency for everyone else\nwhile that prompt is chunking")
+        fig.tight_layout()
+        errors = cnc.check_figure_geometry(fig, "wrapped_title")
+        self.assertEqual(errors, [])
+
+    def test_axis_label_extending_outside_canvas_fails(self) -> None:
+        fig, ax = plt.subplots(figsize=(4, 2.5))
+        ax.plot([0, 1], [0, 1])
+        ax.set_xlabel("An extremely long x-axis label that runs far beyond the edges of this narrow canvas")
+        errors = cnc.check_figure_geometry(fig, "clipped_xlabel")
+        self.assertTrue(
+            any("xlabel" in e and "extends outside figure canvas" in e for e in errors),
+            errors,
+        )
+
+    def test_legend_extending_outside_canvas_fails(self) -> None:
+        fig, ax = plt.subplots(figsize=(5, 3))
+        ax.plot([0, 1], [0, 1], label="very long legend entry pushed outside")
+        ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5))
+        errors = cnc.check_figure_geometry(fig, "clipped_legend")
+        self.assertTrue(
+            any("legend" in e and "extends outside figure canvas" in e and "right" in e for e in errors),
+            errors,
+        )
+
+    def test_run_handles_unicode_on_cp1252_stdio(self) -> None:
+        unicode_code = (
+            "import matplotlib.pyplot as plt\n"
+            "print('8 × 128 → 1 024 ≈ 1 KiB')\n"
+            "fig, ax = plt.subplots(figsize=(5, 2.5))\n"
+            "ax.set_title('A → B × C')\n"
+            "ax.set_xlim(0, 10); ax.set_ylim(0, 10)\n"
+            "plt.show()\n"
+        )
+        dummy_png = base64.b64encode(b"\x89PNG\r\n\x1a\nstale").decode("ascii")
+        with tempfile.TemporaryDirectory() as tmp:
+            nb = Path(tmp) / "index.html"
+            nb.write_text(_make_notebook_html(unicode_code, dummy_png), encoding="utf-8")
+            out_buf = io.BytesIO()
+            err_buf = io.BytesIO()
+            out_wrapper = io.TextIOWrapper(out_buf, encoding="cp1252")
+            err_wrapper = io.TextIOWrapper(err_buf, encoding="cp1252")
+            orig_out, orig_err = sys.stdout, sys.stderr
+            sys.stdout = out_wrapper
+            sys.stderr = err_wrapper
+            try:
+                rc = cnc.run(nb, write=True, skip_browser=True)
+                out_wrapper.flush()
+                err_wrapper.flush()
+                captured_out = out_buf.getvalue().decode("utf-8")
+            finally:
+                out_wrapper.detach()
+                err_wrapper.detach()
+                sys.stdout, sys.stderr = orig_out, orig_err
+            self.assertEqual(rc, 0)
+            self.assertIn("8 × 128 → 1 024 ≈ 1 KiB", captured_out)
 
     def test_svg_nan_coordinate_fails_and_clean_passes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

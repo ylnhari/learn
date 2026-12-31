@@ -483,8 +483,6 @@ const path=(pts)=>pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)
     const px=o.X(n),py=o.Y(v),hi=n<=16384;
     const lx=hi?ax.x+12:ax.x+ax.w-12,ly=hi?ax.y+20:ax.y+ax.h-14,anc=hi?'start':'end';
     const txt=`${f0(n)} tokens → ${lab}`,pw=txt.length*7.8+12,rx=anc==='end'?lx-pw+6:lx-6;
-    const tx=anc==='end'?lx-pw/2+6:lx+pw/2-6,ty=hi?ly+6:ly-14;
-    S('line',{x1:px,x2:tx,y1:py,y2:ty,style:'stroke:var(--accent);stroke-width:1.2;stroke-dasharray:3 3;opacity:.7'},svg);
     S('circle',{cx:px,cy:py,r:7,style:'fill:var(--accent)'},svg);
     R(svg,rx,ly-13,pw,19,'fill:var(--surface);fill-opacity:0.94;stroke:var(--line)',{rx:4});
     T(svg,lx,ly,txt,{'text-anchor':anc,style:'font-weight:800'});

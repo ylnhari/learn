@@ -1200,28 +1200,149 @@ class DsLayoutRulesTests(unittest.TestCase):
                 "<link rel='stylesheet' href='assets/site.css'></head>"
                 "<body><main>"
                 "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
-                "<section id='kmap-section'><div id='kmap-viewport' style='height:400px;' "
-                "data-kmap-mode='3d' data-kmap-fit-ratio3='1.05' data-kmap-scale-ratio2='1.0' data-kmap-aspect-ratio='1.05'>"
-                "<button id='kmap-mode-3d'>3D</button><button id='kmap-mode-2d'>2D</button>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='position:relative;height:400px;overflow:hidden;' "
+                "data-kmap-mode='3d' data-kmap-fit-ratio3='1.0' data-kmap-scale-ratio2='1.0' data-kmap-aspect-ratio='1.0'>"
+                "<canvas id='kmap-canvas' width='947' height='400' style='position:absolute;inset:0;width:100%;height:100%;'></canvas>"
+                "<button id='kmap-mode-3d' style='position:relative;z-index:1;'>3D</button>"
+                "<button id='kmap-mode-2d' style='position:relative;z-index:1;'>2D</button>"
                 "</div></section>"
                 "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
                 "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
                 "<script>"
                 "const vp=document.getElementById('kmap-viewport');"
-                "const setM=(m,fw,fh,r3,r2)=>{"
-                "window.__kmapMetrics={mode:m,width:950,height:400,fillW:fw,fillH:fh,fitRatio3:r3,scaleRatio2:r2,aspectRatio:m==='2d'?r2:r3,clippedNodes:0,clippedPills:0,nodeBounds:{minX:100,maxX:100+Math.round(fw*950),minY:60,maxY:360}};"
+                "const cv=document.getElementById('kmap-canvas');"
+                "const setM=(m,fw,fh,sxScale,syScale)=>{"
+                "const w=Math.round(vp.getBoundingClientRect().width);"
+                "const h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const cx=w/2,cy=h/2;"
+                "const pts=[[-1.5,-0.5],[1.5,-0.5],[-1.5,0.5],[1.5,0.5]].map(([ux,uy])=>({ux,uy,sx:cx+ux*sxScale,sy:cy+uy*syScale,sr:6}));"
+                "const minX=Math.min(...pts.map(p=>p.sx-p.sr)),maxX=Math.max(...pts.map(p=>p.sx+p.sr));"
+                "const minY=Math.min(...pts.map(p=>p.sy-p.sr)),maxY=Math.max(...pts.map(p=>p.sy+p.sr));"
+                "const r3=1.0,r2=1.0;"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:fw,fillH:fh,fitRatio3:r3,scaleRatio2:r2,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX,maxX,minY,maxY},points:pts};"
                 "vp.dataset.kmapMode=m;vp.dataset.kmapFillW=String(fw);vp.dataset.kmapFillH=String(fh);vp.dataset.kmapClipped='0';"
-                "vp.dataset.kmapFitRatio3=String(r3);vp.dataset.kmapScaleRatio2=String(r2);vp.dataset.kmapAspectRatio=String(m==='2d'?r2:r3);"
+                "vp.dataset.kmapFitRatio3=String(r3);vp.dataset.kmapScaleRatio2=String(r2);vp.dataset.kmapAspectRatio='1.0';"
                 "};"
-                "setM('3d',0.78,0.76,1.05,1.0);"
-                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d',0.82,0.78,1.05,1.0);"
-                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d',0.78,0.76,1.05,1.0);"
+                "setM('3d',0.78,0.76,220,220);"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d',0.82,0.78,240,240);"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d',0.78,0.76,220,220);"
                 "</script>"
                 "</main></body></html>\n",
                 encoding="utf-8",
             )
             good = run_checker(root, "--pages", "r27_good.html", "--widths", "1440")
             self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r27_missing_rendered_points_fails_not_skips(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r27_missing.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R27 missing</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='position:relative;height:400px;overflow:hidden;'>"
+                "<canvas id='kmap-canvas' width='947' height='400' style='position:absolute;inset:0;width:100%;height:100%;'></canvas>"
+                "<button id='kmap-mode-3d' style='position:relative;z-index:1;'>3D</button>"
+                "<button id='kmap-mode-2d' style='position:relative;z-index:1;'>2D</button>"
+                "</div></section>"
+                "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
+                "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
+                "</main></body></html>\n",
+                encoding="utf-8",
+            )
+            res = run_checker(root, "--pages", "r27_missing.html", "--widths", "1440")
+            self.assertEqual(res.returncode, 1, res.stdout + "\n" + res.stderr)
+            self.assertIn("missing rendered node positions", res.stderr)
+
+    def test_r27_stretched_rendered_map_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            base_head = (
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R27 stretched</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='position:relative;height:400px;overflow:hidden;'>"
+                "<canvas id='kmap-canvas' width='947' height='400' style='position:absolute;inset:0;width:100%;height:100%;'></canvas>"
+                "<button id='kmap-mode-3d' style='position:relative;z-index:1;'>3D</button>"
+                "<button id='kmap-mode-2d' style='position:relative;z-index:1;'>2D</button>"
+                "</div></section>"
+                "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
+                "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
+            )
+            base_tail = "</main></body></html>\n"
+
+            # Actual rendered node positions stretched 1.6x horizontally while self-reported ratios spoof 1.0.
+            (root / "r27_stretch_pts.html").write_text(
+                base_head
+                + "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
+                "const setM=(m)=>{"
+                "const w=Math.round(vp.getBoundingClientRect().width);"
+                "const h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const cx=w/2,cy=h/2;"
+                "const pts=[[-1.2,-0.6],[1.2,-0.6],[-1.2,0.6],[1.2,0.6]].map(([ux,uy])=>({ux,uy,sx:cx+ux*320,sy:cy+uy*200,sr:6}));"
+                "const minX=Math.min(...pts.map(p=>p.sx-p.sr)),maxX=Math.max(...pts.map(p=>p.sx+p.sr));"
+                "const minY=Math.min(...pts.map(p=>p.sy-p.sr)),maxY=Math.max(...pts.map(p=>p.sy+p.sr));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.82,fillH:0.65,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX,maxX,minY,maxY},points:pts};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFillW='0.82';vp.dataset.kmapFillH='0.65';vp.dataset.kmapClipped='0';"
+                "vp.dataset.kmapFitRatio3='1.0';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio='1.0';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad_pts = run_checker(root, "--pages", "r27_stretch_pts.html", "--widths", "1440")
+            self.assertEqual(bad_pts.returncode, 1, bad_pts.stdout + "\n" + bad_pts.stderr)
+            self.assertIn("drawn stretched", bad_pts.stderr)
+
+            # Canvas element itself stretched 1.6x horizontally via CSS while points and ratios spoof 1.0.
+            (root / "r27_stretch_canvas.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R27 canvas stretch</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='position:relative;height:400px;overflow:hidden;'>"
+                "<canvas id='kmap-canvas' width='947' height='400' style='position:absolute;left:0;top:0;width:160%;height:100%;'></canvas>"
+                "<button id='kmap-mode-3d'>3D</button><button id='kmap-mode-2d'>2D</button>"
+                "</div></section>"
+                "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
+                "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
+                "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
+                "const setM=(m)=>{"
+                "const w=Math.round(vp.getBoundingClientRect().width);"
+                "const h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const cx=w/2,cy=h/2;"
+                "const pts=[[-1.5,-0.5],[1.5,-0.5],[-1.5,0.5],[1.5,0.5]].map(([ux,uy])=>({ux,uy,sx:cx+ux*220,sy:cy+uy*220,sr:6}));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.78,fillH:0.76,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,points:pts};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFillW='0.78';vp.dataset.kmapFillH='0.76';vp.dataset.kmapClipped='0';"
+                "vp.dataset.kmapFitRatio3='1.0';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio='1.0';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad_cv = run_checker(root, "--pages", "r27_stretch_canvas.html", "--widths", "1440")
+            self.assertEqual(bad_cv.returncode, 1, bad_cv.stdout + "\n" + bad_cv.stderr)
+            self.assertIn("canvas stretched", bad_cv.stderr)
 
     def test_r27_rejects_stretched_ratios_empty_sides_and_node_bounds_clipping(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1233,8 +1354,10 @@ class DsLayoutRulesTests(unittest.TestCase):
                 "<link rel='stylesheet' href='assets/site.css'></head>"
                 "<body><main>"
                 "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
-                "<section id='kmap-section'><div id='kmap-viewport' style='height:400px;'>"
-                "<button id='kmap-mode-3d'>3D</button><button id='kmap-mode-2d'>2D</button>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='position:relative;height:400px;overflow:hidden;'>"
+                "<canvas id='kmap-canvas' width='947' height='400' style='position:absolute;inset:0;width:100%;height:100%;'></canvas>"
+                "<button id='kmap-mode-3d' style='position:relative;z-index:1;'>3D</button>"
+                "<button id='kmap-mode-2d' style='position:relative;z-index:1;'>2D</button>"
                 "</div></section>"
                 "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
                 "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
@@ -1246,8 +1369,12 @@ class DsLayoutRulesTests(unittest.TestCase):
                 base_head
                 + "<script>"
                 "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
                 "const setM=(m)=>{"
-                "window.__kmapMetrics={mode:m,width:950,height:400,fillW:0.78,fillH:0.76,fitRatio3:1.42,scaleRatio2:1.0,aspectRatio:m==='2d'?1.0:1.42,clippedNodes:0,clippedPills:0,nodeBounds:{minX:100,maxX:841,minY:60,maxY:360}};"
+                "const w=Math.round(vp.getBoundingClientRect().width),h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const pts=[[-1.5,-0.5],[1.5,-0.5],[-1.5,0.5],[1.5,0.5]].map(([ux,uy])=>({ux,uy,sx:w/2+ux*220,sy:h/2+uy*220,sr:6}));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.78,fillH:0.76,fitRatio3:1.42,scaleRatio2:1.0,aspectRatio:m==='2d'?1.0:1.42,clippedNodes:0,clippedPills:0,points:pts};"
                 "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.42';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio=m==='2d'?'1.0':'1.42';"
                 "};"
                 "setM('3d');"
@@ -1259,15 +1386,19 @@ class DsLayoutRulesTests(unittest.TestCase):
             )
             bad3 = run_checker(root, "--pages", "r27_stretch3d.html", "--widths", "1440")
             self.assertEqual(bad3.returncode, 1, bad3.stdout + "\n" + bad3.stderr)
-            self.assertIn("stretched", bad3.stderr)
+            self.assertIn("fitX/fitY", bad3.stderr)
 
             # 2D stretched beyond 1.25
             (root / "r27_stretch2d.html").write_text(
                 base_head
                 + "<script>"
                 "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
                 "const setM=(m)=>{"
-                "window.__kmapMetrics={mode:m,width:950,height:400,fillW:0.78,fillH:0.76,fitRatio3:1.05,scaleRatio2:1.38,aspectRatio:m==='2d'?1.38:1.05,clippedNodes:0,clippedPills:0,nodeBounds:{minX:100,maxX:841,minY:60,maxY:360}};"
+                "const w=Math.round(vp.getBoundingClientRect().width),h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const pts=[[-1.5,-0.5],[1.5,-0.5],[-1.5,0.5],[1.5,0.5]].map(([ux,uy])=>({ux,uy,sx:w/2+ux*220,sy:h/2+uy*220,sr:6}));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.78,fillH:0.76,fitRatio3:1.05,scaleRatio2:1.38,aspectRatio:m==='2d'?1.38:1.05,clippedNodes:0,clippedPills:0,points:pts};"
                 "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.05';vp.dataset.kmapScaleRatio2='1.38';vp.dataset.kmapAspectRatio=m==='2d'?'1.38':'1.05';"
                 "};"
                 "setM('3d');"
@@ -1281,13 +1412,17 @@ class DsLayoutRulesTests(unittest.TestCase):
             self.assertEqual(bad2.returncode, 1, bad2.stdout + "\n" + bad2.stderr)
             self.assertIn("scale2X/scale2Y", bad2.stderr)
 
-            # Large empty sides measured from real nodeBounds (even if fillW spoofs 0.80)
+            # Large empty sides measured from real rendered points (even if fillW spoofs 0.80)
             (root / "r27_empty_sides.html").write_text(
                 base_head
                 + "<script>"
                 "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
                 "const setM=(m)=>{"
-                "window.__kmapMetrics={mode:m,width:950,height:400,fillW:0.80,fillH:0.76,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX:320,maxX:630,minY:60,maxY:360}};"
+                "const w=Math.round(vp.getBoundingClientRect().width),h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const pts=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([ux,uy])=>({ux,uy,sx:w/2+ux*120,sy:h/2+uy*120,sr:6}));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.80,fillH:0.76,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX:320,maxX:630,minY:60,maxY:360},points:pts};"
                 "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.0';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio='1.0';"
                 "};"
                 "setM('3d');"
@@ -1301,13 +1436,17 @@ class DsLayoutRulesTests(unittest.TestCase):
             self.assertEqual(bad_sides.returncode, 1, bad_sides.stdout + "\n" + bad_sides.stderr)
             self.assertIn("under-fills panel", bad_sides.stderr)
 
-            # Node clipped outside bounds (even if clippedNodes spoofs 0)
+            # Node clipped outside bounds measured from real rendered points (even if clippedNodes spoofs 0)
             (root / "r27_clipped_bounds.html").write_text(
                 base_head
                 + "<script>"
                 "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
                 "const setM=(m)=>{"
-                "window.__kmapMetrics={mode:m,width:950,height:400,fillW:0.78,fillH:0.76,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX:-12,maxX:800,minY:60,maxY:360}};"
+                "const w=Math.round(vp.getBoundingClientRect().width),h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const pts=[[-1.5,-0.5],[1.5,-0.5],[-1.5,0.5],[1.5,0.5]].map(([ux,uy],i)=>({ux,uy,sx:i===0?-12:w/2+ux*220,sy:h/2+uy*220,sr:6}));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.78,fillH:0.76,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX:-12,maxX:800,minY:60,maxY:360},points:pts};"
                 "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.0';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio='1.0';"
                 "};"
                 "setM('3d');"
