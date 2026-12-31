@@ -918,9 +918,9 @@ function writeAll(){
 /* chips and bars (tokens and the last part) */
 function writeChips(){
   const t=ST.tokens,n=ST.next;let k=0;
-  const tp=t.hidden?0:t.p;const a=clamp(tp/0.3),sp=clamp((tp-0.35)/0.45);
+  const tp=t.hidden?0:t.p;const sp=clamp((tp-0.35)/0.45),s=t.hidden?0:1;
   for(let i=0;i<5;i++){
-    const x=lerp(t.chipX(i,0.02),t.chipX(i,0.4),ease(sp)),s=easeOut(a);
+    const x=lerp(t.chipX(i,0.02),t.chipX(i,0.4),ease(sp));
     DM.position.set(x,0,0.25);DM.scale.set(CHIPW[i]*s+1e-4,0.62*s+1e-4,0.34*s+1e-4);DM.updateMatrix();chips.setMatrixAt(k,DM.matrix);
     tmpC.set(ROLE.tok).lerp(COL.plate,lerp(0.55,0.1,sp));if(t.dim)tmpC.lerp(COL.fade,0.6*t.dim);chips.setColorAt(k,tmpC);k++;
   }
@@ -943,7 +943,6 @@ function writeChips(){
 /* ============================================================
    7. the state: which parts are reached, which one is in focus
    ============================================================ */
-const view={mode:'watch',focus:-1,reached:-1,overview:false,hlEdge:null};
 function applyState(){
   STATIONS.forEach((st,i)=>{
     const reached=view.mode==='explore'||i<=view.reached;
@@ -1038,7 +1037,7 @@ function labelsInner(){OVX=-1e9;
   const t=ST.tokens,tp=t.hidden?0:t.p,inT=near(0)||(view.mode==='watch'&&W_.step<2);
   for(let i=0;i<5;i++){
     const sp=clamp((tp-0.35)/0.45),x=lerp(t.chipX(i,0.02),t.chipX(i,0.4),ease(sp));
-    place(lab('tw'+i,'chip3d',words[i]),tv.set(x,0,0.5),!t.hidden&&tp>0.08&&(inT||ov),clamp((tp-0.05)/0.2));
+    place(lab('tw'+i,'chip3d',words[i]),tv.set(x,0,0.5),!t.hidden&&(inT||ov),1);
     place(lab('ti'+i,'mt lr','id '+IDS[i]),tv.set(x,-0.55,0.3),!t.hidden&&tp>0.7&&(inT||ov),clamp((tp-0.7)/0.2));
   }
   const n=ST.next,np=n.hidden?0:n.p,inN=near(n.idx);
@@ -1112,9 +1111,28 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 
+const _dm=new THREE.Matrix4(),_dp=new THREE.Vector3(),_dq=new THREE.Quaternion(),_ds=new THREE.Vector3();
+function countInst(im,start,end){
+  if(!im||!im.visible)return 0;
+  const op=im.material&&im.material.opacity!==undefined?im.material.opacity:1;
+  if(op<=0.01)return 0;
+  const hi=Math.min(end,im.count);let n=0;
+  for(let i=start;i<hi;i++){im.getMatrixAt(i,_dm);_dm.decompose(_dp,_dq,_ds);if(_ds.x>0.01&&_ds.y>0.01&&_ds.z>0.01)n++;}
+  return n;
+}
+function drawn(idx){
+  const st=STATIONS[idx];if(!st||st.hidden)return {visible:0,mats:0,chips:0,bars:0};
+  let mats=0;
+  for(const m of st.mats){if(m.group&&m.group.visible)mats+=countInst(m.mesh,0,m.mesh.count);}
+  const tokChips=st.id==='tokens'?countInst(chips,0,5):0;
+  const nxtChips=st.id==='next'?countInst(chips,5,11):0;
+  const nxtBars=st.id==='next'?countInst(bars,0,12):0;
+  return {visible:mats+tokChips+nxtChips+nxtBars,mats,chips:tokChips+nxtChips,bars:nxtBars};
+}
+
 return {
   STATIONS,ST,MATS,total:()=>TOTAL,DIR,DIR3,DIRF,camera,controls,
-  applyState,anim,resize,flyTo,fitBox,camBox,ovAt,readColours,
+  applyState,anim,resize,flyTo,fitBox,camBox,ovAt,readColours,drawn,
   setViewDir(f){DIR.copy(f?DIRF:DIR3);},
   syncCam(){camera.position.copy(fly.p1);controls.target.copy(fly.t1);fly.t=1;},
   cam(p,t){camera.position.set(...p);controls.target.set(...t);fly.t=1;},
@@ -1356,6 +1374,7 @@ if(world)world.syncCam();
 canvas.setAttribute('aria-label','3D view of a tiny transformer: the sentence "the cat sat on the" goes through tokens, embeddings, two attention blocks and the output, which predicts "mat".');
 setTimeout(()=>{$('#hint').classList.add('gone');},9000);
 window.__tf={total:()=>world?world.total():0,cam:(p,t)=>world&&world.cam(p,t),steps:STEPS,stations:STATIONS,go,select,setPhase,model:M,setMode,view,W_,X_,webgl:!!world,
+  drawn:idx=>world?world.drawn(idx):null,
   advance(sec){if(world)world.advance(sec);}};
 window.__tfReady=true;
 if(world)world.start();

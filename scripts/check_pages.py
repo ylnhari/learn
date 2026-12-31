@@ -968,20 +968,79 @@ CHECK_JS = r"""
           }
         }
       }
+    }
+  }
+
+  // R27 (metrics, ratios, fill, clipping): runs on every tablet/desktop width where #kmap-viewport is visible.
+  if (vw >= 768) {
+    const kmapVp = document.getElementById('kmap-viewport');
+    if (kmapVp && isVisible(kmapVp)) {
       const metrics = window.__kmapMetrics;
-      if (metrics) {
-        if ((metrics.clippedNodes || 0) > 0 || (metrics.clippedPills || 0) > 0) {
+      const ds = kmapVp.dataset || {};
+      const parseNum = (v) => {
+        if (v === undefined || v === null || v === '') return null;
+        const n = Number(v);
+        return Number.isFinite(n) ? n : null;
+      };
+      const modeName = ds.kmapMode || (metrics && metrics.mode) || '3d';
+      const hasKmapData = Boolean(
+        metrics || ds.kmapMode || ds.kmapAspectRatio || ds.kmapFitRatio3 || ds.kmapScaleRatio2 || ds.kmapFillW || ds.kmapFillH || ds.kmapClipped
+      );
+      if (hasKmapData) {
+        const clippedNodes = metrics ? (metrics.clippedNodes || 0) : 0;
+        const clippedPills = metrics ? (metrics.clippedPills || 0) : 0;
+        const clippedAttr = parseNum(ds.kmapClipped);
+        const nb = metrics && metrics.nodeBounds;
+        const mw = metrics ? parseNum(metrics.width) : null;
+        const mh = metrics ? parseNum(metrics.height) : null;
+        const boundsClipped = Boolean(
+          nb && mw && mh && (nb.minX < -1 || nb.maxX > mw + 1 || nb.minY < -1 || nb.maxY > mh + 1)
+        );
+        if (clippedNodes > 0 || clippedPills > 0 || (clippedAttr !== null && clippedAttr > 0) || boundsClipped) {
+          const bInfo = boundsClipped ? `, nodeBounds=[${nb.minX},${nb.minY},${nb.maxX},${nb.maxY}] vs ${mw}x${mh}` : '';
           out.push({
             rule: 'R27',
             element: sig(kmapVp),
-            detail: `knowledge map (${metrics.mode}) clips content: clippedNodes=${metrics.clippedNodes}, clippedPills=${metrics.clippedPills}`,
+            detail: `knowledge map (${modeName}) clips content: clippedNodes=${clippedNodes}, clippedPills=${clippedPills}${bInfo}`,
           });
         }
-        if ((metrics.fillW || 0) < 0.50 || (metrics.fillH || 0) < 0.45) {
+        const reportedFillW = parseNum(metrics ? metrics.fillW : ds.kmapFillW);
+        const boundsFillW = (nb && mw && mw > 0) ? Math.max(0, (nb.maxX - nb.minX) / mw) : null;
+        const effFillW = (reportedFillW !== null && boundsFillW !== null)
+          ? Math.min(reportedFillW, boundsFillW)
+          : (boundsFillW !== null ? boundsFillW : reportedFillW);
+        const fillH = parseNum(metrics ? metrics.fillH : ds.kmapFillH);
+        if ((effFillW !== null && effFillW < 0.50) || (fillH !== null && fillH < 0.45)) {
           out.push({
             rule: 'R27',
             element: sig(kmapVp),
-            detail: `knowledge map (${metrics.mode}) under-fills panel: fillW=${Math.round((metrics.fillW || 0) * 100)}%, fillH=${Math.round((metrics.fillH || 0) * 100)}%`,
+            detail: `knowledge map (${modeName}) under-fills panel: fillW=${Math.round((effFillW || 0) * 100)}%, fillH=${Math.round((fillH || 0) * 100)}%`,
+          });
+        }
+        const fitRatio3 = parseNum(ds.kmapFitRatio3 !== undefined ? ds.kmapFitRatio3 : (metrics ? metrics.fitRatio3 : null));
+        const scaleRatio2 = parseNum(ds.kmapScaleRatio2 !== undefined ? ds.kmapScaleRatio2 : (metrics ? metrics.scaleRatio2 : null));
+        const activeRatio = parseNum(
+          ds.kmapAspectRatio !== undefined ? ds.kmapAspectRatio : (modeName === '2d' ? scaleRatio2 : fitRatio3)
+        );
+        if (fitRatio3 !== null && fitRatio3 > 1.25) {
+          out.push({
+            rule: 'R27',
+            element: sig(kmapVp),
+            detail: `knowledge map (3d) stretched: fitX/fitY ratio=${fitRatio3.toFixed(3)} (>1.25)`,
+          });
+        }
+        if (scaleRatio2 !== null && scaleRatio2 > 1.25) {
+          out.push({
+            rule: 'R27',
+            element: sig(kmapVp),
+            detail: `knowledge map (2d) stretched: scale2X/scale2Y ratio=${scaleRatio2.toFixed(3)} (>1.25)`,
+          });
+        }
+        if (activeRatio !== null && activeRatio > 1.25 && fitRatio3 === null && scaleRatio2 === null) {
+          out.push({
+            rule: 'R27',
+            element: sig(kmapVp),
+            detail: `knowledge map (${modeName}) stretched: aspect ratio=${activeRatio.toFixed(3)} (>1.25)`,
           });
         }
       }
@@ -1893,41 +1952,117 @@ async def check_one_viewport(
                     "detail": item["detail"],
                 })
 
-            # R27 (2D check): on home page at desktop widths, toggle to 2D and verify map fit too.
-            if width in (1440, 1920, 2560):
+            # R27 (2D check): on home page at desktop/tablet widths where map is visible, toggle to 2D and verify fit & aspect ratios.
+            if width >= 768:
                 has_2d_btn = await page.evaluate(
                     """() => {
                       const vp = document.getElementById('kmap-viewport');
                       const b2 = document.getElementById('kmap-mode-2d');
                       if (!vp || !b2) return false;
                       const r = vp.getBoundingClientRect();
-                      return r.width > 0 && r.height > 0 && !!window.__kmapMetrics;
+                      return r.width > 0 && r.height > 0 && (!!window.__kmapMetrics || !!vp.dataset.kmapMode);
                     }"""
                 )
                 if has_2d_btn:
                     await page.click("#kmap-mode-2d")
                     await wait_stable_layout(page, has_clock, required_stable=2, max_frames=8)
-                    m2 = await page.evaluate("() => window.__kmapMetrics || null")
+                    m2 = await page.evaluate(
+                        """() => {
+                          const vp = document.getElementById('kmap-viewport');
+                          const ds = vp ? vp.dataset : {};
+                          return {
+                            metrics: window.__kmapMetrics || null,
+                            dataset: {
+                              mode: ds.kmapMode || null,
+                              fillW: ds.kmapFillW || null,
+                              fillH: ds.kmapFillH || null,
+                              clipped: ds.kmapClipped || null,
+                              fitRatio3: ds.kmapFitRatio3 || null,
+                              scaleRatio2: ds.kmapScaleRatio2 || null,
+                              aspectRatio: ds.kmapAspectRatio || null,
+                            },
+                          };
+                        }"""
+                    )
                     if m2:
-                        if (m2.get("clippedNodes", 0) > 0) or (m2.get("clippedPills", 0) > 0):
+                        mm = m2.get("metrics") or {}
+                        ds = m2.get("dataset") or {}
+
+                        def _fnum(val):
+                            if val is None or val == "":
+                                return None
+                            try:
+                                v = float(val)
+                                return v if math.isfinite(v) else None
+                            except (TypeError, ValueError):
+                                return None
+
+                        c_nodes = int(mm.get("clippedNodes") or 0)
+                        c_pills = int(mm.get("clippedPills") or 0)
+                        c_attr = _fnum(ds.get("clipped"))
+                        nb = mm.get("nodeBounds") or None
+                        mw = _fnum(mm.get("width"))
+                        mh = _fnum(mm.get("height"))
+                        b_clip = bool(
+                            nb and mw and mh and (
+                                nb.get("minX", 0) < -1
+                                or nb.get("maxX", 0) > mw + 1
+                                or nb.get("minY", 0) < -1
+                                or nb.get("maxY", 0) > mh + 1
+                            )
+                        )
+                        if c_nodes > 0 or c_pills > 0 or (c_attr is not None and c_attr > 0) or b_clip:
+                            b_info = f", nodeBounds={nb} vs {int(mw)}x{int(mh)}" if b_clip else ""
                             findings.append({
                                 "page": rel_path,
                                 "width": width,
                                 "rule": "R27",
                                 "element": "div#kmap-viewport",
-                                "detail": f"knowledge map (2d) clips content: clippedNodes={m2.get('clippedNodes', 0)}, clippedPills={m2.get('clippedPills', 0)}",
+                                "detail": f"knowledge map (2d) clips content: clippedNodes={c_nodes}, clippedPills={c_pills}{b_info}",
                             })
-                        if (m2.get("fillW", 0) < 0.50) or (m2.get("fillH", 0) < 0.45):
+                        rep_fw = _fnum(mm.get("fillW") if "fillW" in mm else ds.get("fillW"))
+                        bnd_fw = max(0.0, (nb["maxX"] - nb["minX"]) / mw) if (nb and mw and mw > 0) else None
+                        eff_fw = min(rep_fw, bnd_fw) if (rep_fw is not None and bnd_fw is not None) else (bnd_fw if bnd_fw is not None else rep_fw)
+                        fh = _fnum(mm.get("fillH") if "fillH" in mm else ds.get("fillH"))
+                        if (eff_fw is not None and eff_fw < 0.50) or (fh is not None and fh < 0.45):
                             findings.append({
                                 "page": rel_path,
                                 "width": width,
                                 "rule": "R27",
                                 "element": "div#kmap-viewport",
-                                "detail": f"knowledge map (2d) under-fills panel: fillW={round(m2.get('fillW', 0) * 100)}%, fillH={round(m2.get('fillH', 0) * 100)}%",
+                                "detail": f"knowledge map (2d) under-fills panel: fillW={round((eff_fw or 0) * 100)}%, fillH={round((fh or 0) * 100)}%",
+                            })
+                        fr3 = _fnum(ds.get("fitRatio3") if ds.get("fitRatio3") is not None else mm.get("fitRatio3"))
+                        sr2 = _fnum(ds.get("scaleRatio2") if ds.get("scaleRatio2") is not None else mm.get("scaleRatio2"))
+                        ar = _fnum(ds.get("aspectRatio") if ds.get("aspectRatio") is not None else sr2)
+                        if fr3 is not None and fr3 > 1.25:
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R27",
+                                "element": "div#kmap-viewport",
+                                "detail": f"knowledge map (3d) stretched: fitX/fitY ratio={fr3:.3f} (>1.25)",
+                            })
+                        if sr2 is not None and sr2 > 1.25:
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R27",
+                                "element": "div#kmap-viewport",
+                                "detail": f"knowledge map (2d) stretched: scale2X/scale2Y ratio={sr2:.3f} (>1.25)",
+                            })
+                        if ar is not None and ar > 1.25 and fr3 is None and sr2 is None:
+                            findings.append({
+                                "page": rel_path,
+                                "width": width,
+                                "rule": "R27",
+                                "element": "div#kmap-viewport",
+                                "detail": f"knowledge map (2d) stretched: aspect ratio={ar:.3f} (>1.25)",
                             })
                     await page.click("#kmap-mode-3d")
                     await wait_stable_layout(page, has_clock, required_stable=2, max_frames=6)
 
+            if width in (1440, 1920, 2560):
                 # R28: every page with a visible left rail/sidebar has a working collapse control and content widens.
                 rail_info = await page.evaluate(
                     """() => {

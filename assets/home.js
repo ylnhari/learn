@@ -1288,22 +1288,15 @@
       return 'other';
     }
 
-    // Build normalized 3D cluster centroids inside unit-radius horizontal ring & compact vertical band
+    // Build normalized 3D cluster centroids on a wide horizontal ring with subtle vertical stagger
     const clusters = {};
-    const cols2d = CLUSTER_DEFS.length > 9 ? 4 : 3;
-    const rows2d = Math.ceil(CLUSTER_DEFS.length / cols2d);
     CLUSTER_DEFS.forEach((c, idx) => {
       const ang = (idx / Math.max(1, CLUSTER_DEFS.length)) * Math.PI * 2 - Math.PI / 2;
-      const elev = (idx % 2 === 0 ? 1 : -1) * 0.36;
-      const R3 = 0.68;
-      const cx = Math.cos(ang) * Math.cos(elev) * R3;
-      const cy = Math.sin(elev) * 0.52;
-      const cz = Math.sin(ang) * Math.cos(elev) * R3;
-
-      const col = idx % cols2d;
-      const row = Math.floor(idx / cols2d);
-      const x2d = cols2d > 1 ? ((col - (cols2d - 1) / 2) / ((cols2d - 1) / 2)) * 0.72 : 0;
-      const y2d = rows2d > 1 ? ((row - (rows2d - 1) / 2) / ((rows2d - 1) / 2)) * 0.62 : 0;
+      const elev = (idx % 2 === 0 ? 1 : -1) * 0.055;
+      const R3 = 0.84;
+      const cx = Math.cos(ang) * R3;
+      const cy = elev;
+      const cz = Math.sin(ang) * R3;
 
       clusters[c.id] = {
         id: c.id,
@@ -1312,7 +1305,7 @@
         colorKey: c.colorKey,
         lblKey: c.lblKey,
         cx, cy, cz,
-        x2d, y2d,
+        x2d: 0, y2d: 0,
         items: []
       };
     });
@@ -1346,39 +1339,39 @@
       return n;
     });
 
-    // Position nodes inside each cluster and normalize strictly within unit sphere
+    // Position nodes inside each cluster and normalize uniformly within unit radius
     Object.keys(clusters).forEach((cid) => {
       const cl = clusters[cid];
       const list = cl.items;
       const count = list.length;
-      const spread3 = Math.min(0.32, 0.14 + count * 0.015);
-      const spread2 = Math.min(0.24, 0.09 + count * 0.012);
+      const spread3XZ = Math.min(0.19, 0.08 + count * 0.009);
+      const spread3Y = Math.min(0.10, 0.045 + count * 0.0045);
       list.forEach((n, k) => {
         const t = (k + 0.5) / Math.max(1, count);
         const phi = Math.acos(1 - 2 * t);
         const theta = Math.PI * (1 + Math.sqrt(5)) * k;
-        const r = spread3 * (0.42 + 0.58 * Math.sqrt(t));
-        n.x3 = cl.cx + r * Math.sin(phi) * Math.cos(theta);
-        n.y3 = cl.cy + r * Math.cos(phi) * 0.78;
-        n.z3 = cl.cz + r * Math.sin(phi) * Math.sin(theta);
-
-        const a2 = k * 2.39996;
-        const r2 = spread2 * Math.sqrt(t);
-        n.x2 = cl.x2d + Math.cos(a2) * r2;
-        n.y2 = cl.y2d + Math.sin(a2) * r2 * 0.85;
+        const rFrac = 0.42 + 0.58 * Math.sqrt(t);
+        n.x3 = cl.cx + spread3XZ * rFrac * Math.sin(phi) * Math.cos(theta);
+        n.y3 = cl.cy + spread3Y * rFrac * Math.cos(phi);
+        n.z3 = cl.cz + spread3XZ * rFrac * Math.sin(phi) * Math.sin(theta);
       });
     });
 
-    // Normalize bounding radius so at any rotation the cloud fills the viewport predictably
+    // Normalize uniformly so shapes are never distorted and rotation fills the viewport predictably
     let maxR = 0.001;
     nodes.forEach(n => {
       maxR = Math.max(maxR, Math.hypot(n.x3, n.y3, n.z3));
     });
     const invMaxR = 1 / maxR;
+    let maxY3 = 0.08;
+    let maxXZ3 = 0.5;
     nodes.forEach(n => {
       n.x3 *= invMaxR;
       n.y3 *= invMaxR;
       n.z3 *= invMaxR;
+      if (n.y3 > maxY3) maxY3 = n.y3;
+      const rzx = Math.hypot(n.x3, n.z3);
+      if (rzx > maxXZ3) maxXZ3 = rzx;
     });
     Object.keys(clusters).forEach(cid => {
       const cl = clusters[cid];
@@ -1386,6 +1379,72 @@
       cl.cy *= invMaxR;
       cl.cz *= invMaxR;
     });
+
+    let midX2 = 0;
+    let midY2 = 0;
+    let spanX2 = 1.6;
+    let spanY2 = 1.0;
+    let last2DAspect = -1;
+
+    function layout2D(targetAspect) {
+      const safeAspect = Math.max(1.2, Math.min(3.4, targetAspect || 2.0));
+      if (Math.abs(safeAspect - last2DAspect) < 0.02) return;
+      last2DAspect = safeAspect;
+      pillSnapPending = true;
+
+      const count = CLUSTER_DEFS.length;
+      const rows2d = (count <= 10 || safeAspect >= 1.6) ? 2 : 3;
+      const cols2d = Math.max(1, Math.ceil(count / rows2d));
+      const halfH = 1.0;
+      const halfW = safeAspect;
+      const cellW = (2 * halfW) / cols2d;
+      const cellH = (2 * halfH) / rows2d;
+      const maxClusterR = Math.min(cellW, cellH) * 0.34;
+      const stepX = cols2d > 1 ? ((2 * (halfW - maxClusterR)) / (cols2d - 1)) : 0;
+      const stepY = rows2d > 1 ? ((2 * (halfH - maxClusterR)) / (rows2d - 1)) : 0;
+
+      CLUSTER_DEFS.forEach((c, idx) => {
+        const cl = clusters[c.id];
+        const col = idx % cols2d;
+        const row = Math.floor(idx / cols2d);
+        const itemsInRow = (row === rows2d - 1) ? (count - row * cols2d) : cols2d;
+        const rowStepX = itemsInRow > 1 && itemsInRow < cols2d
+          ? ((2 * (halfW - maxClusterR)) / (itemsInRow - 1))
+          : stepX;
+        cl.x2d = itemsInRow > 1 ? (col - (itemsInRow - 1) / 2) * rowStepX : 0;
+        cl.y2d = rows2d > 1 ? (row - (rows2d - 1) / 2) * stepY : 0;
+      });
+      if (clusters.other) {
+        clusters.other.x2d = 0;
+        clusters.other.y2d = 0;
+      }
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      Object.keys(clusters).forEach((cid) => {
+        const cl = clusters[cid];
+        const list = cl.items;
+        const nCount = list.length;
+        if (!nCount) return;
+        const spread2 = Math.min(maxClusterR, Math.max(0.08, 0.08 + nCount * 0.015) * (maxClusterR / 0.24));
+        list.forEach((n, k) => {
+          const t = (k + 0.5) / Math.max(1, nCount);
+          const a2 = k * 2.39996;
+          const r2 = nCount === 1 ? 0 : spread2 * Math.sqrt(t);
+          n.x2 = cl.x2d + Math.cos(a2) * r2;
+          n.y2 = cl.y2d + Math.sin(a2) * r2;
+          if (n.x2 < minX) minX = n.x2;
+          if (n.x2 > maxX) maxX = n.x2;
+          if (n.y2 < minY) minY = n.y2;
+          if (n.y2 > maxY) maxY = n.y2;
+        });
+      });
+
+      if (!isFinite(minX)) { minX = -halfW; maxX = halfW; minY = -halfH; maxY = halfH; }
+      midX2 = (minX + maxX) * 0.5;
+      midY2 = (minY + maxY) * 0.5;
+      spanX2 = Math.max(0.2, maxX - minX);
+      spanY2 = Math.max(0.2, maxY - minY);
+    }
 
     // Tag-sharing edges
     const edges = [];
@@ -1497,6 +1556,15 @@
       return hudTopPad;
     }
 
+    function getUsableBounds() {
+      const topPad = hudTopPad + 10;
+      const botPad = 24;
+      const sidePad = Math.max(44, Math.min(92, Math.round(width * 0.065)));
+      const usableW = Math.max(180, width - sidePad * 2);
+      const usableH = Math.max(120, height - topPad - botPad);
+      return { topPad, botPad, sidePad, usableW, usableH };
+    }
+
     function resize() {
       if (isPhoneViewport()) return;
       const rect = viewport.getBoundingClientRect();
@@ -1510,6 +1578,8 @@
       lastPillW = width;
       lastPillH = height;
       measureHudTopPad();
+      const b = getUsableBounds();
+      layout2D(b.usableW / b.usableH);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
@@ -1525,14 +1595,14 @@
       return [x1, y2, z2];
     }
 
-    const CAM_D = 2.5;
+    const CAM_D = 3.6;
     const TAN_SCALE = Math.sqrt(CAM_D * CAM_D - 1);
+    const REST_PITCH = 0.28;
 
-    // Precompute normalized 3D & 2D bounds so nodes fill most of the panel without clipping
-    let maxNormPx = 0.25;
-    let maxNormPy = 0.25;
-    const yawSamples = 12;
-    const cpRest = Math.cos(0.28), spRest = Math.sin(0.28);
+    // Precompute normalized 3D projected envelope so nodes fill the panel centered without clipping
+    let minPx = Infinity, maxPx = -Infinity, minPy = Infinity, maxPy = -Infinity;
+    const yawSamples = 24;
+    const cpRest = Math.cos(REST_PITCH), spRest = Math.sin(REST_PITCH);
     for (let s = 0; s < yawSamples; s++) {
       const a = (s / yawSamples) * Math.PI * 2;
       const cya = Math.cos(a), sya = Math.sin(a);
@@ -1540,44 +1610,44 @@
         const n = nodes[i];
         const [rx, ry, rz] = rotatePoint(n.x3, n.y3, n.z3, cya, sya, cpRest, spRest);
         const ps = TAN_SCALE / Math.max(0.7, CAM_D + rz);
-        maxNormPx = Math.max(maxNormPx, Math.abs(rx * ps));
-        maxNormPy = Math.max(maxNormPy, Math.abs(ry * ps));
+        const px = rx * ps;
+        const py = ry * ps;
+        if (px < minPx) minPx = px;
+        if (px > maxPx) maxPx = px;
+        if (py < minPy) minPy = py;
+        if (py > maxPy) maxPy = py;
       }
     }
-    let minX2 = Infinity, maxX2 = -Infinity, minY2 = Infinity, maxY2 = -Infinity;
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
-      if (n.x2 < minX2) minX2 = n.x2;
-      if (n.x2 > maxX2) maxX2 = n.x2;
-      if (n.y2 < minY2) minY2 = n.y2;
-      if (n.y2 > maxY2) maxY2 = n.y2;
-    }
-    if (!isFinite(minX2)) { minX2 = -0.8; maxX2 = 0.8; minY2 = -0.7; maxY2 = 0.7; }
-    const midX2 = (minX2 + maxX2) * 0.5;
-    const midY2 = (minY2 + maxY2) * 0.5;
-    const spanX2 = Math.max(0.2, maxX2 - minX2);
-    const spanY2 = Math.max(0.2, maxY2 - minY2);
+    if (!isFinite(minPx)) { minPx = -0.9; maxPx = 0.9; minPy = -0.4; maxPy = 0.4; }
+    const midPx = (minPx + maxPx) * 0.5;
+    const midPy = (minPy + maxPy) * 0.5;
+    const spanPx = Math.max(0.2, maxPx - minPx);
+    const spanPy = Math.max(0.2, maxPy - minPy);
+
+    layout2D(1.9);
 
     function getViewportMetrics() {
-      const topPad = hudTopPad + 10;
-      const botPad = 24;
-      const sidePad = Math.max(44, Math.min(92, Math.round(width * 0.065)));
-      const usableW = Math.max(180, width - sidePad * 2);
-      const usableH = Math.max(120, height - topPad - botPad);
+      const { topPad, botPad, sidePad, usableW, usableH } = getUsableBounds();
       const cx = width * 0.5;
       const cy = topPad + usableH * 0.5;
-      const fitX = ((usableW * 0.44) / Math.max(0.2, maxNormPx)) * zoom;
-      const fitY = ((usableH * 0.44) / Math.max(0.2, maxNormPy)) * zoom;
-      const scale2X = ((usableW * 0.88) / spanX2) * zoom;
-      const scale2Y = ((usableH * 0.86) / spanY2) * zoom;
+      const rawFitX = ((usableW * 0.88) / spanPx) * zoom;
+      const rawFitY = ((usableH * 0.86) / spanPy) * zoom;
+      const MAX_FIT_RATIO = 1.18;
+      let fitX = rawFitX;
+      let fitY = rawFitY;
+      if (fitX > fitY * MAX_FIT_RATIO) fitX = fitY * MAX_FIT_RATIO;
+      else if (fitY > fitX * MAX_FIT_RATIO) fitY = fitX * MAX_FIT_RATIO;
+      const scale2 = Math.min((usableW * 0.88) / spanX2, (usableH * 0.86) / spanY2) * zoom;
+      const scale2X = scale2;
+      const scale2Y = scale2;
       return { topPad, botPad, sidePad, usableW, usableH, cx, cy, fitX, fitY, scale2X, scale2Y };
     }
 
     function project(x3, y3, z3, x2, y2, cy, sy, cp, sp, mtr) {
       const [rx, ry, rz] = rotatePoint(x3, y3, z3, cy, sy, cp, sp);
       const pScale = TAN_SCALE / Math.max(0.7, CAM_D + rz);
-      const p3x = mtr.cx + rx * mtr.fitX * pScale;
-      const p3y = mtr.cy + ry * mtr.fitY * pScale;
+      const p3x = mtr.cx + (rx * pScale - midPx) * mtr.fitX;
+      const p3y = mtr.cy + (ry * pScale - midPy) * mtr.fitY;
 
       const p2x = mtr.cx + (x2 - midX2) * mtr.scale2X;
       const p2y = mtr.cy + (y2 - midY2) * mtr.scale2Y;
@@ -1676,8 +1746,9 @@
     function drawReferenceFloor(mtr, cy, sy, cp, sp) {
       if (morph < 0.06) return;
       ctx.save();
-      const floorY = 0.88;
-      const rings = [0.55, 0.96];
+      const floorY = Math.min(0.32, maxY3 + 0.04);
+      const outerR = Math.max(0.5, maxXZ3 * 0.92);
+      const rings = [outerR * 0.58, outerR];
       ctx.strokeStyle = pal.line;
       ctx.lineWidth = 1;
 
@@ -1699,8 +1770,8 @@
       ctx.globalAlpha = 0.2 * morph;
       for (let s = 0; s < 4; s++) {
         const a = (s / 4) * Math.PI;
-        const pA = project(Math.cos(a) * 0.96, floorY, Math.sin(a) * 0.96, 0, 0, cy, sy, cp, sp, mtr);
-        const pB = project(-Math.cos(a) * 0.96, floorY, -Math.sin(a) * 0.96, 0, 0, cy, sy, cp, sp, mtr);
+        const pA = project(Math.cos(a) * outerR, floorY, Math.sin(a) * outerR, 0, 0, cy, sy, cp, sp, mtr);
+        const pB = project(-Math.cos(a) * outerR, floorY, -Math.sin(a) * outerR, 0, 0, cy, sy, cp, sp, mtr);
         ctx.beginPath();
         ctx.moveTo(pA.sx, pA.sy);
         ctx.lineTo(pB.sx, pB.sy);
@@ -2238,11 +2309,21 @@
         const fillH = Math.max(0, (nMaxY - nMinY) / usableH);
         const combinedFillW = Math.max(0, (pMaxX - pMinX) / width);
         const combinedFillH = Math.max(0, (pMaxY - pMinY) / height);
+        const fitRatio3 = Math.max(mtr.fitX, mtr.fitY) / Math.max(1e-6, Math.min(mtr.fitX, mtr.fitY));
+        const scaleRatio2 = Math.max(mtr.scale2X, mtr.scale2Y) / Math.max(1e-6, Math.min(mtr.scale2X, mtr.scale2Y));
+        const aspectRatio = mode === '2d' ? scaleRatio2 : fitRatio3;
         const metrics = {
           mode,
           width,
           height,
           hudTopPad,
+          fitX: Number(mtr.fitX.toFixed(2)),
+          fitY: Number(mtr.fitY.toFixed(2)),
+          scale2X: Number(mtr.scale2X.toFixed(2)),
+          scale2Y: Number(mtr.scale2Y.toFixed(2)),
+          fitRatio3: Number(fitRatio3.toFixed(3)),
+          scaleRatio2: Number(scaleRatio2.toFixed(3)),
+          aspectRatio: Number(aspectRatio.toFixed(3)),
           fillW: Number(fillW.toFixed(3)),
           fillH: Number(fillH.toFixed(3)),
           combinedFillW: Number(combinedFillW.toFixed(3)),
@@ -2257,6 +2338,9 @@
         viewport.dataset.kmapFillW = String(metrics.fillW);
         viewport.dataset.kmapFillH = String(metrics.fillH);
         viewport.dataset.kmapClipped = String(clippedNodes + clippedPills);
+        viewport.dataset.kmapFitRatio3 = String(metrics.fitRatio3);
+        viewport.dataset.kmapScaleRatio2 = String(metrics.scaleRatio2);
+        viewport.dataset.kmapAspectRatio = String(metrics.aspectRatio);
       }
     }
 
@@ -2478,6 +2562,8 @@
       document.fonts.ready.then(() => {
         pillSnapPending = true;
         measureHudTopPad();
+        const b = getUsableBounds();
+        layout2D(b.usableW / b.usableH);
         drawOnce();
       });
     }

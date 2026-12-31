@@ -1200,21 +1200,126 @@ class DsLayoutRulesTests(unittest.TestCase):
                 "<link rel='stylesheet' href='assets/site.css'></head>"
                 "<body><main>"
                 "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
-                "<section id='kmap-section'><div id='kmap-viewport' style='height:400px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='height:400px;' "
+                "data-kmap-mode='3d' data-kmap-fit-ratio3='1.05' data-kmap-scale-ratio2='1.0' data-kmap-aspect-ratio='1.05'>"
                 "<button id='kmap-mode-3d'>3D</button><button id='kmap-mode-2d'>2D</button>"
                 "</div></section>"
                 "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
                 "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
                 "<script>"
-                "window.__kmapMetrics={mode:'3d',fillW:0.78,fillH:0.76,clippedNodes:0,clippedPills:0};"
-                "document.getElementById('kmap-mode-2d').onclick=()=>{window.__kmapMetrics={mode:'2d',fillW:0.82,fillH:0.78,clippedNodes:0,clippedPills:0};};"
-                "document.getElementById('kmap-mode-3d').onclick=()=>{window.__kmapMetrics={mode:'3d',fillW:0.78,fillH:0.76,clippedNodes:0,clippedPills:0};};"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const setM=(m,fw,fh,r3,r2)=>{"
+                "window.__kmapMetrics={mode:m,width:950,height:400,fillW:fw,fillH:fh,fitRatio3:r3,scaleRatio2:r2,aspectRatio:m==='2d'?r2:r3,clippedNodes:0,clippedPills:0,nodeBounds:{minX:100,maxX:100+Math.round(fw*950),minY:60,maxY:360}};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFillW=String(fw);vp.dataset.kmapFillH=String(fh);vp.dataset.kmapClipped='0';"
+                "vp.dataset.kmapFitRatio3=String(r3);vp.dataset.kmapScaleRatio2=String(r2);vp.dataset.kmapAspectRatio=String(m==='2d'?r2:r3);"
+                "};"
+                "setM('3d',0.78,0.76,1.05,1.0);"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d',0.82,0.78,1.05,1.0);"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d',0.78,0.76,1.05,1.0);"
                 "</script>"
                 "</main></body></html>\n",
                 encoding="utf-8",
             )
             good = run_checker(root, "--pages", "r27_good.html", "--widths", "1440")
             self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r27_rejects_stretched_ratios_empty_sides_and_node_bounds_clipping(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            base_head = (
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R27 ratio</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='height:400px;'>"
+                "<button id='kmap-mode-3d'>3D</button><button id='kmap-mode-2d'>2D</button>"
+                "</div></section>"
+                "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
+                "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
+            )
+            base_tail = "</main></body></html>\n"
+
+            # 3D stretched beyond 1.25
+            (root / "r27_stretch3d.html").write_text(
+                base_head
+                + "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const setM=(m)=>{"
+                "window.__kmapMetrics={mode:m,width:950,height:400,fillW:0.78,fillH:0.76,fitRatio3:1.42,scaleRatio2:1.0,aspectRatio:m==='2d'?1.0:1.42,clippedNodes:0,clippedPills:0,nodeBounds:{minX:100,maxX:841,minY:60,maxY:360}};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.42';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio=m==='2d'?'1.0':'1.42';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad3 = run_checker(root, "--pages", "r27_stretch3d.html", "--widths", "1440")
+            self.assertEqual(bad3.returncode, 1, bad3.stdout + "\n" + bad3.stderr)
+            self.assertIn("stretched", bad3.stderr)
+
+            # 2D stretched beyond 1.25
+            (root / "r27_stretch2d.html").write_text(
+                base_head
+                + "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const setM=(m)=>{"
+                "window.__kmapMetrics={mode:m,width:950,height:400,fillW:0.78,fillH:0.76,fitRatio3:1.05,scaleRatio2:1.38,aspectRatio:m==='2d'?1.38:1.05,clippedNodes:0,clippedPills:0,nodeBounds:{minX:100,maxX:841,minY:60,maxY:360}};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.05';vp.dataset.kmapScaleRatio2='1.38';vp.dataset.kmapAspectRatio=m==='2d'?'1.38':'1.05';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad2 = run_checker(root, "--pages", "r27_stretch2d.html", "--widths", "1440")
+            self.assertEqual(bad2.returncode, 1, bad2.stdout + "\n" + bad2.stderr)
+            self.assertIn("scale2X/scale2Y", bad2.stderr)
+
+            # Large empty sides measured from real nodeBounds (even if fillW spoofs 0.80)
+            (root / "r27_empty_sides.html").write_text(
+                base_head
+                + "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const setM=(m)=>{"
+                "window.__kmapMetrics={mode:m,width:950,height:400,fillW:0.80,fillH:0.76,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX:320,maxX:630,minY:60,maxY:360}};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.0';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio='1.0';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad_sides = run_checker(root, "--pages", "r27_empty_sides.html", "--widths", "1440")
+            self.assertEqual(bad_sides.returncode, 1, bad_sides.stdout + "\n" + bad_sides.stderr)
+            self.assertIn("under-fills panel", bad_sides.stderr)
+
+            # Node clipped outside bounds (even if clippedNodes spoofs 0)
+            (root / "r27_clipped_bounds.html").write_text(
+                base_head
+                + "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const setM=(m)=>{"
+                "window.__kmapMetrics={mode:m,width:950,height:400,fillW:0.78,fillH:0.76,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX:-12,maxX:800,minY:60,maxY:360}};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.0';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio='1.0';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad_clip = run_checker(root, "--pages", "r27_clipped_bounds.html", "--widths", "1440")
+            self.assertEqual(bad_clip.returncode, 1, bad_clip.stdout + "\n" + bad_clip.stderr)
+            self.assertIn("clips content", bad_clip.stderr)
 
     def test_r28_rail_collapse_control_and_widening_fails_and_good_passes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
