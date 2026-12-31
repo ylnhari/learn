@@ -1590,6 +1590,97 @@ class DsLayoutRulesTests(unittest.TestCase):
             self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
             self.assertIn("r9_eyebrow_wrapped_bad.html|R9|p#wrapped-eyebrow", bad.stderr)
 
+    def test_r29_hero_balance_and_case_card_placement(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            head = (
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R29</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+            )
+            dek = (
+                "This introductory sentence describes the system design problem cleanly "
+                "and spans the full left column width next to the glance strip without "
+                "leaving an empty cap."
+            )
+            (root / "r29_short_diag.html").write_text(
+                f"{head}<body><main><header class='hero'>"
+                "<div class='sd-hero-cols' style='display:grid;grid-template-columns:1.12fr 1fr;gap:32px;align-items:start;'>"
+                "<div class='sd-hero-main' style='display:grid;gap:12px;align-content:start;'>"
+                "<h1 style='margin:0;font:800 44px/1.05 sans-serif;'>Balanced hero heading across two lines</h1>"
+                f"<p class='dek' style='margin:0;font:16px/1.5 sans-serif;'>{dek}</p>"
+                "<div class='meta' style='display:flex;gap:8px;'><span style='border:1px solid #ccc;padding:4px 10px;'>12 sections</span></div>"
+                "</div>"
+                "<div class='sd-hero-side'><div class='sd-glance' style='height:80px;border:1px solid #ccc;padding:12px;'>"
+                "<div class='sd-glance-strip'><b>Client</b></div></div></div>"
+                "</div></header></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_diag = run_checker(root, "--pages", "r29_short_diag.html", "--widths", "1280,1440")
+            self.assertEqual(bad_diag.returncode, 1, bad_diag.stdout + "\n" + bad_diag.stderr)
+            self.assertIn("r29_short_diag.html|R29|div.sd-hero-cols", bad_diag.stderr)
+
+            (root / "r29_short_text.html").write_text(
+                f"{head}<body><main><header class='hero'>"
+                "<div class='sd-hero-cols' style='display:grid;grid-template-columns:1.12fr 1fr;gap:32px;align-items:stretch;'>"
+                "<div class='sd-hero-main' style='display:grid;gap:12px;align-content:start;'>"
+                "<h1 style='margin:0;font:800 32px/1.1 sans-serif;'>Short</h1>"
+                "</div>"
+                "<div class='sd-hero-side'><div class='sd-glance' style='height:260px;border:1px solid #ccc;padding:12px;'>"
+                "<div class='sd-glance-strip'><b>Client</b></div></div></div>"
+                "</div></header></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_text = run_checker(root, "--pages", "r29_short_text.html", "--widths", "1280,1440")
+            self.assertEqual(bad_text.returncode, 1, bad_text.stdout + "\n" + bad_text.stderr)
+            self.assertIn("r29_short_text.html|R29|div.sd-hero-cols", bad_text.stderr)
+
+            (root / "r29_case_in_col.html").write_text(
+                f"{head}<body><main><header class='hero'>"
+                "<div class='sd-hero-cols' style='display:grid;grid-template-columns:1.12fr 1fr;gap:32px;align-items:stretch;'>"
+                "<div class='sd-hero-main' style='display:grid;gap:12px;align-content:start;'>"
+                "<h1 style='margin:0;font:800 44px/1.05 sans-serif;'>Hero heading</h1>"
+                f"<p class='dek' style='margin:0;font:16px/1.5 sans-serif;'>{dek}</p>"
+                "</div>"
+                "<div class='sd-hero-side' style='display:flex;flex-direction:column;gap:12px;'>"
+                "<div class='sd-glance' style='border:1px solid #ccc;padding:12px;'><b>Client</b></div>"
+                "<div class='case-card' style='border:1px solid #ccc;padding:12px;'>Scenario</div>"
+                "</div></div></header></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_case = run_checker(root, "--pages", "r29_case_in_col.html", "--widths", "1280,1440")
+            self.assertEqual(bad_case.returncode, 1, bad_case.stdout + "\n" + bad_case.stderr)
+            self.assertIn("r29_case_in_col.html|R29|div.case-card", bad_case.stderr)
+
+            (root / "r29_good.html").write_text(
+                f"{head}<body><main><header class='hero'>"
+                "<div class='sd-hero-cols' style='display:grid;grid-template-columns:1.12fr 1fr;gap:32px;align-items:stretch;'>"
+                "<div class='sd-hero-main' style='display:grid;gap:12px;align-content:start;'>"
+                "<h1 style='margin:0;font:800 44px/1.05 sans-serif;'>Balanced hero heading across two lines</h1>"
+                f"<p class='dek' style='margin:0;font:16px/1.5 sans-serif;'>{dek}</p>"
+                "<div class='meta' style='display:flex;flex-wrap:wrap;gap:8px;'>"
+                "<span style='border:1px solid #ccc;padding:4px 10px;'>12 sections</span>"
+                "<span style='border:1px solid #ccc;padding:4px 10px;'>Hard · 45 min</span>"
+                "</div></div>"
+                "<div class='sd-hero-side' style='display:flex;flex-direction:column;'>"
+                "<div class='sd-glance' style='flex:1 1 auto;display:flex;flex-direction:column;border:1px solid #ccc;padding:12px;'>"
+                "<div class='sd-glance-strip' style='flex:1 1 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:8px;'>"
+                "<div class='sd-glance-node'><b>Client</b><span>req</span></div>"
+                "<div class='sd-glance-node'><b>API</b><span>route</span></div>"
+                "<div class='sd-glance-node'><b>Store</b><span>data</span></div>"
+                "</div>"
+                "<p class='sd-glance-cap' style='margin:8px 0 0;'>Balanced caption.</p>"
+                "</div></div></div>"
+                "<div class='case-card' style='margin-top:20px;border:1px solid #ccc;padding:14px;'>"
+                "<p class='case-desc' style='margin:0;'>Full-width running scenario below the hero columns.</p>"
+                "</div></header></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r29_good.html", "--widths", "1280,1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
 
 if __name__ == "__main__":
     raise SystemExit(unittest.main())

@@ -38,46 +38,83 @@ h1{font:800 clamp(34px,5vw,58px)/1.02 var(--f-display);margin:0 0 10px;letter-sp
 main :is(p, li, blockquote, figcaption, dd, .cap, .dek, .small, .status, .caption, .note, .failure, .predict, .thought, .sd-tf-prompt, .sd-tf-list, .sd-tf-list li, .sd-story-lesson, .sd-lvl-show, .cost-note, .case-desc, .qa p, .to){
   max-width:none;
 }
-/* Deliberate two-column hero with matched top edges (wrapped by SD.finish() as .sd-hero-cols; pure-CSS fallback below) */
+/* Deliberate two-column hero with matched top and bottom edges (wrapped by SD.finish() as .sd-hero-cols; pure-CSS fallback below) */
 .sd-hero-cols{display:grid;grid-template-columns:1fr;gap:16px}
 .sd-hero-main{display:grid;gap:12px;align-content:start;min-width:0}
 .sd-hero-side{display:grid;gap:14px;align-content:start;min-width:0}
 .sd-hero-cols :is(h1, .dek, .meta, .sd-glance, .case-card){margin:0}
 .sd-hero-main > .cap{margin-top:0}
+.sd-hero-cols + .case-card{margin-top:20px}
 @media (min-width:1280px){
   .sd-hero-cols{
     grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
     column-gap:clamp(24px,2.8vw,44px);
-    align-items:start;
+    align-items:stretch;
+  }
+  .sd-hero-cols > .sd-hero-side{
+    display:flex;
+    flex-direction:column;
+  }
+  .sd-hero-cols > .sd-hero-side > .sd-glance,
+  header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance) > .sd-glance,
+  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance) > .sd-glance{
+    flex:1 1 auto;
+    display:flex;
+    flex-direction:column;
+    margin-top:0;
+    padding:12px;
+  }
+  :is(.sd-hero-cols > .sd-hero-side, header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance), header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance)) > .sd-glance > .sd-glance-strip{
+    flex:1 1 auto;
+    grid-auto-rows:1fr;
+    gap:8px 4px;
+  }
+  :is(.sd-hero-cols > .sd-hero-side, header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance), header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance)) > .sd-glance .sd-glance-step{gap:4px}
+  :is(.sd-hero-cols > .sd-hero-side, header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance), header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance)) > .sd-glance .sd-glance-step > .sd-glance-node{align-self:stretch}
+  :is(.sd-hero-cols > .sd-hero-side, header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance), header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance)) > .sd-glance .sd-glance-node{padding:8px 9px;gap:3px}
+  :is(.sd-hero-cols > .sd-hero-side, header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance), header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance)) > .sd-glance .sd-glance-node b{font-size:15px;line-height:1.2}
+  :is(.sd-hero-cols > .sd-hero-side, header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance), header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance)) > .sd-glance .sd-glance-node span{font-size:13px;line-height:1.25}
+  :is(.sd-hero-cols > .sd-hero-side, header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance), header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance)) > .sd-glance .sd-glance-arr small{font-size:11px;line-height:1.15}
+  :is(.sd-hero-cols > .sd-hero-side, header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance), header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance)) > .sd-glance > .sd-glance-svg{
+    flex:1 1 auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  :is(.sd-hero-cols > .sd-hero-side, header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance), header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance)) > .sd-glance > :is(.sd-glance-branch, .sd-glance-cap){
+    flex:0 0 auto;
   }
   header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance),
-  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance, > .case-card){
+  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance){
     display:grid;
     grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
     column-gap:clamp(24px,2.8vw,44px);
     row-gap:12px;
-    align-items:start;
+    align-items:stretch;
   }
   header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance) > *,
-  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance, > .case-card) > *{grid-column:1;min-width:0}
-  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance, > .case-card) > .eyebrow{grid-column:1 / -1;justify-self:start;width:fit-content}
+  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance) > *{grid-column:1;min-width:0}
+  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance) > .eyebrow{grid-column:1 / -1;justify-self:start;width:fit-content}
   header.top > .top-in:not(:has(> .sd-hero-cols)):has(> .sd-glance) > .sd-glance{
     grid-column:2;
     grid-row:1 / span 3;
-    align-self:start;
+    align-self:stretch;
     margin-top:0;
   }
-  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance, > .case-card) > .sd-glance{
+  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance) > .sd-glance{
     grid-column:2;
-    grid-row:2;
-    align-self:start;
+    grid-row:2 / span 3;
+    align-self:stretch;
     margin-top:0;
   }
-  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance, > .case-card) > .case-card{
-    grid-column:2;
-    grid-row:3 / span 2;
-    align-self:start;
-    margin-top:0;
+  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance) > .meta{
+    grid-column:1;
+    grid-row:4;
+  }
+  header.hero:not(:has(> .sd-hero-cols)):has(> .sd-glance) > .case-card{
+    grid-column:1 / -1;
+    grid-row:5;
+    margin-top:8px;
   }
 }
 /* Keep wide SVG glance diagrams in reading order (before .case-card) until both columns fit */
@@ -102,7 +139,7 @@ main :is(p, li, blockquote, figcaption, dd, .cap, .dek, .small, .status, .captio
 }
 .case-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
 @media (max-width:440px){.case-grid{grid-template-columns:1fr}}
-@media (min-width:2200px){.case-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1280px){.case-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .dek{color:var(--muted);max-width:none;margin:0}
 .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px;font:500 13px var(--f-mono)}
 .legend span{display:inline-flex;align-items:center;gap:6px}

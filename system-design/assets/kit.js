@@ -523,14 +523,15 @@ SD.finish=function(){
   const defs=document.createElementNS(NS,'svg');defs.setAttribute('width',0);defs.setAttribute('height',0);defs.style.position='absolute';
   defs.innerHTML='<defs><marker id="sdArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker><marker id="sdArrCur" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--accent)"/></marker><pattern id="hatchBad" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--bad);stroke-width:2"/></pattern></defs>';
   document.body.prepend(defs);
-/* Hero: group title/summary and summary cards into a two-column block with matched top edges on wide screens */
+/* Hero: group title/summary and .sd-glance into a two-column block with matched top and bottom edges on wide screens; keep .case-card full width below */
 document.querySelectorAll('header.hero, header.top > .top-in').forEach(hdr=>{
   if(hdr.querySelector(':scope > .sd-hero-cols'))return;
   const kids=[...hdr.children];
-  const side=kids.filter(el=>el.matches('.sd-glance, .case-card'));
+  const side=kids.filter(el=>el.matches('.sd-glance'));
   if(!side.length)return;
+  const caseCards=kids.filter(el=>el.matches('.case-card'));
   const eyebrow=kids.find(el=>el.matches('.eyebrow'))||null;
-  const rest=kids.filter(el=>el!==eyebrow&&!side.includes(el));
+  const rest=kids.filter(el=>el!==eyebrow&&!side.includes(el)&&!caseCards.includes(el));
   if(!rest.length)return;
   const cols=document.createElement('div');cols.className='sd-hero-cols';
   const mainCol=document.createElement('div');mainCol.className='sd-hero-main';
@@ -539,6 +540,7 @@ document.querySelectorAll('header.hero, header.top > .top-in').forEach(hdr=>{
   side.forEach(el=>sideCol.appendChild(el));
   cols.append(mainCol,sideCol);
   hdr.appendChild(cols);
+  caseCards.forEach(el=>hdr.appendChild(el));
 });
 /* Group consecutive .mini siblings into a balanced two-column pair on wide screens */
 document.querySelectorAll('main section').forEach(sec=>{

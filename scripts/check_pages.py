@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check rendered HTML pages (R1-R7), sticky rail width CSS (R8), fluid layout rules across every page (R9-R15, R25-R28), ds.css checks (R16, R18-R24), and top-bar check (R17).
+"""Check rendered HTML pages (R1-R7), sticky rail width CSS (R8), fluid layout rules across every page (R9-R15, R25-R28), ds.css checks (R16, R18-R24, R29), and top-bar check (R17).
 
 Dependencies: Python standard library + Playwright for Python (Chromium).
 Run from the repo root:
@@ -1284,6 +1284,73 @@ CHECK_JS = r"""
           if (ox > -3 && oy > Math.min(a.height, b.height) * 0.6) {
             out.push({ rule: 'R24', element: sig(ts[i][0]), detail: `labels "${ts[i][0].textContent.trim().slice(0, 18)}" and "${ts[j][0].textContent.trim().slice(0, 18)}" overlap` });
           }
+        }
+      }
+    }
+  }
+
+  // R29: on ds.css pages at laptop/desktop widths (>= 1280px), header .sd-hero-cols keeps both columns balanced within 80px and never nests .case-card inside a hero column.
+  if (isDs && vw >= 1280) {
+    for (const cols of document.querySelectorAll('header .sd-hero-cols')) {
+      if (!isVisible(cols)) continue;
+      for (const cc of cols.querySelectorAll('.case-card')) {
+        if (!isVisible(cc)) continue;
+        out.push({
+          rule: 'R29',
+          element: sig(cc),
+          detail: '.case-card sits inside .sd-hero-cols instead of spanning full width below it',
+        });
+      }
+      const mainCol = cols.querySelector(':scope > .sd-hero-main');
+      const sideCol = cols.querySelector(':scope > .sd-hero-side');
+      if (!mainCol || !sideCol || !isVisible(mainCol) || !isVisible(sideCol)) continue;
+      const mr = mainCol.getBoundingClientRect();
+      const sr = sideCol.getBoundingClientRect();
+      const ovY = Math.min(mr.bottom, sr.bottom) - Math.max(mr.top, sr.top);
+      const ovX = Math.min(mr.right, sr.right) - Math.max(mr.left, sr.left);
+      if (ovY <= 4 || ovX > 4) continue;
+
+      const glance = sideCol.querySelector('.sd-glance');
+      let sideBottom = -Infinity;
+      if (glance && isVisible(glance)) {
+        sideBottom = glance.getBoundingClientRect().bottom;
+      } else {
+        for (const ch of sideCol.children) {
+          if (isVisible(ch)) {
+            sideBottom = Math.max(sideBottom, ch.getBoundingClientRect().bottom);
+          }
+        }
+      }
+
+      let mainBottom = -Infinity;
+      const range = document.createRange();
+      const walker = document.createTreeWalker(mainCol, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p || p.closest('svg, script, style, [hidden]')) return NodeFilter.FILTER_REJECT;
+          return isVisible(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        },
+      });
+      let tn;
+      while ((tn = walker.nextNode())) {
+        range.selectNodeContents(tn);
+        for (const r of range.getClientRects()) {
+          if (r.width > 0.5 && r.height > 0.5 && r.bottom > mainBottom) {
+            mainBottom = r.bottom;
+          }
+        }
+      }
+
+      if (mainBottom !== -Infinity && sideBottom !== -Infinity) {
+        const gap = Math.abs(mainBottom - sideBottom);
+        if (gap > 80) {
+          const shorter = mainBottom < sideBottom ? 'text' : 'diagram';
+          out.push({
+            rule: 'R29',
+            element: sig(cols),
+            detail: `unbalanced hero columns at ${Math.round(vw)}px: ${shorter} ends ${Math.round(gap)}px above the other (text=${Math.round(mainBottom)}px, diagram=${Math.round(sideBottom)}px, max=80px)`,
+          });
         }
       }
     }
