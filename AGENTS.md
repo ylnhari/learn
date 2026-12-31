@@ -6,14 +6,15 @@ Static GitHub Pages portal **Learn** (`https://ylnhari.github.io/learn/`): inter
 
 ## Folder Map
 
-- `index.html`: the only home page (`#explainers`, `#notebooks`, `#3d`, `#system-design`, `#tools`, `#blog`, `#concepts`, `#interview`).
-- `catalog.json`: data catalog rendered by `index.html` and used by search. `search-index.json`: deep section and glossary index for the search box.
+- `index.html`: the only home page (`#explainers`, `#notebooks`, `#3d`, `#system-design`, `#tools`, `#blog`, `#concepts`, `#interview`, `#sites`).
+- `catalog.json`: data catalog rendered by `index.html` and used by search (incl. the external `sites` array, which has no section home page). `search-index.json`: deep section and glossary index for the search box.
 - `assets/site.css`, `assets/site.js`: shared tokens, sticky top bar, footer, light/dark toggle. `assets/style.css`: blog typography and layout.
 - `explainers/` (incl. `classical-ml/`, 13 lessons), `notebooks/` (nine exports; old explainer URLs redirect here; `explainers/vllm-memory/visual/` stays in Explainers), `3d/` (Three.js), `system-design/` (`image-recommendation/`, shared `assets/`, `_template/`), `tools/` (`vllm-model-chooser/`), `blog/` (`blog/<slug>/`, `_templates/`).
 - `concepts/`: one page per family of metrics and algorithms, generated. `assets/concept-links.js` (loaded by `site.js`) links the first mention of each term per section on every page except `interview/`.
 - `interview/`: built course generated from the sibling `interview-prep` repo. Never hand-edit.
 - `scripts/check_links.py`: stdlib checker for relative links, `#anchors`, `catalog.json` coverage, and `check_frontier_plot.py` checks on the frontier plot page when it exists.
 - `scripts/check_frontier_plot.py`: stdlib checker for `blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html` review invariants (also run by `scripts/check_links.py` when that page exists).
+- `scripts/check_reel_sites.py`: checks the `sites` array in `catalog.json`, home-page/header/sidebar/search wiring and rendered search behaviour, and checks each external HTTPS URL with timeout and one retry (fails on 404/410, warns on network errors).
 
 Section `index.html` files (`explainers/`, `notebooks/`, `3d/`, `system-design/`, `blog/`, `tools/`) are redirect stubs; do not create section home pages.
 
@@ -87,4 +88,5 @@ git config core.hooksPath .githooks
 | `blog/2026-07-13-open-source-vs-paid-frontier-llms/interactive.html` | `MODELS` array and the lede and takeaway naming the leader. Follow the file-header schema; never mix index versions. | Artificial Analysis model pages |
 | `tools/vllm-model-chooser/data.js` | Models and GPU facts | vLLM recipes and model configs (`node scripts/sync-data.mjs`) |
 | `blog/2026-12-28-bengaluru-goa-ev-road-trip/planner-data.js` | Mutable data: chargers (`checkedDate` + `checkedSource`, status, kW, food), drive times, `peakWindow`, and typical price ranges. Fixed reference data (`places`, `food`, `drinks`) lives at the bottom of the same file. Data-only edit; update ISO `lastChecked` (`YYYY-MM-DD`). The article beside it links to the planner for changing data (owner-approved edit 2026-12-29). | Charger network listings and apps, Google Maps |
+| `catalog.json` (`sites` array) | External learning site URLs, titles and one-line descriptions shown under `#sites` | Each linked site URL (`python scripts/check_reel_sites.py`) |
 | Version-dependent pages under `explainers/` (quarterly) | vLLM, library and quantization behaviour described as current | Official docs of the tool named on the page |

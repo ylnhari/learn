@@ -184,6 +184,16 @@
     const tags = (item.tags || []).concat(item.keywords || []).join(' ').toLowerCase();
     const all = p + ' ' + t + ' ' + tags;
 
+    if (sectionId === 'sites') {
+      if (p.includes('designed-to-scale')) return 'site-sysdesign';
+      if (p.includes('protocol-explorer')) return 'site-protocols';
+      if (p.includes('electronics-101')) return 'site-electronics';
+      if (p.includes('learn-arduino')) return 'site-arduino';
+      if (p.includes('roverkit')) return 'site-rover';
+      if (p.includes('byte-sized-algorithms')) return 'site-algos';
+      return 'lattice';
+    }
+
     if (p.includes('3d/transformer')) return '3d-transformer';
     if (p.includes('3d/matmul')) return '3d-matmul';
     if (p.includes('3d/kv-cache')) return '3d-kv';
@@ -796,6 +806,85 @@
             <rect class="il-move" x="0" y="30" width="58" height="10" rx="3.5" fill="${C.g3}" fill-opacity="0.85"/>
             <rect x="0" y="45" width="44" height="10" rx="3.5" fill="${C.g1}" fill-opacity="0.85"/>
           </g>
+        `);
+
+      case 'site-sysdesign':
+        return svgEl(vb, cls, cardBg(C.accent, h) + `
+          ${isoBox(56, 36, 34, 14, 16, C.accentSoft, C.surface, C.surface2, C.accent)}
+          ${isoBox(140, 22, 42, 16, 20, C.blue, C.surface, C.surface2, C.blue)}
+          ${isoBox(224, 38, 34, 14, 16, C.g3, C.surface, C.surface2, C.g3)}
+          <path class="il-move" d="M74 44 L118 32" stroke="${C.accent}" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <path class="il-move" d="M162 34 L204 46" stroke="${C.cyan}" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <circle class="il-pulse" cx="140" cy="30" r="4.5" fill="${C.g1}"/>
+        `);
+
+      case 'site-protocols':
+        return svgEl(vb, cls, cardBg(C.cyan, h) + `
+          <rect x="26" y="20" width="38" height="56" rx="7" fill="${C.surface}" stroke="${C.blue}" stroke-width="1.8"/>
+          <rect x="216" y="20" width="38" height="56" rx="7" fill="${C.surface}" stroke="${C.cyan}" stroke-width="1.8"/>
+          <line x1="68" y1="36" x2="212" y2="36" stroke="${C.line}" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <line x1="68" y1="60" x2="212" y2="60" stroke="${C.line}" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <rect class="il-move" x="96" y="28" width="26" height="16" rx="4" fill="${C.cyan}" fill-opacity="0.88"/>
+          <rect class="il-move" x="156" y="52" width="26" height="16" rx="4" fill="${C.g0}" fill-opacity="0.86"/>
+          <line x1="34" y1="34" x2="56" y2="34" stroke="${C.blue}" stroke-width="2" stroke-linecap="round"/>
+          <line x1="34" y1="46" x2="52" y2="46" stroke="${C.muted}" stroke-width="2" stroke-linecap="round"/>
+          <line x1="224" y1="34" x2="246" y2="34" stroke="${C.cyan}" stroke-width="2" stroke-linecap="round"/>
+          <line x1="224" y1="46" x2="242" y2="46" stroke="${C.muted}" stroke-width="2" stroke-linecap="round"/>
+        `);
+
+      case 'site-electronics':
+        return svgEl(vb, cls, cardBg(C.g1, h) + `
+          <rect x="34" y="22" width="96" height="52" rx="8" fill="none" stroke="${C.ink}" stroke-width="2"/>
+          <rect x="64" y="15" width="34" height="14" rx="3" fill="${C.g1}" fill-opacity="0.88" stroke="${C.ink}" stroke-width="1.4"/>
+          <line x1="34" y1="42" x2="26" y2="42" stroke="${C.g0}" stroke-width="2.4"/>
+          <line x1="34" y1="54" x2="26" y2="54" stroke="${C.blue}" stroke-width="2.4"/>
+          <circle class="il-pulse" cx="130" cy="48" r="9" fill="${C.g3}" fill-opacity="0.32" stroke="${C.ok}" stroke-width="2"/>
+          <line x1="164" y1="18" x2="164" y2="78" stroke="${C.line}" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <path d="M184 36 h16 l4 -8 l6 16 l6 -16 l6 16 l4 -8 h26" stroke="${C.accent}" stroke-width="2" stroke-linejoin="round" fill="none"/>
+          <path d="M184 62 h30 m12 -9 v18 m8 -18 v18 m0 -9 h22" stroke="${C.cyan}" stroke-width="2" fill="none"/>
+        `);
+
+      case 'site-arduino':
+        return svgEl(vb, cls, cardBg(C.cyan, h) + `
+          <rect x="26" y="18" width="98" height="60" rx="8" fill="${C.cyan}" fill-opacity="0.22" stroke="${C.cyan}" stroke-width="1.8"/>
+          <rect x="52" y="34" width="44" height="28" rx="4" fill="${C.surface}" stroke="${C.ink}" stroke-width="1.6"/>
+          <circle cx="38" cy="29" r="3" fill="${C.g1}"/>
+          <circle cx="38" cy="67" r="3" fill="${C.g1}"/>
+          <circle class="il-pulse" cx="110" cy="30" r="3.5" fill="${C.ok}"/>
+          <path class="il-move" d="M124 38 C144 38, 142 28, 162 28" stroke="${C.g0}" stroke-width="2" fill="none"/>
+          <path d="M124 58 C144 58, 142 68, 162 68" stroke="${C.blue}" stroke-width="2" fill="none"/>
+          <rect x="166" y="18" width="88" height="60" rx="8" fill="${C.surface}" stroke="${C.line}" stroke-width="1.6"/>
+          <line x1="178" y1="32" x2="218" y2="32" stroke="${C.accent}" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="178" y1="45" x2="240" y2="45" stroke="${C.cyan}" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="178" y1="58" x2="226" y2="58" stroke="${C.g3}" stroke-width="2.4" stroke-linecap="round"/>
+        `);
+
+      case 'site-rover':
+        return svgEl(vb, cls, cardBg(C.g0, h) + `
+          <rect x="28" y="32" width="30" height="14" rx="4" fill="${C.blue}" fill-opacity="0.32" stroke="${C.blue}" stroke-width="1.5"/>
+          <circle cx="34" cy="60" r="8" fill="${C.surface2}" stroke="${C.ink}" stroke-width="1.6"/>
+          <circle cx="56" cy="60" r="8" fill="${C.surface2}" stroke="${C.ink}" stroke-width="1.6"/>
+          <path class="il-move" d="M84 48 H118" stroke="${C.accent}" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <polygon class="il-move" points="116,43 125,48 116,53" fill="${C.accent}"/>
+          <rect x="142" y="34" width="94" height="24" rx="7" fill="${C.g0}" fill-opacity="0.28" stroke="${C.g0}" stroke-width="1.8"/>
+          <rect x="168" y="22" width="38" height="12" rx="4" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="1.5"/>
+          <circle class="il-spin" cx="158" cy="62" r="12" fill="${C.surface}" stroke="${C.ink}" stroke-width="2.2"/>
+          <circle class="il-spin" cx="220" cy="62" r="12" fill="${C.surface}" stroke="${C.ink}" stroke-width="2.2"/>
+          <circle cx="158" cy="62" r="3.5" fill="${C.g0}"/>
+          <circle cx="220" cy="62" r="3.5" fill="${C.g0}"/>
+        `);
+
+      case 'site-algos':
+        return svgEl(vb, cls, cardBg(C.g3, h) + `
+          <rect x="28" y="54" width="22" height="22" rx="4" fill="${C.blue}" fill-opacity="0.72"/>
+          <rect class="il-rise" x="58" y="34" width="22" height="42" rx="4" fill="${C.accent}" fill-opacity="0.88"/>
+          <rect class="il-move" x="88" y="44" width="22" height="32" rx="4" fill="${C.g0}" fill-opacity="0.86"/>
+          <rect x="118" y="24" width="22" height="52" rx="4" fill="${C.g3}" fill-opacity="0.86"/>
+          <path d="M69 24 Q84 10 99 34" stroke="${C.accent}" stroke-width="2" stroke-dasharray="3 2" fill="none"/>
+          <rect x="166" y="18" width="88" height="60" rx="8" fill="${C.surface}" stroke="${C.line}" stroke-width="1.6"/>
+          <line x1="178" y1="32" x2="214" y2="32" stroke="${C.g3}" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="186" y1="45" x2="238" y2="45" stroke="${C.accent}" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="186" y1="58" x2="226" y2="58" stroke="${C.blue}" stroke-width="2.4" stroke-linecap="round"/>
         `);
 
       case 'ab-experiment':
@@ -2642,7 +2731,8 @@
     tools: 'Tool',
     blog: 'Blog',
     concepts: 'Concepts',
-    interview: 'Course'
+    interview: 'Course',
+    sites: 'External site'
   };
 
   function cardEl(item, sectionId, extraMeta) {
@@ -2652,6 +2742,7 @@
     if (item.external) {
       a.target = '_blank';
       a.rel = 'noopener';
+      a.dataset.external = 'true';
     }
     a.dataset.path = item.path;
     a.dataset.topics = (item.topics || []).join(',');
@@ -2659,6 +2750,7 @@
     a.dataset.tags = (item.tags || []).map(t => t.toLowerCase()).join(',');
     a.dataset.haystack = [
       item.title,
+      item.author || '',
       item.desc,
       (item.tags || []).join(' '),
       (item.keywords || []).join(' '),
@@ -2690,6 +2782,12 @@
     desc.textContent = item.desc;
 
     body.appendChild(title);
+    if (item.author) {
+      const by = document.createElement('div');
+      by.className = 'card-by';
+      by.textContent = 'By ' + item.author;
+      body.appendChild(by);
+    }
     body.appendChild(desc);
 
     const tags = (item.tags || []).slice(0, 3);
@@ -3354,6 +3452,30 @@
 
     bindTopBarFormats();
 
+    const sbSitesLink = document.getElementById('sb-sites-link');
+    if (sbSitesLink && !sbSitesLink.dataset.bound) {
+      sbSitesLink.dataset.bound = '1';
+      sbSitesLink.addEventListener('click', (e) => {
+        if (sbSitesLink.classList.contains('is-empty') || sbSitesLink.getAttribute('aria-disabled') === 'true') {
+          e.preventDefault();
+          return;
+        }
+        const target = document.getElementById('sites');
+        if (!target || target.hidden) {
+          e.preventDefault();
+          return;
+        }
+        e.preventDefault();
+        closeMobileDrawer(false);
+        const url = new URL(location.href);
+        url.hash = '#sites';
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+        suppressSpyUntil = Date.now() + 60;
+        setBrowseScrollSpyActive('sites');
+        target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      });
+    }
+
     const pathsToggleBtn = document.getElementById('paths-toggle-btn');
     const pathsCloseBtn = document.getElementById('paths-close-btn');
     const startPathsBtn = document.getElementById('start-paths-btn');
@@ -3443,7 +3565,8 @@
       tools: 'tools',
       blog: 'blog',
       concepts: 'concepts',
-      interview: 'interview'
+      interview: 'interview',
+      sites: 'sites'
     };
 
     const register = (item, collectionKey, secId) => {
@@ -3452,6 +3575,7 @@
         _sectionId: secId || SECTION_ID_BY_KEY[collectionKey] || collectionKey,
         _haystack: [
           item.title,
+          item.author || '',
           item.desc,
           item.date || '',
           (item.tags || []).join(' '),
@@ -3557,8 +3681,9 @@
     });
 
     appendFeatured('grid-interview', cat.interview, 'interview', false);
+    appendFeatured('grid-sites', cat.sites, 'sites', false);
 
-    const knownKeys = new Set(['topics', '_upcoming', 'explainers', 'notebooks', '3d', 'systemDesign', 'tools', 'blog', 'concepts', 'interview']);
+    const knownKeys = new Set(['topics', '_upcoming', 'explainers', 'notebooks', '3d', 'systemDesign', 'tools', 'blog', 'concepts', 'interview', 'sites']);
     const extraWrap = document.getElementById('extra-sections');
     Object.keys(cat).forEach(key => {
       if (knownKeys.has(key) || !Array.isArray(cat[key]) || !cat[key].length) return;
@@ -3580,8 +3705,9 @@
       extraWrap.appendChild(sec);
     });
 
+    const ownItems = allItems.filter(it => it._section !== 'sites');
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setTxt('hero-total-label', allItems.length + ' Interactive Guides & Tools');
+    setTxt('hero-total-label', ownItems.length + ' Interactive Guides & Tools');
     setTxt('count-notebooks', (cat.notebooks || []).length);
     setTxt('count-explainers', (cat.explainers || []).length);
     setTxt('count-3d', (cat['3d'] || []).length);
@@ -3590,13 +3716,15 @@
     setTxt('count-blog', (cat.blog || []).length);
     setTxt('count-concepts', (cat.concepts || []).length);
     setTxt('count-interview', (cat.interview || []).length);
+    setTxt('count-sites', (cat.sites || []).length);
+    setTxt('sb-sites-count', (cat.sites || []).length);
     setTxt('start-explainers-meta', (cat.explainers || []).length + ' interactive guides');
     setTxt('start-paths-meta', LEARNING_PATHS.length + ' topic tracks');
 
     buildSidebarSkeleton(cat);
     const maybeInitKmap = () => {
       if (isPhoneViewport() || kmapController) return;
-      kmapController = createKnowledgeMap(allItems, cat.topics || [], {
+      kmapController = createKnowledgeMap(ownItems, cat.topics || [], {
         onTopicToggle: (topicId) => toggleTopic(topicId),
         onClearFilters: () => clearFilters()
       });
@@ -3738,7 +3866,8 @@
       tools: 0,
       blog: 0,
       concepts: 0,
-      interview: 0
+      interview: 0,
+      sites: 0
     };
     const topicCounts = {};
     const subtopicCounts = {};
@@ -3759,7 +3888,8 @@
       }
       const queryMatch = itemMatchesState(item, parsed, { ignoreTopic: true, ignoreSubtopic: true });
       if (queryMatch) {
-        allQueryCount++;
+        // Without a search, the same count as the hero: other people's sites are not ours.
+        if (hasQuery || item._section !== 'sites') allQueryCount++;
         (Array.isArray(item.topics) ? item.topics : []).forEach(tid => {
           if (Object.prototype.hasOwnProperty.call(topicCounts, tid)) {
             topicCounts[tid]++;
@@ -3819,6 +3949,15 @@
     });
 
     updateTopBarFormats(secCounts);
+    const sbSitesCnt = document.getElementById('sb-sites-count');
+    if (sbSitesCnt) sbSitesCnt.textContent = secCounts.sites || 0;
+    const sbSitesLink = document.getElementById('sb-sites-link');
+    if (sbSitesLink) {
+      const sitesEmpty = (secCounts.sites || 0) === 0;
+      sbSitesLink.classList.toggle('is-empty', sitesEmpty);
+      if (sitesEmpty) sbSitesLink.setAttribute('aria-disabled', 'true');
+      else sbSitesLink.removeAttribute('aria-disabled');
+    }
     renderSubtopicBar(activeTopicObj, subtopicCounts, activeTopicObj ? topicCounts[activeTopicObj.id] : 0, cardHits);
     renderSidebarControls(topicCounts, subtopicCounts, allQueryCount);
     updateFilterBadge();
