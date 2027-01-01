@@ -184,6 +184,16 @@
     const tags = (item.tags || []).concat(item.keywords || []).join(' ').toLowerCase();
     const all = p + ' ' + t + ' ' + tags;
 
+    if (sectionId === 'sites') {
+      if (p.includes('designed-to-scale')) return 'site-sysdesign';
+      if (p.includes('protocol-explorer')) return 'site-protocols';
+      if (p.includes('electronics-101')) return 'site-electronics';
+      if (p.includes('learn-arduino')) return 'site-arduino';
+      if (p.includes('roverkit')) return 'site-rover';
+      if (p.includes('byte-sized-algorithms')) return 'site-algos';
+      return 'lattice';
+    }
+
     if (p.includes('3d/transformer')) return '3d-transformer';
     if (p.includes('3d/matmul')) return '3d-matmul';
     if (p.includes('3d/kv-cache')) return '3d-kv';
@@ -817,6 +827,85 @@
           </g>
         `);
 
+      case 'site-sysdesign':
+        return svgEl(vb, cls, cardBg(C.accent, h) + `
+          ${isoBox(56, 36, 34, 14, 16, C.accentSoft, C.surface, C.surface2, C.accent)}
+          ${isoBox(140, 22, 42, 16, 20, C.blue, C.surface, C.surface2, C.blue)}
+          ${isoBox(224, 38, 34, 14, 16, C.g3, C.surface, C.surface2, C.g3)}
+          <path class="il-move" d="M74 44 L118 32" stroke="${C.accent}" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <path class="il-move" d="M162 34 L204 46" stroke="${C.cyan}" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <circle class="il-pulse" cx="140" cy="30" r="4.5" fill="${C.g1}"/>
+        `);
+
+      case 'site-protocols':
+        return svgEl(vb, cls, cardBg(C.cyan, h) + `
+          <rect x="26" y="20" width="38" height="56" rx="7" fill="${C.surface}" stroke="${C.blue}" stroke-width="1.8"/>
+          <rect x="216" y="20" width="38" height="56" rx="7" fill="${C.surface}" stroke="${C.cyan}" stroke-width="1.8"/>
+          <line x1="68" y1="36" x2="212" y2="36" stroke="${C.line}" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <line x1="68" y1="60" x2="212" y2="60" stroke="${C.line}" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <rect class="il-move" x="96" y="28" width="26" height="16" rx="4" fill="${C.cyan}" fill-opacity="0.88"/>
+          <rect class="il-move" x="156" y="52" width="26" height="16" rx="4" fill="${C.g0}" fill-opacity="0.86"/>
+          <line x1="34" y1="34" x2="56" y2="34" stroke="${C.blue}" stroke-width="2" stroke-linecap="round"/>
+          <line x1="34" y1="46" x2="52" y2="46" stroke="${C.muted}" stroke-width="2" stroke-linecap="round"/>
+          <line x1="224" y1="34" x2="246" y2="34" stroke="${C.cyan}" stroke-width="2" stroke-linecap="round"/>
+          <line x1="224" y1="46" x2="242" y2="46" stroke="${C.muted}" stroke-width="2" stroke-linecap="round"/>
+        `);
+
+      case 'site-electronics':
+        return svgEl(vb, cls, cardBg(C.g1, h) + `
+          <rect x="34" y="22" width="96" height="52" rx="8" fill="none" stroke="${C.ink}" stroke-width="2"/>
+          <rect x="64" y="15" width="34" height="14" rx="3" fill="${C.g1}" fill-opacity="0.88" stroke="${C.ink}" stroke-width="1.4"/>
+          <line x1="34" y1="42" x2="26" y2="42" stroke="${C.g0}" stroke-width="2.4"/>
+          <line x1="34" y1="54" x2="26" y2="54" stroke="${C.blue}" stroke-width="2.4"/>
+          <circle class="il-pulse" cx="130" cy="48" r="9" fill="${C.g3}" fill-opacity="0.32" stroke="${C.ok}" stroke-width="2"/>
+          <line x1="164" y1="18" x2="164" y2="78" stroke="${C.line}" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <path d="M184 36 h16 l4 -8 l6 16 l6 -16 l6 16 l4 -8 h26" stroke="${C.accent}" stroke-width="2" stroke-linejoin="round" fill="none"/>
+          <path d="M184 62 h30 m12 -9 v18 m8 -18 v18 m0 -9 h22" stroke="${C.cyan}" stroke-width="2" fill="none"/>
+        `);
+
+      case 'site-arduino':
+        return svgEl(vb, cls, cardBg(C.cyan, h) + `
+          <rect x="26" y="18" width="98" height="60" rx="8" fill="${C.cyan}" fill-opacity="0.22" stroke="${C.cyan}" stroke-width="1.8"/>
+          <rect x="52" y="34" width="44" height="28" rx="4" fill="${C.surface}" stroke="${C.ink}" stroke-width="1.6"/>
+          <circle cx="38" cy="29" r="3" fill="${C.g1}"/>
+          <circle cx="38" cy="67" r="3" fill="${C.g1}"/>
+          <circle class="il-pulse" cx="110" cy="30" r="3.5" fill="${C.ok}"/>
+          <path class="il-move" d="M124 38 C144 38, 142 28, 162 28" stroke="${C.g0}" stroke-width="2" fill="none"/>
+          <path d="M124 58 C144 58, 142 68, 162 68" stroke="${C.blue}" stroke-width="2" fill="none"/>
+          <rect x="166" y="18" width="88" height="60" rx="8" fill="${C.surface}" stroke="${C.line}" stroke-width="1.6"/>
+          <line x1="178" y1="32" x2="218" y2="32" stroke="${C.accent}" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="178" y1="45" x2="240" y2="45" stroke="${C.cyan}" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="178" y1="58" x2="226" y2="58" stroke="${C.g3}" stroke-width="2.4" stroke-linecap="round"/>
+        `);
+
+      case 'site-rover':
+        return svgEl(vb, cls, cardBg(C.g0, h) + `
+          <rect x="28" y="32" width="30" height="14" rx="4" fill="${C.blue}" fill-opacity="0.32" stroke="${C.blue}" stroke-width="1.5"/>
+          <circle cx="34" cy="60" r="8" fill="${C.surface2}" stroke="${C.ink}" stroke-width="1.6"/>
+          <circle cx="56" cy="60" r="8" fill="${C.surface2}" stroke="${C.ink}" stroke-width="1.6"/>
+          <path class="il-move" d="M84 48 H118" stroke="${C.accent}" stroke-width="2.2" stroke-dasharray="4 3"/>
+          <polygon class="il-move" points="116,43 125,48 116,53" fill="${C.accent}"/>
+          <rect x="142" y="34" width="94" height="24" rx="7" fill="${C.g0}" fill-opacity="0.28" stroke="${C.g0}" stroke-width="1.8"/>
+          <rect x="168" y="22" width="38" height="12" rx="4" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="1.5"/>
+          <circle class="il-spin" cx="158" cy="62" r="12" fill="${C.surface}" stroke="${C.ink}" stroke-width="2.2"/>
+          <circle class="il-spin" cx="220" cy="62" r="12" fill="${C.surface}" stroke="${C.ink}" stroke-width="2.2"/>
+          <circle cx="158" cy="62" r="3.5" fill="${C.g0}"/>
+          <circle cx="220" cy="62" r="3.5" fill="${C.g0}"/>
+        `);
+
+      case 'site-algos':
+        return svgEl(vb, cls, cardBg(C.g3, h) + `
+          <rect x="28" y="54" width="22" height="22" rx="4" fill="${C.blue}" fill-opacity="0.72"/>
+          <rect class="il-rise" x="58" y="34" width="22" height="42" rx="4" fill="${C.accent}" fill-opacity="0.88"/>
+          <rect class="il-move" x="88" y="44" width="22" height="32" rx="4" fill="${C.g0}" fill-opacity="0.86"/>
+          <rect x="118" y="24" width="22" height="52" rx="4" fill="${C.g3}" fill-opacity="0.86"/>
+          <path d="M69 24 Q84 10 99 34" stroke="${C.accent}" stroke-width="2" stroke-dasharray="3 2" fill="none"/>
+          <rect x="166" y="18" width="88" height="60" rx="8" fill="${C.surface}" stroke="${C.line}" stroke-width="1.6"/>
+          <line x1="178" y1="32" x2="214" y2="32" stroke="${C.g3}" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="186" y1="45" x2="238" y2="45" stroke="${C.accent}" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="186" y1="58" x2="226" y2="58" stroke="${C.blue}" stroke-width="2.4" stroke-linecap="round"/>
+        `);
+
       case 'ab-experiment':
         return svgEl(vb, cls, cardBg(C.g3, h) + `
           <line x1="26" y1="74" x2="180" y2="74" stroke="${C.line}" stroke-width="1.5"/>
@@ -1307,22 +1396,15 @@
       return 'other';
     }
 
-    // Build normalized 3D cluster centroids inside unit-radius horizontal ring & compact vertical band
+    // Build normalized 3D cluster centroids on a wide horizontal ring with subtle vertical stagger
     const clusters = {};
-    const cols2d = CLUSTER_DEFS.length > 9 ? 4 : 3;
-    const rows2d = Math.ceil(CLUSTER_DEFS.length / cols2d);
     CLUSTER_DEFS.forEach((c, idx) => {
       const ang = (idx / Math.max(1, CLUSTER_DEFS.length)) * Math.PI * 2 - Math.PI / 2;
-      const elev = (idx % 2 === 0 ? 1 : -1) * 0.36;
-      const R3 = 0.68;
-      const cx = Math.cos(ang) * Math.cos(elev) * R3;
-      const cy = Math.sin(elev) * 0.52;
-      const cz = Math.sin(ang) * Math.cos(elev) * R3;
-
-      const col = idx % cols2d;
-      const row = Math.floor(idx / cols2d);
-      const x2d = cols2d > 1 ? ((col - (cols2d - 1) / 2) / ((cols2d - 1) / 2)) * 0.72 : 0;
-      const y2d = rows2d > 1 ? ((row - (rows2d - 1) / 2) / ((rows2d - 1) / 2)) * 0.62 : 0;
+      const elev = (idx % 2 === 0 ? 1 : -1) * 0.055;
+      const R3 = 0.84;
+      const cx = Math.cos(ang) * R3;
+      const cy = elev;
+      const cz = Math.sin(ang) * R3;
 
       clusters[c.id] = {
         id: c.id,
@@ -1331,7 +1413,7 @@
         colorKey: c.colorKey,
         lblKey: c.lblKey,
         cx, cy, cz,
-        x2d, y2d,
+        x2d: 0, y2d: 0,
         items: []
       };
     });
@@ -1365,39 +1447,39 @@
       return n;
     });
 
-    // Position nodes inside each cluster and normalize strictly within unit sphere
+    // Position nodes inside each cluster and normalize uniformly within unit radius
     Object.keys(clusters).forEach((cid) => {
       const cl = clusters[cid];
       const list = cl.items;
       const count = list.length;
-      const spread3 = Math.min(0.32, 0.14 + count * 0.015);
-      const spread2 = Math.min(0.24, 0.09 + count * 0.012);
+      const spread3XZ = Math.min(0.19, 0.08 + count * 0.009);
+      const spread3Y = Math.min(0.10, 0.045 + count * 0.0045);
       list.forEach((n, k) => {
         const t = (k + 0.5) / Math.max(1, count);
         const phi = Math.acos(1 - 2 * t);
         const theta = Math.PI * (1 + Math.sqrt(5)) * k;
-        const r = spread3 * (0.42 + 0.58 * Math.sqrt(t));
-        n.x3 = cl.cx + r * Math.sin(phi) * Math.cos(theta);
-        n.y3 = cl.cy + r * Math.cos(phi) * 0.78;
-        n.z3 = cl.cz + r * Math.sin(phi) * Math.sin(theta);
-
-        const a2 = k * 2.39996;
-        const r2 = spread2 * Math.sqrt(t);
-        n.x2 = cl.x2d + Math.cos(a2) * r2;
-        n.y2 = cl.y2d + Math.sin(a2) * r2 * 0.85;
+        const rFrac = 0.42 + 0.58 * Math.sqrt(t);
+        n.x3 = cl.cx + spread3XZ * rFrac * Math.sin(phi) * Math.cos(theta);
+        n.y3 = cl.cy + spread3Y * rFrac * Math.cos(phi);
+        n.z3 = cl.cz + spread3XZ * rFrac * Math.sin(phi) * Math.sin(theta);
       });
     });
 
-    // Normalize bounding radius so at any rotation the cloud fills the viewport predictably
+    // Normalize uniformly so shapes are never distorted and rotation fills the viewport predictably
     let maxR = 0.001;
     nodes.forEach(n => {
       maxR = Math.max(maxR, Math.hypot(n.x3, n.y3, n.z3));
     });
     const invMaxR = 1 / maxR;
+    let maxY3 = 0.08;
+    let maxXZ3 = 0.5;
     nodes.forEach(n => {
       n.x3 *= invMaxR;
       n.y3 *= invMaxR;
       n.z3 *= invMaxR;
+      if (n.y3 > maxY3) maxY3 = n.y3;
+      const rzx = Math.hypot(n.x3, n.z3);
+      if (rzx > maxXZ3) maxXZ3 = rzx;
     });
     Object.keys(clusters).forEach(cid => {
       const cl = clusters[cid];
@@ -1405,6 +1487,72 @@
       cl.cy *= invMaxR;
       cl.cz *= invMaxR;
     });
+
+    let midX2 = 0;
+    let midY2 = 0;
+    let spanX2 = 1.6;
+    let spanY2 = 1.0;
+    let last2DAspect = -1;
+
+    function layout2D(targetAspect) {
+      const safeAspect = Math.max(1.2, Math.min(3.4, targetAspect || 2.0));
+      if (Math.abs(safeAspect - last2DAspect) < 0.02) return;
+      last2DAspect = safeAspect;
+      pillSnapPending = true;
+
+      const count = CLUSTER_DEFS.length;
+      const rows2d = (count <= 10 || safeAspect >= 1.6) ? 2 : 3;
+      const cols2d = Math.max(1, Math.ceil(count / rows2d));
+      const halfH = 1.0;
+      const halfW = safeAspect;
+      const cellW = (2 * halfW) / cols2d;
+      const cellH = (2 * halfH) / rows2d;
+      const maxClusterR = Math.min(cellW, cellH) * 0.34;
+      const stepX = cols2d > 1 ? ((2 * (halfW - maxClusterR)) / (cols2d - 1)) : 0;
+      const stepY = rows2d > 1 ? ((2 * (halfH - maxClusterR)) / (rows2d - 1)) : 0;
+
+      CLUSTER_DEFS.forEach((c, idx) => {
+        const cl = clusters[c.id];
+        const col = idx % cols2d;
+        const row = Math.floor(idx / cols2d);
+        const itemsInRow = (row === rows2d - 1) ? (count - row * cols2d) : cols2d;
+        const rowStepX = itemsInRow > 1 && itemsInRow < cols2d
+          ? ((2 * (halfW - maxClusterR)) / (itemsInRow - 1))
+          : stepX;
+        cl.x2d = itemsInRow > 1 ? (col - (itemsInRow - 1) / 2) * rowStepX : 0;
+        cl.y2d = rows2d > 1 ? (row - (rows2d - 1) / 2) * stepY : 0;
+      });
+      if (clusters.other) {
+        clusters.other.x2d = 0;
+        clusters.other.y2d = 0;
+      }
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      Object.keys(clusters).forEach((cid) => {
+        const cl = clusters[cid];
+        const list = cl.items;
+        const nCount = list.length;
+        if (!nCount) return;
+        const spread2 = Math.min(maxClusterR, Math.max(0.08, 0.08 + nCount * 0.015) * (maxClusterR / 0.24));
+        list.forEach((n, k) => {
+          const t = (k + 0.5) / Math.max(1, nCount);
+          const a2 = k * 2.39996;
+          const r2 = nCount === 1 ? 0 : spread2 * Math.sqrt(t);
+          n.x2 = cl.x2d + Math.cos(a2) * r2;
+          n.y2 = cl.y2d + Math.sin(a2) * r2;
+          if (n.x2 < minX) minX = n.x2;
+          if (n.x2 > maxX) maxX = n.x2;
+          if (n.y2 < minY) minY = n.y2;
+          if (n.y2 > maxY) maxY = n.y2;
+        });
+      });
+
+      if (!isFinite(minX)) { minX = -halfW; maxX = halfW; minY = -halfH; maxY = halfH; }
+      midX2 = (minX + maxX) * 0.5;
+      midY2 = (minY + maxY) * 0.5;
+      spanX2 = Math.max(0.2, maxX - minX);
+      spanY2 = Math.max(0.2, maxY - minY);
+    }
 
     // Tag-sharing edges
     const edges = [];
@@ -1516,6 +1664,15 @@
       return hudTopPad;
     }
 
+    function getUsableBounds() {
+      const topPad = hudTopPad + 10;
+      const botPad = 24;
+      const sidePad = Math.max(44, Math.min(92, Math.round(width * 0.065)));
+      const usableW = Math.max(180, width - sidePad * 2);
+      const usableH = Math.max(120, height - topPad - botPad);
+      return { topPad, botPad, sidePad, usableW, usableH };
+    }
+
     function resize() {
       if (isPhoneViewport()) return;
       const rect = viewport.getBoundingClientRect();
@@ -1529,6 +1686,8 @@
       lastPillW = width;
       lastPillH = height;
       measureHudTopPad();
+      const b = getUsableBounds();
+      layout2D(b.usableW / b.usableH);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
@@ -1544,14 +1703,14 @@
       return [x1, y2, z2];
     }
 
-    const CAM_D = 2.5;
+    const CAM_D = 3.6;
     const TAN_SCALE = Math.sqrt(CAM_D * CAM_D - 1);
+    const REST_PITCH = 0.28;
 
-    // Precompute normalized 3D & 2D bounds so nodes fill most of the panel without clipping
-    let maxNormPx = 0.25;
-    let maxNormPy = 0.25;
-    const yawSamples = 12;
-    const cpRest = Math.cos(0.28), spRest = Math.sin(0.28);
+    // Precompute normalized 3D projected envelope so nodes fill the panel centered without clipping
+    let minPx = Infinity, maxPx = -Infinity, minPy = Infinity, maxPy = -Infinity;
+    const yawSamples = 24;
+    const cpRest = Math.cos(REST_PITCH), spRest = Math.sin(REST_PITCH);
     for (let s = 0; s < yawSamples; s++) {
       const a = (s / yawSamples) * Math.PI * 2;
       const cya = Math.cos(a), sya = Math.sin(a);
@@ -1559,52 +1718,58 @@
         const n = nodes[i];
         const [rx, ry, rz] = rotatePoint(n.x3, n.y3, n.z3, cya, sya, cpRest, spRest);
         const ps = TAN_SCALE / Math.max(0.7, CAM_D + rz);
-        maxNormPx = Math.max(maxNormPx, Math.abs(rx * ps));
-        maxNormPy = Math.max(maxNormPy, Math.abs(ry * ps));
+        const px = rx * ps;
+        const py = ry * ps;
+        if (px < minPx) minPx = px;
+        if (px > maxPx) maxPx = px;
+        if (py < minPy) minPy = py;
+        if (py > maxPy) maxPy = py;
       }
     }
-    let minX2 = Infinity, maxX2 = -Infinity, minY2 = Infinity, maxY2 = -Infinity;
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
-      if (n.x2 < minX2) minX2 = n.x2;
-      if (n.x2 > maxX2) maxX2 = n.x2;
-      if (n.y2 < minY2) minY2 = n.y2;
-      if (n.y2 > maxY2) maxY2 = n.y2;
-    }
-    if (!isFinite(minX2)) { minX2 = -0.8; maxX2 = 0.8; minY2 = -0.7; maxY2 = 0.7; }
-    const midX2 = (minX2 + maxX2) * 0.5;
-    const midY2 = (minY2 + maxY2) * 0.5;
-    const spanX2 = Math.max(0.2, maxX2 - minX2);
-    const spanY2 = Math.max(0.2, maxY2 - minY2);
+    if (!isFinite(minPx)) { minPx = -0.9; maxPx = 0.9; minPy = -0.4; maxPy = 0.4; }
+    const midPx = (minPx + maxPx) * 0.5;
+    const midPy = (minPy + maxPy) * 0.5;
+    const spanPx = Math.max(0.2, maxPx - minPx);
+    const spanPy = Math.max(0.2, maxPy - minPy);
+
+    layout2D(1.9);
 
     function getViewportMetrics() {
-      const topPad = hudTopPad + 10;
-      const botPad = 24;
-      const sidePad = Math.max(44, Math.min(92, Math.round(width * 0.065)));
-      const usableW = Math.max(180, width - sidePad * 2);
-      const usableH = Math.max(120, height - topPad - botPad);
+      const { topPad, botPad, sidePad, usableW, usableH } = getUsableBounds();
       const cx = width * 0.5;
       const cy = topPad + usableH * 0.5;
-      const fitX = ((usableW * 0.44) / Math.max(0.2, maxNormPx)) * zoom;
-      const fitY = ((usableH * 0.44) / Math.max(0.2, maxNormPy)) * zoom;
-      const scale2X = ((usableW * 0.88) / spanX2) * zoom;
-      const scale2Y = ((usableH * 0.86) / spanY2) * zoom;
+      const rawFitX = ((usableW * 0.88) / spanPx) * zoom;
+      const rawFitY = ((usableH * 0.86) / spanPy) * zoom;
+      const MAX_FIT_RATIO = 1.18;
+      let fitX = rawFitX;
+      let fitY = rawFitY;
+      if (fitX > fitY * MAX_FIT_RATIO) fitX = fitY * MAX_FIT_RATIO;
+      else if (fitY > fitX * MAX_FIT_RATIO) fitY = fitX * MAX_FIT_RATIO;
+      const scale2 = Math.min((usableW * 0.88) / spanX2, (usableH * 0.86) / spanY2) * zoom;
+      const scale2X = scale2;
+      const scale2Y = scale2;
       return { topPad, botPad, sidePad, usableW, usableH, cx, cy, fitX, fitY, scale2X, scale2Y };
     }
 
     function project(x3, y3, z3, x2, y2, cy, sy, cp, sp, mtr) {
       const [rx, ry, rz] = rotatePoint(x3, y3, z3, cy, sy, cp, sp);
       const pScale = TAN_SCALE / Math.max(0.7, CAM_D + rz);
-      const p3x = mtr.cx + rx * mtr.fitX * pScale;
-      const p3y = mtr.cy + ry * mtr.fitY * pScale;
+      const ux3 = rx * pScale - midPx;
+      const uy3 = ry * pScale - midPy;
+      const p3x = mtr.cx + ux3 * mtr.fitX;
+      const p3y = mtr.cy + uy3 * mtr.fitY;
 
-      const p2x = mtr.cx + (x2 - midX2) * mtr.scale2X;
-      const p2y = mtr.cy + (y2 - midY2) * mtr.scale2Y;
+      const ux2 = x2 - midX2;
+      const uy2 = y2 - midY2;
+      const p2x = mtr.cx + ux2 * mtr.scale2X;
+      const p2y = mtr.cy + uy2 * mtr.scale2Y;
 
       const m = morph;
       return {
         sx: p2x + (p3x - p2x) * m,
         sy: p2y + (p3y - p2y) * m,
+        ux: ux2 + (ux3 - ux2) * m,
+        uy: uy2 + (uy3 - uy2) * m,
         pScale: 1 + (pScale - 1) * m,
         depth: rz * m
       };
@@ -1695,8 +1860,9 @@
     function drawReferenceFloor(mtr, cy, sy, cp, sp) {
       if (morph < 0.06) return;
       ctx.save();
-      const floorY = 0.88;
-      const rings = [0.55, 0.96];
+      const floorY = Math.min(0.32, maxY3 + 0.04);
+      const outerR = Math.max(0.5, maxXZ3 * 0.92);
+      const rings = [outerR * 0.58, outerR];
       ctx.strokeStyle = pal.line;
       ctx.lineWidth = 1;
 
@@ -1718,8 +1884,8 @@
       ctx.globalAlpha = 0.2 * morph;
       for (let s = 0; s < 4; s++) {
         const a = (s / 4) * Math.PI;
-        const pA = project(Math.cos(a) * 0.96, floorY, Math.sin(a) * 0.96, 0, 0, cy, sy, cp, sp, mtr);
-        const pB = project(-Math.cos(a) * 0.96, floorY, -Math.sin(a) * 0.96, 0, 0, cy, sy, cp, sp, mtr);
+        const pA = project(Math.cos(a) * outerR, floorY, Math.sin(a) * outerR, 0, 0, cy, sy, cp, sp, mtr);
+        const pB = project(-Math.cos(a) * outerR, floorY, -Math.sin(a) * outerR, 0, 0, cy, sy, cp, sp, mtr);
         ctx.beginPath();
         ctx.moveTo(pA.sx, pA.sy);
         ctx.lineTo(pB.sx, pB.sy);
@@ -2099,6 +2265,8 @@
         const p = project(n.x3, n.y3 + bob, n.z3, n.x2, n.y2, cy, sy, cp, sp, mtr);
         n.sx = p.sx;
         n.sy = p.sy;
+        n.ux = p.ux;
+        n.uy = p.uy;
         n.depth = p.depth;
         const depthNorm = Math.max(0, Math.min(1, (1 - p.depth) * 0.5));
         const match = !activeFilterSet || activeFilterSet.has(n.id);
@@ -2172,6 +2340,17 @@
         }
       }
 
+      // Capture the live canvas transform and CSS box mapping used to draw nodes
+      const drawT = ctx.getTransform ? ctx.getTransform() : null;
+      const canvasRect = canvas.getBoundingClientRect();
+      const vpRect = viewport.getBoundingClientRect();
+      const bufToCssX = (canvas.width > 0 && canvasRect.width > 0) ? canvasRect.width / canvas.width : 1;
+      const bufToCssY = (canvas.height > 0 && canvasRect.height > 0) ? canvasRect.height / canvas.height : 1;
+      const offX = canvasRect.left - vpRect.left;
+      const offY = canvasRect.top - vpRect.top;
+      const tx = drawT ? Math.hypot(drawT.a, drawT.b) : 1;
+      const ty = drawT ? Math.hypot(drawT.c, drawT.d) : 1;
+
       // Painter's sort nodes back-to-front with glowing halos and 3D specular highlights
       const sorted = nodes.slice().sort((a, b) => b.depth - a.depth);
       for (let i = 0; i < sorted.length; i++) {
@@ -2228,13 +2407,24 @@
       // Readable cluster pills placed outside their cluster, never colliding with dots or each other
       const placedPills = placeClusterPills(mtr, cy, sy, cp, sp, dt) || [];
 
-      // Expose lightweight fit metrics for automated layout checks (R27)
+      // Expose live rendered node positions and fit metrics for automated layout checks (R27)
+      const points = [];
       let nMinX = Infinity, nMaxX = -Infinity, nMinY = Infinity, nMaxY = -Infinity;
       let clippedNodes = 0;
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
         if (activeFilterSet && !activeFilterSet.has(n.id)) continue;
-        const l = n.sx - n.sr, r = n.sx + n.sr, t = n.sy - n.sr, b = n.sy + n.sr;
+        const scrX = (drawT ? (drawT.a * n.sx + drawT.c * n.sy + drawT.e) : n.sx) * bufToCssX + offX;
+        const scrY = (drawT ? (drawT.b * n.sx + drawT.d * n.sy + drawT.f) : n.sy) * bufToCssY + offY;
+        const scrR = n.sr * ((tx * bufToCssX + ty * bufToCssY) * 0.5);
+        points.push({
+          sx: Number(scrX.toFixed(2)),
+          sy: Number(scrY.toFixed(2)),
+          sr: Number(scrR.toFixed(2)),
+          ux: Number((n.ux || 0).toFixed(5)),
+          uy: Number((n.uy || 0).toFixed(5))
+        });
+        const l = scrX - scrR, r = scrX + scrR, t = scrY - scrR, b = scrY + scrR;
         if (l < nMinX) nMinX = l;
         if (r > nMaxX) nMaxX = r;
         if (t < nMinY) nMinY = t;
@@ -2257,11 +2447,22 @@
         const fillH = Math.max(0, (nMaxY - nMinY) / usableH);
         const combinedFillW = Math.max(0, (pMaxX - pMinX) / width);
         const combinedFillH = Math.max(0, (pMaxY - pMinY) / height);
+        const fitRatio3 = Math.max(mtr.fitX, mtr.fitY) / Math.max(1e-6, Math.min(mtr.fitX, mtr.fitY));
+        const scaleRatio2 = Math.max(mtr.scale2X, mtr.scale2Y) / Math.max(1e-6, Math.min(mtr.scale2X, mtr.scale2Y));
+        const aspectRatio = mode === '2d' ? scaleRatio2 : fitRatio3;
         const metrics = {
           mode,
           width,
           height,
+          usableH: Math.round(usableH),
           hudTopPad,
+          fitX: Number(mtr.fitX.toFixed(2)),
+          fitY: Number(mtr.fitY.toFixed(2)),
+          scale2X: Number(mtr.scale2X.toFixed(2)),
+          scale2Y: Number(mtr.scale2Y.toFixed(2)),
+          fitRatio3: Number(fitRatio3.toFixed(3)),
+          scaleRatio2: Number(scaleRatio2.toFixed(3)),
+          aspectRatio: Number(aspectRatio.toFixed(3)),
           fillW: Number(fillW.toFixed(3)),
           fillH: Number(fillH.toFixed(3)),
           combinedFillW: Number(combinedFillW.toFixed(3)),
@@ -2269,13 +2470,17 @@
           clippedNodes,
           clippedPills,
           nodeBounds: { minX: Math.round(nMinX), maxX: Math.round(nMaxX), minY: Math.round(nMinY), maxY: Math.round(nMaxY) },
-          pillBounds: { minX: Math.round(pMinX), maxX: Math.round(pMaxX), minY: Math.round(pMinY), maxY: Math.round(pMaxY) }
+          pillBounds: { minX: Math.round(pMinX), maxX: Math.round(pMaxX), minY: Math.round(pMinY), maxY: Math.round(pMaxY) },
+          points
         };
         window.__kmapMetrics = metrics;
         viewport.dataset.kmapMode = mode;
         viewport.dataset.kmapFillW = String(metrics.fillW);
         viewport.dataset.kmapFillH = String(metrics.fillH);
         viewport.dataset.kmapClipped = String(clippedNodes + clippedPills);
+        viewport.dataset.kmapFitRatio3 = String(metrics.fitRatio3);
+        viewport.dataset.kmapScaleRatio2 = String(metrics.scaleRatio2);
+        viewport.dataset.kmapAspectRatio = String(metrics.aspectRatio);
       }
     }
 
@@ -2497,6 +2702,8 @@
       document.fonts.ready.then(() => {
         pillSnapPending = true;
         measureHudTopPad();
+        const b = getUsableBounds();
+        layout2D(b.usableW / b.usableH);
         drawOnce();
       });
     }
@@ -2544,7 +2751,8 @@
     blog: 'Blog',
     concepts: 'Concepts',
     papers: 'Paper',
-    interview: 'Course'
+    interview: 'Course',
+    sites: 'External site'
   };
 
   function cardEl(item, sectionId, extraMeta) {
@@ -2554,6 +2762,7 @@
     if (item.external) {
       a.target = '_blank';
       a.rel = 'noopener';
+      a.dataset.external = 'true';
     }
     a.dataset.path = item.path;
     a.dataset.topics = (item.topics || []).join(',');
@@ -2561,6 +2770,7 @@
     a.dataset.tags = (item.tags || []).map(t => t.toLowerCase()).join(',');
     a.dataset.haystack = [
       item.title,
+      item.author || '',
       item.desc,
       (item.tags || []).join(' '),
       (item.keywords || []).join(' '),
@@ -2592,6 +2802,12 @@
     desc.textContent = item.desc;
 
     body.appendChild(title);
+    if (item.author) {
+      const by = document.createElement('div');
+      by.className = 'card-by';
+      by.textContent = 'By ' + item.author;
+      body.appendChild(by);
+    }
     body.appendChild(desc);
 
     const tags = (item.tags || []).slice(0, 3);
@@ -3256,6 +3472,30 @@
 
     bindTopBarFormats();
 
+    const sbSitesLink = document.getElementById('sb-sites-link');
+    if (sbSitesLink && !sbSitesLink.dataset.bound) {
+      sbSitesLink.dataset.bound = '1';
+      sbSitesLink.addEventListener('click', (e) => {
+        if (sbSitesLink.classList.contains('is-empty') || sbSitesLink.getAttribute('aria-disabled') === 'true') {
+          e.preventDefault();
+          return;
+        }
+        const target = document.getElementById('sites');
+        if (!target || target.hidden) {
+          e.preventDefault();
+          return;
+        }
+        e.preventDefault();
+        closeMobileDrawer(false);
+        const url = new URL(location.href);
+        url.hash = '#sites';
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+        suppressSpyUntil = Date.now() + 60;
+        setBrowseScrollSpyActive('sites');
+        target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      });
+    }
+
     const pathsToggleBtn = document.getElementById('paths-toggle-btn');
     const pathsCloseBtn = document.getElementById('paths-close-btn');
     const startPathsBtn = document.getElementById('start-paths-btn');
@@ -3346,7 +3586,8 @@
       blog: 'blog',
       concepts: 'concepts',
       papers: 'papers',
-      interview: 'interview'
+      interview: 'interview',
+      sites: 'sites'
     };
 
     const register = (item, collectionKey, secId) => {
@@ -3355,6 +3596,7 @@
         _sectionId: secId || SECTION_ID_BY_KEY[collectionKey] || collectionKey,
         _haystack: [
           item.title,
+          item.author || '',
           item.desc,
           item.date || '',
           (item.tags || []).join(' '),
@@ -3463,8 +3705,9 @@
     });
 
     appendFeatured('grid-interview', cat.interview, 'interview', false);
+    appendFeatured('grid-sites', cat.sites, 'sites', false);
 
-    const knownKeys = new Set(['topics', '_upcoming', 'explainers', 'notebooks', '3d', 'systemDesign', 'tools', 'blog', 'concepts', 'interview', 'papers']);
+    const knownKeys = new Set(['topics', '_upcoming', 'explainers', 'notebooks', '3d', 'systemDesign', 'tools', 'blog', 'concepts', 'interview', 'sites', 'papers']);
     const extraWrap = document.getElementById('extra-sections');
     Object.keys(cat).forEach(key => {
       if (knownKeys.has(key) || !Array.isArray(cat[key]) || !cat[key].length) return;
@@ -3486,8 +3729,9 @@
       extraWrap.appendChild(sec);
     });
 
+    const ownItems = allItems.filter(it => it._section !== 'sites');
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setTxt('hero-total-label', allItems.length + ' Interactive Guides & Tools');
+    setTxt('hero-total-label', ownItems.length + ' Interactive Guides & Tools');
     setTxt('count-notebooks', (cat.notebooks || []).length);
     setTxt('count-explainers', (cat.explainers || []).length);
     setTxt('count-3d', (cat['3d'] || []).length);
@@ -3497,13 +3741,15 @@
     setTxt('count-papers', (cat.papers || []).length);
     setTxt('count-concepts', (cat.concepts || []).length);
     setTxt('count-interview', (cat.interview || []).length);
+    setTxt('count-sites', (cat.sites || []).length);
+    setTxt('sb-sites-count', (cat.sites || []).length);
     setTxt('start-explainers-meta', (cat.explainers || []).length + ' interactive guides');
     setTxt('start-paths-meta', LEARNING_PATHS.length + ' topic tracks');
 
     buildSidebarSkeleton(cat);
     const maybeInitKmap = () => {
       if (isPhoneViewport() || kmapController) return;
-      kmapController = createKnowledgeMap(allItems, cat.topics || [], {
+      kmapController = createKnowledgeMap(ownItems, cat.topics || [], {
         onTopicToggle: (topicId) => toggleTopic(topicId),
         onClearFilters: () => clearFilters()
       });
@@ -3646,7 +3892,8 @@
       blog: 0,
       concepts: 0,
       papers: 0,
-      interview: 0
+      interview: 0,
+      sites: 0
     };
     const topicCounts = {};
     const subtopicCounts = {};
@@ -3667,7 +3914,8 @@
       }
       const queryMatch = itemMatchesState(item, parsed, { ignoreTopic: true, ignoreSubtopic: true });
       if (queryMatch) {
-        allQueryCount++;
+        // Without a search, the same count as the hero: other people's sites are not ours.
+        if (hasQuery || item._section !== 'sites') allQueryCount++;
         (Array.isArray(item.topics) ? item.topics : []).forEach(tid => {
           if (Object.prototype.hasOwnProperty.call(topicCounts, tid)) {
             topicCounts[tid]++;
@@ -3727,6 +3975,15 @@
     });
 
     updateTopBarFormats(secCounts);
+    const sbSitesCnt = document.getElementById('sb-sites-count');
+    if (sbSitesCnt) sbSitesCnt.textContent = secCounts.sites || 0;
+    const sbSitesLink = document.getElementById('sb-sites-link');
+    if (sbSitesLink) {
+      const sitesEmpty = (secCounts.sites || 0) === 0;
+      sbSitesLink.classList.toggle('is-empty', sitesEmpty);
+      if (sitesEmpty) sbSitesLink.setAttribute('aria-disabled', 'true');
+      else sbSitesLink.removeAttribute('aria-disabled');
+    }
     renderSubtopicBar(activeTopicObj, subtopicCounts, activeTopicObj ? topicCounts[activeTopicObj.id] : 0, cardHits);
     renderSidebarControls(topicCounts, subtopicCounts, allQueryCount);
     updateFilterBadge();

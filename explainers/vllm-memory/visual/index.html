@@ -316,7 +316,7 @@ footer{width:100%;max-width:var(--site-max-w, none);margin:0 auto;padding:20px v
   <div class="fig">
     <div class="controls"><div class="seg" id="sc-seg"></div><button class="btn solid" id="sc-play" type="button">Play</button><label class="ctl" style="flex:1;min-width:200px">step <span class="mono" id="sc-sv"></span><input type="range" id="sc-r" min="0" max="385" value="12" style="width:100%"></label></div>
     <div id="sc-gridwrap"><p class="lbl-h" id="sc-gl"></p><canvas id="sc-grid" width="1440" height="240" aria-label="Block table"></canvas></div>
-    <div class="svgbox"><svg id="sc-svg" viewBox="0 0 760 310" role="img" aria-label="Running, waiting and pool use per step"></svg></div>
+    <div class="svgbox"><svg id="sc-svg" viewBox="0 0 760 326" role="img" aria-label="Running, waiting and pool use per step"></svg></div>
     <div class="stats" id="sc-stats"></div>
     <div class="note" id="sc-note"></div>
   </div>
@@ -474,12 +474,18 @@ const path=(pts)=>pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)
     T(svg,53,310,'K',{'text-anchor':'middle',style:'font-weight:700'});T(svg,103,310,'V',{'text-anchor':'middle',style:'font-weight:700'});
     T(svg,134,296,'layer 1',{style:'font-size:12.5px;fill:var(--muted)'});T(svg,134,42,'layer 32',{style:'font-size:12.5px;fill:var(--muted)'});
     T(svg,20,342,'32 × (K + V) × 8 heads × 128 × 2 B = 128 KiB',{style:'font-size:12.5px;font-weight:700'});
-    const o=axes(svg,{x:270,y:40,w:460,h:230,xmin:0,xmax:C.MML,ymin:0,ymax:4.5,xticks:[0,8192,16384,24576,32768],xfmt:v=>v?(v/1024)+'K':'0',yticks:[0,1,2,3,4],yfmt:v=>v+' GiB',xlabel:'tokens in the request (prompt + answer so far)',ylabel:'KV CACHE HELD BY ONE REQUEST'});
+    const ax={x:270,y:40,w:460,h:230};
+    const o=axes(svg,Object.assign({},ax,{xmin:0,xmax:C.MML,ymin:0,ymax:4.5,xticks:[0,8192,16384,24576,32768],xfmt:v=>v?(v/1024)+'K':'0',yticks:[0,1,2,3,4],yfmt:v=>v+' GiB',xlabel:'tokens in the request (prompt + answer so far)',ylabel:'KV CACHE HELD BY ONE REQUEST'}));
     S('path',{d:path([[o.X(0),o.Y(0)],[o.X(C.MML),o.Y(C.MML*kt/GiB)]]),style:'stroke:var(--g3);stroke-width:3;fill:none'},svg);
     [1000,8192,32768].forEach(t=>{S('circle',{cx:o.X(t),cy:o.Y(t*kt/GiB),r:3.5,style:'fill:var(--muted)'},svg);});
     const v=n*kt/GiB;S('line',{x1:o.X(n),x2:o.X(n),y1:o.Y(0),y2:o.Y(v),style:'stroke:var(--accent);stroke-dasharray:3 3'},svg);
-    S('circle',{cx:o.X(n),cy:o.Y(v),r:7,style:'fill:var(--accent)'},svg);
-    const lab=v<1?fmt(n*kt/MiB,0)+' MiB':fmt(v,2)+' GiB',lx=o.X(n),right=lx>540;T(svg,right?lx-10:lx+10,o.Y(v)-12,`${f0(n)} tokens → ${lab}`,{'text-anchor':right?'end':'start',style:'font-weight:800'});
+    const lab=v<1?fmt(n*kt/MiB,0)+' MiB':fmt(v,2)+' GiB';
+    const px=o.X(n),py=o.Y(v),hi=n<=16384;
+    const lx=hi?ax.x+12:ax.x+ax.w-12,ly=hi?ax.y+20:ax.y+ax.h-14,anc=hi?'start':'end';
+    const txt=`${f0(n)} tokens → ${lab}`,pw=txt.length*7.8+12,rx=anc==='end'?lx-pw+6:lx-6;
+    S('circle',{cx:px,cy:py,r:7,style:'fill:var(--accent)'},svg);
+    R(svg,rx,ly-13,pw,19,'fill:var(--surface);fill-opacity:0.94;stroke:var(--line)',{rx:4});
+    T(svg,lx,ly,txt,{'text-anchor':anc,style:'font-weight:800'});
     stats($('#kv-stats'),[{v:'4,096 B',l:'per token, per layer'},{v:'128 KiB',l:'per token, all 32 layers'},{v:'125 MiB',l:'a 1,000-token prompt'},{v:'4.00 GiB',l:'one full 32,768-token request'}]);}
   r.addEventListener('input',render);render();})();
 
@@ -596,10 +602,10 @@ const path=(pts)=>pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)
   function render(){const d=SIM[sc],L=d.log,i=+r.value,row=L[Math.min(i,L.length-1)];clear(svg);
     const steps=L.map(q=>q[0]),xmax=steps[steps.length-1],pool=sc==='sim60'?SIM.kv_blocks:d.pool;
     const ymax=sc==='sim60'?100:100;
-    const o=axes(svg,{x:56,y:30,w:680,h:220,xmin:0,xmax,ymin:0,ymax,xticks:[0,.25,.5,.75,1].map(f=>Math.round(xmax*f)),xfmt:v=>f0(v),yticks:[0,25,50,75,100],xlabel:'scheduler step',ylabel:'REQUESTS (running · waiting) AND POOL USED (%)'});
+    const o=axes(svg,{x:56,y:46,w:680,h:220,xmin:0,xmax,ymin:0,ymax,xticks:[0,.25,.5,.75,1].map(f=>Math.round(xmax*f)),xfmt:v=>f0(v),yticks:[0,25,50,75,100],xlabel:'scheduler step',ylabel:'REQUESTS (running · waiting) AND POOL USED (%)'});
     const line=(idx,col,dash,f)=>S('path',{d:path(L.map(q=>[o.X(q[0]),o.Y(f?f(q[idx]):q[idx])])),style:`stroke:${col};stroke-width:2.2;fill:none;${dash?'stroke-dasharray:5 4':''}`},svg);
     line(3,'var(--g3)');line(4,'var(--bad)');line(5,'var(--accent)',1,v=>v/pool*100);
-    S('line',{x1:o.X(row[0]),x2:o.X(row[0]),y1:30,y2:250,style:'stroke:var(--ink);stroke-width:1.5'},svg);
+    S('line',{x1:o.X(row[0]),x2:o.X(row[0]),y1:46,y2:266,style:'stroke:var(--ink);stroke-width:1.5'},svg);
     [['running','var(--g3)'],['waiting','var(--bad)'],['pool used %','var(--accent)']].forEach(([t,c],k)=>{R(svg,430+k*105,8,12,4,`fill:${c}`);T(svg,446+k*105,14,t,{style:'font-size:12.5px'});});
     $('#sc-sv').textContent=f0(row[0]);
     const st=[{v:f0(row[0]),l:'step'},{v:row[3],l:'running'},{v:row[4],l:'waiting'},{v:fmt(row[5]/pool*100,1)+'%',l:'pool used'}];

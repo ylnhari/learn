@@ -11,12 +11,130 @@
   var clip = function (segs, t) { return segs.filter(function (s) { return s[0] < t; }).map(function (s) { return [s[0], Math.min(s[1], t), s[2], s[3]]; }); };
 
   /* ---------- serving metrics ---------- */
-  def('latency', { c: [['q', 'requests ahead', 0, 5, 1, 2], ['w', 'work (ms)', 50, 400, 50, 200]], f: function (s) {
-    var wait = s.q * 80, T = 850, at = 0;
-    var rows = [['network out', 20, 'm'], ['queue', wait, 'w'], ['work', s.w, 'a'], ['network back', 20, 'm']].map(function (x) {
-      var row = tl(x[0], T, [[at, at + x[1], x[2]]]); at += x[1]; row.v = x[1] + ' ms'; return row;
-    });
-    return { rows: rows, calc: ['latency = network + queue + work + network', '= 20 + ' + wait + ' + ' + s.w + ' + 20 = ' + at + ' ms'] };
+  var plu = function (n, s) { return n + ' ' + s + (n === 1 ? '' : 's'); };
+  var rmNow = function () { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  var svEl = function (tag, attrs, parent) {
+    var e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  var mkBtn = function (cls, text) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = text;
+    return b;
+  };
+  def('latency', { c: [['q', 'requests ahead (80 ms each)', 0, 5, 1, 2], ['w', 'work (ms)', 50, 400, 50, 200]], f: function (s) {
+    var wait = s.q * 80, total = 20 + wait + s.w + 20;
+    var drawHop = function (host, state) {
+      var head = document.createElement('div'); head.className = 'cx-flow-head';
+      var leg = document.createElement('div'); leg.className = 'cx-flow-leg';
+      leg.innerHTML = '<span><i class="is-req"></i>request</span><span><i class="is-res"></i>response</span>';
+      var replay = mkBtn('cx-replay', 'Replay');
+      replay.setAttribute('aria-label', 'Replay request hop animation');
+      head.appendChild(leg); head.appendChild(replay); host.appendChild(head);
+
+      var grid = document.createElement('div'); grid.className = 'cx-hop-nodes';
+      grid.setAttribute('role', 'img');
+      grid.setAttribute('aria-label', 'Request hop path from client to queue to server and back to client');
+      var hopNodes = [
+        ['Client', '20 ms', ''],
+        ['Queue', wait + ' ms', wait ? ' is-w' : ''],
+        ['Server', s.w + ' ms', ' is-a'],
+        ['Client', '20 ms', ' is-g']
+      ];
+      grid.innerHTML = hopNodes.map(function (n) {
+        return '<div class="cx-hop-node' + n[2] + '"><b>' + n[0] + '</b><small>' + n[1] + '</small></div>';
+      }).join('');
+      host.appendChild(grid);
+
+      var track = document.createElement('div'); track.className = 'cx-flow-track-wrap is-hop'; track.setAttribute('aria-hidden', 'true');
+      var hopStops = [
+        { dc: 'var(--site-accent)', rl: 'transparent', rr: 'var(--site-accent)' },
+        { dc: wait ? 'var(--cx-w)' : 'var(--site-line)', rl: 'var(--site-accent)', rr: 'var(--site-accent)' },
+        { dc: 'var(--site-accent)', rl: 'var(--site-accent)', rr: 'var(--cx-g)' },
+        { dc: 'var(--cx-g)', rl: 'var(--cx-g)', rr: 'transparent' }
+      ];
+      var dotEls = hopStops.map(function (st, i) {
+        var col = document.createElement('div'); col.className = 'cx-track-col';
+        col.style.setProperty('--rail-l', st.rl);
+        col.style.setProperty('--rail-r', st.rr);
+        var d = document.createElement('span'); d.className = 'cx-track-dot'; d.dataset.stop = String(i);
+        d.style.setProperty('--dot-c', st.dc);
+        col.appendChild(d); track.appendChild(col);
+        return d;
+      });
+      var tok = document.createElement('span'); tok.className = 'cx-track-tok';
+      tok.setAttribute('data-flow-token', 'latency-req');
+      tok.setAttribute('data-stop', '0');
+      tok.style.setProperty('--tok-c', 'var(--site-accent)');
+      track.appendChild(tok);
+      host.appendChild(track);
+
+      var status = document.createElement('div'); status.className = 'cx-flow-status'; status.setAttribute('aria-live', 'polite');
+      status.textContent = 'Press Replay to follow one request';
+      host.appendChild(status);
+
+      var raf = 0;
+      var stopCenter = function (i) {
+        var tr = track.getBoundingClientRect();
+        var dr = dotEls[i].getBoundingClientRect();
+        if (tr.width > 0 && dr.width > 0) return dr.left + dr.width / 2 - tr.left;
+        return null;
+      };
+      var fallbackPct = [12.5, 37.5, 62.5, 87.5];
+      var setTok = function (idxA, idxB, u, col, label) {
+        var xa = stopCenter(idxA), xb = stopCenter(idxB);
+        if (xa != null && xb != null) {
+          var x = xa + (xb - xa) * u;
+          tok.style.left = x.toFixed(1) + 'px';
+          tok.setAttribute('data-x', String(Math.round(x * 10) / 10));
+        } else {
+          var pct = fallbackPct[idxA] + (fallbackPct[idxB] - fallbackPct[idxA]) * u;
+          tok.style.left = pct.toFixed(2) + '%';
+          tok.setAttribute('data-x', pct.toFixed(2) + '%');
+        }
+        tok.setAttribute('data-stop', String(u >= 0.99 ? idxB : idxA));
+        if (col) tok.style.setProperty('--tok-c', col);
+        if (label) status.textContent = label;
+      };
+      setTok(0, 0, 0, 'var(--site-accent)', null);
+      requestAnimationFrame(function () { if (!raf) setTok(0, 0, 0, 'var(--site-accent)', null); });
+      var cancel = function () { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
+      state._cleanup = cancel;
+
+      replay.onclick = function () {
+        cancel();
+        if (rmNow()) {
+          setTok(3, 3, 1, 'var(--cx-g)', 'Done · ' + total + ' ms round trip (reduced motion)');
+          return;
+        }
+        var dOut = 280, dQ = Math.max(80, wait * 2.1), dW = Math.max(180, s.w * 2.1), dBack = 280;
+        var dSum = dOut + dQ + dW + dBack;
+        var t0 = performance.now();
+        var tick = function (now) {
+          var e = now - t0;
+          if (e < dOut) {
+            setTok(0, 1, e / dOut, 'var(--site-accent)', 'Outbound · 20 ms');
+          } else if (e < dOut + dQ) {
+            setTok(1, 1, 0, 'var(--cx-w)', 'Queued · ' + wait + ' ms (' + plu(s.q, 'request') + ' ahead)');
+          } else if (e < dOut + dQ + dW) {
+            setTok(1, 2, Math.min(1, (e - dOut - dQ) / (dW * 0.45)), 'var(--site-accent)', 'Working · ' + s.w + ' ms');
+          } else if (e < dSum) {
+            setTok(2, 3, (e - dOut - dQ - dW) / dBack, 'var(--cx-g)', 'Return · 20 ms');
+          } else {
+            setTok(3, 3, 1, 'var(--cx-g)', 'Done · ' + total + ' ms round trip');
+            raf = 0;
+            return;
+          }
+          raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+      };
+    };
+    return { flow: drawHop, calc: ['network + queue + work + network', '= 20 + ' + wait + ' + ' + s.w + ' + 20 = ' + total + ' ms'] };
   } });
   var LAT = [42, 45, 47, 48, 50, 51, 52, 53, 55, 56, 58, 60, 62, 65, 70, 75, 90, 140, 420, 1300];
   def('percentile-latency', { c: [['p', 'percentile', 50, 99, 1, 95]], f: function (s) {
@@ -307,10 +425,155 @@
     var live = s.t < s.l;
     return { rows: [tl('entry', 12, [[0, s.l, 'g', 'valid'], [s.l, 12, 'm', 'expired']], s.t)], calc: [live ? 'age ' + s.t + ' < ' + s.l + ': served from cache' : 'age ' + s.t + ' ≥ ' + s.l + ': fetch again'] };
   } });
-  def('rate-limiting', { c: [['b', 'bucket size', 1, 8, 1, 4], NOW(12, 12)], play: 't', f: function (s) {
-    var req = [1, 1, 1, 1, 1, 0, 0, 0, 3, 0, 0, 1], tok = s.b, row = [];
-    req.forEach(function (n, t) { if (t) tok = Math.min(s.b, tok + 0.5); var ok = 0; while (ok < n && tok >= 1) { tok--; ok++; } if (t < s.t) row.push([ok + '/' + n, n === 0 ? 'm' : ok === n ? 'g' : 'b']); });
-    return { rows: [{ l: 'allowed / asked', c: row }], calc: ['refill 0.5 tokens per tick, cap ' + s.b, 'each request spends 1, else it is rejected'] };
+  def('rate-limiting', { c: [['b', 'bucket size', 1, 8, 1, 4], NOW(12, 9)], play: 't', restart: true, f: function (s) {
+    var req = [1, 1, 1, 1, 1, 0, 0, 0, 3, 0, 0, 1], tok = s.b;
+    var lastReq = 0, lastOk = 0, lastRej = 0, refilledAmt = 0, had = s.b;
+    req.forEach(function (n, t) {
+      if (t >= s.t) return;
+      var pre = tok;
+      if (t) tok = Math.min(s.b, tok + 0.5);
+      var gained = tok - pre;
+      var ok = 0; while (ok < n && tok >= 1) { tok--; ok++; }
+      if (t === s.t - 1) { lastReq = n; lastOk = ok; lastRej = n - ok; refilledAmt = gained; had = pre + gained; }
+    });
+    var curTok = s.t === 0 ? s.b : tok;
+    var drawBucket = function (host, state) {
+      var head = document.createElement('div'); head.className = 'cx-flow-head';
+      var leg = document.createElement('div'); leg.className = 'cx-flow-leg';
+      leg.innerHTML = '<span><i class="is-tok"></i>token</span><span><i class="is-res"></i>ok</span><span><i class="is-rej"></i>drop</span>';
+      var replay = mkBtn('cx-replay', 'Replay tick');
+      replay.setAttribute('aria-label', 'Replay token bucket flow for current tick');
+      head.appendChild(leg); head.appendChild(replay); host.appendChild(head);
+
+      var rlGrid = document.createElement('div'); rlGrid.className = 'cx-rl-grid';
+      rlGrid.setAttribute('role', 'img');
+      rlGrid.setAttribute('aria-label', 'Token bucket rate limiter flow showing incoming requests, bucket level, allowed and rejected outputs');
+      var fillPct = Math.round(Math.max(0, Math.min(1, curTok / s.b)) * 100);
+      var tokLabel = (curTok % 1 ? curTok.toFixed(1) : String(curTok)) + ' / ' + s.b;
+      var tokWord = curTok === 1 ? 'token' : 'tokens';
+      var okCls = lastOk > 0 ? ' is-g' : '';
+      var rejCls = lastRej > 0 ? ' is-b' : '';
+      rlGrid.innerHTML =
+        '<div class="cx-rl-node"><b>Requests</b><small>' + lastReq + ' asked</small></div>' +
+        '<div class="cx-rl-bucket" aria-label="Bucket level ' + tokLabel + ' ' + tokWord + '">' +
+          '<i class="cx-rl-fill" style="height:' + fillPct + '%"></i>' +
+          '<span class="cx-rl-refill">+0.5 / tick</span>' +
+          '<b>' + tokLabel + '</b>' +
+          '<small>' + tokWord + '</small>' +
+        '</div>' +
+        '<div class="cx-rl-outs">' +
+          '<div class="cx-rl-out' + okCls + '"><b>Allowed</b><small>' + lastOk + ' ok</small></div>' +
+          '<div class="cx-rl-out' + rejCls + '"><b>Rejected</b><small>' + lastRej + ' drop</small></div>' +
+        '</div>';
+      host.appendChild(rlGrid);
+
+      var outcome = lastReq === 0 ? 'idle' : (lastRej > 0 && lastOk > 0 ? 'partial' : (lastRej > 0 ? 'rej' : 'ok'));
+      var restStop = outcome === 'idle' ? 1 : 2;
+      var restCol = outcome === 'rej' ? 'var(--cx-b)' : outcome === 'partial' ? 'var(--cx-w)' : outcome === 'ok' ? 'var(--cx-g)' : 'var(--cx-w)';
+      var track = document.createElement('div'); track.className = 'cx-flow-track-wrap is-rl'; track.setAttribute('aria-hidden', 'true');
+      var rlStops = [
+        { dc: 'var(--site-accent)', rl: 'transparent', rr: 'var(--site-accent)' },
+        { dc: 'var(--cx-w)', rl: 'var(--site-accent)', rr: restCol },
+        { dc: outcome === 'rej' ? 'var(--cx-b)' : outcome === 'ok' ? 'var(--cx-g)' : outcome === 'partial' ? 'var(--cx-w)' : 'var(--site-line)', rl: restCol, rr: 'transparent' }
+      ];
+      var dotEls = rlStops.map(function (st, i) {
+        var col = document.createElement('div'); col.className = 'cx-track-col';
+        col.style.setProperty('--rail-l', st.rl);
+        col.style.setProperty('--rail-r', st.rr);
+        var d = document.createElement('span'); d.className = 'cx-track-dot'; d.dataset.stop = String(i);
+        d.style.setProperty('--dot-c', st.dc);
+        col.appendChild(d); track.appendChild(col);
+        return d;
+      });
+      var tokEl = document.createElement('span'); tokEl.className = 'cx-track-tok';
+      tokEl.setAttribute('data-flow-token', 'ratelimit-req');
+      tokEl.setAttribute('data-outcome', outcome);
+      tokEl.setAttribute('data-stop', String(restStop));
+      tokEl.style.setProperty('--tok-c', restCol);
+      track.appendChild(tokEl);
+      host.appendChild(track);
+
+      var status = document.createElement('div'); status.className = 'cx-flow-status'; status.setAttribute('aria-live', 'polite');
+      var tokTxt = (curTok % 1 ? curTok.toFixed(1) : String(curTok)) + ' ' + tokWord;
+      status.textContent = s.t === 0
+        ? 'Start · bucket full'
+        : 'Tick ' + s.t + ' · had ' + had + ', spent ' + lastOk + ', left ' + curTok;
+      host.appendChild(status);
+
+      var raf = 0;
+      var stopCenter = function (i) {
+        var tr = track.getBoundingClientRect();
+        var dr = dotEls[i].getBoundingClientRect();
+        if (tr.width > 0 && dr.width > 0) return dr.left + dr.width / 2 - tr.left;
+        return null;
+      };
+      var fallbackPct = [15.6, 50, 84.4];
+      var setTok = function (idxA, idxB, u, col, label) {
+        var xa = stopCenter(idxA), xb = stopCenter(idxB);
+        if (xa != null && xb != null) {
+          var x = xa + (xb - xa) * u;
+          tokEl.style.left = x.toFixed(1) + 'px';
+          tokEl.setAttribute('data-x', String(Math.round(x * 10) / 10));
+        } else {
+          var pct = fallbackPct[idxA] + (fallbackPct[idxB] - fallbackPct[idxA]) * u;
+          tokEl.style.left = pct.toFixed(2) + '%';
+          tokEl.setAttribute('data-x', pct.toFixed(2) + '%');
+        }
+        tokEl.setAttribute('data-stop', String(u >= 0.99 ? idxB : idxA));
+        if (col) tokEl.style.setProperty('--tok-c', col);
+        if (label) status.textContent = label;
+      };
+      setTok(restStop, restStop, 0, restCol, null);
+      requestAnimationFrame(function () { if (!raf) setTok(restStop, restStop, 0, restCol, null); });
+      var cancel = function () { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
+      state._cleanup = cancel;
+
+      var idleMsg = function () {
+        if (s.t === 0) return 'Start · ' + tokTxt + ' ready — no refill yet';
+        if (refilledAmt <= 0) return 'Tick ' + s.t + ' · bucket already full (' + tokTxt + ')';
+        var refStr = refilledAmt % 1 ? refilledAmt.toFixed(1) : String(refilledAmt);
+        return 'Refill +' + refStr + ' into bucket';
+      };
+
+      replay.onclick = function () {
+        cancel();
+        if (rmNow()) {
+          var rmTxt = lastReq === 0
+            ? (s.t === 0 ? 'Start · ' + tokTxt + ' ready (reduced motion)' : (refilledAmt <= 0 ? 'Tick ' + s.t + ' · bucket already full (reduced motion)' : 'Tick ' + s.t + ' · no arrivals · ' + tokTxt + ' left (reduced motion)'))
+            : 'Tick ' + s.t + ' · ' + lastOk + ' ok, ' + lastRej + ' drop (reduced motion)';
+          setTok(restStop, restStop, 1, restCol, rmTxt);
+          return;
+        }
+        var t0 = performance.now();
+        var durIn = 340, durOut = 340;
+        var tick = function (now) {
+          var e = now - t0;
+          if (lastReq === 0) {
+            if (e < durIn) {
+              setTok(1, 1, 0, 'var(--cx-w)', idleMsg());
+            } else {
+              var endTxt = s.t === 0
+                ? 'Start · ' + tokTxt + ' ready — no refill yet'
+                : (refilledAmt <= 0
+                  ? 'Tick ' + s.t + ' · bucket already full (' + tokTxt + ')'
+                  : 'Tick ' + s.t + ' · no arrivals · ' + tokTxt + ' left');
+              setTok(1, 1, 1, 'var(--cx-w)', endTxt);
+              raf = 0; return;
+            }
+          } else if (e < durIn) {
+            setTok(0, 1, e / durIn, 'var(--site-accent)', 'Tick ' + s.t + ' · ' + lastReq + ' arriving');
+          } else if (e < durIn + durOut) {
+            setTok(1, 2, (e - durIn) / durOut, restCol, lastRej > 0 ? (lastOk > 0 ? 'Bucket spent · excess rejected' : 'Under 1 token · rejected') : (lastOk === 1 ? '1 token spent · allowed' : lastOk + ' tokens spent · allowed'));
+          } else {
+            setTok(2, 2, 1, restCol, 'Tick ' + s.t + ' · ' + lastOk + ' allowed, ' + lastRej + ' rejected · ' + tokTxt + ' left');
+            raf = 0; return;
+          }
+          raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+      };
+    };
+    return { flow: drawBucket };
   } });
   stepper('circuit-breaker', [['closed', 'g', 'calls pass; failures 0'], ['closed', 'g', 'calls pass; failures 3 of 3'], ['open', 'b', 'calls fail instantly; wait 30 s'], ['half-open', 'w', 'one probe call'], ['closed', 'g', 'probe succeeded: traffic resumes']].map(function (x) {
     return { rows: [{ l: 'caller', c: [['request', 'a']] }, { l: 'breaker', c: [[x[0], x[1]]] }, { l: 'dependency', c: [[x[0] === 'open' ? 'not called' : 'called', 'm']] }], calc: [x[2]] };

@@ -1200,21 +1200,265 @@ class DsLayoutRulesTests(unittest.TestCase):
                 "<link rel='stylesheet' href='assets/site.css'></head>"
                 "<body><main>"
                 "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
-                "<section id='kmap-section'><div id='kmap-viewport' style='height:400px;'>"
-                "<button id='kmap-mode-3d'>3D</button><button id='kmap-mode-2d'>2D</button>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='position:relative;height:400px;overflow:hidden;' "
+                "data-kmap-mode='3d' data-kmap-fit-ratio3='1.0' data-kmap-scale-ratio2='1.0' data-kmap-aspect-ratio='1.0'>"
+                "<canvas id='kmap-canvas' width='947' height='400' style='position:absolute;inset:0;width:100%;height:100%;'></canvas>"
+                "<button id='kmap-mode-3d' style='position:relative;z-index:1;'>3D</button>"
+                "<button id='kmap-mode-2d' style='position:relative;z-index:1;'>2D</button>"
                 "</div></section>"
                 "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
                 "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
                 "<script>"
-                "window.__kmapMetrics={mode:'3d',fillW:0.78,fillH:0.76,clippedNodes:0,clippedPills:0};"
-                "document.getElementById('kmap-mode-2d').onclick=()=>{window.__kmapMetrics={mode:'2d',fillW:0.82,fillH:0.78,clippedNodes:0,clippedPills:0};};"
-                "document.getElementById('kmap-mode-3d').onclick=()=>{window.__kmapMetrics={mode:'3d',fillW:0.78,fillH:0.76,clippedNodes:0,clippedPills:0};};"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
+                "const setM=(m,fw,fh,sxScale,syScale)=>{"
+                "const w=Math.round(vp.getBoundingClientRect().width);"
+                "const h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const cx=w/2,cy=h/2;"
+                "const pts=[[-1.5,-0.5],[1.5,-0.5],[-1.5,0.5],[1.5,0.5]].map(([ux,uy])=>({ux,uy,sx:cx+ux*sxScale,sy:cy+uy*syScale,sr:6}));"
+                "const minX=Math.min(...pts.map(p=>p.sx-p.sr)),maxX=Math.max(...pts.map(p=>p.sx+p.sr));"
+                "const minY=Math.min(...pts.map(p=>p.sy-p.sr)),maxY=Math.max(...pts.map(p=>p.sy+p.sr));"
+                "const r3=1.0,r2=1.0;"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:fw,fillH:fh,fitRatio3:r3,scaleRatio2:r2,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX,maxX,minY,maxY},points:pts};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFillW=String(fw);vp.dataset.kmapFillH=String(fh);vp.dataset.kmapClipped='0';"
+                "vp.dataset.kmapFitRatio3=String(r3);vp.dataset.kmapScaleRatio2=String(r2);vp.dataset.kmapAspectRatio='1.0';"
+                "};"
+                "setM('3d',0.78,0.76,220,220);"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d',0.82,0.78,240,240);"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d',0.78,0.76,220,220);"
                 "</script>"
                 "</main></body></html>\n",
                 encoding="utf-8",
             )
             good = run_checker(root, "--pages", "r27_good.html", "--widths", "1440")
             self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
+
+    def test_r27_missing_rendered_points_fails_not_skips(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            (root / "r27_missing.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R27 missing</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='position:relative;height:400px;overflow:hidden;'>"
+                "<canvas id='kmap-canvas' width='947' height='400' style='position:absolute;inset:0;width:100%;height:100%;'></canvas>"
+                "<button id='kmap-mode-3d' style='position:relative;z-index:1;'>3D</button>"
+                "<button id='kmap-mode-2d' style='position:relative;z-index:1;'>2D</button>"
+                "</div></section>"
+                "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
+                "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
+                "</main></body></html>\n",
+                encoding="utf-8",
+            )
+            res = run_checker(root, "--pages", "r27_missing.html", "--widths", "1440")
+            self.assertEqual(res.returncode, 1, res.stdout + "\n" + res.stderr)
+            self.assertIn("missing rendered node positions", res.stderr)
+
+    def test_r27_stretched_rendered_map_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            base_head = (
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R27 stretched</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='position:relative;height:400px;overflow:hidden;'>"
+                "<canvas id='kmap-canvas' width='947' height='400' style='position:absolute;inset:0;width:100%;height:100%;'></canvas>"
+                "<button id='kmap-mode-3d' style='position:relative;z-index:1;'>3D</button>"
+                "<button id='kmap-mode-2d' style='position:relative;z-index:1;'>2D</button>"
+                "</div></section>"
+                "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
+                "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
+            )
+            base_tail = "</main></body></html>\n"
+
+            # Actual rendered node positions stretched 1.6x horizontally while self-reported ratios spoof 1.0.
+            (root / "r27_stretch_pts.html").write_text(
+                base_head
+                + "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
+                "const setM=(m)=>{"
+                "const w=Math.round(vp.getBoundingClientRect().width);"
+                "const h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const cx=w/2,cy=h/2;"
+                "const pts=[[-1.2,-0.6],[1.2,-0.6],[-1.2,0.6],[1.2,0.6]].map(([ux,uy])=>({ux,uy,sx:cx+ux*320,sy:cy+uy*200,sr:6}));"
+                "const minX=Math.min(...pts.map(p=>p.sx-p.sr)),maxX=Math.max(...pts.map(p=>p.sx+p.sr));"
+                "const minY=Math.min(...pts.map(p=>p.sy-p.sr)),maxY=Math.max(...pts.map(p=>p.sy+p.sr));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.82,fillH:0.65,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX,maxX,minY,maxY},points:pts};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFillW='0.82';vp.dataset.kmapFillH='0.65';vp.dataset.kmapClipped='0';"
+                "vp.dataset.kmapFitRatio3='1.0';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio='1.0';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad_pts = run_checker(root, "--pages", "r27_stretch_pts.html", "--widths", "1440")
+            self.assertEqual(bad_pts.returncode, 1, bad_pts.stdout + "\n" + bad_pts.stderr)
+            self.assertIn("drawn stretched", bad_pts.stderr)
+
+            # Canvas element itself stretched 1.6x horizontally via CSS while points and ratios spoof 1.0.
+            (root / "r27_stretch_canvas.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R27 canvas stretch</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='position:relative;height:400px;overflow:hidden;'>"
+                "<canvas id='kmap-canvas' width='947' height='400' style='position:absolute;left:0;top:0;width:160%;height:100%;'></canvas>"
+                "<button id='kmap-mode-3d'>3D</button><button id='kmap-mode-2d'>2D</button>"
+                "</div></section>"
+                "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
+                "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
+                "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
+                "const setM=(m)=>{"
+                "const w=Math.round(vp.getBoundingClientRect().width);"
+                "const h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const cx=w/2,cy=h/2;"
+                "const pts=[[-1.5,-0.5],[1.5,-0.5],[-1.5,0.5],[1.5,0.5]].map(([ux,uy])=>({ux,uy,sx:cx+ux*220,sy:cy+uy*220,sr:6}));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.78,fillH:0.76,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,points:pts};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFillW='0.78';vp.dataset.kmapFillH='0.76';vp.dataset.kmapClipped='0';"
+                "vp.dataset.kmapFitRatio3='1.0';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio='1.0';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad_cv = run_checker(root, "--pages", "r27_stretch_canvas.html", "--widths", "1440")
+            self.assertEqual(bad_cv.returncode, 1, bad_cv.stdout + "\n" + bad_cv.stderr)
+            self.assertIn("canvas stretched", bad_cv.stderr)
+
+    def test_r27_rejects_stretched_ratios_empty_sides_and_node_bounds_clipping(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            base_head = (
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R27 ratio</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><main>"
+                "<div id='hero-atlas' style='display:grid;grid-template-columns:4fr 1fr;gap:16px;width:1200px;'>"
+                "<section id='kmap-section'><div id='kmap-viewport' style='position:relative;height:400px;overflow:hidden;'>"
+                "<canvas id='kmap-canvas' width='947' height='400' style='position:absolute;inset:0;width:100%;height:100%;'></canvas>"
+                "<button id='kmap-mode-3d' style='position:relative;z-index:1;'>3D</button>"
+                "<button id='kmap-mode-2d' style='position:relative;z-index:1;'>2D</button>"
+                "</div></section>"
+                "<div class='start-here-grid' style='display:grid;grid-template-columns:1fr;gap:8px;'>"
+                "<a>1</a><a>2</a><a>3</a><a>4</a></div></div>"
+            )
+            base_tail = "</main></body></html>\n"
+
+            # 3D stretched beyond 1.25
+            (root / "r27_stretch3d.html").write_text(
+                base_head
+                + "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
+                "const setM=(m)=>{"
+                "const w=Math.round(vp.getBoundingClientRect().width),h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const pts=[[-1.5,-0.5],[1.5,-0.5],[-1.5,0.5],[1.5,0.5]].map(([ux,uy])=>({ux,uy,sx:w/2+ux*220,sy:h/2+uy*220,sr:6}));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.78,fillH:0.76,fitRatio3:1.42,scaleRatio2:1.0,aspectRatio:m==='2d'?1.0:1.42,clippedNodes:0,clippedPills:0,points:pts};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.42';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio=m==='2d'?'1.0':'1.42';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad3 = run_checker(root, "--pages", "r27_stretch3d.html", "--widths", "1440")
+            self.assertEqual(bad3.returncode, 1, bad3.stdout + "\n" + bad3.stderr)
+            self.assertIn("fitX/fitY", bad3.stderr)
+
+            # 2D stretched beyond 1.25
+            (root / "r27_stretch2d.html").write_text(
+                base_head
+                + "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
+                "const setM=(m)=>{"
+                "const w=Math.round(vp.getBoundingClientRect().width),h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const pts=[[-1.5,-0.5],[1.5,-0.5],[-1.5,0.5],[1.5,0.5]].map(([ux,uy])=>({ux,uy,sx:w/2+ux*220,sy:h/2+uy*220,sr:6}));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.78,fillH:0.76,fitRatio3:1.05,scaleRatio2:1.38,aspectRatio:m==='2d'?1.38:1.05,clippedNodes:0,clippedPills:0,points:pts};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.05';vp.dataset.kmapScaleRatio2='1.38';vp.dataset.kmapAspectRatio=m==='2d'?'1.38':'1.05';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad2 = run_checker(root, "--pages", "r27_stretch2d.html", "--widths", "1440")
+            self.assertEqual(bad2.returncode, 1, bad2.stdout + "\n" + bad2.stderr)
+            self.assertIn("scale2X/scale2Y", bad2.stderr)
+
+            # Large empty sides measured from real rendered points (even if fillW spoofs 0.80)
+            (root / "r27_empty_sides.html").write_text(
+                base_head
+                + "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
+                "const setM=(m)=>{"
+                "const w=Math.round(vp.getBoundingClientRect().width),h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const pts=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([ux,uy])=>({ux,uy,sx:w/2+ux*120,sy:h/2+uy*120,sr:6}));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.80,fillH:0.76,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX:320,maxX:630,minY:60,maxY:360},points:pts};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.0';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio='1.0';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad_sides = run_checker(root, "--pages", "r27_empty_sides.html", "--widths", "1440")
+            self.assertEqual(bad_sides.returncode, 1, bad_sides.stdout + "\n" + bad_sides.stderr)
+            self.assertIn("under-fills panel", bad_sides.stderr)
+
+            # Node clipped outside bounds measured from real rendered points (even if clippedNodes spoofs 0)
+            (root / "r27_clipped_bounds.html").write_text(
+                base_head
+                + "<script>"
+                "const vp=document.getElementById('kmap-viewport');"
+                "const cv=document.getElementById('kmap-canvas');"
+                "const setM=(m)=>{"
+                "const w=Math.round(vp.getBoundingClientRect().width),h=Math.round(vp.getBoundingClientRect().height);"
+                "cv.width=w;cv.height=h;"
+                "const pts=[[-1.5,-0.5],[1.5,-0.5],[-1.5,0.5],[1.5,0.5]].map(([ux,uy],i)=>({ux,uy,sx:i===0?-12:w/2+ux*220,sy:h/2+uy*220,sr:6}));"
+                "window.__kmapMetrics={mode:m,width:w,height:h,usableH:h,fillW:0.78,fillH:0.76,fitRatio3:1.0,scaleRatio2:1.0,aspectRatio:1.0,clippedNodes:0,clippedPills:0,nodeBounds:{minX:-12,maxX:800,minY:60,maxY:360},points:pts};"
+                "vp.dataset.kmapMode=m;vp.dataset.kmapFitRatio3='1.0';vp.dataset.kmapScaleRatio2='1.0';vp.dataset.kmapAspectRatio='1.0';"
+                "};"
+                "setM('3d');"
+                "document.getElementById('kmap-mode-2d').onclick=()=>setM('2d');"
+                "document.getElementById('kmap-mode-3d').onclick=()=>setM('3d');"
+                "</script>"
+                + base_tail,
+                encoding="utf-8",
+            )
+            bad_clip = run_checker(root, "--pages", "r27_clipped_bounds.html", "--widths", "1440")
+            self.assertEqual(bad_clip.returncode, 1, bad_clip.stdout + "\n" + bad_clip.stderr)
+            self.assertIn("clips content", bad_clip.stderr)
 
     def test_r28_rail_collapse_control_and_widening_fails_and_good_passes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1234,28 +1478,363 @@ class DsLayoutRulesTests(unittest.TestCase):
             self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
             self.assertIn("r28_bad.html|R28|", bad.stderr)
 
-            (root / "r28_good.html").write_text(
+            (root / "r28_topbar_bad.html").write_text(
                 "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
-                "<title>R28 good</title><link rel='icon' href='data:,'>"
+                "<title>R28 topbar bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'></head>"
+                "<body><header class='site-bar'><button type='button' class='site-rail-toggle' "
+                "aria-controls='r28-tb-rail' aria-expanded='true'>Hide</button></header>"
+                "<div class='wrap' style='display:grid;grid-template-columns:208px 1fr;gap:24px;'>"
+                "<nav id='r28-tb-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-tb-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main>Content</main>"
+                "</div></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_tb = run_checker(root, "--pages", "r28_topbar_bad.html", "--widths", "1440")
+            self.assertEqual(bad_tb.returncode, 1, bad_tb.stdout + "\n" + bad_tb.stderr)
+            self.assertIn("r28_topbar_bad.html|R28|button.site-rail-toggle", bad_tb.stderr)
+
+            (root / "r28_no_fab_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 no fab bad</title><link rel='icon' href='data:,'>"
                 "<link rel='stylesheet' href='assets/site.css'>"
                 "<style>"
                 ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
                 "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;}"
                 "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
                 "</style></head>"
-                "<body><header class='site-bar'><button type='button' class='site-rail-toggle' "
-                "aria-controls='r28-rail' aria-expanded='true'>Hide</button></header>"
+                "<body><div class='wrap'>"
+                "<nav id='r28-nf-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-nf-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main>Content without floating button after collapse</main>"
+                "</div><script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "btn.onclick=()=>{btn.setAttribute('aria-expanded','false');"
+                "document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "try{localStorage.setItem('learn-rail-collapsed','1');}catch(_){}};"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_nf = run_checker(root, "--pages", "r28_no_fab_bad.html", "--widths", "1440")
+            self.assertEqual(bad_nf.returncode, 1, bad_nf.stdout + "\n" + bad_nf.stderr)
+            self.assertIn("r28_no_fab_bad.html|R28|.site-rail-fab", bad_nf.stderr)
+
+            (root / "r28_overlap_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 overlap bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:0;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-ov-rail' aria-label='Open menu' aria-expanded='true'></button>"
                 "<div class='wrap'>"
-                "<nav id='r28-rail' class='rail' style='min-height:200px;background:#eee;'>Links</nav>"
-                "<main>Main content widens when collapsed</main>"
+                "<nav id='r28-ov-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-ov-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Overlapped text right under the floating button</p></main>"
                 "</div>"
                 "<script>"
-                "const btn=document.querySelector('.site-rail-toggle');"
-                "let c=false;"
-                "btn.onclick=()=>{c=!c;btn.setAttribute('aria-expanded',String(!c));"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_ov = run_checker(root, "--pages", "r28_overlap_bad.html", "--widths", "1440")
+            self.assertEqual(bad_ov.returncode, 1, bad_ov.stdout + "\n" + bad_ov.stderr)
+            self.assertIn("r28_overlap_bad.html|R28|.site-rail-fab", bad_ov.stderr)
+            self.assertIn("overlaps", bad_ov.stderr)
+
+            (root / "r28_svg_overlap_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 svg overlap bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:0;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-svg-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-svg-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-svg-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><canvas width='200' height='80' style='display:block;width:200px;height:80px;'></canvas></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_svg_ov = run_checker(root, "--pages", "r28_svg_overlap_bad.html", "--widths", "1440")
+            self.assertEqual(bad_svg_ov.returncode, 1, bad_svg_ov.stdout + "\n" + bad_svg_ov.stderr)
+            self.assertIn("r28_svg_overlap_bad.html|R28|.site-rail-fab", bad_svg_ov.stderr)
+            self.assertIn("fig:canvas", bad_svg_ov.stderr)
+
+            (root / "r28_scroll_overlap_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 scroll overlap bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-sc-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap' style='min-height:1100px;'>"
+                "<nav id='r28-sc-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-sc-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Top content stays clear</p></main>"
+                "</div>"
+                "<section style='height:900px;padding:16px 0;'><p id='low-hit' style='margin:0;'>Lower section overlaps scrolled button</p></section>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_sc_ov = run_checker(root, "--pages", "r28_scroll_overlap_bad.html", "--widths", "1440")
+            self.assertEqual(bad_sc_ov.returncode, 1, bad_sc_ov.stdout + "\n" + bad_sc_ov.stderr)
+            self.assertIn("r28_scroll_overlap_bad.html|R28|.site-rail-fab", bad_sc_ov.stderr)
+            self.assertIn("p#low-hit", bad_sc_ov.stderr)
+
+            (root / "r28_dom_order_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 dom order bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<div class='wrap'>"
+                "<nav id='r28-do-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-do-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Main content precedes button</p></main>"
+                "</div>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-do-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_do = run_checker(root, "--pages", "r28_dom_order_bad.html", "--widths", "1440")
+            self.assertEqual(bad_do.returncode, 1, bad_do.stdout + "\n" + bad_do.stderr)
+            self.assertIn("DOM order", bad_do.stderr)
+
+            (root / "r28_collapse_aria_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 collapse aria bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-ca-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-ca-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-ca-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Collapse button aria stays true</p></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_ca = run_checker(root, "--pages", "r28_collapse_aria_bad.html", "--widths", "1440")
+            self.assertEqual(bad_ca.returncode, 1, bad_ca.stdout + "\n" + bad_ca.stderr)
+            self.assertIn("collapse button after collapse", bad_ca.stderr)
+
+            (root / "r28_label_mismatch_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 label mismatch bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-lm-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-lm-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Filters</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-lm-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Label mismatch with panel title</p></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_lm = run_checker(root, "--pages", "r28_label_mismatch_bad.html", "--widths", "1440")
+            self.assertEqual(bad_lm.returncode, 1, bad_lm.stdout + "\n" + bad_lm.stderr)
+            self.assertIn("does not match panel title", bad_lm.stderr)
+
+            (root / "r28_no_reopen_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 no reopen bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-nr-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-nr-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-nr-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Main content widens cleanly</p></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "btn.onclick=()=>{btn.setAttribute('aria-expanded','false');fab.setAttribute('aria-expanded','false');"
                 "document.documentElement.setAttribute('data-rail-collapsed','true');"
-                "if(!c)document.documentElement.removeAttribute('data-rail-collapsed');"
-                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}};"
+                "try{localStorage.setItem('learn-rail-collapsed','1');}catch(_){}};"
+                "fab.onclick=()=>{};"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_nr = run_checker(root, "--pages", "r28_no_reopen_bad.html", "--widths", "1440")
+            self.assertEqual(bad_nr.returncode, 1, bad_nr.stdout + "\n" + bad_nr.stderr)
+            self.assertIn("r28_no_reopen_bad.html|R28|.site-rail-fab", bad_nr.stderr)
+            self.assertIn("did not reopen", bad_nr.stderr)
+
+            (root / "r28_no_widen_bad.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 no widen bad</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .wrap > main{grid-column:2;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-nw-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-nw-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-nw-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Content does not widen</p></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
+                "</script></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_nw = run_checker(root, "--pages", "r28_no_widen_bad.html", "--widths", "1440")
+            self.assertEqual(bad_nw.returncode, 1, bad_nw.stdout + "\n" + bad_nw.stderr)
+            self.assertIn("r28_no_widen_bad.html|R28|", bad_nw.stderr)
+            self.assertIn("did not widen", bad_nw.stderr)
+
+            (root / "r28_good.html").write_text(
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R28 good</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<style>"
+                ".wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:24px;}"
+                ".site-rail-fab{display:none;position:fixed;left:10px;top:16px;width:36px;height:36px;}"
+                "html[data-rail-collapsed='true'] .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-left:56px;}"
+                "html[data-rail-collapsed='true'] .wrap > nav.rail{display:none;}"
+                "html[data-rail-collapsed='true'] .site-rail-fab{display:inline-flex;}"
+                "</style></head>"
+                "<body><header class='site-bar'></header>"
+                "<button type='button' class='site-rail-fab' aria-controls='r28-rail' aria-label='Open menu' aria-expanded='true'></button>"
+                "<div class='wrap'>"
+                "<nav id='r28-rail' class='rail' style='min-height:200px;background:#eee;'>"
+                "<span class='site-rail-panel-title'>Menu</span>"
+                "<button type='button' class='site-rail-collapse-btn' aria-controls='r28-rail' aria-expanded='true'>X</button>"
+                "Links</nav>"
+                "<main style='padding-top:16px;'><p style='margin:0;'>Main content widens cleanly without overlapping the floating button</p></main>"
+                "</div>"
+                "<script>"
+                "const btn=document.querySelector('.site-rail-collapse-btn');"
+                "const fab=document.querySelector('.site-rail-fab');"
+                "function setC(c){btn.setAttribute('aria-expanded',String(!c));fab.setAttribute('aria-expanded',String(!c));"
+                "if(c)document.documentElement.setAttribute('data-rail-collapsed','true');"
+                "else document.documentElement.removeAttribute('data-rail-collapsed');"
+                "try{localStorage.setItem('learn-rail-collapsed',c?'1':'0');}catch(_){}}"
+                "btn.onclick=()=>setC(true);fab.onclick=()=>setC(false);"
                 "</script></body></html>\n",
                 encoding="utf-8",
             )
@@ -1589,6 +2168,97 @@ class DsLayoutRulesTests(unittest.TestCase):
             bad = run_checker(root, "--pages", "r9_eyebrow_wrapped_bad.html", "--widths", "1440")
             self.assertEqual(bad.returncode, 1, bad.stdout + "\n" + bad.stderr)
             self.assertIn("r9_eyebrow_wrapped_bad.html|R9|p#wrapped-eyebrow", bad.stderr)
+
+    def test_r29_hero_balance_and_case_card_placement(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write_ds_root(root)
+            head = (
+                "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                "<title>R29</title><link rel='icon' href='data:,'>"
+                "<link rel='stylesheet' href='assets/site.css'>"
+                "<link rel='stylesheet' href='system-design/assets/ds.css'></head>"
+            )
+            dek = (
+                "This introductory sentence describes the system design problem cleanly "
+                "and spans the full left column width next to the glance strip without "
+                "leaving an empty cap."
+            )
+            (root / "r29_short_diag.html").write_text(
+                f"{head}<body><main><header class='hero'>"
+                "<div class='sd-hero-cols' style='display:grid;grid-template-columns:1.12fr 1fr;gap:32px;align-items:start;'>"
+                "<div class='sd-hero-main' style='display:grid;gap:12px;align-content:start;'>"
+                "<h1 style='margin:0;font:800 44px/1.05 sans-serif;'>Balanced hero heading across two lines</h1>"
+                f"<p class='dek' style='margin:0;font:16px/1.5 sans-serif;'>{dek}</p>"
+                "<div class='meta' style='display:flex;gap:8px;'><span style='border:1px solid #ccc;padding:4px 10px;'>12 sections</span></div>"
+                "</div>"
+                "<div class='sd-hero-side'><div class='sd-glance' style='height:80px;border:1px solid #ccc;padding:12px;'>"
+                "<div class='sd-glance-strip'><b>Client</b></div></div></div>"
+                "</div></header></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_diag = run_checker(root, "--pages", "r29_short_diag.html", "--widths", "1280,1440")
+            self.assertEqual(bad_diag.returncode, 1, bad_diag.stdout + "\n" + bad_diag.stderr)
+            self.assertIn("r29_short_diag.html|R29|div.sd-hero-cols", bad_diag.stderr)
+
+            (root / "r29_short_text.html").write_text(
+                f"{head}<body><main><header class='hero'>"
+                "<div class='sd-hero-cols' style='display:grid;grid-template-columns:1.12fr 1fr;gap:32px;align-items:stretch;'>"
+                "<div class='sd-hero-main' style='display:grid;gap:12px;align-content:start;'>"
+                "<h1 style='margin:0;font:800 32px/1.1 sans-serif;'>Short</h1>"
+                "</div>"
+                "<div class='sd-hero-side'><div class='sd-glance' style='height:260px;border:1px solid #ccc;padding:12px;'>"
+                "<div class='sd-glance-strip'><b>Client</b></div></div></div>"
+                "</div></header></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_text = run_checker(root, "--pages", "r29_short_text.html", "--widths", "1280,1440")
+            self.assertEqual(bad_text.returncode, 1, bad_text.stdout + "\n" + bad_text.stderr)
+            self.assertIn("r29_short_text.html|R29|div.sd-hero-cols", bad_text.stderr)
+
+            (root / "r29_case_in_col.html").write_text(
+                f"{head}<body><main><header class='hero'>"
+                "<div class='sd-hero-cols' style='display:grid;grid-template-columns:1.12fr 1fr;gap:32px;align-items:stretch;'>"
+                "<div class='sd-hero-main' style='display:grid;gap:12px;align-content:start;'>"
+                "<h1 style='margin:0;font:800 44px/1.05 sans-serif;'>Hero heading</h1>"
+                f"<p class='dek' style='margin:0;font:16px/1.5 sans-serif;'>{dek}</p>"
+                "</div>"
+                "<div class='sd-hero-side' style='display:flex;flex-direction:column;gap:12px;'>"
+                "<div class='sd-glance' style='border:1px solid #ccc;padding:12px;'><b>Client</b></div>"
+                "<div class='case-card' style='border:1px solid #ccc;padding:12px;'>Scenario</div>"
+                "</div></div></header></main></body></html>\n",
+                encoding="utf-8",
+            )
+            bad_case = run_checker(root, "--pages", "r29_case_in_col.html", "--widths", "1280,1440")
+            self.assertEqual(bad_case.returncode, 1, bad_case.stdout + "\n" + bad_case.stderr)
+            self.assertIn("r29_case_in_col.html|R29|div.case-card", bad_case.stderr)
+
+            (root / "r29_good.html").write_text(
+                f"{head}<body><main><header class='hero'>"
+                "<div class='sd-hero-cols' style='display:grid;grid-template-columns:1.12fr 1fr;gap:32px;align-items:stretch;'>"
+                "<div class='sd-hero-main' style='display:grid;gap:12px;align-content:start;'>"
+                "<h1 style='margin:0;font:800 44px/1.05 sans-serif;'>Balanced hero heading across two lines</h1>"
+                f"<p class='dek' style='margin:0;font:16px/1.5 sans-serif;'>{dek}</p>"
+                "<div class='meta' style='display:flex;flex-wrap:wrap;gap:8px;'>"
+                "<span style='border:1px solid #ccc;padding:4px 10px;'>12 sections</span>"
+                "<span style='border:1px solid #ccc;padding:4px 10px;'>Hard · 45 min</span>"
+                "</div></div>"
+                "<div class='sd-hero-side' style='display:flex;flex-direction:column;'>"
+                "<div class='sd-glance' style='flex:1 1 auto;display:flex;flex-direction:column;border:1px solid #ccc;padding:12px;'>"
+                "<div class='sd-glance-strip' style='flex:1 1 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:8px;'>"
+                "<div class='sd-glance-node'><b>Client</b><span>req</span></div>"
+                "<div class='sd-glance-node'><b>API</b><span>route</span></div>"
+                "<div class='sd-glance-node'><b>Store</b><span>data</span></div>"
+                "</div>"
+                "<p class='sd-glance-cap' style='margin:8px 0 0;'>Balanced caption.</p>"
+                "</div></div></div>"
+                "<div class='case-card' style='margin-top:20px;border:1px solid #ccc;padding:14px;'>"
+                "<p class='case-desc' style='margin:0;'>Full-width running scenario below the hero columns.</p>"
+                "</div></header></main></body></html>\n",
+                encoding="utf-8",
+            )
+            good = run_checker(root, "--pages", "r29_good.html", "--widths", "1280,1440")
+            self.assertEqual(good.returncode, 0, good.stdout + "\n" + good.stderr)
 
 
 if __name__ == "__main__":

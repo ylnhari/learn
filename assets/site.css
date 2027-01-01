@@ -16,6 +16,7 @@
   --site-measure: none;
   --site-rail-w: 208px;
   --site-rail-gap: clamp(24px, 2.5vw, 40px);
+  --site-rail-shadow: 0 10px 28px rgba(28, 26, 43, 0.10), 0 2px 6px rgba(28, 26, 43, 0.05);
   --site-fig-max-h: max(72vh, 560px);
   --site-f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --site-f-body: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -33,6 +34,7 @@
     --site-accent: #b7a3ff;
     --site-accent-soft: #2c2647;
     --site-on-accent: #1c1a2b;
+    --site-rail-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.28);
   }
 }
 
@@ -46,6 +48,7 @@
   --site-accent: #b7a3ff;
   --site-accent-soft: #2c2647;
   --site-on-accent: #1c1a2b;
+  --site-rail-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.28);
 }
 
 html {
@@ -856,46 +859,192 @@ a[data-gl-pop="short"] {
 .home .kmap-formats a { color:var(--site-muted); text-decoration:none; }
 .home .kmap-formats a:hover { color:var(--site-accent); text-decoration:underline; }
 
-/* Shared collapsible left rail / sidebar (Rule D) */
-.site-rail-toggle {
+/* Shared floating collapsible left rail / sidebar */
+.site-rail-head-row {
+  display: contents;
+}
+
+.site-rail-panel-head {
+  display: none;
+}
+
+.site-rail-collapse-btn {
   display: none;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  flex-shrink: 0;
-  height: 28px;
-  min-height: 28px;
-  padding: 0 9px;
-  border-radius: 999px;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  margin: 0;
+  padding: 0;
+  border-radius: 7px;
   border: 1px solid var(--site-line);
   background: var(--site-surface-2);
-  color: var(--site-ink);
-  font-family: var(--site-f-mono);
-  font-size: 11.5px;
-  font-weight: 600;
+  color: var(--site-muted);
+  font-family: var(--site-f-body);
+  font-size: 12px;
   line-height: 1;
   cursor: pointer;
-  white-space: nowrap;
+  box-shadow: none;
   transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
-.site-rail-toggle:hover {
+.site-rail-collapse-btn:hover {
   border-color: var(--site-accent);
   color: var(--site-accent);
+  background: var(--site-accent-soft);
 }
 
-.site-rail-toggle:focus-visible {
+.site-rail-collapse-btn:focus-visible {
   outline: 2px solid var(--site-accent);
   outline-offset: 2px;
 }
 
-.site-rail-toggle[aria-expanded="false"] {
+.site-rail-panel-title {
+  font-family: var(--site-f-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--site-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.site-rail-fab {
+  display: none;
+  position: fixed;
+  left: var(--site-rail-fab-left, calc(max(0px, (100vw - var(--site-max-w, 2400px)) / 2) + 10px));
+  top: var(--site-rail-fab-top, calc(var(--site-bar-h, 44px) + 12px));
+  z-index: 900;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--site-line);
+  background: color-mix(in srgb, var(--site-surface) 94%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--site-ink);
+  font-family: var(--site-f-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--site-rail-shadow);
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.site-rail-fab:hover {
+  border-color: var(--site-accent);
+  color: var(--site-accent);
   background: var(--site-accent-soft);
-  border-color: color-mix(in srgb, var(--site-accent) 45%, var(--site-line));
+}
+
+.site-rail-fab:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 2px;
+}
+
+html[data-rail-active="true"] [data-site-rail-target="true"] {
+  box-sizing: border-box;
+  position: sticky;
+  top: calc(var(--site-bar-h, 44px) + 14px);
+  max-height: calc(100dvh - var(--site-bar-h, 44px) - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: var(--site-surface);
+  border: 1px solid var(--site-line);
+  border-radius: 16px;
+  box-shadow: var(--site-rail-shadow);
+  padding: 10px;
+  z-index: 20;
+}
+
+html[data-rail-active="true"] #home-sidebar {
+  top: calc(var(--site-bar-h, 44px) + 12px);
+  height: calc(100dvh - var(--site-bar-h, 44px) - 24px);
+  max-height: calc(100dvh - var(--site-bar-h, 44px) - 24px);
+  margin: 12px 0 12px 12px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--site-line);
+  border-radius: 16px;
+  box-shadow: var(--site-rail-shadow);
+  background: var(--site-surface);
+}
+
+html[data-rail-active="true"] .shell > .rail {
+  top: calc(var(--site-bar-h, 44px) + 62px);
+  max-height: calc(100dvh - var(--site-bar-h, 44px) - 76px);
+  z-index: 15;
+}
+
+html[data-rail-active="true"] .vmc-layout > aside.vmc-filters-panel {
+  top: calc(var(--site-bar-h, 44px) + 16px);
+  max-height: calc(100dvh - var(--site-bar-h, 44px) - 32px);
+  padding: 12px 14px;
+}
+
+html[data-rail-active="true"] nav.rail a:hover,
+html[data-rail-active="true"] .cx-rail a:hover,
+html[data-rail-active="true"] .layout > .rail a:hover,
+html[data-rail-active="true"] .lesson-layout > .rail a:hover {
+  background: var(--site-surface-2);
+  color: var(--site-ink);
+}
+
+html[data-rail-active="true"] nav.rail a.on,
+html[data-rail-active="true"] nav.rail a[aria-current="step"],
+html[data-rail-active="true"] .cx-rail a.on,
+html[data-rail-active="true"] .layout > .rail a.on,
+html[data-rail-active="true"] .lesson-layout > .rail a.on {
+  background: var(--site-accent-soft);
   color: var(--site-accent);
 }
 
-html[data-rail-active="true"] .site-rail-toggle {
+html[data-rail-active="true"] .site-rail-head-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+}
+
+html[data-rail-active="true"] .site-rail-head-row > .sidebar-heading--toggle {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+html[data-rail-active="true"] .site-rail-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0 0 8px 4px;
+  border-bottom: 1px solid var(--site-line);
+  flex: 0 0 auto;
+}
+
+html[data-rail-active="true"] .site-rail-collapse-btn {
+  display: inline-flex;
+}
+
+html[data-rail-active="true"][data-rail-collapsed="true"] {
+  --site-rail-fab-gutter: 56px;
+}
+
+html[data-rail-active="true"][data-rail-collapsed="true"] .site-rail-fab:not([data-fab-hidden="true"]) {
   display: inline-flex;
 }
 
@@ -916,13 +1065,19 @@ html[data-rail-active="true"][data-rail-collapsed="true"] [data-site-rail-target
 html[data-rail-active="true"][data-rail-collapsed="true"] .wrap,
 html[data-rail-active="true"][data-rail-collapsed="true"] .layout,
 html[data-rail-active="true"][data-rail-collapsed="true"] .lesson-layout,
-html[data-rail-active="true"][data-rail-collapsed="true"] .shell,
+html[data-rail-active="true"][data-rail-collapsed="true"] .shell[data-site-rail-layout="true"],
 html[data-rail-active="true"][data-rail-collapsed="true"] body.public-course .shell,
 html[data-rail-active="true"][data-rail-collapsed="true"] .cx-layout,
 html[data-rail-active="true"][data-rail-collapsed="true"] .vmc-layout,
 html[data-rail-active="true"][data-rail-collapsed="true"] [data-site-rail-layout="true"] {
+  box-sizing: border-box;
   grid-template-columns: minmax(0, 1fr) !important;
   gap: 0 !important;
+}
+
+html[data-rail-active="true"][data-rail-collapsed="true"] [data-site-rail-frame="true"] {
+  box-sizing: border-box;
+  padding-left: var(--site-rail-fab-gutter, 56px) !important;
 }
 
 html[data-rail-active="true"][data-rail-collapsed="true"] .home-layout > .home-main-wrap {
@@ -981,7 +1136,19 @@ html .fig .controls > span > label.ctl select {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .site-rail-toggle {
+  .site-rail-collapse-btn,
+  .site-rail-fab {
     transition: none !important;
+  }
+}
+
+@media print {
+  .site-rail-fab,
+  .site-rail-collapse-btn,
+  .site-rail-panel-head {
+    display: none !important;
+  }
+  html[data-rail-active="true"][data-rail-collapsed="true"] [data-site-rail-frame="true"] {
+    padding-left: 0 !important;
   }
 }

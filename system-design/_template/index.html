@@ -303,17 +303,17 @@ SD.arch('#arch-svg',{viewBox:[760,400],controls:'#arch-ctl',note:'#arch-note',
          {id:'id',label:'ID allocator',x:370,y:40,kind:'worker'}],
   edges:[{from:'u',to:'lb'},{from:'lb',to:'api'},{from:'api',to:'c'},{from:'api',to:'db'},{from:'api',to:'id',dashed:true}],
   flows:[{name:'Redirect (read)',steps:[
-           {from:'u',to:'lb',note:'GET /aZ3kP9q arrives at the load balancer.'},
-           {from:'lb',to:'api',note:'Any link-service instance can serve it: the service keeps no state.'},
-           {from:'api',to:'c',note:'Look up the code in the cache first; with reads 100× writes, most hits end here.'},
-           {from:'api',to:'db',note:'On a miss, read from the key-value store and fill the cache.'},
-           {from:'api',to:'u',note:'Answer 302 with the long URL in the Location header.'}]},
+           {from:'u',to:'lb',label:'Request',note:'GET /aZ3kP9q arrives at the load balancer.'},
+           {from:'lb',to:'api',label:'Route',note:'Any link-service instance can serve it: the service keeps no state.'},
+           {from:'api',to:'c',label:'Cache lookup',note:'Look up the code in the cache first; with reads 100× writes, most hits end here.'},
+           {from:'api',to:'db',label:'DB read',note:'On a miss, read from the key-value store and fill the cache.'},
+           {from:'api',to:'u',label:'Redirect',note:'Answer 302 with the long URL in the Location header.'}]},
          {name:'Create link (write)',steps:[
-           {from:'u',to:'lb',note:'POST /v1/links with the long URL.'},
-           {from:'lb',to:'api',note:'Routed to any instance.'},
-           {from:'api',to:'id',note:'Take the next ID from this instance\'s leased block (refill from the allocator when empty).'},
-           {from:'api',to:'db',note:'Write code → URL. No collision check needed: IDs are unique.'},
-           {from:'api',to:'u',note:'201 with the short code.'}]}]});
+           {from:'u',to:'lb',label:'POST link',note:'POST /v1/links with the long URL.'},
+           {from:'lb',to:'api',label:'Route',note:'Routed to any instance.'},
+           {from:'api',to:'id',label:'Take ID',note:'Take the next ID from this instance\'s leased block (refill from the allocator when empty).'},
+           {from:'api',to:'db',label:'Write',note:'Write code → URL. No collision check needed: IDs are unique.'},
+           {from:'api',to:'u',label:'Reply',note:'201 with the short code.'}]}]});
 
 SD.finish();
 </script>

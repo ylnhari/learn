@@ -130,11 +130,20 @@
   });
 
   function syncEst() {
-    const r = estimate(estValues());
+    const v = estValues();
+    const r = estimate(v);
     q('#scale-summary').innerHTML =
       `<span class="badge t-derived">Derived</span> ${num(r.avgInv)} avg/s (${num(r.peakInv)} peak/s); ` +
       `${num(r.peakToolQps, 0)} peak tool QPS before retries; ${SD.fmt.num(r.tokensPerInc)} tokens/incident; ` +
       `${SD.fmt.bytes(r.storageBytes)} raw audit bundles.`;
+    const badge = q('#est-cap-badge');
+    if (badge) {
+      const over = r.peakToolQps > 200;
+      badge.className = `est-cap-badge ${over ? 'is-warn' : 'is-ok'}`;
+      badge.textContent = over
+        ? `Peak tool QPS: ${num(r.peakToolQps, 0)} (over the 200 threshold)`
+        : `Peak tool QPS: ${num(r.peakToolQps, 0)} (under the 200 threshold)`;
+    }
   }
 
   all('#est input').forEach(el => el.addEventListener('input', syncEst));
@@ -326,30 +335,30 @@
       {
         name: 'Flow A · Live investigation',
         steps: [
-          { from: 'alert', to: 'state', note: 'kepler-ingest latency alert triggers an idempotent investigation run with a 45 s budget.' },
-          { from: 'state', to: 'tools', note: 'Runtime executes schema-validated read-only tools (metrics, OTel traces, deploy diffs, logs).' },
-          { from: 'tools', to: 'ledger', note: 'Each tool response mints an immutable evidence_id in the W3C PROV-DM ledger.' },
-          { from: 'ledger', to: 'gate', note: 'Deterministic gate computes support rate and checks for any TELEMETRY_GAP shards.' },
-          { from: 'gate', to: 'report', note: 'Support rate = 100% and zero missing shards: emit grounded H3 report + human approval button.' }
+          { from: 'alert', to: 'state', label:'Alert',note: 'kepler-ingest latency alert triggers an idempotent investigation run with a 45 s budget.' },
+          { from: 'state', to: 'tools', label:'Query tools',note: 'Runtime executes schema-validated read-only tools (metrics, OTel traces, deploy diffs, logs).' },
+          { from: 'tools', to: 'ledger', label:'Evidence ID',note: 'Each tool response mints an immutable evidence_id in the W3C PROV-DM ledger.' },
+          { from: 'ledger', to: 'gate', label:'Gate',note: 'Deterministic gate computes support rate and checks for any TELEMETRY_GAP shards.' },
+          { from: 'gate', to: 'report', label:'Report',note: 'Support rate = 100% and zero missing shards: emit grounded H3 report + human approval button.' }
         ]
       },
       {
         name: 'Flow B · Offline replay & regression',
         steps: [
-          { from: 'report', to: 'fixtures', note: 'Save difficult or ambiguous incidents as frozen, SHA-256 pinned replay fixtures.' },
-          { from: 'fixtures', to: 'replay', note: 'Candidate prompt/model runs offline against frozen tool outputs (zero prod queries).' },
-          { from: 'replay', to: 'grader', note: 'Citation Grader verifies every claim maps to minted evidence_ids and honors gaps.' },
-          { from: 'grader', to: 'reggate', note: 'Regression Gate computes pass^k consistency across trials and blocks CI if false blame appears.' }
+          { from: 'report', to: 'fixtures', label:'Freeze',note: 'Save difficult or ambiguous incidents as frozen, SHA-256 pinned replay fixtures.' },
+          { from: 'fixtures', to: 'replay', label:'Replay',note: 'Candidate prompt/model runs offline against frozen tool outputs (zero prod queries).' },
+          { from: 'replay', to: 'grader', label:'Grade',note: 'Citation Grader verifies every claim maps to minted evidence_ids and honors gaps.' },
+          { from: 'grader', to: 'reggate', label:'Block CI',note: 'Regression Gate computes pass^k consistency across trials and blocks CI if false blame appears.' }
         ]
       },
       {
         name: 'Flow C · Missing log abstention',
         steps: [
-          { from: 'alert', to: 'state', note: 'Same 14:03 UTC spike arrives while log shard us-west-2b is unreachable.' },
-          { from: 'state', to: 'tools', note: 'scan_logs hits shard outage and returns TELEMETRY_GAP instead of silent empty rows.' },
-          { from: 'tools', to: 'ledger', note: 'Ledger records DB pool saturation (E5) alongside missing causal actor proof (E6/E7 gaps).' },
-          { from: 'ledger', to: 'gate', note: 'Support rate drops to 50% (< 100% gate) and missing_shards > 0 triggers fail-closed check.' },
-          { from: 'gate', to: 'report', note: 'Gate forces ABSTAIN & ESCALATE with partial provenance rather than guessing causality.' }
+          { from: 'alert', to: 'state', label:'Same spike',note: 'Same 14:03 UTC spike arrives while log shard us-west-2b is unreachable.' },
+          { from: 'state', to: 'tools', label:'Log gap',note: 'scan_logs hits shard outage and returns TELEMETRY_GAP instead of silent empty rows.' },
+          { from: 'tools', to: 'ledger', label:'Record gaps',note: 'Ledger records DB pool saturation (E5) alongside missing causal actor proof (E6/E7 gaps).' },
+          { from: 'ledger', to: 'gate', label:'Support 50%',note: 'Support rate drops to 50% (< 100% gate) and missing_shards > 0 triggers fail-closed check.' },
+          { from: 'gate', to: 'report', label:'Abstain',note: 'Gate forces ABSTAIN & ESCALATE with partial provenance rather than guessing causality.' }
         ]
       }
     ]
