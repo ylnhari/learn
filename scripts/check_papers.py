@@ -423,13 +423,18 @@ def check_video_page(slug: str, soup: BeautifulSoup, errors: list[str]) -> None:
             if f"{share}%" not in text:
                 errors.append(f"{rel}: error share for {label} is not in the paper: {share}%")
         same("error shares total", sum(x[1] for x in data["errors"]["parts"]), 100)
-        video_raw = path.read_text(encoding="utf-8")
-        if "75.6" in video_raw and "77.8" not in video_raw:
-            errors.append(f"{rel}: states 75.6 without noting 77.8")
-        for call in re.split(r"\b(?:step|taskStep)\(", video_raw)[1:]:
-            caption = call.split("beat(", 1)[0]
-            if "75.6%" in caption and "77.8%" not in caption:
-                errors.append(f"{rel}: caption states 75.6 without noting 77.8")
+        for problem in strategyqa_faults(path.read_text(encoding="utf-8")):
+            errors.append(f"{rel}: {problem}")
+
+
+def without_comments(script: str) -> str:
+    return "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("//"))
+
+
+def strategyqa_faults(video: str) -> list[str]:
+    """Every quoted caption giving the text's 75.6 also gives the 77.8 of the paper's table and figure."""
+    quoted = re.findall(r"'(?:[^'\\\n]|\\.)*'|\"(?:[^\"\\\n]|\\.)*\"", without_comments(video))
+    return ["caption states 75.6 without noting 77.8" for text in quoted if "75.6" in text and "77.8" not in text]
 
 
 def paper_scale(table) -> list:
@@ -450,10 +455,9 @@ def check_site_rules(errors: list[str]) -> None:
     site_js = (ROOT / "assets" / "site.js").read_text(encoding="utf-8")
     if "['papers', 'Papers']" not in site_js:
         errors.append("assets/site.js: the top chips have no Papers entry")
-    related = site_js.split("function initBlogRelatedLearning()", 1)
-    # only that function's body: up to the next function at the same indent
-    related = related[:1] + [re.split(r"\n  function ", part)[0] for part in related[1:]]
-    if len(related) < 2 or not re.search(r"if\s*\(\s*item\.path\s*===\s*['\"]papers/['\"]\s*\)\s*return\b", related[1]):
+    # only that function's own body, without comment lines: it closes at its own indent
+    body = re.search(r"\n  function initBlogRelatedLearning\(\).*?\n  \}", without_comments(site_js), re.S)
+    if not body or not re.search(r"if\s*\(\s*item\.path\s*===\s*['\"]papers/['\"]\s*\)\s*return\b", body.group(0)):
         errors.append("assets/site.js: related learning must skip the papers/ index page")
     if "_audit/" not in (ROOT / ".gitignore").read_text(encoding="utf-8").split():
         errors.append(".gitignore: _audit/ must be ignored")
