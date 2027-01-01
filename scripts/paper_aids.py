@@ -125,7 +125,7 @@ def apply_merge(syms: list[str], pair: tuple[str, str]) -> tuple[list[str], list
 def algorithm1_merges(listing: str) -> list[tuple[str, str]]:
     """Run the paper's own Algorithm 1 listing and collect the pairs it prints."""
     printed: list[tuple[str, str]] = []
-    exec(compile(listing, "algorithm1", "exec"), {"print": printed.append})  # noqa: S102 - paper's listing
+    exec(compile(listing, "algorithm1", "exec"), {"print": printed.append})  # runs the listing printed in the paper
     return printed
 
 

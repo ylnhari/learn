@@ -467,7 +467,7 @@ def check_bpe_logic(soup: BeautifulSoup, rel: str, errors: list[str]) -> None:
         return
     printed: list = []
     try:
-        exec(compile(code.get_text(), "algorithm1", "exec"), {"print": printed.append})  # noqa: S102
+        exec(compile(code.get_text(), "algorithm1", "exec"), {"print": printed.append})
     except Exception as exc:  # a broken listing is a finding, not a crash
         errors.append(f"{rel}: Algorithm 1 does not run: {exc}")
         return

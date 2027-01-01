@@ -17,8 +17,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_papers_browser import serve  # noqa: E402
-import paper_aids  # noqa: E402
+from check_papers_browser import serve
+import paper_aids
 
 PAGES = ("papers/subword-bpe/video.html", "papers/chain-of-thought/video.html")
 VIEWPORTS = ((1280, 720), (1366, 768), (1920, 1080), (390, 844), (375, 812), (812, 375),
