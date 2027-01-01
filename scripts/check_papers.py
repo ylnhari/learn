@@ -426,8 +426,9 @@ def check_video_page(slug: str, soup: BeautifulSoup, errors: list[str]) -> None:
         video_raw = path.read_text(encoding="utf-8")
         if "75.6" in video_raw and "77.8" not in video_raw:
             errors.append(f"{rel}: states 75.6 without noting 77.8")
-        for line in video_raw.splitlines():
-            if "step(" in line and "75.6" in line and "77.8" not in line:
+        for call in re.split(r"\b(?:step|taskStep)\(", video_raw)[1:]:
+            caption = call.split("beat(", 1)[0]
+            if "75.6%" in caption and "77.8%" not in caption:
                 errors.append(f"{rel}: caption states 75.6 without noting 77.8")
 
 
@@ -450,6 +451,8 @@ def check_site_rules(errors: list[str]) -> None:
     if "['papers', 'Papers']" not in site_js:
         errors.append("assets/site.js: the top chips have no Papers entry")
     related = site_js.split("function initBlogRelatedLearning()", 1)
+    # only that function's body: up to the next function at the same indent
+    related = related[:1] + [re.split(r"\n  function ", part)[0] for part in related[1:]]
     if len(related) < 2 or not re.search(r"if\s*\(\s*item\.path\s*===\s*['\"]papers/['\"]\s*\)\s*return\b", related[1]):
         errors.append("assets/site.js: related learning must skip the papers/ index page")
     if "_audit/" not in (ROOT / ".gitignore").read_text(encoding="utf-8").split():

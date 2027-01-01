@@ -262,7 +262,7 @@ CLIPPED_CARD_ART = r"""() => {
 
 def check_card_art(browser, base: str, errors: list[str]) -> None:
     """Two papers never share one picture, and each shape stays inside its box and clear of the badge."""
-    for width in (375, 1440, 2560):
+    for width in (320, 375, 640, 768, 1440, 2560):
         page = browser.new_page(viewport={"width": width, "height": 900})
         page.goto(base)
         page.wait_for_selector("#grid-papers .card-art svg", state="attached")

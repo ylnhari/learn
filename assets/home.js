@@ -302,7 +302,7 @@
 
     switch (key) {
       case 'paper-bpe':  // letter tiles, two of them merged into one piece
-        return svgEl('0 19 256 52', cls, cardBg(C.accent, h) + `
+        return svgEl('0 19 280 52', cls, cardBg(C.accent, h) + `
           ${[0, 1, 2].map(i => `<rect x="${32 + i * 30}" y="26" width="24" height="16" rx="4" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>`).join('')}
           <rect class="il-pulse" x="122" y="26" width="54" height="16" rx="4" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="2"/>
           <path d="M135 51 L149 44 L163 51" stroke="${C.accent}" stroke-width="2" fill="none"/>
@@ -312,7 +312,7 @@
         `, 'meet');
 
       case 'paper-cot':  // steps climbing to the answer
-        return svgEl('0 19 256 52', cls, cardBg(C.cyan, h) + `
+        return svgEl('0 19 280 52', cls, cardBg(C.cyan, h) + `
           ${[0, 1, 2].map(i => `<rect x="${36 + i * 50}" y="${51 - i * 9}" width="44" height="12" rx="4" fill="${C.cyan}" fill-opacity="${0.25 + i * 0.2}" stroke="${C.cyan}" stroke-width="1.6"/>`).join('')}
           <path d="M58 49 Q83 34 108 40 M108 40 Q133 25 158 31" stroke="${C.accent}" stroke-width="2" stroke-dasharray="4 3" fill="none"/>
           <circle class="il-pulse" cx="199" cy="35" r="8.5" fill="${C.g3}" fill-opacity="0.45" stroke="${C.g3}" stroke-width="2"/>
