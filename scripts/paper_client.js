@@ -11,7 +11,7 @@
   var pop = document.createElement('span');
   pop.className = 'tt-pop';
   pop.id = 'tt-pop';
-  pop.setAttribute('role', 'tooltip');
+  pop.setAttribute('role', 'note');
   pop.hidden = true;
   var openFor = null, pinned = false, hideTimer = 0;
 

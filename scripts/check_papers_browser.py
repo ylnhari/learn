@@ -231,15 +231,47 @@ def check_printed_urls(browser, base: str, errors: list[str]) -> None:
         page.close()
 
 
+# Every foreground shape inside the paper card art fits in its visible box and clears the badge.
+CLIPPED_CARD_ART = r"""() => {
+  const bad = [];
+  for (const card of document.querySelectorAll('#grid-papers .card')) {
+    const svg = card.querySelector('.card-art svg');
+    const badge = card.querySelector('.card-kind');
+    if (!svg || !badge) continue;
+    const sr = svg.getBoundingClientRect();
+    const br = badge.getBoundingClientRect();
+    const scale = svg.getScreenCTM() ? svg.getScreenCTM().a : 1;
+    const name = card.getAttribute('href');
+    for (const el of svg.querySelectorAll('rect, circle, ellipse, path, line, polygon, polyline')) {
+      const op = el.getAttribute('opacity');
+      if (op !== null && parseFloat(op) < 0.2) continue;
+      const r = el.getBoundingClientRect();
+      const pad = (parseFloat(getComputedStyle(el).strokeWidth) || 0) * scale / 2;
+      const left = r.left - pad, right = r.right + pad, top = r.top - pad, bottom = r.bottom + pad;
+      if (left < sr.left - 0.5 || right > sr.right + 0.5 || top < sr.top - 0.5 || bottom > sr.bottom + 0.5) {
+        bad.push(name + ': ' + el.tagName + ' outside svg box');
+      }
+      if (right > br.left && left < br.right && bottom > br.top && top < br.bottom) {
+        bad.push(name + ': ' + el.tagName + ' overlaps PAPER badge');
+      }
+    }
+  }
+  return bad;
+}"""
+
+
 def check_card_art(browser, base: str, errors: list[str]) -> None:
-    """Two papers never share one picture on the home page."""
-    page = browser.new_page(viewport={"width": 1440, "height": 900})
-    page.goto(base)
-    page.wait_for_selector("#grid-papers a", state="attached")
-    art = page.eval_on_selector_all("#grid-papers .card-art svg", "els => els.map(e => e.innerHTML.replace(/[0-9.]+/g, ''))")
-    if len(art) != len(set(art)):
-        errors.append("home: two paper cards carry the same picture")
-    page.close()
+    """Two papers never share one picture, and each shape stays inside its box and clear of the badge."""
+    for width in (375, 1440, 2560):
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.goto(base)
+        page.wait_for_selector("#grid-papers .card-art svg", state="attached")
+        page.locator("#grid-papers").scroll_into_view_if_needed()
+        art = page.eval_on_selector_all("#grid-papers .card-art svg", "els => els.map(e => e.innerHTML.replace(/[0-9.]+/g, ''))")
+        if len(art) != len(set(art)):
+            errors.append(f"home {width}px: two paper cards carry the same picture")
+        report(errors, f"home {width}px", page.evaluate(CLIPPED_CARD_ART), "card art outside box or behind badge")
+        page.close()
 
 
 # Anything that runs past its box on a phone shows the same edge shadow as the tables.

@@ -423,6 +423,12 @@ def check_video_page(slug: str, soup: BeautifulSoup, errors: list[str]) -> None:
             if f"{share}%" not in text:
                 errors.append(f"{rel}: error share for {label} is not in the paper: {share}%")
         same("error shares total", sum(x[1] for x in data["errors"]["parts"]), 100)
+        video_raw = path.read_text(encoding="utf-8")
+        if "75.6" in video_raw and "77.8" not in video_raw:
+            errors.append(f"{rel}: states 75.6 without noting 77.8")
+        for line in video_raw.splitlines():
+            if "step(" in line and "75.6" in line and "77.8" not in line:
+                errors.append(f"{rel}: caption states 75.6 without noting 77.8")
 
 
 def paper_scale(table) -> list:
@@ -440,8 +446,12 @@ def check_site_rules(errors: list[str]) -> None:
     heading = home.select_one("section#papers h2")
     if heading is None or not norm_text(heading.get_text())[:1].isupper():
         errors.append("index.html: the papers section needs a capitalised heading")
-    if "['papers', 'Papers']" not in (ROOT / "assets" / "site.js").read_text(encoding="utf-8"):
+    site_js = (ROOT / "assets" / "site.js").read_text(encoding="utf-8")
+    if "['papers', 'Papers']" not in site_js:
         errors.append("assets/site.js: the top chips have no Papers entry")
+    related = site_js.split("function initBlogRelatedLearning()", 1)
+    if len(related) < 2 or not re.search(r"if\s*\(\s*item\.path\s*===\s*['\"]papers/['\"]\s*\)\s*return\b", related[1]):
+        errors.append("assets/site.js: related learning must skip the papers/ index page")
     if "_audit/" not in (ROOT / ".gitignore").read_text(encoding="utf-8").split():
         errors.append(".gitignore: _audit/ must be ignored")
     if '"_audit"' not in (ROOT / "scripts" / "check_links.py").read_text(encoding="utf-8"):

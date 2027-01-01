@@ -263,8 +263,9 @@
     return 'lattice';
   }
 
-  function svgEl(viewBox, cls, inner) {
-    return `<svg class="${cls}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">${inner}</svg>`;
+  // fit: 'slice' fills the box and may crop; 'meet' keeps the whole drawing at any card width
+  function svgEl(viewBox, cls, inner, fit = 'slice') {
+    return `<svg class="${cls}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid ${fit}" fill="none" aria-hidden="true">${inner}</svg>`;
   }
 
   // Subtle backdrop dot/grid pattern + glow blob to give every header card visual depth
@@ -301,21 +302,21 @@
 
     switch (key) {
       case 'paper-bpe':  // letter tiles, two of them merged into one piece
-        return svgEl(vb, cls, cardBg(C.accent, h) + `
-          ${[0, 1, 2].map(i => `<rect x="${30 + i * 34}" y="20" width="28" height="24" rx="5" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>`).join('')}
-          <rect class="il-pulse" x="132" y="20" width="62" height="24" rx="5" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="2"/>
-          <path d="M146 62 L164 50 L182 62" stroke="${C.accent}" stroke-width="2" fill="none"/>
-          <rect x="134" y="62" width="24" height="18" rx="4" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>
-          <rect x="170" y="62" width="24" height="18" rx="4" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>
-          <rect x="200" y="20" width="28" height="24" rx="5" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>
-        `);
+        return svgEl('0 19 256 52', cls, cardBg(C.accent, h) + `
+          ${[0, 1, 2].map(i => `<rect x="${32 + i * 30}" y="26" width="24" height="16" rx="4" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>`).join('')}
+          <rect class="il-pulse" x="122" y="26" width="54" height="16" rx="4" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="2"/>
+          <path d="M135 51 L149 44 L163 51" stroke="${C.accent}" stroke-width="2" fill="none"/>
+          <rect x="124" y="51" width="22" height="13" rx="3" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>
+          <rect x="152" y="51" width="22" height="13" rx="3" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>
+          <rect x="182" y="26" width="24" height="16" rx="4" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>
+        `, 'meet');
 
       case 'paper-cot':  // steps climbing to the answer
-        return svgEl(vb, cls, cardBg(C.cyan, h) + `
-          ${[0, 1, 2].map(i => `<rect x="${36 + i * 58}" y="${64 - i * 22}" width="50" height="18" rx="5" fill="${C.cyan}" fill-opacity="${0.25 + i * 0.2}" stroke="${C.cyan}" stroke-width="1.6"/>`).join('')}
-          <path d="M61 56 Q90 30 119 46 M119 34 Q148 8 177 24" stroke="${C.accent}" stroke-width="2" stroke-dasharray="4 3" fill="none"/>
-          <circle class="il-pulse" cx="232" cy="28" r="11" fill="${C.g3}" fill-opacity="0.45" stroke="${C.g3}" stroke-width="2"/>
-        `);
+        return svgEl('0 19 256 52', cls, cardBg(C.cyan, h) + `
+          ${[0, 1, 2].map(i => `<rect x="${36 + i * 50}" y="${51 - i * 9}" width="44" height="12" rx="4" fill="${C.cyan}" fill-opacity="${0.25 + i * 0.2}" stroke="${C.cyan}" stroke-width="1.6"/>`).join('')}
+          <path d="M58 49 Q83 34 108 40 M108 40 Q133 25 158 31" stroke="${C.accent}" stroke-width="2" stroke-dasharray="4 3" fill="none"/>
+          <circle class="il-pulse" cx="199" cy="35" r="8.5" fill="${C.g3}" fill-opacity="0.45" stroke="${C.g3}" stroke-width="2"/>
+        `, 'meet');
 
       case '3d-transformer':
         return svgEl(vb, cls, cardBg(C.accent, h) + `

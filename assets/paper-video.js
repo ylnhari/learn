@@ -15,7 +15,7 @@
 (function () {
   'use strict';
 
-  var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); };
   var n = function (v) { return Math.round(v * 10) / 10; };
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
   var ease = function (t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };

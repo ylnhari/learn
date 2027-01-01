@@ -282,7 +282,7 @@ def size_tradeoff(soup: BeautifulSoup) -> str:
     types = bars([(wanted[k], v[1], "") for k, v in found.items()])
     unknown = bars([(wanted[k], v[2], "bad") for k, v in found.items()])
     return aside(
-        "<p>Table 1 as a picture: a good segmentation keeps all three small.</p>"
+        "<p>Five rows of Table 1 as a picture: a good segmentation keeps all three small.</p>"
         f'<div class="bar-groups"><div><h4>Text length (tokens)</h4>{tokens}</div>'
         f'<div><h4>Vocabulary (types)</h4>{types}</div><div><h4>Unknown in test set</h4>{unknown}</div></div>'
     )

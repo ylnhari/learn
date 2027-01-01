@@ -1234,6 +1234,7 @@
           if (!Array.isArray(arr)) return;
           arr.forEach(function (item) {
             if (!item || !item.path || !item.title) return;
+            if (item.path === 'papers/') return;
             var entry = {
               sectionKey: pair[0],
               kindLabel: item.kind === 'notebook' ? 'Notebook' : pair[1],
