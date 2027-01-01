@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video: how byte pair encoding cuts words · Learn</title>
+<meta name="description" content="A silent, scrubbable video: count pairs, merge them, split a new word.">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/paper-video.css">
+<script src="../../assets/site.js" defer></script>
+</head>
+<body class="pv-page" data-no-concept>
+<main>
+<section class="pv-player" aria-label="Video">
+  <div class="pv-head">
+    <h1>How words get cut into pieces</h1>
+    <a href="./">← Read the paper · our video, not part of it</a>
+  </div>
+  <div class="pv-stage" tabindex="0"></div>
+  <p class="pv-caption" aria-live="polite">This video needs JavaScript.</p>
+  <div class="pv-controls">
+    <button type="button" class="pv-prev" aria-label="Previous step">‹</button>
+    <button type="button" class="pv-play">Play</button>
+    <button type="button" class="pv-next" aria-label="Next step">›</button>
+    <input type="range" min="0" max="1" value="0" step="1" aria-label="Position in the video">
+    <span class="pv-time"></span>
+  </div>
+  <div class="pv-chapters" role="group" aria-label="Chapters"></div>
+</section>
+<section class="pv-transcript" aria-label="Transcript"><h2>Transcript</h2></section>
+</main>
+<script type="application/json" id="video-data">
+{
+ "dictionary": [["low", 5], ["lower", 2], ["newest", 6], ["widest", 3]],
+ "merges": 10,
+ "figure1": [["r", "</w>"], ["l", "o"], ["lo", "w"], ["e", "r</w>"]],
+ "sizes": [["whole words", 100, 1750000, 1079], ["characters", 550, 3000, 0], ["BPE pieces", 112, 63000, 0]],
+ "oov": {"German": [["dictionary copy", 36.8], ["BPE joint", 33.6]], "Russian": [["dictionary copy", 6.6], ["BPE joint", 18.3]]}
+}
+</script>
+<script src="../../assets/paper-video.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = JSON.parse(document.getElementById('video-data').textContent);
+  var EOW = '</w>';
+  var show = function (s) { return s.replace(EOW, '·'); };
+
+  /* Algorithm 1 of the paper: count neighbouring pairs, merge the most frequent, repeat. */
+  function start() {
+    return D.dictionary.map(function (d) { return { name: d[0], n: d[1], syms: d[0].split('').concat(EOW) }; });
+  }
+  function count(words) {
+    var pairs = new Map();
+    words.forEach(function (w) {
+      for (var i = 0; i < w.syms.length - 1; i++) {
+        var k = w.syms[i] + ' ' + w.syms[i + 1];
+        pairs.set(k, (pairs.get(k) || 0) + w.n);
+      }
+    });
+    return pairs;
+  }
+  function best(pairs) {
+    var key = null, top = -1;
+    pairs.forEach(function (v, k) { if (v > top) { top = v; key = k; } });  // the first pair met wins a tie
+    return { pair: key.split(' '), n: top };
+  }
+  function apply(syms, pair) {
+    var out = [];
+    for (var i = 0; i < syms.length; i++) {
+      if (syms[i] === pair[0] && syms[i + 1] === pair[1]) { out.push(pair[0] + pair[1]); i++; } else out.push(syms[i]);
+    }
+    return out;
+  }
+  var states = [start()], merges = [], counts = [];
+  for (var m = 0; m < D.merges; m++) {
+    var now = states[m], c = count(now), b = best(c);
+    counts.push(c);
+    merges.push(b);
+    states.push(now.map(function (w) { return { name: w.name, n: w.n, syms: apply(w.syms, b.pair) }; }));
+  }
+  function ranked(map, max) {
+    var rows = [];
+    map.forEach(function (v, k) { rows.push([k, v]); });
+    rows.sort(function (a, b) { return b[1] - a[1]; });
+    return rows.slice(0, max);
+  }
+  function replay(word, list) {
+    var syms = word.split('').concat(EOW), path = [];
+    list.forEach(function (pair, k) {
+      var next = apply(syms, pair);
+      if (next.length !== syms.length) { path.push({ k: k, pair: pair, after: next }); syms = next; }
+    });
+    return { path: path, end: syms };
+  }
+  var pairs = merges.map(function (mm) { return mm.pair; });
+  var name = function (p) { return show(p[0]) + ' + ' + show(p[1]); };
+  var num = function (v) { return v.toLocaleString('en-US'); };
+  var lowest = replay('lowest', pairs), lower = replay('lower', pairs), figure = replay('lower', D.figure1);
+  var LETTERS = [];  // the symbol vocabulary BPE starts from: every character, and the end of word
+  states[0].forEach(function (w) { w.syms.forEach(function (s) { if (LETTERS.indexOf(s) < 0) LETTERS.push(s); }); });
+  var FIG_WORDS = ['low', 'lowest', 'newer', 'wider'];
+
+  function actor(k, id, x, y, more) {
+    var a = { id: id, k: k, x: x, y: y };
+    for (var key in more) a[key] = more[key];
+    return a;
+  }
+  function box(id, x, y, w, h, t, tone, more) {
+    var a = actor('block', id, x, y, { w: w, h: h, t: t, tone: tone || 'plain' });
+    for (var key in more) a[key] = more[key];
+    return a;
+  }
+  function label(id, x, y, t, more) {
+    var a = actor('text', id, x, y, { t: t });
+    for (var key in more) a[key] = more[key];
+    return a;
+  }
+  function find(list, id) { return list.filter(function (a) { return a.id === id; })[0]; }
+  function rect(a) { return { x: a.x, y: a.y, w: a.w, h: a.h }; }
+
+  /* ---------- the set: three platforms that never leave the stage ----------
+     training words (the corpus), the workbench with its pair counter, and the symbol shelf.
+     Side by side on a wide screen, one above the other on a tall one. */
+  function stageSet(L, titles) {
+    var f = Math.max(15, Math.ceil(L.minText)), t = Math.max(20, L.minText + 6) + 12;
+    // a short landscape screen has no width for three abreast: two stand left, the third right
+    var compact = !L.portrait && L.w < 720;
+    var S = { f: f, t: t, portrait: L.portrait || compact };
+    if (compact) {
+      var wl = Math.round((L.w - 38) * 0.48), top = Math.round((L.h - 40) * 0.56);
+      S.A = { x: 12, y: 8, w: wl, h: top };
+      S.B = { x: 12, y: 8 + top + 12, w: wl, h: L.h - 38 - top };
+      S.C = { x: 26 + wl, y: 8, w: L.w - 38 - wl, h: L.h - 26 };
+    } else if (L.portrait) {
+      var h = L.h - 34, ha = Math.round(h * 0.33), hb = Math.round(h * 0.28);
+      S.A = { x: 8, y: 6, w: L.w - 18, h: ha };
+      S.B = { x: 8, y: 6 + ha + 12, w: L.w - 18, h: hb };
+      S.C = { x: 8, y: 6 + ha + hb + 24, w: L.w - 18, h: h - ha - hb };
+    } else {
+      var w = L.w - 52, wa = Math.round(w * 0.35), wb = Math.round(w * 0.31);
+      S.A = { x: 12, y: 8, w: wa, h: L.h - 26 };
+      S.B = { x: 12 + wa + 14, y: 8, w: wb, h: L.h - 26 };
+      S.C = { x: 12 + wa + wb + 28, y: 8, w: w - wa - wb, h: L.h - 26 };
+    }
+    var names = titles || [];
+    S.out = [['za', S.A, names[0] || 'training words'], ['zb', S.B, names[1] || 'pair counter'], ['zc', S.C, names[2] || 'symbol shelf']].map(function (z) {
+      return actor('zone', z[0], z[1].x, z[1].y, { w: z[1].w, h: z[1].h, t: z[2], tone: 'zone', size: f });
+    });
+    return S;
+  }
+
+  /* ----- platform A: the training words, one row each ----- */
+  function wordGeo(S, i) {
+    var r = S.A, rowH = (r.h - S.t - 8) / 4, lw = S.f * 5.6, cell = Math.min(62, (r.w - lw - 18) / 7), th = Math.min(46, rowH - (rowH < 30 ? 3 : 7));
+    return { y: r.y + S.t + i * rowH + (rowH - th) / 2, x: r.x + lw + 10, cell: cell, th: th, label: r.x + 9 };
+  }
+  /* Letter tiles of one word. A symbol covers letters [start, end), so merged tiles grow into each other. */
+  function symbols(S, prefix, syms, x, y, cell, h, hotPair, tone) {
+    var out = [], start = 0;
+    for (var i = 0; i < syms.length; i++) {
+      var s = syms[i], len = s === EOW ? 1 : s.replace(EOW, '').length + (s.indexOf(EOW) > 0 ? 1 : 0);
+      var hot = hotPair && ((s === hotPair[0] && syms[i + 1] === hotPair[1]) || (s === hotPair[1] && syms[i - 1] === hotPair[0]));
+      out.push(box(prefix + start, x + start * cell, y, len * cell - 5, h, show(s), hot ? 'hot' : (tone || (len > 1 ? 'new' : 'plain')), { cls: 'mono', size: S.f }));
+      start += len;
+    }
+    return out;
+  }
+  /* A letter that is no longer a tile of its own slides into the tile that swallowed it. */
+  function swallowed(list, prefix, length) {
+    var alive = list.filter(function (a) { return a.id.indexOf(prefix) === 0; }), ghosts = [], owner = null;
+    for (var p = 0; p < length; p++) {
+      var here = alive.filter(function (a) { return a.id === prefix + p; })[0];
+      if (here) owner = here;
+      else if (owner) ghosts.push({ id: prefix + p, into: owner.id });
+    }
+    return ghosts;
+  }
+  function corpus(S, syms, hotPair) {
+    var out = [];
+    syms.forEach(function (w, i) {
+      var g = wordGeo(S, i);
+      out.push(label('lbl' + i, g.label, g.y + g.th / 2 + S.f * 0.34, w.name + ' ×' + w.n, { size: S.f }));
+      var tiles = symbols(S, 's' + i + ':', w.syms, g.x, g.y, g.cell, g.th, hotPair);
+      out = out.concat(tiles, swallowed(tiles, 's' + i + ':', w.name.length + 1));
+    });
+    return out;
+  }
+  function wholeWords(S, words, prefix, counts) {
+    return words.map(function (w, i) {
+      var g = wordGeo(S, i);
+      return box(prefix + i, g.label, g.y, Math.min(S.A.w - 20, S.f * 12), g.th, counts ? w + ' ×' + counts[i] : w, 'plain', { cls: 'mono', size: S.f });
+    });
+  }
+
+  /* ----- platform C: the symbol shelf ----- */
+  function letterGeo(S, i) {
+    var r = S.C, w = (r.w - 14) / LETTERS.length, h = Math.min(30, Math.max(S.f + 7, r.h * 0.1));
+    return { x: r.x + 7 + i * w, y: r.y + S.t, w: w - 3, h: h };
+  }
+  function ruleGeo(S, k) {
+    var r = S.C, lh = letterGeo(S, 0).h, top = r.y + S.t + lh + 8, w = (r.w - 20) / 2;
+    var down = w < S.f * 9 && (r.y + r.h - 5 - top) / 10 >= S.f + 4 ? 10 : 5;
+    var rowH = Math.min(44, (r.y + r.h - 5 - top) / down);
+    if (down === 10) w = r.w - 14;
+    return { x: r.x + 7 + Math.floor(k / down) * (w + 6), y: top + (k % down) * rowH, w: w, h: rowH - 2 };
+  }
+  function ruleBox(S, id, k, list, tone, more) {
+    var g = ruleGeo(S, k), a = box(id, g.x, g.y, g.w, g.h, (k + 1) + '. ' + name(list[k]), tone || 'plain', { cls: 'mono', size: S.f });
+    for (var key in more) a[key] = more[key];
+    return a;
+  }
+  function baseSymbols(S, more) {
+    return LETTERS.map(function (ch, i) {
+      var g = letterGeo(S, i);
+      var a = box('v' + ch, g.x, g.y, g.w, g.h, show(ch), 'blue', { cls: 'mono', size: S.f });
+      for (var key in more) a[key] = more(i)[key];
+      return a;
+    });
+  }
+  function shelf(S, upto, tones, from) {
+    var out = baseSymbols(S);
+    for (var k = 0; k < upto; k++) out.push(ruleBox(S, 'r' + k, k, pairs, tones && tones[k], from && k === upto - 1 ? { from: from } : null));
+    return out;
+  }
+
+  /* ----- platform B: the pair counter (above) and the new word's bench (below) ----- */
+  function rowsOf(S) { return S.portrait ? 3 : 5; }  // while merging; counting always shows five
+  function barGeo(S, k, n) {
+    // a short platform holds them in two columns
+    var r = S.B, two = (r.h - S.t - 6) / n < S.f + 8, down = two ? Math.ceil(n / 2) : n;
+    var colW = two ? (r.w - 6) / 2 : r.w, left = r.x + (two && k >= down ? colW + 4 : 0);
+    var rowH = Math.min(S.f + 22, (r.h - S.t - 6) / down), nameW = S.f * (two ? 3.4 : 5.4);
+    return { y: r.y + S.t + (k % down) * rowH, h: Math.min(26, rowH - 6), x: left + nameW + 10, room: colW - nameW - S.f * (two ? 1.8 : 2.6) - 20, name: left + 9 };
+  }
+  function counter(S, rows, shown, winner, max) {
+    var out = [];
+    rows.forEach(function (row, k) {
+      var g = barGeo(S, k, rows.length), v = shown.get(row[0]) || 0, len = Math.max(2, g.room * v / max);
+      var p = row[0].split(' ');
+      out.push(label('pn' + row[0], g.name, g.y + g.h / 2 + S.f * 0.34, name(p), { cls: 'mono', size: S.f }));
+      out.push(box('pb' + row[0], g.x, g.y, len, g.h, '', winner === row[0] ? 'hot' : 'blue', { val: v, unit: 'pairs' + max, axis: 'x' }));
+      out.push(label('pv' + row[0], g.x + len + 9, g.y + g.h / 2 + S.f * 0.34, String(v), { size: S.f, cls: 'strong', of: 'pb' + row[0] }));
+    });
+    return out;
+  }
+  var chapters = [];
+  var step = function (cap, beats) { return { cap: cap, beats: beats }; };
+  var beat = function (d, scene) { return { d: d, scene: scene }; };
+  var last = function (scene, d) { return beat(d, scene); };
+
+  /* ---------- 1. The problem ---------- */
+  function slotGeo(S, i) {
+    var r = S.C, rowH = Math.min(48, (r.h - S.t - 8) / 5), w = Math.min(r.w - 20, S.f * 12);
+    return { x: r.x + (r.w - w) / 2, y: r.y + S.t + i * rowH, w: w, h: rowH - 6 };
+  }
+  function problem(L, listed, query) {
+    var S = stageSet(L, ['training words', 'translation desk', 'the model’s word list']);
+    var words = D.dictionary.map(function (d) { return d[0]; }), counts = D.dictionary.map(function (d) { return d[1]; });
+    var out = S.out.concat(wholeWords(S, words, 'w', counts));
+    var B = S.B, bw = Math.min(B.w - 20, S.f * 12), bh = Math.min(44, B.h * 0.2), bx = B.x + (B.w - bw) / 2;
+    var home = { x: bx, y: B.y + S.t + S.f + (S.portrait ? 3 : 10), w: bw, h: bh };
+    if (listed) D.dictionary.forEach(function (d, i) {
+      var g = slotGeo(S, i), w = find(out, 'w' + i);
+      out.push(box('c' + i, g.x, g.y, g.w, g.h, d[0], query && query.at === i ? 'hot' : 'blue', { cls: 'mono', size: S.f, from: rect(w) }));
+    });
+    if (query) {
+      out.push(label('qn', B.x + B.w / 2, B.y + S.t + S.f * 0.8, 'a new word arrives', { anchor: 'middle', size: S.f }));
+      if (query.unk) {
+        out.push(box('unk', home.x, home.y + bh + (S.portrait ? 3 : 14), bw, bh, 'output: UNK', 'bad', { cls: 'mono strong', size: S.f, from: { x: home.x, y: home.y, w: home.w, h: home.h } }));
+        out.push(box('q', home.x, home.y, bw, bh, 'lowest', 'plain', { cls: 'mono', size: S.f }));
+      } else if (query.at !== undefined) {
+        var at = slotGeo(S, 4);
+        out.push(box('q', at.x, at.y, at.w, at.h, 'lowest ≠ ' + words[query.at], 'hot', { cls: 'mono', size: S.f }));
+      } else {
+        out.push(box('q', home.x, home.y, bw, bh, 'lowest', 'hot', { cls: 'mono', size: S.f }));
+      }
+    }
+    return out;
+  }
+  chapters.push({ title: 'The problem', steps: [
+    step('A translation model keeps a fixed list of words. Here the whole training text is four words, each seen a few times. This tiny example is the one inside the paper’s Algorithm 1.', [
+      beat(3, function (L) { return problem(L, true); }),
+      beat(5.5, function (L) { return problem(L, true); })
+    ]),
+    step('Then “lowest” arrives. The model looks for it in its list, word by word. It is not there.', [
+      beat(2, function (L) { return problem(L, true, {}); })
+    ].concat([0, 1, 2, 3].map(function (i) {
+      return beat(1.3, function (L) { return problem(L, true, { at: i }); });
+    }))),
+    step('So a whole-word model can only write UNK, the unknown token. The word is lost.', [beat(5, function (L) { return problem(L, true, { unk: true }); })])
+  ] });
+
+  /* ---------- 2. Count pairs ---------- */
+  var ROWS0 = ranked(counts[0], 5);
+  function counting(L, upto, winner, flying) {
+    var S = stageSet(L);
+    var words = corpus(S, states[0], winner ? winner.split(' ') : null);
+    var rows = ROWS0, max = ROWS0[0][1];
+    var partial = upto ? count(states[0].slice(0, upto)) : new Map();
+    var out = S.out.concat(words, shelf(S, 0), counter(S, rows, partial, winner, max));
+    if (flying !== undefined) {
+      var w = states[0][flying], own = count([w]), sent = 0;
+      rows.forEach(function (row, k) {
+        if (!own.has(row[0])) return;
+        var two = row[0].split(' '), at = 0;
+        while (w.syms[at] !== two[0] || w.syms[at + 1] !== two[1]) at++;
+        var src = find(words, 's' + flying + ':' + at), g = barGeo(S, k, rows.length), v = partial.get(row[0]) || 0;
+        src.tone = 'hot';
+        find(words, 's' + flying + ':' + (at + 1)).tone = 'hot';
+        var len = g.room * v / max, tw = S.f * 2.4;
+        var to = S.portrait ? { x: S.B.x + S.B.w - 8 - (++sent) * (tw + 4), y: S.B.y + 5 } : { x: len > tw + 4 ? g.x + len - tw - 4 : g.x + len + 9 + S.f * 1.6, y: g.y };
+        out.push(box('tk' + flying + row[0], to.x, to.y, tw, g.h, '+' + own.get(row[0]), 'hot', { cls: 'mono', size: S.f, from: rect(src), pass: true }));
+      });
+    }
+    return out;
+  }
+  /* the whole-word list is still on the shelf while the words are being split */
+  function oldList(S) {
+    return D.dictionary.map(function (d, i) { var g = slotGeo(S, i); return box('c' + i, g.x, g.y, g.w, g.h, d[0], 'blue', { cls: 'mono', size: S.f }); });
+  }
+  function splitWords(L) {
+    var S = stageSet(L), words = corpus(S, states[0]);
+    var out = S.out.concat(words);
+    var seen = {};
+    states[0].forEach(function (w, i) {
+      w.syms.forEach(function (s, p) {
+        if (seen[s]) return;
+        seen[s] = find(words, 's' + i + ':' + p);
+      });
+    });
+    return out.concat(baseSymbols(S, function (i) { return { from: rect(seen[LETTERS[i]]) }; }));
+  }
+  chapters.push({ title: 'Count pairs', steps: [
+    step('Byte pair encoding starts again from single letters. Each word is split, and a dot marks where it ends. Every different symbol goes on the shelf: ' + LETTERS.length + ' of them here.', [
+      beat(3, function (L) {
+        var S = stageSet(L);
+        return S.out.concat(wholeWords(S, D.dictionary.map(function (d) { return d[0]; }), 'w', D.dictionary.map(function (d) { return d[1]; })), oldList(S));
+      }),
+      beat(2.5, function (L) {
+        var S = stageSet(L), tiles = corpus(S, states[0]);
+        tiles.forEach(function (t) {
+          if (t.k !== 'block') return;
+          var i = +t.id.slice(1, t.id.indexOf(':')), g = wordGeo(S, i);
+          t.from = { x: g.label, y: g.y, w: S.f * 3, h: g.th };
+        });
+        return S.out.concat(tiles, oldList(S));
+      }),
+      beat(5, splitWords)
+    ]),
+    step('Now count every pair of neighbours, weighted by how often the word appears. “e s” is in newest (6) and widest (3): 9.',
+      [beat(2, function (L) { return counting(L, 0); })].concat([0, 1, 2, 3].map(function (i) {
+        return beat(2.6, function (L) { return counting(L, i + 1, null, i); });
+      }))),
+    step('Pairs that cross a word boundary are not counted, so it is enough to read each distinct word once and multiply by its count. Three pairs tie at 9; the code takes the one it met first.', [
+      beat(7, function (L) { return counting(L, 4, pairs[0].join(' ')); })
+    ])
+  ] });
+
+  /* ---------- 3. Merge, repeat ---------- */
+  function merging(L, k, fused) {
+    var S = stageSet(L), syms = states[fused ? k + 1 : k];
+    var words = corpus(S, syms, fused ? null : pairs[k]);
+    var rows = ranked(counts[k], rowsOf(S));
+    var out = S.out.concat(words, counter(S, rows, counts[k], pairs[k].join(' '), rows[0][1]));
+    var tones = {}, from;
+    if (fused) {
+      tones[k] = 'new';
+      var g = barGeo(S, 0, rows.length);
+      from = { x: g.x, y: g.y, w: S.f * 6, h: g.h };  // the new symbol leaves the counter's winning row
+    }
+    return out.concat(shelf(S, fused ? k + 1 : k, tones, from));
+  }
+  var mergeSteps = merges.map(function (mm, k) {
+    var slow = k < 3;
+    var made = show(mm.pair[0] + mm.pair[1]);
+    return step('Merge ' + (k + 1) + ': “' + show(mm.pair[0]) + '” and “' + show(mm.pair[1]) + '” were neighbours ' + mm.n + ' times, the most. They become one symbol, “' + made + '”, which goes on the shelf, and the counting starts again.', [
+      beat(slow ? 2.8 : 1.8, function (L) { return merging(L, k, false); }),
+      beat(slow ? 4 : 2.8, function (L) { return merging(L, k, true); })
+    ]);
+  });
+  mergeSteps.push(step('The shelf is the model’s new vocabulary: ' + LETTERS.length + ' starting symbols plus ' + D.merges + ' merges. The number of merges is the only setting BPE has.', [
+    beat(7, function (L) {
+      var S = stageSet(L), out = S.out.concat(corpus(S, states[D.merges]), shelf(S, D.merges));
+      out.forEach(function (a) { if (a.id.charAt(0) === 'r') a.tone = 'good'; });
+      var B = S.B, w = Math.min(B.w - 20, S.f * 14), gap = S.portrait ? 3 : 8, h = Math.min(44, B.h * 0.2, (B.h - S.t - 4) / 3 - gap);
+      [LETTERS.length + ' letters', '+ ' + D.merges + ' merges', '= ' + (LETTERS.length + D.merges) + ' symbols'].forEach(function (t, i) {
+        out.push(box('sum' + i, B.x + (B.w - w) / 2, B.y + S.t + i * (h + gap), w, h, t, i === 2 ? 'good' : 'plain', { size: S.f }));
+      });
+      return out;
+    })
+  ]));
+  chapters.push({ title: 'Merge, repeat', steps: mergeSteps });
+
+  /* ---------- 4. and 5. A new word on the bench ---------- */
+  function benchGeo(S, length) {
+    var r = S.B, cell = Math.min(58, (r.w - 16) / 7), th = Math.min(52, Math.max(S.f + 12, r.h * 0.16));
+    var y = S.portrait ? r.y + r.h - th - 8 : r.y + r.h * 0.56;
+    return { x: r.x + (r.w - cell * length) / 2 + 2, y: y, cell: cell, th: th, probe: y - Math.min(40, th) - 12 };
+  }
+  function bench(S, word, syms, tone) {
+    var g = benchGeo(S, word.length + 1);
+    var tiles = symbols(S, word + ':', syms, g.x, g.y, g.cell, g.th, null, tone);
+    return tiles.concat(swallowed(tiles, word + ':', word.length + 1));
+  }
+  function splitting(L, applied, probe, done) {
+    var S = stageSet(L, ['training words', 'workbench: a new word', 'symbol shelf']), B = S.B;
+    var syms = applied ? lowest.path[applied - 1].after : 'lowest'.split('').concat(EOW);
+    var tiles = bench(S, 'lowest', syms, done ? 'good' : null);
+    var tones = {}, fits = lowest.path.map(function (s) { return s.k; });
+    lowest.path.forEach(function (s, i) { if (i < applied) tones[s.k] = 'good'; });
+    if (probe !== undefined) tones[probe] = 'hot';
+    var out = S.out.concat(corpus(S, states[D.merges]), tiles, shelf(S, D.merges, tones));
+    var g = benchGeo(S, 7);
+    if (probe !== undefined) {
+      var i = fits.indexOf(probe);
+      var at = i >= 0 ? syms.indexOf(pairs[probe][0]) : -1;
+      var target = at >= 0 && syms[at + 1] === pairs[probe][1];
+      var merged = i >= 0 && i < applied;  // this merge has just been applied: point at what it made
+      var words2 = name(pairs[probe]) + (merged ? ' merged ✓' : target ? ' fits' : ': no match');
+      var w = B.w - 16, ph = Math.min(40, g.th);
+      // a merge that fits comes down from the shelf to the bench
+      var fits2 = target && !merged ? { from: ruleGeo(S, probe), again: true } : null;
+      var chip = box('probe', B.x + 8, g.probe, w, ph, words2, merged ? 'good' : target ? 'hot' : 'base', { cls: 'mono', size: S.f });
+      for (var key in fits2) chip[key] = fits2[key];
+      out.push(chip);
+    } else if (done) {
+      out.push(label('bpieces', B.x + B.w / 2, g.probe + 24, syms.length + ' known pieces, no UNK', { anchor: 'middle', size: S.f, cls: 'strong' }));
+    }
+    return out;
+  }
+  var walk = [beat(3, function (L) { return splitting(L, 0); })];
+  var applied = 0;
+  pairs.forEach(function (pair, k) {
+    var fit = lowest.path.filter(function (s) { return s.k === k; })[0];
+    var before = applied;
+    if (fit) {
+      walk.push(beat(1.8, function (L) { return splitting(L, before, k); }));
+      applied += 1;
+      var after = applied;
+      walk.push(beat(2.4, function (L) { return splitting(L, after, k); }));
+    } else {
+      walk.push(beat(1.1, function (L) { return splitting(L, before, k); }));
+    }
+  });
+  chapters.push({ title: 'Split a new word', steps: [
+    step('Now the new word. It is put on the bench as letters, and the learned merges are tried one by one, in the order they were learned. A merge that does not fit is skipped. The ones that fit: ' +
+      lowest.path.map(function (s) { return '“' + name(s.pair) + '”'; }).join(', ') + '.', walk),
+    step('“lowest” ends as ' + lowest.end.map(show).join(' ') + ': two pieces the model has seen before, instead of UNK.', [
+      beat(6, function (L) { return splitting(L, lowest.path.length, undefined, true); })
+    ])
+  ] });
+
+  /* ---------- 5. The word list matters ---------- */
+  var FIG = D.figure1;
+  var firstResult = 'list 1: lower → ' + lower.end.map(show).join(' '), secondResult = 'list 2: lower → ' + figure.end.map(show).join(' ');
+  function results(S, list) {
+    var g = benchGeo(S, 6);
+    return list.map(function (t, i) {
+      var y = S.portrait ? S.B.y + S.t - 3 + i * (S.f + 4) : S.B.y + S.t + i * (S.f + 14);
+      return label('res' + i, S.B.x + S.B.w / 2, y + S.f * 0.8, t, { anchor: 'middle', size: S.f, cls: 'mono strong' });
+    });
+  }
+  /* phase: which list is on the shelf; j: merges of it tried on “lower” */
+  function twoLists(L, phase, j, learned) {
+    var titles = phase ? ['another word list (Figure 1)', 'workbench: “lower”', 'its symbol shelf'] : ['training words', 'workbench: “lower”', 'symbol shelf'];
+    var S = stageSet(L, titles), path = phase ? figure.path : lower.path, list = phase ? FIG : pairs;
+    var out = S.out.slice();
+    if (!phase) out = out.concat(corpus(S, states[D.merges]), baseSymbols(S));
+    else {
+      FIG_WORDS.forEach(function (w, i) {
+        var g = wordGeo(S, i);
+        out.push(box('f' + i, g.label, g.y, Math.min(S.A.w - 20, S.f * 12), g.th, w, 'base', { cls: 'mono', size: S.f }));
+      });
+      out = out.concat(baseSymbols(S));
+    }
+    var fired = path.slice(0, j), syms = fired.length ? fired[fired.length - 1].after : 'lower'.split('').concat(EOW);
+    var used = fired.map(function (s) { return s.k; });
+    var count2 = phase ? learned : D.merges;
+    for (var k = 0; k < count2; k++) {
+      var tone = used.indexOf(k) >= 0 ? (used[used.length - 1] === k ? 'hot' : 'good') : 'plain';
+      var more = null;
+      if (phase) {
+        var src = wordGeo(S, FIG_WORDS.map(function (w) { return (w + EOW).indexOf(FIG[k].join('')) >= 0; }).indexOf(true));
+        var to = ruleGeo(S, k);
+        // stacked, the rules come down from the word list as one block, so they never ride on each other
+        more = { from: S.portrait ? { x: to.x, y: to.y - S.C.y + S.A.y + S.t, w: to.w, h: to.h } : { x: src.label, y: src.y, w: S.f * 6, h: src.th } };
+      }
+      out.push(ruleBox(S, (phase ? 'g' : 'r') + k, k, list, tone, more));
+    }
+    out = out.concat(bench(S, 'lower', syms, j === path.length && (!phase || learned === FIG.length) ? 'good' : null));
+    var res = [];
+    if (phase) res.push(firstResult);
+    else if (j === path.length) res.push(firstResult);
+    if (phase && j === path.length) res.push(secondResult);
+    return out.concat(results(S, res));
+  }
+  var oneBeats = [beat(2.5, function (L) { return twoLists(L, 0, 0); })];
+  for (var j = 1; j <= lower.path.length; j++) {
+    (function (jj) { oneBeats.push(beat(2.4, function (L) { return twoLists(L, 0, jj); })); })(j);
+  }
+  var learnBeats = FIG.map(function (p, i) { return beat(2, function (L) { return twoLists(L, 1, 0, i + 1); }); });
+  var twoBeats = [];
+  for (var jf = 1; jf <= figure.path.length; jf++) {
+    (function (jj) { twoBeats.push(beat(2.4, function (L) { return twoLists(L, 1, jj, FIG.length); })); })(jf);
+  }
+  twoBeats.push(beat(5, function (L) { return twoLists(L, 1, figure.path.length, FIG.length); }));
+  chapters.push({ title: 'The word list matters', steps: [
+    step('The pieces depend on the training words. Put “lower” on the bench with the merges from Algorithm 1’s four words: it comes out as ' + lower.end.map(show).join(' ') + '.', oneBeats),
+    step('The paper’s Figure 1 uses another tiny list: low, lowest, newer, wider. It learns different merges, in this order: ' + FIG.map(function (p) { return '“' + name(p) + '”'; }).join(', ') + '.', learnBeats),
+    step('With those merges the same word “lower” comes out as ' + figure.end.map(show).join(' ') + '. A different training text gives different pieces.', twoBeats)
+  ] });
+
+  /* ---------- 6. What it buys, on the same three platforms ---------- */
+  var SHORT = { 'whole words': 'words', characters: 'letters', 'BPE pieces': 'BPE' };
+  /* Bars standing on a platform, one row per method; platforms with the same unit share a scale. */
+  function rows(S, key, r, unit, list, max, grow, head) {
+    var out = [], y0 = r.y + S.t + (head ? S.f + 8 : 0), rowH = Math.min(140, (r.y + r.h - 8 - y0) / list.length);
+    // wide: the name stands over its bar; on a phone, beside it
+    var across = unit === 'F1' ? Math.min(S.B.w, S.C.w) : r.w, valW = S.f * 5.4, nameW = S.portrait ? S.f * 4.4 : 0;
+    var room = across - valW - nameW - 22, h = S.portrait ? Math.min(24, rowH - 5) : Math.min(46, rowH - S.f - 9);
+    if (head) out.push(label(key + 'h', r.x + 9, r.y + S.t + S.f * 0.7, head, { size: S.f }));
+    list.forEach(function (row, i) {
+      var y = y0 + i * rowH + (S.portrait ? 0 : S.f + 5), len = Math.max(row[1] ? 2 : 1, room * row[1] / max * grow);
+      var tone = /BPE/.test(row[0]) ? 'new' : 'base', x = r.x + 10 + nameW;
+      out.push(label(key + 'n' + i, r.x + 10, S.portrait ? y + h / 2 + S.f * 0.34 : y - 6, row[0], { size: S.f }));
+      if (grow !== 1) return;
+      out.push(box(key + 'b' + i, x, y, len, h, '', tone, { val: row[1], unit: unit, axis: 'x', grow: true, from: { w: 2 } }));
+      out.push(label(key + 'v' + i, x + len + 9, y + h / 2 + S.f * 0.34, row[2], { size: S.f, cls: 'strong', of: key + 'b' + i, grow: true, from: { x: x + 11 } }));
+    });
+    return out;
+  }
+  function pick(i, f) { return D.sizes.map(function (s) { return [SHORT[s[0]], s[i], f(s[i])]; }); }
+  function biggest(list) { return Math.max.apply(null, list.map(function (x) { return x[1]; })); }
+  function sizeScene(L, grow, cargo) {
+    var S = stageSet(L, ['German training text: tokens', 'unknown words in the test set', 'list size: types']);
+    var tokens = pick(1, function (v) { return v + ' m'; }), types = pick(2, num), unk = pick(3, num);
+    var out = S.out.concat(rows(S, 'tk', S.A, 'tokens', tokens, biggest(tokens), grow),
+      rows(S, 'un', S.B, 'unknown', unk, biggest(unk), grow), rows(S, 'ty', S.C, 'types', types, biggest(types), grow));
+    if (cargo) {
+      var w = S.f * 9, h = S.f + 14;
+      out.push(box('test' + cargo, S.B.x + (S.B.w - w) / 2, S.B.y + S.B.h - h - 12, w, h, 'test word', 'hot', {
+        size: S.f, pass: true, from: { x: S.A.x + 10, y: S.A.y + S.A.h - h - 12, w: w, h: h }, via: { x: S.C.x + 10, y: S.C.y + S.C.h - h - 12, w: w, h: h } }));
+    }
+    return out;
+  }
+  function unseen(L, grow, cargo) {
+    var S = stageSet(L, ['words never seen in training', 'English → German', 'English → Russian']);
+    var sets = Object.keys(D.oov).map(function (lang) {
+      return D.oov[lang].map(function (row) { return [row[0] === 'dictionary copy' ? 'copy' : row[0].replace('BPE joint', 'BPE'), row[1], row[1] + '%']; });
+    });
+    var max = Math.max(biggest(sets[0]), biggest(sets[1]));
+    var out = S.out.concat(rows(S, 'de', S.B, 'F1', sets[0], max, grow, 'unigram F1, higher is better'), rows(S, 'ru', S.C, 'F1', sets[1], max, grow, 'unigram F1, higher is better'));
+    // the unseen word on platform A, cut into the pieces the shelf already holds
+    var A = S.A, y = A.y + S.t + (S.portrait ? 4 : A.h * 0.16), h = S.portrait ? S.f + 14 : S.f + 30, w = Math.min(A.w - 20, S.f * 14);
+    out.push(box('uw', A.x + (A.w - w) / 2, y, w, h, 'unseen word', 'hot', { size: S.f }));
+    var pw = (w - 16) / 3, low = S.portrait ? y + h + 14 : A.y + A.h * 0.74;
+    [0, 1, 2].forEach(function (i) { out.push(box('up' + i, A.x + (A.w - w) / 2 + i * (pw + 8), low, pw, h, 'piece', 'new', { size: S.f, from: { x: A.x + (A.w - w) / 2, y: y, w: pw, h: h } })); });
+    if (cargo) {
+      [S.B, S.C].forEach(function (r, i) {
+        out.push(box('go' + i, r.x + r.w - pw - 12, r.y + r.h - h - 12, pw, h, 'piece', 'new', { size: S.f, pass: true, from: { x: A.x + (A.w - w) / 2 + i * (pw + 8), y: low, w: pw, h: h } }));
+      });
+    }
+    return out;
+  }
+  chapters.push({ title: 'What it buys', steps: [
+    step('Now the paper’s real German training text. The paper compares several kinds of word list on the same test set. We show three of them: whole words, single letters and BPE pieces.', [
+      beat(5, function (L) { return sizeScene(L, 1, 1); })
+    ]),
+    step('BPE pieces keep the text almost as short as whole words (112 m tokens against 100 m), need a far smaller list (63,000 types against 1,750,000), and leave 0 unknown words in the test set.', [
+      beat(8, function (L) { return sizeScene(L, 1); })
+    ]),
+    step('What about words never seen in training? They are cut into known pieces, and the pieces are translated.', [
+      beat(5, function (L) { return unseen(L, 0.001, true); })
+    ]),
+    step('On those words (unigram F1, higher is better), copying from a dictionary is still a little better into German, which shares the alphabet: 36.8% against 33.6%. Into Russian the pieces are far better: 18.3% against 6.6%.', [
+      beat(9, function (L) { return unseen(L, 1); })
+    ])
+  ] });
+
+  PaperVideo.play({ chapters: chapters });
+  window.videoMerges = pairs;
+})();
+</script>
+</body>
+</html>

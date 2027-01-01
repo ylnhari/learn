@@ -162,6 +162,7 @@
     if (/\/tools\//.test(path)) return 'tools';
     if (/\/blog\//.test(path)) return 'blog';
     if (/\/concepts\//.test(path)) return 'concepts';
+    if (/\/papers\//.test(path)) return 'papers';
     if (/\/interview\//.test(path)) return 'interview';
     return '';
   }
@@ -183,6 +184,7 @@
       ['system-design', 'System design'],
       ['tools', 'Tools'],
       ['blog', 'Blog'],
+      ['papers', 'Papers'],
       ['concepts', 'Concepts'],
       ['interview', 'Interview']
     ];
@@ -1221,6 +1223,7 @@
           ['systemDesign', 'System design'],
           ['tools', 'Tool'],
           ['blog', 'Blog'],
+          ['papers', 'Paper'],
           ['interview', 'Interview']
         ];
         var all = [];

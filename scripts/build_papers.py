@@ -3,8 +3,9 @@
 
 Reads arXiv LaTeXML HTML sources (and gnuplot .table files) under _audit/src/
 and writes clean, accessible, print-ready semantic HTML pages with native
-MathML, inline SVG charts redrawn strictly from source data, attribution
-headers, and clearly-marked explainer blocks excluded from print by default.
+MathML, inline SVG charts redrawn strictly from source data and a small CC BY
+credit at the end. Summaries, visuals, animations and word tooltips come from
+paper_aids.py; they are marked as ours and excluded from print.
 
 Dependencies: Python standard library + beautifulsoup4.
 """
@@ -12,7 +13,6 @@ Dependencies: Python standard library + beautifulsoup4.
 from __future__ import annotations
 
 import base64
-import collections
 from dataclasses import dataclass, field
 import html
 import math
@@ -21,6 +21,9 @@ import re
 import sys
 
 from bs4 import BeautifulSoup, NavigableString, Tag
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paper_aids  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC_ROOT = ROOT / "_audit" / "src"
@@ -226,6 +229,28 @@ def fmt(val: float) -> str:
     return f"{val:.1f}"
 
 
+def by_width(wide: str, narrow: str) -> str:
+    """Two drawings of one figure: phones get the one whose text stays readable."""
+    return f'<div class="only-wide">{wide}</div><div class="only-narrow">{narrow}</div>'
+
+
+def by_very_wide(base: str, wide: str) -> str:
+    """A second, wider drawing for wide screens, so chart text does not grow with the page."""
+    return f'<div class="only-mid">{base}</div><div class="only-xwide">{wide}</div>'
+
+
+# Every series has its own dash pattern, so print (all dark) still tells them apart.
+DASH_STD, DASH_PRIOR, DASH_HUMAN = "6 4", "12 4 2 4", "2 3"
+
+
+def line_key(label: str, color: str, dash: str = "", width: float = 2.2) -> str:
+    dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
+    return (
+        '<span class="chart-legend-item"><svg class="chart-line-swatch" viewBox="0 0 32 8" aria-hidden="true">'
+        f'<line x1="0" y1="4" x2="32" y2="4" stroke="{color}" stroke-width="{width}"{dash_attr}/></svg>{esc_text(label)}</span>'
+    )
+
+
 def load_gnuplot_table(path: Path) -> list[tuple[float, float]]:
     """Read real (x, y) pairs from a gnuplot .table file for log-x plotting."""
     pts: list[tuple[float, float]] = []
@@ -263,47 +288,32 @@ def load_gnuplot_table(path: Path) -> list[tuple[float, float]]:
     return kept
 
 
-SCROLL_HINT = '<p class="paper-scroll-hint no-print">Scroll horizontally to view full figure →</p>'
 
 
-def render_bpe_fig1_svg() -> str:
-    """Clean inline SVG redrawing Figure 1 of 1508.07909."""
-    rows = [
-        ("r  ·", "r·"),
-        ("l  o", "lo"),
-        ("lo  w", "low"),
-        ("e  r·", "er·"),
-    ]
-    lines = [
-        SCROLL_HINT,
-        '<div class="paper-svg-wrap paper-svg-wrap--scroll">',
-        '<svg viewBox="0 0 520 198" role="img" aria-label="BPE merge operations: r plus end-of-word becomes r·, l o becomes lo, lo w becomes low, e r· becomes er·">',
-        '<rect x="1" y="1" width="518" height="196" rx="10" fill="var(--p-chart-bg)" stroke="var(--p-chart-grid)" stroke-width="1"/>',
-        '<text x="150" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="var(--p-chart-muted)">Most frequent pair</text>',
-        '<text x="366" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="var(--p-chart-muted)">Merged symbol</text>',
-    ]
-    for idx, (lhs, rhs) in enumerate(rows):
-        y = 42 + idx * 36
-        lines.append(
-            f'<rect x="64" y="{y}" width="172" height="28" rx="6" fill="var(--p-surface-2)" stroke="var(--p-chart-grid)"/>'
-            f'<text x="150" y="{y + 19}" text-anchor="middle" font-size="14" font-family="var(--site-f-mono)" fill="var(--p-chart-ink)">{esc_text(lhs)}</text>'
-            f'<line x1="244" y1="{y + 14}" x2="276" y2="{y + 14}" stroke="var(--p-accent)" stroke-width="2"/>'
-            f'<polygon points="274,{y + 9} 284,{y + 14} 274,{y + 19}" fill="var(--p-accent)"/>'
-            f'<rect x="292" y="{y}" width="148" height="28" rx="6" fill="var(--p-accent-soft)" stroke="var(--p-accent)" stroke-width="1"/>'
-            f'<text x="366" y="{y + 19}" text-anchor="middle" font-size="14" font-family="var(--site-f-mono)" font-weight="700" fill="var(--p-chart-ink)">{esc_text(rhs)}</text>'
-        )
-    lines.append("</svg></div>")
-    return "\n".join(lines)
+def render_bpe_fig1() -> str:
+    """Figure 1 of 1508.07909: the four merges, as text that stays readable at any width."""
+    rows = [("r  ·", "r·"), ("l  o", "lo"), ("lo  w", "low"), ("e  r·", "er·")]
+    items = "".join(
+        f'<li><code>{esc_text(a)}</code><span aria-label="becomes">→</span><code><strong>{esc_text(b)}</strong></code></li>'
+        for a, b in rows
+    )
+    return (
+        '<p class="merge-head">Most frequent pair → Merged symbol</p>'
+        f'<ol class="merge-steps">{items}</ol>'
+    )
 
 
 def render_bpe_unigram_svg(
     title: str,
     xmax: float,
     curves: list[tuple[str, str, str, str, Path]],
+    w: int = 620,
+    h: int = 340,
 ) -> str:
     """Render Figure 2 or Figure 3 of 1508.07909 from real gnuplot .table files."""
-    w, h = 620, 340
-    pl, pr, pt, pb = 58, 22, 30, 50
+    styles = [("", 2.8), ("10 4", 2.4), ("2 3", 2.4), ("10 3 2 3", 2.0), ("5 5", 1.8)]
+    curves = [(c[0], c[1], *styles[i], c[4]) for i, c in enumerate(curves)]
+    pl, pr, pt, pb = (58, 22, 30, 50) if w >= 620 else (44, 12, 30, 50)
     pw, ph = w - pl - pr, h - pt - pb
     lx_min, lx_max = 0.0, math.log10(xmax)
 
@@ -313,23 +323,10 @@ def render_bpe_unigram_svg(
     def map_y(val: float) -> float:
         return pt + (1.0 - val) * ph
 
-    legend_items = []
-    for label, color, dash, width, _ in curves:
-        sw_cls = "chart-swatch"
-        style = f"background:{color};height:3px;"
-        if dash == "2 3":
-            sw_cls += " chart-swatch--dotted"
-            style = f"border-top-color:{color};"
-        elif dash == "6 4":
-            sw_cls += " chart-swatch--dashed"
-            style = f"border-top-color:{color};"
-        legend_items.append(
-            f'<span class="chart-legend-item"><span class="{sw_cls}" style="{style}"></span>{esc_text(label)}</span>'
-        )
+    legend_items = [line_key(label, color, dash, width) for label, color, dash, width, _ in curves]
 
     out = [
         f'<div class="chart-legend">{"".join(legend_items)}</div>',
-        SCROLL_HINT,
         '<div class="paper-svg-wrap paper-svg-wrap--scroll">',
         f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="{esc(title)}">',
         f'<rect x="0" y="0" width="{w}" height="{h}" fill="var(--p-chart-bg)"/>',
@@ -352,7 +349,7 @@ def render_bpe_unigram_svg(
             out.append(f'<text x="{fmt(xx)}" y="{pt + ph + 18}" text-anchor="middle" font-size="12.5" fill="var(--p-chart-muted)">10{str(exp).translate(sup_digits)}</text>')
 
     # Reference lines at 50,000 and 500,000
-    for ref_val, ref_lbl in ((50_000, "50,000"), (500_000, "500,000")):
+    for ref_val, ref_lbl in ((50_000, "50,000" if w >= 620 else "50k"), (500_000, "500,000" if w >= 620 else "500k")):
         rx = map_x(ref_val)
         out.append(f'<line x1="{fmt(rx)}" y1="{pt}" x2="{fmt(rx)}" y2="{pt + ph}" stroke="var(--p-chart-ref)" stroke-width="1.2" stroke-dasharray="4 3"/>')
         out.append(f'<text x="{fmt(rx)}" y="{pt - 8}" text-anchor="middle" font-size="12" fill="var(--p-chart-muted)">{ref_lbl}</text>')
@@ -380,191 +377,28 @@ def render_bpe_unigram_svg(
     return "\n".join(out)
 
 
-def compute_bpe_demo_steps() -> list[tuple[tuple[str, str], int, dict[str, int]]]:
-    """Deterministically run the first 6 merges of Algorithm 1 (1508.07909)."""
-    vocab = {
-        "l o w </w>": 5,
-        "l o w e r </w>": 2,
-        "n e w e s t </w>": 6,
-        "w i d e s t </w>": 3,
-    }
-    steps = []
-    for _ in range(6):
-        pairs: dict[tuple[str, str], int] = collections.defaultdict(int)
-        for word, freq in vocab.items():
-            syms = word.split()
-            for i in range(len(syms) - 1):
-                pairs[(syms[i], syms[i + 1])] += freq
-        best = max(pairs, key=pairs.get)
-        best_count = pairs[best]
-        bigram = re.escape(" ".join(best))
-        pat = re.compile(r"(?<!\S)" + bigram + r"(?!\S)")
-        merged = "".join(best)
-        vocab = {pat.sub(merged, w): f for w, f in vocab.items()}
-        steps.append((best, best_count, dict(vocab)))
-    return steps
+def render_cot_fig1_cards() -> str:
+    """Figure 1 as plain text boxes for phones: the same inputs and outputs."""
+    roger = "Q: Roger has 5 tennis balls. He buys 2 more cans of tennis balls. Each can has 3 tennis balls. How many tennis balls does he have now?"
+    cafeteria = "Q: The cafeteria had 23 apples. If they used 20 to make lunch and bought 6 more, how many apples do they have?"
+    worked = "A: Roger started with 5 balls. 2 cans of 3 tennis balls each is 6 tennis balls. 5 + 6 = 11. The answer is 11."
+    output = "A: The cafeteria had 23 apples originally. They used 20 to make lunch. So they had 23 - 20 = 3. They bought 6 more apples, so they have 3 + 6 = 9. The answer is 9."
 
-
-def render_bpe_explainer_svg() -> str:
-    """Clean inline SVG illustrating exact Algorithm 1 BPE merge steps."""
-    steps = compute_bpe_demo_steps()
-    w, h = 640, 266
-    out = [
-        SCROLL_HINT,
-        '<div class="paper-svg-wrap paper-svg-wrap--scroll">',
-        f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="Step-by-step BPE merge trace from Algorithm 1">',
-        f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="10" fill="var(--p-chart-bg)" stroke="var(--p-chart-grid)"/>',
-        '<text x="16" y="24" font-size="12" font-weight="700" fill="var(--p-chart-muted)">STEP</text>',
-        '<text x="68" y="24" font-size="12" font-weight="700" fill="var(--p-chart-muted)">MERGE (COUNT)</text>',
-        '<text x="220" y="24" font-size="12" font-weight="700" fill="var(--p-chart-muted)">UPDATED VOCABULARY STATE</text>',
-        f'<line x1="12" y1="32" x2="{w - 12}" y2="32" stroke="var(--p-chart-grid)"/>',
-    ]
-    for i, ((a, b), count, vocab) in enumerate(steps):
-        y = 54 + i * 34
-        da = a.replace("</w>", "·")
-        db = b.replace("</w>", "·")
-        dmerged = (a + b).replace("</w>", "·")
-        if i % 2 == 1:
-            out.append(f'<rect x="8" y="{y - 19}" width="{w - 16}" height="32" rx="5" fill="var(--p-surface-2)"/>')
-        display_words = " | ".join(k.replace("</w>", "·") for k in vocab)
-        out.append(
-            f'<text x="22" y="{y + 2}" font-size="12" font-family="var(--site-f-mono)" font-weight="700" fill="var(--p-accent)">#{i + 1}</text>'
-            f'<text x="68" y="{y + 2}" font-size="12" font-family="var(--site-f-mono)" fill="var(--p-chart-ink)">{esc_text(da)}+{esc_text(db)} → {esc_text(dmerged)} ({count})</text>'
-            f'<text x="220" y="{y + 2}" font-size="12" font-family="var(--site-f-mono)" fill="var(--p-chart-muted)">{esc_text(display_words)}</text>'
+    def card(title: str, shot: str, answer: str, mark: str, tone: str) -> str:
+        return (
+            f'<div class="cmp-col cmp-col--{tone}"><h4>{title}</h4>'
+            f"<p><strong>Model Input</strong><br>{esc_text(roger)}<br>{shot}<br>{esc_text(cafeteria)}</p>"
+            f"<p><strong>Model Output</strong><br>{answer} <strong>{mark}</strong></p></div>"
         )
-    out.append("</svg></div>")
-    return "\n".join(out)
+
+    return '<div class="cmp-grid">' + card(
+        "Standard Prompting", "A: The answer is 11.", "A: The answer is 27.", "✗", "bad"
+    ) + card(
+        "Chain-of-Thought Prompting", f'<mark class="cot-hl">{esc_text(worked)}</mark>', f'<mark class="cot-hl">{esc_text(output)}</mark>', "✓", "good"
+    ) + "</div>"
 
 
-def render_cot_fig1_svg() -> str:
-    """Two-panel clean inline SVG redrawing Figure 1 of 2201.11903 verbatim."""
-    def panel(title: str, badge_bg: str, q1: str, a1: list[str], hl1: bool,
-              q2: str, a2: list[str], hl2: bool, mark: str, mark_color: str) -> str:
-        w, h = 380, 400
-        lines = [
-            '<div class="chart-panel">',
-            f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="{esc(title)} example">',
-            f'<text x="{w / 2}" y="22" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--p-chart-ink)">{esc_text(title)}</text>',
-            f'<rect x="8" y="34" width="{w - 16}" height="224" rx="10" fill="var(--p-chart-bg)" stroke="var(--p-chart-grid)" stroke-width="1.2"/>',
-            f'<rect x="18" y="44" width="96" height="20" rx="10" fill="{badge_bg}"/>',
-            '<text x="66" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="var(--p-chart-ink)">Model Input</text>',
-        ]
-        cy = 84
-        for ln in _wrap_text(q1, 48):
-            lines.append(f'<text x="18" y="{cy}" font-size="12" fill="var(--p-chart-ink)">{esc_text(ln)}</text>')
-            cy += 16
-        cy += 6
-        if hl1:
-            box_h = len(a1) * 16 + 6
-            lines.append(f'<rect class="svg-hl-box" x="14" y="{cy - 13}" width="{w - 28}" height="{box_h}" rx="4" fill="var(--p-hl)" stroke="var(--p-accent)" stroke-width="0.6" stroke-opacity="0.45"/>')
-        for ln in a1:
-            lines.append(f'<text x="18" y="{cy}" font-size="12" fill="var(--p-chart-ink)">{esc_text(ln)}</text>')
-            cy += 16
-        cy += 6
-        for ln in _wrap_text(q2, 48):
-            lines.append(f'<text x="18" y="{cy}" font-size="12" fill="var(--p-chart-ink)">{esc_text(ln)}</text>')
-            cy += 16
 
-        # Output box (sized to hold the verbatim 4-line CoT output cleanly)
-        lines.append(f'<rect x="8" y="268" width="{w - 16}" height="122" rx="10" fill="var(--p-chart-bg)" stroke="var(--p-chart-grid)" stroke-width="1.2"/>')
-        lines.append('<rect x="18" y="278" width="104" height="20" rx="10" fill="var(--p-surface-2)"/>')
-        lines.append('<text x="70" y="292" text-anchor="middle" font-size="12" font-weight="700" fill="var(--p-chart-ink)">Model Output</text>')
-        oy = 318
-        if hl2:
-            box_h2 = len(a2) * 16 + 6
-            lines.append(f'<rect class="svg-hl-box" x="14" y="{oy - 13}" width="{w - 58}" height="{box_h2}" rx="4" fill="var(--p-hl)" stroke="var(--p-accent)" stroke-width="0.6" stroke-opacity="0.45"/>')
-        for ln in a2:
-            lines.append(f'<text x="18" y="{oy}" font-size="12" fill="var(--p-chart-ink)">{esc_text(ln)}</text>')
-            oy += 16
-        lines.append(f'<text x="{w - 28}" y="346" text-anchor="middle" font-size="20" font-weight="700" fill="{mark_color}">{mark}</text>')
-        lines.append("</svg></div>")
-        return "\n".join(lines)
-
-    p1 = panel(
-        "Standard Prompting",
-        "var(--p-surface-2)",
-        "Q: Roger has 5 tennis balls. He buys 2 more cans of tennis balls. Each can has 3 tennis balls. How many tennis balls does he have now?",
-        ["A: The answer is 11."],
-        False,
-        "Q: The cafeteria had 23 apples. If they used 20 to make lunch and bought 6 more, how many apples do they have?",
-        ["A: The answer is 27."],
-        False,
-        "✗",
-        "var(--p-bad)",
-    )
-    p2 = panel(
-        "Chain-of-Thought Prompting",
-        "var(--p-accent-soft)",
-        "Q: Roger has 5 tennis balls. He buys 2 more cans of tennis balls. Each can has 3 tennis balls. How many tennis balls does he have now?",
-        [
-            "A: Roger started with 5 balls. 2 cans of 3",
-            "tennis balls each is 6 tennis balls.",
-            "5 + 6 = 11. The answer is 11.",
-        ],
-        True,
-        "Q: The cafeteria had 23 apples. If they used 20 to make lunch and bought 6 more, how many apples do they have?",
-        [
-            "A: The cafeteria had 23 apples originally.",
-            "They used 20 to make lunch. So they had",
-            "23 - 20 = 3. They bought 6 more apples, so",
-            "they have 3 + 6 = 9. The answer is 9.",
-        ],
-        True,
-        "✓",
-        "var(--p-gain)",
-    )
-    return f'<div class="chart-grid chart-grid--2">{p1}{p2}</div>'
-
-
-def _wrap_text(text: str, width: int) -> list[str]:
-    words = text.split()
-    lines: list[str] = []
-    cur = ""
-    for w in words:
-        if not cur:
-            cur = w
-        elif len(cur) + 1 + len(w) <= width:
-            cur += " " + w
-        else:
-            lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
-    return lines
-
-
-def render_cot_fig2_svg() -> str:
-    """Clean inline SVG bar chart redrawing Figure 2 of 2201.11903."""
-    w, h = 560, 265
-    pl, pr, pt, pb = 54, 24, 26, 62
-    pw, ph = w - pl - pr, h - pt - pb
-    ymax = 70.0
-    out = [
-        SCROLL_HINT,
-        '<div class="paper-svg-wrap paper-svg-wrap--scroll">',
-        f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="GSM8K solve rate bar chart: Finetuned GPT-3 175B 33%, Prior best 55%, PaLM 540B standard 18%, PaLM 540B chain-of-thought 57%">',
-        f'<rect x="0" y="0" width="{w}" height="{h}" fill="var(--p-chart-bg)"/>',
-    ]
-    for tick in (0, 20, 40, 60):
-        yy = pt + (1.0 - tick / ymax) * ph
-        out.append(f'<line x1="{pl}" y1="{fmt(yy)}" x2="{pl + pw}" y2="{fmt(yy)}" stroke="var(--p-chart-grid)" stroke-width="1"/>')
-        out.append(f'<text x="{pl - 8}" y="{fmt(yy + 4)}" text-anchor="end" font-size="12" fill="var(--p-chart-muted)">{tick}</text>')
-    out.append(f'<line x1="{pl}" y1="{pt}" x2="{pl}" y2="{pt + ph}" stroke="var(--p-chart-ink)" stroke-width="1.2"/>')
-    out.append(f'<line x1="{pl}" y1="{pt + ph}" x2="{pl + pw}" y2="{pt + ph}" stroke="var(--p-chart-ink)" stroke-width="1.2"/>')
-    out.append(f'<text x="16" y="{fmt(pt + ph / 2)}" text-anchor="middle" font-size="12" fill="var(--p-chart-ink)" transform="rotate(-90 16 {fmt(pt + ph / 2)})">Solve rate (%)</text>')
-
-    slot = pw / len(COT_FIG2_BARS)
-    bar_w = min(68.0, slot * 0.6)
-    for i, (label, val, color, hatched) in enumerate(COT_FIG2_BARS):
-        cx = pl + slot * (i + 0.5)
-        bh = val / ymax * ph
-        by = pt + ph - bh
-        out.append(f'<rect x="{fmt(cx - bar_w / 2)}" y="{fmt(by)}" width="{fmt(bar_w)}" height="{fmt(bh)}" rx="4" fill="{color}" fill-opacity="{"0.68" if hatched else "0.92"}" stroke="var(--p-chart-ink)" stroke-width="0.6"/>')
-        out.append(f'<text x="{fmt(cx)}" y="{fmt(by - 7)}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--p-chart-ink)">{val}%</text>')
-        for li, part in enumerate(_wrap_text(label, 14)):
-            out.append(f'<text x="{fmt(cx)}" y="{pt + ph + 18 + li * 14}" text-anchor="middle" font-size="12" fill="var(--p-chart-muted)">{esc_text(part)}</text>')
-    out.append("</svg></div>")
-    return "\n".join(out)
 
 
 def _mini_log_panel_svg(
@@ -613,14 +447,14 @@ def _mini_log_panel_svg(
 
     if prior is not None:
         py = my(prior)
-        out.append(f'<line x1="{pl}" y1="{fmt(py)}" x2="{pl + pw}" y2="{fmt(py)}" stroke="var(--p-chart-2)" stroke-width="1.8" stroke-dasharray="5 3"/>')
+        out.append(f'<line x1="{pl}" y1="{fmt(py)}" x2="{pl + pw}" y2="{fmt(py)}" stroke="var(--p-chart-2)" stroke-width="1.8" stroke-dasharray="{DASH_PRIOR}"/>')
     if human is not None:
         hy = my(human)
-        out.append(f'<line x1="{pl}" y1="{fmt(hy)}" x2="{pl + pw}" y2="{fmt(hy)}" stroke="var(--p-chart-3)" stroke-width="1.8" stroke-dasharray="5 3"/>')
+        out.append(f'<line x1="{pl}" y1="{fmt(hy)}" x2="{pl + pw}" y2="{fmt(hy)}" stroke="var(--p-chart-3)" stroke-width="1.8" stroke-dasharray="{DASH_HUMAN}"/>')
 
     std_pts = " ".join(f"{fmt(mx(x))},{fmt(my(y))}" for x, y in zip(xs, ys_std))
     cot_pts = " ".join(f"{fmt(mx(x))},{fmt(my(y))}" for x, y in zip(xs, ys_cot))
-    out.append(f'<polyline fill="none" stroke="var(--p-chart-ink)" stroke-width="1.8" points="{std_pts}"/>')
+    out.append(f'<polyline fill="none" stroke="var(--p-chart-ink)" stroke-width="1.8" stroke-dasharray="{DASH_STD}" points="{std_pts}"/>')
     out.append(f'<polyline fill="none" stroke="var(--p-chart-1)" stroke-width="2.2" points="{cot_pts}"/>')
     for x, y in zip(xs, ys_std):
         out.append(f'<circle cx="{fmt(mx(x))}" cy="{fmt(my(y))}" r="2.8" fill="var(--p-chart-ink)"/>')
@@ -633,10 +467,10 @@ def _mini_log_panel_svg(
 def render_cot_fig4_svg() -> str:
     legend = (
         '<div class="chart-legend">'
-        '<span class="chart-legend-item"><span class="chart-swatch" style="background:var(--p-chart-ink);"></span>Standard prompting</span>'
-        '<span class="chart-legend-item"><span class="chart-swatch" style="background:var(--p-chart-1);"></span>Chain-of-thought prompting</span>'
-        '<span class="chart-legend-item"><span class="chart-swatch chart-swatch--dashed" style="border-top-color:var(--p-chart-2);"></span>Prior supervised best</span>'
-        '</div>'
+        + line_key("Standard prompting", "var(--p-chart-ink)", DASH_STD, 1.8)
+        + line_key("Chain-of-thought prompting", "var(--p-chart-1)")
+        + line_key("Prior supervised best", "var(--p-chart-2)", DASH_PRIOR, 1.8)
+        + '</div>'
     )
     panels = []
     for bench, ymax, yticks, prior, models in COT_FIG4_DATA:
@@ -646,77 +480,12 @@ def render_cot_fig4_svg() -> str:
                 "Solve rate (%)",
                 xs, std, cot, -2.0, ymax, yticks, xticks, prior=prior,
             ))
-    return f'{legend}<div class="chart-grid chart-grid--3">{"".join(panels)}</div>'
-
-
-def render_cot_fig5_svg() -> str:
-    w, h = 580, 265
-    pl, pr, pt, pb = 54, 24, 22, 44
-    pw, ph = w - pl - pr, h - pt - pb
-    ymax = 65.0
-    pat_overlays = [
-        '<path d="M-2,2 L4,-4 M0,12 L12,0 M8,14 L14,8" stroke="#000000" stroke-width="1.3"/>',
-        '<path d="M-2,8 L4,14 M0,0 L12,12 M8,-2 L14,4" stroke="#000000" stroke-width="1.3"/>',
-        '<path d="M0,3 L12,3 M0,7 L12,7 M0,10.5 L12,10.5" stroke="#000000" stroke-width="1.2"/>',
-        '<path d="M0,4 L12,4 M0,8.5 L12,8.5 M4,0 L4,12 M8.5,0 L8.5,12" stroke="#000000" stroke-width="1.0"/>',
-        "",
-    ]
-    legend_parts = []
-    for si, (lbl, _, c) in enumerate(COT_FIG5_SERIES):
-        sw_fill = "#000000" if si == 4 else "#ffffff"
-        overlay = (
-            f'<g class="fig5-legend-pat"><rect x="0.6" y="0.6" width="10.8" height="10.8" rx="1.8" fill="{sw_fill}" stroke="#000000" stroke-width="0.9"/>{pat_overlays[si]}</g>'
-        )
-        legend_parts.append(
-            f'<span class="chart-legend-item">'
-            f'<svg class="chart-legend-swatch-svg" viewBox="0 0 12 12" aria-hidden="true">'
-            f'<rect x="0.5" y="0.5" width="11" height="11" rx="2" fill="{c}"/>{overlay}</svg>'
-            f'{esc_text(lbl)}</span>'
-        )
-    legend = "".join(legend_parts)
-    out = [
-        f'<div class="chart-legend">{legend}</div>',
-        SCROLL_HINT,
-        '<div class="paper-svg-wrap paper-svg-wrap--scroll">',
-        f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="GSM8K ablation study for LaMDA 137B and PaLM 540B">',
-        '<defs>'
-        '<pattern id="fig5-p0" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#000000" stroke-width="2.2"/></pattern>'
-        '<pattern id="fig5-p1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="8" height="8" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#000000" stroke-width="2.2"/></pattern>'
-        '<pattern id="fig5-p2" width="8" height="7" patternUnits="userSpaceOnUse"><rect width="8" height="7" fill="#ffffff"/><line x1="0" y1="3.5" x2="8" y2="3.5" stroke="#000000" stroke-width="2"/></pattern>'
-        '<pattern id="fig5-p3" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#ffffff"/><line x1="0" y1="3.5" x2="7" y2="3.5" stroke="#000000" stroke-width="1.3"/><line x1="3.5" y1="0" x2="3.5" y2="7" stroke="#000000" stroke-width="1.3"/></pattern>'
-        '</defs>',
-        f'<rect x="0" y="0" width="{w}" height="{h}" fill="var(--p-chart-bg)"/>',
-    ]
-    for tick in (0, 20, 40, 60):
-        yy = pt + (1.0 - tick / ymax) * ph
-        out.append(f'<line x1="{pl}" y1="{fmt(yy)}" x2="{pl + pw}" y2="{fmt(yy)}" stroke="var(--p-chart-grid)"/>')
-        out.append(f'<text x="{pl - 8}" y="{fmt(yy + 4)}" text-anchor="end" font-size="12" fill="var(--p-chart-muted)">{tick}</text>')
-    out.append(f'<line x1="{pl}" y1="{pt}" x2="{pl}" y2="{pt + ph}" stroke="var(--p-chart-ink)" stroke-width="1.2"/>')
-    out.append(f'<line x1="{pl}" y1="{pt + ph}" x2="{pl + pw}" y2="{pt + ph}" stroke="var(--p-chart-ink)" stroke-width="1.2"/>')
-    out.append(f'<text x="16" y="{fmt(pt + ph / 2)}" text-anchor="middle" font-size="12" fill="var(--p-chart-ink)" transform="rotate(-90 16 {fmt(pt + ph / 2)})">GSM8K solve rate (%)</text>')
-
-    groups = ["LaMDA 137B", "PaLM 540B"]
-    gw = pw / 2
-    bw = 32.0
-    gap = 6.0
-    total_bw = len(COT_FIG5_SERIES) * bw + (len(COT_FIG5_SERIES) - 1) * gap
-    for gi, gname in enumerate(groups):
-        gx = pl + gi * gw + (gw - total_bw) / 2
-        for si, (_, vals, color) in enumerate(COT_FIG5_SERIES):
-            v = vals[gi]
-            bh = v / ymax * ph
-            bx = gx + si * (bw + gap)
-            by = pt + ph - bh
-            out.append(f'<rect class="fig5-bar-{si}" x="{fmt(bx)}" y="{fmt(by)}" width="{fmt(bw)}" height="{fmt(bh)}" rx="3" fill="{color}"/>')
-            out.append(f'<text x="{fmt(bx + bw / 2)}" y="{fmt(by - 5)}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--p-chart-ink)">{v:.1f}</text>')
-        out.append(f'<text x="{fmt(pl + gi * gw + gw / 2)}" y="{pt + ph + 24}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--p-chart-ink)">{gname}</text>')
-    out.append("</svg></div>")
-    return "\n".join(out)
+    return f'{legend}<div class="chart-grid chart-grid--5">{"".join(panels)}</div>'
 
 
 def render_cot_fig6_svg() -> str:
-    def bar_panel(title: str, vals: list[float], ymax: float, yticks: list[int]) -> str:
-        w, h = 320, 250
+    def bar_panel(title: str, vals: list[float], ymax: float, yticks: list[int], w: int = 320) -> str:
+        h = 250
         pl, pr, pt, pb = 46, 14, 28, 70
         pw, ph = w - pl - pr, h - pt - pb
         out = [
@@ -751,17 +520,24 @@ def render_cot_fig6_svg() -> str:
         '<span class="chart-legend-item"><span class="chart-swatch chart-swatch--box" style="background:var(--p-chart-3);"></span>GSM8K training exemplars (α/β/γ)</span>'
         '</div>'
     )
-    return f'{legend}<div class="chart-grid chart-grid--2">{bar_panel("GSM8K", COT_FIG6_GSM8K, 21.0, [0, 5, 10, 15, 20])}{bar_panel("MAWPS", COT_FIG6_MAWPS, 65.0, [0, 20, 40, 60])}</div>'
+    def grid(w: int) -> str:
+        return (
+            '<div class="chart-grid chart-grid--2">'
+            f'{bar_panel("GSM8K", COT_FIG6_GSM8K, 21.0, [0, 5, 10, 15, 20], w)}'
+            f'{bar_panel("MAWPS", COT_FIG6_MAWPS, 65.0, [0, 20, 40, 60], w)}</div>'
+        )
+
+    return legend + by_width(by_very_wide(grid(400), grid(640)), grid(320))
 
 
 def render_cot_fig7_svg() -> str:
     legend = (
         '<div class="chart-legend">'
-        '<span class="chart-legend-item"><span class="chart-swatch" style="background:var(--p-chart-ink);"></span>Standard prompting</span>'
-        '<span class="chart-legend-item"><span class="chart-swatch" style="background:var(--p-chart-1);"></span>Chain-of-thought</span>'
-        '<span class="chart-legend-item"><span class="chart-swatch chart-swatch--dashed" style="border-top-color:var(--p-chart-2);"></span>Prior supervised best</span>'
-        '<span class="chart-legend-item"><span class="chart-swatch chart-swatch--dashed" style="border-top-color:var(--p-chart-3);"></span>Human</span>'
-        '</div>'
+        + line_key("Standard prompting", "var(--p-chart-ink)", DASH_STD, 1.8)
+        + line_key("Chain-of-thought", "var(--p-chart-1)")
+        + line_key("Prior supervised best", "var(--p-chart-2)", DASH_PRIOR, 1.8)
+        + line_key("Human", "var(--p-chart-3)", DASH_HUMAN, 1.8)
+        + '</div>'
     )
     panels = [
         _mini_log_panel_svg(name, "Solve rate (%)", [8, 62, 540], std, cot, ymin, ymax, yticks, [8, 62, 540], prior=prior, human=human)
@@ -773,66 +549,23 @@ def render_cot_fig7_svg() -> str:
 def render_cot_fig8_svg() -> str:
     legend = (
         '<div class="chart-legend">'
-        '<span class="chart-legend-item"><span class="chart-swatch" style="background:var(--p-chart-ink);"></span>Standard prompting</span>'
-        '<span class="chart-legend-item"><span class="chart-swatch" style="background:var(--p-chart-1);"></span>Chain-of-thought prompting</span>'
-        '</div>'
+        + line_key("Standard prompting", "var(--p-chart-ink)", DASH_STD, 1.8)
+        + line_key("Chain-of-thought prompting", "var(--p-chart-1)")
+        + '</div>'
     )
     panels = [
         _mini_log_panel_svg(name, "Solve rate (%)", [8, 62, 540], std, cot, ymin, ymax, yticks, [8, 62, 540])
         for name, ymin, ymax, yticks, std, cot in COT_FIG8_PANELS
     ]
-    return f'{legend}<div class="chart-grid chart-grid--2">{"".join(panels)}</div>'
-
-
-def render_cot_fig9_svg() -> str:
-    """Stacked horizontal bar chart redrawing fables/palm-error-analysis.pdf."""
-    w, h = 580, 200
-    pl, pr, pt, pb = 190, 26, 26, 36
-    pw = w - pl - pr
-    xmax = 22.0
-    legend = (
-        '<div class="chart-legend">'
-        '<span class="chart-legend-item"><span class="chart-swatch chart-swatch--box" style="background:var(--p-chart-2);"></span>Still wrong at 540B</span>'
-        '<span class="chart-legend-item"><span class="chart-swatch chart-swatch--box" style="background:var(--p-chart-1);"></span>Fixed by scaling 62B → 540B</span>'
-        '</div>'
-    )
-    out = [
-        legend,
-        SCROLL_HINT,
-        '<div class="paper-svg-wrap paper-svg-wrap--scroll">',
-        f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="PaLM 62B error categories fixed by 540B: Semantic understanding 6 of 20, One step missing 12 of 18, Other 4 of 7">',
-        f'<rect x="0" y="0" width="{w}" height="{h}" fill="var(--p-chart-bg)"/>',
-    ]
-    for tick in (0, 5, 10, 15, 20):
-        xx = pl + tick / xmax * pw
-        out.append(f'<line x1="{fmt(xx)}" y1="{pt}" x2="{fmt(xx)}" y2="{h - pb}" stroke="var(--p-chart-grid)"/>')
-        out.append(f'<text x="{fmt(xx)}" y="{h - pb + 16}" text-anchor="middle" font-size="12" fill="var(--p-chart-muted)">{tick}</text>')
-    out.append(f'<text x="{fmt(pl + pw / 2)}" y="{h - 6}" text-anchor="middle" font-size="12" fill="var(--p-chart-ink)">Number of errors (out of 45 sampled from PaLM 62B)</text>')
-    for i, (cat, total, fixed) in enumerate(COT_FIG9_ERRORS):
-        rem = total - fixed
-        y = pt + 12 + i * 44
-        bh = 28
-        w_rem = rem / xmax * pw
-        w_fix = fixed / xmax * pw
-        out.append(f'<text x="{pl - 12}" y="{y + 12}" text-anchor="end" font-size="12.5" font-weight="600" fill="var(--p-chart-ink)">{esc_text(cat)}</text>')
-        out.append(f'<text x="{pl - 12}" y="{y + 26}" text-anchor="end" font-size="12" fill="var(--p-chart-muted)">{fixed}/{total} fixed</text>')
-        out.append(f'<rect x="{pl}" y="{y}" width="{fmt(w_rem)}" height="{bh}" rx="3" fill="var(--p-chart-2)" fill-opacity="0.72"/>')
-        out.append(f'<rect x="{fmt(pl + w_rem)}" y="{y}" width="{fmt(w_fix)}" height="{bh}" rx="3" fill="var(--p-chart-1)"/>')
-        if w_rem >= 24:
-            out.append(f'<text x="{fmt(pl + w_rem / 2)}" y="{y + 18}" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">{rem}</text>')
-        if w_fix >= 22:
-            out.append(f'<text x="{fmt(pl + w_rem + w_fix / 2)}" y="{y + 18}" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">{fixed}</text>')
-    out.append(f'<line x1="{pl}" y1="{pt}" x2="{pl}" y2="{h - pb}" stroke="var(--p-chart-ink)" stroke-width="1.2"/>')
-    out.append("</svg></div>")
-    return "\n".join(out)
+    return f'{legend}<div class="chart-grid chart-grid--4">{"".join(panels)}</div>'
 
 
 def render_cot_fig11_svg() -> str:
     legend = (
         '<div class="chart-legend">'
-        '<span class="chart-legend-item"><span class="chart-swatch" style="background:var(--p-chart-ink);"></span>Standard prompting</span>'
-        '<span class="chart-legend-item"><span class="chart-swatch" style="background:var(--p-chart-1);"></span>Chain-of-thought prompting</span>'
-        '</div>'
+        + line_key("Standard prompting", "var(--p-chart-ink)", DASH_STD, 1.8)
+        + line_key("Chain-of-thought prompting", "var(--p-chart-1)")
+        + '</div>'
     )
     panels = []
     for name, max_k, ymax, yticks, xticks, std, cot in COT_FIG11_PANELS:
@@ -864,7 +597,7 @@ def render_cot_fig11_svg() -> str:
         p.append(f'<line x1="{pl}" y1="{pt + ph}" x2="{pl + pw}" y2="{pt + ph}" stroke="var(--p-chart-ink)" stroke-width="1.1"/>')
         std_pts = " ".join(f"{fmt(mx(i + 1))},{fmt(my(v))}" for i, v in enumerate(std))
         cot_pts = " ".join(f"{fmt(mx(i + 1))},{fmt(my(v))}" for i, v in enumerate(cot))
-        p.append(f'<polyline fill="none" stroke="var(--p-chart-ink)" stroke-width="1.8" points="{std_pts}"/>')
+        p.append(f'<polyline fill="none" stroke="var(--p-chart-ink)" stroke-width="1.8" stroke-dasharray="{DASH_STD}" points="{std_pts}"/>')
         p.append(f'<polyline fill="none" stroke="var(--p-chart-1)" stroke-width="2.2" points="{cot_pts}"/>')
         for i, v in enumerate(std):
             p.append(f'<circle cx="{fmt(mx(i + 1))}" cy="{fmt(my(v))}" r="2.6" fill="var(--p-chart-ink)"/>')
@@ -901,63 +634,6 @@ def render_cot_fig10_cards() -> str:
     return "\n".join(rows)
 
 
-def render_cot_explainer_prompt_svg() -> str:
-    """Original illustrative SVG comparing prompt structure without and with CoT."""
-    w, h = 640, 210
-    return "\n".join([
-        SCROLL_HINT,
-        '<div class="paper-svg-wrap paper-svg-wrap--scroll">',
-        f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="Comparison of standard prompt versus chain-of-thought prompt using an original illustration">',
-        f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="10" fill="var(--p-chart-bg)" stroke="var(--p-chart-grid)"/>',
-        # Left panel: Standard
-        '<rect x="16" y="18" width="292" height="174" rx="8" fill="var(--p-surface-2)" stroke="var(--p-chart-grid)"/>',
-        '<text x="162" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="var(--p-chart-ink)">Without chain of thought</text>',
-        '<text x="30" y="68" font-size="12" font-family="var(--site-f-mono)" fill="var(--p-chart-muted)">Q: 3 boxes × 4 pens. Give 2 away.</text>',
-        '<text x="30" y="92" font-size="12" font-family="var(--site-f-mono)" font-weight="700" fill="var(--p-chart-ink)">A: 14  (jumps straight to output)</text>',
-        '<rect x="30" y="114" width="264" height="58" rx="6" fill="var(--p-bad-soft)" stroke="var(--p-bad)" stroke-width="0.9"/>',
-        '<text x="162" y="138" text-anchor="middle" font-size="12" fill="var(--p-chart-ink)">Single forward pass must</text>',
-        '<text x="162" y="156" text-anchor="middle" font-size="12" fill="var(--p-chart-ink)">do every step at once</text>',
-        # Right panel: CoT
-        '<rect x="332" y="18" width="292" height="174" rx="8" fill="var(--p-accent-soft)" stroke="var(--p-accent)"/>',
-        '<text x="478" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="var(--p-chart-ink)">With chain of thought</text>',
-        '<text x="346" y="68" font-size="12" font-family="var(--site-f-mono)" fill="var(--p-chart-muted)">Q: 3 boxes × 4 pens. Give 2 away.</text>',
-        '<text x="346" y="90" font-size="12" font-family="var(--site-f-mono)" fill="var(--p-chart-ink)">Step 1: 3 × 4 = 12 pens total.</text>',
-        '<text x="346" y="110" font-size="12" font-family="var(--site-f-mono)" fill="var(--p-chart-ink)">Step 2: 12 − 2 = 10 pens left.</text>',
-        '<rect x="346" y="124" width="264" height="48" rx="6" fill="var(--p-good-soft)" stroke="var(--p-gain)" stroke-width="0.9"/>',
-        '<text x="478" y="153" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--p-chart-ink)">A: 10  (intermediate state visible)</text>',
-        "</svg></div>",
-    ])
-
-
-def render_cot_explainer_ablation_svg() -> str:
-    """Compact summary SVG of what each ablation isolates."""
-    w, h = 640, 178
-    rows = [
-        ("Equation only", "Skips plain-English step breakdown → fails on hard wording"),
-        ("Variable compute (dots)", "Extra tokens without words → matches baseline, no gain"),
-        ("Reasoning after answer", "Answer generated before steps → no gain (order matters)"),
-        ("Full chain of thought", "Natural-language steps before answer → large gains at scale"),
-    ]
-    out = [
-        SCROLL_HINT,
-        '<div class="paper-svg-wrap paper-svg-wrap--scroll">',
-        f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="Summary of the three chain-of-thought ablations">',
-        f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="10" fill="var(--p-chart-bg)" stroke="var(--p-chart-grid)"/>',
-    ]
-    for i, (name, note) in enumerate(rows):
-        y = 20 + i * 36
-        is_full = i == len(rows) - 1
-        bg = "var(--p-good-soft)" if is_full else "var(--p-surface-2)"
-        stroke = "var(--p-gain)" if is_full else "var(--p-chart-grid)"
-        out.append(
-            f'<rect x="14" y="{y}" width="186" height="28" rx="6" fill="{bg}" stroke="{stroke}"/>'
-            f'<text x="24" y="{y + 19}" font-size="12" font-weight="700" fill="var(--p-chart-ink)">{esc_text(name)}</text>'
-            f'<text x="214" y="{y + 19}" font-size="12" fill="var(--p-chart-muted)">{esc_text(note)}</text>'
-        )
-    out.append("</svg></div>")
-    return "\n".join(out)
-
-
 # ---------------------------------------------------------------------------
 # HTML conversion engine
 # ---------------------------------------------------------------------------
@@ -967,8 +643,6 @@ class ConvertState:
     paper_key: str
     newcite_fixups: dict[str, tuple[str, str]] = field(default_factory=dict)
     figure_renderers: dict[str, object] = field(default_factory=dict)
-    explainers_after: dict[str, str] = field(default_factory=dict)
-    explainers_before: dict[str, str] = field(default_factory=dict)
     footnotes: list[tuple[int, str]] = field(default_factory=list)
     toc: list[tuple[int, str, str]] = field(default_factory=list)  # (level, id, label)
 
@@ -1073,7 +747,8 @@ def render_inline_node(node: object, state: ConvertState) -> str:
             link_text = clean_whitespace(node.get_text())
             cls_attr = ' class="url-self"' if ext and (link_text.startswith("http") or link_text == href) else ""
             rel_attr = ' rel="noopener noreferrer"' if ext else ""
-            return f'<a href="{esc(href)}"{rel_attr}{cls_attr}>{inner}</a>'
+            tail = ")" if href.startswith("#bib.") and re.search(r"\(\d{4}[a-z]?$", link_text) else ""
+            return f'<a href="{esc(href)}"{rel_attr}{cls_attr}>{inner}{tail}</a>'
         return inner
     if name in ("em", "i"):
         return f"<em>{render_inline_children(node, state)}</em>"
@@ -1169,18 +844,22 @@ def _extract_table_cell_content(cell: Tag, state: ConvertState) -> str:
 
 
 def render_table_element(tbl: Tag, state: ConvertState) -> str:
-    def render_row(tr: Tag) -> str:
+    def render_row(tr: Tag, head: bool = False) -> str:
         tr_cls = _classes(tr)
         row_classes = []
         if "ltx_border_t" in tr_cls or "ltx_border_tt" in tr_cls:
             row_classes.append("rule-top")
         rc_attr = f' class="{" ".join(row_classes)}"' if row_classes else ""
         cells = []
+        first = True
         for c in tr.children:
             if not isinstance(c, Tag) or c.name not in ("th", "td"):
                 continue
             ccls = _classes(c)
             tag_name = c.name
+            if tag_name == "th" and not head and not first and "ltx_th_column" not in ccls:
+                tag_name = "td"
+            first = False
             out_cls = []
             if "ltx_align_right" in ccls:
                 out_cls.append("num")
@@ -1200,7 +879,14 @@ def render_table_element(tbl: Tag, state: ConvertState) -> str:
                 if val and str(val).isdigit() and int(val) > 1:
                     attrs.append(f'{span_attr}="{int(val)}"')
             attr_s = (" " + " ".join(attrs)) if attrs else ""
-            cells.append(f"<{tag_name}{attr_s}>{_extract_table_cell_content(c, state)}</{tag_name}>")
+            content = _extract_table_cell_content(c, state)
+            plain = re.sub(r"<[^>]+>", "", content).strip()
+            if len(plain) <= 18 and "<br" not in content:
+                if 'class="' in attr_s:
+                    attr_s = attr_s.replace('class="', 'class="nw ', 1)
+                else:
+                    attr_s = ' class="nw"' + attr_s
+            cells.append(f"<{tag_name}{attr_s}>{content}</{tag_name}>")
         return f"<tr{rc_attr}>{''.join(cells)}</tr>"
 
     parts = ['<div class="table-scroll"><table>']
@@ -1230,7 +916,7 @@ def render_table_element(tbl: Tag, state: ConvertState) -> str:
         for sec_name, trs in sec_rows:
             if not trs:
                 continue
-            rows_html = "".join(render_row(r) for r in trs)
+            rows_html = "".join(render_row(r, sec_name == "thead") for r in trs)
             parts.append(f"<{sec_name}>{rows_html}</{sec_name}>")
     else:
         rows_html = "".join(render_row(r) for r in tbl.find_all("tr", recursive=False))
@@ -1301,6 +987,8 @@ def render_figure(fig: Tag, state: ConvertState) -> str:
         if renderer is not None:
             visual_html = renderer()
             fc = f"<figcaption>{cap_html}</figcaption>" if cap_html else ""
+            if 'class="chart-grid' not in visual_html and "paper-svg-wrap" in visual_html:
+                return f'<figure{id_attr} class="paper-fig paper-fig--side"><div class="fig-visual">{visual_html}</div>{fc}</figure>'
             return f'<figure{id_attr} class="paper-fig">{visual_html}{fc}</figure>'
 
     # Fallback: keep caption text if an unexpected figure appears
@@ -1345,7 +1033,8 @@ def render_bibliography(sec: Tag, state: ConvertState) -> str:
         bid = li.get("id", "")
         bid_attr = f' id="{esc(bid)}"' if bid else ""
         tag_span = li.find("span", class_="ltx_tag_bibitem")
-        tag_html = f'<span class="bib-tag">{esc_text(clean_whitespace(tag_span.get_text()))}</span> ' if tag_span else ""
+        tag_text = re.sub(r"(\(\d{4}[a-z]?)\]$", r"\1)]", clean_whitespace(tag_span.get_text())) if tag_span else ""
+        tag_html = f'<span class="bib-tag">{esc_text(tag_text)}</span> ' if tag_span else ""
         blocks = []
         for blk in li.find_all("span", class_="ltx_bibblock", recursive=False):
             t = render_inline_children(blk, state).strip()
@@ -1444,6 +1133,8 @@ def render_section(sec: Tag, state: ConvertState) -> str:
     if title_el is not None:
         heading_plain = clean_whitespace(title_el.get_text())
         heading_html = f"<{htag}>{render_inline_children(title_el, state).strip()}</{htag}>"
+        heading_html = re.sub(r"Appendix ([A-Z])\s*((?:<[^>]*>)*)\s*Appendix:", r"Appendix \1\2:", heading_html)
+        heading_plain = re.sub(r"^Appendix ([A-Z])\s*Appendix:", r"Appendix \1:", heading_plain)
         if sid and level in (2, 3):
             state.toc.append((level, sid, heading_plain))
 
@@ -1457,10 +1148,7 @@ def render_section(sec: Tag, state: ConvertState) -> str:
         if rendered:
             parts.append(rendered)
 
-    prefix = state.explainers_before.get(sid, "")
-    suffix = state.explainers_after.get(sid, "")
-    sec_html = f'<section{id_attr}>{heading_html}\n{"".join(parts)}</section>'
-    return "\n".join(x for x in (prefix, sec_html, suffix) if x)
+    return f'<section{id_attr}>{heading_html}\n{"".join(parts)}</section>'
 
 
 def _render_single_block(child: Tag, state: ConvertState) -> str:
@@ -1526,17 +1214,23 @@ def render_footnotes_section(footnotes: list[tuple[int, str]]) -> str:
 
 def wrap_paper_page(
     *,
+    slug: str,
     title: str,
     authors: str,
-    affiliation: str,
     arxiv_id: str,
-    arxiv_version_label: str,
-    changes: str,
     toc_html: str,
     body_html: str,
     footnotes_html: str,
+    aids: bool,
 ) -> str:
     arxiv_url = f"https://arxiv.org/abs/{arxiv_id}"
+    left_out = (", and leaving out the conference checklist, version history and dataset-licence list"
+                if slug == "chain-of-thought" else "")
+    article = f"{body_html}\n{footnotes_html}"
+    summary = glossary = ""
+    if aids:
+        article, summary, glossary = paper_aids.apply(slug, article)
+    client = (Path(__file__).resolve().parent / "paper_client.js").read_text(encoding="utf-8")
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -1551,57 +1245,27 @@ def wrap_paper_page(
   <main class="paper-shell">
     <div class="paper-controls no-print" role="region" aria-label="Paper reading controls">
       <a class="paper-back" href="../">← All papers</a>
-      <label class="paper-print-opt">
-        <input type="checkbox" id="toggle-print-explain">
-        Include explanations when printing
-      </label>
       <button type="button" class="paper-print-btn" id="paper-print-btn">Print / Save PDF</button>
     </div>
 
-    <aside class="paper-attribution" aria-label="Attribution and licence">
-      <dl class="paper-attribution-grid">
-        <dt>Paper</dt>
-        <dd>{esc_text(title)}</dd>
-        <dt>Authors</dt>
-        <dd>{esc_text(authors)}</dd>
-        <dt>Source</dt>
-        <dd><a href="{esc(arxiv_url)}" rel="noopener noreferrer">{esc_text(arxiv_version_label)}</a></dd>
-        <dt>Licence</dt>
-        <dd><a href="{CC_BY_4_URL}" rel="noopener noreferrer">Creative Commons Attribution 4.0 International (CC BY 4.0)</a></dd>
-        <dt>Changes</dt>
-        <dd>{esc_text(changes)}</dd>
-      </dl>
-    </aside>
+    <header class="paper-header">
+      <h1>{esc_text(title)}</h1>
+    </header>
+
+    {summary}
 
     {toc_html}
 
-    <header class="paper-header">
-      <h1>{esc_text(title)}</h1>
-      <p class="paper-authors">{esc_text(authors)}</p>
-      <p class="paper-affiliation">{esc_text(affiliation)}</p>
-    </header>
-
     <article class="paper-source" data-no-concept>
-{body_html}
-{footnotes_html}
+{article}
     </article>
+
+    {glossary}
+
+    <p class="paper-attribution paper-credit">“{esc_text(title)}” by {esc_text(authors)}. <a href="{esc(arxiv_url)}" rel="noopener noreferrer">arXiv:{esc_text(arxiv_id)}</a>. Licensed <a href="{CC_BY_4_URL}" rel="license noopener noreferrer">CC BY 4.0</a>. Changes: adapted by reformatting, redrawing figures, adding notes{left_out}.</p>
   </main>
   <script>
-    (function () {{
-      var cb = document.getElementById('toggle-print-explain');
-      var btn = document.getElementById('paper-print-btn');
-      if (cb) {{
-        cb.addEventListener('change', function () {{
-          document.body.classList.toggle('print-include-explanations', cb.checked);
-        }});
-      }}
-      if (btn) {{
-        btn.addEventListener('click', function () {{
-          window.print();
-        }});
-      }}
-    }})();
-  </script>
+{client}  </script>
 </body>
 </html>
 """
@@ -1611,7 +1275,7 @@ def wrap_paper_page(
 # Per-paper build configurations
 # ---------------------------------------------------------------------------
 
-def build_bpe_paper(src_dir: Path) -> str:
+def build_bpe_paper(src_dir: Path, aids: bool = True) -> str:
     html_text = (src_dir / "paper.html").read_text(encoding="utf-8")
     soup = BeautifulSoup(html_text, "html.parser")
     article = soup.find("article", class_="ltx_document")
@@ -1637,39 +1301,20 @@ def build_bpe_paper(src_dir: Path) -> str:
         paper_key="subword-bpe",
         newcite_fixups=BPE_NEWCITE_FIXUPS,
         figure_renderers={
-            "Figure 1": render_bpe_fig1_svg,
-            "Figure 2": lambda: render_bpe_unigram_svg(
-                "English to German unigram F1 by training set frequency rank",
-                2_200_000.0,
-                de_curves,
+            "Figure 1": render_bpe_fig1,
+            "Figure 2": lambda: by_width(
+                by_very_wide(
+                    render_bpe_unigram_svg("English to German unigram F1 by training set frequency rank", 2_200_000.0, de_curves),
+                    render_bpe_unigram_svg("English to German unigram F1 by training set frequency rank", 2_200_000.0, de_curves, w=1100, h=420),
+                ),
+                render_bpe_unigram_svg("English to German unigram F1 by training set frequency rank", 2_200_000.0, de_curves, w=360),
             ),
-            "Figure 3": lambda: render_bpe_unigram_svg(
-                "English to Russian unigram F1 by training set frequency rank",
-                2_000_000.0,
-                ru_curves,
-            ),
-        },
-        explainers_before={
-            "S3": (
-                '<aside class="paper-explain">'
-                '<span class="paper-explain-badge">Explainer · Not part of the paper</span>'
-                "<p><strong>Why fixed word vocabularies hit a wall:</strong> Every rare name, compound word, or inflection outside the model’s 30k–50k word list collapses to a single unknown-word token. Breaking words into reusable subword pieces lets the same fixed-size vocabulary express virtually any word and learn rules like compounding or transliteration directly.</p>"
-                "</aside>"
-            ),
-        },
-        explainers_after={
-            "S3.SS2": (
-                '<aside class="paper-explain">'
-                '<span class="paper-explain-badge">Explainer · Not part of the paper</span>'
-                "<p><strong>Tracing Algorithm 1 step by step:</strong> Starting from individual characters plus an end-of-word marker (<code>·</code>), each step merges the single most frequent adjacent pair across the weighted dictionary (breaking ties by first occurrence, matching Python 3.7+’s <code>max()</code>). Below are the exact first 6 merges computed from Algorithm 1’s dictionary (<code>low:5, lower:2, newest:6, widest:3</code>).</p>"
-                f"{render_bpe_explainer_svg()}"
-                "</aside>"
-            ),
-            "S4.SS2": (
-                '<aside class="paper-explain">'
-                '<span class="paper-explain-badge">Explainer · Not part of the paper</span>'
-                "<p><strong>Key takeaway from Tables 2 &amp; 3:</strong> Copying unknown words with a dictionary (WDict) helps somewhat when source and target share the Latin alphabet (English→German), but fails badly across alphabets (English→Russian OOV F₁ = 6.6%). Joint BPE (BPE-J90k) learns shared merges across both languages and lifts English→Russian OOV F₁ to 18.3% with no back-off dictionary at all.</p>"
-                "</aside>"
+            "Figure 3": lambda: by_width(
+                by_very_wide(
+                    render_bpe_unigram_svg("English to Russian unigram F1 by training set frequency rank", 2_000_000.0, ru_curves),
+                    render_bpe_unigram_svg("English to Russian unigram F1 by training set frequency rank", 2_000_000.0, ru_curves, w=1100, h=420),
+                ),
+                render_bpe_unigram_svg("English to Russian unigram F1 by training set frequency rank", 2_000_000.0, ru_curves, w=360),
             ),
         },
     )
@@ -1679,61 +1324,63 @@ def build_bpe_paper(src_dir: Path) -> str:
     toc_html = render_toc_html(state.toc)
 
     return wrap_paper_page(
+        slug="subword-bpe",
+        aids=aids,
         title="Neural Machine Translation of Rare Words with Subword Units",
         authors="Rico Sennrich, Barry Haddow, Alexandra Birch",
-        affiliation="School of Informatics, University of Edinburgh",
         arxiv_id="1508.07909",
-        arxiv_version_label="arXiv:1508.07909v5 [cs.CL] 10 Jun 2016",
-        changes="Converted from arXiv LaTeXML HTML to a clean semantic web page with native MathML and collected footnotes; arXiv chrome, scripts, and styles removed; Figure 1 and the F₁ curves in Figures 2–3 redrawn as inline SVG from the source gnuplot .table files; 7 unresolved \\newcite markers restored from subword.tex; short clearly-labelled explainer notes added (excluded from print by default).",
         toc_html=toc_html,
         body_html=body_html,
         footnotes_html=footnotes_html,
     )
 
 
-def build_cot_paper(src_dir: Path) -> str:
+def trim_back_matter(article: Tag) -> None:
+    """Leave out publisher back matter a reader does not need: the conference checklist, the version
+    history and the dataset-licence list. Sections E.1 and E.2, which the publisher nested under
+    "Version Control", move under their own appendix, "Appendix E Additional Details"."""
+    for ident in ("Sx2", "Ax1.SS3"):
+        section = article.find(id=ident)
+        if section is None:
+            raise RuntimeError(f"Missing section {ident} in 2201.11903/paper.html")
+        section.decompose()
+    history, appendix = article.find(id="Ax1"), article.find(id="A5")
+    if history is None or appendix is None:
+        raise RuntimeError("Missing section Ax1 or A5 in 2201.11903/paper.html")
+    for ident in ("Ax1.SS1", "Ax1.SS2"):
+        appendix.append(history.find(id=ident).extract())
+    history.decompose()
+
+
+def build_cot_paper(src_dir: Path, aids: bool = True) -> str:
     html_text = (src_dir / "paper.html").read_text(encoding="utf-8")
     soup = BeautifulSoup(html_text, "html.parser")
     article = soup.find("article", class_="ltx_document")
     if article is None:
         raise RuntimeError("Missing <article class='ltx_document'> in 2201.11903/paper.html")
+    trim_back_matter(article)
 
     state = ConvertState(
         paper_key="chain-of-thought",
         figure_renderers={
-            "Figure 1": render_cot_fig1_svg,
-            "Figure 2": render_cot_fig2_svg,
+            "Figure 1": render_cot_fig1_cards,
+            "Figure 2": lambda: paper_aids.bars(
+                [(label, val, "" if "CoT" in label else "base") for label, val, _, _ in COT_FIG2_BARS], "%", 70),
             "Figure 3": render_cot_fig3_cards,
             "Figure 4": render_cot_fig4_svg,
-            "Figure 5": render_cot_fig5_svg,
+            "Figure 5": lambda: '<div class="bars-grid bars-grid--2">' + "".join(
+                f"<div><h4>{name}</h4>" + paper_aids.bars(
+                    [(label, vals[i], "" if label.startswith("Chain") else "base") for label, vals, _ in COT_FIG5_SERIES], "%", 65) + "</div>"
+                for i, name in enumerate(("LaMDA 137B", "PaLM 540B"))) + "</div>",
             "Figure 6": render_cot_fig6_svg,
             "Figure 7": render_cot_fig7_svg,
             "Figure 8": render_cot_fig8_svg,
-            "Figure 9": render_cot_fig9_svg,
+            "Figure 9": lambda: '<div class="bars-grid bars-grid--3">' + "".join(
+                f"<div><h4>{cat} ({total} errors)</h4>" + paper_aids.bars(
+                    [("still wrong at 540B", total - fixed, "alt"), ("fixed by scaling", fixed, "")], "", 20) + "</div>"
+                for cat, total, fixed in COT_FIG9_ERRORS) + "</div>",
             "Figure 10": render_cot_fig10_cards,
             "Figure 11": render_cot_fig11_svg,
-        },
-        explainers_after={
-            "S2": (
-                '<aside class="paper-explain">'
-                '<span class="paper-explain-badge">Explainer · Not part of the paper</span>'
-                "<p><strong>Standard vs. chain-of-thought prompting at a glance:</strong> The model weights do not change at all. The only difference is that the few-shot prompt demonstrates intermediate reasoning steps before the final answer, giving the model scratchpad tokens to solve one sub-problem at a time.</p>"
-                f"{render_cot_explainer_prompt_svg()}"
-                "</aside>"
-            ),
-            "S3.SS2": (
-                '<aside class="paper-explain">'
-                '<span class="paper-explain-badge">Explainer · Not part of the paper</span>'
-                "<p><strong>What “emergent” means in Figure 4:</strong> For models smaller than about 10B parameters, chain-of-thought prompting often scores <em>worse</em> than standard prompting because smaller models produce fluent-sounding steps that contain logic or arithmetic mistakes. Gains begin to appear at intermediate scales (for example, PaLM 62B rises from 9.6% to 29.9% on GSM8K, and LaMDA 68B rises from 5.7% to 8.2%), and then widen sharply around 100B+ parameters—most strikingly on multi-step benchmarks like GSM8K.</p>"
-                "</aside>"
-            ),
-            "S3.SS3": (
-                '<aside class="paper-explain">'
-                '<span class="paper-explain-badge">Explainer · Not part of the paper</span>'
-                "<p><strong>Why the gains are not just extra tokens:</strong> On GSM8K, variable-compute-only and reasoning-after-answer stay within 0.4 points of standard prompting for both LaMDA 137B and PaLM 540B. Equation-only prompting gives modest help on GSM8K at 540B (21.7% vs. 17.9%) and larger gains on simpler math datasets (Table 6), but still falls far short of full natural-language chain-of-thought (56.5% on PaLM 540B GSM8K).</p>"
-                f"{render_cot_explainer_ablation_svg()}"
-                "</aside>"
-            ),
         },
     )
 
@@ -1742,22 +1389,21 @@ def build_cot_paper(src_dir: Path) -> str:
     toc_html = render_toc_html(state.toc)
 
     return wrap_paper_page(
+        slug="chain-of-thought",
+        aids=aids,
         title="Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
         authors="Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Brian Ichter, Fei Xia, Ed H. Chi, Quoc V. Le, Denny Zhou",
-        affiliation="Google Research, Brain Team",
         arxiv_id="2201.11903",
-        arxiv_version_label="arXiv:2201.11903v6 [cs.CL] 10 Jan 2023",
-        changes="Converted from arXiv LaTeXML HTML to a clean semantic web page with native MathML and collected footnotes; arXiv chrome, scripts, and styles removed; Figures 1, 2, 4, 5, 6, 7, 8, 9, and 11 redrawn as inline SVG from the LaTeX pgfplots and PDF sources; Figures 3 and 10 laid out as responsive comparison cards transcribed from the source PDFs; author list restored from neurips_2022.tex; short clearly-labelled explainer notes added (excluded from print by default).",
         toc_html=toc_html,
         body_html=body_html,
         footnotes_html=footnotes_html,
     )
 
 
-def render_all(src_root: Path = SRC_ROOT) -> dict[Path, str]:
+def render_all(src_root: Path = SRC_ROOT, aids: bool = True) -> dict[Path, str]:
     return {
-        OUT_ROOT / "subword-bpe" / "index.html": build_bpe_paper(src_root / "1508.07909"),
-        OUT_ROOT / "chain-of-thought" / "index.html": build_cot_paper(src_root / "2201.11903"),
+        OUT_ROOT / "subword-bpe" / "index.html": build_bpe_paper(src_root / "1508.07909", aids),
+        OUT_ROOT / "chain-of-thought" / "index.html": build_cot_paper(src_root / "2201.11903", aids),
     }
 
 

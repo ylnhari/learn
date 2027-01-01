@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video: what chain-of-thought prompting changes · Learn</title>
+<meta name="description" content="A silent, scrubbable video: what does the work, at what size, and where it fails.">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="../../assets/paper-video.css">
+<script src="../../assets/site.js" defer></script>
+</head>
+<body class="pv-page" data-no-concept>
+<main>
+<section class="pv-player" aria-label="Video">
+  <div class="pv-head">
+    <h1>Why showing the steps helps</h1>
+    <a href="./">← Read the paper · our video, not part of it</a>
+  </div>
+  <div class="pv-stage" tabindex="0"></div>
+  <p class="pv-caption" aria-live="polite">This video needs JavaScript.</p>
+  <div class="pv-controls">
+    <button type="button" class="pv-prev" aria-label="Previous step">‹</button>
+    <button type="button" class="pv-play">Play</button>
+    <button type="button" class="pv-next" aria-label="Next step">›</button>
+    <input type="range" min="0" max="1" value="0" step="1" aria-label="Position in the video">
+    <span class="pv-time"></span>
+  </div>
+  <div class="pv-chapters" role="group" aria-label="Chapters"></div>
+</section>
+<section class="pv-transcript" aria-label="Transcript"><h2>Transcript</h2></section>
+</main>
+<script type="application/json" id="video-data">
+{
+ "ablation": [["Standard prompting", "question → answer", 17.9], ["Equation only", "question → equation → answer", 21.7], ["Dots instead of words", "question → ...... → answer", 17.7], ["Steps after the answer", "question → answer → steps", 18.0], ["Chain of thought", "question → steps → answer", 56.5]],
+ "scale": [["8B", 4.9, 4.1], ["62B", 9.6, 29.9], ["540B", 17.9, 56.9]],
+ "errors": {"wrong": 50, "parts": [["calculator error only", 8], ["symbol mapping error", 16], ["one step missing", 22], ["major errors", 54]]},
+ "calculator": [56.9, 58.6]
+}
+</script>
+<script src="../../assets/paper-video.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = JSON.parse(document.getElementById('video-data').textContent);
+  var chapters = [];
+  var step = function (cap, beats) { return { cap: cap, beats: beats }; };
+  var beat = function (d, scene) { return { d: d, scene: scene }; };
+
+  function actor(k, id, x, y, more) {
+    var a = { id: id, k: k, x: x, y: y };
+    for (var key in more) a[key] = more[key];
+    return a;
+  }
+  function assign(o, more) { for (var k in more) o[k] = more[k]; return o; }
+  function box(id, x, y, w, h, t, tone, more) { return assign(actor('block', id, x, y, { w: w, h: h, t: t, tone: tone || 'plain' }), more); }
+  function label(id, x, y, t, more) { return assign(actor('text', id, x, y, { t: t }), more); }
+  function dot(id, x, y, d, tone, more) { return assign(actor('dot', id, x, y, { w: d, h: d, tone: tone }), more); }
+
+  /* ---------- the set: three platforms that never leave the stage ----------
+     the prompt that goes in, the language model, and what the model writes.
+     Side by side on a wide screen, one above the other on a tall one. */
+  function stageSet(L, titles) {
+    var f = Math.max(15, Math.ceil(L.minText)), t = Math.max(20, L.minText + 6) + 12;
+    // a short landscape screen has no width for three abreast: two stand left, the third right
+    var compact = !L.portrait && L.w < 720;
+    var S = { f: f, t: t, portrait: L.portrait || compact, compact: compact };
+    if (compact) {
+      var wl = Math.round((L.w - 38) * 0.48), top = Math.round((L.h - 40) * 0.6);
+      S.A = { x: 12, y: 8, w: wl, h: top };
+      S.B = { x: 12, y: 8 + top + 12, w: wl, h: L.h - 38 - top };
+      S.C = { x: 26 + wl, y: 8, w: L.w - 38 - wl, h: L.h - 26 };
+    } else if (L.portrait) {
+      var h = L.h - 34, ha = Math.round(h * 0.34), hb = Math.round(h * 0.25);
+      S.A = { x: 8, y: 6, w: L.w - 18, h: ha };
+      S.B = { x: 8, y: 6 + ha + 12, w: L.w - 18, h: hb };
+      S.C = { x: 8, y: 6 + ha + hb + 24, w: L.w - 18, h: h - ha - hb };
+    } else {
+      var w = L.w - 52, wa = Math.round(w * 0.32), wb = Math.round(w * 0.26);
+      S.A = { x: 12, y: 8, w: wa, h: L.h - 26 };
+      S.B = { x: 12 + wa + 14, y: 8, w: wb, h: L.h - 26 };
+      S.C = { x: 12 + wa + wb + 28, y: 8, w: w - wa - wb, h: L.h - 26 };
+    }
+    var names = titles || [];
+    S.out = [['za', S.A, names[0] || 'the prompt'], ['zb', S.B, names[1] || 'the model'], ['zc', S.C, names[2] || 'what the model writes']].map(function (z) {
+      return actor('zone', z[0], z[1].x, z[1].y, { w: z[1].w, h: z[1].h, t: z[2], tone: 'zone', size: f });
+    });
+    return S;
+  }
+  function lh(S) { return S.f + 7; }
+
+  /* ----- platform B: the model, a solid block with its units ----- */
+  function modelGeo(S, size) {
+    var r = S.B, share = size === undefined ? 1 : [0.62, 0.8, 1][size];
+    var w = Math.min(r.w - 24, 300) * share, h = Math.max(S.f * 2.6 + 16, (r.h - S.t - (S.portrait ? 10 : 74)) * share);
+    h = Math.min(h, S.portrait ? r.h - S.t - 10 : 320);
+    return { x: r.x + (r.w - w) / 2, y: r.y + S.t + (S.portrait ? 0 : 6), w: w, h: h };
+  }
+  function model(S, o) {
+    o = o || {};
+    var g = modelGeo(S, o.size);
+    var lines = o.name ? [o.name, o.sub || 'weights unchanged'] : ['language model', 'weights unchanged'];
+    var tall = g.h > S.f * 2.6 + 8;
+    var out = [box('model', g.x, g.y, g.w, g.h, '', 'blue', { deep: 34, size: S.f, head: tall ? lines : [lines[0]] })];
+    // units on the face of the block: they light up while something is inside
+    var size = o.size === undefined ? 1 : o.size, cols = [5, 7, 9][size];
+    var top = g.y + S.f * 2 + 24, room = g.y + g.h - top - 6, x0 = g.x, span = g.w;
+    var rows = Math.min([3, 5, 7][size], Math.floor(room / 14));
+    if (rows < 2) {  // a low block: the name stands left and the units right
+      var nameW = S.f * 9;
+      out[0].headX = (nameW / 2 + 4) / g.w;
+      x0 = g.x + nameW + 8; span = g.w - nameW - 14; top = g.y + 7; room = g.h - 14; rows = Math.min(4, Math.floor(room / 11)); cols = [3, 5, 7][size];
+      if (span < 40) rows = 0;
+    }
+    var d = Math.min(14, room / Math.max(1, rows) - 4);
+    for (var i = 0; i < rows * cols; i++) {
+      out.push(dot('unit' + i, x0 + (i % cols + 0.5) * span / cols, top + (Math.floor(i / cols) + 0.5) * room / rows, d,
+        o.busy && (i + o.busy) % 3 === 0 ? 'hot' : 'blue', { lz: 38 }));
+    }
+    return out;
+  }
+  function into(S, id, fromBox, text, size, corner) {  // cargo: from the prompt into the model
+    var p = mouth(S, size);
+    // stacked, the model is under the prompt: the cargo leaves from the prompt's lower edge and so
+    // clips only the corner of the question, whose words are centred
+    if (S.portrait && corner) {
+      var cw = S.f * 5.4, ch = S.f + 14;
+      fromBox = { x: S.A.x + S.A.w - cw - 2, y: S.A.y + S.A.h - ch * 0.8, w: cw, h: ch };
+    }
+    return box(id, p.x, p.y, p.w, p.h, text, 'hot', { size: S.f, pass: true, from: fromBox, lz: 40 });
+  }
+  /* Where things enter and leave the model: clear of its name, below it or (on a low block) beside it. */
+  function mouth(S, size) {
+    var g = modelGeo(S, size), h = S.f + 14, low = g.h < S.f * 2.6 + 8 + h;
+    var w = low ? Math.min(g.w - S.f * 9 - 14, S.f * 8) : Math.min(g.w - 10, S.f * 9);
+    w = Math.max(w, S.f * 4.6);  // never narrower than the shortest thing carried
+    return { x: low ? g.x + g.w - w - 4 : g.x + (g.w - w) / 2, y: low ? g.y + (g.h - h) / 2 : g.y + g.h - h - 4, w: w, h: h };
+  }
+
+  /* ----- platform A: the prompt ----- */
+  function cardGeo(S, i, floor, rows) {  // floor: where something else starts below the cards
+    var r = S.A, across = S.portrait ? 4 : 2, down = 8 / across;
+    var rowH = Math.min(86, (r.h - S.t - lh(S) - 24) / down, floor ? (floor - r.y - S.t) / rows : 86), w = (r.w - 16 - (across - 1) * 6) / across;
+    return { x: r.x + 8 + (i % across) * (w + 6), y: r.y + S.t + Math.floor(i / across) * rowH, w: w, h: rowH - 5 };
+  }
+  function examples(S, shown, text, floor) {
+    var out = [];
+    for (var i = 0; i < shown; i++) {
+      var g = cardGeo(S, i, floor, Math.ceil(shown / (S.portrait ? 4 : 2)));
+      out.push(box('ex' + i, g.x, g.y, g.w, g.h, text || (S.compact ? 'steps' : 'Q + steps'), text === 'Q + answer' ? 'base' : 'new', { size: S.f }));
+    }
+    return out;
+  }
+  function askGeo(S) {
+    var r = S.A, h = S.f + 14;
+    return { x: r.x + 8, y: r.y + r.h - h - 10, w: r.w - 16, h: h };
+  }
+  function ask(S, text, more) { var g = askGeo(S); return box('newq', g.x, g.y, g.w, g.h, text, 'hot', assign({ size: S.f }, more || {})); }
+  /* A card of a few short lines on platform A. */
+  function card(S, id, row, head, lines, tone, first) {
+    var r = S.A, f = S.f, gap = S.portrait ? 6 : 14;
+    // `first` is the upper card's share of the height, when it has more lines than the lower one
+    var all = S.portrait ? r.h - S.t - 8 : r.h - S.t - 30, share = first || 0.5;
+    var h1 = all * (row ? 1 - share : share), y = r.y + S.t + row * (all * share + gap);
+    var h = Math.min(h1, lines.length * lh(S) + (S.portrait ? 6 : 34), !row ? 1e9 : lines.length > 2 ? r.y + r.h - 8 - y : Math.max(lines.length * lh(S) + 4, r.y + r.h - 8 - y));
+    return box(id, r.x + 8, y, r.w - 16, h, lines, tone, { size: f, cls: head });
+  }
+
+  /* ----- platform C: what comes out ----- */
+  function lineGeo(S, i) {
+    var r = S.C, h = Math.min(66, Math.max(S.f + 12, (r.h - S.t) * 0.14));
+    return { x: r.x + 9, y: r.y + S.t + i * (h + 7), w: r.w - 18, h: h };
+  }
+  function line(S, id, i, text, tone, from) {
+    var g = lineGeo(S, i);
+    // on a tall or short screen the model is too close for a flight that crosses nothing:
+    // the line slides in whole from the model's side
+    if (from && S.portrait) from = { x: g.x - (S.compact ? 8 : 0), y: g.y + (S.compact ? 4 : -6), w: g.w, h: g.h };
+    return box(id, g.x, g.y, g.w, g.h, text, tone || 'new', { size: S.f, from: from });
+  }
+  /* Rows of bars on a platform: name, bar and value on one line, one scale. */
+  function bars(S, key, list, max, unit, opt) {
+    opt = opt || {};
+    var r = S.C, y0 = opt.y0 || r.y + S.t, n = opt.of || list.length;
+    var rowH = Math.min(opt.tall || 76, (r.y + r.h - 8 - y0) / n);
+    var nameW = S.f * (opt.name || 9.4), valW = S.f * 3.6, room = r.w - nameW - valW - 24, h = Math.min(S.portrait ? 30 : 42, rowH - 5);
+    var out = [];
+    list.forEach(function (row, i) {
+      var y = y0 + i * rowH, len = Math.max(2, room * row[1] / max), x = r.x + nameW + 12;
+      out.push(label(key + 'n' + i, r.x + 9, y + h / 2 + S.f * 0.34, row[0], { size: S.f }));
+      out.push(box(key + 'b' + i, x, y, len, h, '', row[2], { val: row[1], unit: unit, axis: 'x', grow: true, from: { w: 2 } }));
+      out.push(label(key + 'v' + i, x + len + 8, y + h / 2 + S.f * 0.34, row[1].toFixed(1) + '%', { size: S.f, cls: 'strong', of: key + 'b' + i, grow: true, from: { x: x + 10 } }));
+    });
+    return out;
+  }
+
+  /* ---------- 1. The prompt ---------- */
+  function prompting(L, shown, stage) {
+    var S = stageSet(L), out = S.out.concat(model(S, { busy: stage }), examples(S, shown));
+    if (stage >= 1) out.push(ask(S, 'new question, no answer'));
+    if (stage === 1) out.push(into(S, 'c1', askGeo(S), 'the prompt'));
+    var texts = ['step 1', 'step 2', 'The answer is …'];
+    for (var j = 0; j < stage - 1; j++) out.push(line(S, 'out' + j, j, texts[j], j === 2 ? 'good' : 'new', mouth(S)));
+    return out;
+  }
+  chapters.push({ title: 'The prompt', steps: [
+    step('Chain-of-thought prompting changes one thing: the worked examples in the prompt show their reasoning. The paper uses eight of them on most datasets.',
+      [2, 4, 6, 8].map(function (k) { return beat(k === 8 ? 3.5 : 1.3, function (L) { return prompting(L, k, 0); }); })),
+    step('Then the new question is added, with nothing after it, and the whole prompt goes into the model. The model continues the pattern: steps first, answer last. No weights are changed.', [
+      beat(3, function (L) { return prompting(L, 8, 1); }),
+      beat(2, function (L) { return prompting(L, 8, 2); }),
+      beat(2, function (L) { return prompting(L, 8, 3); }),
+      beat(4.5, function (L) { return prompting(L, 8, 4); })
+    ])
+  ] });
+
+  /* ---------- 2. The Figure 1 question, answered both ways ---------- */
+  function apples(S, phase) {
+    var r = S.C, out = [], d = S.portrait ? Math.min(18, (r.w - 24) / 20) : Math.min(30, (r.w - 24) / 13), used = phase >= 2;
+    var top = lineGeo(S, phase >= 3 ? 2 : 1).y + (S.portrait ? 2 : 18);
+    var have = [], lunch = [];
+    for (var i = 0; i < 23; i++) (used && i < 20 ? lunch : have).push(i);
+    var cols = Math.floor((r.w - 24) / d);
+    function place(k, y0) { return { x: r.x + 12 + (k % cols) * d + d / 2, y: y0 + Math.floor(k / cols) * d + d / 2 }; }
+    have.forEach(function (i, k) { var p = place(k, top); out.push(dot('ap' + i, p.x, p.y, d * 0.72, 'bad')); });
+    var newRow = used ? have.length : 23;
+    if (phase >= 3) for (var j = 0; j < 6; j++) { var q = place(newRow + j, top); out.push(dot('na' + j, q.x, q.y, d * 0.72, 'good', { from: { x: r.x + r.w - 24, y: q.y - 30 } })); }
+    var y1 = top + Math.ceil((newRow + (phase >= 3 ? 6 : 0)) / cols) * d + 6;
+    if (used) {
+      out.push(label('lunchlbl', r.x + 12, y1 + S.f * 0.85, '20 used for lunch', { size: S.f }));
+      lunch.forEach(function (i, k) { var p = place(k, y1 + S.f + 6); out.push(dot('ap' + i, p.x, p.y, d * 0.55, 'base')); });
+    }
+    return out;
+  }
+  function figure1(L, phase) {
+    var steps = phase >= 2;
+    var S = stageSet(L, [steps ? 'prompt: examples with steps' : 'prompt: answers only', 'the model', 'what the model writes']);
+    var out = S.out.concat(model(S, { busy: phase }));
+    var narrow = askGeo(S).w < S.f * 15.5, first = narrow ? '5 balls + 2 cans of 3' : 'Example: 5 balls + 2 cans of 3';
+    out.push(card(S, 'exq', 0, 'plain', steps ? [first, '2 × 3 = 6, 5 + 6 = 11', 'The answer is 11.'] : [first, 'The answer is 11.'], steps ? 'new' : 'base', steps ? (narrow ? 0.5 : 0.6) : 0.5));
+    out.push(card(S, 'newq', 1, 'strong', narrow ? ['23 apples, 20 used', 'for lunch, 6 more', 'bought. How many?'] : ['23 apples, 20 used for lunch,', '6 more bought. How many?'], 'hot', steps ? (narrow ? 0.5 : 0.6) : 0.5));
+    if (phase === 1 || phase === 2) out.push(into(S, 'c2' + phase, askGeo(S), 'question'));
+    if (phase === 1) out.push(line(S, 'std', 0, 'The answer is 27.  ✗', 'bad', mouth(S)));
+    if (phase >= 2) out.push(line(S, 'e1', 0, '23 − 20 = 3', 'new', mouth(S)));
+    if (phase >= 3) out.push(line(S, 'e2', 1, '3 + 6 = 9  ✓', 'good', mouth(S)));
+    return out.concat(apples(S, phase));
+  }
+  chapters.push({ title: 'Answer at once, or in steps', steps: [
+    step('The paper’s Figure 1 question. With examples that only give answers, the model replies “The answer is 27.” It is wrong, and there is nothing to inspect.', [
+      beat(3, function (L) { return figure1(L, 0); }),
+      beat(6, function (L) { return figure1(L, 1); })
+    ]),
+    step('Now the example in the prompt shows its steps. The model writes steps too, and the first one is small: 23 − 20 = 3.', [beat(7, function (L) { return figure1(L, 2); })]),
+    step('The next step only has to add: 3 + 6 = 9. Each step is easy, and a reader can check every one.', [beat(7, function (L) { return figure1(L, 3); })])
+  ] });
+
+  /* ---------- 3. What does the work ---------- */
+  var SHORT = ['Standard', 'Equation only', 'Dots only', 'Steps after', 'Chain of thought'];
+  var MIDDLE = ['(nothing)', 'an equation', '……………', 'steps in words', 'steps in words'];
+  function ablation(L, i) {
+    var S = stageSet(L, ['one example in the prompt', 'PaLM 540B', 'GSM8K problems solved, %']);
+    var out = S.out.concat(model(S, { name: 'PaLM 540B', busy: i + 1 }));
+    var parts = [['pq', 'question', 'plain']];
+    var mid = ['pm', MIDDLE[i], i === 4 ? 'good' : (i === 0 || i === 2 ? 'base' : 'new')], ans = ['pa', 'answer', 'hot'];
+    if (i === 3) parts.push(ans, mid); else parts.push(mid, ans);
+    var h = Math.min(80, (S.A.h - S.t - 40) / 3);
+    parts.forEach(function (p, k) {
+      out.push(box(p[0], S.A.x + 12, S.A.y + S.t + k * (h + 8), S.A.w - 24, h, p[1], p[2], { size: S.f }));
+    });
+    out.push(into(S, 'c3' + i, { x: S.A.x + 12, y: S.A.y + S.t + (h + 8), w: S.A.w - 24, h: h }, 'this format'));
+    var list = [];
+    for (var r = 0; r <= i; r++) list.push([SHORT[r], D.ablation[r][2], r === 4 ? 'good' : (r === i ? 'hot' : 'base')]);
+    return out.concat(bars(S, 'ab', list, 60, '%', { of: 5 }));
+  }
+  var why = [
+    'Which part does the work? Each format is put in the prompt and scored on the same math problems. Baseline: plain prompting solves 17.9%.',
+    'Idea 1: maybe writing an equation is enough. It reaches 21.7%, only a little better.',
+    'Idea 2: maybe extra tokens are what helps. Dots as long as the equation give 17.7%: no gain.',
+    'Idea 3: maybe reasoning text helps wherever it goes. Steps written after the answer give 18.0%: no gain.',
+    'Natural-language steps written before the answer help a lot: 56.5% in this test (Figure 5). The paper’s Table 1 run of the same method measured 56.9%, the number used from here on.'
+  ];
+  chapters.push({ title: 'What does the work', steps: why.map(function (cap, i) {
+    return step(cap, [beat(i === 4 ? 10 : 6.5, function (L) { return ablation(L, i); })]);
+  }) });
+
+  /* ---------- 4. Size: the model on the set grows ---------- */
+  function scale(L, i) {
+    var row = D.scale[i];
+    var S = stageSet(L, ['the same kind of prompt', 'PaLM, three sizes', 'GSM8K problems solved, %']);
+    var out = S.out.concat(model(S, { size: i, name: row[0], sub: 'parameters', busy: i + 1 }), examples(S, 8), [ask(S, 'math question')]);
+    out.push(into(S, 'c4' + i, askGeo(S), 'prompt', i));
+    var list = [];
+    D.scale.slice(0, i + 1).forEach(function (r) { list.push([r[0] + ' standard', r[1], 'base'], [r[0] + ' steps', r[2], 'good']); });
+    return out.concat(bars(S, 'sz', list, 60, '%', { of: 6, name: 8.2 }));
+  }
+  var sizes = [
+    'Does it work at any size? A small model, 8 billion parameters: 4.9% standard, 4.1% with steps. Small models wrote fluent but illogical steps.',
+    '62 billion: chain of thought now triples the score, 9.6% to 29.9%.',
+    '540 billion: 17.9% to 56.9%. From 8B to 540B, standard prompting gained 13 points and chain of thought about 53.'
+  ];
+  chapters.push({ title: 'Size', steps: sizes.map(function (cap, i) {
+    return step(cap, [beat(i === 2 ? 10 : 8, function (L) { return scale(L, i); })]);
+  }) });
+
+  /* ---------- 5. Beyond arithmetic ---------- */
+  var TASKS = [
+    { q: ['Take the last letters of the words', 'in “Lady Gaga” and join them.'], narrow: ['Take the last letters', 'of the words in', '“Lady Gaga” and join them.'], out: ['last letter of “Lady” is “y”', 'last letter of “Gaga” is “a”', 'So the answer is ya.'] },
+    { q: ['A coin is heads up. Maybelle flips', 'it, Shalonda does not. Heads up?'], narrow: ['A coin is heads up.', 'Maybelle flips it,', 'Shalonda does not.', 'Heads up?'], out: ['flipped 1 time: an odd number', 'so it is now tails up', 'So the answer is no.'] },
+    { q: ['Yes or no: would a pear', 'sink in water?'], out: ['a pear’s density is about 0.6 g/cm³', 'less than water, so it floats', 'So the answer is no.'] }
+  ];
+  function task(L, k, shown) {
+    var t = TASKS[k];
+    var S = stageSet(L, ['prompt: examples + question', 'the model', 'what the model writes']);
+    var q = t.narrow && askGeo(S).w < S.f * 15 ? t.narrow : t.q;
+    var g = askGeo(S), h = q.length * lh(S) + 8;
+    var out = S.out.concat(model(S, { busy: shown + 1 }), examples(S, 4, null, g.y + g.h - h));
+    out.push(box('newq', g.x, g.y + g.h - h, g.w, h, q, 'hot', { size: S.f }));
+    if (shown === 0) out.push(into(S, 'c5' + k, { x: g.x, y: g.y + g.h - h - g.h - 4, w: g.w, h: g.h }, 'question', undefined, true));
+    for (var i = 0; i < shown; i++) out.push(line(S, 't' + k + '-' + i, i, t.out[i], i === 2 ? 'good' : 'new', mouth(S)));
+    return out;
+  }
+  function solved(L) {
+    var S = stageSet(L, ['harder kinds of question', 'PaLM 540B', 'solved, %']);
+    var out = S.out.concat(model(S, { size: 2, name: 'PaLM 540B', sub: 'parameters', busy: 2 }));
+    out.push(card(S, 'kq', 0, 'plain', ['StrategyQA: yes/no questions', 'that need several facts'], 'base'));
+    out.push(card(S, 'ks', 1, 'plain', ['Sports understanding:', 'is a sentence plausible?'], 'base'));
+    out.push(into(S, 'c5s', askGeo(S), 'questions', 2));
+    return out.concat(bars(S, 'cs', [['PaLM: StrategyQA', 75.6, 'good'], ['prior best', 69.4, 'base'], ['PaLM: sports', 95.4, 'good'], ['a sports fan', 84, 'base']], 100, '%2', { tall: 70 }));
+  }
+  function taskStep(cap, k) {
+    return step(cap, [0, 1, 2, 3].map(function (n) { return beat(n === 3 ? 4 : 2, function (L) { return task(L, k, n); }); }));
+  }
+  chapters.push({ title: 'Beyond arithmetic', steps: [
+    taskStep('The same trick works for symbol games. One of the paper’s examples joins the last letters of a name, one letter per step.', 0),
+    taskStep('Another tracks a coin through a list of who flips it. Each step says what the coin did.', 1),
+    taskStep('It also works for common sense, where the steps state the facts first: would a pear sink?', 2),
+    step('PaLM 540B with chain of thought solved 75.6% of StrategyQA, above the earlier best of 69.4%, and 95.4% of the sports questions, above an unaided sports enthusiast’s 84%. On one common-sense set, CSQA, the gain was minimal.', [
+      beat(11, solved)
+    ])
+  ] });
+
+  /* ---------- 6. Where it still fails: fifty wrong answers, sorted ---------- */
+  var names = [['calculator', 'error only'], ['symbol', 'mapping'], ['one step', 'missing'], ['major', 'errors']];
+  var tones = ['hot', 'new', 'blue', 'bad'];
+  function errors(L, sorted, fixed) {
+    var S = stageSet(L, ['GSM8K math problems', fixed ? 'the model + Python' : 'the model', '50 wrong answers']);
+    var out = S.out.concat(model(S, { name: fixed ? 'PaLM 540B' : 'LaMDA 137B', busy: sorted + 1 }), examples(S, 8), [ask(S, 'math question')]);
+    var r = S.C, colW = (r.w - 14) / 4, cols = S.compact ? (fixed ? 6 : 4) : S.portrait ? (fixed ? 9 : 7) : 4, n = 0;
+    var named = S.portrait ? [['arithmetic'], ['symbol'], ['one step'], ['major']] : names;
+    var top = r.y + S.t + (1 + named[0].length) * (S.f + 5) + 2;
+    var barsTop = r.y + r.h - 2 * (S.f + 12) - 6;
+    var bottom = fixed ? barsTop - 6 : r.y + r.h - 8;
+    var tile = Math.min((colW - 6) / cols, (bottom - top) / Math.ceil(27 / cols), 46);
+    var pile = 10, held = Math.ceil(11 / cols) * tile;  // the unsorted wait below the tallest early column
+    var pw = Math.min(34, (r.w - 24) / pile, (bottom - top - held - 6) / 5);
+    D.errors.parts.forEach(function (part, k) {
+      var count = Math.round(D.errors.wrong * part[1] / 100), cx = r.x + 7 + colW * (k + 0.5);
+      for (var j = 0; j < count; j++, n++) {
+        var id = 'w' + n;
+        if (k >= sorted) {
+          out.push(box(id, r.x + (r.w - pile * pw) / 2 + (n % pile) * pw, bottom - (5 - Math.floor(n / pile)) * pw, pw - 3, pw - 3, '', 'plain', sorted ? null : { from: mouth(S) }));
+        } else {
+          out.push(box(id, cx - cols * tile / 2 + (j % cols) * tile, top + Math.floor(j / cols) * tile, tile - 2, tile - 2, '', fixed && k === 0 ? 'good' : tones[k]));
+        }
+      }
+      if (k < sorted) {
+        out.push(label('ep' + k, cx, r.y + S.t + S.f * 0.85, part[1] + '%', { anchor: 'middle', cls: 'strong', size: S.f }));
+        named[k].forEach(function (word, w) {
+          out.push(label('en' + k + w, cx, r.y + S.t + S.f * 0.85 + (w + 1) * (S.f + 5), word, { anchor: 'middle', size: S.f }));
+        });
+      }
+    });
+    if (fixed) {
+      var g = mouth(S), w = Math.min(S.B.w - 20, S.f * 10), h = S.f + 14;
+      var py = S.portrait ? S.B.y + S.B.h - h - 8 : modelGeo(S).y + modelGeo(S).h + 14;
+      if (!S.portrait) out.push(box('python', S.B.x + (S.B.w - w) / 2, py, w, h, 'Python', 'good', { size: S.f }));
+      out.push(into(S, 'c6eq', { x: S.A.x + 8, y: askGeo(S).y, w: S.f * 9, h: g.h }, 'equation'));
+      out = out.concat(bars(S, 'fx', [['model alone', D.calculator[0], 'base'], ['+ calculator', D.calculator[1], 'good']], 60, '%3', { y0: barsTop, name: 7 }));
+    }
+    return out;
+  }
+  chapters.push({ title: 'Where it still fails', steps: [
+    step('The authors read 50 wrong GSM8K answers from LaMDA 137B. In 46% of them the reasoning was almost right: only the arithmetic, a symbol, or one missing step stood in the way.', [
+      beat(3.5, function (L) { return errors(L, 0); }),
+      beat(2.4, function (L) { return errors(L, 1); }),
+      beat(2.4, function (L) { return errors(L, 2); }),
+      beat(4, function (L) { return errors(L, 3); })
+    ]),
+    step('The other 54% had major errors: the model misunderstood the question or lost the thread.', [beat(7, function (L) { return errors(L, 4); })]),
+    step('Arithmetic slips can be fixed outside the model: Python recomputes each equation. For PaLM 540B on GSM8K that lifts 56.9% to 58.6%, a small gain.', [beat(10, function (L) { return errors(L, 4, true); })])
+  ] });
+
+  PaperVideo.play({ chapters: chapters });
+})();
+</script>
+</body>
+</html>

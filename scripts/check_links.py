@@ -20,6 +20,7 @@ SKIP_DIRS = {
     "__pycache__",
     "node_modules",
     "_ref",
+    "_audit",  # gitignored review scratch: downloaded sources, never published
     "_template",
     "_templates",
 }

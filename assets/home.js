@@ -232,6 +232,8 @@
     if (p.includes('tuning-ensembles')) return 'cml-tune';
     if (p.includes('explainability')) return 'cml-shap';
     if (p.includes('losses')) return 'cml-loss';
+    if (p.includes('papers/subword-bpe')) return 'paper-bpe';
+    if (p.includes('papers/chain-of-thought')) return 'paper-cot';
     if (p.includes('image-recommendation')) return 'two-tower';
     if (p.includes('interactive.html') || all.includes('frontier')) return 'frontier-plot';
     if (all.includes('evals')) return 'radar-bars';
@@ -288,6 +290,23 @@
     const cls = 'card-art-svg';
 
     switch (key) {
+      case 'paper-bpe':  // letter tiles, two of them merged into one piece
+        return svgEl(vb, cls, cardBg(C.accent, h) + `
+          ${[0, 1, 2].map(i => `<rect x="${30 + i * 34}" y="20" width="28" height="24" rx="5" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>`).join('')}
+          <rect class="il-pulse" x="132" y="20" width="62" height="24" rx="5" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="2"/>
+          <path d="M146 62 L164 50 L182 62" stroke="${C.accent}" stroke-width="2" fill="none"/>
+          <rect x="134" y="62" width="24" height="18" rx="4" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>
+          <rect x="170" y="62" width="24" height="18" rx="4" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>
+          <rect x="200" y="20" width="28" height="24" rx="5" fill="${C.surface}" stroke="${C.line}" stroke-width="1.5"/>
+        `);
+
+      case 'paper-cot':  // steps climbing to the answer
+        return svgEl(vb, cls, cardBg(C.cyan, h) + `
+          ${[0, 1, 2].map(i => `<rect x="${36 + i * 58}" y="${64 - i * 22}" width="50" height="18" rx="5" fill="${C.cyan}" fill-opacity="${0.25 + i * 0.2}" stroke="${C.cyan}" stroke-width="1.6"/>`).join('')}
+          <path d="M61 56 Q90 30 119 46 M119 34 Q148 8 177 24" stroke="${C.accent}" stroke-width="2" stroke-dasharray="4 3" fill="none"/>
+          <circle class="il-pulse" cx="232" cy="28" r="11" fill="${C.g3}" fill-opacity="0.45" stroke="${C.g3}" stroke-width="2"/>
+        `);
+
       case '3d-transformer':
         return svgEl(vb, cls, cardBg(C.accent, h) + `
           ${isoBox(82, 48, 72, 20, 10, C.accentSoft, C.surface, C.surface2, C.accent)}
@@ -2524,6 +2543,7 @@
     tools: 'Tool',
     blog: 'Blog',
     concepts: 'Concepts',
+    papers: 'Paper',
     interview: 'Course'
   };
 
@@ -3325,6 +3345,7 @@
       tools: 'tools',
       blog: 'blog',
       concepts: 'concepts',
+      papers: 'papers',
       interview: 'interview'
     };
 
@@ -3427,6 +3448,9 @@
     appendFeatured('grid-3d', cat['3d'], '3d', true);
     appendFeatured('grid-system-design', cat.systemDesign, 'systemDesign', true);
     appendFeatured('grid-tools', cat.tools, 'tools', true);
+    // papers/ is the list itself (linked in the section head), not one more paper
+    cat.papers = (cat.papers || []).filter(p => p.path !== 'papers/');
+    appendFeatured('grid-papers', cat.papers, 'papers', false);
     appendFeatured('grid-concepts', cat.concepts, 'concepts', false);
 
     const lBlog = document.getElementById('list-blog');
@@ -3440,7 +3464,7 @@
 
     appendFeatured('grid-interview', cat.interview, 'interview', false);
 
-    const knownKeys = new Set(['topics', '_upcoming', 'explainers', 'notebooks', '3d', 'systemDesign', 'tools', 'blog', 'concepts', 'interview']);
+    const knownKeys = new Set(['topics', '_upcoming', 'explainers', 'notebooks', '3d', 'systemDesign', 'tools', 'blog', 'concepts', 'interview', 'papers']);
     const extraWrap = document.getElementById('extra-sections');
     Object.keys(cat).forEach(key => {
       if (knownKeys.has(key) || !Array.isArray(cat[key]) || !cat[key].length) return;
@@ -3470,6 +3494,7 @@
     setTxt('count-system-design', (cat.systemDesign || []).length);
     setTxt('count-tools', (cat.tools || []).length);
     setTxt('count-blog', (cat.blog || []).length);
+    setTxt('count-papers', (cat.papers || []).length);
     setTxt('count-concepts', (cat.concepts || []).length);
     setTxt('count-interview', (cat.interview || []).length);
     setTxt('start-explainers-meta', (cat.explainers || []).length + ' interactive guides');
@@ -3620,6 +3645,7 @@
       tools: 0,
       blog: 0,
       concepts: 0,
+      papers: 0,
       interview: 0
     };
     const topicCounts = {};
